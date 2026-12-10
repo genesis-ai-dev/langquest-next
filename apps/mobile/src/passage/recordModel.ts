@@ -9,13 +9,13 @@ import {
   type FlowStepStatus, type KindDef, type KindStatus, type LanguageState, type OrgState, type PassageLines, type PassageNote, type PassageState,
   type RecordEntry, type ReviewView
 } from '@langquest-next/core';
-import { edgeFor, type ScreenId } from '../shell/flow';
+import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
 import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
-import { edgeAllowed, type Session } from '../shell/session';
+import { canGo, type Session } from '../shell/session';
 import { checkName, stepTitle } from '../admin/adminModel';
 import type { PathInput, PathStep } from './pathModel';
 import {
@@ -33,12 +33,6 @@ export interface RecordCan extends KindRowCan {
   keep: boolean;
 }
 
-/** May this session take the edge from the record to `to` (flow.ts gate)? */
-function canGo(s: Session, to: ScreenId): boolean {
-  const edge = edgeFor('passage_record', to);
-  return !!edge && edgeAllowed(edge, s);
-}
-
 /** What the person looking may do on a passage's record, from their privileges here. */
 export function recordCan(s: Session): RecordCan {
   // Looking in, read-only (decisions.md 158): an admin's privileges still hold
@@ -46,10 +40,10 @@ export function recordCan(s: Session): RecordCan {
   // sheet, Something else? or Undo suggests a check could be asked, logged or moved past.
   if (s.readOnly) return { record: false, review: false, ask: false, log: false, skip: false, override: false, undo: false, withdraw: false, note: false, keep: false };
   return {
-    record: canGo(s, 'workspace'),
-    review: canGo(s, 'review_capture'),
-    ask: canGo(s, 'ask_someone'),
-    log: canGo(s, 'add_record'),
+    record: canGo(s, 'passage_record', 'workspace'),
+    review: canGo(s, 'passage_record', 'review_capture'),
+    ask: canGo(s, 'passage_record', 'ask_someone'),
+    log: canGo(s, 'passage_record', 'add_record'),
     skip: s.can('translate') || s.can('review') || s.can('assign_work'),
     override: s.can('override_checkpoints'),
     undo: s.can('translate') || s.can('review') || s.can('assign_work') || s.can('override_checkpoints'),

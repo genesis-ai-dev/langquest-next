@@ -5,7 +5,7 @@ import {
 import { viewsAsGlobalViewer, type GlobalViewerAccess } from '../account/globalViewerModel';
 import { isManagedEmail } from '../auth/accounts';
 import { t } from '../i18n';
-import type { Edge, ScreenId } from './flow';
+import { edgeFor, type Edge, type ScreenId } from './flow';
 
 /**
  * Session facets derived from the organization's fold (UX spec
@@ -130,6 +130,16 @@ export function deriveSession(
     readOnly,
     oneLanguage
   };
+}
+
+/**
+ * May this session take the edge from `from` to `to`: is it in flow.ts, and
+ * does its gate let them through (`edgeAllowed`)? A screen never offers what
+ * it cannot do.
+ */
+export function canGo(s: Session, from: ScreenId, to: ScreenId): boolean {
+  const edge = edgeFor(from, to);
+  return !!edge && edgeAllowed(edge, s);
 }
 
 /**

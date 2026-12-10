@@ -3,19 +3,11 @@ import { CommandError, commands, type Commands, type EventSpec } from '@langques
 import * as Crypto from 'expo-crypto';
 import { commandErrorText } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, type ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { edgeAllowed } from '../shell/session';
 
 export const newId = () => Crypto.randomUUID();
-
-/** May this session take the edge from one of these screens to `to` (flow.ts gate)? */
-export function canGo(ctx: Ctx, from: ScreenId, to: ScreenId): boolean {
-  const edge = edgeFor(from, to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
 
 /**
  * Build a command's events against the fold and apply them. A command the

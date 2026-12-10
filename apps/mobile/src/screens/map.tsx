@@ -18,7 +18,6 @@ import { Text } from '../ui/text';
 import { canonBook, chapterStage, countFilters, isMapFilter, MAP_FILTERS, type MapFilter, type Testament } from '../reference/canon';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, type ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
@@ -48,15 +47,10 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { chapterColumns } from '../ui/layout';
 import type { ClusterFilter } from '../clusters/model';
 import { contractsFor } from '../shell/screenContracts';
-import { edgeAllowed, mapScreenFor } from '../shell/session';
+import { canGo, mapScreenFor } from '../shell/session';
 import { C, onColor, radius, space, TINT, type as T } from '../ui/theme';
 
 const fmt = (n: number) => formatNumber(n);
-
-function canGo(ctx: Ctx, from: ScreenId, to: ScreenId): boolean {
-  const edge = edgeFor(from, to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
 
 // ---- small shared pieces ---------------------------------------------------------------
 
@@ -730,7 +724,7 @@ export function BookMap(ctx: Ctx) {
   const crumbs = [{ label: language || t('map.home.title'), onPress: () => ctx.go('map_home', languageId ? { languageId } : undefined) }, { label: title }];
   // Breaking up publishes the language's template in the organization's library, so the link shows only to
   // those who may do it there (decision 74; UI audit, finding 127).
-  const canEdit = !!book && canGo(ctx, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
+  const canEdit = !!book && canGo(ctx.session, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
   // On a phone the crumbs are hidden, so the sub-line names the language whose book this is (UI audit, finding 124).
   const inLanguage = (sub: string) => (layout.kind === 'phone' && language ? `${language} · ${sub}` : sub);
   // Filter where the map has it, in the header (UI audit, finding 123).
@@ -750,7 +744,7 @@ export function BookMap(ctx: Ctx) {
   if (book && entries.length === 0 && waitingBooks(state).includes(book.id)) {
     // Breaking a book up publishes the language's template in the organization's library, so it takes the
     // privilege at organization scope (decision 74, content.tsx `canBreak`): a language lead is told who does it.
-    const may = canGo(ctx, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
+    const may = canGo(ctx.session, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
     return (
       <Screen header={<Header title={title} crumbs={crumbs} onBack={ctx.back} sub={inLanguage(t('map.waiting'))} />}
         footer={may ? <PrimaryBtn label={t('map.book.breakUp', { book: book.name })} icon="cut" onPress={() => ctx.go('book_structure', { languageId, bookId })} /> : undefined}>

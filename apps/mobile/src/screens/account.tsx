@@ -23,8 +23,7 @@ import { accountOutbox } from '../account/accountData';
 import { groupByRead, outboxErrorText, ownName, remoteTitle, roleWords, updateText } from '../account/accountText';
 import { deriveKinds, kindOf } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor } from '../shell/flow';
-import { edgeAllowed, homeScreenFor } from '../shell/session';
+import { canGo, homeScreenFor } from '../shell/session';
 import { Bell } from '../work/home';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
@@ -183,8 +182,7 @@ export function InboxHome(ctx: Ctx) {
   function openUpdate(u: Update) {
     const to = words ? updateTarget(u, words.produces, ctx.session.can('review')) : 'passage';
     const screen = to === 'review' ? 'review_capture' : to === 'back_translation' ? 'back_translation' : null;
-    const edge = screen ? edgeFor('inbox_home', screen) : undefined;
-    if (screen && edge && edgeAllowed(edge, ctx.session) && u.request) {
+    if (screen && canGo(ctx.session, 'inbox_home', screen) && u.request) {
       return ctx.go(screen, { unitId: u.unitId, languageId, requestId: u.request.id, ...(u.request.kindId ? { kindId: u.request.kindId } : {}) });
     }
     ctx.openPassage(u.unitId, languageId);
@@ -416,8 +414,7 @@ export function SettingsHome(ctx: Ctx) {
   // offline has no account yet: no switching, notifications or deleting until first contact (14.1, 5 "Me").
   const notifications = useNotificationsOffered() && !local;
   // The bell, as on My Work, for someone with a My Work, whose Inbox has no tab (2026-11-30).
-  const bellEdge = edgeFor('settings_home', 'inbox_home');
-  const bell = homeScreenFor(s) === 'my_work' && !s.readOnly && bellEdge && edgeAllowed(bellEdge, s)
+  const bell = homeScreenFor(s) === 'my_work' && !s.readOnly && canGo(s, 'settings_home', 'inbox_home')
     ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'settings_home' })} /> : null;
   return (
     <Screen header={<Header title={t('account.me.title')} {...(bell ? { action: bell } : {})} />}>

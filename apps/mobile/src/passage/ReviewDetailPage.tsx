@@ -29,7 +29,8 @@ import { BigVoice } from '../recording/bigVoice';
 import { ClipPlayer } from '../audio/clipPlayer';
 import { unheardOf } from '../audio/clipReachModel';
 import { useClipsReach } from '../audio/useClipsReach';
-import { canGo, newId, perform } from './passageCommands';
+import { newId, perform } from './passageCommands';
+import { canGo } from '../shell/session';
 import { KeepSheet, Label, Missing, PlayRow } from './recordParts';
 
 /** "Keep it as it is?" (demo a-keepWhy): the reason by voice first, typing under it. Undo puts the feedback back. */
@@ -91,7 +92,7 @@ export function ReviewDetailPage({ ctx }: { ctx: Ctx }) {
   const me = ctx.session.actorId;
   const params = { unitId, languageId };
   const { kind, makes, checkedBy, good, request, questions, answers, skipped, source, version, tone, answerable, outcome } = reviewDetailModel({
-    v, review, me, name: ctx.name, mayAnswer: ctx.session.can('translate') && canGo(ctx, 'review_detail', 'workspace')
+    v, review, me, name: ctx.name, mayAnswer: ctx.session.can('translate') && canGo(ctx.session, 'review_detail', 'workspace')
   });
   const tint = OUTCOME_TINT[tone];
   const artifacts = review.artifacts && review.artifacts.length > 0 ? (

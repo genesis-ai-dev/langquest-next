@@ -36,7 +36,6 @@ import {
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
-import { edgeFor } from '../shell/flow';
 import { loadDocs } from '../library/docStore';
 import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useSharedItems } from '../library/useLibrary';
@@ -55,7 +54,7 @@ import { usePublicListing } from '../org/usePublicListing';
 import { contractsFor } from '../shell/screenContracts';
 import { useLanguoidSearch } from '../org/useLanguoids';
 import { languoidQuery } from '../org/languoidModel';
-import { edgeAllowed } from '../shell/session';
+import { canGo } from '../shell/session';
 import { C, radius, space, tile, TINT } from '../ui/theme';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -145,7 +144,7 @@ export function OrgHome(ctx: Ctx) {
   // Adding a language is the organization's to do: org-scope Manage structure.
   const mayAdd = privilegesFor(v.org, ctx.session.actorId).has('manage_structure');
   // The demo's "Invite people" (gate assigner), and Invite itself, which a role may hold without assigning: it asks both.
-  const canInvite = edgeAllowed(edgeFor('org_home', 'invite_member')!, ctx.session) && ctx.session.can('invite_members');
+  const canInvite = canGo(ctx.session, 'org_home', 'invite_member') && ctx.session.can('invite_members');
   // With clusters, the languages are grouped under them, then those in none (decision 108, amended 2026-10-20).
   const groups = languageGroups(v.org, v.languages);
   const addLanguage = mayAdd ? { label: t('org.home.newLanguage'), help: t('org.home.newLanguageHelp'), onPress: () => ctx.go('new_language') } : undefined;

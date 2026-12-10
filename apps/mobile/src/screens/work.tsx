@@ -23,7 +23,6 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, type ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
@@ -36,7 +35,7 @@ import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, StepMa
 import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
 import { contractsFor } from '../shell/screenContracts';
-import { edgeAllowed, mapScreenFor } from '../shell/session';
+import { canGo, mapScreenFor } from '../shell/session';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
 import { KeyMark } from '../keyTerms/KeyMarks';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
@@ -51,12 +50,6 @@ import { C, space, TINT } from '../ui/theme';
 import { useOrgInChrome } from '../ui/useLayout';
 
 const RECENT_CAP = 5;
-
-/** May My Work take this edge for this session? A screen never offers what it cannot do. */
-function canGo(ctx: Ctx, to: ScreenId): boolean {
-  const edge = edgeFor('my_work', to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
 
 /** "asked just now", "asked 2 h ago", "asked Sep 2". */
 function askedWhen(hlc: string): string {
@@ -85,7 +78,7 @@ function joinAsked(createdAt: string): string {
  * never required: simple/adminModel.ts readiness).
  */
 function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
-  if (!ctx.session.isAdmin || !ctx.languageId || !canGo(ctx, 'get_ready')) return null;
+  if (!ctx.session.isAdmin || !ctx.languageId || !canGo(ctx.session, 'my_work', 'get_ready')) return null;
   return readinessFrom(summary.readiness);
 }
 
@@ -97,7 +90,7 @@ function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
  * which it does when someone asks or is decided.
  */
 function useJoinRequests(ctx: Ctx): { rows: PendingRequest[]; offline: boolean } {
-  const may = ctx.session.can('invite_members') && canGo(ctx, 'edit_member');
+  const may = ctx.session.can('invite_members') && canGo(ctx.session, 'my_work', 'edit_member');
   const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return { rows: undecided(rows, decided), offline };
@@ -189,7 +182,7 @@ export function MyWork(ctx: Ctx) {
   // The sidebar names the organization on a desktop; the subtitle then need not.
   const orgName = useOrgInChrome() ? '' : ctx.org.state?.org?.value.name ?? '';
   const language = languageId ? languageName(ctx.org.state, languageId) : '';
-  const bell = canGo(ctx, 'inbox_home') ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'my_work' })} /> : null;
+  const bell = canGo(ctx.session, 'my_work', 'inbox_home') ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'my_work' })} /> : null;
   const header = (
     <Header title={t('work.title')} sub={[language, orgName].filter(Boolean).join(' · ') || undefined}
       {...(orgName ? { subNode: <OrgLine text={[language, orgName].filter(Boolean).join(' · ')} orgName={orgName} orgId={ctx.language.orgId} style={txt.xs} /> } : {})}
@@ -211,8 +204,8 @@ export function MyWork(ctx: Ctx) {
     const requestId: Record<string, string> = h.request ? { requestId: h.request.id } : {};
     const kindId: Record<string, string> = h.request?.kindId ? { kindId: h.request.kindId } : {};
     const target = workTarget(h.kind);
-    if (target === 'review' && canGo(ctx, 'review_capture')) return ctx.go('review_capture', { ...base, ...kindId, ...requestId });
-    if (target === 'back_translation' && canGo(ctx, 'back_translation')) return ctx.go('back_translation', { ...base, ...kindId, ...requestId });
+    if (target === 'review' && canGo(ctx.session, 'my_work', 'review_capture')) return ctx.go('review_capture', { ...base, ...kindId, ...requestId });
+    if (target === 'back_translation' && canGo(ctx.session, 'my_work', 'back_translation')) return ctx.go('back_translation', { ...base, ...kindId, ...requestId });
     ctx.openPassage(h.unitId, languageId);
   }
 
@@ -249,7 +242,7 @@ export function MyWork(ctx: Ctx) {
   // A language not on this phone, offline, reads as unset here: Get ready would ask what is already answered (UI audit).
   const away = workEmpty({ open: languageId, pulled: ctx.language.pulled, online: ctx.language.online, loaded: true, passages: idx.passages.length, gettingReady: false }) === 'notHere';
   const getReady = ready && ready.next && !away ? ready : null;
-  const addLanguage = !languageId && ctx.session.isAdmin && canGo(ctx, 'new_language');
+  const addLanguage = !languageId && ctx.session.isAdmin && canGo(ctx.session, 'my_work', 'new_language');
   const isAdminOnly = ctx.session.isAdmin && !canRecord && !canReview;
   let lead: React.JSX.Element | null = null;
   let rest: Highlight[] = forYou;
@@ -317,8 +310,8 @@ export function MyWork(ctx: Ctx) {
     const bookByBook = !!way?.subscription && baseWay(way.subscription.sourceItemId) === LATER_ITEM;
     tasks.push({ id: 'divide', icon: 'cut', tone: 'brand', title: t('work.divide.title', { book }),
       sub: divideSub({ wayName: way?.name ?? null, book, waiting: toDivide.length, bookByBook }),
-      help: bookId && canGo(ctx, 'book_structure') ? t('work.divide.help') : t('work.divide.mapHelp'),
-      onPress: () => (bookId && canGo(ctx, 'book_structure') ? ctx.go('book_structure', { languageId, bookId }) : map()) });
+      help: bookId && canGo(ctx.session, 'my_work', 'book_structure') ? t('work.divide.help') : t('work.divide.mapHelp'),
+      onPress: () => (bookId && canGo(ctx.session, 'my_work', 'book_structure') ? ctx.go('book_structure', { languageId, bookId }) : map()) });
   }
   // What is new for this person in the organization's other languages: the line switches to that language, says so,
   // and its updates are read from then on (that language's own Inbox lists them). The way back stays offered (finding 81).
