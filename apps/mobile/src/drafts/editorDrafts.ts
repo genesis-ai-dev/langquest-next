@@ -12,7 +12,7 @@ import type { DraftStep, QuestionDraft } from '../config/model';
 import type { TermDraft } from '../keyTerms/model';
 import type { VersificationChoice } from '../reference/materialModel';
 import type { TemplateForm } from '../templates/contentTemplatesModel';
-import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf } from './draftModel';
+import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf, recordOf } from './draftModel';
 
 /** An editor's unfinished changes, and the version they were begun on (null for something new). */
 interface EditorDraft<F> {
@@ -118,7 +118,7 @@ const isQuestion = (x: unknown) => isRecord(x) && isString(x['fieldId']) && isSt
 function isMaterialEdits(x: unknown): x is MaterialEdits {
   return isRecord(x) && isStringOrNull(x['kind']) && isString(x['title']) && (x['forLanguage'] === null || isBool(x['forLanguage']))
     && isStringOrNull(x['reviewKind']) && isStringOrNull(x['libraryLanguage'])
-    && isRecord(x['texts']) && Object.values(x['texts']).every(isString)
+    && recordOf(isString)(x['texts'])
     && isStringList(x['extraFields']) && listOrNull(isQuestion)(x['questions']);
 }
 

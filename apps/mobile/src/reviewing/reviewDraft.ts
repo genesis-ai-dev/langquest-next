@@ -8,7 +8,7 @@
 // Pure: screens/review.tsx builds a draft from its state and restores its
 // state from one with these.
 import type { Card, NoteAnchor } from '@langquest-next/core';
-import { isBool, isRecord, isString, listOf } from '../drafts/draftModel';
+import { isBool, isRecord, isString, listOf, recordOf } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
 
 /** A note said at a moment of the version, while listening (before decisions.md 149: still sent from older drafts). */
@@ -113,15 +113,11 @@ function isCard(x: unknown): x is Card {
     && (x['format'] === undefined || FORMATS.includes(x['format'])) && (x['atMs'] === undefined || typeof x['atMs'] === 'number');
 }
 
-function isMap<T>(x: unknown, each: (v: unknown) => v is T): x is Record<string, T> {
-  return isRecord(x) && Object.values(x).every(each);
-}
-
 /** A stored review draft this version can read; an earlier version's `also` (other passages, gone in decision 128) is left unread. */
 export function isReviewDraft(x: unknown): x is ReviewDraft {
   if (!isRecord(x)) return false;
   return typeof x['takeId'] === 'string' && STAGES.includes(x['stage'] as StageId) && isCount(x['qi'])
-    && isMap(x['answers'], isString) && isMap(x['voice'], isVoice) && isMap(x['typing'], isBool) && isMap(x['skipped'], isString)
+    && recordOf(isString)(x['answers']) && recordOf(isVoice)(x['voice']) && recordOf(isBool)(x['typing']) && recordOf(isString)(x['skipped'])
     && typeof x['comment'] === 'string' && (x['feedback'] === null || isVoice(x['feedback'])) && typeof x['typeFeedback'] === 'boolean'
     && listOf(isMoment)(x['moments']) && (x['notes'] === undefined || listOf(isReviewNote)(x['notes'])) && isCount(x['people'])
     && typeof x['givenBy'] === 'string' && typeof x['place'] === 'string' && (x['evidence'] === null || isVoice(x['evidence']))

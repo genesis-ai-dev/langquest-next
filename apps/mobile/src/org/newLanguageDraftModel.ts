@@ -6,7 +6,7 @@
 // the same answers. Pure: screens/org.tsx NewLanguage gives it to useKeptForm.
 import type { TranslateAnswers } from '../breakup/model';
 import type { LanguageDraft } from '../checks/languageDraftModel';
-import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf } from '../drafts/draftModel';
+import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf, recordOf } from '../drafts/draftModel';
 import type { LanguoidHit } from './languoidModel';
 import type { NewOne } from './newLanguage';
 import type { FlowPage, LanguagePage, MaterialPage } from './newLanguageModel';
@@ -84,7 +84,7 @@ export function isNewLanguageKept(x: unknown): x is NewLanguageKept {
     && isStringOrNull(x['joins']) && isString(x['newCluster']) && isString(x['clusterTitle'])
     && listOf(isNewOne)(x['batch']) && isStringList(x['existing']) && oneOf('nt', 'ot', 'all', 'custom')(x['scope'])
     && isStringList(x['chosenBooks']) && oneOf('languages', 'material')(x['materialPage'])
-    && isRecord(x['ticked']) && Object.values(x['ticked']).every(isBool)
+    && recordOf(isBool)(x['ticked'])
     && oneOf('pick', 'checks')(x['flowPage']) && isStringOrNull(x['flowKey']) && isBool(x['moreFlows'])
     && (x['readsPicked'] === null || isStringList(x['readsPicked'])) && isTranslate(x['translate'])
     && isChecks(x['checks']) && listOf((m) => isMade(m) && isString((m as Record<string, unknown>)['key']))(x['made'])

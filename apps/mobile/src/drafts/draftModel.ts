@@ -75,3 +75,5 @@ export const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
 /** A list each of whose items passes `guard`. */
 export const listOf = (guard: (y: unknown) => boolean) => (x: unknown): boolean => Array.isArray(x) && x.every(guard);
 export const isStringList = listOf(isString);
+/** An object each of whose values passes `guard`. */
+export const recordOf = (guard: (y: unknown) => boolean) => (x: unknown): boolean => isRecord(x) && Object.values(x).every(guard);
