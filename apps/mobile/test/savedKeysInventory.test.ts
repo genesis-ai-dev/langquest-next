@@ -53,7 +53,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   // This phone's own nearby and app state.
   'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyAwdl': 'own', 'nearbyLocalNet': 'own', 'nearbyCertAsked:': 'own',
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',
-  'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
+  'app-versions:below-days': 'own', 'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',
   // Ids and parts of keys the search finds, not saved keys.

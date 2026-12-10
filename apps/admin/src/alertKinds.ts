@@ -94,6 +94,8 @@ export const KINDS = {
   // ---- Builds in the field and stuck phones (counted every 10 minutes) ----
   'update-crashes': { part: 'fleet', title: 'An update crashes often', recheck: { ...COUNTED, phones: true } },
   'old-reducer': { part: 'fleet', title: 'Phones need a store update', recheck: { ...COUNTED, ...WEEK_PHONES }, person: true },
+  'version-floor-held': { part: 'fleet', title: 'The lowest version that may sync waits for a person', recheck: COUNTED },
+  'version-floor-soon': { part: 'fleet', title: 'Phones fall below the lowest version that may sync this week', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'stuck-lost-recordings': { part: 'fleet', title: 'Stuck phones lost recordings', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'phones-quiet': { part: 'fleet', title: 'Phones went quiet', recheck: { ...COUNTED, windowH: 72, phones: true } },
   'first-download-slow': { part: 'fleet', title: 'A language\'s first download was slow', recheck: { ...COUNTED, windowH: 48 } },
