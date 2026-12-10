@@ -7562,8 +7562,6 @@
     "chipHelp": "Lugha ya Biblia na miongozo yao ya kujifunza. Gusa ili kuibadilisha.",
     "change": "Badilisha",
     "rowHelp": "Inaongeza lugha hii kwa Biblia na miongozo ya timu, au inaiondoa. Mstari unasema kilichomo.",
-    "listed": "Lugha zenye Biblia au miongozo ya kujifunza pekee ndizo zinaonyeshwa.",
-    "noMatch": "Hakuna lugha kwa jina hilo yenye Biblia au miongozo ya kujifunza bado.",
     "setWords_one": "{{name}} (neno {{count, number}})",
     "setWords_other": "{{name}} (maneno {{count, number}})",
     "bookNames": "Majina ya vitabu"

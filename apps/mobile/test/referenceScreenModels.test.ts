@@ -111,6 +111,13 @@ describe('the Bibles screen', () => {
     const search = { status: 'found' as const, hits: offeredHits(offered, [], 'en'), query: 'en', retry: () => undefined };
     expect(withoutEmpty(search, (code) => code === 'eng')).toMatchObject({ status: 'none', hits: [] });
     expect(withoutEmpty(search, () => false)).toBe(search);
+    // `all` (the languages a team's translators use, Caleb 2026-12-09): the world list's other matches stay, after
+    // those on offer keep their offered code.
+    expect(offeredHits(offered, [world('zul', 'Zulu')], 'zulu', true).map((h) => h.code)).toEqual(['zul']);
+    expect(offeredHits(offered, [world('swa', 'Swahili'), world('swb', 'Maore Comorian')], 'sw', true).map((h) => h.code)).toEqual(['swh', 'swb']);
+    // A language someone asked to add keeps its "Pending" mark (PR 980).
+    const asked = { ...world('x-rasuwa-tamang', 'Rasuwa Tamang'), pending: true };
+    expect(offeredHits(offered, [asked], 'rasuwa', true)).toEqual([asked]);
   });
 
   it('describes a search result by text, audio and timings', () => {
