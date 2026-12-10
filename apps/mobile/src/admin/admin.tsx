@@ -28,9 +28,9 @@ import { a11yState } from '../ui/a11yModel';
 // ---- icons ----------------------------------------------------------------------------
 
 /** The kit's icons, plus the two the admin pages draw that the kit does not have. */
-export type AdminIcon = IconName | 'file' | 'route' | 'playSolid';
+type AdminIcon = IconName | 'file' | 'route' | 'playSolid';
 
-export function Glyph(props: { name: AdminIcon; size?: number; color?: string; strokeWidth?: number }) {
+function Glyph(props: { name: AdminIcon; size?: number; color?: string; strokeWidth?: number }) {
   const size = props.size ?? 22;
   const color = props.color ?? C.primary;
   const strokeWidth = props.strokeWidth ?? 2.2;
@@ -53,7 +53,7 @@ export function IconTile(props: { icon: AdminIcon; size?: number; bg?: string; c
 // ---- the top of a language's page --------------------------------------------------------
 
 /** The round ? (help mode), as the kit's header draws it. */
-export function HelpButton() {
+function HelpButton() {
   const help = useHelpMode();
   if (!help) return <View style={{ width: target.min }} />;
   return (
@@ -241,16 +241,6 @@ export function ChoiceCard(props: { on: boolean; icon: AdminIcon; title: string;
   );
 }
 
-/** What a choice would give, a few lines under its title. */
-export function Examples(props: { rows: string[] }) {
-  if (props.rows.length === 0) return null;
-  return (
-    <View style={styles.indent}>
-      {props.rows.map((r) => <Text key={r} style={styles.example} numberOfLines={1}>{r}</Text>)}
-    </View>
-  );
-}
-
 /** Numbered steps under a choice; a lock marks one that must pass. */
 export function NumberedSteps(props: { items: { label: string; lock?: boolean }[] }) {
   return (
@@ -391,7 +381,7 @@ export function CheckRow(props: { label: string; sub?: string; checked: boolean;
 }
 
 /** A switch as the design draws it: a brand pill with a white knob, the same on the web as on a device. */
-export function Pill(props: { on: boolean; disabled?: boolean }) {
+function Pill(props: { on: boolean; disabled?: boolean }) {
   return (
     <View style={[styles.pill, props.on ? { backgroundColor: C.primary } : { backgroundColor: C.faint }, props.disabled && { opacity: 0.5 }]}>
       <View style={[styles.knob, props.on ? { right: 3 } : { left: 3 }]} />
@@ -474,16 +464,6 @@ export function LockToggle(props: { on: boolean; onToggle: () => void; label: st
   );
 }
 
-/** A note in amber ("We'll offer the World English Bible …"). */
-export function AmberNote(props: { icon: AdminIcon; children: ReactNode }) {
-  return (
-    <View style={styles.note}>
-      <Glyph name={props.icon} size={22} color={TINT.amberText} />
-      <Text style={[txt.sm, { flex: 1, color: C.dark }]}>{props.children}</Text>
-    </View>
-  );
-}
-
 // ---- the invite code ------------------------------------------------------------------------
 
 /** The code to scan, with what to tell people. */
@@ -544,7 +524,6 @@ const styles = StyleSheet.create({
   choiceHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   choiceTitle: { fontSize: T.base, fontWeight: '800', color: C.dark, lineHeight: 25 },
   indent: { paddingLeft: 52, gap: 6 },
-  example: { fontSize: T.xs, color: C.muted, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: radius.sm, backgroundColor: C.bg, overflow: 'hidden' },
   numbered: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 30 },
   num: { minWidth: 24, minHeight: 24, borderRadius: 12, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   numText: { fontSize: T.xs, fontWeight: '800', color: C.primary },
@@ -571,6 +550,5 @@ const styles = StyleSheet.create({
   count: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: TINT.amberText, alignItems: 'center', justifyContent: 'center' },
   lock: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
   lockOn: { borderWidth: 0, backgroundColor: TINT.amber },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: TINT.amber },
   qr: { width: 232, height: 232, borderRadius: 24, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', padding: space.lg, ...shadow }
 });

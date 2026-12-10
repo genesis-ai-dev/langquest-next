@@ -138,7 +138,7 @@ export function bookOffers(book: SourceBookDoc, chapters: number[]): { text: boo
 }
 
 /** Which testaments a Bible has text and audio for, as Bible Brain lists it or the library's facts say. */
-export interface BibleMedia {
+interface BibleMedia {
   text: { OT?: unknown; NT?: unknown };
   audio: { OT?: unknown; NT?: unknown };
 }

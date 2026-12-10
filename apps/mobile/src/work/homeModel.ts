@@ -5,9 +5,9 @@ import { t } from '../i18n';
 
 // ---- getting a language ready -------------------------------------------------------
 
-export type ReadyStepId = 'template' | 'helps' | 'flow' | 'invite';
+type ReadyStepId = 'template' | 'helps' | 'flow' | 'invite';
 
-export interface ReadyStep {
+interface ReadyStep {
   id: ReadyStepId;
   /** The question as the coordinator reads it (ADR-039, amended 2026-10-07). */
   question: string;
@@ -15,7 +15,7 @@ export interface ReadyStep {
 }
 
 /** What a language has, for the four questions. */
-export interface ReadyFacts {
+interface ReadyFacts {
   /** A content template is chosen. */
   template: boolean;
   /** How many Bibles, guides and notes are offered to it. */
@@ -54,10 +54,10 @@ export function readiness(steps: ReadyStep[]): Readiness {
 
 // ---- what is waiting on you ------------------------------------------------------------
 
-export type WorkKind = Highlight['kind'];
+type WorkKind = Highlight['kind'];
 
 /** Where Start (or a row) goes for each kind: recording and feedback open the passage's path. */
-export type WorkTarget = 'passage' | 'review' | 'back_translation';
+type WorkTarget = 'passage' | 'review' | 'back_translation';
 
 export function workTarget(kind: WorkKind): WorkTarget {
   switch (kind) {
@@ -121,7 +121,7 @@ export function nextSub(kind: WorkKind, what: string, opts: { by?: string } = {}
 }
 
 /** What you asked of someone else, as "Waiting on others" says it. */
-export interface WaitingRequest {
+interface WaitingRequest {
   what: 'record' | 'review';
   kindId?: string;
   profileId?: string;

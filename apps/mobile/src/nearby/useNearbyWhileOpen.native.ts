@@ -101,7 +101,7 @@ function onRunningNow(hear: () => void): () => void {
 }
 
 /** The quiet room runs now. */
-export function useWhileOpenNow(): boolean {
+function useWhileOpenNow(): boolean {
   return useSyncExternalStore(onRunningNow, () => runningNow);
 }
 

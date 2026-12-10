@@ -64,7 +64,7 @@ export interface CarryTeammate {
 }
 
 /** Recordings held only by phones not in range, by the person whose phone holds them (null: not known). */
-export interface CarryElsewhere {
+interface CarryElsewhere {
   profileId: string | null;
   files: number;
 }
@@ -108,7 +108,7 @@ export function seenOf(newestMs: number | null, lastOnlineMs: number | null, tod
 }
 
 /** What the teammates need of the facts: none of it comes from a running room. */
-export type TeammateFacts = Pick<CarryFacts, 'me' | 'members' | 'names' | 'vectorKeys' | 'holdings' | 'batches' | 'lastOnlineMs' | 'todayStartMs'>;
+type TeammateFacts = Pick<CarryFacts, 'me' | 'members' | 'names' | 'vectorKeys' | 'holdings' | 'batches' | 'lastOnlineMs' | 'todayStartMs'>;
 
 /**
  * Each teammate and how recent the newest work held from them is, today first and the least recent

@@ -24,8 +24,6 @@ function LoadedChangeTop(props: ComponentProps<typeof Tops.ChangeTop>) { const S
 function LoadedFeedback(props: ComponentProps<typeof Fb.FeedbackSection>) { const Shown = readModule(loadFeedback).FeedbackSection; return <Shown {...props} />; }
 function LoadedEdit(props: ComponentProps<typeof Fb.EditNoteSheet>) { const Shown = readModule(loadFeedback).EditNoteSheet; return <Shown {...props} />; }
 
-export type { CountOf } from './listenRows';
-
 export function KeyWordRows(props: ComponentProps<typeof Rows.KeyWordRows>) {
   if (props.links.length === 0) return null;
   return <Suspense fallback={null}><LoadedKeyWords {...props} /></Suspense>;

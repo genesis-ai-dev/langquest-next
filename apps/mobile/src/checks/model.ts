@@ -15,7 +15,7 @@ export interface CheckRow {
   stepId?: string;
 }
 
-export interface Step {
+interface Step {
   stepId?: string;
   kindIds: string[];
   checkpoint: boolean;
@@ -88,19 +88,6 @@ export function moveRow(rows: readonly CheckRow[], from: number, to: number): Ch
   const { stepId: _keep, ...plain } = moving;
   rest.splice(at, 0, { ...plain, together: false, ...(alone && moving.stepId ? { stepId: moving.stepId } : {}) });
   return rest;
-}
-
-/** Row `i` happens with the check above it, or on its own. */
-export function setTogether(rows: readonly CheckRow[], i: number, on: boolean): CheckRow[] {
-  if (i <= 0 || i >= rows.length || rows[i]!.together === on) return [...rows];
-  const out = rows.map((r) => ({ ...r }));
-  if (on) {
-    out[i] = { ...out[i]!, together: true, checkpoint: out[head(out, i - 1)]!.checkpoint };
-  } else {
-    out[i] = { ...out[i]!, together: false };
-    delete out[i]!.stepId;
-  }
-  return out;
 }
 
 /** The whole step of row `i` must pass, or not. */

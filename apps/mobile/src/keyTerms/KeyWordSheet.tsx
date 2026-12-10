@@ -31,7 +31,7 @@ function recordingLength(seconds: number): string {
 }
 
 /** "Hear FIA explain it", the list's language and the recording's length (once known): a tap plays it, another pauses it. */
-export function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
+function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
   const { list, word } = props;
   const audio = useKeyWordAudio(props.ctx, word.audio);
   const name = shortName(list);
@@ -60,7 +60,7 @@ export function KeyWordHear(props: { ctx: Ctx; list: KeyWordList; word: KeyWordD
 }
 
 /** "What it means": the full meaning, its links to the list's other words underlined; a tap opens that word. */
-export function KeyWordMeaning(props: { list: KeyWordList; word: KeyWordDoc; onWord: (word: KeyWordDoc) => void }) {
+function KeyWordMeaning(props: { list: KeyWordList; word: KeyWordDoc; onWord: (word: KeyWordDoc) => void }) {
   const { list } = props;
   const ids = useMemo(() => new Set(list.words.map((w) => w.id)), [list.words]);
   const paragraphs = useMemo(() => meaningParagraphs(props.word.body, ids), [props.word.body, ids]);

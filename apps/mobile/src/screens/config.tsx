@@ -18,14 +18,14 @@
 // Pure reading lives in config/model.ts and the feature models (roles/, flows/,
 // keyTerms/, reference/materialModel.ts); the screens here lay it out.
 import {
-  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName, sharedKeyTerms,
+  CommandError, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName, sharedKeyTerms,
   followerItemId, materialView, privilegesFor, recommendedFor,
   unitTitle,
   type EventSpec, type FlowDoc, type FlowStep, type KeyTermField, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -64,7 +64,6 @@ import { useDraft } from '../drafts/useDraft';
 import { sourceText } from '../passage/scripture';
 import { C, radius, space, TINT } from '../ui/theme';
 import { SavedMark } from '../ui/SavedMark';
-import { useSaver } from '../ui/useSaveStatus';
 import { VoiceNote } from '../audio/voiceNote';
 import { CheckSteps } from '../checks/checkSteps';
 import { BibleChip, OthersSay, OwnWord, PassageNoteEditor, WhereItIs } from '../helps/helps';
@@ -90,13 +89,13 @@ import { LanguageChecks } from '../checks/LanguageChecks';
 import { IntoSheet } from '../checks/IntoSheet';
 import { orgChoices, sameAsSaved, stepLanguageOf, withStepLanguage } from '../checks/stepLanguageModel';
 import { HelpRow } from '../helpMode/helpBadge';
-import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
+import { addPickedKind, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
 import {
-  adjustDuringTake, adjustmentNote, adjustmentReady, defineTermInput, EMPTY_TERM_DRAFT, groupTerms, termDraftReady, termUsedIn, tieState,
+  adjustDuringTake, adjustmentNote, adjustmentReady, EMPTY_TERM_DRAFT, groupTerms, termDraftReady, termUsedIn, tieState,
   versionOfTake, type TermDraft, termWords
 } from '../keyTerms/model';
 import {
-  addPart, baseVersificationChoice, defineMaterialInput, fieldWrites, libraryMaterialDoc, LIBRARY_MATERIAL_KINDS,
+  addPart, baseVersificationChoice, fieldWrites, libraryMaterialDoc, LIBRARY_MATERIAL_KINDS,
   materialChanges, materialFieldIds, materialReady, materialScopeName, partOfUnit, questionTypes, sortQuestionSets, templatePartChoices,
   versificationChoices, type VersificationChoice
 } from '../reference/materialModel';
@@ -1985,10 +1984,6 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   inlineStep: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepTile: { borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 6, gap: 2, borderWidth: 1, borderColor: 'transparent' },
-  stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  then: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.xl },
-  thenLine: { width: 1, height: 20, backgroundColor: C.border },
-  kindLine: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
   checkpoint: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   rendering: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: 4, backgroundColor: C.card },
   adjustment: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },

@@ -51,7 +51,7 @@ const verseOf = (row: VerseRow) => keyLabel(row.key.includes(':') ? row.key.slic
 const NOTHING = () => undefined;
 
 /** The chosen Bible (tap to choose another) and Listen, as two amber chips (demo `BibleChips`). */
-export function BibleChips(props: { ctx: Ctx; bible: Bible }) {
+function BibleChips(props: { ctx: Ctx; bible: Bible }) {
   const { bible } = props;
   const listen = useHelpSpot(t('reference.passageText.listen'), t('reference.passageText.listenHelp'), bible.player.toggle);
   if (!bible.option) return null;

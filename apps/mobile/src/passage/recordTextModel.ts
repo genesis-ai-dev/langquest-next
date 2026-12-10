@@ -1,23 +1,22 @@
 // The passage record's wording and choices, as pure functions of the fold
-// (demo `screens/passage.tsx` helpers: heroHeadline, pathState and its per-kind form,
-// KindActionRow, describeEvent, the summaries, askPeopleFor). Screens in
-// `screens/passage.tsx` draw these; keeping them here lets tests hold the
-// words and the "who gets which button" rules without a renderer.
-// Requirements REC-1..8 (REC-2/2a: the path top to bottom, per version),
-// ASK-2, ASK-4; ADR-012, 013, 014, 015, 016, 020, 029, 030.
+// (demo `screens/passage.tsx` helpers: KindActionRow, describeEvent, the
+// summaries, askPeopleFor). Screens in `screens/passage.tsx` draw these;
+// keeping them here lets tests hold the words and the "who gets which button"
+// rules without a renderer. Requirements REC-1..8 (REC-2/2a, the path top to
+// bottom: passage/path.tsx), ASK-2, ASK-4; ADR-012, 013, 014, 015, 016, 020,
+// 029, 030.
 import {
-  checkPeople, feedbackIsMine, isCompleteState, keyTermView, languagePeople, LISTENER_KIND, membershipsOf, privilegesFor, releasesOf, reviewersOf, scopeCovers,
+  checkPeople, isCompleteState, keyTermView, languagePeople, LISTENER_KIND, membershipsOf, privilegesFor, releasesOf, reviewersOf, scopeCovers,
   type FlowStepStatus, type KindDef, type KindStatus, type OrgState, type PassageLines, type PassageNote, type PassageState,
-  type Privilege, type LanguageState, type QuestionSpec, type RecordEntry, type RequestView, type ReviewView, type SourcedQuestion,
-  type Version, withdrawnBy
+  type Privilege, type LanguageState, type QuestionSpec, type RecordEntry, type RequestView, type ReviewView, type SourcedQuestion
 } from '@langquest-next/core';
-import { stateLabel, stepName } from '../i18n/coreText';
+import { stateLabel } from '../i18n/coreText';
 import { t } from '../i18n';
 import { checkName } from '../admin/adminModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
 import { storedAnswerText } from '../reviewing/capture';
-import { andList, commaList, feedbackSource, isJustNow, outcomeText, outcomeTitle, versionTitle, viaText, when } from './passageView';
+import { commaList, feedbackSource, isJustNow, outcomeText, versionTitle, viaText, when } from './passageView';
 import type { StudyGuide } from '../study/guides';
 import { C, TINT } from '../ui/theme';
 
@@ -55,45 +54,13 @@ function requestee(
 export const SAID_BY_VOICE = 'Said by voice'; // i18n-ignore: stored in the event log as a keep's reason; shown through reasonText
 const VOICE_NOTE_REASON = 'Explained in a voice note.'; // i18n-ignore: stored in the event log by ReasonSheet; shown through reasonText
 
-export function reasonText(reason: string): string {
+function reasonText(reason: string): string {
   if (reason === SAID_BY_VOICE) return t('passage.record.storedReason.saidByVoice');
   if (reason === VOICE_NOTE_REASON) return t('passage.record.storedReason.voiceNote');
   return reason;
 }
 
 // ---- the hero (REC-1) ------------------------------------------------------------
-
-/** The hero's one-line answer to "where does this stand, and whose move is it?" */
-export function heroHeadline(p: PassageState, kinds: KindDef[], me: string, name: NameFn, mine: MineFn = namesMe(me)): string {
-  if (p.done) return t('passage.record.hero.done');
-  if (!p.recorded) return p.drafting ? t('passage.record.hero.recording') : t('passage.record.hero.notStarted');
-  if (p.awaitingResponse.length) {
-    return feedbackIsMine(p, me) ? t('passage.record.hero.feedbackForYou') : t('passage.record.waitingOn', { name: p.latest ? name(p.latest.by, true) : t('passage.record.theTranslator') });
-  }
-  const next = p.next;
-  if (!next) return t('passage.record.hero.inReview');
-  // Only the kinds still open: a finished kind beside an asked one doesn't make it "Next".
-  const open = next.kinds.filter((k) => !isCompleteState(k.state));
-  const openName = open.map((k) => kindName(kinds, k.kindId)).join(' + ') || stepName(kinds, next.step);
-  if (open.length && open.every((k) => k.state === 'asked')) {
-    if (open.some((k) => k.request && mine(k.request))) return t('passage.record.hero.yourTurn', { kind: openName });
-    return t('passage.record.waitingOn', { name: andList([...new Set(open.map((k) => requestee(k.request, name, true)))]) });
-  }
-  return t('passage.record.hero.next', { kind: openName });
-}
-
-/** "answered": an older version's step whose feedback was answered (`oldStepState`). */
-export type PathState = 'complete' | 'answered' | 'current' | 'todo' | 'locked' | 'attention' | 'waiting';
-
-/** One step on the path (REC-2). */
-export function pathState(s: FlowStepStatus, isNext: boolean): PathState {
-  // Answered feedback leaves its step open, back with the reviewer (decided 2026-10-13).
-  if (s.complete) return 'complete';
-  if (s.lockedBy) return 'locked';
-  if (s.kinds.some((k) => k.state === 'suggestions' || (s.step.checkpoint && k.state === 'addressed'))) return 'attention';
-  if (s.kinds.some((k) => k.state === 'asked')) return 'waiting';
-  return isNext ? 'current' : 'todo';
-}
 
 /**
  * Is a kind done for its step? A checkpoint clears only with approval given
@@ -102,16 +69,6 @@ export function pathState(s: FlowStepStatus, isNext: boolean): PathState {
  */
 export function kindCleared(k: Pick<KindStatus, 'state' | 'review'>, s: { step: { checkpoint: boolean } }): boolean {
   return s.step.checkpoint ? k.state === 'approved' && k.review?.via === 'app' : isCompleteState(k.state);
-}
-
-/** One kind's path within a step with several kinds, so separate pieces of work never read as one review. */
-export function kindPathState(k: KindStatus, s: FlowStepStatus, isNext: boolean): PathState {
-  if (s.override && s.complete) return 'complete';
-  if (kindCleared(k, s)) return 'complete';
-  if (s.lockedBy || k.state === 'locked') return 'locked';
-  if (k.state === 'suggestions' || (s.step.checkpoint && k.state === 'addressed')) return 'attention';
-  if (k.state === 'asked') return 'waiting';
-  return isNext ? 'current' : 'todo';
 }
 
 /** What tapping a step says about it, above its kinds' actions. */
@@ -135,93 +92,6 @@ export function currentStepId(p: PassageState): string | undefined {
   const fb = p.awaitingResponse[0];
   if (fb) return p.steps.find((st) => st.step.kindIds.includes(fb.kindId))?.step.id;
   return p.recorded && !p.done ? p.next?.step.id : undefined;
-}
-
-/** Under the version's title: "Latest of 3", "Recorded", or "Older · 2 newer". */
-export function versionCaption(index: number, count: number): string {
-  if (index >= count - 1) return count > 1 ? t('passage.record.caption.latestOf', { count }) : t('passage.record.caption.recorded');
-  return t('passage.record.caption.older', { count: count - index - 1 });
-}
-
-/** The latest review of a kind on one version (by its number). */
-export function lastReviewOn(p: PassageState, kindId: string, versionN: number | undefined): ReviewView | undefined {
-  if (versionN === undefined) return undefined;
-  return [...p.reviews].reverse().find((r) => r.kindId === kindId && r.versionN === versionN);
-}
-
-/** Feedback on an earlier version that was revised into this one: the version's "Made after" chips. */
-export function madeAfter(p: PassageState, version: Pick<Version, 'takeId'>): ReviewView[] {
-  return p.reviews.filter((r) => r.response?.decision === 'revised' && r.response.revisedTakeId === version.takeId);
-}
-
-/** The version a review's answer recorded ("led to Version 3"), when it was revised. */
-export function ledTo(p: PassageState, r: Pick<ReviewView, 'response'>): Version | undefined {
-  if (r.response?.decision !== 'revised' || !r.response.revisedTakeId) return undefined;
-  return p.versions.find((v) => v.takeId === r.response?.revisedTakeId);
-}
-
-/** A step's dot when looking at an older version: what that version heard, nothing more. */
-export function oldStepState(reviews: (Pick<ReviewView, 'outcome' | 'response'> | undefined)[]): PathState {
-  if (reviews.length > 0 && reviews.every((r) => r && r.outcome !== 'needs_changes')) return 'complete';
-  if (reviews.some((r) => r?.outcome === 'needs_changes')) return reviews.some((r) => r?.response) ? 'answered' : 'attention';
-  return 'todo';
-}
-
-/** A closed step's one line on the latest version: each kind's state, and who when it has one kind. */
-export function stepSummary(s: FlowStepStatus, kinds: KindDef[], name: NameFn, teamName?: (teamId: string) => string | undefined): string {
-  if (s.lockedBy) return t('passage.record.startsAfter', { step: s.lockedBy });
-  const one = s.kinds.length === 1;
-  return s.kinds.map((k) => {
-    const who = k.state === 'asked' && k.request ? requestee(k.request, name, false, teamName) : k.review ? feedbackSource(k.review, name) : '';
-    const label = k.state === 'asked' ? t('passage.record.waiting') : stateLabel(k.state);
-    if (!one) return t('passage.record.kindSays', { kind: pathLabel(kindName(kinds, k.kindId)), says: label });
-    return who ? `${label} · ${who}` : label;
-  }).join(' · ');
-}
-
-/** A closed step's one line on an older version: what each kind said of it. */
-export function oldStepSummary(kindIds: string[], reviews: (ReviewView | undefined)[], kinds: KindDef[]): string {
-  return kindIds.map((id, i) => {
-    const r = reviews[i];
-    const k = kinds.find((x) => x.id === id);
-    const says = r ? outcomeTitle(k, r.outcome) : t('passage.record.notReviewed');
-    return kindIds.length > 1 ? t('passage.record.kindSays', { kind: pathLabel(kindName(kinds, id)), says }) : says;
-  }).join(' · ');
-}
-
-/** A kind's line in an open step on the latest version: its state, who, and which version they heard. */
-export function kindLineText(k: KindStatus, s: FlowStepStatus, p: PassageState, name: NameFn, teamName?: (teamId: string) => string | undefined): string {
-  const r = k.review;
-  switch (k.state) {
-    case 'asked': return t('passage.record.waitingOn', { name: requestee(k.request, name, true, teamName) });
-    case 'skipped': return t('passage.record.setAsideBecause', { reason: reasonText(k.departure?.reason ?? '') });
-    case 'locked': return startsAfter(s);
-    case 'todo': return t('passage.record.notYet');
-    default: {
-      if (!r) return stateLabel(k.state);
-      const who = feedbackSource(r, name);
-      return `${stateLabel(k.state)} · ${r.versionN !== p.latest?.n ? t('passage.record.whoOnVersion', { who, version: versionTitle(r.versionN) }) : who}`;
-    }
-  }
-}
-
-/**
- * What the person who answered a review left with the answer: their words and
- * a voice note (LAN-240). Whoever gave the feedback finds it on the passage,
- * next to the review's line, and plays it there.
- */
-export function answerAttachments(r: ReviewView): { note?: string; blobHash?: string } {
-  const a = r.response;
-  return {
-    ...(a?.note ? { note: a.note } : {}),
-    ...(a?.blobHash ? { blobHash: a.blobHash } : {})
-  };
-}
-
-/** A kind's line in a step on an older version: what it said, and who. */
-export function oldKindLineText(r: ReviewView | undefined, kind: KindDef | undefined, name: NameFn): string {
-  if (!r) return t('passage.record.notReviewedHere');
-  return `${outcomeTitle(kind, r.outcome)} · ${feedbackSource(r, name)}`;
 }
 
 /** "Starts after the Consultant Check checkpoint", for a step (or a kind) that waits for one. */
@@ -372,11 +242,6 @@ export function kindRowSub(o: {
 
 export function channelLabel(c: 'whatsapp' | 'sms'): string {
   return c === 'whatsapp' ? t('passage.record.channels.whatsapp') : t('passage.record.channels.sms');
-}
-
-/** Kinds whose feedback on the latest version still needs an answer: "Peer Review and Community Check". */
-export function feedbackNames(p: PassageState, kinds: KindDef[]): string {
-  return andList([...new Set(p.awaitingResponse.map((r) => r.kindId))].map((id) => kindName(kinds, id)));
 }
 
 /** The grid's columns: the flow's kinds, then any other kind reviewed here. */

@@ -5,7 +5,7 @@ import { followerItemId, libraryItemView, type LibraryItemState, type LibraryKin
 import type { LibraryOp } from '../library/model';
 
 /** Where a move stands, worked out on the server from its times. */
-export type MoveState = 'offered' | 'accepted' | 'moved' | 'declined' | 'withdrawn';
+type MoveState = 'offered' | 'accepted' | 'moved' | 'declined' | 'withdrawn';
 
 export interface LibraryMove {
   id: string;

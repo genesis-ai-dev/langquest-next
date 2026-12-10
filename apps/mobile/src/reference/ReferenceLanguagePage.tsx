@@ -43,7 +43,7 @@ function whatIsThere(c: LanguageChoice, bibles: number): string {
 }
 
 /** How many languages are listed before searching: those with the most to read. */
-export const TOP_LANGUAGES = 10;
+const TOP_LANGUAGES = 10;
 
 export function ReferenceLanguagePage(props: {
   /** The language whose team it is for, by name. */

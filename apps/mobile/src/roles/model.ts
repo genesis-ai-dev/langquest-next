@@ -4,10 +4,10 @@
 import { PRIVILEGES, type OrgState, type Privilege } from '@langquest-next/core';
 
 /** A role as the organization stores it. */
-export type StoredRole = OrgState['roles'][string];
+type StoredRole = OrgState['roles'][string];
 
 /** The payload of `v1.RoleDefined`. */
-export interface RoleDefinition { roleId: string; name: string; privileges: Privilege[] }
+interface RoleDefinition { roleId: string; name: string; privileges: Privilege[] }
 
 /**
  * Whether Save has something to write: a new role needs a name; an existing
@@ -23,11 +23,6 @@ export function roleDirty(isNew: boolean, existing: StoredRole | undefined, labe
 /** What Save appends: the trimmed name and the privileges in the catalog's order. */
 export function roleDefinition(roleId: string, label: string, privileges: Privilege[]): RoleDefinition {
   return { roleId, name: label.trim(), privileges: PRIVILEGES.filter((p) => privileges.includes(p)) };
-}
-
-/** The role as stored, to put back on Undo; null for a new role, which has nothing to go back to. */
-export function roleSnapshot(roleId: string, existing: StoredRole | undefined): RoleDefinition | null {
-  return existing ? { roleId, name: existing.name.value, privileges: [...existing.privileges.value] } : null;
 }
 
 /** The privileges of a switch that are on, for a switch that is only partly on. */

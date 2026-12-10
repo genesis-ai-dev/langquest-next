@@ -8,10 +8,9 @@
 import {
   CommandError, commands, CUSTOM_FLOW, deriveFlow, flowTemplate, formatQuestionField, formatRef, languageName, materialView, parseQuestionField,
   helpsSize, parseRef, PRIVILEGES, SEED_ROLES, unitAncestry,
-  type EventSpec, type FlowDoc, type FlowSelection, type FlowStep, type KeyTermView, type KindDef, type LibraryDoc, type MaterialDoc,
+  type EventSpec, type FlowDoc, type FlowStep, type KeyTermView, type KindDef, type LibraryDoc, type MaterialDoc,
   type MaterialView, type OrgState, type Privilege, type LanguageState, type QuestionSpec, type Scope
 } from '@langquest-next/core';
-import { deriveKinds } from '../i18n/coreText';
 import { t } from '../i18n';
 import { docLanguage, languagesLine } from '../reference/languages';
 import { helpsCount, refKindLabel, refKindOf } from '../reference/model';
@@ -44,16 +43,6 @@ export const PRIVILEGE_INFO = Object.fromEntries(PRIVILEGES.map((p) => [p, {
   get label() { return privilegeInfo(p).label; },
   get desc() { return privilegeInfo(p).desc; }
 }])) as Record<Privilege, { readonly label: string; readonly desc: string }>;
-
-/**
- * The role editor's three groups (demo ADR-039): doing the work, checking
- * it, and running the team. Every permission is in exactly one.
- */
-export const PRIVILEGE_GROUPS: { readonly title: string; privileges: Privilege[] }[] = [
-  { get title() { return t('config.privilegeGroups.doTheWork'); }, privileges: ['translate', 'fill_reference', 'send_to_reviewers'] },
-  { get title() { return t('config.privilegeGroups.checkTheWork'); }, privileges: ['review', 'view_status'] },
-  { get title() { return t('config.privilegeGroups.runTheTeam'); }, privileges: ['invite_members', 'assign_work', 'manage_teams', 'manage_structure', 'manage_templates', 'shape_templates', 'manage_reference', 'manage_flows', 'override_checkpoints', 'manage_roles'] }
-];
 
 type ViewLevel = Scope['level'];
 /** The level the roles are seen from, by name. */
@@ -169,17 +158,6 @@ export function flowName(state: LanguageState): string {
 /** What a language's flow is called: its flow's name, or none yet. */
 export function flowLabel(use: Pick<FlowUse, 'flowName' | 'chosen'>): string {
   return use.chosen ? use.flowName : t('config.flows.noneChosen');
-}
-
-/**
- * How to put the language's flow back after choosing another (Undo), for
- * core `restoreFlow`: the flow it had and its steps, which were never
- * removed (decision 32). A language that never chose has nothing to go
- * back to.
- */
-export function flowUndoFor(state: LanguageState): { flow: FlowSelection; steps: FlowStep[] } | null {
-  const flow = state.flow?.value;
-  return flow ? { flow, steps: deriveFlow(state).steps } : null;
 }
 
 /** A step in the flow editor; `key` is only for the list, `stepId` is kept from the version it was opened at. */
@@ -507,9 +485,4 @@ export function termsInPassage(state: LanguageState, terms: KeyTermView[], unitI
     if (text && termWords(term.term).some((w) => new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(text))) out.add(term.termId);
   }
   return out;
-}
-
-/** Kinds known to the organization, for the flow editor's picker (the shipped ones in the language showing). */
-export function allKinds(state: LanguageState): KindDef[] {
-  return deriveKinds(state);
 }

@@ -58,7 +58,7 @@ function playbackFailed(where: string, err: unknown): string {
  * being said back. With `listen`, playing waits for the microphone to pause,
  * and every way playback stops is reported so recording can resume.
  */
-export function SourcePlayer(props: {
+function SourcePlayer(props: {
   language: LanguageHandle;
   hashes: string[];
   uri?: string;

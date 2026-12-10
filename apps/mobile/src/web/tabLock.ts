@@ -49,7 +49,7 @@ const BUSY = 'busy';
  * then say LangQuest is open in another tab when it is not. So a lock that
  * is taken is asked for again for this long before another tab is assumed.
  */
-export const RELOAD_SETTLE_MS = 2000;
+const RELOAD_SETTLE_MS = 2000;
 const RETRY_MS = 250;
 
 export function startTab(deps: TabDeps, onState: (s: TabState) => void): { useHere(): void; cancel(): void; stop(): void } {

@@ -12,9 +12,9 @@
 // ADR-045) is a name on some of them, with a page of its own (ClusterHome).
 import {
   newCommandId, clusterName, mayManageClusters, orgClusters,
-  commands, decodeHlc, deriveFlow, emptyLanguageState, goesWith, isMoreOpen, keyTermsFor, languageInfo, languageName, progressOf as linesProgress,
-  languagePeople, languageRemoval, leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
-  subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
+  decodeHlc, deriveFlow, isMoreOpen, keyTermsFor, languageInfo, languageName, progressOf as linesProgress,
+  languagePeople, languageRemoval, leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
+  templateBooks, type EventSpec, type LanguageProgress, type LibraryKind, type License, type Scope, type ScopeLevel
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -23,10 +23,10 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../ui/text';
 import QRCode from 'react-native-qrcode-svg';
 import { choiceName, type LibraryChoice } from '../templates/contentTemplatesModel';
-import { deriveKinds, kindOf, licenseText } from '../i18n/coreText';
+import { deriveKinds, licenseText } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { t, Trans } from '../i18n';
-import { formatAgo, formatClock, formatDayYear, formatNumber } from '../i18n/format';
+import { t } from '../i18n';
+import { formatClock, formatDayYear, formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { canHelpSignIn, decideRequest, inviteUri, issueInvite, issueSignInCode, pendingRequests, type NewInvite } from '../invites/invites';
 import { useJoinRequestList } from '../invites/useJoinRequestList';
@@ -35,31 +35,31 @@ import { signInUri } from '../invites/inviteCode';
 import { Seal } from '../verified/VerifiedSeal';
 import { VerificationSheet, VerifiedSheet } from '../verified/VerificationSheet';
 import { useOrgBadge } from '../verified/useOrgBadges';
-import { Badge, Banner, Card, Chip, Disclosure, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, KindIcon, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, QuietLinks, Row, Screen, SearchField, SectionLabel, Segments, Sheet, ShowMore, SmallBtn, Toggle, type IconName } from '../ui/kit';
+import { Badge, Banner, Card, Chip, Disclosure, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, QuietLinks, Row, Screen, SearchField, SectionLabel, Segments, Sheet, ShowMore, SmallBtn, Toggle, type IconName } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { edgeFor } from '../shell/flow';
 import { loadDocs } from '../library/docStore';
 import { LibraryWaitContext } from '../library/libraryWaitContext';
-import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
+import { useLibrary, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import {
-  assignableLevels, booksInScope, changeMembership, grantableLanguages, groupBelow, inviteScope, LANGUAGE_SCOPES, languageScopeLabel, levelLabel,
-  mayGrantAt, membersAbove, membersAt, memberEntries, parseLevel, progressLine, removeMembership, reviewEligible,
-  saveTeam, similarLanguages, sumProgress, teamMembers,
-  type HomeProgress, type LanguageScope, type MemberEntry, type OrgOp
+  assignableLevels, booksInScope, changeMembership, grantableLanguages, inviteScope, LANGUAGE_SCOPES, languageScopeLabel, levelLabel,
+  mayGrantAt, membersAbove, membersAt, memberEntries, parseLevel, progressLine, removeMembership,
+  similarLanguages, sumProgress,
+  type HomeProgress, type MemberEntry, type OrgOp
 } from '../org/orgAdmin';
-import { noteExpected, reportError, failureMessage } from '../diagnostics/report';
-import { LicenseRow, LicenseSheet } from '../org/licenseSheet';
+import { noteExpected, failureMessage } from '../diagnostics/report';
+import { LicenseSheet } from '../org/licenseSheet';
 import { ExportSheet } from '../org/ExportSheet';
 import { RemoveOrgButton } from '../org/RemoveOrgButton';
 import { RemoveLanguageButton } from '../org/RemoveLanguageButton';
 import { RemovedLanguages } from '../org/lazyRemoval';
 import { canExport } from '../org/orgExports';
 import { appendToLanguage } from '../sync/languageWriter';
-import { createLanguages, newLanguageParts, type Making, type MaterialChoice, type NewOne } from '../org/newLanguage';
+import { createLanguages, newLanguageParts, type Making, type NewOne } from '../org/newLanguage';
 import { emailInvite } from '../org/emailInvite';
 import { liveRoles, looksLikeEmail, memberJoined, signInFailure } from '../org/model';
 import { usePublicListing } from '../org/usePublicListing';
@@ -76,9 +76,9 @@ import { C, radius, space, target, tile, TINT } from '../ui/theme';
 import { useOrgSummary } from '../reports/useOrgSummary';
 import { useHelpMode, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
-import { AmberNote, BigTop, CheckRow, ChoiceCard, CountBadge, DashedRow, IconTile, NumberedSteps, Pills, Question, QuietLink, RadioRow, WorkSteps } from '../admin/admin';
+import { BigTop, CheckRow, ChoiceCard, CountBadge, DashedRow, IconTile, NumberedSteps, Pills, Question, QuietLink, RadioRow, WorkSteps } from '../admin/admin';
 import { inviteFailureText } from '../admin/inviteText';
-import { askedAgo, firstName, flowSub, guideShortName, joinAnd, languageLabel, QUESTIONS, questionLabel, stepTitle } from '../admin/adminModel';
+import { askedAgo, firstName, flowSub, joinAnd, languageLabel, QUESTIONS, questionLabel, stepTitle } from '../admin/adminModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { clearDraft, setDraftAnswers, startDraft } from '../checks/draft';
 import { draftChanged } from '../checks/languageDraftModel';
@@ -96,16 +96,13 @@ import { grantableRoles, membersByLanguage, mayInviteAt, mayInviteAtAll } from '
 import { useNewLanguage } from '../org/useNewLanguage';
 import { useNewLanguageKept } from '../org/useNewLanguageKept';
 import { useNewLanguageOffers } from '../org/useNewLanguageOffers';
-import type { SharedItem } from '../library/model';
 import { TranslateQuestion } from '../breakup/TranslateStep';
 import { useTranslate } from '../breakup/useTranslate';
 import { InviteSomeone } from '../invites/invite';
-import { refKindOf } from '../reference/model';
 import { addBibleBrainSource } from '../reference/referenceActions';
 import { bibleDetail } from '../sources/bibleBrainAdmin';
-import type { GuideSet } from '../reference/guideSets';
-import { memberIn, startingLanguage } from '../reference/languageChoices';
-import { docLanguage, languagesLine, readerLanguage, sameLanguage, teamLanguages } from '../reference/languages';
+import { startingLanguage } from '../reference/languageChoices';
+import { readerLanguage, teamLanguages } from '../reference/languages';
 import { ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
 import { useBookNameSets } from '../templates/useBookNames';
@@ -315,7 +312,6 @@ function Loading(props: { title: string; onBack?: () => void }) {
 export function OrgHome(ctx: Ctx) {
   const v = useOrgView(ctx);
   const [shown, setShown] = useState(20);
-  const beside = useOpenDetail();
   // A desktop's sidebar names the organization; its page is then titled as its tab is (Progress is Map's).
   const orgInChrome = useOrgInChrome();
   if (!v.org || !v.state) return <Loading title={t('org.home.title')} />;

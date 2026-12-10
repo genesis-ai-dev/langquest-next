@@ -34,7 +34,7 @@
 // the saved mark in the header. Back and ✕ leave and keep it; opening the
 // same review again brings it back where it was left; sending it drops it.
 import {
-  newCommandId, checkShows, commands, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, notePart as notePartOf, madeFromStep, newestContent, questionsForKind, RECORD_STEP, SHOWN,
+  newCommandId, checkShows, commands, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, madeFromStep, newestContent, questionsForKind, RECORD_STEP, SHOWN,
   type Card as AudioCard, type EventSpec, type KindDef, type NoteAnchor, type PassageNote
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -52,7 +52,6 @@ import { VersionParts } from '../passage/versionParts';
 import type { Ctx } from '../shell/ctx';
 import { screenTitle } from '../shell/flow';
 import { t } from '../i18n';
-import { formatClock } from '../i18n/format';
 import { HelpRow } from '../helpMode/helpBadge';
 import { indexesFor } from '../sync/indexes';
 import { Badge, Banner, Card, Chip, EmptyState, Field, GhostBtn, Group, Header, Ico, IconBtn, LinkBtn, PrimaryBtn, ReasonSheet, Row, Screen, Sheet, SectionLabel } from '../ui/kit';
@@ -62,9 +61,9 @@ import { passageCrumbs, passageView as passageViewOf, versionTitle, type Passage
 import { usePassage } from '../passage/usePassage';
 import { failureMessage } from '../diagnostics/report';
 import {
-  canLeave, cantAnswerReasons, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindInSentence, kindLabel, listenLine, nextLabel,
-  momentIn, noteAnchorText, partAt, readiness, replyAnchor, requestFor, reviewCapture, reviewStages, reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor,
-  verseText, type AnchorLook, type Answers, type Skips, type StageId, type VoiceAnswer
+  canLeave, cantAnswerReasons, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindInSentence, listenLine, nextLabel,
+  noteAnchorText, partAt, readiness, replyAnchor, requestFor, reviewCapture, reviewStages, reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor,
+  type AnchorLook, type Answers, type Skips, type StageId, type VoiceAnswer
 } from '../reviewing/capture';
 import { NotesUnder, NotingSheet, type Noting } from '../reviewing/notesOn';
 import { partVerseChoices, verseLabel, type PartChoices } from '../reviewing/noteOnModel';
@@ -331,7 +330,6 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const at = stageAt(stages, stageNow);
   const stage = stages[at]!.id;
   const next = stages[at + 1];
-  const latest = v.p.latest;
   const mine = version.by === actorId;
   // The translator's first name, for sentences about them; when it is you, the sentences say so themselves.
   const translator = ctx.name(version.by).split(' ')[0] ?? ctx.name(version.by);

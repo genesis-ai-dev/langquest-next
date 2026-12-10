@@ -18,10 +18,10 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Field, HelpInfo, Ico, NoteCard, PrimaryBtn, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { when, type PassageView } from '../passage/passageView';
+import { when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
-import { C, space, type as T } from '../ui/theme';
+import { C, space } from '../ui/theme';
 import { VoiceNote } from '../audio/voiceNote';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
@@ -106,28 +106,6 @@ export function AudioBar(props: { audio: StudyAudio; label: string; sub?: string
 }
 
 // ---- layout pieces -------------------------------------------------------------------
-
-/** Study material or the passage: two views of one screen, so switching never loses your place. */
-export function ViewSwitch<T extends string>(props: { views: { id: T; label: string; icon: IconName }[]; active: T; onChange: (v: T) => void }) {
-  return (
-    <View style={styles.switchWrap}>
-      <View style={styles.switch} accessibilityRole="tablist">
-        {/* help-each: each tab shows a different view */}
-        {props.views.map((v) => {
-          const on = props.active === v.id;
-          return (
-            // help-ignore: no screen shows this switch today; give it a line (useHelpSpot) when one does
-            <Pressable key={v.id} onPress={() => props.onChange(v.id)} accessibilityRole="tab" {...a11yState({ selected: on }, 'tab')}
-              style={({ pressed }) => [styles.switchTab, on && styles.switchOn, pressed && styles.pressed]}>
-              <Ico name={v.icon} size={16} color={on ? C.primary : C.muted} />
-              <Text style={[txt.sm, { fontWeight: '700', color: on ? C.dark : C.muted }]} numberOfLines={1}>{v.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
 
 /** A step's mark: its number, a tinted ring once someone added to it, a green check when finished. */
 export function StepMark(props: { status: StudyStepStatus; size?: number }) {
@@ -348,7 +326,7 @@ function Inline(props: { text: string; onOpenRef?: (ref: string) => void }): Rea
 }
 
 /** One section of a step's text, drawn the same on the step screen and in the guide editor's preview. */
-export function SectionBody(props: { section: StudySection; onOpenRef?: (ref: string) => void }) {
+function SectionBody(props: { section: StudySection; onOpenRef?: (ref: string) => void }) {
   const sec = props.section;
   const inline = <Inline text={sec.text} {...(props.onOpenRef ? { onOpenRef: props.onOpenRef } : {})} />;
   if (isCallout(sec.kind)) {

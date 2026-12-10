@@ -6,7 +6,7 @@
 import { joinRequestIdOf } from '../account/accountText';
 import type { RemoteNotification } from './notifications';
 
-export type NotificationTarget =
+type NotificationTarget =
   | { kind: 'passage'; orgId: string; languageId: string; unitId: string }
   | { kind: 'join'; orgId: string; requestId: string | null }
   | { kind: 'report'; orgId: string }

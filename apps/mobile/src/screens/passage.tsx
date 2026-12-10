@@ -3,7 +3,7 @@
 // VersionDetailScreen (version_detail), ReviewDetailScreen (review_detail)
 // and AskSomeoneScreen (ask_someone).
 // Requirements CORE-1..11, REC-1..10, ASK-1..5; ADR-005, 007, 012, 013, 014,
-// 015, 016, 020, 021, 029, 030 (the path top to bottom: passage/journey.tsx).
+// 015, 016, 020, 021, 029, 030 (the path top to bottom: passage/path.tsx).
 // Everything shown is derived from the event log
 // (core derivePassage and friends); every change is a core command through
 // ctx.act, with Undo where the demo offers it.
@@ -12,7 +12,7 @@
 // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md).
 import { EarlierNote, EarlierSections } from '../breakup/earlier';
 import { isEarlierSection } from '../breakup/earlierSections';
-import { Faces, PeopleLine } from '../checks/parts';
+import { Faces } from '../checks/parts';
 import { checkName, stepTitle } from '../admin/adminModel';
 import {
   newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, languageName, questionsForKind, recordTimeline,
@@ -33,7 +33,7 @@ import { Badge, Banner, Card, Chip, ChipWrap, Disclosure, EmptyState, Field, Gho
 import { kindIcon } from '../ui/kindIcon';
 import { txt } from '../ui/textStyles';
 import { shareText } from '../ui/share';
-import { anchorLabel, askCandidates, channelLabel, currentStepId, describeEntry, gridKindIds, guestMessage, historySummary, listenersOf, nextQuestionType, nobodyElseReviews, questionTypeLabel, reviewMark, reviewsSummary, sendTargetLabel, versionReviewsSummary, type EntryText, type RowAction } from '../passage/recordTextModel';
+import { anchorLabel, askCandidates, channelLabel, currentStepId, describeEntry, gridKindIds, guestMessage, historySummary, listenersOf, nobodyElseReviews, reviewMark, reviewsSummary, sendTargetLabel, versionReviewsSummary, type EntryText, type RowAction } from '../passage/recordTextModel';
 import { PassagePath } from '../passage/path';
 import { parseReportLink } from '../passage/reportLinkModel';
 import { AskCheckCard, TheyAnswer } from '../passage/askParts';
@@ -58,7 +58,7 @@ import { CheckNotes } from '../passage/checkNotes';
 import { useVersesHeld } from '../passage/useVerses';
 import { pathSteps, teamSteps, type PathStep, type TeamStep } from '../passage/pathModel';
 import {
-  askButtonLabel, askForLabel, currentCheck, lastCheckLine, elseMove, elseOptions, heldAtCheckpoint, historyAction, historyHelp, historyMove, listenerLabel, listenersLine, mainMove,
+  askButtonLabel, currentCheck, lastCheckLine, elseMove, elseOptions, heldAtCheckpoint, historyAction, historyHelp, historyMove, listenerLabel, listenersLine, mainMove,
   nothingToAsk, passageNoteFor, recordCan, recordModel, recordPathInput, rowBar, rowButtons, rowMove, sentText,
   stepMove, stepSheet, studyLine, studyPathInfo, teamStepsOpen, usualTargets, waitingOnAnswer,
   type ElseOption, type RecordMain, type RecordMove, type SheetRow
@@ -85,7 +85,6 @@ import { useStudyGuide } from '../study/useStudyGuides';
 import { studyProgress, type StudyProgress } from '../study/progress';
 import { StepMark } from '../study/ui';
 import { stepLine } from '../study/studyText';
-import { flat } from '../ui/shadow';
 import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
@@ -1456,13 +1455,6 @@ const styles = StyleSheet.create({
   btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   btnCell: { flexGrow: 1, flexBasis: 'auto', maxWidth: '100%' },
   btnSide: { flexGrow: 0, maxWidth: '100%' },
-  toneDot: { width: 10, height: 10, borderRadius: 5 },
-  body: { padding: space.lg, paddingBottom: space.xxl },
-  headerMore: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.full, backgroundColor: C.bg },
-  inlineNext: { marginHorizontal: -space.lg, marginBottom: -space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden' },
-  amberCard: { backgroundColor: TINT.amber, borderColor: TINT.amber },
-  dashedCard: { borderStyle: 'dashed', borderWidth: 1.5, ...flat },
-  innerCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: C.card, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.md, minHeight: 48 },
   kindRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md, backgroundColor: C.card },
   topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   roundTile: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

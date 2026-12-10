@@ -35,7 +35,7 @@ export const newRowId = (): string => `row-${randomUUID()}`;
  * the language's when it put the word in, or when the person may not change
  * the organization's.
  */
-export function rowWrites(ctx: Ctx, rowId: string, words: readonly RowWord[], joined: boolean, languageOpen: boolean, languageOnly = false): { org: { termId: string }[]; language: string[] } {
+function rowWrites(ctx: Ctx, rowId: string, words: readonly RowWord[], joined: boolean, languageOpen: boolean, languageOnly = false): { org: { termId: string }[]; language: string[] } {
   const org = ctx.org.state?.sharedKeyTerms;
   const lang = languageOpen && ctx.language.state ? ctx.language.state.sharedLinks ?? {} as NonNullable<typeof ctx.language.state.sharedLinks> : null;
   const canOrg = mayEditShared(ctx);

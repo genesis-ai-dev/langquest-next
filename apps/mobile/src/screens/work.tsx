@@ -15,8 +15,8 @@
 // each part for field workers, and the Get ready card leads coordinators.
 import { OrgLine } from '../verified/VerifiedSeal';
 import {
-  checkPeople, highlightsOf, languageName, libraryItemView, membershipsOf, recommendedFor, unitPlace, unitTitle, upNextOf, waitingOf,
-  type Highlight, type KindDef, type LanguageState, type OrgState, type Waiting
+  checkPeople, highlightsOf, languageName, libraryItemView, unitPlace, unitTitle, upNextOf, waitingOf,
+  type Highlight, type KindDef, type LanguageState, type Waiting
 } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -76,12 +76,6 @@ function waitingText(state: LanguageState, kinds: KindDef[], w: Waiting, name: C
 function joinAsked(createdAt: string): string {
   const ms = Date.parse(createdAt);
   return Date.now() - ms < 60_000 ? t('work.join.askedJustNow') : t('work.join.asked', { when: formatAgo(ms) });
-}
-
-/** Everyone the organization has, at any scope, not counting removed members. */
-function memberCount(org: OrgState | null): number {
-  if (!org) return 0;
-  return Object.keys(org.members).filter((id) => membershipsOf(org, id).length > 0).length;
 }
 
 /**

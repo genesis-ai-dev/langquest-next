@@ -35,7 +35,7 @@ import { C, radius, space, target, type as T } from '../ui/theme';
 import { useOpenDetail } from '../ui/useLayout';
 import { defineTermInput } from './model';
 import {
-  addColumn, alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, pickColumn, pickOptions, removeColumn, rowIndex, rowKey, rowName, sharedWord, TEAM,
+  alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, pickColumn, pickOptions, removeColumn, rowIndex, rowKey, rowName, sharedWord, TEAM,
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption, type RowIndex
 } from './columnsModel';
 import { SaidPill } from './SharedWordPlay';

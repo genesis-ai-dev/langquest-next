@@ -27,7 +27,7 @@ import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
 import { contractsFor } from '../shell/screenContracts';
-import { bibleErrorText, type BibleDetail, type BibleLanguage, type BibleSummary } from '../sources/bibleBrain';
+import { bibleErrorText, type BibleDetail, type BibleSummary } from '../sources/bibleBrain';
 import { mediaLine, mergeBibles, offersFor, offlineAllowed, refText, unitCoordinates, type SourceOption } from '../sources/model';
 import { SourceView } from '../sources/SourceReader';
 import { bibleBrain, type MyBible } from '../sources/store';

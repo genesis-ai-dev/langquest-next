@@ -63,7 +63,7 @@ const FRAME_MS_GUESS = 46.4;
  */
 export const MIN_SILENCE_MS = 500;
 
-export interface LivePart {
+interface LivePart {
   /** Its place among the session's parts; a dropped part's place goes to the next one said. */
   order: number;
   /** First and past-last frame of the session. `to` is null while it is being said. */
@@ -78,7 +78,7 @@ export interface LivePart {
   dropped?: boolean;
 }
 
-export interface LiveChunk {
+interface LiveChunk {
   /** The frame of the session where the chunk's file starts. */
   at: number;
   /** The file, and how long it is (ms), once written; null while it is still being written. */
@@ -117,7 +117,7 @@ export interface LiveState {
 }
 
 /** The silence between two parts said one after the other (decision 194), in frames of the session. */
-export interface LiveSilence {
+interface LiveSilence {
   /** The part said before it; it sits right after that part in the passage. */
   after: number;
   /** The part said after it, or null while it is still growing. */
@@ -134,13 +134,13 @@ export interface LiveBox { index: number; n: number; from: number; to: number; o
 /** Room kept in a written chunk that no box covers (LAN-199): where a + adds a box, in frames of the session. */
 export interface LiveGap { chunk: string; from: number; to: number }
 /** A place the session fills in the passage, with its number: a kept part, a dropped part's free place (`index` null), or a silence. */
-export interface LivePlace { index: number | null; n: number; silence?: LiveSilence }
+interface LivePlace { index: number | null; n: number; silence?: LiveSilence }
 /**
  * A part as it is cut when the session is left, with the levels its box
  * shows (dB a frame), for its bars. A silence (decision 194) is cut from the
  * chunk its two parts share, and has no journal entry (`id` null).
  */
-export interface KeptPart { id: string | null; chunk: string; uri: string | null; fromMs: number; toMs: number; levels: number[]; silence?: boolean }
+interface KeptPart { id: string | null; chunk: string; uri: string | null; fromMs: number; toMs: number; levels: number[]; silence?: boolean }
 
 export function liveStart(firstPart: number, silence = false): LiveState {
   return { db: [], quiet: [], count: 0, parts: [], open: null, chunks: {}, first: firstPart, hole: null, insert: null, seams: [], frameMs: FRAME_MS_GUESS, lastAt: null, silence, droppedSilences: [] };
@@ -256,7 +256,7 @@ const chunkOpen = (s: LiveState, chunk: string | undefined) => !!chunk && !!s.ch
  * they were heard. `recording`: the silence after the last part grows while
  * the microphone listens; stopped, nothing grows.
  */
-export function liveSilences(s: LiveState, recording = false): LiveSilence[] {
+function liveSilences(s: LiveState, recording = false): LiveSilence[] {
   if (!s.silence) return [];
   const min = Math.ceil(MIN_SILENCE_MS / s.frameMs);
   const orders = places(s).map((p) => p.order);

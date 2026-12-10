@@ -40,7 +40,7 @@ export let previewCount: number | null = null;
 
 export const previewListeners = new Set<(n: number | null) => void>();
 
-export function setPreview(n: number | null) {
+function setPreview(n: number | null) {
   previewCount = n;
   previewListeners.forEach((l) => l(n));
 }

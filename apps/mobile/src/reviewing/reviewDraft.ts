@@ -12,7 +12,7 @@ import { isRecord } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
 
 /** A note said at a moment of the version, while listening (before decisions.md 149: still sent from older drafts). */
-export type Moment = VoiceAnswer & { atMs: number };
+type Moment = VoiceAnswer & { atMs: number };
 
 /**
  * A note written while reviewing (decisions.md 149): said or typed, on a

@@ -15,7 +15,7 @@ import type { TemplateForm } from '../templates/contentTemplatesModel';
 import { isRecord } from './draftModel';
 
 /** An editor's unfinished changes, and the version they were begun on (null for something new). */
-export interface EditorDraft<F> {
+interface EditorDraft<F> {
   v: 1;
   form: F;
   basis: string | null;
@@ -57,7 +57,7 @@ const isLevel = (x: unknown) => isRecord(x) && isString(x['name']) && optional(x
 const isBookName = (x: unknown) => isRecord(x) && isString(x['book']) && isString(x['name']);
 const isPassage = (x: unknown) => isRecord(x) && isString(x['ref']) && optional(x['name'], isString);
 
-export function isTemplateForm(x: unknown): x is TemplateForm {
+function isTemplateForm(x: unknown): x is TemplateForm {
   if (!isRecord(x)) return false;
   return isString(x['name']) && isString(x['description']) && (x['structure'] === 'bible' || x['structure'] === 'outline')
     && listOf(isLevel)(x['levels']) && isStringOrNull(x['versification']) && listOf(isBookName)(x['books'])
@@ -89,7 +89,7 @@ export const NO_FLOW_EDITS: FlowEdits = { name: null, description: null, steps: 
 const isStep = (x: unknown) => isRecord(x) && isString(x['key']) && optional(x['stepId'], isString) && isStringList(x['kindIds']) && isBool(x['checkpoint']);
 const isKind = (x: unknown) => isRecord(x) && isString(x['id']) && isString(x['name']) && isString(x['description']) && isString(x['usualReviewer']);
 
-export function isFlowEdits(x: unknown): x is FlowEdits {
+function isFlowEdits(x: unknown): x is FlowEdits {
   return isRecord(x) && isStringOrNull(x['name']) && isStringOrNull(x['description']) && listOrNull(isStep)(x['steps']) && listOf(isKind)(x['added'])
     && optional(x['language'], isStringOrNull);
 }
@@ -120,7 +120,7 @@ export const NO_MATERIAL_EDITS: MaterialEdits = {
 const isQuestion = (x: unknown) => isRecord(x) && isString(x['fieldId']) && isString(x['text'])
   && (x['type'] === 'text' || x['type'] === 'yesno' || x['type'] === 'rating') && isBool(x['required']);
 
-export function isMaterialEdits(x: unknown): x is MaterialEdits {
+function isMaterialEdits(x: unknown): x is MaterialEdits {
   return isRecord(x) && isStringOrNull(x['kind']) && isString(x['title']) && (x['forLanguage'] === null || isBool(x['forLanguage']))
     && isStringOrNull(x['reviewKind']) && isStringOrNull(x['libraryLanguage'])
     && isRecord(x['texts']) && Object.values(x['texts']).every(isString)
@@ -151,7 +151,7 @@ const isPart = (x: unknown) => isRecord(x) && isString(x['template']) && isStrin
 const isV11nChoice = (x: unknown) => x === null || (isRecord(x) && isString(x['key']) && isString(x['label']) && isStringOrNull(x['hash'])
   && optional(x['shared'], isRecord));
 
-export function isLibraryMaterialEdits(x: unknown): x is LibraryMaterialEdits {
+function isLibraryMaterialEdits(x: unknown): x is LibraryMaterialEdits {
   return isRecord(x) && isStringOrNull(x['kind']) && isStringOrNull(x['title']) && isStringOrNull(x['body']) && isStringOrNull(x['refsText'])
     && listOrNull(isPart)(x['parts']) && isV11nChoice(x['v11n']) && isStringOrNull(x['language']);
 }

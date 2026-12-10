@@ -293,11 +293,6 @@ export function teamLabel(scope: Scope | undefined, names: { org: string; langua
   return names.org;
 }
 
-/** "a Translator", "an Organization Admin": English only (the welcome picks a whole sentence for each). */
-export function withArticle(roleName: string): string {
-  return `${/^[aeiou]/i.test(roleName) ? 'an' : 'a'} ${roleName}`;
-}
-
 // ---- What is LangQuest? (ONB-2) ----------------------------------------------------------
 
 /** The three cards; `title` and `body` are read in the language showing when they are used. */

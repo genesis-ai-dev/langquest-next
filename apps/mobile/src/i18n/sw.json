@@ -1091,7 +1091,6 @@
       "ownList": "Orodha yako mwenyewe"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Ukaguzi wa mwenzako",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "{{name}} sasa iko katika {{language}}"
     },
     "page": {
-      "title": "Kinachowasaidia",
       "addMore": "Ongeza zaidi",
       "addToOffer": "Ongeza zaidi ili kuwapa baadhi",
       "bibles": "Biblia",
@@ -1436,9 +1434,7 @@
       "guideSub": "Fuata mmoja ambao wengine wanashiriki, au andika wako mwenyewe",
       "note": "Dokezo kwa watafsiri",
       "noteSub": "Jambo la kujua kabla ya kurekodi",
-      "keyWordsSub": "Maneno ya kusema kwa njia ileile kila mara",
-      "library": "Kila kitu katika maktaba yako",
-      "librarySub": "Seti za maswali, kushiriki na mengineyo"
+      "keyWordsSub": "Maneno ya kusema kwa njia ileile kila mara"
     },
     "checks": {
       "onlyChoosers": "Watu wanaochagua nani anakagua tu ndio wanaweza kubadilisha hili.",
@@ -2345,11 +2341,6 @@
         "label": "Ona kazi ya kila mtu",
         "desc": "Kuona ramani na kumbukumbu za vifungu, bila kuzibadilisha, mahali jukumu lao linapotumika"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "Fanya kazi",
-      "checkTheWork": "Kagua kazi",
-      "runTheTeam": "Ongoza timu"
     },
     "referenceKinds": {
       "tmf": {
@@ -3816,7 +3807,6 @@
         "needsChanges": "inahitaji marekebisho"
       },
       "outcomeStart": {
-        "recorded": "Imerekodiwa",
         "looksGood": "Iko sawa",
         "needsChanges": "Inahitaji marekebisho"
       },
@@ -3847,37 +3837,15 @@
         "voiceNote": "Imeelezwa katika ujumbe wa sauti."
       },
       "waitingOn": "Inamsubiri {{name}}",
-      "waiting": "Inasubiri",
-      "hero": {
-        "done": "Imekamilika",
-        "recording": "Kurekodi kunaendelea",
-        "notStarted": "Bado haijaanza",
-        "feedbackForYou": "Maoni unayopaswa kujibu",
-        "inReview": "Kinakaguliwa",
-        "yourTurn": "Zamu yako: {{kind}}",
-        "next": "Inayofuata: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Inasubiri kituo cha ukaguzi cha {{step}}.",
         "done": "Hatua hii imekamilika.",
         "movedPast": "Kituo cha ukaguzi kimerukwa, kwa sababu — hatua za baadaye zinaweza kuendelea. Kitendue kutoka Historia.",
         "checkpoint": "Kituo cha ukaguzi — hatua za baadaye zinasubiri hiki."
       },
-      "caption": {
-        "latestOf_one": "La karibuni kati ya {{count, number}}",
-        "latestOf_other": "La karibuni kati ya {{count, number}}",
-        "recorded": "Imerekodiwa",
-        "older_one": "La zamani · {{count, number}} jipya zaidi",
-        "older_other": "La zamani · {{count, number}} mapya zaidi"
-      },
       "startsAfter": "Inaanza baada ya kituo cha ukaguzi cha {{step}}",
       "startsAfterCheckpoint": "Inaanza baada ya kituo cha ukaguzi",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Haijakaguliwa",
-      "notReviewedHere": "Haijakaguliwa kwenye toleo hili",
       "setAsideBecause": "Imewekwa kando: {{reason}}",
-      "notYet": "Bado",
-      "whoOnVersion": "{{who}} kwenye {{version}}",
       "actions": {
         "reviewNow": "Kagua sasa",
         "sendTo": "Tuma kwa {{target}}",
@@ -3983,7 +3951,6 @@
       "guestMessageNoName": "Habari — unaweza kusikiliza {{passage}} kwa {{language}} na kutuambia ulichoelewa?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "Kujifunza",
       "studyDone": "{{name}} · imekamilika",
       "studySteps_one": "{{name}} · hatua {{done}} kati ya {{count, number}}",
@@ -4053,55 +4020,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "imekamilika",
-        "answered": "maoni yamejibiwa",
-        "current": "inayofuata",
-        "todo": "ya kufanya",
-        "locked": "imefungwa",
-        "attention": "inahitaji kushughulikiwa",
-        "waiting": "inasubiri",
-        "checkpoint": "kituo cha ukaguzi",
-        "movedPast": "imerukwa"
-      },
-      "kindOnVersion": "{{kind}} kwenye {{version}}",
-      "recording": "Kurekodi",
-      "partsNotPublished": "Sehemu zimerekodiwa, bado hazijachapishwa",
-      "notRecorded": "Bado hakijarekodiwa",
-      "backToLatest": "Rudi kwenye toleo la karibuni",
-      "pill": {
-        "checkpoint": "Kituo cha ukaguzi",
-        "next": "Inayofuata",
-        "feedback": "Maoni"
-      },
-      "eitherOrder": "Mpangilio wowote",
-      "anyOrder": "Mpangilio wowote",
-      "allOptions": "{{step}}, chaguo zote",
-      "stepOptions": "Chaguo za hatua hii",
-      "done": "Imekamilika",
-      "allStepsDone": "Kila hatua ya {{flow}} imekamilika.",
-      "hintSteps": "Gusa hatua ili kuifungua. Chaguo zake zinakuruhusu kumwomba mtu, kusema tayari imefanyika, au kuiweka kando.",
-      "hintVersions": "Telezesha, au gusa ‹ ›, ili kuona kilichotokea kwa kila toleo.",
-      "earlier": "Toleo la awali",
-      "newer": "Toleo jipya zaidi",
-      "versions": "Matoleo",
-      "playVersion": "Cheza {{version}}",
-      "parts_one": "Sehemu {{count, number}}",
-      "parts_other": "Sehemu {{count, number}}",
-      "openRecording": "Fungua rekodi",
-      "madeAfter": "Imetengenezwa baada ya",
-      "madeAfterShow": "Imetengenezwa baada ya {{label}}. Onyesha toleo hilo",
       "voiceFeedback": "Maoni ya sauti",
-      "playVoiceFeedback": "Cheza maoni ya sauti",
-      "theMade": "{{what}}",
       "playMade": "Cheza {{what}}",
-      "captured": "Kilichorekodiwa",
-      "playCaptured": "Cheza kilichorekodiwa",
-      "ledToShow": "Ilileta {{version}}. Ionyeshe",
-      "ledTo": "ilileta {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Imebaki, pamoja na sababu",
-      "showVersionHelp": "Huonyesha toleo hilo na kilichotokea kwake."
+      "captured": "Kilichorekodiwa"
     },
     "page": {
       "skipReasons": {
@@ -5327,55 +5248,6 @@
       "nextCheck": "Ukaguzi unaofuata",
       "checkNowHelp": "Humaliza {{version}}, kisha hufungua ukaguzi unaofuata ili uufanye mwenyewe sasa."
     },
-    "tray": {
-      "help": "Msaada",
-      "helpHint": "Maneno muhimu, somo, madokezo na historia ya kifungu hiki",
-      "helpSub": "Kile timu inachojua kuhusu kifungu hiki.",
-      "keyTerms": "Maneno muhimu",
-      "studyPill": "Somo la {{pattern}} {{done}}/{{total}}",
-      "notes": "Madokezo",
-      "history": "Historia",
-      "tied": "Limeunganishwa na rasimu yako.",
-      "noTerms": "Hakuna maneno muhimu katika kifungu hiki.",
-      "noRendering": "Bado hakuna neno",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Limeunganishwa na rasimu yako",
-      "noLanguageRendering": "Bado hakuna neno la {{language}}",
-      "tiedBadge": "Limeunganishwa",
-      "tying": "Inaunganisha…",
-      "tie": "Unganisha na rasimu yako",
-      "recordFirst": "Rekodi sehemu kwanza; kisha unaweza kuunganisha maneno na rasimu yako.",
-      "allTerms": "Maneno muhimu yote →",
-      "studyTitle": "Somo la {{pattern}} · {{passage}}",
-      "openStudy": "Fungua somo →",
-      "anchor": {
-        "passage": "Kifungu kizima",
-        "draft": "Rasimu",
-        "verse": "Mstari {{verse}}",
-        "term": "Neno muhimu",
-        "study": "Somo"
-      },
-      "notesEmpty": "Madokezo unayoacha hapa yanafuata kifungu — wakaguzi na mtafsiri anayefuata watayaona.",
-      "noteAdded": "Dokezo limeongezwa.",
-      "noteSheetSub": "Limeambatishwa na kifungu kizima. Linafuata kifungu katika ukaguzi na matoleo ya baadaye.",
-      "saveNote": "Hifadhi dokezo",
-      "firstVersion": "Hili litakuwa toleo la kwanza.",
-      "firstRecording": "Rekodi ya kwanza.",
-      "saidInVoiceNote": "Imesemwa katika ujumbe wa sauti.",
-      "playWhatChanged": "Cheza kilichobadilika katika {{version}}",
-      "helpButtonHelp": "Hufungua maneno muhimu, somo, madokezo na historia ya kifungu hiki.",
-      "termsTabHelp": "Huonyesha maneno muhimu katika kifungu hiki na jinsi lugha yako inavyoyasema.",
-      "studyTabHelp": "Huonyesha hatua za somo. Namba ni hatua zilizokamilika kati ya zote.",
-      "notesTabHelp": "Huonyesha madokezo ya timu kuhusu kifungu hiki.",
-      "historyTabHelp": "Huonyesha kila toleo lililorekodiwa hadi sasa, na kilichobadilika.",
-      "termHelp": "Hufungua neno hili muhimu: linamaanisha nini na linasemwaje.",
-      "termTiedHelp": "Limeunganishwa na rasimu yako. Hufungua neno hili muhimu: linamaanisha nini na linasemwaje.",
-      "tieHelp": "Huweka alama kuwa neno hili muhimu limesemwa katika rasimu yako. Kuunganisha hakuwezi kutenduliwa.",
-      "allTermsHelp": "Hufungua kila neno muhimu, si la kifungu hiki tu.",
-      "studyBarHelp": "Kiasi cha somo kilichokamilika. Upau unakuwa kijani kila hatua ikishakamilika.",
-      "openStudyHelp": "Hufungua somo zima la kifungu hiki.",
-      "addNoteHelp": "Acha dokezo kwenye kifungu hiki, kwa sauti au kwa maandishi. Linafuata kifungu."
-    },
     "vad": {
       "recordedFor": "Imerekodiwa kwa {{time}}",
       "statusPausedHelp": "Imesitishwa wakati chanzo kinacheza. Namba: idadi hadi sasa. Saa: muda uliorekodiwa.",
@@ -6371,18 +6243,9 @@
     },
     "parts": {
       "yourAnswer": "Jibu lako",
-      "questions": "Maswali",
-      "requiredCount_one": "{{count, number}} la lazima",
-      "requiredCount_other": "{{count, number}} ya lazima",
       "leftUnanswered": "Halijajibiwa:",
-      "answer": "Jibu",
-      "cantAnswer": "Huwezi kujibu hili?",
       "listen": "Sikiliza",
-      "firstRecording": "Rekodi ya kwanza.",
-      "playVersion": "Cheza Toleo la {{n}}",
-      "whatChanged": "Kilichobadilika:",
       "playWhatChanged": "Cheza kilichobadilika",
-      "publishedBy": "Imechapishwa na {{name}} · {{when}}",
       "asked": "{{name}} ameomba",
       "playDirections": "Cheza maelekezo yao",
       "toCompare": "{{kind}} ya kulinganisha",
@@ -6396,43 +6259,15 @@
       "btNote": "Dokezo la mtafsiri wa tafsiri rejeshi",
       "theirNote": "Dokezo lao",
       "playTheirNote": "Cheza dokezo lao",
-      "recordings_one": "Rekodi {{count, number}}",
-      "recordings_other": "Rekodi {{count, number}}",
-      "review": "Ukaguzi",
-      "playRecorded": "Cheza walichorekodi",
-      "revised": "Imerekebishwa:",
-      "kept": "Imebaki:",
-      "newVersionAnswered": "Toleo jipya limelijibu.",
-      "keptAsIs": "Imebaki kama ilivyo.",
-      "nothingElse": "Hakuna jingine lililosemwa.",
-      "earlierReviews": "Ukaguzi wa awali · {{kinds}}",
-      "fromTranslator": "Kutoka kwa mtafsiri",
       "playNote": "Cheza dokezo",
-      "teamStudy": "Somo la timu · {{pattern}}",
-      "notStarted": "Bado haijaanza",
-      "studyIntro": "{{summary}}. Kile timu ilichopitia kabla ya kuandaa rasimu, na walichosema. Gusa hatua ili kuona majibu na madokezo yao mahali pake.",
       "openStudy": "Fungua somo",
-      "bg": {
-        "source": "chanzo",
-        "terms_one": "neno {{count, number}}",
-        "terms_other": "maneno {{count, number}}",
-        "notes_one": "dokezo {{count, number}}",
-        "notes_other": "madokezo {{count, number}}",
-        "study": "somo la timu",
-        "earlier_one": "ukaguzi {{count, number}} wa awali",
-        "earlier_other": "kaguzi {{count, number}} za awali"
-      },
       "background": "Taarifa za msingi",
-      "stagesLabel": "Hatua za ukaguzi",
-      "backToStage": "Rudi kwenye {{stage}}",
-      "stageOf": "{{stage}}, hatua {{index, number}} kati ya {{total, number}}",
       "oneFewer": "Mtu mmoja pungufu",
       "oneMore": "Mtu mmoja zaidi",
       "people_one": "Mtu {{count, number}}",
       "people_other": "Watu {{count, number}}",
       "howManyListened": "Wangapi walisikiliza?",
-      "counterHelp": "Hubadilisha idadi ya waliosikiliza. Inaandikwa kwenye kumbukumbu pamoja na ukaguzi.",
-      "cantAnswerHelp": "Acha swali hili bila jibu. Unasema kwa nini."
+      "counterHelp": "Hubadilisha idadi ya waliosikiliza. Inaandikwa kwenye kumbukumbu pamoja na ukaguzi."
     },
     "screen": {
       "notInLanguage": "Kifungu hiki hakipo katika lugha hii",
@@ -6460,7 +6295,6 @@
       "whoIsListening": "Nani anasikiliza?",
       "addDetails": "Ongeza maelezo",
       "where": "Wapi",
-      "versionLatest": "Toleo la {{n}} (la karibuni)",
       "retellingRecorded": "Usimulizi umerekodiwa",
       "retelling": "Usimulizi",
       "answerIt": "Lijibu",
@@ -6648,7 +6482,6 @@
       "hideNotes_other": "Ficha madokezo kwenye mstari {{verse}}",
       "atTime": "kwenye {{time}}",
       "findUnderMore": "Tafuta moja chini ya Biblia Zaidi.",
-      "noteAdded": "Dokezo limeongezwa — linafuata kifungu hiki",
       "noteOnVerse": "Dokezo kwenye mstari {{verse}}",
       "noteOnVerseAt": "Dokezo kwenye mstari {{verse}} · kwenye {{time}}",
       "playYourNoteAt": "Cheza dokezo lako kwenye {{time}}",

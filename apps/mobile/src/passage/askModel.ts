@@ -14,7 +14,7 @@ import { usualTargetFor, type UsualTarget } from './sendTarget';
 export const TEAM = '\u0000team';
 
 /** A teammate who may be asked, as `askCandidates` gives them. */
-export interface Candidate { profileId: string; sub: string; usual: boolean; onCheck: boolean }
+interface Candidate { profileId: string; sub: string; usual: boolean; onCheck: boolean }
 
 export interface AskPicks {
   /** A teammate, or an outsider reached by WhatsApp or SMS. */
@@ -25,7 +25,7 @@ export interface AskPicks {
   contact: string;
 }
 
-export interface AskModel {
+interface AskModel {
   isRecord: boolean;
   kindId: string | undefined;
   /** The check's one name (decision 91); empty when asking for a recording. */

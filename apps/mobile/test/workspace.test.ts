@@ -5,11 +5,21 @@ import {
 import {
   backTranslationDraftKey, canPublish, cardDurations, doneShows, draftToOpen, emptyDraftParams, markTerms, mmss, parseBackTranslationDraft, partMaker, removeCardSpecs,
   termsInText, tiedTermIds, tieTermsSpecs, unsavedParts, withoutPart, withPart, workingCards, slotRows, targetNumber,
-  changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksAfterMove, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, restoreSpecs,
+  changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, restoreSpecs,
   type PartsSnap
 } from '../src/recording/workspaceModel';
 import { didStep, emptyHistory, redoStep, undoStep } from '../src/ui/undoModel';
 import { pendingPassageCards } from '../src/recording/recordingFlow';
+
+/**
+ * The verse marks once a part has moved, as the recording screen keeps them: the moved part
+ * loses its verses, so the person labels it again where it is now (Caleb, 2026-10-16); every
+ * other part keeps the verses it showed.
+ */
+function marksAfterMove(marks: readonly PartMark[], from: number, to: number, count: number): PartMark[] {
+  const list = marks.map((_, i) => String(i));
+  return marksKeepingLabels({ list, marks }, movedList(list, from, to), count, new Set([String(from)]));
+}
 
 function history() {
   const events: AnyEvent[] = [];

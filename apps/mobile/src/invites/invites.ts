@@ -171,12 +171,6 @@ export async function redeemSignInCode(code: string, profileId?: string): Promis
   return invoke('sign-in-code', { code, ...(profileId ? { profileId } : {}) });
 }
 
-/** Ask to join an org. One row per (org, requester); asking twice is not an error. */
-export async function requestAccess(orgId: string, message: string): Promise<void> {
-  const { error } = await server.createJoinRequest(orgId, Crypto.randomUUID(), message);
-  if (error) throw new RpcError(error);
-}
-
 /** Pending requests an admin may act on. Empty for everyone else, by RLS. */
 export async function pendingRequests(orgId: string): Promise<PendingRequest[]> {
   const { data, error } = await server.joinRequests(orgId);

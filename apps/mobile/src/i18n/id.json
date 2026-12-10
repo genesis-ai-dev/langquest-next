@@ -1066,7 +1066,6 @@
       "ownList": "Daftar Anda sendiri"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Pemeriksaan rekan",
@@ -1376,7 +1375,6 @@
       "dictionaryChosen": "{{name}} sekarang dalam {{language}}"
     },
     "page": {
-      "title": "Apa yang membantu mereka",
       "addMore": "Tambah lagi",
       "addToOffer": "Tambahkan untuk menyediakannya",
       "bibles": "Alkitab",
@@ -1399,9 +1397,7 @@
       "guideSub": "Ikuti panduan yang dibagikan orang lain, atau tulis sendiri",
       "note": "Catatan untuk penerjemah",
       "noteSub": "Hal yang perlu diketahui sebelum merekam",
-      "keyWordsSub": "Kata-kata yang diucapkan dengan cara yang sama setiap kali",
-      "library": "Semua isi perpustakaan Anda",
-      "librarySub": "Kumpulan pertanyaan, berbagi, dan lainnya"
+      "keyWordsSub": "Kata-kata yang diucapkan dengan cara yang sama setiap kali"
     },
     "checks": {
       "onlyChoosers": "Hanya orang yang memilih siapa yang memeriksa yang dapat mengubah ini.",
@@ -2261,11 +2257,6 @@
         "label": "Melihat pekerjaan semua orang",
         "desc": "Melihat peta dan catatan perikop, tanpa mengubahnya, di tempat perannya berlaku"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "Mengerjakan pekerjaan",
-      "checkTheWork": "Memeriksa pekerjaan",
-      "runTheTeam": "Memimpin tim"
     },
     "referenceKinds": {
       "tmf": {
@@ -3697,7 +3688,6 @@
         "needsChanges": "perlu perubahan"
       },
       "outcomeStart": {
-        "recorded": "Direkam",
         "looksGood": "Sudah baik",
         "needsChanges": "Perlu perubahan"
       },
@@ -3726,35 +3716,15 @@
         "voiceNote": "Dijelaskan dalam catatan suara."
       },
       "waitingOn": "Menunggu {{name}}",
-      "waiting": "Menunggu",
-      "hero": {
-        "done": "Selesai",
-        "recording": "Sedang direkam",
-        "notStarted": "Belum dimulai",
-        "feedbackForYou": "Masukan untuk Anda jawab",
-        "inReview": "Sedang diperiksa",
-        "yourTurn": "Giliran Anda: {{kind}}",
-        "next": "Berikutnya: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Menunggu titik periksa {{step}}.",
         "done": "Tahap ini sudah selesai.",
         "movedPast": "Titik periksa dilewati, dengan alasan — tahap berikutnya boleh dilanjutkan. Urungkan dari Riwayat.",
         "checkpoint": "Titik periksa — tahap berikutnya menunggu tahap ini."
       },
-      "caption": {
-        "latestOf_other": "Terbaru dari {{count, number}}",
-        "recorded": "Direkam",
-        "older_other": "Lebih lama · {{count, number}} lebih baru"
-      },
       "startsAfter": "Dimulai setelah titik periksa {{step}}",
       "startsAfterCheckpoint": "Dimulai setelah titik periksa",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Belum diperiksa",
-      "notReviewedHere": "Belum diperiksa pada versi ini",
       "setAsideBecause": "Ditunda: {{reason}}",
-      "notYet": "Belum",
-      "whoOnVersion": "{{who}} pada {{version}}",
       "actions": {
         "reviewNow": "Periksa sekarang",
         "sendTo": "Kirim ke {{target}}",
@@ -3854,7 +3824,6 @@
       "guestMessageNoName": "Halo — bisakah Anda mendengarkan {{passage}} dalam {{language}} dan memberi tahu kami apa yang Anda pahami?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "Studi",
       "studyDone": "{{name}} · selesai",
       "studySteps_other": "{{name}} · {{done}} dari {{count, number}} langkah",
@@ -3923,54 +3892,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "selesai",
-        "answered": "masukan dijawab",
-        "current": "berikutnya",
-        "todo": "perlu dikerjakan",
-        "locked": "terkunci",
-        "attention": "perlu perhatian",
-        "waiting": "menunggu",
-        "checkpoint": "titik periksa",
-        "movedPast": "dilewati"
-      },
-      "kindOnVersion": "{{kind}} pada {{version}}",
-      "recording": "Merekam",
-      "partsNotPublished": "Bagian sudah direkam, belum diterbitkan",
-      "notRecorded": "Belum direkam",
-      "backToLatest": "Kembali ke versi terbaru",
-      "pill": {
-        "checkpoint": "Titik periksa",
-        "next": "Berikutnya",
-        "feedback": "Masukan"
-      },
-      "eitherOrder": "Urutan bebas",
-      "anyOrder": "Urutan bebas",
-      "allOptions": "{{step}}, semua pilihan",
-      "stepOptions": "Pilihan untuk tahap ini",
-      "done": "Selesai",
-      "allStepsDone": "Semua tahap {{flow}} sudah selesai.",
-      "hintSteps": "Ketuk sebuah tahap untuk membukanya. Pilihannya memungkinkan Anda meminta seseorang, mengatakan sudah terjadi, atau menundanya.",
-      "hintVersions": "Geser, atau ketuk ‹ ›, untuk melihat apa yang terjadi pada setiap versi.",
-      "earlier": "Versi sebelumnya",
-      "newer": "Versi lebih baru",
-      "versions": "Versi",
-      "playVersion": "Putar {{version}}",
-      "parts_other": "{{count, number}} bagian",
-      "openRecording": "Buka rekaman",
-      "madeAfter": "Dibuat setelah",
-      "madeAfterShow": "Dibuat setelah {{label}}. Tampilkan versi itu",
       "voiceFeedback": "Masukan suara",
-      "playVoiceFeedback": "Putar masukan suara",
-      "theMade": "{{what}}",
       "playMade": "Putar {{what}}",
-      "captured": "Yang direkam",
-      "playCaptured": "Putar yang direkam",
-      "ledToShow": "Menghasilkan {{version}}. Tampilkan",
-      "ledTo": "menghasilkan {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Dipertahankan, dengan alasan",
-      "showVersionHelp": "Menampilkan versi itu dan apa yang terjadi padanya."
+      "captured": "Yang direkam"
     },
     "page": {
       "skipReasons": {
@@ -5147,55 +5071,6 @@
       "nextCheck": "Pemeriksaan berikutnya",
       "checkNowHelp": "Menyelesaikan {{version}}, lalu membuka pemeriksaan berikutnya untuk Anda kerjakan sendiri sekarang."
     },
-    "tray": {
-      "help": "Bantuan",
-      "helpHint": "Kata kunci, studi, catatan, dan riwayat untuk perikop ini",
-      "helpSub": "Apa yang diketahui tim tentang perikop ini.",
-      "keyTerms": "Kata kunci",
-      "studyPill": "Studi {{pattern}} {{done}}/{{total}}",
-      "notes": "Catatan",
-      "history": "Riwayat",
-      "tied": "Dikaitkan dengan draf Anda.",
-      "noTerms": "Tidak ada kata kunci di perikop ini.",
-      "noRendering": "Belum ada kata",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Dikaitkan dengan draf Anda",
-      "noLanguageRendering": "Belum ada kata dalam {{language}}",
-      "tiedBadge": "Terkait",
-      "tying": "Mengaitkan…",
-      "tie": "Kaitkan dengan draf Anda",
-      "recordFirst": "Rekam dulu satu bagian; lalu Anda dapat mengaitkan istilah dengan draf Anda.",
-      "allTerms": "Semua kata kunci →",
-      "studyTitle": "Studi {{pattern}} · {{passage}}",
-      "openStudy": "Buka studi →",
-      "anchor": {
-        "passage": "Seluruh perikop",
-        "draft": "Sebuah draf",
-        "verse": "Ayat {{verse}}",
-        "term": "Kata kunci",
-        "study": "Studi"
-      },
-      "notesEmpty": "Catatan yang Anda tinggalkan di sini ikut bersama perikop — pemeriksa dan penerjemah berikutnya akan melihatnya.",
-      "noteAdded": "Catatan ditambahkan.",
-      "noteSheetSub": "Terkait dengan seluruh perikop. Catatan ini ikut bersama perikop ke pemeriksaan dan versi berikutnya.",
-      "saveNote": "Simpan catatan",
-      "firstVersion": "Ini akan menjadi versi pertama.",
-      "firstRecording": "Rekaman pertama.",
-      "saidInVoiceNote": "Diucapkan dalam catatan suara.",
-      "playWhatChanged": "Putar apa yang berubah di {{version}}",
-      "helpButtonHelp": "Membuka kata kunci, studi, catatan, dan riwayat untuk perikop ini.",
-      "termsTabHelp": "Menampilkan kata kunci dalam perikop ini dan cara bahasa Anda mengucapkannya.",
-      "studyTabHelp": "Menampilkan langkah-langkah studi. Angkanya adalah langkah yang selesai dari seluruhnya.",
-      "notesTabHelp": "Menampilkan catatan tim pada perikop ini.",
-      "historyTabHelp": "Menampilkan setiap versi yang sudah direkam, dan apa yang berubah.",
-      "termHelp": "Membuka kata kunci ini: artinya dan cara mengucapkannya.",
-      "termTiedHelp": "Dikaitkan dengan draf Anda. Membuka kata kunci ini: artinya dan cara mengucapkannya.",
-      "tieHelp": "Menandai kata kunci ini sudah diucapkan dalam draf Anda. Kaitan tidak dapat diurungkan.",
-      "allTermsHelp": "Membuka semua kata kunci, bukan hanya yang ada di perikop ini.",
-      "studyBarHelp": "Seberapa banyak studi yang sudah selesai. Berubah hijau saat semua langkah selesai.",
-      "openStudyHelp": "Membuka seluruh studi untuk perikop ini.",
-      "addNoteHelp": "Tinggalkan catatan pada perikop ini, dengan suara atau diketik. Catatan ini ikut bersama perikopnya."
-    },
     "vad": {
       "recordedFor": "Direkam selama {{time}}",
       "statusPausedHelp": "Dijeda selama sumber diputar. Angka: berapa banyak sejauh ini. Jam: lama waktu yang direkam.",
@@ -6104,17 +5979,9 @@
     },
     "parts": {
       "yourAnswer": "Jawaban Anda",
-      "questions": "Pertanyaan",
-      "requiredCount_other": "{{count, number}} wajib",
       "leftUnanswered": "Tidak dijawab:",
-      "answer": "Jawab",
-      "cantAnswer": "Tidak bisa menjawab ini?",
       "listen": "Dengarkan",
-      "firstRecording": "Rekaman pertama.",
-      "playVersion": "Putar Versi {{n}}",
-      "whatChanged": "Apa yang berubah:",
       "playWhatChanged": "Putar apa yang berubah",
-      "publishedBy": "Diterbitkan oleh {{name}} · {{when}}",
       "asked": "{{name}} meminta",
       "playDirections": "Putar petunjuk mereka",
       "toCompare": "{{kind}} untuk dibandingkan",
@@ -6128,38 +5995,14 @@
       "btNote": "Catatan penerjemah balik",
       "theirNote": "Catatan mereka",
       "playTheirNote": "Putar catatan mereka",
-      "recordings_other": "{{count, number}} rekaman",
-      "review": "Pemeriksaan",
-      "playRecorded": "Putar apa yang mereka rekam",
-      "revised": "Diperbaiki:",
-      "kept": "Dipertahankan:",
-      "newVersionAnswered": "Versi baru sudah menjawabnya.",
-      "keptAsIs": "Dibiarkan apa adanya.",
-      "nothingElse": "Tidak ada lagi yang dikatakan.",
-      "earlierReviews": "Pemeriksaan sebelumnya · {{kinds}}",
-      "fromTranslator": "Dari penerjemah",
       "playNote": "Putar catatan",
-      "teamStudy": "Studi tim · {{pattern}}",
-      "notStarted": "Belum dimulai",
-      "studyIntro": "{{summary}}. Apa yang dibahas tim sebelum membuat draf, dan apa yang mereka katakan. Ketuk sebuah langkah untuk melihat jawaban dan catatan mereka di tempatnya.",
       "openStudy": "Buka studi",
-      "bg": {
-        "source": "sumber",
-        "terms_other": "{{count, number}} istilah",
-        "notes_other": "{{count, number}} catatan",
-        "study": "studi tim",
-        "earlier_other": "{{count, number}} pemeriksaan sebelumnya"
-      },
       "background": "Latar belakang",
-      "stagesLabel": "Tahap pemeriksaan",
-      "backToStage": "Kembali ke {{stage}}",
-      "stageOf": "{{stage}}, tahap {{index, number}} dari {{total, number}}",
       "oneFewer": "Kurangi satu orang",
       "oneMore": "Tambah satu orang",
       "people_other": "{{count, number}} orang",
       "howManyListened": "Berapa orang yang mendengarkan?",
-      "counterHelp": "Mengubah jumlah orang yang mendengarkan. Ini tercatat di riwayat bersama pemeriksaan.",
-      "cantAnswerHelp": "Biarkan pertanyaan ini tidak dijawab. Anda menyebutkan alasannya."
+      "counterHelp": "Mengubah jumlah orang yang mendengarkan. Ini tercatat di riwayat bersama pemeriksaan."
     },
     "screen": {
       "notInLanguage": "Perikop ini tidak ada dalam bahasa ini",
@@ -6187,7 +6030,6 @@
       "whoIsListening": "Siapa yang mendengarkan?",
       "addDetails": "Tambah detail",
       "where": "Di mana",
-      "versionLatest": "Versi {{n}} (terbaru)",
       "retellingRecorded": "Cerita ulang direkam",
       "retelling": "Cerita ulang",
       "answerIt": "Jawab",
@@ -6372,7 +6214,6 @@
       "hideNotes_other": "Sembunyikan catatan pada ayat {{verse}}",
       "atTime": "di {{time}}",
       "findUnderMore": "Cari di Alkitab Lain.",
-      "noteAdded": "Catatan ditambahkan — catatan ini ikut bersama perikop ini",
       "noteOnVerse": "Catatan pada ayat {{verse}}",
       "noteOnVerseAt": "Catatan pada ayat {{verse}} · di {{time}}",
       "playYourNoteAt": "Putar catatan Anda di {{time}}",

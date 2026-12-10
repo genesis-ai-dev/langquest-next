@@ -19,7 +19,7 @@ describe('Share nearby on an iPhone', () => {
       'src/server/nearbyKey.native.ts', 'src/server/nearbyRelay.native.ts', 'src/nearby/nearbyPermissions.ios.ts'
     ]));
     // Not the web's stubs in their place.
-    for (const stub of ['src/shell/NearbyRow.tsx', 'src/nearby/useNearby.ts', 'src/nearby/nearbyLink.ts', 'src/server/nearbyKey.ts', 'src/nearby/nearbyPermissions.ts']) {
+    for (const stub of ['src/shell/NearbyRow.tsx', 'src/nearby/useNearby.ts', 'src/server/nearbyKey.ts', 'src/nearby/nearbyPermissions.ts']) {
       expect(files).not.toContain(stub);
     }
   });

@@ -12,8 +12,7 @@
 import { useKnownLanguages } from '../account/useKnownLanguages';
 import { firstKnown, knownFirst } from '../reference/knownModel';
 import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
-import { commands, replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
+import { replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -26,8 +25,7 @@ import { useHelpSpot, useHelpHost } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpClip, HelpHost, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
-import { indexesFor } from '../sync/indexes';
-import { Badge, Chip, ChipRow, Field, GhostBtn, Group, HelpInfo, HelpToggle, Ico, IconBtn, LinkBtn, NoteCard, PrimaryBtn, Row, type IconName } from '../ui/kit';
+import { Badge, Chip, ChipRow, Field, GhostBtn, Group, HelpInfo, HelpToggle, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import type { PassageView } from '../passage/passageView';
@@ -37,7 +35,6 @@ import { recordTarget } from '../moderation/reportTargets';
 import { clockMs, questionSource, YES_NO, yesNoLabel, type Stage, type StageId } from './capture';
 import { EarlierPane, VerseDot, VerseDots } from '../helps/reference';
 import { offersFor } from '../sources/model';
-import { useNoteStep } from '../checks/useNoteStep';
 import { lift } from '../ui/shadow';
 import { usePassagePlayer } from '../sources/usePassagePlayer';
 import type { Usage } from '../sources/useUsage';
@@ -574,7 +571,7 @@ export function SkipBtn(props: { onPress: () => void }) {
 }
 
 /** A tall white sheet (Background): grip, title and close, its own scroll; a dialog on a wide window. */
-export function TallSheet(props: { title: string; onClose: () => void; children: ReactNode }) {
+function TallSheet(props: { title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const wide = useLayout().kind !== 'phone';
   const host = useHelpHost(true);

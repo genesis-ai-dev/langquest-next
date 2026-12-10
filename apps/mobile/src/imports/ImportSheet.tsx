@@ -15,7 +15,7 @@ import { RunBuilding, RunReady } from './RunParts';
 import { importedItemId, importerName, importerTexts, importLanguageName, isOpen, languageChoices, newsIn, newsTexts, sourceNews, type Importer, type ImportRun } from './model';
 import type { PublishAnswer, StartAnswer } from './useImports';
 
-export interface ImportActions {
+interface ImportActions {
   start: (importer: string, languages: string[]) => Promise<StartAnswer>;
   stop: (runId: string) => Promise<boolean>;
   publish: (run: ImportRun, share: boolean) => Promise<PublishAnswer>;

@@ -1,7 +1,7 @@
-// One reader for a passage's sources (docs/reference-material.md): the
-// recorder's top pane, the study's Passage view and the reviewer's
-// Background all use it. It shows the passage's verses (a bridge is one
-// row) in a chosen version, the versions as chips (recommended first, each
+// A reader for a passage's sources (docs/reference-material.md), as the
+// explore screen shows a Bible (screens/sources.tsx). It shows the
+// passage's verses (a bridge is one row) in a chosen version, the
+// versions as chips (recommended first, each
 // saying whether it has audio and where it works), Play passage (only the
 // passage, across chapter files), the verse playing highlighted and kept in
 // view, a tap on a verse to play on from there, ±10 seconds, and each
@@ -26,9 +26,8 @@ import { emptyBibleText, type SourceOption, type VerseRow } from './model';
 import { PlayError } from './player';
 import { usePassagePlayer } from './usePassagePlayer';
 import type { Usage } from './useUsage';
-import { useChipMarks, usePassageSource, useSources, type PassageSources } from './useSources';
-import { choiceKey, chipLabel, copyrightLine, anchorClock } from './sourceText';
-import { useChoice, useOffer } from './useSourceChoice';
+import { useChipMarks, usePassageSource, type PassageSources } from './useSources';
+import { chipLabel, copyrightLine, anchorClock } from './sourceText';
 import { a11yState } from '../ui/a11yModel';
 
 /** Faith Comes By Hearing's terms for Bible Brain (DBP) content. */
@@ -64,21 +63,6 @@ interface SourceReaderProps {
   verse?: VerseExtras;
   /** The pane's scroll view, so the verse playing stays in view; the reader must sit directly in its content. */
   scrollRef?: RefObject<ScrollViewInstance | null>;
-}
-
-export function SourceReader(props: SourceReaderProps) {
-  const { ctx, unitId, languageId } = props;
-  const passage = useSources(ctx, unitId, languageId);
-  const [chosen, choose] = useChoice(choiceKey(ctx.session.actorId, ctx.language.orgId, languageId));
-  const option = passage.options.find((o) => o.itemId === chosen) ?? passage.options[0];
-
-  // Everything offered goes on the record; choosing a version is using it.
-  const usage = props.usage;
-  useOffer(usage, passage);
-
-  return <SourceView {...props} passage={passage} option={option}
-    onChoose={(o) => { choose(o.itemId); usage?.open(o.itemId); }}
-    onPlayed={(o) => usage?.open(o.itemId)} />;
 }
 
 /** The reader for given sources: also the explore screen's, for a Bible not yet chosen. */

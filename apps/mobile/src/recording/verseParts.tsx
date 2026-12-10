@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Text } from '../ui/text';
 import {
-  derivePartVerses, markForSpan, settlePartMarks, skippedVerses, tapPart, withPartMark,
+  derivePartVerses, markForSpan, settlePartMarks, tapPart, withPartMark,
   type PartLabel, type PartMark
 } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
@@ -543,9 +543,6 @@ const styles = StyleSheet.create({
   playDot: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   // The part playing, whichever player plays it.
   playDotOn: { backgroundColor: C.primary },
-  gap: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingLeft: space.md, paddingRight: space.xs,
-    borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: TINT.amber },
-  gapBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: target.min, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: C.card },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   verse: { width: 56, height: 56, borderRadius: radius.md + 2, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   verseOn: { backgroundColor: C.primary, borderColor: C.primary },

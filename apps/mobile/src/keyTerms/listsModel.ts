@@ -27,7 +27,7 @@ export interface KeyWordList {
 }
 
 /** Is this document a key-word list? */
-export function isKeyWordList(doc: LibraryDoc | null | undefined): doc is MaterialDoc {
+function isKeyWordList(doc: LibraryDoc | null | undefined): doc is MaterialDoc {
   return doc?.format === 'material@1' && doc.kind === 'key_terms';
 }
 
@@ -104,7 +104,7 @@ export function wordForms(word: Pick<KeyWordDoc, 'term' | 'match'>, language: st
 }
 
 /** A Bible the team reads, with the passage's verses in it. */
-export interface PassageBible { language: string; rows: readonly { key: string; text: string }[] }
+interface PassageBible { language: string; rows: readonly { key: string; text: string }[] }
 
 /** A list's word on a passage: the verses it is found in, and whether its list links it to these verses. */
 export interface WordHere {

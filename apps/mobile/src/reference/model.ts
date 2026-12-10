@@ -69,7 +69,7 @@ export type RecAction = 'recommend' | 'stop' | 'hide' | 'inherit';
  * organization recommends it), and turns on what does not (following the
  * organization again when it recommends it, else recommended here).
  */
-export function recToggle(r: RecState, level: Level): RecAction {
+function recToggle(r: RecState, level: Level): RecAction {
   if (level.kind === 'org') return r.org ? 'stop' : 'recommend';
   if (recOn(r)) return r.org ? 'hide' : 'inherit';
   return r.org ? 'inherit' : 'recommend';
@@ -91,12 +91,6 @@ export function recWrite(level: Level, itemId: string, action: RecAction): RecWr
   if (level.kind === 'org') return { to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId, recommended: action === 'recommend' } };
   const state: LanguageRecommendation = action === 'recommend' ? 'recommended' : action === 'hide' ? 'hidden' : 'inherit';
   return { to: 'language', languageId: level.languageId, type: 'v1.ReferenceSet', payload: { itemId, state } };
-}
-
-/** The write that puts things back as they were before `action` (Undo). */
-export function recUndo(r: RecState, level: Level, itemId: string): RecWrite {
-  if (level.kind === 'org') return { to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId, recommended: r.org } };
-  return { to: 'language', languageId: level.languageId, type: 'v1.ReferenceSet', payload: { itemId, state: r.language ?? 'inherit' } };
 }
 
 /** What the toast says after an action, from what it was before: recommended now, or no longer. */

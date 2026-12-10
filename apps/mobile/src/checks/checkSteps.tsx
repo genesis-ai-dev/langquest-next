@@ -21,7 +21,7 @@ import { dropIndex, moveTo, stepTitle } from '../admin/adminModel';
 /** The grip has nothing to tap: while help is on, a tap on it explains the drag instead. */
 const DRAG = () => undefined;
 
-export interface CheckStep {
+interface CheckStep {
   key: string;
   kindIds: string[];
   checkpoint: boolean;

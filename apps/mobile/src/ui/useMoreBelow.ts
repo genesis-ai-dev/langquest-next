@@ -4,7 +4,7 @@ import { moreBelow, nextStop, type ScrollMeasure } from './moreBelowModel';
 import { useReduceMotion } from './useReduceMotion';
 
 /** A scroll view or a list: what the arrow needs to scroll it. */
-export type Scrollable = {
+type Scrollable = {
   scrollTo?: (to: { y: number; animated?: boolean }) => void;
   scrollToOffset?: (to: { offset: number; animated?: boolean }) => void;
 };

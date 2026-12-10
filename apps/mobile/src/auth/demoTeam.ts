@@ -15,7 +15,7 @@ import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
 
 /** What the demo team is seeded into. */
-export interface DemoTarget { org: OrgHandle; language: LanguageHandle; isDev: boolean; actorId: string }
+interface DemoTarget { org: OrgHandle; language: LanguageHandle; isDev: boolean; actorId: string }
 
 /** Sign in as a persona (a real sign-in). */
 export function signInAs(p: Persona): Promise<void> {
@@ -27,7 +27,7 @@ export function signInAs(p: Persona): Promise<void> {
  * the flow comes from the library now, so the local server must have been
  * seeded (`npm run library:seed`).
  */
-export async function adoptStandardFlow(d: DemoTarget): Promise<void> {
+async function adoptStandardFlow(d: DemoTarget): Promise<void> {
   const orgId = d.language.orgId;
   const { data, error: failed } = await library.sharedItems('flow', 'Standard Bible Flow', 5);
   if (failed) throw new Error(failed.message);

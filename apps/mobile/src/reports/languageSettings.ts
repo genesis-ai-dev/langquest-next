@@ -5,7 +5,7 @@ import { serverTransport } from '../sync/serverTransport';
 import { getStore } from '../storage/store';
 
 /** A language's country, or what it aims to record and by when, as Reports' settings set them (decision 41). */
-export type LanguageSetting =
+type LanguageSetting =
   | { type: 'v1.LanguageCountrySet'; payload: EventPayloads['v1.LanguageCountrySet'] }
   | { type: 'v1.LanguageTargetSet'; payload: EventPayloads['v1.LanguageTargetSet'] };
 

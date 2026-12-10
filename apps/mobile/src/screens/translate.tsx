@@ -56,7 +56,7 @@
 // check, not a version.
 import {
   newCommandId, checkShows, cleanUpOf, commands, decodeHlc, derivePartVerses, derivePassage, draftsBy, keyTermsForUnit, madeFromStep, newestContent, partMarksFor, RECORD_STEP, skippedVerses, versesInChapter, type PartLabel,
-  type CleanUpChoice, type EventSpec, type KeyWordDoc, type KindDef, type LanguageState, type PartMark, type PassageNote, type Version
+  type CleanUpChoice, type EventSpec, type KeyWordDoc, type LanguageState, type PartMark, type PassageNote
 } from '@langquest-next/core';
 import type { KeyWordList } from '../keyTerms/listsModel';
 import * as Crypto from 'expo-crypto';
@@ -69,13 +69,12 @@ import { HelpBadge, HelpClip, HelpQuiet } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
-import { Banner, Card, Chip, ChipRow, EmptyState, Field, Header, Ico, LinkBtn, PrimaryBtn, Screen, SectionLabel, Sheet, SmallBtn } from '../ui/kit';
+import { Banner, EmptyState, Header, Ico, LinkBtn, Screen, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { ReferenceRecordings, SourcePlayer } from '../passage/passageSourceAudio';
-import { feedbackSource, passageCrumbs, versionTitle, type PassageView } from '../passage/passageView';
+import { ReferenceRecordings } from '../passage/passageSourceAudio';
+import { passageCrumbs, versionTitle, type PassageView } from '../passage/passageView';
 import { usePassage } from '../passage/usePassage';
-import { useBackTranslationDraft } from '../recording/useBackTranslationDraft';
-import { CardList, RecordButton, RecorderProblem, SaveProblem, type ListedCard } from '../recording/parts';
+import { RecorderProblem, SaveProblem } from '../recording/parts';
 import { SplitPane } from '../recording/SplitPane';
 import { MIN_BOTTOM, MIN_BOTTOM_RECORDING, rememberedSplit } from '../recording/splitModel';
 import { useListenLoop } from '../recording/useListenLoop';
@@ -85,11 +84,11 @@ import { RecordingView } from '../recording/RecordingView';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { VerseTile } from '../recording/verseParts';
 import {
-  backTranslationDraftKey, canPublish, cardDurations, cleanUpNoteOf, clearListSpecs, doneShows, draftToOpen, emptyDraftParams, labelAt, marksForSaid, marksKeepingLabels, marksOf, movedList, partMaker,
+  canPublish, cardDurations, cleanUpNoteOf, clearListSpecs, doneShows, draftToOpen, emptyDraftParams, labelAt, marksForSaid, marksKeepingLabels, marksOf, movedList, partMaker,
   removeCardSpecs, restoreSpecs, sameCards, slotRows, targetNumber,
   changedParts, historyFits, parsePartsHistory, partsHistoryKey,
   type CleanUpNote, type PartsHistory, type PartsSnap, type RecordTarget, type SlotRow,
-  termsInText, tiedTermIds, tieTermsSpecs, unsavedParts, workingCards
+  termsInText, tiedTermIds, tieTermsSpecs, workingCards
 } from '../recording/workspaceModel';
 import { DragScrollContext } from '../recording/useDragRows';
 import { useDragScroll } from '../recording/useDragScroll';
@@ -99,16 +98,14 @@ import { didStep, emptyHistory, redoStep, undoStep } from '../ui/undoModel';
 import { getReferenceSlides } from '../passage/passageResources';
 import { pendingPassageCards } from '../recording/recordingFlow';
 import { failureMessage } from '../diagnostics/report';
-import { RequestBanner } from '../reviewing/parts';
 import { contractsFor } from '../shell/screenContracts';
 import { BackTranslationBody } from '../recording/btWorkspace';
-import { SourceReader } from '../sources/SourceReader';
 import { GuideNav, GuideStep } from '../study/guide';
 import { mmss, partLabel, recorderLines, refChips, totalMs, type RefChip } from '../recording/model';
 import { passageVerseKeys } from '../recording/verseModel';
 import { draftName, draftOf, startedFrom } from '../passage/versionsModel';
 import { catalogVerses } from '../sources/model';
-import { QuietLink, RefChips, type ChipItem } from '../recording/blocks';
+import { RefChips, type ChipItem } from '../recording/blocks';
 import { checkName } from '../admin/adminModel';
 import { PublishScreen, type DoneAsk } from '../recording/publish';
 import { goesWhenConnected, nextAfterDone, recordCan, sentText, usualTargets } from '../passage/recordModel';
@@ -129,7 +126,7 @@ import { useBible } from '../helps/useBible';
 import { useUsage } from '../sources/useUsage';
 import { useStudyGuide } from '../study/useStudyGuides';
 import { studyProgress } from '../study/progress';
-import { C, radius, space, TINT, withAlpha } from '../ui/theme';
+import { C, space } from '../ui/theme';
 import { useRecorder, type RecordedCard } from '../recording/useRecorder';
 import { useClipsReach } from '../audio/useClipsReach';
 import { canHear, unheardOf } from '../audio/clipReachModel';
@@ -937,16 +934,10 @@ export function BackTranslation(ctx: Ctx) {
 
 const styles = StyleSheet.create({
   bar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, minHeight: 48, backgroundColor: C.card },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   // The workspace (demo ADR-036): the reference on the screen's ground, the recorder on white.
   refPane: { backgroundColor: C.bg },
   wsRecordPane: { backgroundColor: C.card },
   recordBody: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.lg, gap: space.md },
-  // Back translation (LAN-23): each half its own ground, so the two read as
-  // different places: the version cool (the brand's pale tint), your parts
-  // warm (the red tint). Cards on both stay white, so text keeps its contrast.
-  sourcePane: { backgroundColor: C.light },
-  recordPane: { backgroundColor: withAlpha(C.red, 0.08) },
   paneBody: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.lg, gap: space.md }
 });
 

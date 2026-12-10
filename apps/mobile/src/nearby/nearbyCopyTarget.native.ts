@@ -21,7 +21,7 @@ import { phoneSharedFor } from '../library/sharedTeammate.native';
  */
 
 /** The first of the two streams' needs, the language's before the organization's: what Share nearby says. */
-export function copyNeedOf(language: CopyNeed, org: CopyNeed): CopyNeed {
+function copyNeedOf(language: CopyNeed, org: CopyNeed): CopyNeed {
   return language ?? org;
 }
 

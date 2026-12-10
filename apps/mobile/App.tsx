@@ -646,10 +646,10 @@ function OrgWork(props: Who & {
   const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
     <>
       {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
-      {statusShown ? <SyncIndicator ctx={ctx} language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <SyncIndicator ctx={ctx} language={language} onPress={() => openChrome('sync_status')} /> : null}
       {statusShown ? <HeaderNearby ctx={ctx} state={nearbyButton} onOpen={() => openChrome('share_nearby')} /> : null}
     </>
-  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org, nearbyButton]);
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, nearbyButton]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);

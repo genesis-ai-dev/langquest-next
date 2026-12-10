@@ -574,7 +574,7 @@ function marked(text: string, query: string | undefined): ReactNode {
  * card someone opened stays open when they come Back.
  */
 /** A fold's summary needing attention: amber for something to do, red for something refused. */
-export type DisclosureTone = 'amber' | 'red';
+type DisclosureTone = 'amber' | 'red';
 
 /**
  * A fold: a title, a one-line summary and, tapped, what is inside. With no
@@ -1283,7 +1283,6 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: measure.column, alignSelf: 'center' },
   footerActions: { width: '100%', maxWidth: measure.action, alignSelf: 'center', gap: space.sm },
   pressed: { opacity: 0.7 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: C.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   headerBar: { backgroundColor: C.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   headerCentred: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, backgroundColor: C.bg },

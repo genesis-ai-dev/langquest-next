@@ -15,7 +15,6 @@ import {
 } from '@langquest-next/core';
 import { bookName } from '../i18n/coreText';
 import { currentLocale, t } from '../i18n';
-import { formatNumber } from '../i18n/format';
 import { booksInScope, languageScopeLabel, type LanguageScope } from '../org/orgAdmin';
 
 // ---- the four questions -------------------------------------------------------------
@@ -27,7 +26,7 @@ export const QUESTIONS = [
   { id: 'checks', icon: 'flow' },
   { id: 'invite', icon: 'qr' }
 ] as const;
-export type QuestionId = (typeof QUESTIONS)[number]['id'];
+type QuestionId = (typeof QUESTIONS)[number]['id'];
 
 /** A question as the admin reads it: "What will they record?". */
 export function questionLabel(id: QuestionId): string {
@@ -39,7 +38,7 @@ export function questionLabel(id: QuestionId): string {
   }
 }
 
-export interface ReadyFacts {
+interface ReadyFacts {
   /** The language records against a template. */
   template: boolean;
   /** Bibles, guides or notes are offered to its team (recommended for it). */
@@ -123,7 +122,7 @@ export function recordKind(doc: TemplateDoc | null | undefined): RecordKind | nu
 }
 
 /** What a template divides the work into, as a choice's title: "Bible stories". */
-export function recordTitle(kind: RecordKind): string {
+function recordTitle(kind: RecordKind): string {
   switch (kind) {
     case 'stories': return t('admin.record.stories');
     case 'chapters': return t('admin.record.chapters');
@@ -144,33 +143,6 @@ export function readableRef(ref: string): string {
   const m = /^([1-3A-Z]{3})\s+(.*)$/.exec(ref.trim());
   if (!m) return ref;
   return t('admin.reference', { book: bookLabel(m[1]!), place: m[2]!.replace(/-/g, '–') });
-}
-
-/**
- * A few of what they would record, to show under a choice: named stories
- * ("The lost sheep · Luke 15:1–7"), the lost sheep and coin first when the
- * set has them (everyone knows them); an outline's first items.
- */
-export function recordExamples(doc: TemplateDoc | null | undefined, n = 2): string[] {
-  if (!doc) return [];
-  if (doc.structure === 'outline') return (doc.outline ?? []).slice(0, n).map((o) => o.title);
-  const books = templateBooks(doc);
-  const passages = books.flatMap((b) => (b.divide === 'passages' ? b.passages ?? [] : []));
-  if (passages.length) {
-    const named = passages.filter((p) => p.name);
-    const list = named.length ? named : passages;
-    const luke15 = list.findIndex((p) => /^LUK 15:/.test(p.ref));
-    const from = luke15 >= 0 ? luke15 : 0;
-    return list.slice(from, from + n).map((p) => (p.name ? `${p.name} · ${readableRef(p.ref)}` : readableRef(p.ref)));
-  }
-  const byChapter = books.filter((b) => b.divide === 'chapters');
-  if (byChapter.length) {
-    const luke = byChapter.some((b) => b.book === 'LUK');
-    const book = luke ? 'LUK' : byChapter[0]!.book;
-    const first = luke ? 15 : 1;
-    return Array.from({ length: n }, (_, i) => t('admin.bookChapter', { book: bookLabel(book), chapter: formatNumber(first + i) }));
-  }
-  return books.slice(0, n).map((b) => bookLabel(b.book));
 }
 
 /** Which part of the Bible a language's books are, as the testament pills read it. */
@@ -341,13 +313,6 @@ export function flowTitle(steps: readonly PlainStep[], kinds: readonly KindDef[]
   return t('admin.flow.then', { before, last: list.at(-1)!.noun });
 }
 
-/** The same, shorter, for a summary line: "Team, community, consultant". */
-export function flowShort(steps: readonly PlainStep[], kinds: readonly KindDef[]): string {
-  const list = checkKinds(steps, kinds, (k) => k.short);
-  if (list.length === 0) return flowTitle(steps, kinds);
-  return [list[0]!.shortFirst, ...list.slice(1).map((k) => k.short)].join(t('admin.list.separator'));
-}
-
 /** "One check", "3 checks", "Done once recorded". */
 export function flowSub(steps: readonly PlainStep[]): string {
   // Each check counts, two at the same time as two (decision 91).
@@ -380,7 +345,7 @@ export function flowWho(steps: readonly PlainStep[], kinds: readonly KindDef[]):
 
 export type PlainRoleId = 'translate' | 'check' | 'backtranslate' | 'lead';
 
-export const PLAIN_ROLES: { id: PlainRoleId; icon: 'mic' | 'check' | 'globe' | 'people' }[] = [
+const PLAIN_ROLES: { id: PlainRoleId; icon: 'mic' | 'check' | 'globe' | 'people' }[] = [
   { id: 'translate', icon: 'mic' },
   { id: 'check', icon: 'check' },
   { id: 'backtranslate', icon: 'globe' },

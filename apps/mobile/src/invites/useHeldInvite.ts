@@ -178,7 +178,7 @@ export function useHeldInvite(actorId: string | null, joined: (orgId: string) =>
 }
 
 /** The held invite, kept current for a screen. `undefined` until read. */
-export function useHeld(): HeldInvite | null | undefined {
+function useHeld(): HeldInvite | null | undefined {
   const [held, setHeld] = useState<HeldInvite | null | undefined>(undefined);
   useEffect(() => {
     let active = true;

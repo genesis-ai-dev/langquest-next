@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { languageLabel } from '../admin/adminModel';
 
 /** What the server last found new at the source, by part (for FIA, a language): guides added, and guides at a new version. */
-export type SourceNews = Record<string, { added: number; updated: number }>;
+type SourceNews = Record<string, { added: number; updated: number }>;
 
 /** An importer LangQuest turned on for the organization, with what is new at its source since the last published import. */
 export interface Importer { importer: string; source: string; granted_at: string; checked_at?: string | null; found?: SourceNews | null }
@@ -14,7 +14,7 @@ export interface Importer { importer: string; source: string; granted_at: string
 export interface ImportedItem { itemId: string; kind: 'material'; name: string; description: string; docHash: string; count: number; language: string }
 
 /** Where a run stands, worked out on the server from its times. */
-export type RunState = 'waiting' | 'importing' | 'ready' | 'published' | 'failed' | 'withdrawn';
+type RunState = 'waiting' | 'importing' | 'ready' | 'published' | 'failed' | 'withdrawn';
 
 export interface ImportRun {
   id: string;
@@ -37,7 +37,7 @@ export interface ImportRun {
  * repository's folders, October 2026). English first; the run tells the
  * admin if one has gone.
  */
-export const FIA_LANGUAGES = ['eng', 'apd', 'arb', 'bis', 'fas', 'fra', 'hau', 'hin', 'ind', 'nep', 'por', 'rus', 'spa', 'swh', 'tpi', 'zhs', 'zht'] as const;
+const FIA_LANGUAGES = ['eng', 'apd', 'arb', 'bis', 'fas', 'fra', 'hau', 'hin', 'ind', 'nep', 'por', 'rus', 'spa', 'swh', 'tpi', 'zhs', 'zht'] as const;
 
 /** A language's name in the language showing, Aquifer's codes for Chinese too. */
 export const importLanguageName = (code: string): string => languageLabel(code);
@@ -51,16 +51,13 @@ export const importLanguageName = (code: string): string => languageLabel(code);
 export const AOSN_LANGUAGES = ['eng', 'arb', 'fra', 'hin', 'ind', 'por', 'rus', 'spa', 'swh', 'zht'] as const;
 
 /** The languages an importer offers. */
-export const importLanguages = (importer: string): readonly string[] => (importer === 'aquifer-notes' ? AOSN_LANGUAGES : FIA_LANGUAGES);
+const importLanguages = (importer: string): readonly string[] => (importer === 'aquifer-notes' ? AOSN_LANGUAGES : FIA_LANGUAGES);
 
 /** The languages to offer, English first and the rest by name. */
 export function languageChoices(importer: string): { code: string; name: string }[] {
   const [first, ...rest] = importLanguages(importer).map((code) => ({ code, name: importLanguageName(code) }));
   return [first!, ...rest.sort((a, b) => a.name.localeCompare(b.name))];
 }
-
-/** FIA's languages to offer, English first and the rest by name. */
-export const fiaLanguageChoices = () => languageChoices('fia');
 
 /** The library item a language of an import becomes (server/publisherImport.ts makes the same ids). */
 export const importedItemId = (importer: string, lang: string): string => (importer === 'aquifer-notes' ? `aosn.${lang}` : `fia.${lang}`);

@@ -23,7 +23,7 @@ export function useStudyGuide(ctx: Ctx, unitId: string | null | undefined): Stud
  * Guides for many passages at once (the offline prefetch, decisions.md 61).
  * A passage missing from the map has no guide, or its documents have not loaded.
  */
-export function useStudyGuides(ctx: Ctx, unitIds: readonly string[]): Map<string, StudyGuide> {
+function useStudyGuides(ctx: Ctx, unitIds: readonly string[]): Map<string, StudyGuide> {
   return useStudyGuideSet(ctx, unitIds).guides;
 }
 

@@ -7,7 +7,7 @@ import {
 } from '@langquest-next/core';
 import { buildOrgFixture } from '../../../packages/core/test/fixtures';
 import {
-  draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUndoFor, flowUse, holdersOf, isFiaTerm, libraryMaterialLine,
+  draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, holdersOf, isFiaTerm, libraryMaterialLine,
   libraryQuestions, matchesTerm, materialDocFrom, materialItemId, moveStep, newKindId, nextFieldId, parseRefLinks, PRIVILEGE_INFO,
   questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView, roleRows, scopeName, termsInPassage, termWords,
   viewLevelFrom
@@ -69,7 +69,7 @@ describe('roles', () => {
 });
 
 describe('review flows', () => {
-  const H1 = 'a'.repeat(64), H2 = 'b'.repeat(64);
+  const H1 = 'a'.repeat(64);
   const quick: FlowDoc = {
     format: 'flow@1', name: 'Quick Check', description: 'A peer, then sign-off.', deps: [],
     kinds: [{ id: 'peer', name: 'Peer Review', description: '', usualReviewer: '' }, { id: 'final', name: 'Final', description: '', usualReviewer: '' }],
@@ -85,28 +85,6 @@ describe('review flows', () => {
     expect(use.steps.map((s) => s.kindIds)).toEqual([['peer'], ['final']]);
     p.run(commands(p.state()).saveFlowSteps({ commandId: 'c', steps: [{ kindIds: ['peer'], checkpoint: false }] }));
     expect([flowLabel(flowUse(p.state())), flowUse(p.state()).itemId]).toEqual(['Custom flow', null]);
-  });
-
-  it('Undo puts back the flow the language had, a library one or its own steps', () => {
-    const p = language();
-    expect(flowUndoFor(p.state())).toBeNull();
-    p.run(selectFlowSpecs(p.state(), { commandId: 'a', itemId: 'quick.x1', docHash: H1, doc: quick }));
-    const lib = flowUndoFor(p.state())!;
-    expect(lib.flow).toMatchObject({ itemId: 'quick.x1', docHash: H1 });
-    const other: FlowDoc = { ...quick, name: 'Other', steps: [{ stepId: 's1', kindIds: ['final'] }] };
-    p.run(selectFlowSpecs(p.state(), { commandId: 'b', itemId: 'other.x2', docHash: H2, doc: other }));
-    expect(deriveFlow(p.state()).name).toBe('Other');
-    p.run(commands(p.state()).restoreFlow({ commandId: 'u', previous: lib }));
-    expect(deriveFlow(p.state()).name).toBe('Quick Check');
-    expect(deriveFlow(p.state()).steps.map((s) => s.kindIds[0])).toEqual(['peer', 'final']);
-
-    // Its own steps come back as they were.
-    p.run(commands(p.state()).saveFlowSteps({ commandId: 'c', steps: [{ kindIds: ['final'], checkpoint: true }] }));
-    const own = flowUndoFor(p.state())!;
-    p.run(selectFlowSpecs(p.state(), { commandId: 'd', itemId: 'quick.x1', docHash: H1, doc: quick }));
-    p.run(commands(p.state()).restoreFlow({ commandId: 'e', previous: own }));
-    expect(flowLabel(flowUse(p.state()))).toBe('Custom flow');
-    expect(deriveFlow(p.state()).steps.map((s) => [s.kindIds, s.checkpoint])).toEqual([[['final'], true]]);
   });
 
   it('publishes a valid flow document: empty steps dropped, ids kept, kinds carried whole', () => {
@@ -261,15 +239,5 @@ describe('key terms', () => {
     expect(isFiaTerm({ termId: 'fia:t63' })).toBe(true);
     expect(isFiaTerm({ termId: 'kt1' })).toBe(false);
     expect(matchesTerm({ term: 'grace', gloss: 'Undeserved favour' }, 'FAVOUR')).toBe(true);
-  });
-});
-
-describe('the role editor groups', () => {
-  it('puts every permission in exactly one group (demo ADR-039)', async () => {
-    const { PRIVILEGE_GROUPS } = await import('../src/config/model');
-    const { PRIVILEGES } = await import('@langquest-next/core');
-    const all = PRIVILEGE_GROUPS.flatMap((g) => g.privileges);
-    expect(new Set(all).size).toBe(all.length);
-    expect([...all].sort()).toEqual([...PRIVILEGES].sort());
   });
 });

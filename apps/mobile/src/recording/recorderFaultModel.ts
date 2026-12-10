@@ -14,7 +14,7 @@ import type { AudioCounter } from '@langquest-next/sync';
 /** Where in recording a fault happened; the `where` of its `error` record is `recorder:<stage>`. */
 export type RecorderStage = 'start' | 'stop' | 'segment' | 'save' | 'configure' | 'vad' | 'native';
 
-export type RecorderFaultCode = 'perm' | 'engine' | 'write' | 'nospace' | 'encode' | 'interrupted' | 'other';
+type RecorderFaultCode = 'perm' | 'engine' | 'write' | 'nospace' | 'encode' | 'interrupted' | 'other';
 
 /** What the recorder was doing when it failed, as the `audio` tally counts it; `native` is the module's own `onError`. */
 export type RecorderFailure = 'startFail' | 'stopFail' | 'saveFail' | 'native' | null;

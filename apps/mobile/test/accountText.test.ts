@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
 import {
   firstName, groupByRead, joinRequestIdOf, ownName, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
-  WELCOME_POINTS, withArticle
+  WELCOME_POINTS
 } from '../src/account/accountText';
 
 const people: Record<string, string> = { sarah: 'Sarah Kim', ayen: 'Ayen Deng', me: 'You' };
@@ -83,11 +83,6 @@ describe('welcome', () => {
     expect(teamLabel({ level: 'language', languageId: 'L9' }, names)).toBe('Wycliffe Associates');
     expect(teamLabel({ level: 'org' }, names)).toBe('Wycliffe Associates');
     expect(teamLabel(undefined, names)).toBe('Wycliffe Associates');
-  });
-
-  it('uses the right article', () => {
-    expect(withArticle('Translator')).toBe('a Translator');
-    expect(withArticle('Organization Admin')).toBe('an Organization Admin');
   });
 
   it("has three short Vision cards (ONB-2), in the demo's words", () => {

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatQuestionField, materialView, validateDoc, type KindDef, type MaterialDoc } from '@langquest-next/core';
 import {
-  addPart, baseVersificationChoice, defineMaterialInput, fieldRestores, fieldWrites, libraryMaterialDoc, materialChanges, materialFieldIds,
+  addPart, baseVersificationChoice, defineMaterialInput, fieldWrites, libraryMaterialDoc, materialChanges, materialFieldIds,
   materialReady, materialScopeName, normalizedQuestion, partOfUnit, questionTypes, sortQuestionSets, storedQuestion, templatePartChoices,
   versificationChoices
 } from '../src/reference/materialModel';
@@ -75,10 +75,9 @@ describe('what saving material would write', () => {
     expect(emptied).toEqual([{ fieldId: 'q2', text: '', before: 'Two?' }]);
   });
 
-  it('writes the new text and puts back the old on Undo', () => {
+  it('writes the new text', () => {
     const changes = [{ fieldId: 'a', text: 'new', before: 'old' }];
     expect(fieldWrites(changes)).toEqual([{ fieldId: 'a', text: 'new' }]);
-    expect(fieldRestores(changes)).toEqual([{ fieldId: 'a', text: 'old' }]);
   });
 });
 

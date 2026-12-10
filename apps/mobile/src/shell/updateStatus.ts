@@ -51,13 +51,8 @@ export function updateStatus(u: UpdateSignals): UpdateStatus | null {
   return null;
 }
 
-/** Why the last check or download failed, for diagnostics; null when nothing failed. */
-export function updateFailure(u: UpdateSignals): Error | null {
-  return u.isUpdatePending ? null : u.downloadError ?? u.checkError ?? null;
-}
-
 /** A failed check or download as diagnostics count it (`expected`, never its words). */
-export interface UpdateFailureNote {
+interface UpdateFailureNote {
   /** A download that failed (an update that would not come whole) is not a check that failed. */
   where: 'update check' | 'update download';
   error: Error;
@@ -86,7 +81,7 @@ export function updateFailureNote(u: UpdateSignals): UpdateFailureNote | null {
 }
 
 /** A fixed code for an update that would not come, from expo-updates' words. */
-export function updateFailureCode(message: string): string {
+function updateFailureCode(message: string): string {
   return classifyTransferFailure(new Error(message));
 }
 

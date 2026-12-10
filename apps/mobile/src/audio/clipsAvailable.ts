@@ -7,7 +7,7 @@ import { audioFormat } from './audioFormat';
 import { clipReach, type ClipReach } from './clipReachModel';
 
 /** Every card is a file on this device. */
-export function clipsHere(language: LanguageHandle, hashes: readonly string[]): boolean {
+function clipsHere(language: LanguageHandle, hashes: readonly string[]): boolean {
   const state = language.state;
   return !!state && hashes.length > 0 && hashes.every((hash) => !!language.blobs.uriFor({ hash, format: audioFormat(state, hash) }));
 }

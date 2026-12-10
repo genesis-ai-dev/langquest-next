@@ -139,7 +139,7 @@ function linkedLine(word: KeyWordDoc): string | null {
  * was typed in bold), how many passages its list links it to, Ours for the
  * team's own and its list's short name, and the team's word to play.
  */
-export function KeyWordResultRow(props: { ctx: Ctx; result: KeyWordResult<KeyTermView>; query: string; language: string; last: boolean; current?: boolean; onPress: () => void }) {
+function KeyWordResultRow(props: { ctx: Ctx; result: KeyWordResult<KeyTermView>; query: string; language: string; last: boolean; current?: boolean; onPress: () => void }) {
   const { result: r } = props;
   const voice = r.own ? [...r.own.adjustments].reverse().find((a) => a.blobHash)?.blobHash : undefined;
   const linked = r.from ? linkedLine(r.from.word) : null;

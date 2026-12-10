@@ -24,7 +24,6 @@ const outputs = [
   ['android-icon-foreground.png', svg({ size: 512, scale: ADAPTIVE })],
   ['android-icon-background.png', svg({ size: 512, bg: '#000', scale: 0 })],
   ['android-icon-monochrome.png', svg({ size: 432, scale: ADAPTIVE })],
-  ['splash-icon.png', svg({ size: 1024, bg: '#000', radius: 22, scale: 0.9 })],
   ['favicon.png', svg({ size: 48, bg: '#000', radius: 22 })]
 ];
 

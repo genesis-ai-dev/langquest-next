@@ -4,9 +4,8 @@ import {
   recordTimeline, SEED_ROLES, type AnyEvent, type EventPayloads, type EventType, type OrgState, type Scope
 } from '@langquest-next/core';
 import {
-  answerAttachments, answeredQuestions, askCandidates, currentStepId, describeEntry, feedbackNames, gridKindIds, heroHeadline, historySummary,
-  kindLineText, kindRowActions, kindRowSub, kindPathState, lastReviewOn, ledTo, listenersOf, madeAfter, nextQuestionType, nobodyElseReviews, oldKindLineText, oldStepState,
-  oldStepSummary, openCheckFor, pathState, sendTargetLabel, stepSheetSub, stepSummary, versionCaption
+  answeredQuestions, askCandidates, currentStepId, describeEntry, gridKindIds, historySummary, kindRowActions, kindRowSub, listenersOf, nextQuestionType,
+  nobodyElseReviews, openCheckFor, sendTargetLabel, stepSheetSub
 } from '../src/passage/recordTextModel';
 import { requestIsMine, sendToInput, usualTargetFor } from '../src/passage/sendTarget';
 import { hiddenText } from '../src/moderation/model';
@@ -72,62 +71,14 @@ const record = (p: ReturnType<typeof language>, cmd: string, cards: string[], no
   p.run('akol', (c) => c.publishVersion({ commandId: cmd, unitId: 'john3', cardHashes: cards, ...(note ? { note } : {}) }));
 const all = { review: true, ask: true, log: true, skip: true };
 
-describe('the passage record hero', () => {
-  it('says Not started, then Next with the open kinds of the first step', () => {
-    const p = language();
-    expect(heroHeadline(p.passage(), p.kinds(), 'akol', name)).toBe('Not started');
-    record(p, 'v1', ['c1']);
-    expect(heroHeadline(p.passage(), p.kinds(), 'akol', name)).toBe('Next: Peer check + Back translation');
-  });
-
-  it('feedback belongs to the latest version’s author: theirs to answer, everyone else waits on them', () => {
-    const p = language();
-    record(p, 'v1', ['c1']);
-    const take = p.passage().latest!.takeId;
-    p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [take], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 3 is unclear' }));
-    const s = p.passage();
-    expect(heroHeadline(s, p.kinds(), 'akol', name)).toBe('Feedback for you to answer');
-    expect(heroHeadline(s, p.kinds(), 'ayen', nameFor('ayen'))).toBe('Waiting on Akol');
-    expect(heroHeadline(s, p.kinds(), 'deng', nameFor('deng'))).toBe('Waiting on Akol');
-    expect(feedbackNames(s, p.kinds())).toBe('Peer check');
-  });
-
-  it('an asked kind reads as your turn for the person asked, waiting for anyone else', () => {
-    const p = language();
-    record(p, 'v1', ['c1']);
-    p.run('akol', (c) => c.ask({ commandId: 'a1', unitId: 'john3', what: 'review', kindId: 'peer', profileId: 'ayen' }));
-    p.run('akol', (c) => c.ask({ commandId: 'a2', unitId: 'john3', what: 'review', kindId: 'bt', profileId: 'ayen' }));
-    const s = p.passage();
-    expect(heroHeadline(s, p.kinds(), 'ayen', nameFor('ayen'))).toBe('Your turn: Peer check + Back translation');
-    expect(heroHeadline(s, p.kinds(), 'deng', nameFor('deng'))).toBe('Waiting on Ayen');
-    expect(pathState(s.steps[0]!, true)).toBe('waiting');
-  });
-});
-
 describe('the step path', () => {
-  it('marks the next step current, a checkpoint’s later steps locked, and answered feedback as still open', () => {
+  it('says why a step after a checkpoint waits, and nothing for a step that is simply its checks', () => {
     const p = language();
     record(p, 'v1', ['c1']);
-    let s = p.passage();
-    expect(pathState(s.steps[0]!, true)).toBe('current');
-    expect(pathState(s.steps[3]!, false)).toBe('locked');
+    const s = p.passage();
     expect(stepSheetSub(s.steps[3]!)).toBe('Waits for the Consultant Check checkpoint.');
     // No explaining a step that is simply its checks (decision 91).
     expect(stepSheetSub(s.steps[0]!)).toBe('');
-
-    const take = s.latest!.takeId;
-    p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [take], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Fix it' }));
-    s = p.passage();
-    expect(pathState(s.steps[0]!, true)).toBe('attention');
-    expect(kindPathState(s.steps[0]!.kinds[0]!, s.steps[0]!, true)).toBe('attention');
-    record(p, 'v2', ['c2'], 'Clearer verse 3');
-    p.run('deng', (c) => c.produceContent({ commandId: 'bt1', fromTakeId: p.passage().latest!.takeId, kindId: 'bt', cards: [{ hash: 'b1', durationMs: 1000 }] }));
-    s = p.passage();
-    // Answering is not a verdict: the check is open again, for its reviewer (decided 2026-10-13).
-    expect(s.steps[0]!.complete).toBe(false);
-    expect(kindPathState(s.steps[0]!.kinds[0]!, s.steps[0]!, true)).toBe('current');
-    expect(kindPathState(s.steps[0]!.kinds[1]!, s.steps[0]!, true)).toBe('complete');
-    expect(pathState(s.steps[0]!, true)).toBe('current');
   });
 });
 
@@ -384,43 +335,6 @@ describe('the journey (REC-2, REC-2a, ADR-030)', () => {
     p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [p.passage().latest!.takeId], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 3' }));
     const s = p.passage();
     expect(currentStepId(s)).toBe(s.steps[0]!.step.id);
-    expect(stepSummary(s.steps[0]!, p.kinds(), name)).toBe('Peer check: Needs changes · Back translation: Looks good');
-    expect(stepSummary(s.steps[3]!, p.kinds(), name)).toBe('Starts after the Consultant Check checkpoint');
-  });
-
-  it('flips between versions: what each heard, which version answered it, and what a version was made after', () => {
-    const p = language();
-    record(p, 'v1', ['c1']);
-    const first = p.passage().latest!;
-    p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [first.takeId], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Fix it' }));
-    record(p, 'v2', ['c2'], 'Clearer verse 3');
-    const s = p.passage();
-    expect(versionCaption(1, 2)).toBe('Latest of 2');
-    expect(versionCaption(0, 2)).toBe('Older · 1 newer');
-    expect(versionCaption(0, 1)).toBe('Recorded');
-    const heard = lastReviewOn(s, 'peer', 1);
-    expect(heard?.comment).toBe('Fix it');
-    expect(lastReviewOn(s, 'peer', 2)).toBeUndefined();
-    expect(oldKindLineText(heard, p.kinds().find((k) => k.id === 'peer'), name)).toBe('Needs changes · Ayen');
-    expect(oldKindLineText(undefined, undefined, name)).toBe('Not reviewed on this version');
-    expect(oldStepSummary(['peer', 'bt'], [heard, undefined], p.kinds())).toBe('Peer check: Needs changes · Back translation: Not reviewed');
-    expect(oldStepState([heard])).toBe('answered');
-    expect(ledTo(s, heard!)?.n).toBe(2);
-    expect(madeAfter(s, s.latest!).map((r) => r.id)).toEqual([heard!.id]);
-    expect(madeAfter(s, first)).toEqual([]);
-    expect(oldStepState([undefined])).toBe('todo');
-  });
-
-  it('a kind’s line says who and on which version, and who it waits on', () => {
-    const p = language();
-    record(p, 'v1', ['c1']);
-    p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [p.passage().latest!.takeId], kindId: 'peer', outcome: 'looks_good', via: 'app' }));
-    record(p, 'v2', ['c2'], 'Clearer');
-    p.run('akol', (c) => c.ask({ commandId: 'a1', unitId: 'john3', what: 'review', kindId: 'bt', profileId: 'deng', dueDate: '2099-01-02' }));
-    const s = p.passage();
-    expect(kindLineText(s.steps[0]!.kinds[0]!, s.steps[0]!, s, name)).toBe('Looks good · Ayen on Version 1');
-    expect(kindLineText(s.steps[0]!.kinds[1]!, s.steps[0]!, s, name)).toBe('Waiting on Deng');
-    expect(kindLineText(s.steps[1]!.kinds[0]!, s.steps[1]!, s, name)).toBe('Not yet');
   });
 });
 
@@ -454,10 +368,8 @@ describe('an answer kept with a voice note (LAN-240)', () => {
     const take = p.passage().latest!.takeId;
     p.run('ayen', (c) => c.recordReview({ commandId: 'r1', takeIds: [take], kindId: 'peer', outcome: 'needs_changes', via: 'app', comment: 'Verse 5 is fast.' }));
     const reviewId = p.passage().awaitingResponse[0]!.id;
-    expect(answerAttachments(p.passage().reviews[0]!)).toEqual({});
+    expect(p.passage().reviews[0]!.response).toBeUndefined();
     p.run('akol', (c) => c.depart({ commandId: 'keep', unitId: 'john3', type: 'keep', reviewId, reason: 'That pace is how it is told.', reasonBlobHash: 'voice-hash' }));
-    const kept = p.passage().reviews[0]!;
-    expect(kept.response?.blobHash).toBe('voice-hash');
-    expect(answerAttachments(kept)).toEqual({ note: 'That pace is how it is told.', blobHash: 'voice-hash' });
+    expect(p.passage().reviews[0]!.response).toMatchObject({ note: 'That pace is how it is told.', blobHash: 'voice-hash' });
   });
 });

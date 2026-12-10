@@ -25,7 +25,7 @@ import { emptyLine, WAY_ITEMS, type WayRow } from './model';
 import { LessonSheet, PreviewSheet, WayCard } from './parts';
 import type { useTranslate } from './useTranslate';
 
-export type Translate = ReturnType<typeof useTranslate>;
+type Translate = ReturnType<typeof useTranslate>;
 
 /** The question on screen, one page at a time. `lang` names the language ("Hadiyya"). */
 export function TranslateQuestion(props: { ctx: Ctx; t: Translate; lang: string; canMake: boolean; onMake: () => void }) {

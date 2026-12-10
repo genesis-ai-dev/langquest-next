@@ -44,7 +44,7 @@ function nameHere(code: UiLanguage): string {
   }
 }
 
-export function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
+function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
   const [changing, setChanging] = useState(false);
   const chosen = chosenLanguage();
   const phone = phoneLanguage();

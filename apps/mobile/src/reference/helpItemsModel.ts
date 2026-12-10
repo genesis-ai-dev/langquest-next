@@ -12,7 +12,7 @@ import { languageLabel } from '../admin/adminModel';
 import { sourceLine, type SharedItem } from '../library/model';
 import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
 import { memberIn } from './languageChoices';
-import { docInLanguages, docLanguage, sameLanguage } from './languages';
+import { docInLanguages, docLanguage } from './languages';
 import { refKindLabel, refKindOf, type RecState, type RefKind } from './model';
 
 export interface HelpItem {
@@ -61,7 +61,7 @@ export interface HelpItemsInput {
 }
 
 /** A Bible Brain Bible as its listing: what it is called and has, before it is in the library. No books, so it is never read as one. */
-export function bibleBrainListing(b: BibleSummary): SourceDoc {
+function bibleBrainListing(b: BibleSummary): SourceDoc {
   const only = (x: { OT?: string; NT?: string }) => ({ ...(x.OT ? { OT: x.OT } : {}), ...(x.NT ? { NT: x.NT } : {}) });
   return {
     format: 'source@1', name: b.name, abbreviation: b.abbreviation || b.bibleId, language: b.language, versification: '',
@@ -235,7 +235,7 @@ export function searchHelps(items: readonly HelpItem[], query: string, family: s
   return (family ? familyItems(family, items) : items).filter((x) => matchesHelpItem(x, query));
 }
 
-export interface HelpSections {
+interface HelpSections {
   bibles: HelpItem[];
   guides: HelpItem[];
   words: HelpItem[];

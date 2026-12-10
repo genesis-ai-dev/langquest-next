@@ -18,7 +18,7 @@ export interface DragScroll {
 
 export const DragScrollContext = createContext<DragScroll | null>(null);
 
-export interface DragRows {
+interface DragRows {
   /** The row being dragged and how far it has moved, or null. */
   dragging: string | null;
   /** How far a row is drawn from where it was laid out. */

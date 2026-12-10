@@ -4,7 +4,7 @@
 // 'language'`, or New language's draft with `draft: '1'`); `CheckEditor` is
 // one check. Every change saves as it is made; the list's header Undo takes a
 // save back, one made here too, and removing a check asks first (decision 134).
-import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, madeFromStep, materialsFor, membershipsOf, orgName, questionsForKind, RECORD_STEP, scopeCovers, shownFrom, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type ProducesSpec, type QuestionSpec, type ShownWhat } from '@langquest-next/core';
+import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, madeFromStep, materialsFor, membershipsOf, orgName, questionsForKind, RECORD_STEP, scopeCovers, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type ProducesSpec, type QuestionSpec } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -26,7 +26,7 @@ import { usePerson } from '../ui/usePerson';
 import { checkName } from '../admin/adminModel';
 import { checkedBy, groupOf, moveRow, nextChecker, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime } from '../checks/model';
 import { newKindId, nextFieldId, referenceKindName } from '../config/model';
-import { docInLanguages, docLanguage, inLanguages, teamLanguages } from '../reference/languages';
+import { docInLanguages, teamLanguages } from '../reference/languages';
 import { saveRows } from '../checks/checkActions';
 import { made, outputLanguage, reviewLabel } from '../checks/stepNames';
 import { styles } from '../checks/checkStyles';

@@ -1,6 +1,6 @@
 // What the break-up screens do with templates: adopt a way, make one the language's own,
 // publish a change, and who uses each (breakup/useBreakup.ts holds the hooks).
-import { newCommandId, CommandError, languageName, orgLanguages, privilegesFor, selectTemplateSpecs, templateBooks, type EventSpec, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
+import { newCommandId, CommandError, languageName, selectTemplateSpecs, type EventSpec, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import type { LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
@@ -26,7 +26,7 @@ export async function adoptWay(lib: ReturnType<typeof useLibrary>, c: LibraryCho
  * of its own whose current version is already that document ("FIA
  * passages, other books by chapter" made for an earlier language).
  */
-export async function ownTemplate(ctx: Ctx, lib: ReturnType<typeof useLibrary>, c: { doc: TemplateDoc; name: string; from: LibraryItemView | null; fromHash: string }): Promise<{ itemId: string; docHash: string }> {
+async function ownTemplate(ctx: Ctx, lib: ReturnType<typeof useLibrary>, c: { doc: TemplateDoc; name: string; from: LibraryItemView | null; fromHash: string }): Promise<{ itemId: string; docHash: string }> {
   const { text, hash } = await prepareDoc(c.doc);
   const existing = lib.items('template').find((it) => !it.archived && it.source !== 'subscription' && it.current === hash);
   if (existing) return { itemId: existing.itemId, docHash: hash };

@@ -23,7 +23,7 @@ import { t } from '../i18n';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { formatNumber, formatPercent } from '../i18n/format';
-import { DownloadButton, DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
+import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
 import { useBookOffline } from '../sync/useGroupOffline';
 
 import { keptOfflineMap, offlineWords, type KeptOffline } from '../sync/offlineText';

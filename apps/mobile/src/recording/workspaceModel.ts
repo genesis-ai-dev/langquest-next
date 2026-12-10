@@ -7,7 +7,7 @@ import {
   type Card, type DraftView, type EventSpec, type Indexes, type KeyTermView, type LanguageState, type PartLabel, type PartMark
 } from '@langquest-next/core';
 import { formatClock } from '../i18n/format';
-import { parseHistory, type History, type Step } from '../ui/undoModel';
+import { parseHistory, type History } from '../ui/undoModel';
 import type { Unheard } from '../audio/clipReachModel';
 
 /**
@@ -469,17 +469,6 @@ export function marksKeepingLabels(before: { list: readonly string[]; marks: rea
   return next;
 }
 
-/**
- * The verse marks once a part has moved. The moved part loses its verses,
- * so the person labels it again where it is now (Caleb, 2026-10-16); every
- * other part keeps the verses it showed.
- */
-export function marksAfterMove(marks: readonly PartMark[], from: number, to: number, count: number): PartMark[] {
-  const list = marks.map((_, i) => String(i));
-  const moved = movedList(list, from, to);
-  return marksKeepingLabels({ list, marks }, moved, count, new Set([String(from)]));
-}
-
 // ---- undo and redo on the recording screen (Caleb, 2026-10-16) ----------------------------
 
 /**
@@ -552,7 +541,6 @@ export function restoreSpecs(state: LanguageState, idx: Indexes, c: {
   return { specs, cleared: list.length === 0 };
 }
 
-export type PartsStep = Step<PartsSnap>;
 export type PartsHistory = History<PartsSnap>;
 
 /**

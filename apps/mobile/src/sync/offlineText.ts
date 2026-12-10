@@ -61,7 +61,7 @@ export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
   return map;
 }
 
-export let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
+let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
 
 /** The whole scope: audio from core, with passages counted ready only once their study files are here too. */
 export type OfflineOverview = OfflineSummary & { studyToFetch: number };

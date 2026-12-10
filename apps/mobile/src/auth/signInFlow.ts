@@ -22,7 +22,7 @@ import { askForResetLink, chooseNewPassword, ResetError } from './passwordReset'
 export type AuthResult = { kind: 'error'; text: string } | { kind: 'done' } | { kind: 'check-email' };
 
 /** What a way in needs from the app around it. */
-export interface AuthHost {
+interface AuthHost {
   /** Queue the terms for this account (AUTH-1); the account outbox delivers and retries. */
   acceptTerms: (userId: string) => Promise<void>;
   toast: (text: string, tone?: 'problem') => void;
@@ -166,7 +166,7 @@ export async function askResetLink(email: string): Promise<AuthResult> {
 }
 
 /** What a new password from a Forgot password link came to: signed in, only changed (someone else is signed in here), a link that no longer works, or why not. */
-export type ResetResult = { kind: 'done' } | { kind: 'changed'; email: string } | { kind: 'expired'; text: string } | { kind: 'error'; text: string };
+type ResetResult = { kind: 'done' } | { kind: 'changed'; email: string } | { kind: 'expired'; text: string } | { kind: 'error'; text: string };
 
 /**
  * Set the new password with the link's code, in one call that answers a

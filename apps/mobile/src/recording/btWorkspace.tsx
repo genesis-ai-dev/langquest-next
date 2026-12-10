@@ -19,7 +19,7 @@
 // (it was Publish) puts them in one core produceContent, in part order, and
 // in the same tap asks whoever usually does the check that comes next.
 import {
-  newCommandId, checkPeople, checkShows, commands, DEFAULT_KINDS, keyTermsForUnit, RECORD_STEP, type EventSpec, type KindDef, type KindStatus, type PassageNote, type ReviewView, type Version
+  newCommandId, checkPeople, checkShows, commands, DEFAULT_KINDS, keyTermsForUnit, RECORD_STEP, type EventSpec, type KindDef, type PassageNote, type ReviewView, type Version
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -51,7 +51,7 @@ import { SavedMark } from '../ui/SavedMark';
 import { useSaveStatus } from '../ui/useSaveStatus';
 import { doCheckButton, goesWhenConnected, lastCheckLine, nextAfterDone, recordCan, sentText, usualTargets, askButtonLabel } from '../passage/recordModel';
 import { nobodyElseReviews, sendTargetLabel } from '../passage/recordTextModel';
-import { sendToInput, type UsualTarget } from '../passage/sendTarget';
+import { sendToInput } from '../passage/sendTarget';
 import { AskCheckCard } from '../passage/askParts';
 import type { DoneAsk, DoneNext } from './publish';
 import { RecordButton, RecorderProblem, SaveProblem } from './parts';
@@ -83,9 +83,6 @@ import { studyProgress } from '../study/progress';
 import { GuideNav, GuideStep } from '../study/guide';
 import { a11yState } from '../ui/a11yModel';
 import { SilenceSwitch } from './silenceSwitch';
-
-/** No part to say: nothing to ask the file store about. */
-const NO_PARTS: readonly string[] = [];
 
 export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
   ctx: Ctx; v: PassageView; kind: KindDef; of: Version;

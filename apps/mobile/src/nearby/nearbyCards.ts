@@ -10,9 +10,9 @@ import type { QuietLine } from './quietUntilModel';
  */
 
 /** An iPhone's answer to Local Network, as its short browse heard it when the switch was turned on (`askLocalNetwork`). */
-export type LocalNet = 'granted' | 'denied' | 'unknown';
+type LocalNet = 'granted' | 'denied' | 'unknown';
 
-export interface CardsNow {
+interface CardsNow {
   state: CardsState;
   quiet: ReadonlyMap<string, QuietLine> | null;
   localNet: LocalNet | null;

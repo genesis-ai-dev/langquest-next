@@ -17,7 +17,7 @@ import {
 
 /** What the editor starts from, before anything is changed. */
 /** A flow as the editor starts from it; `language` is what its words are in, when it says (decision 84). */
-export interface FlowBase { name: string; description: string; steps: DraftStep[]; language?: string | null }
+interface FlowBase { name: string; description: string; steps: DraftStep[]; language?: string | null }
 
 /**
  * Where a new flow starts: the language's own steps (made a library flow), or

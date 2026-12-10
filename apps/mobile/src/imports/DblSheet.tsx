@@ -22,7 +22,7 @@ import { isOpen, type Importer, type ImportRun } from './model';
 import { RunBuilding, RunReady } from './RunParts';
 import type { PublishAnswer, StartAnswer } from './useImports';
 
-export interface DblActions {
+interface DblActions {
   start: (entries: string[]) => Promise<StartAnswer>;
   stop: (runId: string) => Promise<boolean>;
   publish: (run: ImportRun, share: boolean) => Promise<PublishAnswer>;

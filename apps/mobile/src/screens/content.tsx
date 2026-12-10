@@ -27,7 +27,7 @@ import { readerLanguage } from '../reference/languages';
 import { languageLabel } from '../admin/adminModel';
 import { LanguageField } from '../reference/LanguageField';
 import {
-  bookParts, chaptersInBook, languageName, libraryItemView, progressOf, usfmOf,
+  bookParts, chaptersInBook, languageName, libraryItemView, usfmOf,
   type LibraryItemView, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import { BookHead, BreakUpBook } from '../breakup/BreakUpBook';
@@ -47,9 +47,9 @@ import { Text } from '../ui/text';
 import {
   bibleBook, bookNameOf, bookRows, withWaitingBooks, chapterBlocks, chipLabel, choiceLine, choiceName, continuesInto, addNode,
   docLevels, formFromDoc, levelsForDivide,
-  levelsForOutline, libraryChoices, moveNode, newTemplateForm, partWords, recordedCount, removeNode, renameNode,
-  setAsideCount, siblingsOf, findNode, STARTER_TEMPLATE, templateLine, templateOf, versesText, versificationBooks,
-  type BibleBook, type Block, type LibraryChoice, type Segment, type TemplateForm
+  levelsForOutline, libraryChoices, moveNode, newTemplateForm, partWords, removeNode, renameNode,
+  siblingsOf, findNode, STARTER_TEMPLATE, templateLine, templateOf, versesText, versificationBooks,
+  type BibleBook, type Block, type Segment, type TemplateForm
 } from '../templates/contentTemplatesModel';
 import { bookName } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
@@ -65,19 +65,16 @@ import { mayWriteLibrary, sourceLine, sourceOrg, type SharedItem } from '../libr
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
-import { failureMessage } from '../diagnostics/report';
-import { DashedRow } from '../admin/admin';
 import { contractsFor } from '../shell/screenContracts';
 import { chipLabel as sourceChip } from '../sources/sourceText';
 import { C, radius, space, target, tile, TINT, type as T } from '../ui/theme';
 import { bookStructureData, chapterNumbers, chapterTileLabel, partsStartingIn } from '../templates/bookStructureModel';
 import { useRunner, type Lib } from '../templates/useRunner';
 import {
-  bookRowSub, choiceInUse, defaultDisplay, displayExample, filterBooks, isOpenLanguage, joinNames, languageSummary, languageVersionView,
-  levelNameAt, levelSub, lower, missingBooks, orgNameOf, outlineHolds, outlineSummary, partsCount, pendingUpdate, pickerLists, pickerNote,
+  bookRowSub, defaultDisplay, displayExample, filterBooks, isOpenLanguage, joinNames,
+  levelNameAt, levelSub, lower, missingBooks, orgNameOf, outlineHolds, outlineSummary, partsCount, pendingUpdate,
   renamedTitle, splitArchived, templatesLevel, usersOf
 } from '../templates/model';
-import { usePickTemplate } from '../templates/usePickTemplate';
 import { useTemplateEditor } from '../templates/useTemplateEditor';
 import { draftKey } from '../drafts/draftModel';
 import { isTemplateDraft, type TemplateDraft } from '../drafts/editorDrafts';
@@ -88,12 +85,6 @@ import { MoveOffers } from '../moves/MoveOffers';
 import { useLibraryMoves } from '../moves/useLibraryMoves';
 import { MoreBelow } from '../ui/MoreBelow';
 import { useMoreBelow } from '../ui/useMoreBelow';
-
-/**
- * What to say when something fails (error-tracking): a command's own reason,
- * or, for a fault, a code a tester can read out, having reported it.
- */
-const failure = failureMessage;
 
 /** Which view of templates this is: the level from params, else the viewer's own scope (ADR-017). */
 const levelOf = (ctx: Ctx) => templatesLevel(ctx.params, ctx.session.adminScope, ctx.languageId);

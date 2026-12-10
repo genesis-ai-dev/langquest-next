@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 
 /** One part of the version being back-translated. */
-export interface SourcePart {
+interface SourcePart {
   index: number;
   hash: string;
   /** Where it starts in the whole version, in ms; always after the part before. */
@@ -101,7 +101,7 @@ export interface MomentNote { part: number; atMs: number; text: string }
  * typed until it is done (decision 127): the notes at moments, the one voice
  * note, and the last word.
  */
-export interface BackNotesDraft { notes: MomentNote[]; noteHash: string | null; voiceInMoment: boolean; extra: string }
+interface BackNotesDraft { notes: MomentNote[]; noteHash: string | null; voiceInMoment: boolean; extra: string }
 
 export const EMPTY_BACK_NOTES: BackNotesDraft = { notes: [], noteHash: null, voiceInMoment: false, extra: '' };
 

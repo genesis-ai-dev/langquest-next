@@ -31,7 +31,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { rowsOf } from '../checks/model';
 import { a11yState } from '../ui/a11yModel';
 
-export interface InviteScope {
+interface InviteScope {
   key: string;
   label: string;
   scope: Scope;

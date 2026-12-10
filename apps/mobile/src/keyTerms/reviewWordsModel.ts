@@ -6,9 +6,9 @@ import type { KeyTermView } from '@langquest-next/core';
 import { ownWordOf, type WordHere } from './listsModel';
 
 /** Where a list's word stands in a version: used (the translator marked it), not marked, or the team has no word for it. */
-export type ReviewWordStatus = 'used' | 'notMarked' | 'noWord';
+type ReviewWordStatus = 'used' | 'notMarked' | 'noWord';
 
-export interface ReviewWord<T extends Pick<KeyTermView, 'termId' | 'term' | 'adjustments'>> {
+interface ReviewWord<T extends Pick<KeyTermView, 'termId' | 'term' | 'adjustments'>> {
   here: WordHere;
   /** The team's word for it, when it has one. */
   own: T | null;

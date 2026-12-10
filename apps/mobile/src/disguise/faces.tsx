@@ -13,7 +13,7 @@ import { Text } from '../ui/text';
 import { keepNotes, savedNotes } from './disguise';
 import { CALC_START, isDigit, keypadCandidate, noteCandidates, press, withoutCode, type DisguiseKind, type Key } from './disguiseModel';
 
-export interface FaceProps {
+interface FaceProps {
   kind: DisguiseKind;
   /** The code's length, once read; until then nothing typed is checked. */
   length: number | null;

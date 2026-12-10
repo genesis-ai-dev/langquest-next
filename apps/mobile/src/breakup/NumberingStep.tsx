@@ -37,7 +37,7 @@ export interface NumberingChoice {
 }
 
 /** Three facts side by side: how many books, Malachi's chapters, and whether psalm headings are numbered. */
-export function FactTiles(props: { facts: NumberingFacts | null }) {
+function FactTiles(props: { facts: NumberingFacts | null }) {
   const f = props.facts;
   if (!f) return null;
   return (

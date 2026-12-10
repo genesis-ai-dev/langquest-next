@@ -30,10 +30,6 @@ export function bookDownloadState(): BookDownloadState {
   return NONE;
 }
 
-export function downloadRunning(): string | null {
-  return null;
-}
-
 export function serverDownloadStart(_d: Omit<ServerDownload, 'phase' | 'at'>, _now: number): void {}
 
 export function serverDownloadTick(_now: number, _o: { complete: boolean; online: boolean }): void {}
