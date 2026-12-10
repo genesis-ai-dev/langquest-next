@@ -263,7 +263,9 @@ function useHelpItems(ctx: Ctx) {
   const shared = useSharedItems('material', lib.orgId);
   const items = lib.items('material').filter((it) => it.current && !it.archived);
   const others = shared.rows.filter((s) => s.latest_hash && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
-  const docs = useLibraryDocs(lib.orgId, [...items.map((it) => it.current), ...others.map((s) => s.latest_hash)], { deps: false });
+  // The library's own first, apart: what others share is over a thousand documents, and these were not shown until the last of them.
+  const own = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false, first: true });
+  const docs = useLibraryDocs(lib.orgId, others.map((s) => s.latest_hash), { deps: false });
   const rec = useRecommend(ctx);
   const [busy, setBusy] = useState(false);
   const offered = recommendedFor(org?.recommendations, state);
@@ -271,8 +273,8 @@ function useHelpItems(ctx: Ctx) {
   const languages = teamLanguages(org, state, languageId);
   const reader = readerLanguage();
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
-  const docsPending = others.some((s) => !!s.latest_hash && !docs.get(s.latest_hash));
-  const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!docs.error);
+  const docsPending = items.some((it) => !docs.get(it.current) && !own.read(it.current)) || others.some((s) => !docs.get(s.latest_hash) && !docs.read(s.latest_hash));
+  const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!own.error || !!docs.error);
   // Bible Brain's Bibles in the team's languages, after the library's: the same Bibles New language offered (LAN-194).
   const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
   const versifications = useSharedItems('versification', lib.orgId);
@@ -413,6 +415,7 @@ function onHelpPress(x: HelpItem, items: readonly HelpItem[], open: (x: HelpItem
 
 /** What help mode says a help's switch does, as onHelpPress decides it: a guide set asks which language; anything else is offered or not. */
 function helpItemLine(x: HelpItem, items: readonly HelpItem[]): string {
+  if (x.waits) return t('getReady.helps.lookingForGuides');
   if (x.set || (x.itemId && items.some((i) => i.set?.set.members.some((m) => m.itemId === x.itemId)))) return t('getReady.helps.setHelp');
   if (x.on && x.kind === 'guide' && x.doc.format === 'collection@1' && patternOf(x.doc)) return t('getReady.helps.patternOnHelp');
   return x.on ? t('admin.checkRow.offered') : t('admin.checkRow.notOffered');
@@ -653,7 +656,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     return (
       <HelpRow key={g.key} of="getReady.guide">
         <SwitchRow icon="star" label={label} highlight={search.query} sub={[fromLine(g), guideLanguageLine(g), onOff(g), comes(g)].filter(Boolean).join(' · ')}
-          on={g.on} disabled={!h.may || h.busy} help={helpItemLine(g, h.items)} onToggle={() => press(g)} last={last} below={search.below(g, label, links)} />
+          on={g.on} disabled={!h.may || h.busy || !!g.waits} help={helpItemLine(g, h.items)} onToggle={() => press(g)} last={last} below={search.below(g, label, links)} />
       </HelpRow>
     );
   };
@@ -662,7 +665,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     return (
       <HelpRow key={x.key} of="getReady.words">
         <SwitchRow icon="key" iconColor={TINT.amberText} label={label} highlight={search.query} sub={[fromLine(x), guideLanguageLine(x), wordsLine(x), onOff(x)].filter(Boolean).join(' · ')}
-          on={x.on} disabled={!h.may || h.busy} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, label, links)} />
+          on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, label, links)} />
       </HelpRow>
     );
   };
@@ -670,7 +673,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     <HelpRow key={x.key} of="getReady.note">
       <SwitchRow icon="note" label={x.name} highlight={search.query}
         sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · ')}
-        on={x.on} disabled={!h.may || h.busy} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, x.name, links)} />
+        on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, x.name, links)} />
     </HelpRow>
   );
   const rowOf = (x: HelpItem, last: boolean) => (x.kind === 'source' ? bibleRow(x, last) : x.kind === 'guide' ? guideRow(x, last) : x.kind === 'words' ? wordRow(x, last) : noteRow(x, last));
@@ -700,7 +703,9 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
           <SectionLabel label={t('getReady.helps.studyGuides')} />
           <Group>{s.guides.map((g, i) => guideRow(g, i === s.guides.length - 1))}</Group>
         </>
-      ) : h.loading && !search.searching ? <Text style={txt.smMuted}>{t('getReady.helps.lookingForGuides')}</Text> : null}
+      ) : null}
+      {/* Other organizations' may still be coming, after the library's own. */}
+      {h.loading && !search.searching ? <Text style={txt.smMuted}>{t('getReady.helps.lookingForGuides')}</Text> : null}
       {numbering.clash && !search.searching ? <NumberingNote clash={numbering.clash} onIgnore={numbering.ignore} /> : null}
       {s.words.length ? (
         <>
@@ -752,7 +757,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
     const label = plainName(x.name, reads);
     return (
       <HelpRow key={x.key} of={`getReady.${x.kind}`}>
-        <SwitchRow label={label} sub={sub} on={x.on} highlight={search.query} disabled={!h.may || h.busy} help={helpItemLine(x, h.items)}
+        <SwitchRow label={label} sub={sub} on={x.on} highlight={search.query} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)}
           onToggle={() => onHelpPress(x, h.items, sheet.open, (item) => void h.toggle(item))} last={last} below={search.below(x, label, links)} />
       </HelpRow>
     );
@@ -795,8 +800,10 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
         <>
           <SectionLabel label={t('getReady.helps.studyGuides')} />
           <Group>
-            {s.guides.length ? s.guides.map((g, i) => guideRow(g, i === s.guides.length - 1))
-              : h.loading ? <Text style={txt.smMuted}>{t('getReady.helps.lookingForGuides')}</Text> : none(t('getReady.page.noGuides'))}
+            {s.guides.map((g, i) => guideRow(g, i === s.guides.length - 1 && !h.loading))}
+            {/* Other organizations' may still be coming, after the library's own. */}
+            {h.loading ? <Text style={[txt.smMuted, { paddingHorizontal: space.lg, paddingVertical: space.md }]}>{t('getReady.helps.lookingForGuides')}</Text>
+              : s.guides.length ? null : none(t('getReady.page.noGuides'))}
           </Group>
         </>
       ) : null}

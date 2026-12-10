@@ -38,6 +38,8 @@ export interface HelpItem {
    * do (decision 172). Absent for anything that follows no method.
    */
   family?: string;
+  /** A language of a guide set the library has, shown as it stands and not changed yet: what others share is still coming, and tapping it asks which language. */
+  waits?: true;
 }
 
 export interface HelpItemsInput {
@@ -78,9 +80,11 @@ function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
 /**
  * Whether shared guides are still arriving: the list is not loaded, or some
  * document is not here yet (and nothing failed). Sibling languages arrive
- * after the one already in the library; until then a patterned collection is
- * not its own switch, because tapping it would turn FIA off instead of asking
- * which language.
+ * after the one already in the library; until then that one is shown but
+ * cannot be tapped (`waits`), because tapping it would turn FIA off instead
+ * of asking which language. Others share over a thousand Bibles, so this can
+ * take minutes: what the library has never waits for it to be seen (Carl,
+ * 2026-12-10, when FIA was missing from a slow tablet all that time).
  */
 export function guidesArriving(loaded: boolean, docsPending: boolean, failed: boolean): boolean {
   return (!loaded || docsPending) && !failed;
@@ -117,15 +121,15 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
   const sets = guideSets(i.items.map((it) => ({ it, doc: i.doc(it.current) })), i.others.map((s) => ({ s, doc: i.doc(s.latest_hash) })));
   const setKeys = new Set(sets.map((x) => x.key));
   for (const set of sets) {
-    // Wait until every shared document is in, so the sheet lists every language, not the first two that arrived.
-    if (i.guidesIncoming) continue;
+    // Until every shared document is in, only a set the library has some of, and it waits: its sheet lists every language, not the first two that arrived.
+    if (i.guidesIncoming && !set.members.some((m) => m.itemId)) continue;
     const reach = setReach(set, i.recommendations, i.state);
     const first = reach[0] ?? set.members[0]!;
     const doc = first.itemId ? i.doc(i.itemOf(first.itemId)?.current) : i.doc(first.shared?.latest_hash);
     const heldFrom = set.members.map((m) => (m.itemId ? i.itemOf(m.itemId)?.subscription?.sourceOrgName ?? i.itemOf(m.itemId)?.copiedFrom?.orgName : m.shared?.org_name)).find(Boolean) ?? null;
     if (!doc) continue;
     out.push({ key: `set:${set.key}`, itemId: null, shared: null, name: set.name, kind: SET_KIND[setKindOf(set)], doc, on: reach.length > 0,
-      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|(words|notes|questions|pictures|dictionary)$/, '') });
+      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|(words|notes|questions|pictures|dictionary)$/, ''), ...(i.guidesIncoming ? { waits: true } : {}) });
   }
   for (const it of i.items) {
     const doc = i.doc(it.current);
@@ -133,12 +137,11 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
     // A question set placed on verses (helps@1) is a row; an older question list in the library is not reference material.
     if (!doc || !kind || (kind === 'questions' && doc.format !== 'helps@1')) continue;
     if (setKeys.has(setKeyOf(originOf(it), doc) ?? '')) continue;
-    if (i.guidesIncoming && patterned(doc)) continue;
     // A Bible, a key-word list or a set of notes reaches the team when chosen for it; a guide or note in the library reaches it unless hidden here (reference/offered.ts).
     const on = reachesWhenChosen(kind, doc) ? i.offered.has(it.itemId) : say[it.itemId]?.value !== 'hidden';
     const following = it.source === 'subscription' && it.subscription?.active ? it.subscription.sourceOrgName : null;
     const family = familyOf(originOf(it), doc);
-    out.push({ key: it.itemId, itemId: it.itemId, shared: null, name: it.name, kind, doc, on, owner: sourceLine(it), from: following, ...(family ? { family } : {}) });
+    out.push({ key: it.itemId, itemId: it.itemId, shared: null, name: it.name, kind, doc, on, owner: sourceLine(it), from: following, ...(family ? { family } : {}), ...(i.guidesIncoming && patterned(doc) ? { waits: true } : {}) });
   }
   for (const s of i.others) {
     const doc = i.doc(s.latest_hash);
