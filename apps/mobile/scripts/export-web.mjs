@@ -618,8 +618,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (guideFilesOfUnit) was left out.
 // 2026-12-09 (Carl Sauder): +2 KB: an outline section's download mark in a book's flow, the first visit's growth below,
 // which every chunk counts too.
-const // Raised (3 KB total, 2 KB first visit) with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09): the library reads in code a first visit loads, and New language's org chunk.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 559 * 1024;
+// Raised (3 KB total, 2 KB first visit) with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09): the library reads in code a first visit loads, and New language's org chunk.
+// Raised (10 KB total, 3 KB first visit) with asking LangQuest to add a language the language list lacks, from every search of it (Caleb Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md): the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and relinking (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 569 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1047,8 +1048,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 559 * 1024;
 // docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended): in the main chunk, where
 // the Map and its download parts are (sync/offline.tsx useGroupDownload, sync/offlineModel.ts sectionTapOf, and
 // screens/map.tsx).
-const // Raised (3 KB total, 2 KB first visit) with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09): the library reads in code a first visit loads, and New language's org chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 336 * 1024;
+// Raised (3 KB total, 2 KB first visit) with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09): the library reads in code a first visit loads, and New language's org chunk.
+// Raised (10 KB total, 3 KB first visit) with asking LangQuest to add a language the language list lacks, from every search of it (Caleb Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md): the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and relinking (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 339 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

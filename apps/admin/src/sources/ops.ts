@@ -455,6 +455,17 @@ export interface Support {
    * the confirmed address shown as its domain (decision 39). Null when it could not be read (before migration 20261027000000).
    */
   verifications: VerificationRow[] | null;
+  /**
+   * Languages someone asked to add to the language list, pending until staff decide, and the last month's answers
+   * (docs/languoids.md): the language and how many organization languages link to it, never who asked. Missing before
+   * migration 20261208231500.
+   */
+  languageRequests?: LanguageRequestRow[] | null;
+}
+
+export interface LanguageRequestRow {
+  id: string; name: string; otherNames: string[]; place: string; country: string | null; links: number;
+  status: 'waiting' | 'added' | 'found' | 'declined'; createdAt: string; decidedAt: string | null; languoidCode: string | null; foundCode: string | null;
 }
 
 export interface VerificationRow {
@@ -470,6 +481,8 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   const hours = s.reports.oldestAt ? (now - Date.parse(s.reports.oldestAt)) / 3_600_000 : 0;
   const waiting = (s.verifications ?? []).filter((v) => v.status === 'waiting').length;
   if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
+  const languages = (s.languageRequests ?? []).filter((r) => r.status === 'waiting').length;
+  if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'pending language')} waiting for a check (Support, Language requests).` });
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
@@ -862,7 +875,7 @@ export interface OpsSections {
 /** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -900,7 +913,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
-    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`)
+    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
+    part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`)
   ]);
 
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
@@ -945,7 +959,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     support: build([support], MIGRATION, () => {
       const s: Support = { ...val(support), deletions: deletions.ok ? deletions.value : [], feedbackOpen: feedbackOpen.ok ? { open: num(feedbackOpen.value.open), oldestAt: feedbackOpen.value.oldestAt } : null, actions: actions.ok ? actions.value : [],
-        verifications: verifications.ok ? verifications.value : null };
+        verifications: verifications.ok ? verifications.value : null, languageRequests: languageRequests.ok ? languageRequests.value : null };
       return ok(s, supportAlerts(s));
     }),
     security: build([limits], MIGRATION, () => {

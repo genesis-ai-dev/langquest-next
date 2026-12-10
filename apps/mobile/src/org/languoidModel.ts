@@ -18,6 +18,8 @@ export interface LanguoidRow {
   matched_alias_type: string | null;
   iso_code: string | null;
   glottocode: string | null;
+  /** Someone asked LangQuest to add it and staff have not checked it yet (absent from older servers). */
+  pending?: boolean | null;
 }
 
 /** A language someone may pick from the list. */
@@ -28,8 +30,10 @@ export interface LanguoidHit {
   parentName: string | null;
   /** The other name the search matched, when it was not the languoid's own. */
   alsoCalled: string | null;
-  /** What a language linked to it goes by: its ISO 639-3 code, else its glottocode. */
+  /** What a language linked to it goes by: its ISO 639-3 code, else its glottocode, else the code LangQuest gave it. */
   code: string;
+  /** Asked for and not yet checked by LangQuest (languoidRequestModel.ts): anyone may link to it, marked pending. */
+  pending?: boolean;
 }
 
 export function languoidHits(rows: readonly LanguoidRow[]): LanguoidHit[] {
@@ -39,7 +43,7 @@ export function languoidHits(rows: readonly LanguoidRow[]): LanguoidHit[] {
     // A code that matched says nothing a reader needs: the code is shown anyway.
     const other = r.matched_alias_name && r.matched_alias_type !== 'iso639-3' && r.matched_alias_type !== 'glottolog'
       && r.matched_alias_name.toLowerCase() !== r.name.toLowerCase() ? r.matched_alias_name : null;
-    return [{ id: r.id, name: r.name, dialect: r.level === 'dialect', parentName: r.parent_name, alsoCalled: other, code }];
+    return [{ id: r.id, name: r.name, dialect: r.level === 'dialect', parentName: r.parent_name, alsoCalled: other, code, pending: r.pending === true }];
   });
 }
 
