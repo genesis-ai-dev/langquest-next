@@ -43,8 +43,8 @@ end $$;
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','Please admit me');
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','Please admit me');
 select set_config('request.jwt.claim.sub','audit-admin',true);
-select public.decide_join_request('10000000-0000-0000-0000-000000000003',true,'translator');
-select public.decide_join_request('10000000-0000-0000-0000-000000000003',true,'translator');
+select public.decide_join_request_v2('10000000-0000-0000-0000-000000000003',true,'translator');
+select public.decide_join_request_v2('10000000-0000-0000-0000-000000000003',true,'translator');
 select set_config('request.jwt.claim.sub','audit-stranger',true);
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','retry after lost response');
 -- Account ownership and cross-account privacy.
