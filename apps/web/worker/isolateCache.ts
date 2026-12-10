@@ -70,11 +70,11 @@ export type Identity = { profileId: string; aal?: string | undefined };
  * (`sessionLive`, decisions.md 118): remembering the token skips verifying
  * it again, never the check that it was signed out.
  *
- * `alongside` is told the token's person once the token is verified, before
- * the session check, so a caller can start its own read while the check is
- * on its way: far from the database each is a round trip of 0.2 to 0.8 s
- * (LAN-319). Nothing it starts may be answered before this resolves to an
- * identity.
+ * `early` hears the verified person before the session check answers, so a
+ * caller can start its own lookup for them alongside it (the reports route
+ * asks for their organizations): far from the database each is a round trip
+ * of 0.2 to 0.8 s (LAN-319). What it starts must not answer anyone until
+ * this returns the person.
  */
 export function cachedIdentityOf(
   verify: (token: string) => Promise<Verified>,
@@ -82,7 +82,7 @@ export function cachedIdentityOf(
   sessionLive?: (sessionId: string) => Promise<boolean>
 ) {
   const cache = new TtlCache<NonNullable<Verified>>(MAX_ENTRIES, now);
-  return async (token: string, alongside?: (profileId: string) => void): Promise<Identity | null> => {
+  return async (token: string, early?: (profileId: string) => void): Promise<Identity | null> => {
     const key = await sha256Hex(token);
     let verified: Verified = cache.get(key) ?? null;
     if (!verified) {
@@ -91,7 +91,7 @@ export function cachedIdentityOf(
       const until = Math.min(now() + AUTH_TTL_MS, verified.exp !== undefined ? verified.exp * 1000 : Infinity);
       cache.set(key, verified, until);
     }
-    alongside?.(verified.sub);
+    early?.(verified.sub);
     if (verified.sessionId && sessionLive && !(await sessionLive(verified.sessionId))) return null;
     return { profileId: verified.sub, aal: verified.aal };
   };
@@ -104,7 +104,7 @@ export function cachedProfileOf(
   sessionLive?: (sessionId: string) => Promise<boolean>
 ) {
   const identityOf = cachedIdentityOf(verify, now, sessionLive);
-  return async (token: string): Promise<string | null> => (await identityOf(token))?.profileId ?? null;
+  return async (token: string, early?: (profileId: string) => void): Promise<string | null> => (await identityOf(token, early))?.profileId ?? null;
 }
 
 /**

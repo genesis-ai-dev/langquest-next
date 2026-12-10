@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTH_TTL_MS, cachedBlobAccess, cachedOrgsOf, ORGS_TTL_MS, cachedGlobalViewerOn, cachedIdentityOf, cachedProfileOf, DENIAL_TTL_MS, MAX_ENTRIES, TtlCache } from '../worker/isolateCache';
 
 describe('TtlCache', () => {
@@ -96,18 +96,23 @@ describe('cachedIdentityOf', () => {
     expect(calls).toBe(1);
   });
 
-  it('tells `alongside` the verified person before the session check, and never for a token that fails (LAN-319)', async () => {
-    const order: string[] = [];
+  it('names the verified person before the session check answers, and nobody for a bad token (LAN-319)', async () => {
+    // Why: the reports route asks for the person's organizations alongside the session check, not after it.
+    const session: { answer?: (live: boolean) => void } = {};
+    const heard: string[] = [];
     const identityOf = cachedIdentityOf(
-      async (token) => (token === 'tok' ? { sub: 'p1', sessionId: 's1' } : null),
+      async (tok) => (tok === 'good' ? { sub: 'p1', sessionId: 's1' } : null),
       () => 0,
-      async () => { order.push('session'); return false; }
+      () => new Promise<boolean>((resolve) => { session.answer = resolve; })
     );
-    // The session is signed out: the person is still told to `alongside` first, and the answer is no.
-    expect(await identityOf('tok', (id) => order.push(`alongside ${id}`))).toBeNull();
-    expect(order).toEqual(['alongside p1', 'session']);
-    expect(await identityOf('forged', (id) => order.push(`alongside ${id}`))).toBeNull();
-    expect(order).toHaveLength(2);
+    const pending = identityOf('good', (p) => heard.push(p));
+    await vi.waitFor(() => expect(session.answer).toBeDefined());
+    expect(heard).toEqual(['p1']);
+    session.answer!(false);
+    // Heard early, but a signed-out session is still nobody.
+    expect(await pending).toBeNull();
+    expect(await identityOf('bad', (p) => heard.push(p))).toBeNull();
+    expect(heard).toEqual(['p1']);
   });
 });
 

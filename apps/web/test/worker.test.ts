@@ -324,12 +324,32 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
-  it('renders again when the day turns or the organization changes, from the inputs it read, and never the stream', async () => {
-    // Why (LAN-319): an object far from the database pays a round trip of 0.1 to 0.3 s for each read. While an
-    // admin sets up an organization its stream moves often, and each move read every language's inputs again,
-    // 4 at a time: Reports took over a second. Inputs at the same stream position are the same inputs.
+  it('asks for the stored inputs while it asks for the heads, not after them (LAN-319)', async () => {
+    // Why: each is a round trip to the database, 0.2 to 0.8 s far from it, and neither needs the other's answer.
     const log = orgLog();
-    const { source, store, reads } = withInputs(log, ['din', 'nus']);
+    const { source } = withInputs(log, ['din', 'nus']);
+    const asked: string[] = [];
+    const gate: { answerHeads?: () => void } = {};
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    source.heads = async (org) => {
+      asked.push('heads');
+      await new Promise<void>((resolve) => { gate.answerHeads = resolve; });
+      return heads(org);
+    };
+    source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await vi.waitFor(() => expect(gate.answerHeads).toBeDefined());
+    await Promise.resolve();
+    expect(asked.sort()).toEqual(['heads', 'stored']);
+    gate.answerHeads!();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('renders again when the day turns or the organization changes, reading the inputs and never the stream', async () => {
+    const log = orgLog();
+    const { source, reads } = withInputs(log, ['din', 'nus']);
     const cache = new MemoryCache();
     let now = at;
     const folder = new OrgFolder(source, ORG, cache, () => now);
@@ -340,59 +360,11 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(reads()).toBe(2);
     log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
     expect(report(await folder.reportsFor('admin', true)).name).toBe('Thuɔŋjäŋ');
-    expect(reads()).toBe(2);
-    now += 86_400_000;
-    const tomorrow = await folder.reportsFor('admin');
-    expect(reads()).toBe(2);
-    expect(report(tomorrow).activity.at(-1)!.weekStart <= '2026-10-20').toBe(true);
-    // Inputs the pass moved on are read again, that language's alone.
-    log.add('din', 'v1.UnitAdded', unit('d2'));
-    store('din');
-    now += 61_000;
-    expect(report(await folder.reportsFor('admin')).progress.total).toBe(2);
-    expect(reads()).toBe(3);
-    // A woken object holds no inputs in memory: it reads each once, then renders from them.
-    const woken = new OrgFolder(source, ORG, cache, () => now);
-    log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Thok Naath' });
-    expect(report(await woken.reportsFor('admin', true), 'nus').name).toBe('Thok Naath');
-    expect(reads()).toBe(5);
-    now += 86_400_000;
-    await woken.reportsFor('admin');
-    expect(reads()).toBe(5);
-    expect(languagePulls(log)).toEqual([]);
-  });
-
-  it('holds inputs only up to their budget, and reads again those it let go', async () => {
-    const log = orgLog();
-    const { source, reads } = withInputs(log, ['din', 'nus']);
-    let now = at;
-    // Room for none: each new day reads every language's inputs again, as before LAN-319.
-    const folder = new OrgFolder(source, ORG, new MemoryCache(), () => now, undefined, { inputsBudgetBytes: 10 });
-    await folder.reportsFor('admin');
-    expect(reads()).toBe(2);
-    now += 86_400_000;
-    const tomorrow = await folder.reportsFor('admin');
     expect(reads()).toBe(4);
-    expect(languages(tomorrow)).toEqual(['din', 'nus']);
-  });
-
-  it('asks which inputs are stored at the same time as the stream heads, not after them', async () => {
-    // Why (LAN-319): the two reads do not depend on each other, and far from the database each waits a round trip.
-    const log = orgLog();
-    const { source } = withInputs(log, ['din', 'nus']);
-    const order: string[] = [];
-    const heads = source.heads!;
-    const reportHeads = source.reportHeads!;
-    source.heads = async (org) => {
-      order.push('heads asked');
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      order.push('heads answered');
-      return heads(org);
-    };
-    source.reportHeads = async (org) => { order.push('stored asked'); return reportHeads(org); };
-    const out = await new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
-    expect(order.indexOf('stored asked')).toBeLessThan(order.indexOf('heads answered'));
-    expect(languages(out)).toEqual(['din', 'nus']);
+    now += 86_400_000;
+    const tomorrow = await folder.reportsFor('admin');
+    expect(reads()).toBe(6);
+    expect(report(tomorrow).activity.at(-1)!.weekStart <= '2026-10-20').toBe(true);
     expect(languagePulls(log)).toEqual([]);
   });
 
@@ -605,35 +577,35 @@ describe('the reports API', () => {
     expect(d.calls).toEqual([]);
   });
 
-  it('starts the membership read while the session is checked, and uses it only for a live session of that person', async () => {
-    // Why (LAN-319): from a Worker far from the database the session check and the membership read are each
-    // a round trip of 0.2 to 0.8 s; one after the other they made Reports take over a second.
-    const order: string[] = [];
-    let live = true;
-    const profileOf: ApiDeps['profileOf'] = async (token, alongside) => {
-      if (token !== 'good') return null;
-      alongside?.('p1');
-      order.push('session asked');
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      order.push('session answered');
-      return live ? 'p1' : null;
-    };
-    const orgsOf: ApiDeps['orgsOf'] = async (profileId) => { order.push(`orgs of ${profileId}`); return ['o']; };
-    const d = deps({ profileOf, orgsOf });
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(200);
-    expect(order).toEqual(['orgs of p1', 'session asked', 'session answered']);
+  it('asks for the organizations while the session is checked, and answers only once it is live (LAN-319)', async () => {
+    // Why: far from the database each question is a round trip of 0.2 to 0.8 s; asked one after the other, Reports
+    // took a second or more.
+    const session: { live?: (yes: boolean) => void } = {};
+    const asked: string[] = [];
+    const d = deps({
+      profileOf: async (token, early) => {
+        if (token !== 'good') return null;
+        early?.('p1');
+        return (await new Promise<boolean>((resolve) => { session.live = resolve; })) ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { asked.push(profileId); return ['o']; }
+    });
+    const res = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await vi.waitFor(() => expect(session.live).toBeDefined());
+    await Promise.resolve();
+    expect(asked).toEqual(['p1']);
+    expect(d.calls).toEqual([]);
+    session.live!(true);
+    expect((await res).status).toBe(200);
+    expect(asked).toEqual(['p1']);
     expect(d.calls).toEqual([['o', 'p1', false]]);
-    // A session signed out since: the early read is never used, and nothing wakes.
-    live = false;
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(401);
+    // A session signed out since: the organizations were asked for, and nothing is answered or woken.
+    delete session.live;
+    const out = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await vi.waitFor(() => expect(session.live).toBeDefined());
+    session.live!(false);
+    expect((await out).status).toBe(401);
     expect(d.calls).toHaveLength(1);
-    // The early read failing answers as any failed membership read does.
-    live = true;
-    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const down = deps({ profileOf, orgsOf: async () => { throw new Error('down'); } });
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), down)).status).toBe(502);
-    expect(down.calls).toEqual([]);
-    err.mockRestore();
   });
 
   it('asks about membership before waking the organization, so naming one wakes nothing', async () => {

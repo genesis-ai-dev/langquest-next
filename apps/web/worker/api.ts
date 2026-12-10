@@ -19,11 +19,10 @@ import { handleJoin, JOIN_PATH, type JoinDeps } from './nearbyJoin';
 export interface ApiDeps {
   /**
    * The profile a Supabase access token belongs to, or null when it is not
-   * valid. `alongside`, when given, is told the token's person as soon as the
-   * token is verified, while its session is still being checked
-   * (isolateCache.ts `cachedIdentityOf`).
+   * valid. `early` hears the verified profile while its session is still
+   * being checked (isolateCache.ts `cachedIdentityOf`).
    */
-  profileOf(token: string, alongside?: (profileId: string) => void): Promise<string | null>;
+  profileOf(token: string, early?: (profileId: string) => void): Promise<string | null>;
   /** The organizations a profile is an active member of (agent/store.ts). */
   orgsOf(profileId: string): Promise<string[]>;
   /**
@@ -152,16 +151,14 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  // The membership read starts while the session is checked, not after it: from a Worker far from the database
-  // (East Africa, Asia) each is a round trip of 0.2 to 0.8 s (LAN-319). Its answer is used only once the session
-  // is known to be live, and for that same person.
+  // The person's organizations are asked for while their session is checked, not after it: two round trips
+  // to the database one after the other made Reports take a second or more far from it (LAN-319). The
+  // answer is used only once the session is live.
   const early: { profileId?: string; orgs?: Promise<string[]> } = {};
   const profileId = token ? await deps.profileOf(token, (id) => {
-    const orgs = deps.orgsOf(id);
-    // Awaited below when it is used, where a failure answers 502; an unused one is not left unhandled.
-    orgs.catch(() => undefined);
     early.profileId = id;
-    early.orgs = orgs;
+    early.orgs = deps.orgsOf(id);
+    early.orgs.catch(() => undefined);
   }) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;

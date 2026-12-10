@@ -60,12 +60,6 @@ export const STATE_SAVE_EVERY = 500;
 export const STATE_BUDGET_BYTES = 12_000_000;
 /** A language whose fold is at least this big is refreshed alone; smaller ones run PARALLEL at a time. */
 export const LARGE_STATE_BYTES = 2_000_000;
-/**
- * Stored report inputs held in memory between passes, by the size of their
- * text (LAN-319). The largest organization's come to under 1 MB; this keeps
- * a much larger one's well inside the isolate beside the folds' budget.
- */
-export const INPUTS_BUDGET_BYTES = 4_000_000;
 const PAGE = 1000;
 /**
  * The most events a language may have for the Worker to fold it for a
@@ -83,11 +77,7 @@ const PARALLEL = 4;
 export interface FolderLimits {
   stateBudgetBytes?: number;
   largeStateBytes?: number;
-  inputsBudgetBytes?: number;
 }
-
-/** A language's stored report inputs as last read, with the length of their text. */
-type HeldInputs = StoredInputs & { inputs: ReportInputs; bytes: number };
 
 interface Held<S> {
   state: S;
@@ -138,15 +128,6 @@ export class OrgFolder {
   private readonly states = new Map<string, Held<LanguageState>>();
   /** Cursor of each language's fold as last written to the cache. */
   private readonly saved = new Map<string, number>();
-  /**
-   * Each language's stored report inputs as last read, by their stream
-   * position, so a new day or a change to the organization renders them
-   * again without reading them again (LAN-319). Memory only, up to
-   * INPUTS_BUDGET_BYTES of their text, least recently used out: a woken
-   * object, or a language let go, reads them again.
-   */
-  private readonly inputs = new Map<string, HeldInputs>();
-  private inputsBytes = 0;
   private restored = false;
   private refreshedAt = 0;
   /** When orgOnly last caught the organization stream up. */
@@ -165,12 +146,10 @@ export class OrgFolder {
   ) {
     this.stateBudget = limits.stateBudgetBytes ?? STATE_BUDGET_BYTES;
     this.largeState = limits.largeStateBytes ?? LARGE_STATE_BYTES;
-    this.inputsBudget = limits.inputsBudgetBytes ?? INPUTS_BUDGET_BYTES;
   }
 
   private readonly stateBudget: number;
   private readonly largeState: number;
-  private readonly inputsBudget: number;
 
   /** The languages whose folds are held in memory, least recently used first (for tests and diagnostics). */
   heldLanguages(): string[] {
@@ -300,10 +279,10 @@ export class OrgFolder {
   private async pass(force: boolean): Promise<void> {
     const startedAt = this.now();
     const day = isoDay(startedAt);
-    // What the projection pass stored (decisions.md 142), asked at the same time as the heads: far from the
-    // database each is a round trip of 0.1 to 0.3 s (LAN-319). Before its table exists, or when the read fails,
-    // every language is folded as before.
-    const storedAsk = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : Promise.resolve(null);
+    // What the projection pass stored (decisions.md 142), asked for with the heads rather than after the
+    // organization caught up: neither needs the other, and far from the database each is a round trip of
+    // 0.2 to 0.8 s (LAN-319). Before its table exists, or when the read fails, every language is folded as before.
+    const storedRead = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : null;
     const heads = (await this.source.heads?.(this.orgId)) ?? null;
     await this.catchUpOrg(heads);
     const ids = orgLanguages(this.org!.state).map((l) => l.languageId);
@@ -317,7 +296,7 @@ export class OrgFolder {
       const restored = await this.restoreSummary(id);
       if (restored) this.summaries.set(id, restored);
     }
-    const stored = await storedAsk;
+    const stored = await storedRead;
     const run = (id: string) => this.refreshLanguage(id, heads ? (heads[id] ?? 0) : undefined, day, startedAt, stored?.[id], force);
     let batch: string[] = [];
     const flush = async () => {
@@ -369,10 +348,7 @@ export class OrgFolder {
         summary.asOf = asOf(stored);
         return;
       }
-      // Inputs at the same stream position are the same inputs: a new day or a change to the organization
-      // renders what is held, and only inputs the pass moved on (or ones let go) are read again.
-      const held = this.inputs.get(id);
-      const read = held && held.seq === stored.seq ? this.holdInputs(id, held) : await this.readInputs(id);
+      const read = await this.source.reportInputs(this.orgId, id);
       if (read) {
         const info = languageInfo(org.state, id);
         const next: Summary = {
@@ -461,41 +437,6 @@ export class OrgFolder {
       this.states.delete(oldest);
       total -= h.bytes ?? 0;
     }
-  }
-
-  /** A language's stored inputs read from the server, and held for the next render when they fit. */
-  private async readInputs(id: string): Promise<HeldInputs | null> {
-    const read = await this.source.reportInputs!(this.orgId, id);
-    if (!read) {
-      this.dropInputs(id);
-      return null;
-    }
-    return this.holdInputs(id, { ...read, bytes: JSON.stringify(read.inputs).length });
-  }
-
-  /**
-   * Hold a language's inputs as the most recently used, letting go of the
-   * least recently used until the held inputs fit their budget. Inputs larger
-   * than the whole budget are used once and not held.
-   */
-  private holdInputs(id: string, held: HeldInputs): HeldInputs {
-    this.dropInputs(id);
-    if (held.bytes > this.inputsBudget) return held;
-    this.inputs.set(id, held);
-    this.inputsBytes += held.bytes;
-    for (const [oldest, h] of this.inputs) {
-      if (this.inputsBytes <= this.inputsBudget) break;
-      this.inputs.delete(oldest);
-      this.inputsBytes -= h.bytes;
-    }
-    return held;
-  }
-
-  private dropInputs(id: string): void {
-    const held = this.inputs.get(id);
-    if (!held) return;
-    this.inputs.delete(id);
-    this.inputsBytes -= held.bytes;
   }
 
   /**

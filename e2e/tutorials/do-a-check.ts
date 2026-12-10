@@ -59,7 +59,8 @@ export const doACheck: Tutorial = {
     },
     {
       screen: 'review_capture',
-      part: (page) => page.getByText('Hold anything to add a note', { exact: true }).locator('visible=true').first(),
+      // The line with its hand: the words alone left the hand outside the light.
+      part: (page) => page.getByText('Hold anything to add a note', { exact: true }).locator('visible=true').first().locator('xpath=..'),
       say: 'You can also hold a part, a key word or a study step, to add a note on that one thing.'
     },
     {
