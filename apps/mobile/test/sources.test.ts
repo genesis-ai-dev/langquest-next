@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceDoc, TimingDoc, UsedReference } from '@langquest-next/core';
 import { BibleBrainClient, BibleError, CACHE_PREFIX, type BibleDetail, type JsonCache } from '../src/sources/bibleBrain';
 import {
-  bibleNotOnDevice, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
+  bibleNotOnDevice, biblesByEveryCode, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
   unitCoordinates, usedItems, type SourceOption
 } from '../src/sources/model';
 
@@ -146,6 +146,19 @@ describe('version chips', () => {
   it("merge one language's lists under each of its codes, each Bible once", () => {
     const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
     expect(mergeBibles([[], [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')], [b('SWHSUV', 'swh')]]).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+  });
+
+  it("ask for a language's Bibles under each of its codes, so Swahili written swa finds the swh Bibles (LAN-398)", async () => {
+    const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
+    const held: Record<string, ReturnType<typeof b>[]> = { swa: [], swh: [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')] };
+    const asked: string[] = [];
+    const ask = (code: string) => { asked.push(code); return Promise.resolve(held[code] ?? []); };
+    expect((await biblesByEveryCode('swa', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    expect(asked).toEqual(['swa', 'swh']);
+    expect((await biblesByEveryCode('SWH', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    asked.length = 0;
+    expect(await biblesByEveryCode('eng', ask)).toEqual([]);
+    expect(asked).toEqual(['eng']);
   });
 
   it('put recommended sources first, one per item', () => {
