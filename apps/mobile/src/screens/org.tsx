@@ -16,7 +16,7 @@
 // its answers held here. Only this file imports them, so they load with it.
 import {
   newCommandId, clusterName, mayManageClusters, decodeHlc, languageInfo, languagePeople, leavesNoRoleManager, mayChangeMembership,
-  mayRenameLanguage, privilegesFor, SEED_ROLES, type EventSpec, type Scope, type ScopeLevel
+  mayRenameLanguage, membershipsOf, privilegesFor, SEED_ROLES, type EventSpec, type Scope, type ScopeLevel
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -140,7 +140,7 @@ export function OrgHome(ctx: Ctx) {
   // A desktop's sidebar names the organization; its page is then titled as its tab is (Progress is Map's).
   const orgInChrome = useOrgInChrome();
   if (!v.org || !v.state) return <Loading title={t('org.home.title')} />;
-  const mine = Object.values(v.org.members[ctx.session.actorId] ?? {}).find((m) => m.removed.value === false && m.scope.level === 'org');
+  const mine = membershipsOf(v.org, ctx.session.actorId).find((m) => m.scope.level === 'org');
   const memberCount = new Set(memberEntries(v.org).map((e) => e.profileId)).size;
   // Adding a language is the organization's to do: org-scope Manage structure.
   const mayAdd = privilegesFor(v.org, ctx.session.actorId).has('manage_structure');

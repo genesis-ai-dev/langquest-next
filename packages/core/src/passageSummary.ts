@@ -1,4 +1,5 @@
-import { feedbackIsMine, type FlowStep, type FlowStepStatus, type KindStatus, type PassageState, type Version } from './passage';
+import { feedbackIsMine, type FlowStepStatus, type KindStatus, type PassageState, type Version } from './passage';
+import type { FlowStep } from './passageFlow';
 
 /**
  * The one-line state of a passage, for the person looking, as a key and

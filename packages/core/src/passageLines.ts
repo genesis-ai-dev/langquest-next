@@ -1,9 +1,11 @@
 import type { Hlc } from './hlc';
 import { buildIndexes, type Indexes } from './indexes';
 import {
-  deriveFlow, deriveKinds, derivePassage, stepName, withdrawnBy,
+  derivePassage,
   type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
 } from './passage';
+import { deriveFlow, deriveKinds, stepName } from './passageFlow';
+import { withdrawnBy } from './passageIndexes';
 import { partEntries, passageInMemory } from './passageParts';
 import { stateRevision } from './reducer';
 import type { LanguageState } from './state';
@@ -24,8 +26,9 @@ import type { LanguageState } from './state';
  * part-way through filling a language in shows the server's line for a
  * passage whose rows have not arrived, so the two must be the same code's
  * answer: a phone takes server lines of its own `LINES_VERSION` only.
- * Bump it when `passage.ts` or this file changes what a line says;
- * `linesVersion.test.ts` holds it to a hash of both files' text.
+ * Bump it when `passage.ts`, the indexes and flow it reads
+ * (`passageIndexes.ts`, `passageFlow.ts`) or this file change what a line
+ * says; `linesVersion.test.ts` holds it to a hash of the four files' text.
  */
 export const LINES_VERSION = 2;
 

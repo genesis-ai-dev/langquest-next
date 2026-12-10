@@ -3,13 +3,12 @@
 // steps, who usually does a step, and the events that using a flow for a
 // language writes. Pure: no React, so it is tested (test/flowsModel.test.ts).
 import {
-  commands, type EventSpec, type FlowDoc, type KindDef, type LanguageState, type LibraryDoc, type LibraryItemView
+  commands, teamMembers, type EventSpec, type FlowDoc, type KindDef, type LanguageState, type LibraryDoc, type LibraryItemView
 } from '@langquest-next/core';
 import { localKind } from '../i18n/coreText';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { sourceLine } from '../library/model';
-import { teamMembers } from '../org/orgAdmin';
 import { stepWho } from '../admin/adminModel';
 import {
   draftChanged, draftFromDoc, draftFromLanguage, flowName, newKindId, type DraftStep

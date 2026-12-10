@@ -14,7 +14,7 @@ import { OrgName } from '../verified/VerifiedSeal';
 import { readHelp, type SignInHelp } from '../auth/signInHelp';
 import { lostPhoneRowShown } from '../auth/model';
 import { askResetLink } from '../auth/signInFlow';
-import { decodeHlc, languageName, unitTitle, type Update } from '@langquest-next/core';
+import { decodeHlc, languageName, membershipsOf, unitTitle, type Update } from '@langquest-next/core';
 import * as Updates from 'expo-updates';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -111,7 +111,7 @@ const failure = failureMessage;
 function useAccountLine(ctx: Ctx) {
   const org = ctx.org.state;
   const me = ctx.session.actorId;
-  const mine = Object.values(org?.members[me] ?? {}).filter((m) => !m.removed.value);
+  const mine = org ? membershipsOf(org, me) : [];
   const roleName = mine.map((m) => org?.roles[m.roleId.value]?.name.value).find(Boolean)
     ?? (ctx.session.role ? roleWords(ctx.session.role) : t('account.more.noRole'));
   // Before the org's name has synced, a neutral phrase: never its id.

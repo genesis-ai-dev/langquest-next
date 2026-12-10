@@ -5,10 +5,11 @@ import { applyLanguageEvent, foldLanguage as fold } from '../src/reducer';
 import { referencedBlobs } from '../src/blobs';
 import { buildIndexes } from '../src/indexes';
 import { emptyLanguageState as emptyState, type LanguageState } from '../src/state';
-import {
-  deriveFlow, deriveKinds, derivePassage, formatQuestionField, helpNotesFor, notePart, partNotesFor, questionsForKind, stepName, recordTimeline, repliesTo, replyOf,
-  reviewGrid, reviewNotesFor, studyMarksFor, termNotesFor, unitPlace, updatesFor
-} from '../src/passage';
+import { derivePassage, formatQuestionField, questionsForKind, recordTimeline, reviewGrid, studyMarksFor } from '../src/passage';
+import { deriveFlow, deriveKinds, stepName } from '../src/passageFlow';
+import { helpNotesFor, notePart, partNotesFor, repliesTo, replyOf, reviewNotesFor, termNotesFor } from '../src/passageNotes';
+import { unitPlace } from '../src/unitPlace';
+import { updatesFor } from '../src/inboxUpdates';
 import { passageSummary } from '../src/passageSummary';
 import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { flowTemplate, instantiateFlow } from '../src/record';

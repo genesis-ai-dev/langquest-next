@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import type { AnyEvent } from '../src/events';
 import { buildIndexes } from '../src/indexes';
-import { unitTitle, updatesFor } from '../src/passage';
+import { unitTitle } from '../src/unitPlace';
+import { updatesFor } from '../src/inboxUpdates';
 import { languageProgress } from '../src/passageLines';
 import { eventsThatCannotChangeInbox, eventsThatCannotChangeReport, onlyEventsThatLeaveTheReport } from '../src/quiet';
 import { reportInputs } from '../src/reports';

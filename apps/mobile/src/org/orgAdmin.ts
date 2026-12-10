@@ -6,7 +6,7 @@
 // ORG-6, ORG-7, FLOW-5.
 import {
   addLanguage as languageAddedEvents, FLOWS, orgLanguages, privilegesFor, scopeKey,
-  type EventPayloads, type OrgEventSpec, type LanguageInfo, type EventSpec, type LanguageState, type OrgState, type Scope, type ScopeLevel, type TemplateDoc
+  type EventPayloads, type OrgEventSpec, type LanguageInfo, type EventSpec, type OrgState, type Scope, type ScopeLevel, type TemplateDoc
 } from '@langquest-next/core';
 import { canonIndex, STARTER_TEMPLATE } from '../templates/contentTemplatesModel';
 import { t } from '../i18n';
@@ -171,12 +171,6 @@ export function removeMembership(entry: MemberEntry): { apply: OrgOp[]; undo: Or
     apply: [{ type: 'v1.MemberRemoved', payload: { profileId: entry.profileId, scope: entry.scope } }],
     undo: [{ type: 'v1.MemberAdded', payload: { profileId: entry.profileId, roleId: entry.roleId, scope: entry.scope } }]
   };
-}
-
-// ---- review teams (FLOW-5) ------------------------------------------------------------
-
-export function teamMembers(state: LanguageState, teamId: string): string[] {
-  return Object.entries(state.teams[teamId]?.members ?? {}).filter(([, r]) => r.value).map(([id]) => id).sort();
 }
 
 // ---- a new language (ORG-2) ---------------------------------------------------------------

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { AnyEvent } from '../src/events';
 import { booksMeet, booksNear, libraryFlowId, materialReach, passageVerseRange, selectFlowSpecs, studyEntriesFor, unitPrefixFor, versesMeet } from '../src/libraryApply';
 import type { CollectionDoc, FlowDoc, MaterialDoc, StudyDoc } from '../src/libraryDocs';
-import { deriveFlow } from '../src/passage';
+import { deriveFlow } from '../src/passageFlow';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState } from '../src/state';
 import { parseRef, sharedVerses, type VersificationDoc } from '../src/versification';

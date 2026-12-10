@@ -2,7 +2,7 @@ import type { EventPayloads } from './events';
 import type { EventSpec } from './commands';
 import { unitPrefixOf } from './indexes';
 import { templateBooks, type CollectionDoc, type FlowDoc, type LibraryDoc, type MaterialDoc, type NamesDoc, type TemplateDoc } from './libraryDocs';
-import { unitLabelVerses } from './passage';
+import { unitLabelVerses } from './unitPlace';
 import { flowStepPrefix } from './record';
 import type { LanguageState } from './state';
 import {

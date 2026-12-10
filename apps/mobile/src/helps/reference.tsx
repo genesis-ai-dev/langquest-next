@@ -5,7 +5,7 @@
 // lit, a note on a verse or a moment, the team's words after the key words
 // when switched on), key words (a tile for each with the team's word, its
 // sheet, add a word), notes, and everything recorded so far.
-import { newCommandId, commands, keyTermsFor, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
+import { clockMs, newCommandId, commands, keyTermsFor, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -24,7 +24,7 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { RequestBanner } from '../reviewing/parts';
 import { openContentLink } from '../ui/share';
-import { anchorClock, copyrightLine } from '../sources/sourceText';
+import { copyrightLine } from '../sources/sourceText';
 import { emptyBibleText, type VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
@@ -95,7 +95,7 @@ export function BiblePane(props: {
     player.pause();
     const verse = props.selected ?? player.current?.key;
     // Stored in the note's anchor: plain digits, whatever the language showing.
-    const at = player.started && player.current && verse === player.current.key ? anchorClock(player.ms) : undefined;
+    const at = player.started && player.current && verse === player.current.key ? clockMs(player.ms) : undefined;
     setNoting({ ...(verse ? { verse } : {}), ...(at ? { at } : {}) });
   };
   const tap = (row: VerseRow) => {

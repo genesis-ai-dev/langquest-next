@@ -6,7 +6,7 @@
 // is about"), so the saved review keeps the pairing. Pieces from before
 // this (no `atMs`) fill the first parts not yet said, in order. Pure, so it
 // is tested directly (test/backTranslationParts.test.ts).
-import type { Card } from '@langquest-next/core';
+import { clockMs, type Card } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 
@@ -114,12 +114,6 @@ export function isBackNotesDraft(x: unknown): x is BackNotesDraft {
   }) && (v['noteHash'] === null || typeof v['noteHash'] === 'string') && typeof v['voiceInMoment'] === 'boolean' && typeof v['extra'] === 'string';
 }
 
-/** "0:07". */
-function clock(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
 /**
  * The saved back translation's note: one line per note at a moment, in part
  * and time order ("Part 2 · 0:42: no English word for the cloak"), then
@@ -127,7 +121,7 @@ function clock(ms: number): string {
  */
 export function noteText(notes: readonly MomentNote[], extra: string): string {
   // i18n-ignore: stored in the event log (the saved review's note), not words of the app's own
-  const lines = [...notes].sort((a, b) => a.part - b.part || a.atMs - b.atMs).map((n) => `Part ${n.part + 1} · ${clock(n.atMs)}: ${n.text}`);
+  const lines = [...notes].sort((a, b) => a.part - b.part || a.atMs - b.atMs).map((n) => `Part ${n.part + 1} · ${clockMs(n.atMs)}: ${n.text}`);
   if (extra.trim()) lines.push(extra.trim());
   return lines.join('\n');
 }

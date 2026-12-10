@@ -6,7 +6,7 @@ import { asTemplateV2, templateBooks, validateDoc, withDeps, type NamesDoc, type
 import { selectBookNamesSpec, selectTemplateSpecs, templateUnits } from '../src/libraryApply';
 import { bookParts, emptyBooks, goesWith, partCount, sameParts, verseNumbering, wayCovers, withBookBrokenUp } from '../src/breakup';
 import { buildIndexes, languagePassages } from '../src/indexes';
-import { bookNameOf, unitPlace, unitTitle } from '../src/passage';
+import { bookNameOf, unitPlace, unitTitle } from '../src/unitPlace';
 import type { VersificationDoc } from '../src/versification';
 import type { AnyEvent } from '../src/events';
 import type { EventSpec } from '../src/commands';

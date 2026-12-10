@@ -2,7 +2,7 @@ import type { AnyEvent } from './events';
 import type { LanguageState } from './state';
 
 /**
- * What the fold changed, for caches of derived views (`passage.ts`,
+ * What the fold changed, for caches of derived views (`passageIndexes.ts`,
  * `indexes.ts`). All of it lives in WeakMaps outside the state, so snapshots,
  * the permutation tests and anything that clones a state never see it.
  *

@@ -17,7 +17,7 @@ import { t, Trans } from '../i18n';
 import { Banner, Disclosure, GhostBtn, Group, HelpTop, Ico, LinkBtn, PrimaryBtn, Row, Screen } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { signInName } from '../auth/accounts';
-import { highlightsOf, languageInfo, unitTitle } from '@langquest-next/core';
+import { highlightsOf, languageInfo, membershipsOf, unitTitle } from '@langquest-next/core';
 
 import { PersonAvatar } from '../ui/UserChip';
 import { personLook } from '../ui/people';
@@ -38,7 +38,7 @@ export function Welcome(ctx: Ctx) {
   const nameOf = ctx.name;
   const who = useMemo(() => {
     // Your membership here: the role's name and the scope it covers.
-    const mine = Object.values(org?.members[me] ?? {}).filter((m) => !m.removed.value);
+    const mine = org ? membershipsOf(org, me) : [];
     const scoped = mine.find((m) => m.scope.level === 'language') ?? mine[0];
     const roleName = (scoped && org?.roles[scoped.roleId.value]?.name.value)
       ?? (sessionRole ? roleWords(sessionRole) : undefined) ?? t('entry.welcome.member');

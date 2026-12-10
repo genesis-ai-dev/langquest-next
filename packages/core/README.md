@@ -22,3 +22,10 @@ code, so a state means the same thing everywhere (PLAN.md section 3).
   nothing when nothing would change. Callers keep their own refusals and give
   each event its id and clock
   (`docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md`).
+- A passage is read by `passage.ts`, from its record indexed by
+  `passageIndexes.ts` (cached per state, patched as events arrive) and its
+  language's kinds and flow (`passageFlow.ts`). Notes' anchors are
+  `passageNotes.ts`, where a unit sits in the Bible `unitPlace.ts`, and the
+  Inbox `inboxUpdates.ts`. How reference material reaches a passage is
+  `materialReach` (`libraryApply.ts`), and every verse reference, label or
+  unit id is read by `parseVerseSpan` (`versification.ts`).
