@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
+import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, openPullRequest, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
 
 /**
  * The public build keeps getting fixes while a new build is in store review
@@ -75,6 +75,60 @@ describe('pushing a copy', () => {
     const pushes = script.split('\n').filter((line) => /'push'.*\bbranch\b/.test(line));
     expect(pushes).toHaveLength(3); // the first push, the push that takes main's machinery, and Claude's commits
     for (const line of pushes) expect(line).toContain("'--no-verify'");
+  });
+
+  it('runs no hook on any push, so a test that times out on the runner refuses no rebuild tag (runs 863, 882 and 1008)', () => {
+    const script = readFileSync('scripts/release-branches.mjs', 'utf8');
+    const pushes = script.split('\n').filter((line) => /\(\s*'push'|\[\s*'push'/.test(line));
+    expect(pushes).toHaveLength(8); // the rebuild tags (2), a branch's start, its deletions (2), and the copy branches (3)
+    for (const line of pushes) expect(line).toContain("'--no-verify'");
+  });
+});
+
+describe("opening a copy's pull request", () => {
+  type Answer = { status: number; stdout: string; stderr: string };
+  const ok = (stdout = ''): Answer => ({ status: 0, stdout, stderr: '' });
+  const failed = (stderr: string): Answer => ({ status: 1, stdout: '', stderr });
+  /** A gh that gives the answers of `create` and `list` in turn, and records each call. */
+  const fakeGh = (create: Answer[], list: Answer[]) => {
+    const calls: string[][] = [];
+    const gh = (args: string[]) => {
+      calls.push(args);
+      return (args[1] === 'create' ? create : list).shift() ?? failed('no answer');
+    };
+    return { gh, calls };
+  };
+  const waits: number[] = [];
+  const wait = (ms: number) => { waits.push(ms); };
+
+  it('opens it with the branch as its head', () => {
+    const { gh, calls } = fakeGh([ok()], []);
+    openPullRequest('copy/ios/49f2a493', ['--base', 'release/ios', '--title', 't'], gh, wait);
+    expect(calls).toEqual([['pr', 'create', '--head', 'copy/ios/49f2a493', '--base', 'release/ios', '--title', 't']]);
+  });
+
+  it('stops when GitHub answered 504 but opened it all the same', () => {
+    const { gh, calls } = fakeGh([failed('HTTP 504: 504 Gateway Timeout')], [ok('1\n')]);
+    expect(() => openPullRequest('copy/ios/49f2a493', [], gh, wait)).not.toThrow();
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(1);
+  });
+
+  it('tries again when GitHub answered 504 and opened none (run 1706)', () => {
+    const { gh, calls } = fakeGh([failed('HTTP 504: 504 Gateway Timeout'), ok()], [ok('0\n')]);
+    expect(() => openPullRequest('copy/ios/49f2a493', [], gh, wait)).not.toThrow();
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(2);
+  });
+
+  it('does not count a failed look as a pull request that is open', () => {
+    const { gh, calls } = fakeGh([failed('HTTP 502'), ok()], [failed('HTTP 502')]);
+    openPullRequest('copy/android/abc', [], gh, wait);
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(2);
+  });
+
+  it('fails the run after three tries, with what GitHub said', () => {
+    const { gh, calls } = fakeGh([failed('HTTP 504'), failed('HTTP 504'), failed('HTTP 504: last')], [ok('0'), ok('0'), ok('0')]);
+    expect(() => openPullRequest('copy/ios/abc', [], gh, wait)).toThrow(/HTTP 504: last/);
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(3);
   });
 });
 

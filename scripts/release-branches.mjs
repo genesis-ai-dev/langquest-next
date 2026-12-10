@@ -353,7 +353,37 @@ function run(cmd, args, opts = {}) {
   if (r.status !== 0 && !opts.allowFail) throw new Error(`${cmd} ${args.join(' ')}: ${r.error?.message ?? (r.stderr || r.stdout)}`);
   return r;
 }
+// Every push here passes --no-verify. The after-merge job runs `npm ci`, whose
+// `prepare` turns on .githooks, so a push without it ran the pre-push hook's
+// whole unit suite: a test that timed out on the runner refused the Android
+// rebuild tags of 2026-11-19 (twice) and 11-21, and no run made them again.
+// A tag or a branch at a commit of main carries no code that main's checks
+// did not run.
 const git = (...args) => run('git', args).stdout.trim();
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Open the pull request of a pushed copy branch (`args` after `gh pr
+ * create`). GitHub can fail the request and still open it, or fail it for a
+ * moment: on 2026-12-10 `gh pr create` answered HTTP 504, the copy of #1039
+ * onto release/ios was left with a branch and no pull request, which is what
+ * tries a copy again, and the run stopped before Android. So after a failure
+ * it looks for the branch's open pull request, and tries again, three times
+ * in all. `gh` runs one gh command and returns { status, stdout, stderr }.
+ */
+export function openPullRequest(branch, args, gh = (a) => run('gh', a, { allowFail: true }), wait = pause) {
+  let failed;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const made = gh(['pr', 'create', '--head', branch, ...args]);
+    if (made.status === 0) return;
+    failed = (made.stderr || made.stdout || '').trim();
+    const open = gh(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number', '--jq', 'length']);
+    if (open.status === 0 && Number(open.stdout.trim()) > 0) return;
+    if (attempt < 3) wait(attempt * 20_000);
+  }
+  throw new Error(`gh pr create --head ${branch}: ${failed}`);
+}
 
 function remoteHas(ref) {
   return run('git', ['ls-remote', '--exit-code', 'origin', ref], { allowFail: true }).status === 0;
@@ -465,7 +495,7 @@ function copy(platform, shas) {
       : 'Every merge copied without a conflict.',
     'Claude examines each change and takes out any part that does not fit the public build, then turns on auto-merge. The merge sends the change to the public build as an OTA update.',
   ].join('\n\n');
-  run('gh', ['pr', 'create', '--base', branchOf(platform), '--head', branch, '--title', title, '--body', body,
+  openPullRequest(branch, ['--base', branchOf(platform), '--title', title, '--body', body,
     '--label', CLAUDE_LABEL, ...(conflict ? ['--label', CONFLICT_LABEL] : [])]);
   console.log(`${conflict ? 'conflict' : 'copy'}: ${shas.map((s) => s.slice(0, 8)).join(' ')} onto ${branchOf(platform)}`);
 }
@@ -497,7 +527,7 @@ function allRebuilds(platform) {
   const have = new Set(git('tag', '--list', `rebuild/${platform}/*`).split('\n').filter(Boolean));
   for (const sha of listedRebuilds(readFileSync(new URL('release-rebuilds.json', import.meta.url), 'utf8'))[platform]) {
     if (have.has(rebuildTag(platform, sha))) continue;
-    git('push', '--quiet', 'origin', `${sha}:refs/tags/${rebuildTag(platform, sha)}`);
+    git('push', '--quiet', '--no-verify', 'origin', `${sha}:refs/tags/${rebuildTag(platform, sha)}`);
     git('tag', rebuildTag(platform, sha), sha);
     have.add(rebuildTag(platform, sha));
     console.log(`${platform}: tagged ${sha.slice(0, 8)}, a new build made while ${platform} kept no release branch`);
@@ -522,7 +552,7 @@ function mergesAfter(from) {
 
 /** A branch for the public build from the commit before rebuild `from`, caught up on main's later merges that the phone app needs. */
 function startBranch(platform, from, rebuilds) {
-  git('push', '--quiet', 'origin', `${from}^:refs/heads/${branchOf(platform)}`);
+  git('push', '--quiet', '--no-verify', 'origin', `${from}^:refs/heads/${branchOf(platform)}`);
   console.log(`${branchOf(platform)}: started from ${from.slice(0, 8)}^, the code that the public build last got`);
   copy(platform, mergesToCopy(mergesAfter(from), rebuilds.map((r) => r.sha)));
 }
@@ -557,7 +587,7 @@ async function tidy() {
     const step = afterLive({ rebuilds, liveVersion: live });
     const wrong = step.action === 'keep' ? servesAnother({ since: rebuilds, all, liveVersion: live }) : null;
     if (wrong) {
-      git('push', '--quiet', 'origin', '--delete', branchOf(platform));
+      git('push', '--quiet', '--no-verify', 'origin', '--delete', branchOf(platform));
       console.log(`${branchOf(platform)}: deleted, it served the build before ${rebuilds[0].sha.slice(0, 8)} while the store shows ${live}, the build before ${wrong.slice(0, 8)}`);
       startBranch(platform, wrong, all);
       continue;
@@ -566,7 +596,7 @@ async function tidy() {
       console.log(`${branchOf(platform)}: the store shows ${live ?? 'nothing'}, and the build from ${rebuilds[0].sha.slice(0, 8)} is not public yet, so the branch stays`);
       continue;
     }
-    git('push', '--quiet', 'origin', '--delete', branchOf(platform));
+    git('push', '--quiet', '--no-verify', 'origin', '--delete', branchOf(platform));
     console.log(`${branchOf(platform)}: deleted, the store shows ${live}`);
     // A newer rebuild is in review: the build that just went public gets its own branch, from the commit before it.
     if (step.action === 'restart') startBranch(platform, step.from, all);
@@ -814,7 +844,7 @@ async function main() {
   const step = afterMerge({ oldFingerprint: opt('old'), newFingerprint: opt('new'), branchExists, appChanged });
   console.log(`${platform}: ${step}${step === 'none' && branchExists ? ' (the merge changes nothing the phone app runs)' : ''}`);
   if (step === 'start' || step === 'tag') {
-    git('push', '--quiet', 'origin', `${sha}:refs/tags/${rebuildTag(platform, sha)}`);
+    git('push', '--quiet', '--no-verify', 'origin', `${sha}:refs/tags/${rebuildTag(platform, sha)}`);
     git('tag', '--force', rebuildTag(platform, sha), sha);
   }
   if (step === 'start') await ensureBranch(platform);
