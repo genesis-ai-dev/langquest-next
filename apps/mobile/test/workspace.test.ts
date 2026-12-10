@@ -5,7 +5,7 @@ import {
 import {
   backTranslationDraftKey, canPublish, cardDurations, doneShows, draftToOpen, emptyDraftParams, markTerms, mmss, parseBackTranslationDraft, partMaker, removeCardSpecs,
   termsInText, tiedTermIds, tieTermsSpecs, unsavedParts, withoutPart, withPart, workingCards, slotRows, targetNumber,
-  changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, restoreSpecs,
+  changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, publishSpecs, restoreSpecs,
   type PartsSnap
 } from '../src/recording/workspaceModel';
 import { didStep, emptyHistory, redoStep, undoStep } from '../src/ui/undoModel';
@@ -220,6 +220,22 @@ describe('key terms', () => {
     expect(v2.n).toBe(2);
     expect(keyTermLinksFor(h.state(), v2.takeId).map((l) => l.term.termId).sort()).toEqual(['grace', 'lord']);
     expect(tieTermsSpecs(h.state(), publish, [], 'v2')).toEqual([]);
+  });
+
+  it('writes Done in one step: the version, its ties, the reference used, then the asking for its next check', () => {
+    const h = history();
+    h.add('v1.KeyTermDefined', { termId: 'grace', term: 'grace', gloss: '', unitScope: [] });
+    h.record('a');
+    const s = h.state();
+    const version = { commandId: 'v1', unitId: 'passage', cardHashes: ['a'], actorId: 'me' };
+    const used = [{ itemId: 'bible', name: 'BSB', kind: 'source' as const, opened: true }];
+    const ask = { commandId: 'a1', unitId: 'passage', what: 'review' as const, kindId: 'check', profileId: 'them' };
+    const specs = publishSpecs(s, buildIndexes(s), { version, tied: ['grace'], used, ask });
+    const alone = commands(s, buildIndexes(s)).publishVersion(version);
+    expect(specs.slice(0, alone.length).map((x) => x.type)).toEqual(alone.map((x) => x.type));
+    expect(specs.slice(alone.length).map((x) => x.type)).toEqual(['v1.KeyTermLinked', 'v1.ReferencesUsed', 'v1.RequestMade']);
+    // Without ties (the person may not tie) and not sent on: the version and what was used.
+    expect(publishSpecs(s, buildIndexes(s), { version, tied: null, used, ask: null }).slice(alone.length).map((x) => x.type)).toEqual(['v1.ReferencesUsed']);
   });
 });
 
