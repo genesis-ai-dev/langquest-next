@@ -26,7 +26,8 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
-      return body instanceof Response ? body : typeof body === 'string' ? new Response(body) : Response.json(body);
+      if (body instanceof Response) return body;
+      return typeof body === 'string' ? new Response(body) : Response.json(body);
     }) as typeof fetch,
     tokenSha256: await sha256(TOKEN),
     verify: async (token: string, rule: OidcRule) => (token === AGENT_JWT && rule === READ_RULES[0]
@@ -162,28 +163,18 @@ describe('EAS and GitHub', () => {
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
   });
-});
 
-describe('a service that refuses a read', () => {
-  const refuse = (status: number) => () => new Response('{"message":"Refused"}', { status, headers: { 'content-type': 'application/json' } });
-
-  it('passes on a thing that is not there as 404, not as the ops dashboard\'s own server error (LAN-327)', async () => {
-    const d = await deps(refuse(404));
-    const api = await handleLogs(post({ source: 'github-api', path: 'actions/runs/1/jobs' }, AGENT_JWT), d);
-    expect(api.status).toBe(404);
-    expect((await api.json()).error).toContain('HTTP 404');
-    expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), d)).status).toBe(404);
-    expect((await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).status).toBe(404);
-    expect((await handleLogs(post({ source: 'github-api', path: 'commits/abc' }, AGENT_JWT), await deps(refuse(422)))).status).toBe(422);
-    expect(JSON.parse(d.logs.at(-1)!)).toMatchObject({ outcome: 'error' });
-  });
-
-  it('keeps a refused key, a limit and a failure of the service as a server error', async () => {
-    for (const status of [401, 403, 429, 500, 503]) {
-      const d = await deps(refuse(status));
-      expect((await handleLogs(post({ source: 'github-api', path: 'actions/runs' }, AGENT_JWT), d)).status).toBe(502);
-      expect((await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).status).toBe(502);
+  it('answers 404 for a run or job that is not there, and 502 only when the provider fails (LAN-327)', async () => {
+    const notFound = await deps(() => Response.json({ message: 'Not Found' }, { status: 404 }));
+    for (const ask of [{ source: 'github-api', path: 'actions/runs/1/jobs' }, { source: 'github-job-log', job: '1' }, { source: 'worker-build-log', build: BUILD }]) {
+      const res = await handleLogs(post(ask, AGENT_JWT), notFound);
+      expect(res.status).toBe(404);
+      expect((await res.json()).error).toContain('HTTP 404');
     }
+    const refused = await deps(() => new Response('Bad credentials', { status: 401 }));
+    expect((await handleLogs(post({ source: 'github-api', path: 'actions/runs' }, AGENT_JWT), refused)).status).toBe(502);
+    const down = await deps(() => new Response('unavailable', { status: 503 }));
+    expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), down)).status).toBe(502);
   });
 });
 

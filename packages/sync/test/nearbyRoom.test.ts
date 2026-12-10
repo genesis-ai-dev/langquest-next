@@ -615,6 +615,54 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
+  // 2026-12-10, Carl's test of two Android tablets: the header's button said "needs you" a few times and then stopped by
+  // itself. A phone's salt turns every few minutes and at each start of Find; a teammate listening in bursts at "Up to
+  // date" echoes the new salt only at its next burst. The wait before a tap counted from when the teammate was first heard,
+  // long before, so "A teammate may be nearby" came at once for a teammate met minutes ago, and went with its next echo.
+  describe('a teammate that answered, whose echo lapses as this phone\'s salt turns', () => {
+    const LONG = { room: { idleLimitMs: Number.POSITIVE_INFINITY } };
+
+    /** Ana and Sam meet and are up to date, heard well past `tapAfterMs`; then Sam's phone stops hearing Ana's and her salt turns twice. */
+    const lapsed = async () => {
+      const [a, b] = await rooms(2, [LONG, LONG]);
+      await unit(a!.phone, 'a1');
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      const sam = (shown(a!) as { seen: readonly { tag: string }[] }).seen[0]!.tag;
+      const hear = b!.room['found'];
+      b!.room['found'] = () => undefined;
+      air.rotate(a!.radio.name);
+      air.rotate(a!.radio.name);
+      return { a: a!, b: b!, sam, hearAgain: () => { b!.room['found'] = hear; } };
+    };
+    const offered = (r: TestRoom) => r.events.some((e) => e.t === 'maybe');
+    const shows = (r: TestRoom, tag: string) => (shown(r) as { seen: readonly { tag: string }[] }).seen.some((s) => s.tag === tag);
+
+    it('is offered no tap and still shows until it echoes the new salt', async () => {
+      const { a, b, sam, hearAgain } = await lapsed();
+      // A minute and more with no echo of Ana's current or previous salt, as a teammate's minute between bursts.
+      for (let i = 0; i < 40; i++) {
+        await turn(air, time, [a, b]);
+        expect(offered(a)).toBe(false);
+        expect(shows(a, sam)).toBe(true);
+      }
+      hearAgain();
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(false);
+      expect(shows(a, sam)).toBe(true);
+      expect(air.pipes.length).toBe(1);
+    });
+
+    it('is offered a tap once it has not echoed for tapAfterLapseMs', async () => {
+      const { a, b } = await lapsed();
+      const from = time.now();
+      for (let i = 0; i < 200 && !offered(a); i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(true);
+      expect(time.now() - from).toBeGreaterThanOrEqual(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs - 4_000);
+      expect(time.now() - from).toBeLessThan(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs + 6_000);
+    });
+  });
+
   it('refreshes the scan response every tick with a new mask, never repeated under a salt', async () => {
     const [a] = await rooms(1);
     for (let i = 0; i < 300; i++) await a!.room.tick(time.now() + i);
