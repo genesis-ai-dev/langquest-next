@@ -24,7 +24,7 @@ import { noteExpected } from '../diagnostics/report';
 import type { VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { firstTouched, keyLabel, runKey, tapVerse, wordHits, type OtherSays, type VerseRun } from './helpsModel';
 import { styles as ps } from '../recording/blockStyles';
 import { BibleSheet, type Bible } from './BibleSheet';

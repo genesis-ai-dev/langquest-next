@@ -36,7 +36,7 @@ import { isRecording } from '../recording/recorderState';
 import { BibleError } from './bibleBrain';
 import { offlineAllowed, sourceEvictions, type SourceOption } from './model';
 import { audioFormatOf, bbKey, bookHashesFor, libAudioKey, offlineOptions, sourceHashes, wantsByUnit, type AudioFormat, type Want } from './offlineModel';
-import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from './referenceCounts';
+import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from '../sync/referenceCounts';
 import { bibleBrain, type MyBible } from './store';
 import { bibleFilePath, fetchThroughWorker, libraryAudioPath } from './throughWorker';
 

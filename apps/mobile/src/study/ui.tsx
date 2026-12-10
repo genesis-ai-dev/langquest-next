@@ -22,7 +22,7 @@ import { when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { C, space } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
 import { VideoPlayer } from './lazyVideoPlayer';

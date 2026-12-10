@@ -5,8 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readLocalPerson } from '../server/localPerson';
 import { localPersonIs, membershipOf } from '../session/localPersonModel';
 import type { NearbyLanguage } from '../sync/useLanguage';
-import { noteChainNames } from '../account/chainNames';
-import { namesNotMembers } from '../account/chainNamesModel';
+import { noteChainNames } from './chainNames';
+import { namesNotMembers } from './chainNamesModel';
 import { phoneDocs, phoneLabels } from './nearbyLibrary.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
 

@@ -21,7 +21,7 @@ import { EMPTY_RENDERING, isRenderingDraft, type RenderingDraft } from '../draft
 import { useDraft } from '../drafts/useDraft';
 import { C, space, TINT } from '../ui/theme';
 import { SavedMark } from '../ui/SavedMark';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { BibleChip, OthersSay, OwnWord, WhereItIs } from '../helps/helps';
 import { AddWordSheet, ListWordSheet, type WordPlace } from '../helps/reference';
 import { useKeyWordLists } from './useKeyWordLists';
@@ -42,7 +42,7 @@ import { useBible } from '../helps/useBible';
 import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { HelpRow } from '../helpMode/helpBadge';
 import { adjustDuringTake, adjustmentNote, adjustmentReady, termUsedIn, tieState, versionOfTake, termWords, isFiaTerm } from './model';
-import { addKeyTermAudioEvents, adjustKeyTermEvents, linkKeyTermEvents } from '../config/configCommands';
+import { addKeyTermAudioEvents, adjustKeyTermEvents, linkKeyTermEvents } from './termCommands';
 import { languageLabel } from '../reference/languages';
 import { actCommand, listOf } from '../config/screenHelpers';
 

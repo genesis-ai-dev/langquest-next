@@ -3,7 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
-import { noteChainNames } from '../account/chainNames';
+import { noteChainNames } from './chainNames';
 import { showsLock } from '../appLock/appLockModel';
 import { useAppLock } from '../appLock/useAppLock';
 import { anythingPlaying, subscribeNowPlaying } from '../audio/nowPlaying';

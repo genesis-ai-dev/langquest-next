@@ -24,7 +24,7 @@ import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { AudioClip } from '../audio/audioClip';
 import { sharedWordName, wordName } from './sharedName';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { when } from '../passage/passageView';

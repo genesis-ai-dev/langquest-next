@@ -526,3 +526,8 @@ export function edgeFor(from: NodeId, to: NodeId): Edge | undefined {
 export function screenTitle(id: ScreenId): string {
   return t(`screens.${id}`);
 }
+
+/** A screen's name as the web app's tab shows it (web/webPaths.ts names its address). */
+export function titleFor(screen: ScreenId): string {
+  return `${screenTitle(screen)} · LangQuest`;
+}

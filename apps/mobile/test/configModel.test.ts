@@ -9,8 +9,7 @@ import { buildOrgFixture } from '../../../packages/core/test/fixtures';
 import { draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, moveStep } from '../src/flows/model';
 import { holdersOf, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../src/roles/model';
 import { isFiaTerm, matchesTerm, termsInPassage, termSearchWords } from '../src/keyTerms/model';
-import { libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, nextFieldId, parseRefLinks, questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView } from '../src/reference/model';
-import { newKindId } from '../src/flows/kindsModel';
+import { libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, nextFieldId, parseRefLinks, questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView, newKindId } from '../src/reference/model';
 
 /** One language's stream, with a book and a passage. */
 function language() {

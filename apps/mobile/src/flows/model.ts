@@ -14,8 +14,8 @@ import { localKind } from '../i18n/coreText';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { sourceLine } from '../library/model';
-import { newKindId, stepWho } from './kindsModel';
-import { fieldLabel, nextFieldId } from '../reference/model';
+import { stepWho } from './kindsModel';
+import { fieldLabel, nextFieldId, newKindId } from '../reference/model';
 
 /** What the editor starts from, before anything is changed. */
 /** A flow as the editor starts from it; `language` is what its words are in, when it says (decision 84). */

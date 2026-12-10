@@ -2,7 +2,8 @@
 // ONB-1, ONB-2, AUTH-3).
 import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
-import { groupByRead, joinRequestIdOf, ownName, updateText } from '../src/account/accountText';
+import { groupByRead, ownName, updateText } from '../src/account/accountText';
+import { joinRequestIdOf } from '../src/notifications/notificationTarget';
 import { teamLabel, VISION_STEPS, welcomeRoleFor, WELCOME_POINTS } from '../src/auth/authText';
 
 const people: Record<string, string> = { sarah: 'Sarah Kim', ayen: 'Ayen Deng', me: 'You' };

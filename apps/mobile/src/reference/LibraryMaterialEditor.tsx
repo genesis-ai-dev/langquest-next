@@ -29,7 +29,7 @@ import {
   addPart, baseVersificationChoice, libraryMaterialDoc, LIBRARY_MATERIAL_KINDS, partOfUnit, questionTypes, templatePartChoices,
   versificationChoices, type VersificationChoice
 } from './materialModel';
-import { planQuestionSetReviews } from '../config/configCommands';
+import { planQuestionSetReviews } from './materialCommands';
 import { failure, listOf, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped } from '../config/configParts';
 import { libraryAct } from '../library/libraryAct';

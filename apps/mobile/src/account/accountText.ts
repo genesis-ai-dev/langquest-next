@@ -112,20 +112,6 @@ export function groupByRead<T>(items: T[], isRead: (item: T) => boolean): { unre
   return { unread, earlier };
 }
 
-/**
- * The join-request id inside a server notification's id. The projection
- * writes `JSON.stringify([orgId, 'join', adminId, requestId])`.
- */
-export function joinRequestIdOf(notificationId: string): { orgId: string; requestId: string } | null {
-  try {
-    const parts = JSON.parse(notificationId) as unknown;
-    if (Array.isArray(parts) && parts[1] === 'join' && typeof parts[0] === 'string' && typeof parts[3] === 'string') {
-      return { orgId: parts[0], requestId: parts[3] };
-    }
-  } catch { /* not a join request */ }
-  return null;
-}
-
 // ---- what the outbox was told, and your own name ------------------------------------------
 
 /**

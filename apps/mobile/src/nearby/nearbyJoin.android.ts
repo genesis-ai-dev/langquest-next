@@ -7,8 +7,8 @@ import {
 } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { noteChainNames, readChainNames } from '../account/chainNames';
-import { namesNotMembers, withChainNames } from '../account/chainNamesModel';
+import { noteChainNames, readChainNames } from './chainNames';
+import { namesNotMembers, withChainNames } from './chainNamesModel';
 import { appBuild } from '../diagnostics/appBuild';
 import { noteExpected } from '../diagnostics/report';
 import type { JoinCode } from '../invites/inviteCode';

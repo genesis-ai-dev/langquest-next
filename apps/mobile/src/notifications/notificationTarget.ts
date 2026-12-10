@@ -3,7 +3,6 @@
 // passage carry its language and unit (server/projectionWorker.ts), so they
 // open that passage, in its language and organization; join requests and
 // reports are the organization's, and open where those are decided.
-import { joinRequestIdOf } from '../account/accountText';
 import type { RemoteNotification } from './notifications';
 
 type NotificationTarget =
@@ -11,6 +10,20 @@ type NotificationTarget =
   | { kind: 'join'; orgId: string; requestId: string | null }
   | { kind: 'report'; orgId: string }
   | { kind: 'organization'; orgId: string; languageId: string | null };
+
+/**
+ * The join-request id inside a server notification's id. The projection
+ * writes `JSON.stringify([orgId, 'join', adminId, requestId])`.
+ */
+export function joinRequestIdOf(notificationId: string): { orgId: string; requestId: string } | null {
+  try {
+    const parts = JSON.parse(notificationId) as unknown;
+    if (Array.isArray(parts) && parts[1] === 'join' && typeof parts[0] === 'string' && typeof parts[3] === 'string') {
+      return { orgId: parts[0], requestId: parts[3] };
+    }
+  } catch { /* not a join request */ }
+  return null;
+}
 
 export function notificationTarget(row: Pick<RemoteNotification, 'id' | 'org_id' | 'language_id' | 'kind' | 'unit_id'>): NotificationTarget {
   if (row.kind === 'join_request') return { kind: 'join', orgId: row.org_id, requestId: joinRequestIdOf(row.id)?.requestId ?? null };

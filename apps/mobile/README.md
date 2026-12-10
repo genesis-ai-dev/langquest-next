@@ -46,7 +46,7 @@ Expo 58 app, run as a development build (the native recorder module does not loa
      `globalViewer.tsx` (Global Viewers) and `nearby.tsx` (Share nearby, on
      Android phones and iPhones, never the web).
    Shared: `src/ui/kit.tsx` (the demo's UI primitives, each part in a `src/ui/kit*.tsx` file it re-exports), `src/ui/theme.ts`,
-   `src/passage/passageView.ts`, `src/audio/voiceNote.tsx`; `docs/ux/demo-parity.md`.
+   `src/passage/passageView.ts`, `src/recording/voiceNote.tsx`; `docs/ux/demo-parity.md`.
    Navigation is `src/shell/nav.ts` (stack) driven by `ctx.go`, which only follows
    edges declared in `src/shell/flow.ts`; undeclared transitions log `[flow] BLOCKED`,
    and so do gated edges the session's role cannot take (`edgeAllowed`).

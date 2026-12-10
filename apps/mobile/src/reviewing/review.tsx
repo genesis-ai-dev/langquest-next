@@ -41,7 +41,7 @@ import { usePassagePlayer } from '../sources/usePassagePlayer';
 import type { Usage } from '../sources/useUsage';
 import { usePassageSource, useSources } from '../sources/useSources';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { SpeakBtn } from './reviewVoice';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { useDraft } from '../drafts/useDraft';

@@ -82,7 +82,7 @@ below was earned in production there.
     (`referenceUnits`). A passage is "on this device" only once its
     recordings, study guide files and reference audio are here; reference
     audio is worked out per passage from what the device holds, offline too
-    (`sources/referenceCounts.ts`), and a chapter that cannot come (no room
+    (`sync/referenceCounts.ts`), and a chapter that cannot come (no room
     left in the 1 GB kept for reference audio, or not downloadable now) is
     named on the passage's line instead of keeping it amber, as a study file
     its source refuses is. A chapter whose connection dropped (its link got

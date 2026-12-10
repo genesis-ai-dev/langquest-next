@@ -4,7 +4,7 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import type { RowAction } from './recordTextModel';
 import type { RecordMain } from './recordModel';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 
 /** Quick reasons for setting a step aside; the one picked is the person's reason, in their language. */
 export function skipReasons(): string[] {

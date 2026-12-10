@@ -41,7 +41,7 @@ import {
 import { SaidPill } from './SharedWordPlay';
 import { wordName } from './sharedName';
 import { SharedWordSheet } from './SharedWordSheet';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { inLanguage, inOrg } from './keyMarkWrites';
 import { mayEditShared, newRowId, setInRow } from './sharedWrites';
 import { appendOrgSpecs } from '../org/orgCommands';

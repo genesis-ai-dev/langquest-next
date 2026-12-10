@@ -26,7 +26,7 @@ import { AskCheckCard, TheyAnswer } from '../passage/askParts';
 import { askButtonLabel, doCheckButton, lastCheckLine } from '../passage/recordModel';
 import type { UsualTarget } from '../passage/sendTarget';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from './voiceNote';
 import { checkName } from '../flows/kindsModel';
 import { useDraft } from '../drafts/useDraft';
 import { useHardwareBack } from '../ui/useHardwareBack';

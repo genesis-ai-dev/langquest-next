@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  bookOf, mmss, parseHeardLevels, partLabel, partsRange, passageClock, recorderLines, refChips,
-  stepAfterDone, totalMs, verseRefs
-} from '../src/recording/model';
+import { bookOf, mmss, partLabel, partsRange, passageClock, recorderLines, refChips, stepAfterDone, totalMs, verseRefs } from '../src/recording/model';
+import { parseHeardLevels } from '../src/mic/model';
 
 describe('the recorder cards (decision 71, demo ADR-036)', () => {
   it('counts parts, since parts carry no verse labels yet', () => {

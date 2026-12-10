@@ -75,7 +75,7 @@ import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
 import { ClipPlayer } from '../audio/clipPlayer';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { newId, perform } from '../passage/passageCommands';
 import { mainHelp, overrideReasons, skipReasons, voiceFor } from '../passage/recordHelp';
 import { AddNoteSheet, FeedbackPill, KindActionRow, Label, Missing, NotePill, PlayRow } from '../passage/recordParts';

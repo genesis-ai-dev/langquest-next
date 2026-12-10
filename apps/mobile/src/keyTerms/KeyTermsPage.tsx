@@ -18,7 +18,7 @@ import { KeyWordChips, KeyWordFinder } from './KeyWordFinder';
 import type { KeyWordList } from './listsModel';
 import type { KeyWordFilter } from './searchModel';
 import { EMPTY_TERM_DRAFT, groupTerms, termDraftReady, type TermDraft, isFiaTerm, termsInPassage } from './model';
-import { defineKeyTermEvents } from '../config/configCommands';
+import { defineKeyTermEvents } from './termCommands';
 import { actCommand, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 

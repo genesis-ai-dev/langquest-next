@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { Chip, ChipWrap, Field, GhostBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { SharedWordClip } from './SharedWordPlay';
 import { sharedWordName, wordName } from './sharedName';

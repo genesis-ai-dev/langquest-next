@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { keptOfflineMap, type OfflineOverview } from './offlineText';
 import { onStudyFiles, studyRevision } from '../study/studyFiles';
-import { onReferenceFiles, referenceRevision } from '../sources/referenceCounts';
+import { onReferenceFiles, referenceRevision } from './referenceCounts';
 
 /**
  * The whole scope: the audio counts worked out from the phone's table after

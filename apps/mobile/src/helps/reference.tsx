@@ -28,7 +28,7 @@ import { copyrightLine } from '../sources/sourceText';
 import { emptyBibleText, type VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { languageLabel } from '../reference/languages';
 import { BibleSheet, type Bible } from './BibleSheet';
 import { OthersSay, WhereItIs, WordChip } from './helps';

@@ -3,7 +3,7 @@
 // 2026-11-23). sources/offline.ts works out which chapters each passage kept
 // with its reference material wants, which of them are on this device, which
 // are coming down now and which cannot come, and publishes them here;
-// sync/offlineText.ts folds them into a passage's counts. Nothing here reads
+// offlineText.ts folds them into a passage's counts. Nothing here reads
 // storage or the network.
 
 /**

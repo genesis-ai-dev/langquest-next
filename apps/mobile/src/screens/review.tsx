@@ -83,7 +83,7 @@ import { DictionaryPane } from '../helps/lazyDictionary';
 import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
 import { backgroundLine } from '../reviewing/reviewText';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { SavedMark } from '../ui/SavedMark';
 import { reviewDraftOf } from '../reviewing/reviewDraft';
 import { NoteStepContext } from '../checks/noteStep';

@@ -433,6 +433,14 @@ export function questionDrafts(m: Pick<MaterialView, 'fields'> | null): Question
     });
 }
 
+/** A kind id from its name ("Elder Review" -> "elder_review"), unique among the kinds already known. */
+export function newKindId(name: string, taken: Iterable<string>): string {
+  const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'kind';
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}_${n}`)) return `${base}_${n}`;
+}
+
 /** The next free field id for a new question or section: q1, q2, ... */
 export function nextFieldId(taken: Iterable<string>, prefix = 'q'): string {
   const used = new Set(taken);

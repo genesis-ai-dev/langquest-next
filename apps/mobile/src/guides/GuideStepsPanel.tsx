@@ -22,7 +22,7 @@ import { AudioBar, GlossarySheet, MediaSheet, StepPreview } from '../study/ui';
 import { CALLOUT_LOOK, calloutLabel, shownClock } from '../study/studyText';
 import { useStudyAudio } from '../study/useStudyAudio';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { boldText, calloutText, linkText, listText, nextId, untitledResource, type DraftStep, type GuideDraft, type Selection } from './draftModel';
 import { canPickFiles, FileProblem, keepPicked, pickFile } from './files';
 import { a11yState } from '../ui/a11yModel';

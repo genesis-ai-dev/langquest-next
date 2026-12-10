@@ -73,7 +73,7 @@ import { lift } from '../ui/shadow';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { useRecorder, type RecordedCard } from './useRecorder';
 import { spanName } from './verseModel';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from './voiceNote';
 import type { SaveStatus } from '../ui/savedModel';
 import { RefChips, type ChipItem } from './blocks';
 import { anyFrom, fromFilter } from '../checks/showsModel';

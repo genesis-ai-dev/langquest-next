@@ -15,7 +15,7 @@ import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '.
 import { C, radius, space, TINT } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
 import { currentFlowLine, flowLabel, flowUse } from './model';
-import { copyFlowEvents } from '../config/configCommands';
+import { copyFlowEvents } from './flowCommands';
 import { languageLabel } from '../reference/languages';
 import { sameChecks } from './kindsModel';
 import { STEP, openLanguageName, orgName, withCount } from '../config/screenHelpers';

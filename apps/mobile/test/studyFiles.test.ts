@@ -82,7 +82,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 2 });
     // Its recordings are here and the one file that can come has: the passage is ready, and the two are named.
     const { withStudy } = await import('../src/sync/offlineText');
-    (await import('../src/sources/referenceCounts')).publishReference({ known: new Set(['mat13']) });
+    (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['mat13']) });
     const audio = { reason: 'chosen' as const, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     expect(withStudy(audio, 'mat13')).toMatchObject({ ready: true, studyHere: 1, studyTotal: 1, studyRefused: 2 });
     // Not asked again in minutes, as a failed one is.
@@ -375,7 +375,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     const f = await import('../src/study/studyFiles');
     const { withStudy, offlineWords } = await import('../src/sync/offlineText');
     // Its reference audio is worked out, and it has none: this is about its study guide.
-    (await import('../src/sources/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
+    (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
     const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     // Its guide has not been looked up: its recordings are here, and it is not called ready. Nothing is coming down, so its row says checking.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: true, studyTotal: 0 });
@@ -400,7 +400,7 @@ describe("a kept passage's reference audio", () => {
   const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
 
   it('keeps a passage from being ready until it is worked out and here', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const { withStudy, offlineWords } = await import('../src/sync/offlineText');
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map(), false, null, ['luke1']);
@@ -417,7 +417,7 @@ describe("a kept passage's reference audio", () => {
   });
 
   it('a chapter that cannot come does not keep the passage from being ready, and is named', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const { withStudy } = await import('../src/sync/offlineText');
     (await import('../src/study/studyFiles')).setStudyWanted(new Map(), false, null, ['luke1']);
     r.publishReference({
@@ -429,7 +429,7 @@ describe("a kept passage's reference audio", () => {
   });
 
   it('says a passage is coming down only while a chapter of it is', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     r.publishReference({ wanted: new Map([['luke1', ['a', 'b']], ['luke2', ['c']]]), known: new Set(['luke1', 'luke2']), coming: new Set(['b']) });
     expect(r.referenceComing('luke1')).toBe(true);
     expect(r.referenceComing('luke2')).toBe(false);
@@ -441,7 +441,7 @@ describe("a kept passage's reference audio", () => {
 
   it('tells screens at once after a quiet spell, then at most twice a second', async () => {
     vi.useFakeTimers();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     let told = 0;
     r.onReferenceFiles(() => { told += 1; });
     r.publishReference({ known: new Set(['luke1']) });

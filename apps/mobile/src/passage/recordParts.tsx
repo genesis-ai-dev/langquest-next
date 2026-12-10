@@ -17,7 +17,7 @@ import { clipSeconds, clock as clockOf } from '../audio/clipTime';
 import { feedbackSource, passageCrumbs, type PassageView } from './passageView';
 import { authoredText } from '../moderation/reportTargets';
 import { C, radius, space, TINT } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { useDraft } from '../drafts/useDraft';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { SavedMark } from '../ui/SavedMark';

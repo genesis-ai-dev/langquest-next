@@ -4,7 +4,7 @@ import { useLabelsLoad } from '../library/useLabels';
 import { useLibraryUpload } from '../library/useLibraryFollow';
 import { useNearbyIdentity } from '../nearby/useNearbyIdentity';
 import { useLeaveGuard } from '../web/useLeaveGuard';
-import { useSyncStatus } from './useSyncStatus';
+import { useSyncStatus } from '../sync/useSyncStatus';
 
 /**
  * What the shell does as sync counts tick, in a component of its own that

@@ -17,7 +17,8 @@ import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, Primary
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { C, space, TINT } from '../ui/theme';
-import { checkName, checksLine, newKindId } from '../flows/kindsModel';
+import { checkName, checksLine } from '../flows/kindsModel';
+import { newKindId } from '../reference/model';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages, languageLabel } from '../reference/languages';
 import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';

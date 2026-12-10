@@ -1,4 +1,4 @@
-import { CHAIN_NAMES_KEPT, keepChainName, keepChainNames, namesNotMembers, withChainNames } from '../src/account/chainNamesModel';
+import { CHAIN_NAMES_KEPT, keepChainName, keepChainNames, namesNotMembers, withChainNames } from '../src/nearby/chainNamesModel';
 
 /**
  * Names from checked chains (docs/nearby-sync-plan.md 14.1, 5 "Teammates"): someone let in
