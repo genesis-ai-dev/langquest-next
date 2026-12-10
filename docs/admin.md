@@ -577,13 +577,11 @@ their ids are in `server/youtube.ts`.
   starts at once, after each intake, and at five past midnight in California
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
-  channel at its own limit waits for the next run while the others go on. A
-  video not on YouTube yet goes first: English, then French, then the other
-  languages in turn (decision 180). New versions of videos already up then
-  take turns, one from each language at a time, English first in each turn,
-  so one language's night of films never takes the whole day. A new version
-  of a video already up takes its place in the playlist, and the old one is
-  unlisted with a link to the new. The job's runs are in Server jobs (`tutorial_publish`).
+  channel at its own limit waits for the next run while the others go on. A video not up yet goes first: English, then
+  French, then the other languages in turn. New versions of videos already up come after, one language at a time, so
+  a night of new English films no longer takes the whole day (decision 180, amended 2026-12-10). A new version of a video already up takes
+  its place in the playlist, and the old one is unlisted with a link to the
+  new. The job's runs are in Server jobs (`tutorial_publish`).
 - **How each channel looks** is the publish job's too: before any video,
   each channel whose description, language or banner differs from what
   `server/youtube.ts` says (`WORDS`, and the banners in

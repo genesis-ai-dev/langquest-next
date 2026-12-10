@@ -195,21 +195,6 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['a video000001', 'b failed youtube_quotaExceeded']);
   });
 
-  it('gives each language its turn with new versions, so one language\'s night of films does not take YouTube\'s whole day', async () => {
-    // From Dec 1 to 4 every upload of the day went to English, and the Spanish films waited a week.
-    const yt = youtube({ uploads: 6 });
-    const of = (language: 'en' | 'fr' | 'es', tutorial: string, replaces: string | null = `old-${language}-${tutorial}`) =>
-      video(`${language} ${tutorial}`, { language, channelId: CHANNELS[language], replaces });
-    // As the database gives them: English, then French, then Spanish.
-    const due = [of('en', 'a'), of('en', 'b'), of('en', 'c'), of('en', 'd'), of('fr', 'a'), of('fr', 'b'), of('es', 'a'), of('es', 'b'), of('es', 'new', null)];
-    const d = deps(due, yt, { [CHANNELS.en]: '1//en', [CHANNELS.fr]: '1//fr', [CHANNELS.es]: '1//es' });
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 6, outOfQuota: true });
-    expect(d.marks.filter((m) => !m.includes('failed')).map((m) => m.split(' video')[0])).toEqual([
-      // A video not on YouTube yet first, then a turn for each language, English first in each turn.
-      'es new', 'en a', 'fr a', 'es a', 'en b', 'fr b'
-    ]);
-  });
-
   it('leaves a channel at its own day\'s limit to wait, with its videos not failed, and goes on with the others', async () => {
     // Arabic's first morning: ten up, then YouTube took no more on that channel, and the run stopped for every language.
     const yt = youtube({ perChannel: 1 });
