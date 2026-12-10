@@ -7218,8 +7218,6 @@
     "chipHelp": "Bahasa Alkitab dan panduan studi mereka. Ketuk untuk mengubahnya.",
     "change": "Ubah",
     "rowHelp": "Menambahkan bahasa ini untuk Alkitab dan panduan tim, atau menghapusnya. Barisnya menyebut isinya.",
-    "listed": "Hanya bahasa yang punya Alkitab atau panduan belajar yang ditampilkan.",
-    "noMatch": "Belum ada bahasa dengan nama itu yang punya Alkitab atau panduan belajar.",
     "setWords_other": "{{name}} ({{count, number}} kata)",
     "bookNames": "Nama kitab"
   },
