@@ -16,6 +16,7 @@ export * from './carriedApk';
 export * from './commands';
 export * from './sourceBibles';
 export * from './record';
+export * from './undo';
 export * from './passage';
 export * from './passageLines';
 export * from './passageParts';
