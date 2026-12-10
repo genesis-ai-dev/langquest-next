@@ -7,12 +7,14 @@ import {
   DEFAULT_KINDS, FLOWS, foldOrg, HlcClock, ORG_STREAM, PRIVILEGES,
   type AnyEvent, type EventPayloads, type EventType, type OrgState, type Privilege, type TemplateDoc
 } from '@langquest-next/core';
-import {
-  sameChecks,
-  askedAgo, dropIndex, flipSwitch, flowSub, flowTitle, flowWho, guideShortName, helpsSummary, invitedTo, joinAnd,
-  languageLabel, languageTranslators, moveTo, plainRoleChoices, readableRef, readiness, recordKind, recordSummary,
-  ROLE_SWITCHES, scopeLabel, scopeOfBooks, stepTitle, stepWho, switchState, translatorsOf
-} from '../src/admin/adminModel';
+import { askedAgo, helpsSummary, invitedTo, languageTranslators, readiness, recordKind, recordSummary, scopeLabel, scopeOfBooks, translatorsOf } from '../src/admin/adminModel';
+import { sameChecks, flowSub, flowTitle, flowWho, stepTitle, stepWho } from '../src/flows/kindsModel';
+import { dropIndex, moveTo } from '../src/ui/reorderModel';
+import { flipSwitch, plainRoleChoices, ROLE_SWITCHES, switchState } from '../src/roles/model';
+import { guideShortName } from '../src/reference/guideSets';
+import { joinAnd } from '../src/i18n/format';
+import { languageLabel } from '../src/reference/languages';
+import { readableRef } from '../src/templates/contentTemplatesModel';
 
 let seq = 0;
 const clock = new HlcClock('dev1', () => 1_700_000_000_000 + seq * 1000);

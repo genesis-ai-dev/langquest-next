@@ -23,7 +23,7 @@ import {
 import type { Noting } from './notesOn';
 import { useHoldHint } from './useHoldHint';
 import { usePartVerses } from '../passage/useVerses';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { useCheckHelpRows, type HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
 import { useKnownLanguages } from '../account/useKnownLanguages';
 import { knownFirst } from '../reference/knownModel';

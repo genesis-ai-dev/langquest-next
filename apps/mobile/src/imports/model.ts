@@ -2,7 +2,7 @@
 // Reference Material page shows them: which languages an importer offers,
 // where the latest run stands, and the line under its row. Pure.
 import { t } from '../i18n';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 
 /** What the server last found new at the source, by part (for FIA, a language): guides added, and guides at a new version. */
 type SourceNews = Record<string, { added: number; updated: number }>;

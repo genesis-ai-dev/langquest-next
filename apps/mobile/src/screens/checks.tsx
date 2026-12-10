@@ -23,7 +23,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { C, TINT } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { checkedBy, moveRow, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime } from '../checks/model';
 import { nextFieldId, referenceKindName } from '../config/model';
 import { docInLanguages, teamLanguages } from '../reference/languages';

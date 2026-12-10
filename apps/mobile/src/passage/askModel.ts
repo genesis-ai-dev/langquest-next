@@ -4,7 +4,7 @@
 // command's input. Pure, so the choices are held by tests
 // (test/askModel.test.ts) and the screen only draws and collects them.
 import { checkPeople, questionsForKind, type Commands, type OrgState, type PassageLines, type QuestionSpec } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
 import { firstName } from '../ui/people';
 import type { PassageView } from './passageView';

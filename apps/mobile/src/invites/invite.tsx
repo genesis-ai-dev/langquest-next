@@ -21,11 +21,11 @@ import { Chip, ChipWrap, Ico, PrimaryBtn, QuietLinks, Screen, SectionLabel, type
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { DashedRow, InviteCode, Pills, Question, QuietLink } from '../admin/admin';
-import { checkName, ROLE_SWITCHES, switchState } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
+import { ROLE_SWITCHES, switchState, plainRoleHelp } from '../roles/model';
 import { useGroupInvite } from '../admin/useGroupInvite';
 import { usePlainRoles } from '../admin/useReadySummary';
 import { shareInvite } from './shareInvite';
-import { plainRoleHelp } from '../admin/readyText';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { rowsOf } from '../checks/model';

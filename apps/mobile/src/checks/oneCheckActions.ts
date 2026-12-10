@@ -10,7 +10,7 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { failureMessage } from '../diagnostics/report';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { newKindId } from '../config/model';
 import { checkedBy, groupOf, nextChecker, type CheckRow } from './model';
 import { saveRows } from './checkActions';

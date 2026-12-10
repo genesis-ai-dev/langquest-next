@@ -4,7 +4,7 @@
 // organization gave it (`v1.OrgKeyTermLanguageNamed`). Until a word in it is
 // saved, this phone keeps the name it was picked or typed with, here.
 import { sharedLanguageName, type OrgState } from '@langquest-next/core';
-import { appLanguageName, languageLabel } from '../admin/adminModel';
+import { appLanguageName, languageLabel } from '../reference/languages';
 
 const found = new Map<string, string>();
 

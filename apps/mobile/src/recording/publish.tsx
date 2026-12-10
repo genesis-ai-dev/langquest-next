@@ -27,7 +27,7 @@ import { askButtonLabel, doCheckButton, lastCheckLine } from '../passage/recordM
 import type { UsualTarget } from '../passage/sendTarget';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
 import { VoiceNote } from '../audio/voiceNote';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { useDraft } from '../drafts/useDraft';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { isNoteDraft, type NoteDraft } from '../drafts/draftModel';

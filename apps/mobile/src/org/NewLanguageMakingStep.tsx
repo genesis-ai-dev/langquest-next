@@ -8,7 +8,7 @@ import { txt } from '../ui/textStyles';
 import type { Making, NewOne } from './newLanguage';
 import { C, space } from '../ui/theme';
 import { Question, WorkSteps } from '../admin/admin';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import { NEW_CLUSTER } from './newLanguageModel';
 import type { useNewLanguage } from './useNewLanguage';
 import type { StepFrame } from './NewLanguageStages';

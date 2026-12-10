@@ -7,7 +7,7 @@ import {
   keyTermLinksFor, questionsForKind, reviewGrid,
   type KindDef, type PassageNote, type PassageState, type RequestView, type ReviewView, type Version
 } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { currentLocale, t } from '../i18n';
 import { commaList, feedbackSource, versionTitle } from './passageView';
 import type { PassageView } from './passageView';

@@ -15,7 +15,7 @@ import { Chip, GhostBtn, HelpInfo, Ico, PrimaryBtn, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { CheckRow, ChoiceCard, Pills } from '../admin/admin';
 import { alsoUsedLine } from './templateNames';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import type { BookChangeSheet } from './useBookChange';
 import { C, radius, space, TINT } from '../ui/theme';
 import {

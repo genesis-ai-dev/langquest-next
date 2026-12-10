@@ -18,7 +18,8 @@ import { Ico, SearchField } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { Question, RadioRow } from '../admin/admin';
-import { guideShortName, joinAnd, knownLanguageLabel, languageLabel } from '../admin/adminModel';
+import { guideShortName } from './guideSets';
+import { joinAnd } from '../i18n/format';
 import { C, radius, space, type as T } from '../ui/theme';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
@@ -28,7 +29,7 @@ import { useOfferedLanguageSearch } from './useOfferedLanguageSearch';
 import { biblesFor, type LanguageChoice } from './languageChoices';
 import { addListNames, listName } from './listNamesModel';
 import { useListNames } from './useListNames';
-import { readerLanguage, sameCodes, sameLanguage } from './languages';
+import { readerLanguage, sameCodes, sameLanguage, knownLanguageLabel, languageLabel } from './languages';
 
 /** "FIA guides for 294 passages · FIA key words (302 words) · 21 Bibles", or that nothing is in it yet. */
 function whatIsThere(c: LanguageChoice, bibles: number): string {

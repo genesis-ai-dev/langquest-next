@@ -43,7 +43,7 @@ import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { HelpRow } from '../helpMode/helpBadge';
 import { adjustDuringTake, adjustmentNote, adjustmentReady, termUsedIn, tieState, versionOfTake, termWords } from './model';
 import { addKeyTermAudioEvents, adjustKeyTermEvents, linkKeyTermEvents } from '../config/configCommands';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { isFiaTerm } from '../config/model';
 import { actCommand, listOf } from '../config/screenHelpers';
 

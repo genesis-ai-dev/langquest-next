@@ -10,9 +10,8 @@ import { t } from '../i18n';
 import { Header, PrimaryBtn, Screen, SectionLabel, ShowMore, SmallBtn } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { PickCard, RadioRow } from '../admin/admin';
-import { languageLabel } from '../admin/adminModel';
 import { useLibraryDocs } from '../library/useLibrary';
-import { teamLanguages } from '../reference/languages';
+import { teamLanguages, languageLabel } from '../reference/languages';
 import { namesInOrder, namesInUse, sampleNames, type NameSet } from './bookNamesModel';
 import { useBookNameSets, useUseBookNames } from './useBookNames';
 

@@ -87,7 +87,7 @@ import { GuideNav, GuideStep } from '../study/guide';
 import { mmss, recorderLines, refChips, totalMs, type RefChip } from '../recording/model';
 import { startedFrom } from '../passage/versionsModel';
 import { RefChips, type ChipItem } from '../recording/blocks';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { PublishScreen } from '../recording/publish';
 import { draftKey } from '../drafts/draftModel';
 import { SavedMark } from '../ui/SavedMark';

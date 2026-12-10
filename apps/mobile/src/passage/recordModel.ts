@@ -16,7 +16,7 @@ import { andList, feedbackSource, kindInSentence, versionTitle, when } from './p
 import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { canGo, type Session } from '../shell/session';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { checkName, stepTitle } from '../flows/kindsModel';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,

@@ -39,7 +39,7 @@ import { canGo, mapScreenFor } from '../shell/session';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
 import { KeyMark } from '../keyTerms/KeyMarks';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { Faces } from '../checks/parts';
 import { HelpRow } from '../helpMode/helpBadge';
 import { DownloadButton } from '../sync/offline';

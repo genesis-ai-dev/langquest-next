@@ -39,9 +39,8 @@ import { SharedWordPage, SharedWordsPage } from '../keyTerms/lazyShared';
 import { LanguageChecks } from '../checks/LanguageChecks';
 import { HelpRow } from '../helpMode/helpBadge';
 import { newRoleId, defineRole } from '../config/configCommands';
-import { privilegesOn, roleDefinition, roleDirty } from '../roles/model';
+import { privilegesOn, roleDefinition, roleDirty, flipSwitch, ROLE_SWITCHES, switchState } from '../roles/model';
 import { SwitchRow } from '../admin/admin';
-import { flipSwitch, ROLE_SWITCHES, switchState } from '../admin/adminModel';
 import { holdersOf, levelLabel, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../config/model';
 import { FlowsHomePage } from '../flows/FlowsHomePage';
 import { LibraryFlowEditor } from '../flows/LibraryFlowEditor';
@@ -53,7 +52,7 @@ import { KeyTermDetailPage } from '../keyTerms/KeyTermDetailPage';
 import { Capped, Intro } from '../config/configParts';
 import { failure, listOf } from '../config/screenHelpers';
 
-/** What a role's switch lets its people do, as help mode says it, by the first privilege it covers (adminModel ROLE_SWITCHES). */
+/** What a role's switch lets its people do, as help mode says it, by the first privilege it covers (roles/model.ts ROLE_SWITCHES). */
 function roleSwitchHelp(privileges: readonly Privilege[]): string | undefined {
   switch (privileges[0]) {
     case 'translate': return t('config.roleEditor.recordHelp');

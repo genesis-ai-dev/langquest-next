@@ -5,13 +5,12 @@ import type { LibraryDoc, SourceDoc } from '@langquest-next/core';
 import type { BibleSummary } from '../sources/bibleBrain';
 import { fromAquifer, mediaLine } from '../sources/model';
 import { t } from '../i18n';
-import { guideShortName, languageLabel } from '../admin/adminModel';
 import type { SharedItem } from '../library/model';
 import { bibleBrainIdsOf, providerName } from '../reference/biblesModel';
 import { refKindOf } from '../reference/model';
-import { isWordSet, setName, type GuideSet } from '../reference/guideSets';
+import { isWordSet, setName, type GuideSet, guideShortName } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
-import { docInLanguages, docLanguage, languagesLine, sameLanguage } from '../reference/languages';
+import { docInLanguages, docLanguage, languagesLine, sameLanguage, languageLabel } from '../reference/languages';
 import type { MaterialChoice } from './newLanguage';
 
 /** An item of this organization's own library, as the offers read it. */

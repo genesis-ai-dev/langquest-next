@@ -9,7 +9,7 @@ import type { BibleLanguage, BibleSummary } from '../sources/bibleBrain';
 import type { SharedItem } from '../library/model';
 import { recState, type Level, type RefKind } from './model';
 import { namesOf, type OfferedLanguage } from './offeredLanguagesModel';
-import { knownLanguageLabel, languageLabel } from '../admin/adminModel';
+import { knownLanguageLabel, languageLabel } from './languages';
 import { sameLanguage } from './languageCodesModel';
 
 /** A list of short things ("GEN, EXO"), with the language's separator. */

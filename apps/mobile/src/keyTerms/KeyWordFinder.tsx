@@ -17,7 +17,7 @@ import { Badge, Card, Chip, ChipWrap, Group, Ico, Row, SectionLabel, ShowMore } 
 import { txt } from '../ui/textStyles';
 import { C, space, target, TINT } from '../ui/theme';
 import { styles as ps } from '../recording/blockStyles';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { bookNameOf } from '../templates/contentTemplatesModel';
 import { shortName, type KeyWordList } from './listsModel';
 import { keyWordResults, linkedPassages, listChips, type KeyWordFilter, type KeyWordResult } from './searchModel';

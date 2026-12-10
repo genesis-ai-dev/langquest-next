@@ -16,7 +16,8 @@ import { Ico } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
 import { DashedRow, LockToggle } from '../admin/admin';
-import { dropIndex, moveTo, stepTitle } from '../admin/adminModel';
+import { dropIndex, moveTo } from '../ui/reorderModel';
+import { stepTitle } from '../flows/kindsModel';
 
 /** The grip has nothing to tap: while help is on, a tap on it explains the drag instead. */
 const DRAG = () => undefined;

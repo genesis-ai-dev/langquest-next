@@ -8,11 +8,10 @@ import type { LanguageState, LibraryDoc, LibraryItemView, OrgState, SourceDoc } 
 import { t } from '../i18n';
 import type { BibleSummary } from '../sources/bibleBrain';
 import { bibleBrainIdsOf, providerName } from './biblesModel';
-import { guideShortName, languageLabel } from '../admin/adminModel';
 import { sourceLine, type SharedItem } from '../library/model';
-import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
+import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember, guideShortName } from './guideSets';
 import { memberIn } from './languageChoices';
-import { docInLanguages, docLanguage, sameLanguage } from './languages';
+import { docInLanguages, docLanguage, sameLanguage, languageLabel } from './languages';
 import { refKindLabel, refKindOf, type RecAction, type RecState, type RefKind } from './model';
 
 export interface HelpItem {

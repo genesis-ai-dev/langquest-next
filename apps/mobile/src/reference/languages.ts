@@ -2,10 +2,12 @@
 // guides and notes name theirs with an ISO 639-3 code, as Bible Brain, FIA
 // and the library write them ("eng", "fra"), so whoever chooses one sees
 // whether their team can read it. The app's own language (decision 81) is
-// the reader's first guess at what they read. Pure, so it is tested.
+// the reader's first guess at what they read. And what a language is called,
+// in lines like "Amharic and English Bibles". Pure, so it is tested.
 import { languageInfo, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { currentLanguage, t, type UiLanguage } from '../i18n';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { currentLanguage, currentLocale, t, type UiLanguage } from '../i18n';
+import { joinAnd } from '../i18n/format';
+import { keptListName, listName } from './listNamesModel';
 import { sameCodes, sameLanguage } from './languageCodesModel';
 
 /** The app's languages as material writes them: the code it is usually written with first. */
@@ -102,4 +104,73 @@ export function languagesSays(now: readonly string[], next: readonly string[]): 
   for (const l of others(next)) if (!others(now).some((x) => sameLanguage(x, l))) out.push({ type: 'v1.ReferenceLanguageAdded', payload: { language: l, added: true } });
   for (const l of others(now)) if (!others(next).some((x) => sameLanguage(x, l))) out.push({ type: 'v1.ReferenceLanguageAdded', payload: { language: l, added: false } });
   return out;
+}
+
+// ---- what a language is called ---------------------------------------------------------
+
+/** Names of the languages Bibles and guides are written in, for lines like "Amharic and English Bibles"; else the code. */
+export function languageLabel(code: string | null | undefined): string {
+  if (!code) return '';
+  return appLanguageName(code) ?? displayName(code) ?? listName(code) ?? code.toUpperCase();
+}
+
+/**
+ * A language's name as `languageLabel` gives it, but a name the phone does not keep yet is not asked for: for names a
+ * search matches on, which are not shown, so a list of 2,000 languages does not ask for 2,000 names.
+ */
+export function knownLanguageLabel(code: string): string {
+  return appLanguageName(code) ?? displayName(code) ?? keptListName(code) ?? code.toUpperCase();
+}
+
+/** The app's own name for a language code, in the language showing; null for a code the app does not name itself. */
+export function appLanguageName(code: string): string | null {
+  switch (code.toLowerCase()) {
+    case 'eng': return t('admin.languageNames.eng');
+    case 'amh': return t('admin.languageNames.amh');
+    case 'orm': return t('admin.languageNames.orm');
+    case 'fra': return t('admin.languageNames.fra');
+    case 'por': return t('admin.languageNames.por');
+    case 'spa': return t('admin.languageNames.spa');
+    case 'hin': return t('admin.languageNames.hin');
+    case 'cmn': case 'zho': return t('admin.languageNames.cmn');
+    // Bible Aquifer's own codes for Chinese in each script (its key words, notes and lexicons).
+    case 'zhs': return t('imports.languages.zhs');
+    case 'zht': return t('imports.languages.zht');
+    case 'arb': case 'ara': case 'arz': return t('admin.languageNames.arb');
+    case 'apd': return t('admin.languageNames.apd');
+    case 'swh': case 'swa': return t('admin.languageNames.swa');
+    case 'fas': case 'pes': return t('admin.languageNames.fas');
+    case 'ben': return t('admin.languageNames.ben');
+    case 'npi': case 'nep': return t('admin.languageNames.npi');
+    case 'mya': return t('admin.languageNames.mya');
+    case 'tgl': case 'fil': return t('admin.languageNames.tgl');
+    case 'tpi': return t('admin.languageNames.tpi');
+    case 'bis': return t('admin.languageNames.bis');
+    case 'tir': return t('admin.languageNames.tir');
+    case 'som': return t('admin.languageNames.som');
+    case 'hau': return t('admin.languageNames.hau');
+    case 'yor': return t('admin.languageNames.yor');
+    case 'ibo': return t('admin.languageNames.ibo');
+    case 'rus': return t('admin.languageNames.rus');
+    case 'ind': return t('admin.languageNames.ind');
+    case 'zlm': case 'zsm': case 'msa': return t('admin.languageNames.zlm');
+    case 'tha': return t('admin.languageNames.tha');
+    case 'vie': return t('admin.languageNames.vie');
+    case 'din': return t('admin.languageNames.din');
+    case 'nus': return t('admin.languageNames.nus');
+    case 'grc': return t('admin.languageNames.grc');
+    case 'guj': return t('admin.languageNames.guj');
+    case 'heb': return t('admin.languageNames.heb');
+    default: return null;
+  }
+}
+
+/** A language's name from the platform (browsers have it; Hermes may not), in the language showing. */
+function displayName(code: string): string | null {
+  try {
+    const names = new Intl.DisplayNames([currentLocale()], { type: 'language', fallback: 'none' });
+    return names.of(code) ?? null;
+  } catch {
+    return null;
+  }
 }

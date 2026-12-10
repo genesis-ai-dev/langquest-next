@@ -10,9 +10,9 @@ import { useLanguoidStates, useRelinkLanguoids } from './useLanguoidStates';
 import { mayBePending } from './languoidRequestModel';
 import type { LanguoidHit } from './languoidModel';
 import { IconTile } from '../admin/admin';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import { linkLanguageCode } from './orgCommands';
-import { teamLanguages } from '../reference/languages';
+import { teamLanguages, languageLabel } from '../reference/languages';
 
 /**
  * Which language in the world it is: its link to the language list

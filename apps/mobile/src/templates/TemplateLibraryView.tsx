@@ -1,7 +1,7 @@
 // The organization's content templates (TPL-1): its own, what others share, and what each language uses
 // (screens/content.tsx TemplatesHome).
 import { OrgLine } from '../verified/VerifiedSeal';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import type { LibraryItemView, TemplateDoc } from '@langquest-next/core';
 import { sharedTemplateShown } from '../breakup/model';
 import { useMemo, useState } from 'react';

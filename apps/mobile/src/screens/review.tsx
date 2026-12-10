@@ -76,7 +76,7 @@ import {
 import { contractsFor } from '../shell/screenContracts';
 import { useCapture } from '../reviewing/useCapture';
 import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import type { HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
 import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { DictionaryPane } from '../helps/lazyDictionary';

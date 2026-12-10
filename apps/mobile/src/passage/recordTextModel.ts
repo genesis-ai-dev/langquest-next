@@ -12,7 +12,7 @@ import {
 } from '@langquest-next/core';
 import { stateLabel } from '../i18n/coreText';
 import { t } from '../i18n';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import type { IconName } from '../ui/kit';
 import { hiddenText } from '../moderation/model';
 import { storedAnswerText } from '../reviewing/capture';

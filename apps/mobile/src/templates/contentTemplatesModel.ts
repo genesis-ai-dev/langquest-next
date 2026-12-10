@@ -322,6 +322,13 @@ export function bookNameOf(usfm: string): string {
   return name === id ? usfm : name;
 }
 
+/** "LUK 15:1-7" as people read it: "Luke 15:1–7". */
+export function readableRef(ref: string): string {
+  const m = /^([1-3A-Z]{3})\s+(.*)$/.exec(ref.trim());
+  if (!m) return ref;
+  return t('admin.reference', { book: bookNameOf(m[1]!), place: m[2]!.replace(/-/g, '–') });
+}
+
 /** Every book a versification has, in canon order. */
 export function versificationBooks(v: VersificationDoc): string[] {
   return Object.keys(v.maxVerses).filter((b) => (v.maxVerses[b]?.length ?? 0) > 0).sort((a, b) => bookOrder(a) - bookOrder(b));

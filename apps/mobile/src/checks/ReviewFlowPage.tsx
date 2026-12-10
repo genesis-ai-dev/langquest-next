@@ -18,7 +18,7 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { failureMessage } from '../diagnostics/report';
 import { NumberedSteps, PickCard, RadioRow } from '../admin/admin';
-import { checksLine, flowSub, flowWho, sameChecks } from '../admin/adminModel';
+import { checksLine, flowSub, flowWho, sameChecks } from '../flows/kindsModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
 

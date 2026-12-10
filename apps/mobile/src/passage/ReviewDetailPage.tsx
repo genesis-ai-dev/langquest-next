@@ -1,5 +1,5 @@
 // One review (REC-10): the screen's body (screens/passage.tsx ReviewDetail).
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { newCommandId, type ReviewView } from '@langquest-next/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';

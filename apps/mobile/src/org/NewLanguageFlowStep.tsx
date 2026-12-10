@@ -11,7 +11,7 @@ import { txt } from '../ui/textStyles';
 import { C } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
 import { ChoiceCard, NumberedSteps, Question, QuietLink } from '../admin/admin';
-import { flowSub, stepTitle } from '../admin/adminModel';
+import { flowSub, stepTitle } from '../flows/kindsModel';
 import type { useCheckChoices, FlowEntry } from '../admin/useChoices';
 import { CHOOSE_STEPS } from './newLanguageModel';
 import type { useNewLanguage } from './useNewLanguage';

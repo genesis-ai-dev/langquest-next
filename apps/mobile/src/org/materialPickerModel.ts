@@ -2,7 +2,7 @@
 // amended 2026-11-30): which kinds show, in what order, what each closed row
 // says is ticked, and what a search inside a long one finds. No rendering.
 import { t } from '../i18n';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import { matchesWords } from '../reference/helpItemsModel';
 import type { MaterialChoice } from './newLanguage';
 

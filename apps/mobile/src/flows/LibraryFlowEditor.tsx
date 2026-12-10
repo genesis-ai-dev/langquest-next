@@ -23,7 +23,7 @@ import { IntoSheet } from '../checks/IntoSheet';
 import { orgChoices, sameAsSaved, stepLanguageOf, withStepLanguage } from '../checks/stepLanguageModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { addPickedKind, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from './model';
-import { stepTitle } from '../admin/adminModel';
+import { stepTitle } from './kindsModel';
 import { flowDocFrom, moveStep, type DraftStep } from '../config/model';
 import { openLanguageName, orgName } from '../config/screenHelpers';
 import { libraryAct } from '../library/libraryAct';

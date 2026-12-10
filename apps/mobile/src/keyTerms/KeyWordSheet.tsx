@@ -18,7 +18,7 @@ import { HelpInfo, Ico, LinkBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/k
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, type as T } from '../ui/theme';
 import { styles as ps } from '../recording/blockStyles';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { shownClock } from '../study/studyText';
 import { ownWordOf, shortName, type KeyWordList } from './listsModel';
 import { meaningParagraphs } from './searchModel';

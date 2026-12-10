@@ -44,7 +44,7 @@ import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import { passageCrumbs, type PassageView } from '../passage/passageView';
 import { useBackTranslationDraft } from './useBackTranslationDraft';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { backParts, EMPTY_BACK_NOTES, isBackNotesDraft, nextPart, noteText, partAfter, pieceFor, piecesInOrder, saidLine, sourceParts, type BackPart, type MomentNote } from './backTranslationParts';
 import { useDraft } from '../drafts/useDraft';
 import { draftKey } from '../drafts/draftModel';

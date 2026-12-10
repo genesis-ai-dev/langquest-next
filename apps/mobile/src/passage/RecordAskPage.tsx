@@ -1,5 +1,5 @@
 // The record's page asking for the next check (screens/passage.tsx PassageRecord).
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { checkPeople, questionsForKind, type QuestionSpec } from '@langquest-next/core';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';

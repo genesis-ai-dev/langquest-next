@@ -11,7 +11,7 @@ import { PrimaryBtn, SearchField, SectionLabel, Sheet } from '../ui/kit';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
 import { QuietLink, RadioRow } from '../admin/admin';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidLinks, useLanguoidSearch } from '../org/useLanguoids';
 import { referenceChoice, sameStepLanguage, stepLanguageChoices, type StepLanguage, type StepLanguageChoice } from './stepLanguageModel';

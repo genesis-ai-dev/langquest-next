@@ -16,8 +16,7 @@ import { GhostBtn, Ico, SearchField, type IconName } from '../ui/kit';
 import { ChoiceCard, Question, RadioRow } from '../admin/admin';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import { readModule, registerLoader } from '../shell/lazyModules';
-import { languageLabel } from '../admin/adminModel';
-import { sameCodes } from '../reference/languages';
+import { sameCodes, languageLabel } from '../reference/languages';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { useNumberedBibles } from '../sources/useNumberedBibles';
 import {

@@ -9,7 +9,7 @@ import { localKind } from '../i18n/coreText';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { sourceLine } from '../library/model';
-import { stepWho } from '../admin/adminModel';
+import { stepWho } from './kindsModel';
 import {
   draftChanged, draftFromDoc, draftFromLanguage, flowName, newKindId, type DraftStep
 } from '../config/model';

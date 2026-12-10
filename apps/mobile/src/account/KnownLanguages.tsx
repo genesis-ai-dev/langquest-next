@@ -4,7 +4,8 @@
 // the others wait under Other languages.
 import { Suspense, useState, type ComponentProps } from 'react';
 import { t } from '../i18n';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
+import { languageLabel } from '../reference/languages';
 import { readModule, registerLoader } from '../shell/lazyModules';
 import type { Ctx } from '../shell/ctx';
 import { Row } from '../ui/kit';

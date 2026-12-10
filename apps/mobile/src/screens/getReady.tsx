@@ -35,13 +35,12 @@ import { HelpsPage, HelpsStep } from '../reference/HelpsStep';
 import { space } from '../ui/theme';
 import { BigTop, ChoiceCard, DashedRow, InviteCode, NumberedSteps, Pills, Question, QuietLink } from '../admin/admin';
 import { useGroupInvite } from '../admin/useGroupInvite';
-import {
-  sameChecks,
-  flowSub, flowTitle, flowWho, QUESTIONS, questionLabel, recordSummary, scopeOfBooks,
-  type PlainRoleId } from '../admin/adminModel';
+import { QUESTIONS, questionLabel, recordSummary, scopeOfBooks } from '../admin/adminModel';
+import { sameChecks, flowSub, flowTitle, flowWho } from '../flows/kindsModel';
+import { plainRoleHelp, type PlainRoleId } from '../roles/model';
 import { shareInvite } from '../invites/shareInvite';
 import { ReadyChecklist, StepBack, type StepProps } from '../admin/ready';
-import { howItWorks, plainRoleHelp } from '../admin/readyText';
+import { howItWorks } from '../admin/readyText';
 import { usePlainRoles, useReadySummary } from '../admin/useReadySummary';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { TranslateQuestion } from '../breakup/TranslateStep';

@@ -18,7 +18,7 @@ import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '.
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { PickCard, RadioRow } from '../admin/admin';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { bookRows, choiceLine, choiceName, libraryChoices, partWords, recordedCount, setAsideCount, STARTER_TEMPLATE, templateOf, withWaitingBooks, type LibraryChoice } from './contentTemplatesModel';
 import { choiceInUse, languageSummary, languageVersionView, lower, pickerLists, pickerNote } from './model';
 import { usePickTemplate } from './usePickTemplate';

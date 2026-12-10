@@ -1,5 +1,5 @@
 // Reviews by version (REC-8): the record's grid (screens/passage.tsx PassageRecord).
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import type { KindState } from '@langquest-next/core';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';

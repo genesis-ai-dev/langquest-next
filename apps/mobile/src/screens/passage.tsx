@@ -13,7 +13,7 @@
 import { EarlierNote, EarlierSections } from '../breakup/earlier';
 import { isEarlierSection } from '../breakup/earlierSections';
 import { Faces } from '../checks/parts';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { checkName, stepTitle } from '../flows/kindsModel';
 import {
   newCommandId, canDeleteVersion, checkPeople, draftsBy, languageName, recordTimeline, type FlowStepStatus, type KindStatus,
   type PassageNote, type QuestionSpec
