@@ -1042,19 +1042,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 556 * 1024;
 // export. The rule for when two steps are in one language and the new step's linked language
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
-<<<<<<< HEAD
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 332 * 1024;
-=======
-// Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
-// Raised by 1 KB with Expo SDK 58.1.1 (Carl Sauder, 2026-12-09), 77 bytes past it in production, where main stood at
-// the budget to the byte: 61 bytes in @expo/metro-runtime's entry chunk and 16 in the main one, Expo's own code.
-// Raised by 1 KB with an outline section's download mark in a book's flow (Carl Sauder, 2026-12-09,
-// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended), 340 bytes past it in
-// production: 1,295 bytes in the main chunk, where the Map and its download parts are (sync/offline.tsx): the flow the
-// book's card and the section's mark now share (useGroupDownload), the mark's tap order (sync/offlineModel.ts
-// sectionTapOf), and each section's teammate offer and the outline's save bar, plain stubs on the web (screens/map.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 344 * 1024;
->>>>>>> 5e78d914d (Merge pull request #1018 from genesis-ai-dev/claude/outline-section-download-flow)
+// Raised by 2 KB with an outline section's download mark in a book's flow (Carl Sauder, 2026-12-09,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended): in the main chunk, where
+// the Map and its download parts are (sync/offline.tsx useGroupDownload, sync/offlineModel.ts sectionTapOf, and
+// screens/map.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 334 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
