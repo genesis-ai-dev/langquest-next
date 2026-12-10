@@ -16,7 +16,7 @@ import { inviteScope, levelLabel, parseLevel } from '../org/orgAdmin';
 import { noteExpected } from '../diagnostics/report';
 import { shareText } from '../ui/share';
 import { C, space } from '../ui/theme';
-import { inviteFailureText } from '../admin/inviteText';
+import { inviteFailureText } from './inviteText';
 import { grantableRoles } from '../org/permissionsModel';
 import { Choices } from './MemberForm';
 

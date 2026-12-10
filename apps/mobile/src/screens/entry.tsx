@@ -17,7 +17,8 @@ import {
   cachedListedOrganizations, cachedPublicLanguages, listedOrganizations, publicLanguages, queueAccountAction, TERMS_VERSION,
   type ListedOrganization
 } from '../account/accountData';
-import { outboxErrorText, VISION_STEPS } from '../account/accountText';
+import { outboxErrorText } from '../account/accountText';
+import { VISION_STEPS } from '../auth/authText';
 import { firstName } from '../ui/people';
 import { isSignInName, signInName } from '../auth/accounts';
 import { globalViewerLine } from '../account/globalViewerText';

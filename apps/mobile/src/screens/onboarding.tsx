@@ -11,7 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { roleWords, teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../account/accountText';
+import { roleWords } from '../roles/model';
+import { teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../auth/authText';
 import type { Ctx } from '../shell/ctx';
 import { t, Trans } from '../i18n';
 import { Banner, Disclosure, GhostBtn, Group, HelpTop, Ico, LinkBtn, PrimaryBtn, Row, Screen } from '../ui/kit';

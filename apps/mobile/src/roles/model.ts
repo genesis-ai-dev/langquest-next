@@ -4,7 +4,7 @@
 // differs from the stored role, and the role definitions a save and its Undo
 // append. Pure: no React, so it is tested (test/rolesModel.test.ts,
 // test/adminModel.test.ts).
-import { PRIVILEGES, type OrgState, type Privilege } from '@langquest-next/core';
+import { PRIVILEGES, type OrgState, type Privilege, type Role } from '@langquest-next/core';
 import { t } from '../i18n';
 
 /** A role as the organization stores it. */
@@ -32,6 +32,11 @@ export function roleDefinition(roleId: string, label: string, privileges: Privil
 /** The privileges of a switch that are on, for a switch that is only partly on. */
 export function privilegesOn(rowPrivileges: readonly Privilege[], privileges: readonly Privilege[]): Privilege[] {
   return rowPrivileges.filter((p) => privileges.includes(p));
+}
+
+/** A fixed role's name ("Organization Admin" for owner), for when the organization's own role has not synced yet. */
+export function roleWords(role: Role): string {
+  return t(`entry.welcome.roles.${role}`);
 }
 
 // ---- what will they do (roles, in plain words) ------------------------------------------

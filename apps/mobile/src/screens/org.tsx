@@ -55,7 +55,7 @@ import { canGo } from '../shell/session';
 import { C, radius, space, tile, TINT } from '../ui/theme';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { HelpRow } from '../helpMode/helpBadge';
-import { inviteFailureText } from '../admin/inviteText';
+import { inviteFailureText } from '../invites/inviteText';
 import { askedAgo, QUESTIONS, questionLabel } from '../admin/adminModel';
 import { useCheckChoices } from '../admin/useChoices';
 import { clearDraft, setDraftAnswers, startDraft } from '../checks/draft';

@@ -2,7 +2,7 @@
 // code. Each times itself, tells diagnostics, accepts the terms for the
 // account it made or signed in, and answers what the screen shows. The
 // screen calls these through `useAuthStep` (useSignIn.ts).
-import { authErrorText, resetErrorText, signInCodeErrorText } from '../account/accountText';
+import { authErrorText, resetErrorText, signInCodeErrorText } from './authText';
 import { recordAuth, recordAuthFailure, since } from '../diagnostics/authDiag';
 import { errorCode, failureMessage, noteExpected, reportError } from '../diagnostics/report';
 import { t } from '../i18n';
