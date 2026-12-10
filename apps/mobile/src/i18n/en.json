@@ -3988,6 +3988,7 @@
       "studyDone": "{{name}} · done",
       "studySteps_one": "{{name}} · {{done}} of {{count, number}} step",
       "studySteps_other": "{{name}} · {{done}} of {{count, number}} steps",
+      "connectForGuides": "Connect to load the study guides.",
       "record": "Record",
       "yourParts": "Your parts are recorded, not published yet.",
       "someParts": "Some parts are recorded, not published yet.",
