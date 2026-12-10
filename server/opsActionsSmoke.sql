@@ -18,7 +18,7 @@ savepoint every_name;
 set local role service_role;
 do $$ declare a text; begin
   foreach a in array array['agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on',
-    'issue_claim', 'issue_close', 'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok',
+    'issue_claim', 'issue_close', 'issue_info', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok',
     'quiet_ok_undo', 'replies_seen', 'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job',
     'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish',
     'user_issue_note', 'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'] loop
