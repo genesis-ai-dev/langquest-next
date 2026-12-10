@@ -124,8 +124,17 @@ shape already in the catalog needs no decision; a new merge shape does
 A new event type needs, in the same change:
 
 - a type in `events.ts` (or `record.ts`) and its row in the catalog above;
-- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in the
-  SQL `validate_payload` and `event_privilege` (a new migration);
+- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in SQL,
+  in a new migration that restates only the event's family:
+  `_validate_payload_<family>` and `_event_privilege_<family>` (org,
+  languages, key_terms, library, passages, flow, recordings, reviews,
+  reference, files and log, first written in
+  `20261210091800_validation_by_event_family.sql`), each copied from the
+  newest migration that defines it. `validate_payload` and `event_privilege`
+  hand each event to its family and name no event type, so a migration
+  never restates them for an event; a new family is a new pair of functions
+  and one line in each (`scripts/sqlValidation.test.ts`,
+  `docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md`).
   `scripts/record-parity-sql.ts` checks the SQL against core;
 - coverage in the order-independence and idempotence tests. They generate
   permutations, so adding the event to the fixture list is enough;

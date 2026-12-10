@@ -28,13 +28,15 @@ projection schedule beside it. Later changes are new migrations as before.
   seq), clock no further ahead than `server_config.clock_ahead_tolerance_ms`
   (`clock ahead: server time <ms>`), authorization (`may_emit`), the language
   gate (a language stream accepts events only once `LanguageAdded` lists it:
-  `language not listed yet`), `validate_payload`, then, under the stream's
+  `language not listed yet`), `validate_payload` (which hands the event to
+  its family's `_validate_payload_<family>`, `docs/events.md`), then, under the stream's
   lock, the id again (a resend still in flight when the first check ran is
   a duplicate too: `concurrentAppendSmoke.sql`), the entity id, and the
   next seq. The
   organization's creator may bootstrap it while it has no members
   (`OrgCreated`, `RoleDefined`, their own org-scope `MemberAdded`).
-- Authorization: `event_privilege` (core `EVENT_PRIVILEGE`) against
+- Authorization: `event_privilege` (core `EVENT_PRIVILEGE`; each family's
+  `_event_privilege_<family>`) against
   `org_privileges(org, profile, language)`, the union of the org-scope role
   and that language's role. Organization-stream events about one language
   (rename, country, target, a language-scope membership or invite) are
@@ -44,7 +46,8 @@ projection schedule beside it. Later changes are new migrations as before.
 - `pull_events(org, stream, after, limit)`: bounded, ordered page for readers.
 - `scripts/record-parity-sql.ts` (part of `npm run db:test`; `node scripts/db-test.mjs --parity` alone)
   holds `validate_payload`, `event_privilege` and `language_of_org_event` to
-  core for every event type and its broken variants.
+  core for every event type and its broken variants, and checks that the
+  rows reach every family function.
 
 `smoke.sql` exercises all of it; `npm run db:test` resets the db and runs it.
 

@@ -2,8 +2,9 @@
  * SQL that holds the server's validate_payload, privilege table and
  * language-of-event rule to core's, for every event type in the fixtures
  * (both streams) plus broken variants of each (every field missing,
- * wrong-typed or null, and the edge cases each type has). The fitness
- * function for invariant 11; `npm run db:test` runs it.
+ * wrong-typed or null, and the edge cases each type has), and checks that
+ * the rows reach every family function the first two hand events to. The
+ * fitness function for invariant 11; `npm run db:test` runs it.
  */
 import { writeFileSync } from 'node:fs';
 import {
@@ -375,12 +376,24 @@ const accessRows = {
   members: accessMembers
 };
 
-writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `do $$ declare r jsonb; begin
-  for r in select * from jsonb_array_elements(${sql(rows)}) loop
+writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `create temp table parity_rows as select value as r from jsonb_array_elements(${sql(rows)});
+do $$ declare r jsonb; f text; reached boolean; begin
+  for r in select x.r from parity_rows x loop
     if (public.validate_payload(r->>'type', r->'payload') is null) is distinct from (r->>'valid')::boolean then
       raise exception 'validate_payload disagrees with core: % (sql says %)', r, public.validate_payload(r->>'type', r->'payload');
     end if;
   end loop;
+  -- validate_payload and event_privilege hand each event to its family's function
+  -- (20261210091800_validation_by_event_family.sql). Each family refuses some payload
+  -- above and names a privilege for some event, so the rows prove every one.
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and (starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_')) loop
+    execute format('select exists (select 1 from parity_rows x where public.%I(x.r->>''type'', x.r->''payload'') is not null)', f) into reached;
+    if not reached then raise exception '% answers null for every row: add its events to packages/core/test/fixtures.ts', f; end if;
+  end loop;
+  if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_validate_payload_')) < 2 then
+    raise exception 'no family functions of validate_payload found';
+  end if;
   for r in select * from jsonb_array_elements(${sql(perms)}) loop
     if public.role_may_emit_event(r->>'role', r->>'type', r->'payload') is distinct from (r->>'allowed')::boolean then
       raise exception 'role_may_emit_event disagrees with core: %', r;
