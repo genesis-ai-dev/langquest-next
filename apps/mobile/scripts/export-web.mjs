@@ -625,14 +625,34 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
 // docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what).
-// Main's 567 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged, and
+// Main's 567 KB and that branch's 4 KB (a step's language linked to the language list), added when both merged, and
 // 1 KB more: the merged production export came out a few hundred bytes past the sum.
 // 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
 // now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
 // lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
 // visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
 // (guideFilesOfUnit) was left out.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
+// 2026-12-09 (Carl Sauder): +2 KB, 1,284 bytes past it in production, where main had 11 bytes left: an outline section's
+// download mark in a book's flow, the first visit's growth below (1,295 bytes), which every chunk counts too.
+// 2026-12-09 (Carl Sauder): +3 KB with New language's six steps drawn before its library reads start, 1,831 bytes past
+// it in the development export, where main had 507 bytes left: 2,338 bytes, 1,932 of them the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk New language holding its reads back until its six
+// steps are in. The production export, which CI measures, was not built here: the third KB is room for it.
+// Main's 575 KB (an outline section's download mark) and this branch's 3 KB (New language's six steps first), added
+// when both merged.
+// 2026-12-09 (Caleb Koster): +1 KB, under 1 KB past it in production, for videos off until an admin turns them on and
+// the Videos on phones row for FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
+// amended): the same bytes the first visit's budget took, below. Main's 578 KB and this branch's 1 KB, added when both merged.
+// Raised by 10 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and the relinking
+// after staff decide (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
+// Main's 579 KB and this branch's 10 KB (a missing language's request), added when both merged.
+// 2026-12-09 (Caleb Koster): +4 KB with names from the language list
+// (docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and the reference language page's ten languages and whole-list search.
+// Main's 589 KB and this branch's 4 KB (names from the language list), added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 593 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1064,7 +1084,32 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
 // Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 342 * 1024;
+// Raised by 1 KB with an outline section's download mark in a book's flow (Carl Sauder, 2026-12-09,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended), 340 bytes past it in
+// production: 1,295 bytes in the main chunk, where the Map and its download parts are (sync/offline.tsx): the flow the
+// book's card and the section's mark now share (useGroupDownload), the mark's tap order (sync/offlineModel.ts
+// sectionTapOf), and each section's teammate offer and the outline's save bar, plain stubs on the web (screens/map.tsx).
+// Raised by 2 KB with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09), 480
+// bytes past it in the development export, where main had 1,452 bytes left: 1,932 bytes in the library code a first
+// visit already loads, so none of it can load later. One read of a kind's shared list for every hook asking at once
+// (library/sharedLists.ts), one read of a document at a time from disk and from the server (library/docStore.ts), and
+// the reads holding back under LibraryWaitContext (library/libraryWaitContext.ts). New language is in the org chunk.
+// Raised by 1 KB with videos off until an admin turns them on, and the Videos on phones row for FIA's guides
+// (Caleb Koster, 2026-12-09, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended):
+// under 1 KB past it. `videoDownloadsOf` in the core every visit carries, and the reference page's check for an FIA guide set.
+// Raised by 3 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the English lines in the catalog every visit carries, the search's "Not found? Ask to add" row and Pending marks
+// (org/languoidPicker.tsx), the two server calls (server/languages.ts) and the relinking hook (org/useLanguoidStates.ts).
+// The request's form loads when first opened (org/lazyLanguoidAsk.tsx).
+// Raised by 4 KB with names from the language list (Caleb Koster, 2026-12-09,
+// docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md): 3 KB past it in production.
+// languageLabel, which every screen calls, asks the list's names kept on the phone (reference/listNamesModel.ts),
+// and every screen's host draws again when they come (reference/useListNames.ts); the read itself loads when a name
+// is first missing.
+// Raised by 2 KB on release/ios with the copy of main's changes: main's own raises (the Expo SDK's 1 KB is not here)
+// and the copied code came out 1 KB past the sum in this branch's export.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 355 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -19,6 +19,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'profile-directory': 'join',
   'chain-names:': 'nearby',
   'library-shared:material': 'nearby',
+  // Every other kind's list of what other organizations share (library/sharedLists.ts): only reference material's is carried.
+  'library-shared:': { server: 'other organizations\' shared templates, flows, numberings and book names are listed by the server alone; nearby carries only reference material\'s list' },
   'library-shared-teammate:': 'nearby',
   'library-labels:': 'nearby',
   'library-labels-teammate:': 'nearby',
@@ -39,6 +41,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'guide-files:wants:': 'own',
   'text:': { server: 'Bible Brain text is streamed under its licence and never passed on' },
   'biblebrain:': { server: 'Bible Brain\'s answers are its own and never passed on' },
+  // Names from the language list for codes the app cannot name (reference/useListNames.ts, 2026-12-09).
+  'languageListNames.v1': { server: 'language names are read from the language list once online; until then a code shows' },
   // The person's own, which every new phone starts without.
   // Whether videos download on this phone, where the admin lets each person choose (study/videoChoice.ts).
   'videos-download:': 'own',

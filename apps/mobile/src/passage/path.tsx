@@ -82,7 +82,8 @@ function StepRow(props: {
     </>
   );
   return (
-    <View style={styles.row}>
+    // An id for the whole row, its tick on the left too: a tutorial lights the step with it (follow-progress-as-a-viewer).
+    <View style={styles.row} testID={`path-row-${step.kind}`}>
       <View style={styles.rail}>
         <Dot n={props.n} state={step.state} />
         {!props.last ? <View style={[styles.line, { backgroundColor: props.lineDone ? C.green : C.border }]} /> : null}
