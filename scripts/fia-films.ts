@@ -13,6 +13,7 @@
  * puts the copies the guides name into LangQuest's file store with FIA's other files.
  */
 import type { LibraryDoc } from '@langquest-next/core';
+import { fetchFiaFiles, type FiaFile } from './fia-files';
 import { videoCopiesOf, VIDEO_COPIES_RELEASE, type VideoCopies, type VideoCopy } from '../server/aquiferDict';
 
 /** A film's copy by the film's address, as a guide names it; nothing for a film with no copy yet. */
@@ -79,4 +80,33 @@ export function guideFilms(documents: readonly { body: LibraryDoc }[]): Set<stri
     }
   }
   return out;
+}
+
+/**
+ * Bring the phone copies (and still pictures) of these films from the release into the folder, and
+ * answer how a guide names each film's copy (`films`), the files to put in R2 with FIA's others
+ * (`copyFiles`), and the films with no copy yet (`without`), which play from FIA's address alone. A
+ * copy that did not come, or came with other bytes than the manifest says, is left out.
+ */
+export async function keepCopies(
+  shown: ReadonlySet<string>, dir: string,
+  opts: { release?: string; get?: typeof fetch; log?: (line: string) => void } = {}
+): Promise<{ films: FiaFilmOf; copyFiles: FiaFile[]; without: string[] }> {
+  const release = opts.release ?? copiesRelease();
+  const known = fiaFilmOf(await readVideoCopies(release, opts.get));
+  const named = copiesNamed(shown, known, release);
+  const got = await fetchFiaFiles([...named.keys()], dir, { ...(opts.get ? { get: opts.get } : {}), ...(opts.log ? { log: opts.log } : {}) });
+  const whole = new Set([...named].filter(([u, hash]) => got.index.get(u)?.sha256 === hash).map(([u]) => u));
+  const copyFiles = [...whole].map((u) => got.index.get(u)!);
+  const films: FiaFilmOf = (url) => {
+    const c = known(url);
+    return c && whole.has(copyAddress(release, c.mp4, 'mp4')) ? c : undefined;
+  };
+  return { films, copyFiles, without: [...shown].filter((u) => !films(u)) };
+}
+
+/** The line that tells the person running a seed which films have no phone copy, and how to make them. */
+export function filmsWithoutCopies(without: readonly string[]): string {
+  const ids = [...new Set(without.map((u) => filmId(u) ?? u))].sort();
+  return `${without.length} films have no phone copy yet and play only online: ${ids.join(', ')}. To make their copies, run:\n  gh workflow run video-copies.yml -R genesis-ai-dev/langquest-next -f films=${ids.join(',')}\nthen run this again.`;
 }

@@ -116,3 +116,15 @@ languages that neither has, each off. Turning one on publishes it in the
 organization's library as Add a Bible does (`addBibleBrainSource`) and
 recommends it to the language. Caleb reported from a Swahili language that
 the page had fewer Bibles than New language had offered (LAN-2, 2026-12-03).
+
+Amended (2026-12-09, Carl Sauder): the six steps come before any of the
+later steps' library reads. On Carl's Android tablet they came 8 s after
+Add Language, where an iPhone and the web showed them at once: the page
+started every later step's reads as it opened (eight lists of what other
+organizations share, six document loaders, Bible Brain's lists), and the
+tablet does the app's own work 7 to 20 times slower than an iPhone (its
+field diagnostics that day). Those reads now start once the six steps are
+in, or once Start or a set-up kept on the phone opens a later page
+(`library/libraryWaitContext.ts`). A person who taps Start at once may wait
+a moment longer for a later page's lists, which already say when something
+is still loading.

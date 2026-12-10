@@ -114,6 +114,7 @@ import { wireBase } from './src/shell/wiring';
 import { AppCover } from './src/shell/AppCover';
 import { AppLockGate } from './src/shell/AppLockGate';
 import { useAppLockSignOut } from './src/shell/useAppLockSignOut';
+import { useListNames } from './src/reference/useListNames';
 
 // What the base folders need from folders above them (decisions.md 105), once, before anything draws.
 wireBase();
@@ -221,6 +222,8 @@ function hostFor(id: ScreenId) {
     const key = props.route.key;
     const onFooter = useMemo(() => (report ? (height: number) => report(key, height) : null), [report, key]);
     const ready = usePassageReady(ctx, props.route.params);
+    // A language the app cannot name takes the language list's name once it comes, on every screen.
+    useListNames();
     if (!ctx) return null;
     if (pane && props.route.key === pane.key) return <PaneEmpty spec={pane.empty} />;
     // A passage's screen waits the moment it takes to bring the passage in from the phone's disk, on the ground every
