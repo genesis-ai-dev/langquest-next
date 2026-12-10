@@ -5,7 +5,8 @@ import {
 } from '@langquest-next/core/nearby';
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
-import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
+import { arrangePlan, mayHandOn } from '../src/nearbyArrange';
+import { NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
 import type { NearbyCrypto } from '../src/nearbyLink';

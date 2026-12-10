@@ -6,7 +6,7 @@ import {
 import type { FindTunables, HeardAdvert, NearbyCapabilities, NearbyCrypto, NearbyLink, NearbyRadio, SeenPhone } from './nearbyLink';
 import { channelKeysOf, findEchoOf, findPayload, findTagOf } from './nearbyOpening';
 import { choosePartner, worthBesidesGreeting, type PartnerInRange } from './nearbyPartners';
-import type { NearbyRole, NearbySessionReport, Radios } from './nearbySession';
+import type { NearbyRole, NearbySessionReport, Radios } from './nearbySessionTypes';
 
 /**
  * The room's loop over a `NearbyRadio` (docs/nearby-sync-plan.md 5.8, 5.11, 5.12): Find,
