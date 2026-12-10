@@ -5,7 +5,7 @@ import { serverTransport } from '../sync/serverTransport';
 import { getStore } from '../storage/store';
 
 /** A language's country, or what it aims to record and by when, as Reports' settings set them (decision 41). */
-type LanguageSetting = { country: string } | { target: LanguageTarget };
+export type LanguageSetting = { country: string } | { target: LanguageTarget };
 
 /**
  * Write one to the organization's stream and wait for the server to take it
