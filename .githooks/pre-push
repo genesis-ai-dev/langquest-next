@@ -32,7 +32,7 @@ npm run --silent lint
 # fails. Only when the source it is built from is committed, so the build is
 # of what is pushed.
 BUILT=(supabase/functions/push-delivery/index.ts supabase/functions/_shared/server)
-if git diff --quiet HEAD -- server scripts/build-edge.mjs package-lock.json supabase/functions && [ -z "$(git status --porcelain -- "${BUILT[@]}")" ]; then
+if git diff --quiet HEAD -- server packages/core/src/accounts.ts scripts/build-edge.mjs package-lock.json supabase/functions && [ -z "$(git status --porcelain -- "${BUILT[@]}")" ]; then
   npm run --silent build:edge
   if [ -n "$(git status --porcelain -- "${BUILT[@]}")" ]; then
     echo "pre-push: ${BUILT[*]} were behind their source and are rebuilt now. Commit them and push again." >&2

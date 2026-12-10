@@ -1,12 +1,10 @@
 /**
- * Looked-after accounts and refused invites on the server side
- * (docs/invites-and-accounts.md): the Worker imports this, and the Edge
- * Functions take it bundled by `npm run build:edge`
- * (supabase/functions/_shared/accounts.ts,
- * docs/decisions/2026-12-10-edge-functions-take-server-code-by-bundling.md).
- * The app has its own copy of the sign-in rule, apps/mobile/src/auth/accounts.ts,
- * which apps/mobile/test/accountsParity.test.ts holds to this one. No imports,
- * so the bundle's types are written from this file alone.
+ * Looked-after accounts and refused invites (docs/invites-and-accounts.md):
+ * the app and the Worker import this, and the Edge Functions take it bundled
+ * by `npm run build:edge` (supabase/functions/_shared/accounts.ts,
+ * docs/decisions/2026-12-10-edge-functions-take-server-code-by-bundling.md),
+ * so the server makes sign-in names by the rule the app reads them back
+ * with. No imports, so the bundle's types are written from this file alone.
  */
 export const MANAGED_DOMAIN = 'people.langquest.org';
 

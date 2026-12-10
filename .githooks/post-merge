@@ -14,7 +14,7 @@ cd "$(git rev-parse --show-toplevel)"
 [ "$(git rev-parse HEAD^1)" = "$(git rev-parse -q --verify ORIG_HEAD || true)" ] || exit 0
 [ -z "$(git branch -r --contains HEAD 2>/dev/null)" ] || exit 0
 BUILT=(supabase/functions/push-delivery/index.ts supabase/functions/_shared/server)
-if git diff --name-only HEAD^1 HEAD | grep -qE '^(server/|scripts/build-edge\.mjs$|package-lock\.json$)'; then
+if git diff --name-only HEAD^1 HEAD | grep -qE '^(server/|packages/core/src/accounts\.ts$|scripts/build-edge\.mjs$|package-lock\.json$)'; then
   npm run --silent build:edge
   if [ -n "$(git status --porcelain -- "${BUILT[@]}")" ]; then
     # Git still counts the merge as in progress here and refuses --amend, so

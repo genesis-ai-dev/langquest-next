@@ -59,14 +59,12 @@ Amended (2026-12-10, Carl Sauder): the build takes code from core too, the
 same way: `packages/core/src/accounts.ts`, the looked-after accounts' domain
 and sign-in name and the words a refused invite is answered with, bundled
 into `_shared/server/accounts.js` with its types. `_shared/accounts.ts`
-stays hand-written and only hands it on, so `join`, `change-email` and
-`apps/mobile/test/accountsParity.test.ts` import it where they did. The rule
-had lived in `_shared/accounts.ts`, which the Web Worker imported by a path
-into `supabase/functions`, and the refusal words were mapped twice, in
-`join` and in the Worker's offline join; both now read core's one map, and
-the Worker imports core. Like `server/jobRuns.ts`, the file imports nothing,
-so its types are written from it alone. Cost: the git hooks rebuild only
-when `server/`, the build script or the lockfile changes, so a change to
-`accounts.ts` alone is not rebuilt at commit; the pre-push hook and the
-guardrails `checks` job still fail until `npm run build:edge` is run and
-committed.
+stays hand-written and only hands it on, so `join` and `change-email`
+import it where they did. The rule had lived in `_shared/accounts.ts`, which
+the Web Worker imported by a path into `supabase/functions`, with a copy in
+the app (`apps/mobile/src/auth/accounts.ts`) that a parity test held to it;
+and the refusal words were mapped twice, in `join` and in the Worker's
+offline join. The app, the Worker and `join` now read core's one rule and
+one map, and the parity test went with the copy. Like `server/jobRuns.ts`,
+the file imports nothing, so its types are written from it alone. The git
+hooks rebuild when it changes, as they do for `server/`.
