@@ -60,7 +60,7 @@ export function areaOf(f: string): [Area, string] {
   if (/^packages\/(sync|core)\/|^apps\/mobile\/src\/(sync|storage|server|session|sources|imports|library|clusters)\//.test(f)) return ['app', 'Sync and data'];
   if (/^packages\/v2-import\//.test(f)) return ['app', 'Old LangQuest import'];
   if (/^library\//.test(f)) return ['app', 'Library content'];
-  if (/^apps\/mobile\/(modules|plugins|scripts)\/|^apps\/mobile\/[^/]+\.(js|json|ts)$|^package(-lock)?\.json$|^app\.json$/.test(f)) return ['app', 'Native code and build'];
+  if (/^apps\/mobile\/(modules|plugins|scripts)\/|^apps\/mobile\/[^/]+\.(js|json|ts)$|^package(-lock)?\.json$/.test(f)) return ['app', 'Native code and build'];
   if (/^apps\/mobile\/src\//.test(f)) return ['app', 'Other app code'];
   return ['jobs', 'Tools and scripts'];
 }
