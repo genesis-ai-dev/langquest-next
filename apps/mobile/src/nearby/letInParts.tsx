@@ -82,6 +82,7 @@ export function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }>; b
   );
 }
 
+/** A step under way: a spinner and what it is doing (Let someone in, Joining without internet, Give the app). */
 export function Waiting(props: { text: string }) {
   return (
     <Card>

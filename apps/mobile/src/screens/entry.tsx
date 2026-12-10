@@ -34,7 +34,7 @@ import { useHoldsPasses } from '../nearby/useHoldsPasses';
 import type { Ctx } from '../shell/ctx';
 import { askResetLink, createAccountWithEmail, resetPassword, signInWithEmail, signInWithKey, waitText } from '../auth/signInFlow';
 import { queueJoinRequest } from '../auth/joinRequest';
-import { useAuthStep } from '../auth/useSignIn';
+import { useAuthStep, useNow } from '../auth/useSignIn';
 import { createAccountReady, MIN_PASSWORD } from '../auth/model';
 import { refusalWords } from '../session/firstContactWords';
 import { nameNeedsFix, signInReady } from '../auth/signIn';
@@ -227,22 +227,6 @@ function PatternSignIn(props: { people: { actorId: string; picture: number }[]; 
       )}
     </Card>
   );
-}
-
-/** The time now, ticking each second until `until`, then still. */
-function useNow(until: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (until <= Date.now()) return;
-    setNow(Date.now());
-    const tick = setInterval(() => {
-      const at = Date.now();
-      setNow(at);
-      if (at >= until) clearInterval(tick);
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [until]);
-  return now;
 }
 
 // ---- Forgot password (docs/invites-and-accounts.md flow G, decision 200) ---------------------
