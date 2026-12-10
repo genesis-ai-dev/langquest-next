@@ -6819,7 +6819,7 @@
       "howManyHelp": "Dites combien de personnes ont écouté. Facultatif.",
       "doneRecordedHelp": "Met la {{what}} dans l’historique du passage.",
       "looksGoodOffline": "C’est bon. {{name}} le reçoit quand cet appareil sera connecté.",
-      "feedbackOffline": "Retour enregistré. {{name}} le reçoit quand cet appareil sera connecté.",
+      "feedbackOffline": "Remarques enregistrées. {{name}} les reçoit quand cet appareil sera connecté.",
       "helpWordsHelp": "Ouvre les mots clés de ce passage, avec le mot de l’équipe pour chacun et si cette version l’a utilisé.",
       "addedAtCheckpoint": "{{kind}} : ajouté à l’historique. Le point de contrôle attend toujours une vérification faite dans l’app.",
       "keptNotSent": "Votre vérification est gardée sur ce téléphone. Elle n’est pas encore envoyée.",
@@ -8051,7 +8051,7 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de",
+      "earlierFrom": "Versions et remarques de",
       "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",

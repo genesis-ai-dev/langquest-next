@@ -155,6 +155,16 @@ describe('the catalogs', () => {
     }
   });
 
+  it("names the review's Feedback card with the word its Inbox filter uses, in every language", () => {
+    // French had "Retours" on the card and "Avis" in the Inbox, and the frame check held the film of do-a-check
+    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: الملاحظات, ملاحظات.
+    const word = (s = '') => s.toLowerCase().replace(/^ال/, '').replace(/’/g, "'");
+    const apart = UI_LANGUAGES.map(({ code }) => [code, leaves(catalog(code))] as const)
+      .filter(([, w]) => word(w.get('review.feedback.title')) !== word(w.get('account.inbox.actions.feedback')))
+      .map(([code, w]) => `${code}: ${w.get('review.feedback.title')} / ${w.get('account.inbox.actions.feedback')}`);
+    expect(apart).toEqual([]);
+  });
+
   const sources = [
     { where: 'src/i18n', dir: DIR, en, enBases, pluralBases: pluralsOf(en) },
     { where: 'src/disguise/i18n', dir: DISGUISE_DIR, en: disguiseEn, enBases: disguiseBases, pluralBases: pluralsOf(disguiseEn) },
