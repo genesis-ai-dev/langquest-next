@@ -7776,6 +7776,8 @@
     "required": "Harap perbarui aplikasi",
     "requiredSub": "Rekaman dan perubahan Anda tetap terkirim ke tim. Tidak ada yang baru dari mereka yang sampai ke ponsel ini sampai Anda memperbarui.",
     "requiredBar": "Perbarui untuk menerima pekerjaan tim Anda",
+    "due": "Anda wajib memperbarui pada {{date}}",
+    "grace": "Anda wajib memperbarui sekarang",
     "keepWorking": "Tetap bekerja",
     "keepWorkingHelp": "Menutup ini untuk sekarang. Anda bisa terus merekam; pekerjaan Anda tetap terkirim ke tim."
   },
