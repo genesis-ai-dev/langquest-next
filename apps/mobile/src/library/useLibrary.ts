@@ -151,9 +151,10 @@ export function useLibrary(ctx: Ctx) {
  * `read(hash)`: a read of it here has finished, so if it is not in hand the server has none; a read
  * that failed (offline, with the document not on this device) is not an answer. `again`: when it
  * changes the read is asked again, as when the device comes back online after a read that failed.
+ * `first`: what the person is looking at, which waits behind no longer read (`loadDocs`).
  * Under `LibraryWaitContext` nothing is read (what is in memory is still given) and it is pending.
  */
-export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; again?: string | number | boolean } = {}) {
+export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; first?: boolean; again?: string | number | boolean } = {}) {
   const waiting = useContext(LibraryWaitContext);
   const key = [...new Set(hashes.filter(Boolean))].sort().join(',');
   const [revision, bump] = useState(0);
@@ -189,7 +190,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       // times: one failure left New language's review step at "No ways to check" (LAN-254).
       for (let i = 0; active; i++) {
         try {
-          await loadDocs(orgId, key.split(','), opts.deps === false ? { deps: false } : {});
+          await loadDocs(orgId, key.split(','), { ...(opts.deps === false ? { deps: false } : {}), ...(opts.first ? { first: true } : {}) });
           if (active) {
             setError('');
             for (const hash of key.split(',')) answered.current.add(hash);
@@ -209,7 +210,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       if (active) setPendingKey((k) => (k === key ? '' : k));
     })();
     return () => { active = false; };
-  }, [orgId, key, opts.deps, opts.again, waiting]);
+  }, [orgId, key, opts.deps, opts.first, opts.again, waiting]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `get` whenever documents arrive, so memos that read through it recompute
   const get = useCallback(<T extends LibraryDoc = LibraryDoc>(hash: string | null | undefined) => cachedDoc(hash) as T | null, [revision]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `read` whenever a read finishes, so memos that ask it recompute
