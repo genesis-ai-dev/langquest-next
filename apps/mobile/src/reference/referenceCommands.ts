@@ -4,7 +4,7 @@
 // 130) and whether phones download its videos (`v1.VideoDownloadsSet`,
 // docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
 // Screens and hooks hand them to `ctx.act` as one step.
-import { newCommandId, type EventSpec, type VideoDownloads } from '@langquest-next/core';
+import { newCommandId, type EventSpec } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import type { ReferenceSay } from './guideSets';
 
@@ -19,9 +19,4 @@ export function referenceEvents(actorId: string, writes: readonly ReferenceWrite
 /** A `v1.ReferenceSet` for each say: what the team is offered, or no longer. */
 export function referenceSetEvents(actorId: string, says: readonly ReferenceSay[]): EventSpec[] {
   return referenceEvents(actorId, says.map((payload) => ({ type: 'v1.ReferenceSet' as const, payload })));
-}
-
-/** Whether the team's phones download videos: always, never, or as each person chooses. */
-export function videoDownloadsEvents(actorId: string, downloads: VideoDownloads): EventSpec[] {
-  return referenceEvents(actorId, [{ type: 'v1.VideoDownloadsSet', payload: { downloads } }]);
 }

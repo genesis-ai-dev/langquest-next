@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
 import { Group, Ico, Row, Sheet } from '../ui/kit';
 import { C } from '../ui/theme';
-import { videoDownloadsEvents } from './referenceCommands';
+import { referenceEvents } from './referenceCommands';
 
 const LABEL: Record<VideoDownloads, () => string> = {
   person: () => t('videoDownloads.person'), always: () => t('videoDownloads.always'), never: () => t('videoDownloads.never')
@@ -27,7 +27,7 @@ export function VideoDownloadsRow(props: { ctx: Ctx; may: boolean }) {
   const choose = async (to: VideoDownloads) => {
     setOpen(false);
     if (to === now) return;
-    await ctx.act(videoDownloadsEvents(ctx.session.actorId, to), t('videoDownloads.saved', { choice: LABEL[to]() })).catch(() => undefined); // ctx.act has said "Not saved" and why
+    await ctx.act(referenceEvents(ctx.session.actorId, [{ type: 'v1.VideoDownloadsSet', payload: { downloads: to } }]), t('videoDownloads.saved', { choice: LABEL[to]() })).catch(() => undefined); // ctx.act has said "Not saved" and why
   };
   return (
     <>
