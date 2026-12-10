@@ -732,6 +732,11 @@ export interface ResearchItem {
   package?: string | null; from?: string | null; to?: string | null; deadline?: string | null;
   /** A choice the team asks of a developer: why, and 2 to 4 choices, the team's pick first. */
   ask?: { why: string; choices: { label: string; then: string | null }[] } | null;
+  /**
+   * Its issue's status in Linear, and when the issue closed (null while it is open), as the page's read of Linear and a
+   * Close on a card keep them (ops_user_issue_states). Absent before migration 20261210170000_research_items_linear_state.sql.
+   */
+  issueState?: string | null; closedAt?: string | null;
 }
 
 /** One scout's line in a day's report: what it looked at and what came of it. */
@@ -754,10 +759,13 @@ export interface Research {
   fixes?: Record<string, UserIssueFix>;
 }
 
-/** A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. */
+/**
+ * A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. An item
+ * whose issue closed in Linear waits for nobody (LAN-359).
+ */
 export function researchWaiting(r: Research): ResearchItem[] {
   return r.items.filter((i) => {
-    if (i.decision !== 'recommend' || !i.issue) return false;
+    if (i.decision !== 'recommend' || !i.issue || i.closedAt) return false;
     const fix = r.fixes?.[i.issue];
     const told = (r.notes?.[i.issue] ?? []).some((n) => n.state === 'waiting' || n.state === 'working');
     return !told && !(fix && fix.decision === 'merge') && (i.action === 'ask' || !!fix?.pr);
@@ -766,7 +774,7 @@ export function researchWaiting(r: Research): ResearchItem[] {
 
 export function researchAlerts(r: Research): Alert[] {
   const out: Alert[] = [];
-  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
+  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !i.closedAt && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
   if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', ...many(holes.length), text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
   const waiting = researchWaiting(r).length;
   if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });

@@ -192,13 +192,15 @@ document.addEventListener('click', (e) => {
 });
 /**
  * The open issues' states in Linear, read through the app Worker when the issues come and at most each 2 minutes while
- * the page is in front: an issue closed in Linear closes on its card at once, not at the watch's next run.
+ * the page is in front: an issue closed in Linear closes on its card at once, not at the watch's next run. The research
+ * team's recommended items too: the watch reads no state of theirs, so this read is the one that moves them (LAN-359).
  */
 let issueStatesAt = 0;
 async function syncIssueStates() {
-  const d = userIssuesData();
-  if (!d || document.visibilityState !== 'visible' || $('board').hidden || Date.now() - issueStatesAt < 120000) return;
-  const open = [...new Set((d.issues || []).filter((r) => r.issue && !r.closedAt).map((r) => r.issue))].slice(0, 100);
+  const d = userIssuesData(), rd = researchData();
+  if (!(d || rd) || document.visibilityState !== 'visible' || $('board').hidden || Date.now() - issueStatesAt < 120000) return;
+  const open = [...new Set((d ? d.issues || [] : []).filter((r) => r.issue && !r.closedAt).map((r) => r.issue)
+    .concat((rd ? rd.items || [] : []).filter((i) => i.issue && i.decision === 'recommend' && !i.closedAt).map((i) => i.issue)))].slice(0, 100);
   if (!open.length) return;
   issueStatesAt = Date.now();
   try {

@@ -60,7 +60,8 @@ const RESEARCH_TABS = [['you', 'Waits on you'], ['team', 'For the fix team'], ['
 /**
  * Where one item is: its tab, its pill and whether it waits for a developer. fix is the agent team's record of
  * its Linear issue (sources/ops.ts UserIssueFix), when the fix team wrote one; notes are the instructions sent
- * from its card. An item asked of a developer that has an instruction goes to the fix team with it.
+ * from its card. An item asked of a developer that has an instruction goes to the fix team with it. An item whose
+ * issue closed in Linear waits for nobody (LAN-359): Fixed when its issue is done, Rejected when it was canceled.
  */
 function researchWay(item, fix, notes) {
   if (item.decision === 'reject') return { tab: 'reject', pill: ['Rejected', ''] };
@@ -68,6 +69,10 @@ function researchWay(item, fix, notes) {
   const told = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working');
   if (told) return { tab: 'team', pill: ['Claude acts next', 'claude'] };
   if (fix && fix.decision === 'merge') return { tab: 'fixed', pill: ['Fixed by Claude', 'done'] };
+  if (item.closedAt) {
+    const state = String(item.issueState || '');
+    return /^(canceled|duplicate)$/i.test(state) ? { tab: 'reject', pill: [state, ''] } : { tab: 'fixed', pill: [(state || 'Closed') + ' in Linear', 'done'] };
+  }
   if (fix && fix.pr) return { tab: 'you', pill: ['Fix waits on you', 'you'] };
   if (item.action === 'ask') return { tab: 'you', pill: ['Your choice', 'you'] };
   return { tab: 'team', pill: [item.handedAt ? 'The fix team has it' : 'Waits on the fix team', ''] };
@@ -113,6 +118,8 @@ function weekOf(team) {
 /** Drawing the page; uses the page's helpers (esc, when, num, stat, safeLink, issueCard, issueTalk, fixLine, placeLink, outLink, fixPictures). */
 export const RESEARCH_SCRIPT = String.raw`
 let researchTab = null, researchDay = null;
+/** The Research part's answer, when it came (pageMine.ts syncIssueStates reads its issues' states in Linear). */
+function researchData() { return results.research && results.research.state === 'ok' ? results.research.data : null; }
 /** Items answered on this tab: they stay in view with their answer until another tab is picked, though their state moved them. */
 const researchKept = new Set();
 const modelWord = (m) => ({ opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' })[String(m || '').toLowerCase()] || esc(m || '');
@@ -191,9 +198,10 @@ function researchCard(item, way, tab, d) {
       ['Claude', fixLine(fix, { tab: '' })]
     ],
     pill: way.pill,
-    side: choicesHtml(item, notes) +
+    side: (item.closedAt ? '' : choicesHtml(item, notes)) +
       (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button dark') : '') +
-      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
+      (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : '') +
+      (item.decision === 'recommend' ? closeButton(item.issue, !!item.closedAt) : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
   });
@@ -207,7 +215,7 @@ function researchHtml(raw) {
   const t = researchTabs(rows.map((x) => x.way), researchTab);
   const rep = researchReport(d.reports, researchDay);
   const waiting = t.count.you;
-  const fixed30 = rows.filter((x) => x.way.tab === 'fixed' && Date.now() - Date.parse(x.item.at) < 30 * 864e5).length;
+  const fixed30 = rows.filter((x) => x.way.pill[0] === 'Fixed by Claude' && Date.now() - Date.parse(x.item.at) < 30 * 864e5).length;
   const stats = '<div class="stats">' +
     stat(rep && rep.counts ? num(rep.counts.found) : '–', 'found', '', rep ? 'the day\'s report' : '') +
     stat(num(rows.filter((x) => x.item.decision === 'recommend').length), 'recommended', '', '90 days') +
