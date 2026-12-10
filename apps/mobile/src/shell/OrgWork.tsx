@@ -40,7 +40,7 @@ import { chromeVisible, showsGlobalViewerLink, TASK_SCREENS } from './chromeMode
 import type { Ctx } from './ctx';
 import { DevMenu } from './DevMenu';
 import { MAP_SCREENS, PASSAGE_READING, SCREEN_IDS, TAB_SCREENS, type ScreenId } from './flow';
-import { HeaderNearby } from './HeaderNearby';
+import { HeaderNearby } from '../nearby/HeaderNearby';
 import { navRef, type StackParams } from './nav';
 import { NavChrome } from './NavChrome';
 import { NearbyWhileOpen } from './NearbyWhileOpen';
@@ -53,7 +53,7 @@ import { ToastHost } from './ToastHost';
 import { useActions } from './useActions';
 import { useAppLockSignOut } from './useAppLockSignOut';
 import { useDetails } from './useDetails';
-import { useInbox } from './useInbox';
+import { useInbox } from '../account/useInbox';
 import { useIncoming } from './useIncoming';
 import { useNav } from './useNav';
 import { useNavActions } from './useNavActions';

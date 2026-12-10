@@ -2,7 +2,7 @@ import fc from 'fast-check';
 // @ts-expect-error CommonJS app config, read for its helper
 import appConfig from '../app.config.js';
 import { formatDayTime } from '../src/i18n/format';
-import { runningBuildLines, storeVersionTime, updateFailureNote, updateStatus, type UpdateSignals } from '../src/shell/updateStatus';
+import { runningBuildLines, storeVersionTime, updateFailureNote, updateStatus, type UpdateSignals } from '../src/appVersion/updateStatus';
 
 const idle: UpdateSignals = {
   isChecking: false,

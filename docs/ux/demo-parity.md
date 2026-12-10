@@ -15,7 +15,7 @@ from them.
 | --- | --- |
 | `src/flow.ts` screens and edges | `apps/mobile/src/shell/flow.ts`, generated from `test/spec-flow.json` (`npx tsx scripts/extractSpecFlow.ts ../ng-langquest-ux`); `specParity.test.ts` holds it edge by edge |
 | `domain/session.ts` homes and gates | `src/session.ts` (`homeScreenFor`, `manageHomeFor`, `mapScreenFor`, `edgeAllowed`, `tabsFor`) |
-| `data.ts` `C`, `TINT`, `ui.tsx`, `screens/shared.tsx` | `src/theme.ts`, `src/kit.tsx`, `src/voiceNote.tsx` |
+| `data.ts` `C`, `TINT`, `ui.tsx`, `screens/shared.tsx` | `src/ui/theme.ts`, `src/ui/kit.tsx` (its parts in `src/ui/kit*.tsx`), `src/audio/voiceNote.tsx` |
 | `domain/record.ts` (passage state, highlights, progress, timeline, grid, study) | `packages/core/src/passage.ts`, over events in `record.ts` |
 | App state `passages`, `requests`, `notes`, `studyDone`, departures | the event log: takes and `v1.TakeSubmitted` (versions), `v1.ReviewRecorded`, `v1.RequestMade`/`Withdrawn`, `v1.DepartureRecorded`/`Undone`, `v1.NoteAdded`, `v1.StudyStepMarked` |
 | `REVIEW_KINDS`, `REVIEW_FLOWS` | library flows (docs/library.md): each `flow@1` document carries its kinds; a language uses one through `v1.ReviewKindDefined`, `v2.WorkflowStepSet`, `v2.LaneFlowSelected` |
@@ -60,7 +60,7 @@ The per-domain briefs the port was done from are in git history
   `unitId`, `languageId` for anything under a passage; `takeId` (version),
   `reviewId`, `kindId`, `requestId`, `stepId`, `bookId`, `termId`,
   `what` (`record` | `review`) as needed.
-- **Look.** `src/kit.tsx` only: `Screen`, `Header` (passage crumbs via
+- **Look.** `src/ui/kit.tsx` only (its parts in `src/ui/kit*.tsx`): `Screen`, `Header` (passage crumbs via
   `passageCrumbs`; task screens pass `close`), `Card`, `Group`, `Row`,
   `SectionLabel`, `Disclosure` (with `ctx.details(key)`), `PrimaryBtn` (one
   per screen), `GhostBtn`, `SmallBtn`, `Chip`, `Sheet`, `ReasonSheet` (with

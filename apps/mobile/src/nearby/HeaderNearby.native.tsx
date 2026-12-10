@@ -2,10 +2,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
-import { NEARBY_BUTTON_WORDS, nearbyButtonLookOf, type NearbyButtonLook, type NearbyButtonState } from '../nearby/shareNearbyModel';
+import { NEARBY_BUTTON_WORDS, nearbyButtonLookOf, type NearbyButtonLook, type NearbyButtonState } from './shareNearbyModel';
 import { Ico } from '../ui/kit';
 import { C, onColor, target, TINT } from '../ui/theme';
-import type { Ctx } from './ctx';
+import type { Ctx } from '../shell/ctx';
 
 /**
  * The Share nearby button in every header (docs/decisions/2026-11-30-share-nearby-in-every-header.md),

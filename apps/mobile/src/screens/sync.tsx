@@ -17,7 +17,7 @@ import { storeUrl } from '../appVersion/appVersionModel';
 import { belowMinimum } from '../appVersion/syncGate';
 import { noteExpected, failureMessage } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
-import { NearbyRow } from '../shell/NearbyRow';
+import { NearbyRow } from '../nearby/NearbyRow';
 import { useLayout } from '../ui/useLayout';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import { useInstallFile } from '../nearby/useInstallFile';

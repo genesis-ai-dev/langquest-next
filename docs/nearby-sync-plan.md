@@ -1364,7 +1364,7 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | app | `modules/nearby-link/` | Native (section 5.9). `src/wire.ts` and `test-vectors.json` hold the id, mask, frame and pipe formats, and both vitest and JUnit read them. |
 | app | `src/nearby/` | `nearbyLink.ts` and `nearbyLink.android.ts` (the binding, sign, verify, `@noble/curves`), `useNearby.ts`, `useNearbyIdentity.ts` and `.android`, `nearbyModel.ts`, `nearbyPermissionsModel.ts`, `NearbyRow.tsx` and `.android`, and in phase 6 `useFirstContact.ts`. `src/shell/useAppCovered.ts` and `.android`, `src/shell/NearbyCoverNotes.tsx` and `.android`, the disguised phone's words in `src/disguise/i18n`. |
 | app | `src/server/nearby.ts`, `src/server/nearbyKey.ts` | Certificate, attestation, relay and join calls, plain with no hooks; the install key in `secureStorage`. In phase 6, `src/server/localPerson.ts`. |
-| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen. Not split by platform: `screenContracts.test.ts` reads every file there. |
+| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen; their parts are `src/nearby/shareParts.tsx` and `src/nearby/letInParts.tsx`. Not split by platform: `screenContracts.test.ts` reads every file there. |
 | worker | `apps/web/worker/nearby.ts`, `relay.ts` | `POST /api/nearby/certificate`, `POST /api/nearby/attest`, `POST /api/nearby/join`, `POST /api/relay`, written as literals so `server-calls` sees them. In phase 6, `GET /apk/*`. |
 
 `@langquest-next/sync/nearby` needs an exception at `eslint.config.mjs:32`, which refuses
@@ -5603,7 +5603,7 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 
 - **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
   right, with the sync status (`SyncIndicator`), the Share nearby button
-  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  (`nearby/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
   phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
   else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
   Me), and the ?. Both open their screens
@@ -5852,7 +5852,7 @@ meeting, the page's own room after a press.
   `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
   phone with the organization's certificate but no key for the language says `no-key`, where the
   header's sheet said "not here yet".
-- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+- **The header's button** (`nearby/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
   (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
   Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
   the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom

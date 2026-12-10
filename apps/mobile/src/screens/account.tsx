@@ -48,7 +48,7 @@ import { personLook } from '../ui/people';
 import { usePerson } from '../ui/usePerson';
 import { noteExpected, failureMessage } from '../diagnostics/report';
 import { storeBuildParts } from '../diagnostics/storeBuild';
-import { runningBuildLines } from '../shell/updateStatus';
+import { runningBuildLines } from '../appVersion/updateStatus';
 import { ReportActions } from '../moderation/reportSheet';
 import { contractsFor } from '../shell/screenContracts';
 import { FORGETS_ON_SIGN_OUT } from '../web/forgetBrowser';

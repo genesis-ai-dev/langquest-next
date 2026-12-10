@@ -1,5 +1,5 @@
-import type { NearbyButtonState } from '../nearby/shareNearbyModel';
-import type { Ctx } from './ctx';
+import type { NearbyButtonState } from './shareNearbyModel';
+import type { Ctx } from '../shell/ctx';
 
 /**
  * The Share nearby button in every header, which only a phone has (HeaderNearby.native.tsx). A plain stub,

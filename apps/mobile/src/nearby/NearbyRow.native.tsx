@@ -1,18 +1,18 @@
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { useDeliveryRefusals } from '../nearby/useDeliveryRefusals';
-import { useLetInOffered } from '../nearby/useLetIn';
-import { useNearbyOffered } from '../nearby/useNearby';
-import { useNearbySwitch } from '../nearby/useNearbySwitch';
-import { nearbyRowWords } from '../nearby/shareNearbyModel';
-import { joinRows } from '../nearby/carriedApkModel';
-import { useCarriedApk } from '../nearby/useCarriedApk';
+import { useDeliveryRefusals } from './useDeliveryRefusals';
+import { useLetInOffered } from './useLetIn';
+import { useNearbyOffered } from './useNearby';
+import { useNearbySwitch } from './useNearbySwitch';
+import { nearbyRowWords } from './shareNearbyModel';
+import { joinRows } from './carriedApkModel';
+import { useCarriedApk } from './useCarriedApk';
 import { Card, Group, Ico, Row } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space, TINT } from '../ui/theme';
-import type { Ctx } from './ctx';
-import { switchWords } from '../nearby/switchWords';
+import type { Ctx } from '../shell/ctx';
+import { switchWords } from './switchWords';
 
 /**
  * Share nearby on the Sync screen of an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8,

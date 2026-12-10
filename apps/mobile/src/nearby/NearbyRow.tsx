@@ -1,4 +1,4 @@
-import type { Ctx } from './ctx';
+import type { Ctx } from '../shell/ctx';
 
 /**
  * Share nearby's row on the Sync screen, which only a phone has (docs/nearby-sync-plan.md 5.8;

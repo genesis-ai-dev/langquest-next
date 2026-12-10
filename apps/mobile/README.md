@@ -25,12 +25,17 @@ Expo 58 app, run as a development build (the native recorder module does not loa
    - `entry.tsx`: sign in, create account, terms, vision, intent chooser,
      create org, explore, request access, scan QR. `onboarding.tsx`: welcome.
    - `work.tsx`: My Work. `map.tsx`: all languages, passage map, book chapters.
-   - `passage.tsx`: passage record, version, review, ask someone.
+   - `passage.tsx`: passage record, version, review, ask someone (the record's
+     other pages, sheets and grid, and one review's page, in `src/passage/`).
    - `translate.tsx`: the recording workspace and back translation
      (`src/recording/`). `review.tsx`: review it, already happened, review by link.
    - `study.tsx`: study guide and step (`src/study/`, `src/passage/scripture.ts`).
-   - `org.tsx`: org and language homes; members; invites; teams.
-   - `config.tsx`: roles, reference, key terms, review flows.
+   - `org.tsx`: org and language homes; members; invites; teams (parts in
+     `src/org/`, a cluster's page in `src/clusters/`, the invite form, Invite by
+     QR and sign-in help in `src/invites/`).
+   - `config.tsx`: roles, reference, key terms, review flows (each screen's
+     body in its feature folder: `src/flows/`, `src/library/`, `src/reference/`,
+     `src/keyTerms/`).
      `content.tsx`: content templates and dividing a book.
    - `account.tsx`: inbox, Me and settings, org switcher, sign out.
      `profileEdit.tsx`: Edit Account (name, email and password, and Delete account).

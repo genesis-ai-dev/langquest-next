@@ -7,7 +7,7 @@ import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { BUILD_ID } from '../build/webBuild';
 import { flushDrafts } from '../drafts/flushDrafts';
-import { keepPageForRestart } from './reopen';
+import { keepPageForRestart } from '../shell/reopen';
 
 /**
  * The web's update line (UpdateBanner.tsx is the phones', on expo-updates,

@@ -10,7 +10,7 @@ import { lookForUpdate } from './updatesHeld';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { flushDrafts } from '../drafts/flushDrafts';
-import { keepPageForRestart } from './reopen';
+import { keepPageForRestart } from '../shell/reopen';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
