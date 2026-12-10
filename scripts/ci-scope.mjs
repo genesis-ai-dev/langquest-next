@@ -123,14 +123,14 @@ export const RULES = [
   },
   // The microphone module's own Kotlin and Swift (the recording pipeline):
   // `android-native` compiles its Kotlin, and `ios-native` builds the iPhone
-  // app, which compiles its Swift. Its config plugin and module config, and
-  // the app's own plugins and config, go into both native projects (expo
-  // prebuild runs them), so they run both. Before 2026-12-04 none of these
+  // app, which compiles its Swift. Its module config, and the app's own
+  // plugins and config, go into both native projects (expo prebuild runs
+  // them), so they run both. Before 2026-12-04 none of these
   // compiled anything on a pull request, only in the store build after merge.
   { pattern: /^apps\/mobile\/modules\/microphone-energy\/android\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/modules\/microphone-energy\/ios\//, jobs: [...APP, 'ios-native'] },
   {
-    pattern: /^apps\/mobile\/(modules\/microphone-energy\/(plugin\/|expo-module\.config\.json$)|plugins\/|app\.json$|app\.config\.js$)/,
+    pattern: /^apps\/mobile\/(modules\/microphone-energy\/expo-module\.config\.json$|plugins\/|app\.json$|app\.config\.js$)/,
     jobs: [...APP, ...NATIVE],
   },
   { pattern: /(^|\/)(package\.json|package-lock\.json)$|^(vitest\.config\.ts|tsconfig[^/]*\.json)$/, jobs: SHARED },
