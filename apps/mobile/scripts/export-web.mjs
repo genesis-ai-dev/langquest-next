@@ -1109,7 +1109,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 593 * 1024;
 // is first missing.
 // Raised by 2 KB on release/ios with the copy of main's changes: main's own raises (the Expo SDK's 1 KB is not here)
 // and the copied code came out 1 KB past the sum in this branch's export.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 355 * 1024;
+// Raised by 1 KB on release/ios with the copy of PR 1055 (a passage's guide looks first, and the library's reads wait
+// less on a slow connection): the copied code in the library and study hooks, which a first visit already loads, came
+// out 1 KB past the budget in this branch's export.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 356 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
