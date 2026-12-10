@@ -381,7 +381,8 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
           const hears = checkedBy(known, k);
           return hears.length ? hears.map((x) => ({ name: checkName(x.id, known), language: outputLanguage(known, x.id, language) })) : undefined;
         }}
-        intoOf={(k) => kindOf(state, k).produces?.into ?? undefined}
+        // As the language showing names it ("Anglais"), as the lines under the cards do: core's kindOf named it in English.
+        intoOf={(k) => known.find((x) => x.id === k)?.produces?.into ?? kindOf(state, k).produces?.into ?? undefined}
         onChange={save} onOpen={(i) => ctx.go('check_editor', { languageId, kindId: rows[i]!.kindId })}
         onOpenRecord={() => ctx.go('check_editor', { languageId, kindId: RECORD_STEP })} />
       {canManage ? <DashedRow icon="plus" label={t('checks.addCheck')} detail={t('checks.addCheckHelp')} centred onPress={() => setAdding(true)} /> : null}

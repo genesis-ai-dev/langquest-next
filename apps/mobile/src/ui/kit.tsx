@@ -25,6 +25,7 @@ import { useHelpInfo, useHelpMode, useHelpOn, useHelpSpot } from '../helpMode/us
 import { isRtl, t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge, HelpClip, HelpHost, HelpLit, HelpRow } from '../helpMode/helpBadge';
+import { alwaysLtr } from './alwaysLtr';
 import { lift, shadow } from './shadow';
 import { markedParts } from './textMatch';
 import { C, measure, onColor, radius, space, target, TINT, type as T } from './theme';
@@ -808,6 +809,10 @@ export function Toggle(props: { on: boolean; onToggle: () => void; label: string
     <View>
       <Switch {...(props.testID ? { testID: props.testID } : {})} {...(drawnOnWeb ? { ref: input } : {})} value={props.on} onValueChange={props.onToggle} disabled={props.disabled || !!spot.id} accessibilityLabel={props.label}
         trackColor={{ true: C.primary, false: C.border }} thumbColor={C.white} ios_backgroundColor={C.border}
+        // Right to left on the web, react-native-web placed an on switch's knob past its track, over the row's words
+        // (the Arabic film of choose-the-app-language, 2026-12-09): the app sets only the page's dir there (start.ts).
+        // Drawn left to right and mirrored, the knob sits on the track's left when on, as a right-to-left phone has it.
+        style={Platform.OS === 'web' && isRtl() ? styles.mirroredSwitch : undefined}
         // On the web an on switch's thumb is react-native-web's teal unless it is given its own colour.
         {...(Platform.OS === 'web' ? ({ activeThumbColor: C.white } as object) : {})} />
       <HelpCover spot={spot} label={props.label} />
@@ -1329,6 +1334,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, flexShrink: 1 },
   chipLabel: { fontSize: T.sm, fontWeight: '700', flexShrink: 1 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  mirroredSwitch: { ...alwaysLtr, transform: [{ scaleX: -1 }] },
   field: { minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingHorizontal: space.lg, fontSize: T.base, color: C.dark },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingLeft: space.lg, paddingRight: space.xs },
   // A password field: the box is the row, so the eye sits inside it, after the text.
