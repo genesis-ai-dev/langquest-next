@@ -5,8 +5,8 @@
 // sending the review drops it. Voice clips are files already on the phone,
 // named by hash, so a draft keeps their hashes, lengths and formats only.
 //
-// Pure: screens/review.tsx builds a draft from its state and restores its
-// state from one with these.
+// Pure: the review screen's state (reviewing/useCapture.ts) builds a draft
+// with these and is restored from one.
 import type { Card, NoteAnchor } from '@langquest-next/core';
 import { isBool, isRecord, isString, listOf, recordOf } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
