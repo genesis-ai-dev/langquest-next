@@ -84,7 +84,11 @@ Edge Functions take code from here only bundled, never copied by hand
 `npm run build:edge` (`scripts/build-edge.mjs`) bundles `pushDeliveryEdge.ts`
 and `pushDelivery.ts` into the `push-delivery` Edge Function, and `jobRuns.ts`
 into `supabase/functions/_shared/server/jobRuns.js` (with its types), which
-the email functions' `_shared/jobRun.ts` wraps. supabase-js is not bundled:
+the email functions' `_shared/jobRun.ts` wraps. From core it bundles
+`packages/core/src/accounts.ts` (looked-after accounts' sign-in names and
+the words a refused invite is answered with) into
+`_shared/server/accounts.js`, which `join` and `change-email` take through
+`_shared/accounts.ts`; the Web Worker imports it from core. supabase-js is not bundled:
 every function imports `npm:@supabase/supabase-js` at the version
 `package-lock.json` installs, and the build stops when a hand-written one
 names another. `push-delivery` sends what the database queued

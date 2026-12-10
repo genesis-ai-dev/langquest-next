@@ -1,7 +1,7 @@
 import {
   checkChain, firstContactText, nearbyBytes, signedBy, type InviteLink, type JoinPass, type Sha256, type Verify
 } from '@langquest-next/core/nearby';
-import { MANAGED_DOMAIN, makeSignInName } from '../../../supabase/functions/_shared/accounts';
+import { MANAGED_DOMAIN, makeSignInName, refusalStatus } from '@langquest-next/core';
 import { createClient } from '@supabase/supabase-js';
 import { serviceClient, type Env } from './env';
 import type { RpcAnswer } from './nearby';
@@ -76,15 +76,6 @@ const TOKEN = /^[0-9a-f]{32,128}$/i;
 const MAX_BODY = 64 * 1024;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** The word the app reads beside a refusal, as `join` answers `status`. */
-export function refusalStatus(reason: string): string {
-  if (/expired/.test(reason)) return 'expired';
-  if (/already used/.test(reason)) return 'used';
-  if (/ is off /.test(reason)) return 'off';
-  if (/not found/.test(reason)) return 'not_found';
-  return 'retired';
-}
 
 /**
  * A newcomer's chain, or why not: exactly two links, the pass under a root key, the inviter's link

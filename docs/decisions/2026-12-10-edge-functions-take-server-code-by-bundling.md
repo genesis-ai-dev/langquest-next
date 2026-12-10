@@ -54,3 +54,19 @@ library bundled; then bundle supabase-js again, through the same build, with
 the version still taken from the lockfile. Or if an Edge Function needs a
 `server/` file that cannot run under Deno; then that part is written for the
 Edge and a parity test holds it to `server/`, the choice turned down here.
+
+Amended (2026-12-10, Carl Sauder): the build takes code from core too, the
+same way: `packages/core/src/accounts.ts`, the looked-after accounts' domain
+and sign-in name and the words a refused invite is answered with, bundled
+into `_shared/server/accounts.js` with its types. `_shared/accounts.ts`
+stays hand-written and only hands it on, so `join`, `change-email` and
+`apps/mobile/test/accountsParity.test.ts` import it where they did. The rule
+had lived in `_shared/accounts.ts`, which the Web Worker imported by a path
+into `supabase/functions`, and the refusal words were mapped twice, in
+`join` and in the Worker's offline join; both now read core's one map, and
+the Worker imports core. Like `server/jobRuns.ts`, the file imports nothing,
+so its types are written from it alone. Cost: the git hooks rebuild only
+when `server/`, the build script or the lockfile changes, so a change to
+`accounts.ts` alone is not rebuilt at commit; the pre-push hook and the
+guardrails `checks` job still fail until `npm run build:edge` is run and
+committed.
