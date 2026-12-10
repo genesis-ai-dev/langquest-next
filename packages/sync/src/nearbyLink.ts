@@ -168,11 +168,11 @@ export interface HostedGroup {
 }
 
 /**
- * ML-KEM-768 (FIPS 203), with randomness the caller passes in.
- * A decapsulation key stays on this phone: nothing here is logged or sent.
+ * ML-KEM-768 (FIPS 203). A phone takes an encapsulation's randomness from the caller, since
+ * Hermes has none of its own. A decapsulation key stays on this phone: nothing here is logged or sent.
  */
 export interface NearbyMlKem768 {
-  /** Encapsulation key (`public`, 1184 bytes) and decapsulation key (`secret`, 2400). */
+  /** Encapsulation key (`public`, 1184 bytes), and the `secret` only `decapsulate` reads: on a phone the 2400-byte decapsulation key. */
   pair(): { secret: Uint8Array; public: Uint8Array };
   encapsulate(publicKey: Uint8Array, coins: Uint8Array): { cipherText: Uint8Array; sharedSecret: Uint8Array };
   decapsulate(cipherText: Uint8Array, secret: Uint8Array): Uint8Array;

@@ -1,5 +1,4 @@
-import { createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman, hkdfSync, sign as edSign, verify as edVerify } from 'node:crypto';
-import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
+import { createHash, createHmac, createPrivateKey, createPublicKey, decapsulate as kemDecapsulate, diffieHellman, encapsulate as kemEncapsulate, hkdfSync, sign as edSign, verify as edVerify } from 'node:crypto';
 import { type AnyEvent, type Privilege } from '@langquest-next/core';
 import {
   attestationText, base64urlEncode, bytesToHex, eventDigest, linkText, NEARBY_CERTIFICATE_MS, nearbyBytes, signJoinPass, utf8Encode, type Attestation, type ChainLink, type ChainOrg, type JoinPass, type WorkerLink
@@ -10,10 +9,9 @@ import type { Message } from '../nearbyWire';
 import { OfflineError } from '../types';
 
 /**
- * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519 and X25519 under
- * `node:crypto`, and ML-KEM-768 from `@noble/post-quantum` as the phone runs it, keyed from a
- * name so that a run is deterministic, and a Worker that issues certificates and attestations.
- * Node only: nothing here reaches a phone.
+ * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519, X25519 and ML-KEM-768
+ * under `node:crypto`, keyed from a name so that a run is deterministic, and a Worker that
+ * issues certificates and attestations. Node only: nothing here reaches a phone.
  */
 
 const seedOf = (label: string) => createHash('sha256').update(label).digest();
@@ -21,6 +19,7 @@ const ED25519_PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');
 const X25519_PKCS8 = Buffer.from('302e020100300506032b656e04220420', 'hex');
 const privateKey = (prefix: Buffer, seed: Uint8Array) => createPrivateKey({ key: Buffer.concat([prefix, seed]), format: 'der', type: 'pkcs8' });
 const bytesOf = (b: Buffer | ArrayBuffer) => new Uint8Array(b as ArrayBuffer);
+const mlkemKeyOf = (seed: Uint8Array) => createPrivateKey({ key: Buffer.from(seed), format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
 
 export const fakeSha256 = (bytes: Uint8Array): Uint8Array => bytesOf(createHash('sha256').update(bytes).digest());
 
@@ -59,14 +58,21 @@ export function fakeSigner(installId: string): NearbyCrypto {
       privateKey: privateKey(X25519_PKCS8, mine),
       publicKey: createPublicKey({ key: { kty: 'OKP', crv: 'X25519', x: base64urlEncode(theirs) }, format: 'jwk' })
     })),
-    // Seeded from `randomBytes`, with the coins the opening passes, as `phoneCryptoOf` does: Node's own ML-KEM-768 draws its own.
+    // Node's own ML-KEM-768, so this file still imports only Node (decision 104). A key pair comes
+    // from a 64-byte seed `randomBytes` draws, the same key the phone makes from that seed, and the
+    // seed is the `secret` only this decapsulate reads. Node draws an encapsulation's randomness
+    // itself: the opening still draws its coins here, so every later draw stays where it was, but a
+    // ciphertext, and so a session's keys, differ from run to run.
     mlkem768: {
       pair: () => {
-        const { secretKey, publicKey } = ml_kem768.keygen(randomBytes(64));
-        return { secret: secretKey, public: publicKey };
+        const seed = randomBytes(64);
+        return { secret: seed, public: bytesOf(createPublicKey(mlkemKeyOf(seed)).export({ format: 'raw-public' })) };
       },
-      encapsulate: (publicKey, coins) => ml_kem768.encapsulate(publicKey, coins),
-      decapsulate: (cipherText, secret) => ml_kem768.decapsulate(cipherText, secret)
+      encapsulate: (publicKey) => {
+        const sent = kemEncapsulate(createPublicKey({ key: Buffer.from(publicKey), format: 'raw-public', asymmetricKeyType: 'ml-kem-768' }));
+        return { cipherText: bytesOf(sent.ciphertext), sharedSecret: bytesOf(sent.sharedKey) };
+      },
+      decapsulate: (cipherText, seed) => bytesOf(kemDecapsulate(mlkemKeyOf(seed), Buffer.from(cipherText)))
     },
     randomBytes
   };

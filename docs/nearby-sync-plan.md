@@ -2348,8 +2348,8 @@ a repeat as a stranger. It checks the HMAC first, and runs ML-KEM and X25519 onl
 passes; an encapsulation key FIPS 203 refuses gets silence too. JavaScript does all of this
 with `@noble/hashes`, `@noble/curves` and `@noble/post-quantum` (ML-KEM-768, 0.7.1, pinned),
 so native still never sees `kSess`, and the size is checked before anything is allocated.
-`memoryNearbyPair` mirrors the opening, and `fakeSigner` runs the same ML-KEM-768 from seeds,
-so the fleet runs it too.
+`memoryNearbyPair` mirrors the opening, and `fakeSigner` runs Node's own ML-KEM-768, which
+makes the phone's keys from the same seeds, so the fleet runs it too.
 
 A stranger gets silence. Wrong bytes, too few bytes, a repeat and no bytes at all get the
 same thing: nothing, then a close at a short random deadline set from JavaScript. Such a

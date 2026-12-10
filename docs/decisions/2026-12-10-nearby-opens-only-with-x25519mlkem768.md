@@ -42,8 +42,10 @@ from this date or later. The library stays `@noble/post-quantum` 0.7.1,
 pinned, for the reasons the 2026-12-09 decision gives. The layout is
 `packages/core/src/nearbySigning.ts`, the opening
 `packages/sync/src/nearbyOpening.ts`, and the test signer
-(`packages/sync/src/testing/memoryNearbyLink.ts`) runs the phone's ML-KEM-768
-from seeds, so the fleet and every session test run this opening.
+(`packages/sync/src/testing/memoryNearbyLink.ts`) runs Node's own ML-KEM-768,
+which makes the phone's keys from the same seeds, so the fleet and every
+session test run this opening and `packages/sync` still imports no library
+beyond Node in its doubles (decision 104).
 
 Reverse if: a phone in the field shows the longer opening too slow or too
 large for its pipe, or ML-KEM-768 is found weak. Once an organization in the
