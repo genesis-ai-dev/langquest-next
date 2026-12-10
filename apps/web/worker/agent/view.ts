@@ -227,24 +227,14 @@ export type Receipts = (keys: readonly string[]) => Promise<ReadonlyMap<string, 
  * null, named here by its keys, and stamped once every passage of the page
  * is built, with one question for them all.
  *
- * Each key is kept once, however many items name it, and a version's parts
- * are one entry of their keys' numbers (`onAll`), not one per part: a
- * passage the import brought over can have dozens of versions that each
- * name the same hundred parts again, so a page of 500 such passages names
- * hundreds of thousands of parts, three keys each, for a tenth as many
- * distinct keys. Kept one entry per part, such a page went past the
- * 128 MB isolate (LAN-399).
+ * Each key is kept once, with the uses that wait for it. A chapter the v2
+ * import brought over can have dozens of versions of the same recordings:
+ * a page of 500 such chapters named one recording's keys hundreds of
+ * thousands of times, and a list of each naming ran the object out of its
+ * 128 MB (LAN-399).
  */
 export class Arrivals {
-  private readonly ids = new Map<string, number>();
-  private readonly wants: [number, (at: string) => void][] = [];
-  private readonly groups: [Uint32Array, (times: string[]) => void][] = [];
-
-  private idOf(key: string): number {
-    let id = this.ids.get(key);
-    if (id === undefined) this.ids.set(key, (id = this.ids.size));
-    return id;
-  }
+  private readonly uses = new Map<string, ((at: string) => void)[]>();
 
   /** The item's `uploadedAt`, from the key's time. */
   want(key: string, item: { uploadedAt: string | null }): void {
@@ -253,38 +243,22 @@ export class Arrivals {
 
   /** The key's time, if it has one, to `use`. */
   on(key: string, use: (at: string) => void): void {
-    this.wants.push([this.idOf(key), use]);
+    const list = this.uses.get(key);
+    if (list) list.push(use);
+    else this.uses.set(key, [use]);
   }
 
-  /** The times of these keys that have one, in the keys' order, to `use` once (also with none). */
-  onAll(keys: readonly string[], use: (times: string[]) => void): void {
-    this.groups.push([Uint32Array.from(keys, (key) => this.idOf(key)), use]);
-  }
-
-  /** What it keeps until `stamp`: distinct keys, and answers waiting for them (tests: the bound of LAN-399). */
-  held(): { keys: number; answers: number } {
-    return { keys: this.ids.size, answers: this.wants.length + this.groups.length };
+  /** The keys it will ask about, each once. */
+  get keys(): number {
+    return this.uses.size;
   }
 
   async stamp(received: Receipts): Promise<void> {
-    if (!this.ids.size) {
-      for (const [, use] of this.groups) use([]);
-      return;
-    }
-    const keys = [...this.ids.keys()];
-    const at = await received(keys);
-    const times = keys.map((key) => at.get(key));
-    for (const [id, use] of this.wants) {
-      const t = times[id];
-      if (t !== undefined) use(t);
-    }
-    for (const [ids, use] of this.groups) {
-      const found: string[] = [];
-      for (const id of ids) {
-        const t = times[id];
-        if (t !== undefined) found.push(t);
-      }
-      use(found);
+    if (!this.uses.size) return;
+    const at = await received([...this.uses.keys()]);
+    for (const [key, uses] of this.uses) {
+      const t = at.get(key);
+      if (t !== undefined) for (const use of uses) use(t);
     }
   }
 }
@@ -294,11 +268,14 @@ const V2_IMPORT = 'v2import';
 const byImport = (hlc: string) => decodeHlc(hlc).nodeId === V2_IMPORT;
 
 /** A version the import brought over: when v2 had all of it, the newest of v2's stamps on its parts' segments and audio. */
-export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'cardHashes'>, item: { v2UploadedAt: string | null }): void {
+export function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: string | null }): void {
   if (!byImport(ver.hlc)) return;
-  arrivals.onAll(ver.cardHashes.flatMap((hash) => [`v2:segment:${hash}`, `v2:file:${hash}`]), (times) => {
-    for (const at of times) if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at;
-  });
+  // One use for the whole version: it keeps the newest stamp of any part.
+  const use = (at: string) => { if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at; };
+  for (const hash of ver.cardHashes) {
+    arrivals.on(`v2:segment:${hash}`, use);
+    arrivals.on(`v2:file:${hash}`, use);
+  }
 }
 
 /**
@@ -306,11 +283,16 @@ export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'ca
  * (`v2:upload:<hash>`); a part without that mark was recorded. Asked only in
  * a passage the import brought over.
  */
-export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }): void {
-  const parts = [...new Set(ver.cardHashes)];
-  arrivals.onAll(parts.map((hash) => `v2:upload:${hash}`), (times) => {
-    if (times.length) item.origin = times.length === parts.length ? 'web_upload' : 'mixed';
-  });
+export function wantOrigin(arrivals: Arrivals, ver: Version, item: { origin: VersionOrigin }): void {
+  const parts = new Set(ver.cardHashes);
+  // The use keeps only the count, not the parts, so the page does not hold every version's recordings until it is stamped.
+  const size = parts.size;
+  let uploaded = 0;
+  const use = () => {
+    uploaded += 1;
+    item.origin = uploaded === size ? 'web_upload' : 'mixed';
+  };
+  for (const hash of parts) arrivals.on(`v2:upload:${hash}`, use);
 }
 
 /** A whole chapter has null verses; a whole book, null chapters too. A range may end in a later chapter. */

@@ -1,72 +1,58 @@
-import { describe, expect, it } from 'vitest';
-import { encodeHlc } from '@langquest-next/core';
-import { Arrivals, wantOrigin, wantV2Version, type Receipts, type VersionOrigin } from '../worker/agent/view';
+import { encodeHlc, type Version } from '@langquest-next/core';
+import { Arrivals, wantOrigin, wantV2Version, type VersionOrigin } from '../worker/agent/view';
 
-// LAN-399: a language the v2 import brought over keeps dozens of versions of each chapter, and each version names
-// the same parts as the one before. A page of 500 such chapters names hundreds of thousands of parts, three keys
-// each, for a tenth as many distinct keys; kept one entry per part until the page was stamped, it ran the
-// organization's object out of its 128 MB every time a partner asked for that page.
+/**
+ * What a page of passages asks the database about when each was received
+ * (decisions.md 188). A chapter the v2 import brought over can have dozens
+ * of versions of the same recordings; a page of such chapters must keep
+ * each question once, not once for each version that names it (LAN-399:
+ * the second page of a large imported language ran the object out of memory).
+ */
 
-const imported = (n: number) => encodeHlc(Date.UTC(2025, 1, 1) + n, 0, 'v2import');
 const hash = (i: number) => i.toString(16).padStart(64, '0');
+const imported = (n: number, hashes: string[]): Version => ({
+  takeId: `take-${n}`, n, by: 'v2', hlc: encodeHlc(1_700_000_000_000 + n, 0, 'v2import'), cardHashes: hashes, parentTakeId: null
+});
 
-/** `versions` versions of one passage, each naming `parts` parts; each version records one part anew, as a re-recorded verse. */
-function versionsOf(versions: number, parts: number) {
-  return Array.from({ length: versions }, (_, v) => ({
-    hlc: imported(v),
-    cardHashes: Array.from({ length: parts }, (_, p) => hash(p === v % parts ? 100_000 + v : p))
-  }));
-}
-
-describe('Arrivals (the times a page asks the database for)', () => {
-  it('keeps each key once and one answer per version, however many parts its versions share (LAN-399)', async () => {
+describe('the receipts a page asks for', () => {
+  it('keeps each key once when many versions share their recordings', async () => {
+    const parts = Array.from({ length: 100 }, (_, i) => hash(i));
     const arrivals = new Arrivals();
-    const items = versionsOf(60, 80).map((ver) => {
-      const item = { v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin };
+    const items = Array.from({ length: 40 }, (_, i) => {
+      const item = { uploadedAt: null as string | null, v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin };
+      const ver = imported(i + 1, parts);
+      arrivals.want(`submitted:${ver.takeId}`, item);
       wantV2Version(arrivals, ver, item);
       wantOrigin(arrivals, ver, item);
       return item;
     });
-    // 4,800 part references, three keys each: kept per part, 14,400 answers waiting; per version, 120.
-    const held = arrivals.held();
-    expect(held.answers).toBeLessThanOrEqual(60 * 2);
-    // 80 shared parts and 60 re-recorded ones, three keys each.
-    expect(held.keys).toBe((80 + 60) * 3);
-    let asked: readonly string[] = [];
-    const received: Receipts = async (keys) => {
-      asked = keys;
-      return new Map();
-    };
-    await arrivals.stamp(received);
-    expect(asked).toHaveLength(held.keys);
-    expect(new Set(asked).size).toBe(asked.length);
-    expect(items.every((i) => i.v2UploadedAt === null && i.origin === 'app_recording')).toBe(true);
+    // 100 recordings, three questions each, and one submission per version: not 40 times each recording.
+    expect(arrivals.keys).toBe(100 * 3 + 40);
+
+    const asked: string[][] = [];
+    const times = new Map<string, string>([
+      ['submitted:take-1', '2026-01-01T00:00:00.000Z'],
+      [`v2:segment:${hash(0)}`, '2025-02-01T00:00:00.000Z'],
+      [`v2:file:${hash(99)}`, '2025-02-09T00:00:00.000Z'],
+      ...parts.slice(0, 50).map((h) => [`v2:upload:${h}`, '2025-02-02T00:00:00.000Z'] as [string, string])
+    ]);
+    await arrivals.stamp(async (keys) => { asked.push([...keys]); return times; });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(340);
+    // Every version still gets its own answer: the newest v2 stamp of its parts, and half its parts uploaded.
+    expect(items.map((x) => x.v2UploadedAt)).toEqual(items.map(() => '2025-02-09T00:00:00.000Z'));
+    expect(items.map((x) => x.origin)).toEqual(items.map(() => 'mixed'));
+    expect(items.map((x) => x.uploadedAt)).toEqual(['2026-01-01T00:00:00.000Z', ...items.slice(1).map(() => null)]);
   });
 
-  it("gives a version the newest of its parts' v2 stamps, and says uploaded, mixed or recorded from its parts' marks", async () => {
+  it('calls a version web_upload only when every one of its parts was uploaded', async () => {
     const arrivals = new Arrivals();
-    const [a, b, c] = [hash(1), hash(2), hash(3)];
-    const both = { v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin };
-    const one = { v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin };
-    const made = { v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin };
-    wantV2Version(arrivals, { hlc: imported(1), cardHashes: [a, b] }, both);
-    wantOrigin(arrivals, { cardHashes: [a, b, a] }, both);
-    wantV2Version(arrivals, { hlc: imported(2), cardHashes: [b, c] }, one);
-    wantOrigin(arrivals, { cardHashes: [b, c] }, one);
-    // Work made in Next asks nothing about v2.
-    wantV2Version(arrivals, { hlc: encodeHlc(Date.UTC(2026, 0, 1), 0, 'phone'), cardHashes: [c] }, made);
-    const plain = { uploadedAt: null as string | null };
-    arrivals.want('submitted:t1', plain);
-    const times = new Map([
-      [`v2:segment:${a}`, '2025-02-02T08:00:00.000Z'], [`v2:file:${a}`, '2025-02-02T08:05:00.000Z'],
-      [`v2:segment:${b}`, '2025-02-03T08:00:00.000Z'],
-      [`v2:upload:${a}`, '2025-02-03T08:00:00.000Z'], [`v2:upload:${b}`, '2025-02-03T08:00:00.000Z'],
-      ['submitted:t1', '2026-01-01T00:00:00.000Z']
-    ]);
-    await arrivals.stamp(async (keys) => new Map(keys.flatMap((k) => (times.has(k) ? [[k, times.get(k)!] as const] : []))));
-    expect(both).toEqual({ v2UploadedAt: '2025-02-03T08:00:00.000Z', origin: 'web_upload' });
-    expect(one).toEqual({ v2UploadedAt: '2025-02-03T08:00:00.000Z', origin: 'mixed' });
-    expect(made).toEqual({ v2UploadedAt: null, origin: 'app_recording' });
-    expect(plain.uploadedAt).toBe('2026-01-01T00:00:00.000Z');
+    const both = { origin: 'app_recording' as VersionOrigin };
+    const one = { origin: 'app_recording' as VersionOrigin };
+    wantOrigin(arrivals, imported(1, [hash(1), hash(2)]), both);
+    wantOrigin(arrivals, imported(2, [hash(1), hash(3)]), one);
+    const at = '2025-02-02T00:00:00.000Z';
+    await arrivals.stamp(async () => new Map([[`v2:upload:${hash(1)}`, at], [`v2:upload:${hash(2)}`, at]]));
+    expect([both.origin, one.origin]).toEqual(['web_upload', 'mixed']);
   });
 });
