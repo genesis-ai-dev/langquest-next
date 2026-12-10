@@ -123,7 +123,7 @@ test('JRN-007 An organization admin starts from nothing @p0', async ({ page }) =
     // The checklist's question shows the copied flow as the language's own steps, chosen.
     await button(page, /^Who checks the recordings\?/).click();
     await expect(text(page, 'In use · your own steps')).toBeVisible();
-    for (const step of ['Another translator', 'The community', 'A consultant', 'You approve']) await expect(text(page, step)).toBeVisible();
+    for (const step of ['Another translator and a back-translator', 'The community', 'A consultant', 'You approve']) await expect(text(page, step)).toBeVisible();
   }
 
   // Step 9: Switch Organization lists only Journey Org.
