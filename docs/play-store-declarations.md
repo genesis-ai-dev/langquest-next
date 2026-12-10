@@ -349,9 +349,13 @@ reads from our server (`app_versions()`). The version is compared on the
 phone and is not sent anywhere. `expo-application` was already in every
 build (`expo-notifications` depends on it), so no native code changes. The
 Update button opens the App Store or Google Play page as a link. The server
-learns which version is live from Apple's public lookup and Google Play's
-public app page, which send no user data. Nothing is collected or sent, and no Play Console answer
-changes.
+learns which version is live, and the oldest iOS or Android it runs on, from
+Apple's public lookup and Google Play's public app page, which send no user
+data. The lowest version that may still sync rises by itself 21 days after a
+version goes live, and the app says the day to update by from the same
+answer (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md);
+the Worker's `/api/version-floor` gives the same store versions to anyone.
+Nothing is collected or sent, and no Play Console answer changes.
 
 A phone's disguise (decisions.md 171): under Me → App icon,
 someone may give the app one of ten icons, five calculators and five
