@@ -47,7 +47,7 @@ export interface NightRun {
 
 export interface Nightly { repo: string; runs: NightRun[] }
 
-interface Runs { workflow_runs: { id: number; head_sha: string; created_at: string; html_url: string; run_number: number; conclusion: string | null }[] }
+interface Runs { workflow_runs: { id: number; head_sha: string; created_at: string; html_url: string; run_number: number; status: string; conclusion: string | null }[] }
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null; status: string }[] }
 interface Annotation { title: string | null; message: string }
 
@@ -112,7 +112,9 @@ export function nightlyAlerts(n: Nightly, now = Date.now()): Alert[] {
 export async function nightlySection(env: GitHubEnv, fetcher: typeof fetch = fetch, now = Date.now()): Promise<Section<Nightly>> {
   const gh = githubApi(env, fetcher);
   const runs = await Promise.all(NIGHTLIES.map(async (n): Promise<NightRun> => {
-    const latest = (await gh<Runs>(`/actions/workflows/${n.workflow}/runs?branch=main&event=schedule&status=completed&per_page=1`, 'GitHub nightly runs')).workflow_runs[0];
+    // No status filter: GitHub's filter leaves out a run that has finished (LAN-402), so the page read the day before's run as stale.
+    // The newest few runs come back, and the first that has finished is the one the line is about.
+    const latest = (await gh<Runs>(`/actions/workflows/${n.workflow}/runs?branch=main&event=schedule&per_page=5`, 'GitHub nightly runs')).workflow_runs.find((r) => r.status === 'completed');
     if (!latest) return { workflow: n.workflow, title: n.title, run: null, suites: [] };
     const jobs = (await gh<Jobs>(`/actions/runs/${latest.id}/jobs?filter=latest&per_page=100`, 'GitHub jobs')).jobs;
     const suites = (await Promise.all(n.jobs.map(async (name): Promise<SuiteNight[]> => {

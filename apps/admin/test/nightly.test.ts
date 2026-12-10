@@ -99,7 +99,7 @@ describe('the Nightly tests part', () => {
     onTestFinished(() => { vi.useRealTimers(); });
     const ui = annotation(nightNotice('Web UI suite', { ran: 682, passed: 680, broke: null, issues: [{ id: 'LAN-260', url: null }] }));
     const fetcher = routes([
-      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [{ id: 9, head_sha: 'abcdef1234', created_at: hAgo(10), html_url: 'https://github.com/o/r/actions/runs/9', run_number: 9, conclusion: 'failure' }] }],
+      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [{ id: 9, head_sha: 'abcdef1234', created_at: hAgo(10), html_url: 'https://github.com/o/r/actions/runs/9', run_number: 9, status: 'completed', conclusion: 'failure' }] }],
       ['/actions/workflows/phone-tests.yml/runs', { workflow_runs: [] }],
       ['/actions/runs/9/jobs', { jobs: [
         { id: 1, name: 'nightly-ui-web', conclusion: 'failure', status: 'completed' },
@@ -113,7 +113,8 @@ describe('the Nightly tests part', () => {
     ]);
     const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
     const d = s.data as Nightly;
-    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule&status=completed');
+    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule');
+    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).not.toContain('status=completed');
     expect(d.runs.map((r) => [r.workflow, r.run?.number ?? null])).toEqual([['guardrails.yml', 9], ['phone-tests.yml', null]]);
     expect(d.runs[0]!.suites).toEqual([
       { suite: 'Web UI suite', ran: 682, passed: 680, failed: true, broke: null, issues: [{ id: 'LAN-260', url: null }] },
@@ -122,5 +123,17 @@ describe('the Nightly tests part', () => {
     ]);
     expect(s.alerts.map((a) => a.level)).toEqual(['problem', 'watch']);
     expect(vi.mocked(fetcher).mock.calls.some(([u]) => String(u).includes('/check-runs/4/'))).toBe(false);
+  });
+
+  it('reads the newest finished run, and skips one that is still running', async () => {
+    const run = (id: number, status: string, ago: number) => ({ id, head_sha: 'abcdef1234', created_at: hAgo(ago), html_url: `https://github.com/o/r/actions/runs/${id}`, run_number: id, status, conclusion: status === 'completed' ? 'success' : null });
+    const fetcher = routes([
+      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [run(12, 'in_progress', 1), run(11, 'completed', 12), run(10, 'completed', 36)] }],
+      ['/actions/workflows/phone-tests.yml/runs', { workflow_runs: [run(22, 'completed', 12), run(21, 'completed', 36)] }],
+      ['/jobs', { jobs: [] }]
+    ]);
+    const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
+    expect((s.data as Nightly).runs.map((r) => r.run?.number)).toEqual([11, 22]);
+    expect(s.alerts.some((a) => a.key === 'nightly-stopped')).toBe(false);
   });
 });
