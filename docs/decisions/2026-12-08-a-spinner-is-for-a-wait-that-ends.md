@@ -4,7 +4,7 @@ Date: 2026-12-08 · By: Carl Sauder · Status: accepted
 
 Reason: with the Share nearby switch on and no internet, the page said "Looking for teammates" beside a spinner, and it
 turned for as long as the switch stayed on, hours at a time, since the switch's room looks with no end
-(docs/decisions/2026-12-08-share-nearby-is-one-switch.md). Carl pointed out that a spinner that lasts a long time
+(the one switch is in the newer build only; this build has Automatically and Meeting). Carl pointed out that a spinner that lasts a long time
 reads as a phone that hung, though the work behind it was going on (2026-12-08). The same day his Android showed
 "Starting…" for good while the sharing room waited for a permission it had missed, and nothing on the page told that
 apart from a slow start. He chose: a spinner only where the wait ends by itself soon (a share under way, a start); a

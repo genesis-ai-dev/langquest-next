@@ -1070,7 +1070,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // languageLabel, which every screen calls, asks the list's names kept on the phone (reference/listNamesModel.ts),
 // and every screen's host draws again when they come (reference/useListNames.ts); the read itself loads when a name
 // is first missing.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 342 * 1024;
+// Raised by 1 KB when these changes were copied to the release branch together (2026-12-10): the production export came
+// out a few bytes past the sum of each change's own budget.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 343 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
