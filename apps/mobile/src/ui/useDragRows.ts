@@ -1,7 +1,8 @@
-// The finger on a part's grip (Caleb, 2026-10-16): the row follows it, the
-// rows it passes move out of the way, and the list scrolls while it is held
-// near the top or bottom of the pane. Dropping says where the row landed
-// among the rows; dragModel.ts holds the rules.
+// The finger on a row's grip (Caleb, 2026-10-16), in the parts card and a
+// language's checks: the row follows it, the rows it passes move out of the
+// way, and the list scrolls while it is held near the top or bottom of the
+// pane. Dropping says where the row landed among the rows; dragModel.ts
+// holds the rules.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type LayoutChangeEvent, PanResponder, type PanResponderInstance, Platform, type ViewInstance } from 'react-native';
 import { dropPlan, edgeSpeed, type DropPlan, type RowBox } from './dragModel';

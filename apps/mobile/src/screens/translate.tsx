@@ -79,7 +79,7 @@ import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { VerseTile } from '../recording/verseParts';
 import { emptyDraftParams, sameCards, termsInText } from '../recording/workspaceModel';
 import { useWorkspace } from '../recording/useWorkspace';
-import { DragScrollContext } from '../recording/useDragRows';
+import { DragScrollContext } from '../ui/useDragRows';
 import { getReferenceSlides } from '../passage/passageResources';
 import { contractsFor } from '../shell/screenContracts';
 import { BackTranslationBody } from '../recording/btWorkspace';

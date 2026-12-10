@@ -11,7 +11,7 @@ import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer } fr
 import { PlaybackError, playerErrorCode } from '../audio/playerErrorModel';
 import { noteRefused } from '../audio/audioTally';
 import { noteExpected } from '../diagnostics/report';
-import { recorderFaultCode } from './recorderFaultModel';
+import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
 import { boxKey, clampFrames, hitTest, liveClip, type AddSpot, type Hit, type LiveBox, type LiveGap, type LiveState } from './livePartsModel';
 import type { RecordingSession } from './recordingSession';
 

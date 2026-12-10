@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePendingRequestCount } from '../invites/useInviteRequests';
 import type { Blocks } from '../moderation/moderationData';
 import { useOpenReportCount } from '../moderation/useModeration';
-import { badgeTotal, seeAll as seenAfter } from '../shell/badgeModel';
+import { badgeTotal, seeAll as seenAfter } from '../ui/badgeModel';
 import type { Session } from '../shell/session';
 import type { LanguageHandle } from '../sync/useLanguage';
 

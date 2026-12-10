@@ -31,7 +31,7 @@ import { PeopleLine } from './parts';
 import { saveRows } from './checkActions';
 import { styles } from './checkStyles';
 import { anyFrom, shownLine } from './showsModel';
-import { DragScrollContext, useDragRows, type DragScroll } from '../recording/useDragRows';
+import { DragScrollContext, useDragRows, type DragScroll } from '../ui/useDragRows';
 import { ScrollHoldContext } from '../ui/scrollHoldContext';
 
 /** The grip's press while help is on: it explains itself; dragging waits until help is off. */

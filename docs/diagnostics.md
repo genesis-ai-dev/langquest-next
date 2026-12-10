@@ -711,7 +711,7 @@ waits for a developer. The mode is `.github/agent-team.json` (`ask`, `on`,
   signs in on that phone (they then go at once). Accepting records with the
   public key before sign-in was turned down (decision 112).
 - **Native recorder codes**: the microphone module's errors are mapped to
-  codes from their text in JS (`recording/recorderFaultModel.ts`); a code
+  codes from their text in JS (`diagnostics/recorderFaultModel.ts`); a code
   sent by the module itself needs a native build.
 - **Request ids**: records carry times, not the gateway's request id, so
   matching a record to a server log line is by install and time window.

@@ -14,7 +14,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { GhostBtn, Ico, SearchField, type IconName, ChoiceCard, Question, RadioRow } from '../ui/kit';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import { sameCodes, languageLabel } from '../reference/languages';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { useNumberedBibles } from '../sources/useNumberedBibles';

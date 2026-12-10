@@ -1,6 +1,7 @@
-// Dragging a part up or down the parts card by its grip (Caleb, 2026-10-16):
-// where a row dragged this far lands, how far the rows it passes move to
-// make room, and which place in the list of parts that is. Pure, so the rules
+// Dragging a row up or down a list by its grip (Caleb, 2026-10-16), as the
+// parts card and a language's checks do: where a row dragged this far lands,
+// how far the rows it passes move to make room, and which place in the list
+// of parts that is. Pure, so the rules
 // are tested in test/dragModel.test.ts; useDragRows.ts carries the finger.
 
 /** A row as laid out in its list: its key, its top and its height. */

@@ -4,7 +4,7 @@
 // is expected (`nospace`, as a back translation's draft notes it), and any
 // other failure is reported once per draft and only counted after that.
 import { noteExpected, reportError } from '../diagnostics/report';
-import { recorderFaultCode } from '../recording/recorderFaultModel';
+import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
 
 /** Drafts already reported this run, by where and key; cleared when large, so it cannot grow without end. */
 const reported = new Set<string>();
