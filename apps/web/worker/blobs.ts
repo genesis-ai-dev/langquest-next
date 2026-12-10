@@ -20,7 +20,7 @@
  * so a phone learns of it through the pull it already does (decision 14).
  */
 
-/** The bucket as this file uses it; index.ts adapts R2's binding, tests use a map. */
+/** The bucket as this file uses it; r2.ts adapts R2's binding, tests use a map. */
 import { MAX_FILE_BYTES } from '@langquest-next/core';
 
 export interface BlobBucket {

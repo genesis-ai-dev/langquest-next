@@ -1,4 +1,6 @@
 import { UI_LANGUAGES, type UiLanguage } from '@langquest-next/core';
+import { serviceClient, type Env } from './env';
+import { pageLanguage } from './i18n/pages';
 import { roadmapItems, roadmapPage, UUID } from './roadmapPage';
 
 /**
@@ -101,4 +103,29 @@ export async function handleRoadmap(request: Request, deps: RoadmapDeps): Promis
   }
   if (url.pathname.startsWith('/roadmap/')) return plain(404);
   return null;
+}
+
+/** The roadmap's reads and sends with the service role, and the per-address limit (index.ts). */
+export function roadmapDeps(env: Env): RoadmapDeps {
+  return {
+    list: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_list');
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    picture: async (id) => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_picture', { p_id: id });
+      if (error) throw new Error(error.message);
+      return typeof data === 'string' ? data : null;
+    },
+    send: async (row) => {
+      const { data, error } = await serviceClient(env).rpc('ops_roadmap_send', {
+        p_item: row.item, p_importance: row.importance, p_words: row.words, p_email: row.email, p_language: row.language
+      });
+      if (error) throw new Error(error.message);
+      return String(data);
+    },
+    allowed: async (req) => !env.ROADMAP_RATE_LIMIT || (await env.ROADMAP_RATE_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success,
+    language: pageLanguage
+  };
 }

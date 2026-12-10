@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { serviceClient, type Env } from './env';
 
 /**
  * The organization export's door (decisions.md 206, docs/org-export.md).
@@ -263,5 +264,28 @@ export function supabaseExportStore(service: SupabaseClient): ExportStore {
       if (error) throw fail('org_exports expire', error);
       return (data as { id: string }[]).map((r) => r.id);
     }
+  };
+}
+
+/** The export's door with the service role: an admin asks, the job container builds one zip in R2 (index.ts). */
+export function exportDeps(env: Env, profileOf: ExportDeps['profileOf']): ExportDeps {
+  return {
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    profileOf,
+    // Organization-scope Manage roles: the Organization Admin role, and no other (core `SEED_ROLES`).
+    mayExport: async (orgId, profileId) => {
+      const { data, error } = await serviceClient(env).rpc('org_privileges', { p_org: orgId, p_profile: profileId, p_language: null });
+      if (error) throw new Error(`org_privileges: ${error.message}`);
+      return Array.isArray(data) && data.includes('manage_roles');
+    },
+    languagesOf: async (orgId) => {
+      const { data, error } = await serviceClient(env).from('stream_cursors').select('stream_id').eq('org_id', orgId);
+      if (error) throw new Error(`stream_cursors: ${error.message}`);
+      return (data as { stream_id: string }[]).map((r) => r.stream_id);
+    },
+    store: supabaseExportStore(serviceClient(env)),
+    bucket: r2ExportBucket(env.BLOBS),
+    start: () => env.JOBS.get(env.JOBS.idFromName('org-export')).run({ again: true }),
+    now: () => Date.now()
   };
 }
