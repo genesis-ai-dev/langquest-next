@@ -42,9 +42,36 @@ CommandError the app makes itself is in the language showing and has no
 code. `KIND_STATE_LABEL`, English nothing read but the API's list of states,
 is now `KIND_STATES`.
 
+Core also decides how reference material reaches a passage, which three
+app models decided apart. Coverage (`reference/coverage.ts`), the choice of
+study guide (`study/guideMatch.ts`) and key words on a passage
+(`keyTerms/listsModel.ts`) each read a document's references, each kept a
+list of books whose verses a numbering moves into each other, and each met
+verses its own way: coverage alone refused two books read in one numbering,
+so a Vulgate guide on Greek Daniel showed on the passage's Study tab but not
+in coverage, and all three lists missed the Prayer of Manasseh, the Letter
+of Jeremiah, Psalm 151 and the Esdras books, which the library's numberings
+carry across books. Now core's `materialReach` (`libraryApply.ts`) says how
+one document reaches one passage (its books, the verses they share, or a
+template part, the part named through `unitPrefixFor`), `versesMeet` meets
+two ranges each in its own numbering, and `BOOKS_ACROSS` holds every pair
+the library's numberings carry across (a test reads them). The app ranks and
+words what core answers. Verses written in a label, a reference or a unit id
+were read by four patterns that disagreed ("12:9b", "1-2:3", spaces round
+the dash, other scripts' digits); `parseVerseSpan` (`versification.ts`) is
+now the one reader, with `latinDigits` beside it. It refuses what a person
+wrote backwards or from chapter 0, and keeps a published reference as
+written (`asWritten`), since FIA's "ISA 48:16-12" is a unit id that cannot
+change. An older unit's verses come from its label through
+`unitLabelVerses`, and `passageVerseRange` reads a library unit's id first;
+`unitVerseRange`, which promised the label and never read it and which
+nothing called, is gone.
+
 Reverse if: an organization event needs something core cannot hold (a
 server answer, the time), or callers start passing a fold they do not have
 only to satisfy the signature; then that event's builder goes back to the
 caller that has what it needs. If server jobs or the API come to need core's
 words for a person (an email, a report), core gets one English renderer of
-these keys for them, still not one the app matches.
+these keys for them, still not one the app matches. If a caller needs to
+meet verses differently (coverage counting a book a guide does not), it says
+so as an option of `materialReach`, not with its own reader.

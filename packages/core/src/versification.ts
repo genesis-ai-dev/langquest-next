@@ -104,31 +104,73 @@ export function libraryUnitRange(unitId: string, versesIn?: (book: string, chapt
 
 // ---- references --------------------------------------------------------------
 
-const REF = /^([A-Z0-9]{3})(?:[ .](\d+)(?:[:.](\d+)[a-z]?)?(?:-(?:(\d+)[:.])?(\d+)[a-z]?)?)?$/;
+/** The zero of each script's digits that phones' keyboards type: Arabic, Persian, Devanagari, Bengali, Thai, Myanmar, full-width. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xe50, 0x1040, 0xff10];
+
+/**
+ * Digits typed in any of the app's scripts ("١٢", "১২", "१२", "๑๒", "၁၂")
+ * as 0-9, so a search, a reference or a date reads the same whatever
+ * keyboard typed it. Everything else is left as it is.
+ */
+export function latinDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, (d) => {
+    const c = d.codePointAt(0)!;
+    const zero = ZEROS.find((z) => c >= z && c < z + 10);
+    return zero === undefined ? d : String(c - zero);
+  });
+}
+
+/** Verses within one book: `end.verse` null runs to the end of its chapter. */
+export interface VerseSpan {
+  start: { chapter: number; verse: number };
+  end: { chapter: number; verse: number | null };
+}
+
+const SPAN = /^(\d+)(?:[:.](\d+)[a-z]?)?(?:\s*[-\u2013]\s*(?:(\d+)[:.])?(\d+)[a-z]?)?/;
+
+/**
+ * The one reading of verses within a book, wherever they are written: a
+ * unit id ("15.11-32"), a reference ("15:11-32") or a label a person typed
+ * ("15:11 – 16:2", "١٥:١١-٣٢"). It takes "15" (the chapter), "14-16" (chapters),
+ * "15:11", "15:11-32", "1:1-2:3" and "1-2:3" (from the start of chapter 1),
+ * with ':' or '.' between chapter and verse, a hyphen or en dash with or
+ * without spaces, digits of any script the app types, and a part letter
+ * after a verse ("12:9b", which counts the whole verse). Verse 0 is a
+ * Psalm's title in some numberings. Null when it does not read, and when
+ * what a person wrote runs backwards or names chapter 0. `asWritten` keeps
+ * a published reference as it was written, even backwards (FIA's passage
+ * "ISA 48:16-12"): an id never changes once it ships. `leading` reads the
+ * reference at the start of a longer text ("15 The lost son").
+ */
+export function parseVerseSpan(text: string, opts: { leading?: boolean; asWritten?: boolean } = {}): VerseSpan | null {
+  const t = latinDigits(text).trim();
+  const m = SPAN.exec(t);
+  if (!m || (!opts.leading && m[0].length !== t.length)) return null;
+  const c1 = Number(m[1]);
+  const v1 = m[2] !== undefined ? Number(m[2]) : null;
+  const c2 = m[3] !== undefined ? Number(m[3]) : m[4] !== undefined && v1 === null ? Number(m[4]) : c1;
+  // "14-16" ends with a chapter; "15:11-32" and "1-2:3" with a verse.
+  const v2 = m[4] === undefined ? v1 : v1 === null && m[3] === undefined ? null : Number(m[4]);
+  const span: VerseSpan = { start: { chapter: c1, verse: v1 ?? 1 }, end: { chapter: c2, verse: v2 } };
+  if (opts.asWritten) return span;
+  if (c1 < 1 || c2 < c1 || (c2 === c1 && v2 !== null && v2 < span.start.verse)) return null;
+  return span;
+}
 
 /**
  * Parse "GEN 1:1-2:3", "GEN 1:1-5", "GEN 1:3", "GEN 1" or "GEN" (also the
- * dotted form used in unit ids, "GEN.1.1-2.3"). A chapter or book reads as
- * all of it, with `versesIn` supplying the last verse. Null when unreadable.
+ * dotted form used in unit ids, "GEN.1.1-2.3"), the verses read as
+ * `parseVerseSpan` reads them, as written. A chapter or book reads as all
+ * of it, with `versesIn` supplying the last verse. Null when unreadable.
  */
 export function parseRef(text: string, versesIn?: (book: string, chapter: number) => number | undefined): VerseRange | null {
-  const m = REF.exec(text.trim());
+  const m = /^([A-Z0-9]{3})(?:[ .](.+))?$/.exec(text.trim());
   if (!m) return null;
   const book = m[1]!;
-  const last = (c: number) => versesIn?.(book, c) ?? 999;
-  if (m[2] === undefined) {
-    return { book, start: { chapter: 1, verse: 1 }, end: { chapter: 999, verse: 999 } };
-  }
-  const c1 = Number(m[2]);
-  if (m[3] === undefined) {
-    // "GEN 1" or "GEN 1-3": whole chapters.
-    const c2 = m[5] !== undefined && m[4] === undefined ? Number(m[5]) : c1;
-    return { book, start: { chapter: c1, verse: 1 }, end: { chapter: c2, verse: last(c2) } };
-  }
-  const v1 = Number(m[3]);
-  if (m[5] === undefined) return { book, start: { chapter: c1, verse: v1 }, end: { chapter: c1, verse: v1 } };
-  const c2 = m[4] !== undefined ? Number(m[4]) : c1;
-  return { book, start: { chapter: c1, verse: v1 }, end: { chapter: c2, verse: Number(m[5]) } };
+  if (m[2] === undefined) return { book, start: { chapter: 1, verse: 1 }, end: { chapter: 999, verse: 999 } };
+  const span = parseVerseSpan(m[2], { asWritten: true });
+  if (!span) return null;
+  return { book, start: span.start, end: { chapter: span.end.chapter, verse: span.end.verse ?? versesIn?.(book, span.end.chapter) ?? 999 } };
 }
 
 /** "GEN 1:1-2:3", "GEN 2:4-25", "GEN 3:1". */

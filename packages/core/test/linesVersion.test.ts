@@ -23,6 +23,6 @@ function sourceHash(): string {
 
 describe('LINES_VERSION', () => {
   it('is bumped, or its hash recorded again, whenever passage.ts or passageLines.ts changes', () => {
-    expect({ version: LINES_VERSION, hash: sourceHash() }).toEqual({ version: 2, hash: '0946f08469f6aa8e' });
+    expect({ version: LINES_VERSION, hash: sourceHash() }).toEqual({ version: 2, hash: 'e6543848b6697af5' });
   });
 });
