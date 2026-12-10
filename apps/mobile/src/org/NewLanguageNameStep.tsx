@@ -26,7 +26,10 @@ export function NewLanguageNameStep(props: {
 }) {
   const { header, bodyStyle, page } = props.frame;
   const { ctx, search, mayGroup, orgName, fromCluster, alike, ready1, groupOnly } = props;
-  const { setLanguagePage, name, setName, code, setCode, picked, setPicked, filled, setFilled, many, setMany, joins, setJoins, newCluster, setNewCluster, clusterTitle, setClusterTitle, batch, setBatch, existing, setExisting, busy, error } = props.w;
+  const {
+    setLanguagePage, name, setName, code, setCode, picked, setPicked, filled, setFilled, many, setMany, joins, setJoins, newCluster,
+    setNewCluster, clusterTitle, setClusterTitle, batch, setBatch, existing, setExisting, busy, error
+  } = props.w;
   const clusters = orgClusters(ctx.org.state);
   const orgLangs = ctx.languages.map((l) => l.languageId);
   // A new cluster's languages: picked from the language list one after another, or typed when it is not there.

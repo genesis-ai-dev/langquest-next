@@ -1030,11 +1030,13 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
 
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
-    return <NewLanguageMaterialStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back} doc={doc} material={material} isOn={isOn} />;
+    return <NewLanguageMaterialStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
+      doc={doc} material={material} isOn={isOn} />;
   }
 
   if (step === 1) {
-    return <NewLanguageNameStep frame={frame} w={wizard} ctx={ctx} search={search} mayGroup={mayGroup} orgName={orgName} fromCluster={fromCluster} alike={alike} ready1={ready1} groupOnly={groupOnly} />;
+    return <NewLanguageNameStep frame={frame} w={wizard} ctx={ctx} search={search} mayGroup={mayGroup} orgName={orgName}
+      fromCluster={fromCluster} alike={alike} ready1={ready1} groupOnly={groupOnly} />;
   }
 
   if (step === 2) {
@@ -1047,11 +1049,13 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
 
   // Its checks, on the pages a ready language sets them up on (decision 146): opening one opens its page, on the draft.
   if (flowPage === 'checks' && draftContext) {
-    return <NewLanguageChecksStep frame={frame} w={wizard} ready1={ready1} title={title} back={back} tq={tq} draftContext={draftContext} undo={undo} create={create} />;
+    return <NewLanguageChecksStep frame={frame} w={wizard} ready1={ready1} title={title} back={back} tq={tq} draftContext={draftContext}
+      undo={undo} create={create} />;
   }
 
   // Its review flow: a ready-made one, or none to start from; then its checks.
-  return <NewLanguageFlowStep frame={frame} w={wizard} ctx={ctx} title={title} back={back} chk={chk} flow={flow} choosing={choosing} flowChoice={flowChoice} toChecks={toChecks} />;
+  return <NewLanguageFlowStep frame={frame} w={wizard} ctx={ctx} title={title} back={back} chk={chk} flow={flow} choosing={choosing}
+    flowChoice={flowChoice} toChecks={toChecks} />;
 }
 
 export const contracts = contractsFor('org_home', 'cluster_home', 'language_home', 'members_list', 'invite_member', 'invite_qr',
