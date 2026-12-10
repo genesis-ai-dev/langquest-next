@@ -2108,10 +2108,15 @@ A recording cannot answer a salt made after
 it. No clock is involved, so wrong dates do not matter. The gate is in `NearbyRoom`, in
 JavaScript, and a teammate shows on screen only once echoed. There is no timer that
 connects anyway, since a stranger would simply wait. After a while with no echo, the
-screen offers a tap (section 5.8). A phone that cannot advertise has no salt to echo, so
-it connects as it does today and keeps this risk, which an argument from JavaScript can
-change to a tap. A failed connect backs off, so a replay cannot hold off "Up to date". A
-live relay to a real team phone can still pass, and needs a teammate live at the far end.
+screen offers a tap (section 5.8): a minute from first hearing a phone that never echoed,
+and five minutes from the last echo for one that did (`tapAfterLapseMs`, 2026-12-10). A
+teammate that listens only in bursts at "Up to date", or is in a session with another
+phone, has forgotten the salt by the time this phone's turns, so it echoes the new one only
+when it next listens; until then it still shows, and nobody is asked to tap. A phone that
+cannot advertise has no salt to echo, so it connects as it does today and keeps this risk,
+which an argument from JavaScript can change to a tap. A failed connect backs off, so a
+replay cannot hold off "Up to date". A live relay to a real team phone can still pass, and
+needs a teammate live at the far end.
 
 **The phone's own names.** On API 34 and up, advertise with `setDiscoverable(false)`,
 which should stop unencrypted reads of the Device Name characteristic (0x2A00) on phones
@@ -3272,7 +3277,8 @@ do decides the design:
   closes (answer 26). The while is a minute (`tapAfterMs`) where an echo may yet come, and 10
   seconds (`tapAfterAloneMs`) for an iPhone hearing another iPhone by its advert alone, from
   which none can: in the first real-phone test (2026-11-19) people left after 30 to 60 seconds
-  before Connect showed. Room records count those bare adverts (`alone`), which `heard` leaves
+  before Connect showed. A phone that echoed earlier in the run waits five minutes from its
+  last echo (`tapAfterLapseMs`, 2026-12-10). Room records count those bare adverts (`alone`), which `heard` leaves
   out, so a report tells an iPhone that heard another from one that heard nothing. Of two iPhones that both tapped, the lower salt connects at once and
   the other waits, as the lower tag does today. With no summary to compare, a phone heard
   only by its advert is tried once per salt: after a session with it the room waits for its
@@ -5901,6 +5907,9 @@ was (decision 231): no switch, no card, the page's own room after a press.
     (`quietLineOf`), on their row under Teammates. Two or more: one card at the top, Keep sharing with
     everyone here.
   - *Connect*: a phone that never answered, on "A teammate may be nearby", once for all on an iPhone.
+    A teammate that answered earlier in the run gets it only after five minutes with no echo
+    (`tapAfterLapseMs`, 2026-12-10): its echo lapses each time this phone's salt turns, until it
+    next listens.
 
   None for a teammate a share under way was tapped for. The cards sit under the switch, where the
   header's button sends the person: it shows `needs` (attention's amber dot) for any card but one that
