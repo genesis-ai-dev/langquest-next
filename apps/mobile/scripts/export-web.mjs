@@ -619,7 +619,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-09 (Carl Sauder): +3 KB with New language's six steps drawn before its library reads start: 2,338 bytes, 1,932
 // of them the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk New language
 // holding its reads back until its six steps are in.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 559 * 1024;
+// Raised by 10 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and the relinking
+// after staff decide (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 569 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1049,7 +1053,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 559 * 1024;
 // bytes in the library code a first visit already loads, so none of it can load later. One read of a kind's shared list
 // for every hook asking at once (library/sharedLists.ts), one read of a document at a time from disk and from the server
 // (library/docStore.ts), and the reads holding back under LibraryWaitContext (library/libraryWaitContext.ts).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 335 * 1024;
+// Raised by 3 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the English lines in the catalog every visit carries, the search's "Not found? Ask to add" row and Pending marks
+// (org/languoidPicker.tsx), the two server calls (server/languages.ts) and the relinking hook (org/useLanguoidStates.ts).
+// The request's form loads when first opened (org/lazyLanguoidAsk.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 338 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
