@@ -104,7 +104,7 @@ below was earned in production there.
     works across rewrites.
 
 Cache eviction (closing a v2 gap): the device keeps 500 MB free for
-recording and caps the blob cache at 2 GB. Only files core `evictableBlobs`
+recording and caps the blob cache at 2 GB. Only files core `evictableOf`
 names may go: referenced by this language, confirmed intact on the server,
 outside the offline scope, and not upload work. Unsynced recordings, kept
 units, and other languages' files are never touched. Downloads land in a
@@ -126,7 +126,7 @@ never cleared. Reference audio has its own 1 GB share (`SOURCE_CACHE_BYTES`,
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
 marked in the file ledger, and when space runs short they go in three
-levels: first the files `evictableBlobs` names, as above; then, only once
+levels: first the files `evictableOf` names, as above; then, only once
 those cannot free enough, marked files outside the offline scope (a marked
 file no reference names first, then backups, then files open for review,
 the most known copies first); never this person's own unsynced recordings,

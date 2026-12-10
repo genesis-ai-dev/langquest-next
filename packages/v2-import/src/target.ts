@@ -79,7 +79,7 @@ export interface PlanOrg {
   admins: string[];
 }
 
-export interface PlanPlacement {
+interface PlanPlacement {
   project_id: string;
   org_id: string | null;
   name?: string | null;
@@ -115,7 +115,7 @@ export interface Plan {
 }
 
 /** A v2 person and the Next account someone on the team confirmed is the same person. */
-export interface PersonLink {
+interface PersonLink {
   v2_id: string;
   next_id: string;
   email: string | null;
@@ -126,7 +126,7 @@ export interface PersonLink {
 }
 
 /** An account in Next, as the dashboard's Same email list shows it. */
-export interface NextAccount {
+interface NextAccount {
   id: string;
   email: string;
   created_at: string;
@@ -151,7 +151,7 @@ export interface LogLine {
   counts?: Record<string, number>;
 }
 
-export interface PassRow {
+interface PassRow {
   id: number;
   project_id: string;
   org_id: string | null;
@@ -166,13 +166,13 @@ export interface PassRow {
   last_done: string | null;
 }
 
-export interface Status {
+interface Status {
   passes: PassRow[];
   log: (LogLine & { id: number; at: string })[];
   signed_in: number;
 }
 
-export interface PersonHere {
+interface PersonHere {
   id: string;
   display_name: string | null;
   signed_in_at: string | null;

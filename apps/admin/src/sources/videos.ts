@@ -40,7 +40,7 @@ export interface FilmRow {
 /** A change a cause or a slot names (e2e/tutorials/why.ts Ref). */
 interface Ref { sha: string; pr: number | null; subject: string }
 /** Why a film was made (e2e/tutorials/why.ts Cause). */
-export type Cause =
+type Cause =
   | { kind: 'new' | 'asked' | 'frame' }
   | { kind: 'script'; changes: Ref[] }
   | { kind: 'screen'; steps: number[]; screens: string[]; changes: Ref[]; shared?: true };
@@ -63,14 +63,14 @@ export interface StatusFile {
  * A suggestion's fix (server/tutorialFeedback.ts FIX_STATES): Claude writes it as a pull request that merges itself when
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
-export interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null }
+interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null }
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge
  * (migration 20261121233000_tutorial_fixed_elsewhere.sql). `file`: the file Claude named as the cause that it
  * changed, or null when the pull request names the suggestion. `at`: when the video fix run found it.
  */
-export interface FixedBy { pr: number; mergedAt: string; file: string | null; filmedAt: string; at: string }
+interface FixedBy { pr: number; mergedAt: string; file: string | null; filmedAt: string; at: string }
 type FixedSuggestion = Omit<Suggestion, 'kind'> & { kind: Suggestion['kind'] | 'instruction'; language?: string | null; fix?: Fix | null; fixedBy?: FixedBy | null };
 
 export interface VideosInput {
@@ -91,9 +91,9 @@ export interface VideosInput {
  * A video's state, most urgent first. Several can be true at once; the first is its state, the rest show beside it.
  * `level`: bad, an admin must act; warn, it waits on someone; info, a worker has it; good, nothing to do.
  */
-export type StateKey = 'fails' | 'held' | 'fixFailed' | 'approve' | 'merge' | 'fixing' | 'toFix' | 'filming' | 'tonight' | 'slotted'
+type StateKey = 'fails' | 'held' | 'fixFailed' | 'approve' | 'merge' | 'fixing' | 'toFix' | 'filming' | 'tonight' | 'slotted'
   | 'comment' | 'reply' | 'publish' | 'upload' | 'new' | 'paused' | 'current';
-export interface VideoState { key: StateKey; text: string; level: 'bad' | 'warn' | 'info' | 'good'; link?: string }
+interface VideoState { key: StateKey; text: string; level: 'bad' | 'warn' | 'info' | 'good'; link?: string }
 
 /** One thing on a video's timeline. */
 export interface Mark {
@@ -108,7 +108,7 @@ export interface Mark {
   detail: MarkDetail;
 }
 
-export interface MarkDetail {
+interface MarkDetail {
   title: string;
   lines: string[];
   /** A comment as written, in its own language. */
@@ -122,7 +122,7 @@ export interface MarkDetail {
 }
 
 /** One cause of a film, for the page: the mark it has on the timeline, what happened in words, and the changes that did it. */
-export interface FilmCause { mark: string; text: string; links: { text: string; href: string }[] }
+interface FilmCause { mark: string; text: string; links: { text: string; href: string }[] }
 
 export interface VideoRow {
   tutorial: string; language: string; title: string;
@@ -137,7 +137,7 @@ export interface VideoRow {
  * from the start. `held`: the film the frame check held, which is not on YouTube; `langquest`: the newest film
  * LangQuest keeps; `youtube`: the film on YouTube now. Each says in its label which film it is.
  */
-export interface Watch { film: 'held' | 'langquest' | 'youtube'; label: string; links: { text: string; href: string }[] }
+interface Watch { film: 'held' | 'langquest' | 'youtube'; label: string; links: { text: string; href: string }[] }
 
 export interface AdminItem {
   kind: 'approve' | 'appFix' | 'fixFailed' | 'fixed' | 'held' | 'fails' | 'reply' | 'comment' | 'screen' | 'publish' | 'connect' | 'empty' | 'paused';
@@ -200,7 +200,7 @@ export interface AdminItem {
   app?: { issue: string | null; stage: AppStage; pr: number | null; summary: string | null; answer: string | null; why: string | null; before: boolean; after: boolean; askFirst: boolean };
 }
 
-export interface WorkerItem {
+interface WorkerItem {
   /** `now`: running; `next`: waits its turn or tonight's run. */
   when: 'now' | 'next';
   kind: 'filming' | 'check' | 'fixing' | 'merging' | 'toFix' | 'comments' | 'upload';
@@ -208,7 +208,7 @@ export interface WorkerItem {
 }
 
 /** One change Claude made, or tried to make, to a video: the record (decisions.md 186, amended 2026-11-16). Newest first. */
-export interface ChangeItem {
+interface ChangeItem {
   /** When the fix last moved. */
   at: string;
   tutorial: string; language: string;
@@ -251,7 +251,7 @@ const pr = (n: number) => `${REPO}/pull/${n}`;
  * Why a fix stopped, for its card and its record: the reason and what to do (WHY_STOPPED), Claude's plain words when
  * they keep the standard (else they go under Details with the rest), and the technical note.
  */
-export function stoppedOf(note: string | null | undefined, app = false): NonNullable<AdminItem['stopped']> {
+function stoppedOf(note: string | null | undefined, app = false): NonNullable<AdminItem['stopped']> {
   const parts = fixNoteParts(note, app);
   const words = WHY_STOPPED[parts.why];
   // A note from before the reason was kept has no plain words: for a choice, the sentence that names it, when it is plain.
@@ -261,7 +261,7 @@ export function stoppedOf(note: string | null | undefined, app = false): NonNull
   return { why: parts.why, ...words, plain, technical };
 }
 /** A stopped fix in one plain paragraph: where a card's talk or the record says what Claude did. */
-export const stoppedSaid = (x: NonNullable<AdminItem['stopped']>) => `Claude stopped: ${x.label.toLowerCase()}. ${x.says}${x.plain ? ` ${x.plain}` : ''} ${x.youCan}`;
+const stoppedSaid = (x: NonNullable<AdminItem['stopped']>) => `Claude stopped: ${x.label.toLowerCase()}. ${x.says}${x.plain ? ` ${x.plain}` : ''} ${x.youCan}`;
 /** A language's English name, as the dashboard says it in a sentence. */
 const langName = (l: string) => LANGUAGE_NAMES[l] ?? l;
 /**
@@ -288,7 +288,7 @@ export function aboutOf(kind: AdminItem['kind'], video: string | null, language:
   }
 }
 /** The timeline goes back this far. */
-export const TIMELINE_DAYS = 60;
+const TIMELINE_DAYS = 60;
 const RECONNECT = /^youtube_(invalid_grant|not_connected|unauthorized|forbidden)/;
 /** Suggestions Claude writes as a fix: a change to a video's script, screens or voice, and an admin's instruction (accepted as it is sent). */
 const FIXABLE = new Set(['script', 'screen', 'voice', 'instruction']);
@@ -299,8 +299,8 @@ const FIXABLE = new Set(['script', 'screen', 'voice', 'instruction']);
  * checks pass), `yours` (it waits on the admin: they asked to see it first, or the rule needs a developer, or 3 tries
  * failed), `none` (the team made no change), `merged`, `filming` (sent to be filmed again) and `filmed`.
  */
-export type AppStage = 'filing' | 'queued' | 'writing' | 'checks' | 'yours' | 'none' | 'merged' | 'filming' | 'filmed';
-export function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[] | null | undefined): { stage: AppStage; pr: number | null; at: string | null } | null {
+type AppStage = 'filing' | 'queued' | 'writing' | 'checks' | 'yours' | 'none' | 'merged' | 'filming' | 'filmed';
+function appStage(s: { issue: string | null; app?: AppFix | null }, prs: FixPr[] | null | undefined): { stage: AppStage; pr: number | null; at: string | null } | null {
   const app = s.app;
   if (!app) return null;
   const fix = app.fix;
@@ -322,7 +322,7 @@ export function appStage(s: { issue: string | null; app?: AppFix | null }, prs: 
   return fix || newest?.answeredAt ? { stage: 'none', pr: null, at: fix?.at ?? newest?.answeredAt ?? null } : { stage: 'queued', pr: null, at: app.askedAt };
 }
 /** A fix in the app's card stays this long after the new film came in, so the admin sees the chain end. */
-export const APP_DONE_HOURS = 24;
+const APP_DONE_HOURS = 24;
 /** What happens next at each stage of a fix in the app, and what happens if the admin does nothing. */
 export const APP_NEXT: Record<AppStage, string> = {
   filing: 'Claude files it in Linear, then its agent team changes the app. When the ops dashboard has no Linear key, the comments job files it at midnight Pacific. Nothing waits on you.',
@@ -394,9 +394,6 @@ export function nightlyLanguages(workflow: string): string[] | null {
   const m = /^\s*NIGHTLY_LANGUAGES:\s*([^\n#]*)/m.exec(workflow);
   return m ? m[1]!.split(',').map((l) => l.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : null;
 }
-
-/** A state that waits on a person; a paused language's own pause and missing films are said once, not per video. */
-const NEEDS_PERSON = (s: VideoState) => (s.level === 'bad' || s.level === 'warn') && s.key !== 'paused' && s.key !== 'new';
 
 const LEVEL_ORDER: StateKey[] = ['fails', 'held', 'fixFailed', 'approve', 'fixing', 'merge', 'toFix', 'filming', 'tonight', 'slotted', 'comment', 'reply', 'publish', 'upload', 'new', 'paused', 'current'];
 
@@ -737,7 +734,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
 
 // ---- reading ------------------------------------------------------------------------------------
 
-export interface VideosEnv extends GitHubEnv { DIAG?: Hyperdrive }
+interface VideosEnv extends GitHubEnv { DIAG?: Hyperdrive }
 /** A language's Film each night switch, as diag.ops_tutorial_filming() gives it. */
 interface FilmingSwitch { language: string; nightly: boolean; setAt: string }
 

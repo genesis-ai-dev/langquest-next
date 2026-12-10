@@ -14,12 +14,12 @@ export interface EvalClip {
   sampleRate: number;
 }
 
-export interface EvalTerm {
+interface EvalTerm {
   termId: string;
   examples: EvalClip[];
 }
 
-export interface EvalPassage {
+interface EvalPassage {
   id: string;
   clip: EvalClip;
   /** The terms known to be said in it; every other term of the set is known not to be. */
@@ -48,7 +48,7 @@ export interface PairScore {
   present: boolean;
 }
 
-export interface Tally {
+interface Tally {
   tp: number;
   fp: number;
   fn: number;
@@ -60,7 +60,7 @@ export interface Tally {
   f1: number;
 }
 
-export interface MatcherReport {
+interface MatcherReport {
   matcher: string;
   version: string;
   threshold: number;
@@ -108,7 +108,7 @@ export function reportFor(matcher: Pick<Matcher, 'id' | 'version'>, pairs: reado
 }
 
 /** What a matcher has to reach before it ships (decision 207). Both numbers are for the team to confirm. */
-export interface Bar {
+interface Bar {
   precision: number;
   recall: number;
 }

@@ -253,6 +253,3 @@ export function ubsPicturesSet(lang: string, versification: string, books: reado
   });
   return { itemId: `${UBS_PICTURES.prefix}.${lang}`, name, description, doc };
 }
-
-/** How many pictures books show: their rows' pictures, each once. */
-export const picturesIn = (books: readonly HelpBookDoc[]): number => new Set(books.flatMap((b) => b.rows.map(pictureOfRow))).size;

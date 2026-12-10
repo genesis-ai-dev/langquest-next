@@ -44,7 +44,7 @@ export const USER_ISSUES_RULE: OidcRule = {
   workflowRef: `${REPOSITORY}/.github/workflows/user-issues.yml@refs/heads/main`
 };
 /** What one run sends back is a few kilobytes; 200 kinds with notes fit well under this. */
-export const USER_ISSUES_MAX_BYTES = 512 * 1024;
+const USER_ISSUES_MAX_BYTES = 512 * 1024;
 
 export interface UserIssuesDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;

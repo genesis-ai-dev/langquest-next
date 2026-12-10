@@ -57,6 +57,11 @@ See [the rollout checklist](../docs/invitation-rollout.md) before deployment.
 `accountSmoke.sql` uses isolated identifiers and rolls back its test writes.
 Run it locally, not against production without explicit authorization.
 
+`server/tsconfig.json` type-checks every TypeScript file here in
+`npm run typecheck`, the jobs among them: esbuild bundles them
+(`scripts/build-jobs.mjs`) without checking types. `npm run listening:demo`
+runs with it too.
+
 The projection pass (`server/projectionWorker.ts`: Inbox rows, the public
 listing, server snapshots and each language's report inputs, decisions.md
 68 and 142) runs for every language in the job container behind the

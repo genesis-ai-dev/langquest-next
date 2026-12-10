@@ -132,7 +132,7 @@ export function stepName(kinds: KindDef[], step: FlowStep): string {
 
 // ---- views -----------------------------------------------------------------------
 
-export interface DeletedVersion extends Version { deleted: { hlc: Hlc; by: string } }
+interface DeletedVersion extends Version { deleted: { hlc: Hlc; by: string } }
 
 export interface Version {
   takeId: string;
@@ -782,29 +782,6 @@ export function requestIsFor(state: LanguageState, request: Addressed, profileId
   return teamMemberIds(state, request.teamId).includes(profileId);
 }
 
-type RequestAddressee =
-  | { kind: 'person'; profileId: string }
-  | { kind: 'guest'; name: string }
-  | { kind: 'team'; teamId: string; name: string; memberIds: string[] };
-
-/** Who a request was sent to, for display: a teammate, a guest, or a review team (its name and members, not the asker). */
-export function requestAddressee(state: LanguageState, request: Addressed): RequestAddressee | undefined {
-  if (request.teamId) {
-    const memberIds = teamMemberIds(state, request.teamId).filter((id) => id !== request.by);
-    return { kind: 'team', teamId: request.teamId, name: state.teams[request.teamId]?.name.value ?? '', memberIds };
-  }
-  if (request.profileId) return { kind: 'person', profileId: request.profileId };
-  if (request.guest) return { kind: 'guest', name: request.guest.name };
-  return undefined;
-}
-
-/** The addressee's name: the team's ("Community reviewers"), the guest's, or `name(profileId)`. */
-export function requestAddresseeName(state: LanguageState, request: Addressed, name: (profileId: string) => string): string {
-  const a = requestAddressee(state, request);
-  if (!a) return '';
-  return a.kind === 'team' ? a.name || 'the review team' : a.kind === 'guest' ? a.name : name(a.profileId);
-}
-
 export type UsualTarget = { teamId: string; name: string } | { profileId: string };
 
 /**
@@ -1142,7 +1119,7 @@ export function bookNameOf(state: LanguageState, book: string): string | undefin
  * 1:1-17"). A passage the template named itself ("The lost son") keeps its
  * name.
  */
-export function withBookName(state: LanguageState, unitId: string, label: string): string {
+function withBookName(state: LanguageState, unitId: string, label: string): string {
   const r = libraryUnitRange(unitId);
   const own = r ? bookNameOf(state, r.book) : undefined;
   if (!r || !own) return label;
@@ -1262,9 +1239,9 @@ export function approvedVersion(s: PassageState): Version | null {
 }
 
 /** Where one version stands with one check (docs/decisions/2026-12-02-ask-for-review-on-any-version.md). */
-export type VersionCheckState = 'passed' | 'asked' | 'todo' | 'locked';
+type VersionCheckState = 'passed' | 'asked' | 'todo' | 'locked';
 
-export interface VersionCheck {
+interface VersionCheck {
   kindId: string;
   /** The step of the language's flow it is in. */
   stepIndex: number;
@@ -1325,7 +1302,7 @@ export function stepAllowsLinks(state: LanguageState, step: FlowStep): boolean {
 }
 
 /** Where a passage's versions are live, one entry per channel: the newest version reported live there. */
-export interface Release {
+interface Release {
   channel: string;
   takeId: string;
   versionN: number;

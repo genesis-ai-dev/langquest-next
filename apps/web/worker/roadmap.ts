@@ -29,11 +29,11 @@ export interface RoadmapSend {
   language: UiLanguage;
 }
 
-export const WORDS_MAX = 2000;
+const WORDS_MAX = 2000;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const LANGUAGES = new Set<string>(UI_LANGUAGES.map((l) => l.code));
 /** The longest body a send may have: the words, an email and a little JSON. */
-export const BODY_MAX = 12_000;
+const BODY_MAX = 12_000;
 
 /** What the page sent, checked: a send, `trap` when the hidden field was filled, or null. */
 export function parseSend(input: unknown): RoadmapSend | 'trap' | null {

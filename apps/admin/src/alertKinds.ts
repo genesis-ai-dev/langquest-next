@@ -266,7 +266,7 @@ export function lineIssues(items: readonly { issues?: readonly string[] }[]): st
 export interface WatchLine { key: string; level: string; text: string; title: string; part: string; link?: string; settleMin: number }
 
 /** How long a merge takes to reach what a line's check reads: the deploy on merge (pageFixes.ts DEPLOY_MIN). */
-export const DEPLOY_MIN = 30;
+const DEPLOY_MIN = 30;
 
 /**
  * The most minutes from a merge or a close to the first check that no longer counts what came before it: the

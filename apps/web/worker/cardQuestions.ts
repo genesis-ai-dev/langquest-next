@@ -26,7 +26,7 @@ export const CARD_QUESTIONS_RULE: OidcRule = {
   workflowRef: `${REPOSITORY}/.github/workflows/card-questions.yml@refs/heads/main`
 };
 /** Twenty answers of 8000 characters fit well under this. */
-export const CARD_QUESTIONS_MAX_BYTES = 256 * 1024;
+const CARD_QUESTIONS_MAX_BYTES = 256 * 1024;
 
 export interface CardQuestionsDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;

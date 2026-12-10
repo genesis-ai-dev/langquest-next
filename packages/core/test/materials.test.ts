@@ -3,7 +3,7 @@ import { emptyLanguageState } from '../src/state';
 import { questionsForKind } from '../src/passage';
 import { referencedBlobs } from '../src/blobs';
 import {
-  keyTermLinksFor, keyTermsForUnit, keyTermsFor, materialsFor, materialView, questionsOf, takesLinkingTerm, templateFields
+  keyTermLinksFor, keyTermsForUnit, keyTermsFor, materialsFor, materialView, takesLinkingTerm, templateFields
 } from '../src/materials';
 import { buildFixture, buildStep11Fixture, shuffle } from './fixtures';
 
@@ -37,8 +37,6 @@ describe('reference material: per-field registers, scopes, locks, question sets 
     // Why: the reviewer answers one combined list; each question says where
     // it came from so nobody mistakes the team's for the asker's. A team
     // writes its own questions on each check (LAN-85).
-    const sets = materialsFor(state, { stepId: 'community' }).filter((m) => m.kind === 'questions');
-    expect(questionsOf(sets).map((q) => q.id)).toEqual(['questions/community_check#meaning', 'questions/community_check#natural']);
     const qs = questionsForKind(state, 'community');
     expect(qs.map((q) => [q.source, q.q.id])).toEqual([['language', 'questions/community_check#meaning'], ['language', 'questions/community_check#natural']]);
     expect(questionsForKind(state, 'consultant')).toEqual([]);

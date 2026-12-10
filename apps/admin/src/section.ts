@@ -72,7 +72,7 @@ export const off = (setup: string): Section => ({ state: 'off', alerts: [], setu
 export const failed = (error: string, alerts: Alert[] = []): Section =>
   ({ state: 'error', alerts, error, checkedAt: new Date().toISOString() });
 
-export function sortAlerts(alerts: Alert[]): Alert[] {
+function sortAlerts(alerts: Alert[]): Alert[] {
   return [...alerts].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
 }
 

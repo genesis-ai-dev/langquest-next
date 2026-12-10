@@ -103,7 +103,7 @@ export interface MapReport {
   unplaced: number;
 }
 
-export interface Mapped {
+interface Mapped {
   facts: Fact[];
   /** Who worked in the project and the role their work amounts to. */
   roles: Map<string, Role>;
@@ -111,7 +111,7 @@ export interface Mapped {
   report: MapReport;
 }
 
-export const SYSTEM_ACTOR = 'v2import';
+const SYSTEM_ACTOR = 'v2import';
 /**
  * A project's facts that are chosen here, not stated by v2: the guides its
  * team is offered. One no longer chosen is taken back; nothing v2 removes is
@@ -132,7 +132,7 @@ const ROLE_ID: Record<Role, string> = { owner: 'org_admin', coordinator: 'coordi
 const RANK: Role[] = ['viewer', 'reviewer', 'translator', 'coordinator', 'owner'];
 
 /** A code for a language that is not linked yet, made as New language makes one when none is typed: its name's first letters. */
-export function readableCode(name: string): string {
+function readableCode(name: string): string {
   return [...name.trim()].slice(0, 3).join('').toLowerCase() || 'und';
 }
 

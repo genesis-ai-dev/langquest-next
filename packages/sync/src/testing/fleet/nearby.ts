@@ -1,6 +1,6 @@
 import { defaultOfflineScope, filePlanOf, privilegesOfFixedRole, type AnyEvent, type LanguageState, type Role } from '@langquest-next/core';
 import {
-  base64urlEncode, copiesOf, joinPassBody, NEARBY_BUDGET, passRoles, summaryOf, summaryText, utf8Encode, wantedFilesOf, type ChainLink, type Holdings, type NearbyPeople, type WantedFile, type WorkerLink
+  base64urlEncode, copiesOf, joinPassBody, NEARBY_BUDGET, passRoles, summaryOf, summaryText, utf8Encode, wantedFilesOf, type ChainLink, type Holdings, type NearbyPeople, type WantedFile
 } from '@langquest-next/core/nearby';
 import type { NearbyCopySource, StartingCopyTarget } from '../../nearbyCopy';
 import type { FillRows } from '../../keptFill';

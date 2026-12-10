@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  biblebrainFileset, canonicalJson, emptyLanguageState, emptyOrgState, foldLanguage as fold, foldOrg, recommendedFor, segmentAt, segmentsFromStarts, sourceOffers,
-  testamentOf, usedOn, usedSummary, validateDoc, verseSpan, passageLink, linkedTo, withDeps,
+  canonicalJson, emptyLanguageState, emptyOrgState, foldLanguage as fold, foldOrg, recommendedFor, segmentAt, segmentsFromStarts,
+  testamentOf, usedOn, validateDoc, verseSpan, passageLink, linkedTo, withDeps,
   type SourceDoc, type TimingDoc
 } from '../src';
 import { buildOrgFixture, buildRecordFixture as buildFixture, shuffle } from './fixtures';
@@ -41,7 +41,6 @@ describe('what was used', () => {
     ]);
     expect(base[2]!.by).toBe('t1');
     expect(usedOn(fold(events), { reviewId: 'rv1' }).map((u) => u.name)).toEqual(['Translation Guidelines']);
-    expect(usedSummary(base, 2)).toBe('Berean Standard Bible, English Standard Version and 1 more');
   });
 });
 
@@ -53,13 +52,9 @@ describe('sources and timings', () => {
     books: [{ book: 'GEN', name: 'Genesis' }, { book: 'JHN', name: 'John' }], deps: []
   });
 
-  it('picks Bible Brain filesets by testament, so a New Testament-only audio Bible says it has no Genesis audio', () => {
+  it('knows which testament a book is in, and takes a Bible Brain source', () => {
     expect(testamentOf('MAL')).toBe('OT');
     expect(testamentOf('MAT')).toBe('NT');
-    expect(biblebrainFileset(source, 'GEN', 'audio')).toBeNull();
-    expect(biblebrainFileset(source, 'JHN', 'audio')).toBe('ENGESVN1DA');
-    expect(sourceOffers(source, 'GEN')).toEqual({ text: true, audio: false, offline: true });
-    expect(sourceOffers(source, 'REV')).toEqual({ text: false, audio: false, offline: false });
     expect(validateDoc(source)).toBeNull();
   });
 

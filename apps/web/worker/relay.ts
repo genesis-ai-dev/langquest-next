@@ -47,14 +47,14 @@ export interface RelayDeps {
 }
 
 /** One event's answer, as `append_events` gives it. */
-export interface RelayVerdict {
+interface RelayVerdict {
   id: string;
   accepted: boolean;
   serverSeq: number | null;
   reason: string | null;
 }
 
-export interface RelayBatchAnswer {
+interface RelayBatchAnswer {
   key: string;
   n: number;
   refused?: string;

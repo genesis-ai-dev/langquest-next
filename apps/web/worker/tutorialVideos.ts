@@ -20,13 +20,13 @@ const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const FILE = /^([0-9a-f]{64})\.mp4$/;
 /** Cloudflare takes a request body of up to 100 MB on the plan we use; a film is about 10 MB. */
-export const TUTORIAL_MAX_BYTES = 100 * 1024 * 1024;
+const TUTORIAL_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Where a version is kept in the bucket. */
-export const tutorialKey = (language: string, tutorial: string, sha256: string) => `tutorials/${language}/${tutorial}/${sha256}.mp4`;
+const tutorialKey = (language: string, tutorial: string, sha256: string) => `tutorials/${language}/${tutorial}/${sha256}.mp4`;
 
 /** A downloaded video's file name: plain letters only, from the checked path, so it reads the same on every phone. */
-export const downloadName = (language: string, tutorial: string) => `langquest-${tutorial}-${language}.mp4`;
+const downloadName = (language: string, tutorial: string) => `langquest-${tutorial}-${language}.mp4`;
 
 /** A version's address, as a file to keep (`?download`) or to play. */
 export const tutorialFile = (language: string, tutorial: string, sha256: string, download = false) =>

@@ -89,7 +89,7 @@ async function sameSecret(a: string, b: string): Promise<boolean> {
   return diff === 0 && b.length > 0;
 }
 
-export async function linkPath(id: string, deps: Pick<ExportDeps, 'serviceKey' | 'now'>): Promise<{ path: string; expiresAt: number }> {
+async function linkPath(id: string, deps: Pick<ExportDeps, 'serviceKey' | 'now'>): Promise<{ path: string; expiresAt: number }> {
   const expiresAt = deps.now() + LINK_MS;
   const sig = hex(await crypto.subtle.sign('HMAC', await hmacKey(deps.serviceKey), bytes(`${id}\n${expiresAt}`)));
   return { path: `/api/org-exports/${id}/file?expires=${expiresAt}&sig=${sig}`, expiresAt };

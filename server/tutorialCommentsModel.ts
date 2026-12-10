@@ -24,7 +24,7 @@ export const FILE_MAX = 20;
  * 186, amended; the privacy policy says so). The database takes out older ones
  * each hour and never copies one (migration *_tutorial_comments_30_days.sql).
  */
-export const KEPT_DAYS = 30;
+const KEPT_DAYS = 30;
 
 export interface CommentsDeps {
   fetcher: Fetch;
@@ -43,7 +43,7 @@ export interface CommentsDeps {
   stopping(): boolean;
 }
 
-export interface CommentsReport {
+interface CommentsReport {
   channels: number;
   read: number;
   filed: number;
@@ -63,7 +63,7 @@ export const commentsCode = (e: unknown) =>
       : e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown';
 
 /** Linear refusing the key refuses every issue: the rest wait for the next run. */
-export const linearRefused = (e: unknown) => e instanceof LinearError && /^(authentication|forbidden|401|403)/.test(e.code);
+const linearRefused = (e: unknown) => e instanceof LinearError && /^(authentication|forbidden|401|403)/.test(e.code);
 
 export async function tendComments(deps: CommentsDeps, report: CommentsReport, languageName: (code: string) => string): Promise<CommentsReport> {
   const fail = (e: unknown) => {

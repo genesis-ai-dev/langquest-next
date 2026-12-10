@@ -20,7 +20,7 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 import { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyPair, type MemoryFiles, type MemoryNearbyPair } from '../src/testing/memoryNearbyLink';
-import { OfflineError, type EventStore, type Transport } from '../src/types';
+import { OfflineError, type Transport } from '../src/types';
 import { LANG, NOW, ORG, signerFor, STORES, teammate, worker, type Teammate } from './nearbyFixtures';
 import { certified, newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 

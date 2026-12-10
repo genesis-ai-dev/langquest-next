@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changedKeyTerms, commands, emptyLanguageState, foldLanguage, keyMarkCounts, keyWordFlagOf, keyWordFlags, MAX_MARKED_PASSAGES, replacementsOf, usesWordBefore,
+  changedKeyTerms, commands, emptyLanguageState, foldLanguage, keyWordFlagOf, keyWordFlags, MAX_MARKED_PASSAGES, replacementsOf, usesWordBefore,
   validateEvent, wordsBefore,
   type AnyEvent, type EventSpec, type LanguageState
 } from '../src';
@@ -89,7 +89,6 @@ describe('a word said instead of another', () => {
     const flags = keyWordFlags(s, { latest: (u) => latest[u] });
     expect(flags.map((f) => [f.unitId, f.takeId])).toEqual([['u1', 'a'], ['u3', 'c']]);
     expect(keyWordFlags(s, { latest: (u) => latest[u], only: new Set(['u3']) }).map((f) => f.unitId)).toEqual(['u3']);
-    expect([...keyMarkCounts(flags)]).toEqual([['u1', 1], ['u3', 1]]);
     // Recording again: the newest version is after the change.
     latest['u1'] = { takeId: 'a2', hlc: at(20) };
     expect(keyWordFlags(s, { latest: (u) => latest[u] }).map((f) => f.unitId)).toEqual(['u3']);

@@ -185,7 +185,7 @@ gone (decision 63).
 | Review questions and answers | `TakeSubmitted.questionSetIds` (material ids), the kind's questions (`questionsForKind`) or a request's own, `ReviewRecorded.answers` | question sets are materials of kind `questions` |
 | Translator response to suggestions | a new take with `parentTakeId`, `ResponseRecorded` (note or audio), then `TakeSubmitted` | the `respond` task type |
 | Assignment: what, who, note | `RequestMade` (record or review; a person, a guest or a team) and `RequestWithdrawn` | **added** `note` (`dueDate` too, but it is no longer set or shown, decision 126; old events may still carry it); a request is done when what it asked for happens |
-| To Do / Doing / Done | `upNext`, `highlightsFor` and `waitingOn` (core `passage.ts`) | todo: asked or next; doing: a draft exists; done: the flow is through |
+| To Do / Doing / Done | `upNextOf`, `highlightsOf` and `waitingOf` (core `passageLines.ts`) | todo: asked or next; doing: a draft exists; done: the flow is through |
 | Piece work status | derived per passage (`derivePassage`: recorded, steps complete, done) | reports (`languageReport`) |
 | Bottleneck ("3 in Community Check") | passages by the first step not yet complete (`languageProgress.steps`) | reports |
 | Reference material (TMF, Brief, TG, FIA study), key terms | library material (study guides and collections, simple documents, question sets) matched to passages by verses through their versifications; the organization's own working material as `MaterialDefined` + `MaterialFieldSet`; `KeyTerm*` events | a v2 project's source content is imported as material |

@@ -8,7 +8,7 @@ import type { Fetch } from './youtube';
  */
 
 /** The LangQuest Next team (scripts/linear-sync.mjs TEAM_KEY). */
-export const TEAM_KEY = 'LAN';
+const TEAM_KEY = 'LAN';
 
 /** A call Linear refused, by a fixed code. */
 export class LinearError extends Error {
@@ -32,7 +32,7 @@ export interface IssueInfo { issue: string; title: string; createdAt: string; st
 const PR_LINK = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})/;
 
 /** Whether a status closes an issue for the watch: done, canceled or a duplicate, but not Outage (scripts/user-issues.mjs isClosed). */
-export const isClosedState = (s: { name: string; type: string }) => s.type === 'completed' || ((s.type === 'canceled' || s.type === 'duplicate') && s.name !== 'Outage');
+const isClosedState = (s: { name: string; type: string }) => s.type === 'completed' || ((s.type === 'canceled' || s.type === 'duplicate') && s.name !== 'Outage');
 
 export function linearIssues(fetcher: Fetch, key: string) {
   async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {

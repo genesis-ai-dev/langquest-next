@@ -34,7 +34,7 @@ export const PICTURES_PATH = '/api/tutorial-review/pictures/';
 /** Where anyone reads one: this, then its file name. */
 export const PICTURE_PATH = '/api/tutorial-pictures/';
 /** Where a picture is kept in the blobs bucket. */
-export const pictureKey = (name: string) => `tutorial-pictures/${name}`;
+const pictureKey = (name: string) => `tutorial-pictures/${name}`;
 /** At most this many accepted changes are handed to one fix run. */
 export const FIXES_PER_RUN = 3;
 export const REVIEW_RULE: OidcRule = {
@@ -42,7 +42,7 @@ export const REVIEW_RULE: OidcRule = {
   workflowRef: `${REPOSITORY}/.github/workflows/tutorial-review.yml@refs/heads/main`
 };
 /** A night's look is a few hundred kilobytes at most. */
-export const REVIEW_MAX_BYTES = 4 * 1024 * 1024;
+const REVIEW_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface ReviewDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;

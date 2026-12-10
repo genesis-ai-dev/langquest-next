@@ -4,7 +4,7 @@ import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
 import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, type LogAnswer } from './logsShared';
 
-export { LOGS_MAX_LINE, LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
+export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
 /**
  * The log gate (docs/production-reads.md, "Logs";
@@ -27,8 +27,8 @@ export { LOGS_MAX_LINE, LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, re
  */
 
 export const LOGS_PATH = '/ops/api/read/logs';
-export type LogSource = 'worker-builds' | 'worker-build-log' | 'worker-logs' | 'supabase-logs' | 'eas-builds' | 'eas-build-log' | 'github-job-log' | ApiSource;
-export const LOG_SOURCES: Record<LogSource, string> = {
+type LogSource = 'worker-builds' | 'worker-build-log' | 'worker-logs' | 'supabase-logs' | 'eas-builds' | 'eas-build-log' | 'github-job-log' | ApiSource;
+const LOG_SOURCES: Record<LogSource, string> = {
   ...API_SOURCES,
   'worker-builds': 'The latest Workers Builds (how a merge to main deploys a Worker): {worker?, limit?}',
   'worker-build-log': 'One Workers Build\'s log: {build}',
@@ -39,7 +39,7 @@ export const LOG_SOURCES: Record<LogSource, string> = {
   'github-job-log': 'One GitHub Actions job\'s log in this repository: {job}'
 };
 
-export interface LogsEnv extends ApisEnv {
+interface LogsEnv extends ApisEnv {
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_WORKERS: string;
   SUPABASE_PROJECTS: string;
@@ -162,7 +162,7 @@ async function workerLogs(d: LogsDeps, body: Record<string, unknown>, login: Rea
 // ---- Supabase ----
 
 /** Named queries on Supabase's logs: the ops dashboard's groups, codes and counts. */
-export const SUPABASE_QUERIES: Record<string, (column: 'source' | 'source_name') => string> = {
+const SUPABASE_QUERIES: Record<string, (column: 'source' | 'source_name') => string> = {
   'postgres-errors': pgErrorsSql,
   'http-errors': httpErrorsSql
 };

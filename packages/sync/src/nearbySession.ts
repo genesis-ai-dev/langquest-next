@@ -865,7 +865,6 @@ export class NearbySession {
    * link does not show, so its silence gets a file's time rather than a message's (2026-11-24).
    */
   private newcomerOpening = false;
-  private verdict: Extract<ChainVerdict, { ok: true }> | null = null;
   private revoked: { signed: { text: string; kid: string; sig: string }; list: RevocationList } | null = null;
   private holdings: Holdings = new Map();
   private readonly fileNos = new Map<string, (reason: string) => void>();
@@ -1412,7 +1411,6 @@ export class NearbySession {
     // The read gate: Global Viewers hold no privileges in a language, so they are out.
     if (opt.gate.people(verdict).privilegesIn(holder.profileId, opt.languageId).size === 0) throw new SayBye('not-member');
     this.report.refusedTag = null;
-    this.verdict = verdict;
     this.theirHello = hello;
     this.report.peer = { installKey: holder.installKey, profileId: holder.profileId, deviceId: holder.deviceId, tag, ...(holder.name ? { name: holder.name } : {}) };
     this.noteName(chainNameOf(verdict));

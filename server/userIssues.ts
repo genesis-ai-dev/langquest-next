@@ -214,11 +214,6 @@ export type NoteResult = (typeof NOTE_RESULTS)[number];
 /** The longest answer a run sends back for an instruction. */
 export const ANSWER_MAX = 1000;
 
-/** At most this many kinds are handed to one look; the rest wait for the next run. */
-export const LOOK_MAX = 20;
-/** A kind filed or judged noise is looked at again once at least this many times the people hit it, and two more. */
-export const GROWTH = 2;
-
 /** The first line of a Linear issue's title the workflow files, so the team can tell them apart. */
 export const ISSUE_PREFIX = 'User issue: ';
 /** The Linear label every such issue carries (scripts/user-issues.mjs makes it when missing). */

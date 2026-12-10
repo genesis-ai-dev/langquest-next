@@ -24,7 +24,7 @@ function members(state: LanguageState, teamId: string): string[] {
 }
 
 /** Teams whose people are on a check: its own, then older teams set to the kind, then older teams set to any kind. */
-export function checkTeams(state: LanguageState, kindId: string): string[] {
+function checkTeams(state: LanguageState, kindId: string): string[] {
   const own = checkTeamId(kindId);
   const ids = Object.keys(state.teams).filter((id) => id !== own).sort();
   const kindOf = (id: string) => state.teams[id]?.kindId?.value ?? null;

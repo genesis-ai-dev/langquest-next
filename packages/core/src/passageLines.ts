@@ -2,7 +2,7 @@ import type { Hlc } from './hlc';
 import { buildIndexes, type Indexes } from './indexes';
 import {
   deriveFlow, deriveKinds, derivePassage, stepName, withdrawnBy,
-  type FlowStep, type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
+  type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
 } from './passage';
 import { partEntries, passageInMemory } from './passageParts';
 import { stateRevision } from './reducer';
@@ -340,10 +340,3 @@ export function unitsAskedOf(state: LanguageState, actorId: string, idx?: Indexe
   return askedOfLines(languageLines(state, idx), state, actorId);
 }
 
-export function waitingOn(state: LanguageState, actorId: string, idx?: Indexes): Waiting[] {
-  return waitingOf(languageLines(state, idx), state, actorId);
-}
-
-export function upNext(state: LanguageState, opts: { canRecord: boolean; canReview: boolean }, idx?: Indexes): { kind: 'record' | 'review'; unitId: string } | null {
-  return upNextOf(languageLines(state, idx), (idx ?? buildIndexes(state)).passages, opts);
-}

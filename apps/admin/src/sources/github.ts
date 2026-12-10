@@ -24,7 +24,7 @@ interface Workflows { workflows: { id: number; name: string; path: string; state
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null }[] }
 interface Annotation { title: string | null; message: string; annotation_level: string }
 
-export interface Run {
+interface Run {
   id: number; workflow: string; path?: string | undefined; status: string; conclusion: string | null; sha: string; at: string; url: string; event: string; number: number;
   /** A failed scheduled run of a nightly test workflow whose failed jobs the Nightly tests part says (sources/nightly.ts): no alert here. */
   nightly?: boolean;
@@ -35,7 +35,7 @@ export interface Run {
  * "Needs you: <what>" (e2e/tutorials/needs-you.mjs, tutorial-review.yml),
  * whose message ends with the page that fixes it.
  */
-export interface NeedsYou { workflow: string; what: string; text: string; link: string }
+interface NeedsYou { workflow: string; what: string; text: string; link: string }
 
 export interface Code {
   repo: string;

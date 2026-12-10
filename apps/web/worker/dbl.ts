@@ -26,7 +26,7 @@ export interface DblDoorDeps {
 }
 
 /** A Bible the key opens, as the import sheet lists it. */
-export interface DblBible {
+interface DblBible {
   uid: string;
   name: string;
   /** ISO 639-3, as the library keeps it. */

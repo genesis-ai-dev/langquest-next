@@ -5,11 +5,11 @@
 // Text, status and history of the open language are here once its first
 // download has filled every passage in (decisions.md 147; until then the Map
 // says it is downloading, and a passage not reached yet shows its line); audio
-// (core `offlineByUnit`) and, on a phone, study pictures and audio
+// (core `offlineCountsOf`) and, on a phone, study pictures and audio
 // (study/studyFiles.ts) are here only for passages kept offline. The worry this
 // answers: someone browses passages online, plays their audio, and finds out
 // in the field that none of it came along.
-import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
+import { languageName, unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';

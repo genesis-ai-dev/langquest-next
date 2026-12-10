@@ -1,7 +1,7 @@
 import { validateDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import {
-  picturesIn, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
+  ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
 } from '../../../server/aquiferUbs';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 
@@ -125,7 +125,6 @@ describe('the United Bible Societies\' pictures', () => {
       { id: '1513@10:22', ref: '10:22', text: 'Vervet Monkeys on a Branch', picture: `${URL}vervet.jpg` },
       { id: '1513@10:24', ref: '10:24', text: 'Vervet Monkeys on a Branch', picture: `${URL}vervet.jpg` }
     ]);
-    expect(picturesIn(books)).toBe(2);
     books.forEach((b) => expect(validateDoc(b)).toBeNull());
   });
 

@@ -1562,10 +1562,6 @@ export class SyncClient<S = LanguageState> {
     return last ? { [this.clockKey()]: last } : {};
   }
 
-  private async persistClock(): Promise<void> {
-    await this.commit({ meta: this.clockMeta() });
-  }
-
   /**
    * Syncs, pushes, pulls and refolds of one stream on one phone run one at a
    * time, whichever client starts them. Two syncs at once (the scheduler's

@@ -63,7 +63,7 @@ export interface Ctx {
 /** The folds after the change was written. */
 export type After = Pick<Ctx, 'org' | 'language' | 'passage' | 'grant'>;
 
-export interface Outcome { drafts: Draft[]; view(after: After): Promise<unknown> | unknown }
+interface Outcome { drafts: Draft[]; view(after: After): Promise<unknown> | unknown }
 
 const org = (type: string, payload: unknown): Draft => ({ streamId: ORG, type, payload });
 const inLanguage = (languageId: string) => (s: EventSpec | { type: string; payload: unknown }): Draft => ({ streamId: languageId, type: s.type, payload: s.payload });

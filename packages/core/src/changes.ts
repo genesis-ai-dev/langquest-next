@@ -73,7 +73,7 @@ export interface Touched {
   requests: readonly string[];
   notes: readonly string[];
 }
-export type Touch = Touched | 'all';
+type Touch = Touched | 'all';
 
 const NONE: readonly string[] = Object.freeze([]);
 const NOTHING: Touched = Object.freeze({ units: NONE, takes: NONE, reviews: NONE, departures: NONE, requests: NONE, notes: NONE });
@@ -88,7 +88,7 @@ const touched = (t: Partial<Touched>): Touched => ({ ...NOTHING, ...t });
  * teams or links, a redaction, a create-once id used twice, and any type
  * not listed here returns 'all'.
  */
-export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
+function touchedBy(state: LanguageState, event: AnyEvent): Touch {
   switch (event.type) {
     case 'v1.TakeComposed': {
       // A compose that could replace another moves a take between passages.

@@ -30,7 +30,7 @@ export interface LanguageView {
   };
 }
 
-export interface PassageSummary {
+interface PassageSummary {
   unitId: string;
   label: string;
   /** Labels of the units that hold it, outermost first ("Genesis", "Chapter 1"). */
@@ -66,11 +66,11 @@ export interface PassageSummary {
  * a file uploaded to LangQuest v2's website instead (decisions.md 188,
  * amended 2026-11-12). Next takes no uploaded audio yet.
  */
-export type Origin = 'app_recording' | 'web_upload';
+type Origin = 'app_recording' | 'web_upload';
 /** A version's parts: all recorded, all uploaded, or some of each. */
-export type VersionOrigin = Origin | 'mixed';
+type VersionOrigin = Origin | 'mixed';
 
-export interface AudioCard {
+interface AudioCard {
   hash: string;
   format: 'wav' | 'm4a';
   durationMs: number;
@@ -90,11 +90,11 @@ export interface AudioCard {
  * (`kept`). Only a version published after the review answers it
  * (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
  */
-export type ReviewAnswer =
+type ReviewAnswer =
   | { decision: 'revised'; versionN: number; takeId: string; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } }
   | { decision: 'kept'; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } };
 
-export interface ReviewOut {
+interface ReviewOut {
   /** The review's own id: what POST …/reviews answered as `reviewId`. */
   reviewId: string;
   kindId: string;
@@ -159,7 +159,7 @@ export interface PassageDetail extends PassageSummary {
 }
 
 /** A version older than a change of a key word's word: the two words, and when the team changed it. */
-export interface KeyWordFlagOut {
+interface KeyWordFlagOut {
   termId: string;
   term: string;
   takeId: string;
@@ -191,7 +191,7 @@ function keyWordFlagsOut(state: LanguageState, s: PassageState): KeyWordFlagOut[
 
 /** What a list may add to each passage, named as one passage's own fields. */
 export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'] as const;
-export type PassageInclude = (typeof PASSAGE_INCLUDES)[number];
+type PassageInclude = (typeof PASSAGE_INCLUDES)[number];
 
 /** A passage on the list: its summary, and what the caller included. */
 export type PassageListItem = PassageSummary & Partial<Pick<PassageDetail, PassageInclude>>;
@@ -281,7 +281,7 @@ function wantOrigin(arrivals: Arrivals, ver: Version, item: { origin: VersionOri
 }
 
 /** A whole chapter has null verses; a whole book, null chapters too. A range may end in a later chapter. */
-export interface PassageReference {
+interface PassageReference {
   book: string;
   chapter: number | null;
   verse: number | null;
@@ -410,7 +410,7 @@ const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', '
 export const PASSAGES_PAGE = 100;
 export const PASSAGES_PAGE_MAX = 500;
 
-export interface PassageFilter {
+interface PassageFilter {
   status?: ApiStatus;
   /** ISO time: only passages with something newer than it. */
   changedSince?: string;
@@ -681,7 +681,7 @@ const str = (v: unknown, max: number): v is string => typeof v === 'string' && v
 const optStr = (v: unknown, max: number) => v === undefined || str(v, max);
 
 /** `voiceNotes`: what PUT …/voice-notes returned, each with `atMs` if it is about a moment. Undefined when none; null when malformed. */
-export function parseVoiceNotes(v: unknown): VoiceNote[] | null | undefined {
+function parseVoiceNotes(v: unknown): VoiceNote[] | null | undefined {
   if (v === undefined) return undefined;
   if (!Array.isArray(v) || v.length > MAX_VOICE_NOTES) return null;
   const out = v.map(parseVoiceNote);
@@ -724,13 +724,13 @@ function checked(event: AnyEvent): AnyEvent | Refusal {
 }
 
 /** The kinds a review may be of here: `listener`, or a kind in the language's flow. */
-export function reviewableKinds(state: LanguageState, unitId: string): Set<string> {
+function reviewableKinds(state: LanguageState, unitId: string): Set<string> {
   const s = derivePassage(state, unitId);
   return new Set([LISTENER_KIND, ...s.flow.steps.flatMap((st) => st.kindIds)]);
 }
 
 /** How long after its upload a voice note may still be attached to an answer. */
-export const VOICE_NOTE_FRESH_MS = 6 * 60 * 60 * 1000;
+const VOICE_NOTE_FRESH_MS = 6 * 60 * 60 * 1000;
 
 /**
  * A voice note is new audio from an upload. Naming a card or note already in
@@ -871,7 +871,7 @@ export interface ExternalValueFilter {
 }
 
 /** The token behind a device, `api-<tokenId>` (deviceOf), or null for a review link's (`api-link-…`) or anything else. */
-export const tokenOfDevice = (deviceId: string): string | null =>
+const tokenOfDevice = (deviceId: string): string | null =>
   deviceId.startsWith('api-') && !deviceId.startsWith('api-link-') ? deviceId.slice(4) : null;
 
 function valueOut(key: string, r: LanguageState['externalValues'][string]): ExternalValueOut {
@@ -965,7 +965,7 @@ export interface LinkSpec {
 
 /** Reviews one link takes, and one browser on it, before it stops: one group, not the internet. */
 export const LINK_MAX_REVIEWS = 500;
-export const LINK_MAX_PER_BROWSER = 10;
+const LINK_MAX_PER_BROWSER = 10;
 /** Open links one person may have shared in an organization at once, so a leaked token cannot spray them. */
 export const LINK_MAX_OPEN = 200;
 

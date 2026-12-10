@@ -63,7 +63,7 @@ export interface CheckedJoin {
   link: InviteLink;
 }
 
-export type ChainAccount =
+type ChainAccount =
   | { kind: 'in'; orgId: string; email: string; signIn: boolean }
   | { kind: 'refused'; error: string; status: string }
   | { kind: 'later'; why: string };

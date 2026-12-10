@@ -21,7 +21,7 @@ import { SKIP_CHAR, TEXT_PARA, verseRange } from './dblBibles';
 import { NEAR_VERSES, NUMBERINGS, type Numbering } from './aquiferBibles';
 import type { LastVerses } from '../scripts/bibleSurvey';
 
-export const EBIBLE = 'https://ebible.org';
+const EBIBLE = 'https://ebible.org';
 /** eBible's list of Bibles. */
 export const EBIBLE_CATALOG = `${EBIBLE}/Scriptures/translations.csv`;
 /** How a request from LangQuest's importer names itself to eBible, which refuses some unnamed scripts. */
@@ -70,7 +70,7 @@ export function csvRows(text: string): string[][] {
  * Langobardic); "Zul" (Nigeria) is "zlu", one of the languages ISO 639-3
  * split Polci ("plj") into.
  */
-export const EBIBLE_LANGUAGE_FIXES: Readonly<Record<string, string>> = { lrg: 'lrg', plj: 'zlu' };
+const EBIBLE_LANGUAGE_FIXES: Readonly<Record<string, string>> = { lrg: 'lrg', plj: 'zlu' };
 
 /** eBible's list of Bibles, from `translations.csv`. */
 export function ebibleCatalog(text: string): EbibleRow[] {
@@ -97,7 +97,7 @@ export function ebibleCatalog(text: string): EbibleRow[] {
  * LangQuest's own, and Bible Aquifer's open Bibles (server/aquiferBibles.ts),
  * many of which came from eBible.
  */
-export const EBIBLE_LANGQUEST_HAS: Readonly<Record<string, string>> = {
+const EBIBLE_LANGQUEST_HAS: Readonly<Record<string, string>> = {
   arbnav: 'langquest.source.arbbib', 'arb-vd': 'aquifer-bible.arb.arabicvandyckbible',
   cmncbs: 'aquifer-bible.zhs.biblicaopenchinesecontemporary2023simplified', cmncbt: 'aquifer-bible.zht.biblicaopenchinesecontemporary2023traditional',
   'cmn-cu89s': 'aquifer-bible.zhs.chineseunionversionsimplified', 'cmn-cu89t': 'aquifer-bible.zht.chineseunionversiontraditional',
@@ -122,12 +122,12 @@ export function ebiblesIn(rows: readonly EbibleRow[], lang: string): EbibleRow[]
 }
 
 /** Every language eBible has a Bible to bring in for, in code order. */
-export const ebibleLanguages = (rows: readonly EbibleRow[]): string[] =>
+const ebibleLanguages = (rows: readonly EbibleRow[]): string[] =>
   [...new Set(rows.filter((b) => b.downloadable && b.books > 0).map((b) => b.language))].sort();
 
 /** Languages a run asks for at most (`_import_request`), and Bibles: a run keeps every item it made in its cursor (64 KB) and its list (200). */
-export const EBIBLE_RUN_LANGUAGES = 40;
-export const EBIBLE_RUN_BIBLES = 120;
+const EBIBLE_RUN_LANGUAGES = 40;
+const EBIBLE_RUN_BIBLES = 120;
 
 /**
  * The languages the next run asks for: those eBible has a Bible for that no
@@ -153,10 +153,10 @@ export function ebibleChunk(rows: readonly EbibleRow[], covered: ReadonlySet<str
 export const ebibleRelease = (b: EbibleRow): string => `${b.id.toLowerCase()}@${b.updated}`;
 
 /** The library item of one Bible: `ebible.<language>.<id>`, in lower case as item ids are (`import_run_finish`). */
-export const ebibleItemId = (b: EbibleRow): string => `ebible.${b.language}.${b.id.toLowerCase()}`;
+const ebibleItemId = (b: EbibleRow): string => `ebible.${b.language}.${b.id.toLowerCase()}`;
 
 /** A Bible's licence as its copyright page states it, and the credit the licence asks to be shown with it. */
-export interface EbibleLicence { slug: string; label: string; credit: string }
+interface EbibleLicence { slug: string; label: string; credit: string }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ', copy: '©' };
 const htmlText = (html: string): string =>

@@ -250,7 +250,7 @@ async function allowed(who: Who, key: string, write: boolean, deps: BlobDeps): P
 }
 
 /** The organization that publishes FIA's guides and keeps the files they name. */
-export const LIBRARY_ORG = 'langquest';
+const LIBRARY_ORG = 'langquest';
 
 /**
  * Where to read a guide file a person may read: under the name asked for, or, when nothing is

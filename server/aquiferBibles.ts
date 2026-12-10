@@ -35,7 +35,7 @@ export interface BibleEdition {
  * the same Bible twice: the Berean Standard Bible is LangQuest's own, with its
  * recording and verse timings; the others come from Bible Brain with audio.
  */
-export const BIBLES_LANGQUEST_HAS: Readonly<Record<string, string>> = {
+const BIBLES_LANGQUEST_HAS: Readonly<Record<string, string>> = {
   BereanStandardBible: 'langquest.source.bsb-fs',
   WorldEnglishBible: 'langquest.source.web',
   BiblicaOpenNewArabicVersion2012: 'langquest.source.arbbib',
@@ -237,7 +237,7 @@ export function bibleAbbreviation(e: BibleEdition, meta: BibleMeta): string {
 }
 
 /** The library item of one Bible: `aquifer-bible.<language>.<code>`, in lower case as item ids are (`import_run_finish`). */
-export const bibleItemId = (e: BibleEdition): string => `aquifer-bible.${e.language}.${e.resource_code.toLowerCase()}`;
+const bibleItemId = (e: BibleEdition): string => `aquifer-bible.${e.language}.${e.resource_code.toLowerCase()}`;
 
 /**
  * The `source@1` of one Bible: its books in canon order, each with its

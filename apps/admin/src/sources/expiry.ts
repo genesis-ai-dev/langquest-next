@@ -10,8 +10,8 @@ import { getJson, ok, type Alert, type Section } from '../section';
  * so it is reviewed like code. Names of things only; never a token.
  */
 
-export interface Expiring { what: string; expires: string | null; source: string; note?: string }
-export interface Expiry { items: Expiring[]; notes: string[] }
+interface Expiring { what: string; expires: string | null; source: string; note?: string }
+interface Expiry { items: Expiring[]; notes: string[] }
 
 export const WARN_DAYS = 30;
 export const PROBLEM_DAYS = 7;

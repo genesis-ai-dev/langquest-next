@@ -53,7 +53,7 @@ export const API_SOURCES: Record<ApiSource, string> = {
 };
 
 /** Fields that name or reach a person: their value is replaced wherever it sits in an answer. */
-export const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
+const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
 
 /** People in App Store Connect: never read. */
 const PEOPLE_PATHS = /(^|\/)(users|userInvitations|betaTesters|betaTesterInvitations|actors)(\/|\?|$)/i;

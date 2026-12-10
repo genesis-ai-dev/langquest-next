@@ -3,15 +3,20 @@ import { HlcClock } from '../src/hlc';
 import { commands } from '../src/commands';
 import { applyLanguageEvent, foldLanguage as fold } from '../src/reducer';
 import { referencedBlobs } from '../src/blobs';
+import { buildIndexes } from '../src/indexes';
 import { emptyLanguageState as emptyState, type LanguageState } from '../src/state';
 import {
   deriveFlow, deriveKinds, derivePassage, formatQuestionField, helpNotesFor, notePart, partNotesFor, passageSummary, questionsForKind, recordTimeline, repliesTo, replyOf,
   reviewGrid, reviewNotesFor, studyMarksFor, termNotesFor, unitPlace, updatesFor
 } from '../src/passage';
-import { highlightsFor, languageProgress, unitsAskedOf, upNext, waitingOn } from '../src/passageLines';
+import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { flowTemplate, instantiateFlow } from '../src/record';
 import { validateEvent } from '../src/validate';
 import { buildFixture, buildRecordFixture, buildStep11Fixture } from './fixtures';
+
+// What a person waits on and what comes next, read from the language's lines as My Work reads them.
+const waitingOn = (s: LanguageState, actorId: string) => waitingOf(languageLines(s), s, actorId);
+const upNext = (s: LanguageState, opts: { canRecord: boolean; canReview: boolean }) => upNextOf(languageLines(s), buildIndexes(s).passages, opts);
 
 /**
  * The passage record, read against the language's flow (UX demo record.ts). The

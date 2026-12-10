@@ -510,7 +510,7 @@ const WEBHOOK_TEXT: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
 
 /** The document, with the address it is served from. */
 /** The tag on every admin control: settings, the library and key words (adminOps.ts). */
-export const ADMIN_TAG = 'Admin';
+const ADMIN_TAG = 'Admin';
 
 const IDEMPOTENCY_KEY = {
   name: 'Idempotency-Key', in: 'header', schema: text(undefined, { maxLength: 200 }),

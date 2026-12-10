@@ -594,7 +594,6 @@ export function mayViewLanguage(org: OrgState, profileId: string, languageId: st
  * quiet, and inactive from 45.
  */
 export type RecencyBand = 'not_started' | 'active' | 'check_in' | 'reminder' | 'four_weeks' | 'five_weeks' | 'inactive';
-export const RECENCY_BANDS: readonly RecencyBand[] = ['active', 'check_in', 'reminder', 'four_weeks', 'five_weeks', 'inactive', 'not_started'];
 export const RECENCY_DAYS: Record<Exclude<RecencyBand, 'not_started'>, [number, number]> = {
   active: [0, 13], check_in: [14, 20], reminder: [21, 27], four_weeks: [28, 34], five_weeks: [35, 44], inactive: [45, Infinity]
 };
@@ -617,7 +616,6 @@ export function portfolioOf(band: RecencyBand): Portfolio {
 }
 
 export type PaceBand = 'ahead' | 'on_pace' | 'behind' | 'stalled' | 'complete';
-export const PACE_BANDS: readonly PaceBand[] = ['ahead', 'on_pace', 'behind', 'stalled', 'complete'];
 
 export interface Pace {
   band: PaceBand;

@@ -42,7 +42,7 @@ export interface VersificationDoc {
 }
 
 /** One verse: book (USFM), chapter, verse (0 = a Psalm title). */
-export interface Verse {
+interface Verse {
   book: string;
   chapter: number;
   verse: number;

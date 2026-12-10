@@ -21,15 +21,15 @@ import { plainTitle, prSummary } from './prs';
  */
 
 /** How far back the line goes. */
-export const LINE_DAYS = 30;
+const LINE_DAYS = 30;
 /** Days in one GitHub search; the searches run side by side. */
 const WINDOW_DAYS = 5;
 
 // ---- what a merge changed --------------------------------------------------------------------
 
 /** The areas a page filters by, in the order its buttons show. */
-export const AREAS = ['app', 'ui', 'dashboard', 'backend', 'videos', 'jobs', 'tests', 'docs'] as const;
-export type Area = (typeof AREAS)[number];
+const AREAS = ['app', 'ui', 'dashboard', 'backend', 'videos', 'jobs', 'tests', 'docs'] as const;
+type Area = (typeof AREAS)[number];
 
 const AGENT_FILES = /^(scripts\/(agent-|user-issues|card-questions|research-team|merge-issues|tutorial-review|card-words)|\.agents\/skills\/(user-issues|tutorial-review|merge-issues|research-team|card-questions|field-diagnosis)\/)/;
 
@@ -88,7 +88,7 @@ export const inPhoneApp = (f: string): boolean =>
 // ---- who made and merged it --------------------------------------------------------------------
 
 interface Actor { __typename?: string; login?: string; name?: string | null }
-export interface Who {
+interface Who {
   kind: 'thread' | 'agent' | 'dev' | 'bot';
   /** Claude thread, Issue fix team, Tutorial video team, a developer's first name, Dependabot. */
   name: string;
@@ -148,7 +148,7 @@ interface Pull {
   mergeCommit: { oid: string } | null; author: Actor | null; mergedBy: Actor | null;
   files: { nodes: { path: string }[] } | null; commits: { nodes: { commit: { authoredDate: string } }[] } | null;
 }
-export const PULLS_QUERY = `query ($q: String!, $after: String) {
+const PULLS_QUERY = `query ($q: String!, $after: String) {
   search(query: $q, type: ISSUE, first: 50, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
@@ -242,7 +242,7 @@ async function readPulls(env: { GITHUB_REPO: string; ADMIN_GITHUB_TOKEN?: string
 
 // ---- reading Expo ------------------------------------------------------------------------------------
 
-export const LINE_EXPO_QUERY = `query ($id: String!) {
+const LINE_EXPO_QUERY = `query ($id: String!) {
   app { byId(appId: $id) {
     updateBranches(offset: 0, limit: 10) { name updateGroups(offset: 0, limit: 100) { id platform createdAt gitCommitHash } }
     builds(offset: 0, limit: 60) { platform status createdAt appBuildVersion gitCommitHash buildProfile }
@@ -255,7 +255,7 @@ interface ExpoAnswer {
   } } };
   errors?: { message: string }[];
 }
-export interface ExpoMade { updates: { key: string; os: string; at: string; sha: string | null }[]; builds: { os: string; at: string; build: string; sha: string }[] }
+interface ExpoMade { updates: { key: string; os: string; at: string; sha: string | null }[]; builds: { os: string; at: string; build: string; sha: string }[] }
 
 export function expoMade(a: ExpoAnswer): ExpoMade {
   const app = a.data?.app?.byId;
@@ -276,7 +276,7 @@ export interface PhoneRuns {
   hours: [string, string, string, string, number][];
   days: [string, string, string, string, number][];
 }
-export const RELEASE_LINE_SQL = 'select diag.ops_release_line($1::int) as v';
+const RELEASE_LINE_SQL = 'select diag.ops_release_line($1::int) as v';
 
 /** The time a store version names: the merge's time in UTC (apps/mobile/app.config.js), "2026.1121.2103". */
 export function versionTime(v: string): number | null {
@@ -332,7 +332,7 @@ export function placeOnPhones(merges: LineMerge[], expo: ExpoMade | null, runs: 
 
 // ---- failures each hour --------------------------------------------------------------------------------
 
-export interface ErrorKind {
+interface ErrorKind {
   id: string; label: string; group: string; total: number;
   /** [hours since the line's first hour, count, hours it covers (1, or 24 for a day before diag.hourly's days)]. */
   s: [number, number, number][];
@@ -363,7 +363,7 @@ export function errorKinds(runs: PhoneRuns | null, h0: number): ErrorKind[] {
 
 // ---- the answer ---------------------------------------------------------------------------------------------
 
-export interface Timeline {
+interface Timeline {
   /** The line's first hour and now. */
   from: string; now: string;
   merges: LineMerge[];
