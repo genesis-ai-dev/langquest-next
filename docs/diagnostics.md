@@ -272,9 +272,11 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   run's class is the email service's code or `http<status>`, `unreached`
   (a time limit or lost connection), `not_configured`, `pending` (a partial
   run: the service has the email under way), or `<call>:<SQLSTATE>` for a
-  database call (`supabase/functions/_shared/jobRun.ts`); the run is handed
-  to the runtime (`EdgeRuntime.waitUntil`) so the answer cannot end it
-  unwritten.
+  database call (`emailFailureClass`, `server/jobRuns.ts`). The email
+  functions write it as every other job does, with `server/jobRuns.ts`
+  bundled into them (`npm run build:edge`); their
+  `supabase/functions/_shared/jobRun.ts` hands the write to the runtime
+  (`EdgeRuntime.waitUntil`) so the answer cannot end it unwritten.
 - What a run says when it goes wrong. A run keeps at most 100 numbers, the
   `_5xx` and `_429` ones first (`diag.numbers`). An error's class
   (`errorClassOf`, `server/jobRuns.ts`) is what it was doing (a DbError's

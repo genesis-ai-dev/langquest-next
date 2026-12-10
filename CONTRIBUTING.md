@@ -40,7 +40,7 @@ last hour, and the push to `main` runs none for the commit the queue passed
 
 | Job | What fails it | Run it here |
 | --- | --- | --- |
-| `checks` | typecheck; lint (what may import what); a server call that a supported store build makes and this change takes away (`npm run server-calls`, decisions.md 151); the push delivery bundle behind its source | `npm run guardrails` |
+| `checks` | typecheck; lint (what may import what); a server call that a supported store build makes and this change takes away (`npm run server-calls`, decisions.md 151); what the Edge Functions take from `server/` behind its source, or a function importing supabase-js at another version than the lockfile's (`npm run build:edge`) | `npm run guardrails` |
 | `unit`, `coverage` | a unit, property or model test (over its timeout in `vitest.config.ts`), in three shards (`scripts/unit-shards.ts`); coverage under its threshold, on the shards merged | `npm run guardrails` |
 | `server` | SQL smokes, SQL-to-core parity, the client and v2 import integration tests (which fail, not skip, when the stack does not answer) | `npm run guardrails -- --all` (Docker) |
 | `web-smoke` | the release web export (and its JavaScript size budget in `apps/mobile/scripts/export-web.mjs`) in Chromium, Firefox, WebKit | `npm run guardrails -- --web` for the build and budget, `npm run test:web-smoke` for the browsers |
@@ -61,19 +61,19 @@ A new job gets its row here.
    touches the server, sync or a screen a `@p0` test covers). It says when
    the branch is behind `main`.
 3. Push without `--no-verify`. The git hooks in `.githooks` (enabled by
-   `npm install`) rebuild the worker bundle and run the fast checks. When
-   step 2 passed with nothing uncommitted or untracked and the push sends
-   that commit's files, the pre-push hook says so and does not run them
-   again (`scripts/guardrails-passed.mjs`); commit after step 2 and it runs
-   them.
+   `npm install`) rebuild what the Edge Functions take from `server/` and
+   run the fast checks. When step 2 passed with nothing uncommitted or
+   untracked and the push sends that commit's files, the pre-push hook says
+   so and does not run them again (`scripts/guardrails-passed.mjs`); commit
+   after step 2 and it runs them.
 
 ### When branches collide, or a check is red
 
 Things parallel branches collide on, which only show on the merge with
 `main`: a migration's 14-digit version (`scripts/migrations.test.ts`), the
 web size budget (two branches can each fit alone and not together), and the
-worker bundle. Decisions do not collide: each new one is a file of its own,
-named by its date (`docs/decisions/README.md`).
+Edge Functions' bundle. Decisions do not collide: each new one is a file of
+its own, named by its date (`docs/decisions/README.md`).
 
 When a check is red, read its log first (`gh run view <run> --log-failed`),
 and find whether the cause is the change, `main`, or a flaky test. A test

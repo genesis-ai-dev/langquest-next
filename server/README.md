@@ -68,8 +68,15 @@ A local stack runs it the same way: `npm run web:dev` (and `npm run dev`)
 fires the job tick every minute (`scripts/job-tick.mjs`, decisions.md 148),
 so the pass needs the Worker and Docker running; a database alone gets no
 Inbox rows from work, listings or snapshots.
-`npm run build:push-delivery` bundles `pushDeliveryEdge.ts` and `pushDelivery.ts`
-for the `push-delivery` Edge Function, which sends what the database queued
+Edge Functions take code from here only bundled, never copied by hand
+(`docs/decisions/2026-12-10-edge-functions-take-server-code-by-bundling.md`):
+`npm run build:edge` (`scripts/build-edge.mjs`) bundles `pushDeliveryEdge.ts`
+and `pushDelivery.ts` into the `push-delivery` Edge Function, and `jobRuns.ts`
+into `supabase/functions/_shared/server/jobRuns.js` (with its types), which
+the email functions' `_shared/jobRun.ts` wraps. supabase-js is not bundled:
+every function imports `npm:@supabase/supabase-js` at the version
+`package-lock.json` installs, and the build stops when a hand-written one
+names another. `push-delivery` sends what the database queued
 for phones every minute (decisions.md 68). Migration
 `20261026170400_push_delivery_when_waiting.sql` schedules that, once a minute and only when something is waiting, wherever the
 Vault secrets `langquest_project_url` and
@@ -140,13 +147,15 @@ Merging to `main` deploys the hosted project through Supabase's GitHub
 integration (decisions.md 42). No token is stored in GitHub. It applies new
 migrations and deploys the functions and storage buckets declared in
 `supabase/config.toml`; auth, API and seed settings are not pushed by it.
-The guardrails `checks` job refuses a worker bundle behind its source, since
-the bundle is what gets deployed. Nobody rebuilds it by hand: the
+The guardrails `checks` job refuses what the functions take from `server/`
+(the push delivery bundle, `_shared/server`) behind its source, since that
+is what gets deployed. Nobody rebuilds it by hand: the
 `pre-commit` and `post-merge` hooks in `.githooks` (enabled by
-`npm install`) run `npm run build:push-delivery` when a commit or a merge commit
-changes what it is built from, and add the result to it. A rebase, or a
+`npm install`) run `npm run build:edge` when a commit or a merge commit
+changes what it is built from (`server/`, the build script, or the lockfile,
+which names supabase-js's version), and add the result to it. A rebase, or a
 commit made with `--no-verify`, skips them; the guardrails check then says
-to run `npm run build:push-delivery`.
+to run `npm run build:edge`.
 
 The integration's settings live in the Supabase dashboard (Project Settings,
 Integrations, GitHub), so they are recorded here. Change them there and here

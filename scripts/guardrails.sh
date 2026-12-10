@@ -80,10 +80,11 @@ npm run --silent server-calls
 step "Unit, property and model tests, with coverage thresholds"
 npm run --silent test:coverage
 
-step "Push delivery bundle matches its source"
-npm run --silent build:push-delivery
-if ! git diff --quiet -- supabase/functions; then
-  echo "x the bundle was behind its source; it is rebuilt now. Commit supabase/functions."
+step "What the Edge Functions take from server/ matches its source"
+npm run --silent build:edge
+# A file the build writes that git does not have yet is behind too.
+if ! git diff --quiet -- supabase/functions || [ -n "$(git ls-files --others --exclude-standard -- supabase/functions/push-delivery supabase/functions/_shared/server)" ]; then
+  echo "x what supabase/functions builds from server/ was behind its source; it is rebuilt now. Commit supabase/functions."
   exit 1
 fi
 echo "yes"
