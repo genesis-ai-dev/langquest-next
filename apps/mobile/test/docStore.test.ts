@@ -298,6 +298,35 @@ describe('loadDocs', () => {
     expect(fake.get).toHaveBeenCalledTimes(2);
   });
 
+  // An opened passage's guide waited for every kept passage's guides, or every Bible others share, to come first (Carl, 2026-12-10).
+  it('a first read does not wait behind a longer read of the same documents, which then leaves out what came', async () => {
+    const s = await store();
+    const guide = await s.prepareDoc(versification);
+    const again = await store();
+    const many = [...Array.from({ length: 250 }, (_, i) => sha(`missing ${i}`)), guide.hash];
+    const answers: (() => void)[] = [];
+    fake.get.mockImplementation((_org, hashes) => new Promise((done) => {
+      answers.push(() => done({ data: hashes.includes(guide.hash) ? [{ hash: guide.hash, body: guide.text }] : [], error: null }));
+    }));
+    const long = again.loadDocs('org1', many);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const first = again.loadDocs('org1', [guide.hash], { first: true });
+    const alike = again.loadDocs('org1', [guide.hash], { first: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    // The guide alone, while the long read's first hundred are still on their way.
+    expect(fake.get.mock.calls.map(([, hashes]) => hashes.length)).toEqual([100, 1]);
+    answers[1]!();
+    expect([(await first).size, (await alike).size]).toEqual([1, 1]);
+    answers[0]!();
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[2]!();
+    // The last of the long read's hundreds is the fifty without the guide; it is given the guide all the same.
+    await vi.waitFor(() => expect(answers).toHaveLength(4));
+    answers[3]!();
+    expect(fake.get.mock.calls.map(([, hashes]) => hashes.length)).toEqual([100, 1, 100, 50]);
+    expect([...(await long).keys()]).toEqual([guide.hash]);
+  });
+
   it('asks a hundred at a time, one request after another, and none after a refusal', async () => {
     const again = await store();
     const many = Array.from({ length: 150 }, (_, i) => sha(`missing ${i}`));

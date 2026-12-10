@@ -4508,6 +4508,7 @@
       "studySteps_few": "{{name}} · {{done}} من {{count, number}} خطوات",
       "studySteps_many": "{{name}} · {{done}} من {{count, number}} خطوة",
       "studySteps_other": "{{name}} · {{done}} من {{count, number}} خطوة",
+      "connectForGuides": "اتصل لتحميل أدلة الدراسة.",
       "record": "سجّل",
       "yourParts": "أجزاؤك مُسجَّلة، ولم تُنشر بعد.",
       "someParts": "بعض الأجزاء مُسجَّلة، ولم تُنشر بعد.",
