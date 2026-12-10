@@ -75,7 +75,7 @@ function joinAsked(createdAt: string): string {
  * The open language's four questions (demo ADR-039), for those who get a
  * language ready: an admin who may take My Work to Get ready. Null for
  * everyone else, and once the language is ready (what helps them is offered,
- * never required: simple/adminModel.ts readiness).
+ * never required: admin/adminModel.ts readiness).
  */
 function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
   if (!ctx.session.isAdmin || !ctx.languageId || !canGo(ctx.session, 'my_work', 'get_ready')) return null;
