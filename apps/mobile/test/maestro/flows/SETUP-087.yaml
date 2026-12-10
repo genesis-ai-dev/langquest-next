@@ -1,10 +1,10 @@
-# SETUP-086 The app stops part way through New language (a store update, a
+# SETUP-087 The app stops part way through New language (a store update, a
 # crash, the phone turned off) and opens there again, with the answers
 # (docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md,
 # amended 2026-12-09). Phones keep the open page on each move; a browser
 # does not, so this is a phone flow.
 appId: com.frontierrnd.langquestnext
-name: "SETUP-086 New language opens again after the app stops"
+name: "SETUP-087 New language opens again after the app stops"
 tags:
   - setup
   # Run alone with this tag.
@@ -83,7 +83,7 @@ tags:
 - extendedWaitUntil:
     visible: "2 of 6 · Content"
     timeout: 20000
-- takeScreenshot: SETUP-086-1-before-stop
+- takeScreenshot: SETUP-087-1-before-stop
 # The app stops with no warning, as a store update stops it, and is opened again.
 - stopApp
 - launchApp:
@@ -122,7 +122,7 @@ tags:
     visible: "2 of 6 · Content"
     timeout: 60000
 - assertVisible: "Reopen Kilo"
-- takeScreenshot: SETUP-086-2-after-start
+- takeScreenshot: SETUP-087-2-after-start
 # Back keeps the earlier answer: The Bible is still chosen.
 - tapOn: "Back"
 - extendedWaitUntil:

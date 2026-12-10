@@ -2146,7 +2146,7 @@ Expected:
 
 ---
 
-### SETUP-086 The app stops part way through New language and opens there again
+### SETUP-087 The app stops part way through New language and opens there again
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A phone keeps the open page on each move, so any restart opens it again: a
