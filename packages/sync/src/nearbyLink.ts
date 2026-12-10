@@ -189,7 +189,7 @@ export interface NearbyCrypto {
   hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: string, length: number): Uint8Array;
   x25519Pair(): { secret: Uint8Array; public: Uint8Array };
   x25519(secret: Uint8Array, theirPublic: Uint8Array): Uint8Array;
-  /** Set on a build that can offer X25519MLKEM768. Absent, this phone speaks X25519 only. */
-  mlkem768?: NearbyMlKem768;
+  /** Every opening is X25519MLKEM768 (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). */
+  mlkem768: NearbyMlKem768;
   randomBytes(size: number): Uint8Array;
 }

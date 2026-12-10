@@ -26,7 +26,7 @@ First filled in: 2026-09-30, Caleb Koster, with Claude.
 | Default language | English (United States), en-US |
 | App or game | App |
 | Free or paid | Free (cannot become paid later) |
-| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both, when both phones speak it, and from X25519 alone with an older phone; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
+| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
 | Developer account | The organization account (D-U-N-S) that publishes LangQuest v2; not subject to the 12-tester rule for new personal accounts |
 | Track | Production: every new build that a merge to `main` makes goes to production review and is public once approved, with no staged rollout (decisions.md 157, which replaced decision 45's internal testing only). Carried builds (decisions.md 246) go to the alpha track as drafts, are never released there or sent to review, and their Play-signed universal APK is offered at `https://next.langquest.org/apk/<name>` for phones with no Play Store or no internet (Distribution, below) |
 | Managed publishing | Off |
@@ -126,7 +126,7 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Question | Answer |
 | --- | --- |
 | Collects or shares required data types | Yes |
-| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from X25519MLKEM768 (ML-KEM-768 and X25519, HKDF over both) when both phones speak it, and from X25519 alone with an older phone, that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
+| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from X25519MLKEM768 (ML-KEM-768 and X25519, HKDF over both), on every link a teammate or a QR-started join opens, that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
 | Account creation | Username, password and other authentication: an email and password (someone with a LangQuest v2 account signs in with that account's email and password, which our server checks with LangQuest v2, our own app, once; decisions.md 94); or, for someone joining by invite with no email, the invite itself (a one-time QR code) makes the account, and they get back in with a one-time code from someone who can invite them, or with their sign-in name and a password if they set one (docs/invites-and-accounts.md, decisions.md 59), until they add an email of their own on Edit Profile, which they then sign in with (LAN-304); or, on Android in an organization with joining offline on, for someone a teammate let in with no internet, an account made the first time their phone reaches our server, from the teammate's signed invitation, with an id that follows from a key their phone made, and signed in once by proof of that key, after which they get back in as other looked-after accounts do (decisions.md 243, 244); no OAuth. LangQuest's own Global Viewer accounts (support staff, decisions.md 158) also enter a code from an authenticator app; no user of the app is asked for one, and nothing new is collected from users |
 | Account deletion URL | https://next.langquest.org/delete-account |
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
@@ -645,15 +645,13 @@ web browsing, app interactions beyond diagnostics, other personal info.
 Play Console's "US export laws" is a declaration that the app complies, not a
 questionnaire, so its wording does not change; what it covers does. From
 phase 3 the Android app has its own encrypted protocol between phones,
-besides HTTPS: X25519 key agreement (from 2026-12-09, X25519MLKEM768, which is
-ML-KEM-768 and X25519 together, when both phones have it, and X25519 alone with
-an older phone), HKDF and HMAC with SHA-256 and Ed25519 signatures
-(`@noble/curves`, `@noble/hashes` and, from 2026-12-09, `@noble/post-quantum`,
-code inside the app), and
-AES-256-GCM for every frame and file (the module, on Android's own
+besides HTTPS: X25519MLKEM768 key agreement (ML-KEM-768 and X25519 together,
+on every link between phones, a QR-started join's too, from 2026-12-10;
+X25519 alone before that), HKDF and HMAC with SHA-256 and Ed25519 signatures
+(`@noble/curves`, `@noble/hashes` and `@noble/post-quantum`, code inside the
+app), and AES-256-GCM for every frame and file (the module, on Android's own
 `javax.crypto`), all published standard algorithms, used to protect the
-team's own data. That
-is mass-market encryption of the kind the US Export Administration
+team's own data. That is mass-market encryption of the kind the US Export Administration
 Regulations treat under 5D992.c; the developer must confirm that
 classification, and whether a self-classification report is due, before the
 build with it goes to review. From phase 5 iPhones carry the same protocol;
@@ -726,7 +724,7 @@ this block.
       "error": ["code", "errorId", "fatal", "name", "where"],
       "expected": ["code", "count", "name", "where"],
       "fill": ["event", "headKb", "ms", "msToMap", "passages", "reason", "rows", "why"],
-      "nearby": ["adv", "aim", "alone", "awakeWorkMin", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "card", "cardsConnect", "cardsKeep", "cardsRecordings", "cardsSettings", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hostedForRun", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "limit", "link", "localNet", "maxMeetMs", "maxUnmatched", "maybe", "mlkem", "mlkemRetried", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "tap", "taps", "upCode", "viaDirect", "waitMs", "waitingMine", "waitingTheirs", "why"],
+      "nearby": ["adv", "aim", "alone", "awakeWorkMin", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "card", "cardsConnect", "cardsKeep", "cardsRecordings", "cardsSettings", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hostedForRun", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "limit", "link", "localNet", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "tap", "taps", "upCode", "viaDirect", "waitMs", "waitingMine", "waitingTheirs", "why"],
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
       "open": ["cold", "loadMs", "ms", "pulled", "sessions", "snapshotMs", "syncs"],
       "snapshot": ["bytes", "chunks", "ms", "outcome", "repeats", "resumedChunks", "savedChunks", "seq", "why", "writeMs"],

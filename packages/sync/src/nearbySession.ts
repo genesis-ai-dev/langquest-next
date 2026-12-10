@@ -1,13 +1,13 @@
 import { CLOCK_AHEAD_TOLERANCE_MS, LINES_VERSION, NEARBY_PROTOCOL, pickProtocol, REDUCER_VERSION, type LibraryFile } from '@langquest-next/core';
 import {
-  base64urlEncode, bytesToHex, certificateSignedAt, concatBytes, labelKeysOf, libraryLinkFormat, utf8Encode, checkChain, handedKeyHolds, issueInviteLink, joinPictures, newcomerProfileId, type JoinPass, type WorkerLink, holdingsFilesHash, holdingsText, isBase64url, mergeHoldings, NEARBY_BUDGET, NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, type InviteLink, NEARBY_OPENING_BYTES, NEARBY_OPENING_HYBRID_I_BYTES, NEARBY_OPENING_HYBRID_R_BYTES, nearbyBytes, parseRevocationList, proofText, signedBy, summaryOf, summaryText, withMyHolding, type ChainLink, type ChainVerdict, type DiscoveryKey, type HoldingEntry, type Holdings, type RevocationList, type WantedFile
+  base64urlEncode, bytesToHex, certificateSignedAt, labelKeysOf, libraryLinkFormat, utf8Encode, checkChain, handedKeyHolds, issueInviteLink, joinPictures, newcomerProfileId, type JoinPass, type WorkerLink, holdingsFilesHash, holdingsText, isBase64url, mergeHoldings, NEARBY_BUDGET, NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, type InviteLink, NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyBytes, parseRevocationList, proofText, signedBy, summaryOf, summaryText, withMyHolding, type ChainLink, type ChainVerdict, type DiscoveryKey, type HoldingEntry, type Holdings, type RevocationList, type WantedFile
 } from '@langquest-next/core/nearby';
 import { chainAsSigned, chainNameOf, type NearbyChainName, type NearbyGate, type NearbyIntake, type NearbyPage, type NearbyReceipt, type NearbySigned, type NearbySigner } from './nearbyIntake';
 import { nearbyCodeOf, type NearbyDiagCode } from './nearbyDiag';
 import { nearbyDayOf, nearbyFirstDayWithin, type NearbyKeep } from './nearbyKeep';
 import { CopyRefused, docsLackingOf, docsListOf, libraryFilesNamed, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy, type CopyAsker, type CopyNoReason, type CopyProgress, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyCopySource, type NearbyLibrary, type NearbyListedDocs, type StartingCopyTaken, type StartingCopyTarget } from './nearbyCopy';
-import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyMlKem768, NearbyRadio } from './nearbyLink';
-import { attemptKeysOf, checkOpeningHybridI, checkOpeningHybridR, checkOpeningI, checkOpeningR, findTagOf, makeOpeningHybridI, makeOpeningHybridR, makeOpeningI, makeOpeningR, openingKeyHybridOf, openingKeyOf, openingPinOf, sameBytes, sessionKeysHybridOf, sessionKeysOf, type NearbyHybridCrypto, type NearbySessionKeys } from './nearbyOpening';
+import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyRadio } from './nearbyLink';
+import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOfI, sessionKeysOfR, type NearbySessionKeys } from './nearbyOpening';
 import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
 import { OfflineError, passIdOfChain } from './types';
 
@@ -229,11 +229,6 @@ export interface NearbySessionOptions {
     drawn?: { nonce: Uint8Array; eph: { secret: Uint8Array; public: Uint8Array } };
     /** A QR link's newcomer: the code's pin (`openingPinOf`). An opening that does not match it gets silence. */
     pin?: Uint8Array;
-    /**
-     * `x25519mlkem768` offers the hybrid opening and still accepts the X25519 one.
-     * Absent, this phone speaks X25519 only. A QR link (`pin` or `drawn`) stays on X25519.
-     */
-    form?: 'x25519mlkem768';
   };
   generations?: NearbyGenerations;
   /** The initiator connected under a generation below its newest: it holds back its `hello`. */
@@ -498,10 +493,6 @@ export interface NearbySessionReport {
   names: NearbyChainName[];
   /** The tag worked out from a chain that checked, when the read gate or the tag heard then refused it: the room does not pick that phone again. */
   refusedTag: string | null;
-  /** This session's keys came from X25519MLKEM768. Absent, from X25519 alone (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md). */
-  mlkem?: true;
-  /** On a phone that takes X25519MLKEM768, whether the teammate's Hello said it does too (`OPENING_MLKEM768_ABILITY`). Absent before Hello. */
-  peerMlkem?: boolean;
   /** Their hello said a range this build shares nothing with: get a newer app from a teammate or the store. */
   newerAppNeeded: boolean;
   /** Their clock and this phone's differ by over five minutes. */
@@ -634,14 +625,6 @@ export const NEARBY_NAMES_REPORTED = 64;
 
 /** Hello's ability that says this phone's plan lets a phone that cannot host join a Wi-Fi Direct group as a plain client (phase 5). */
 export const JOIN_DIRECT_ABILITY = 'join-direct';
-
-/**
- * Hello's ability that says this phone opens with X25519MLKEM768 and takes that opening
- * (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md). A session that opened with
- * X25519 alone learns from it whether the teammate is an older phone, so the room opens with
- * X25519MLKEM768 again with a teammate whose first try went unanswered for another reason.
- */
-export const OPENING_MLKEM768_ABILITY = 'opening-mlkem768';
 /**
  * This phone answers `copy-ask` `held` and serves the library documents its language uses of every
  * format (2026-11-24): with `starting-copy` on the same versions, and with `library` on any.
@@ -1181,27 +1164,6 @@ export class NearbySession {
 
   // ---- step 1: the opening -----------------------------------------------------
 
-  /**
-   * This phone takes X25519MLKEM768 on a room's link, whichever opening this session used: what its Hello says, and when it
-   * reads the teammate's (2026-12-09). An initiator that opened with X25519, because the room tried it at once after an offer
-   * got no answer, still says it and still learns what the teammate can take. Never on a link a QR code began.
-   */
-  private takesMlkem(): boolean {
-    const { pin, drawn } = this.opt.opening;
-    return this.crypto.mlkem768 !== undefined && pin === undefined && drawn === undefined;
-  }
-
-  /** The hybrid opening, or nothing when this phone speaks X25519 only, or this link is a QR link. */
-  private hybridKem(): NearbyMlKem768 | undefined {
-    const { form, pin, drawn } = this.opt.opening;
-    if (form !== 'x25519mlkem768' || pin !== undefined || drawn !== undefined) return undefined;
-    return this.crypto.mlkem768;
-  }
-
-  private hybridCrypto(kem: NearbyMlKem768): NearbyHybridCrypto {
-    return { ...this.crypto, mlkem768: kem };
-  }
-
   /** True once both sides have proved they hold `kSess`. A phone that has not says nothing at all. */
   private async open(): Promise<boolean> {
     const opened = this.opt.role === 'i' ? await this.openAsInitiator() : await this.openAsResponder();
@@ -1214,98 +1176,47 @@ export class NearbySession {
     return true;
   }
 
+  /** X25519MLKEM768, the only opening (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). A phone that cannot open it reads it as a stranger's and says nothing. */
   private async openAsInitiator(): Promise<NearbySessionKeys | null> {
-    const kem = this.hybridKem();
-    if (kem) return this.openHybridAsInitiator(kem);
-    const { kSess, salt } = this.opt.opening;
+    const { kSess, salt, pin } = this.opt.opening;
     const kOpen = openingKeyOf(this.crypto, kSess);
     const mine = makeOpeningI(this.crypto, kOpen, salt);
     await this.link.sendOpening(mine.bytes);
-    const reply = await this.link.receiveOpening(NEARBY_OPENING_BYTES, this.tune.replyMs);
+    const reply = await this.link.receiveOpening(NEARBY_OPENING_R_BYTES, this.tune.replyMs);
     if (reply === null) {
       this.report.ended = { how: 'no-answer' };
       return null;
     }
     const checked = checkOpeningR(this.crypto, kOpen, salt, mine.bytes, reply);
-    const { pin } = this.opt.opening;
     // On a QR link, only the opening the code pinned: a rogue group that learned the secret from a photo of the code gets silence.
     const theirs = checked && (!pin || sameBytes(openingPinOf(this.crypto, checked.eph, checked.nonce), pin)) ? checked : null;
-    const keys = theirs && sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: mine.eph, ephR: theirs.eph, nonceI: mine.nonce, nonceR: theirs.nonce });
+    const keys = theirs && sessionKeysOfI(this.crypto, kSess, mine, theirs);
     if (!keys) this.report.ended = { how: 'silent' };
     return keys;
   }
 
   private async openAsResponder(): Promise<NearbySessionKeys | null> {
-    const { kSess, salt, seen } = this.opt.opening;
+    const { kSess, salt, seen, drawn } = this.opt.opening;
     const { openCloseMinMs: low, openCloseMaxMs: high } = this.tune;
     const started = this.opt.time.now();
     const [a, b] = this.crypto.randomBytes(2);
     const deadline = low + ((a! * 256 + b!) % (Math.max(high, low) - low + 1));
-    const bytes = await this.link.receiveOpening(NEARBY_OPENING_BYTES, deadline);
+    const bytes = await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, deadline);
     const kOpen = openingKeyOf(this.crypto, kSess);
     const theirs = bytes && checkOpeningI(this.crypto, kOpen, salt, bytes);
-    // An X25519 opening is 80 bytes and checks under the X25519 key. Anything else may be the first 80 bytes of an X25519MLKEM768 opening.
-    const kem = this.hybridKem();
-    if (kem && !theirs) return this.openHybridAsResponder(kem, bytes, started, deadline);
     const nonce = theirs ? base64urlEncode(theirs.nonce) : '';
     if (!bytes || !theirs || seen?.has(nonce)) return this.silence(started, deadline, bytes !== null);
     seen?.add(nonce);
-    const mine = makeOpeningR(this.crypto, kOpen, salt, bytes, this.opt.opening.drawn);
-    const keys = sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: theirs.eph, ephR: mine.eph, nonceI: theirs.nonce, nonceR: mine.nonce });
-    if (!keys) return this.silence(started, deadline, true);
-    await this.link.sendOpening(mine.bytes);
-    return keys;
-  }
-
-  /**
-   * `i` offers X25519MLKEM768. No reply is `no-answer`, which is what an older phone gives: it reads these bytes as a
-   * stranger's. The room then tries again at once with the X25519 opening (`NearbyRoom`, `mlkemFor`).
-   */
-  private async openHybridAsInitiator(kem: NearbyMlKem768): Promise<NearbySessionKeys | null> {
-    const { kSess, salt } = this.opt.opening;
-    const crypto = this.hybridCrypto(kem);
-    const kOpen = openingKeyHybridOf(crypto, kSess);
-    const mine = makeOpeningHybridI(crypto, kOpen, salt);
-    await this.link.sendOpening(mine.bytes);
-    const reply = await this.link.receiveOpening(NEARBY_OPENING_HYBRID_R_BYTES, this.tune.replyMs);
-    if (reply === null) {
-      this.report.ended = { how: 'no-answer' };
-      return null;
-    }
-    const theirs = checkOpeningHybridR(crypto, kOpen, salt, mine.bytes, reply);
-    const keys = theirs && sessionKeysHybridOf(crypto, kSess, { secret: mine.secret, kemSecret: mine.kemSecret }, { eph: theirs.eph, kem: theirs.cipherText }, { shareI: mine.share, shareR: theirs.share, nonceI: mine.nonce, nonceR: theirs.nonce });
-    if (!keys) this.report.ended = { how: 'silent' };
-    else this.report.mlkem = true;
-    return keys;
-  }
-
-  /**
-   * `r` already read 80 bytes that are not an X25519 opening. The rest of an X25519MLKEM768 opening
-   * is read with the time left; a peer that sent only those 80 bytes gets the same silence as before.
-   */
-  private async openHybridAsResponder(kem: NearbyMlKem768, head: Uint8Array | null, started: number, deadline: number): Promise<NearbySessionKeys | null> {
-    const { kSess, salt, seen } = this.opt.opening;
-    if (!head) return this.silence(started, deadline, false);
-    const left = deadline - (this.opt.time.now() - started);
-    const rest = left > 0 ? await this.link.receiveOpening(NEARBY_OPENING_HYBRID_I_BYTES - NEARBY_OPENING_BYTES, left) : null;
-    if (!rest) return this.silence(started, deadline, true);
-    const bytes = concatBytes(head, rest);
-    const crypto = this.hybridCrypto(kem);
-    const kOpen = openingKeyHybridOf(crypto, kSess);
-    const theirs = checkOpeningHybridI(crypto, kOpen, salt, bytes);
-    const nonce = theirs ? base64urlEncode(theirs.nonce) : '';
-    if (!theirs || seen?.has(nonce)) return this.silence(started, deadline, true);
-    seen?.add(nonce);
-    let mine: ReturnType<typeof makeOpeningHybridR>;
+    let mine: ReturnType<typeof makeOpeningR>;
     try {
-      mine = makeOpeningHybridR(crypto, kOpen, salt, bytes, theirs.ek);
+      mine = makeOpeningR(this.crypto, kOpen, salt, bytes, theirs.ek, drawn);
     } catch {
+      // An encapsulation key FIPS 203 refuses: the tag checked, so only a holder of `kSess` sent it, and still it gets silence.
       return this.silence(started, deadline, true);
     }
-    const keys = sessionKeysHybridOf(crypto, kSess, { secret: mine.secret, kemShared: mine.kemShared }, { eph: theirs.eph, kem: theirs.ek }, { shareI: theirs.share, shareR: mine.share, nonceI: theirs.nonce, nonceR: mine.nonce });
+    const keys = sessionKeysOfR(this.crypto, kSess, mine, theirs);
     if (!keys) return this.silence(started, deadline, true);
     await this.link.sendOpening(mine.bytes);
-    this.report.mlkem = true;
     return keys;
   }
 
@@ -1315,7 +1226,7 @@ export class NearbySession {
     for (let more = heardBytes; more;) {
       const left = deadline - (this.opt.time.now() - started);
       if (left <= 0) break;
-      more = (await this.link.receiveOpening(NEARBY_OPENING_BYTES, left)) !== null;
+      more = (await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, left)) !== null;
     }
     return null;
   }
@@ -1436,8 +1347,7 @@ export class NearbySession {
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
       ...(exchange ? [JOIN_EXCHANGE_ABILITY] : []),
-      ...(exchange && libraryFiles ? [JOIN_WORK_SET_ABILITY] : []),
-      ...(this.takesMlkem() ? [OPENING_MLKEM768_ABILITY] : [])
+      ...(exchange && libraryFiles ? [JOIN_WORK_SET_ABILITY] : [])
     ];
   }
 
@@ -1504,7 +1414,6 @@ export class NearbySession {
     this.report.refusedTag = null;
     this.verdict = verdict;
     this.theirHello = hello;
-    if (this.takesMlkem()) this.report.peerMlkem = hello.can.includes(OPENING_MLKEM768_ABILITY);
     this.report.peer = { installKey: holder.installKey, profileId: holder.profileId, deviceId: holder.deviceId, tag, ...(holder.name ? { name: holder.name } : {}) };
     this.noteName(chainNameOf(verdict));
     this.report.clockOff = Math.abs(hello.wallMs - opt.port.nearbyWallNow) > CLOCK_AHEAD_TOLERANCE_MS;

@@ -307,11 +307,7 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
       return new NearbySession({
         role: args.role, link: args.link, crypto: pieces.crypto, orgId, languageId, deviceId: pieces.deviceId, chain: pieces.chain,
         signer: pieces.signer, rootKeys: ROOT_KEYS, gate: pieces.gate, port: client, keep,
-        opening: {
-          kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}),
-          // The room says which opening (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md).
-          ...(args.form ? { form: args.form } : {})
-        },
+        opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,

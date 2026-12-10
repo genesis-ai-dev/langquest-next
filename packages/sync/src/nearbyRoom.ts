@@ -79,12 +79,6 @@ export interface NearbyRoomSessionArgs {
   radios: Radios;
   onOpened?: () => boolean;
   otherWaiting: () => boolean;
-  /**
-   * `x25519mlkem768`: an initiator offers that opening, a responder takes it beside the X25519 one. Absent, the
-   * X25519 opening alone (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md). Set only where the room's
-   * crypto has ML-KEM-768; the caller passes it to the session's `opening.form`.
-   */
-  form?: 'x25519mlkem768';
 }
 
 export interface NearbyRoomSession {
@@ -137,16 +131,11 @@ export interface NearbyRoomTunables {
    * that keeps going goes on while it moves, and a pair whose link never holds does not try for ever.
    */
   cutAgainMax: number;
-  /**
-   * After an X25519MLKEM768 offer that got no answer, the room opens with X25519 alone to that teammate for this long,
-   * then offers X25519MLKEM768 again (2026-12-09). A Hello from that teammate decides sooner: it says what it can take.
-   */
-  mlkemAgainMs: number;
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
   scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3, mlkemAgainMs: 10 * 60_000
+  partnerGapMs: 150_000, cutAgainMax: 3
 };
 
 /**
@@ -194,7 +183,7 @@ export type NearbyRoomEvent =
 
 export interface NearbyRoomOptions {
   radio: NearbyRadio;
-  crypto: Pick<NearbyCrypto, 'publicKey' | 'sha256' | 'hmacSha256' | 'hkdfSha256' | 'randomBytes' | 'mlkem768'>;
+  crypto: Pick<NearbyCrypto, 'publicKey' | 'sha256' | 'hmacSha256' | 'hkdfSha256' | 'randomBytes'>;
   keys(): NearbyRoomKeys | null;
   facts: NearbyRoomFacts;
   openSession(args: NearbyRoomSessionArgs): NearbyRoomSession;
@@ -359,11 +348,6 @@ export class NearbyRoom {
   private connecting = false;
   private readonly strangers = new Set<NearbyRoomSession>();
   private readonly backoff = new Map<string, { fails: number; until: number }>();
-  /**
-   * Teammates this room opens with X25519 alone, by tag, until when (2026-12-09): an older phone's Hello said it cannot
-   * take X25519MLKEM768 (for the run), or an offer of it got no answer (`mlkemAgainMs`). A Hello that says it can ends it.
-   */
-  private readonly x25519Only = new Map<string, number>();
   /** A refused pair, in memory only, under the advert's tag: Hello's chain never passed, so nothing goes in `nearbyPeers`. */
   private readonly refused = new Map<string, { mine: string; theirs: string }>();
   private readonly waitingOn = new Map<string, number>();
@@ -570,7 +554,6 @@ export class NearbyRoom {
     this.unsettled.clear();
     this.formSalts = [];
     this.backoff.clear();
-    this.x25519Only.clear();
     this.everMet = false;
     await this.start(now);
   }
@@ -1022,10 +1005,9 @@ export class NearbyRoom {
       await link.close().catch(() => undefined);
       return;
     }
-    const form = this.mlkemFor(tag);
     const session = this.opt.openSession({
       role: 'i', link, salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
-      radios: this.opt.radios(this.caps), otherWaiting: () => waiting, ...(form ? { form } : {})
+      radios: this.opt.radios(this.caps), otherWaiting: () => waiting
     });
     this.session = session;
     this.sessionKey = this.keyOfTag.get(`${seen.scan}:${tag}`) ?? null;
@@ -1037,7 +1019,7 @@ export class NearbyRoom {
     }
     if (this.greetOnly.has(tag)) this.tally.greets += 1;
     this.opt.report({ t: 'session', tag, role: 'i' });
-    void this.finish(session, tag, mine, seen.summary, form !== undefined);
+    void this.finish(session, tag, mine, seen.summary);
   }
 
   /** Someone connected. Nothing is trusted, and nothing is held, until the opening checks. */
@@ -1061,7 +1043,7 @@ export class NearbyRoom {
     };
     const session: NearbyRoomSession = this.opt.openSession({
       role: 'r', link: closingWith(pipe, release), salt: base64urlDecode(salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: false, seen, radios: this.opt.radios(this.caps),
-      otherWaiting: () => false, ...(this.opt.crypto.mlkem768 ? { form: 'x25519mlkem768' as const } : {}),
+      otherWaiting: () => false,
       onOpened: () => {
         this.strangers.delete(session);
         if (!this.running || this.session || this.connecting) return false;
@@ -1095,36 +1077,12 @@ export class NearbyRoom {
     });
   }
 
-  private async finish(session: NearbyRoomSession, tag: string, mine: string, theirs: string, offeredMlkem: boolean): Promise<void> {
+  private async finish(session: NearbyRoomSession, tag: string, mine: string, theirs: string): Promise<void> {
     const report = await session.run();
-    await this.settle(session, tag, mine, theirs, report, offeredMlkem);
+    await this.settle(session, tag, mine, theirs, report);
   }
 
-  /**
-   * The opening this room offers a teammate it connects to (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md):
-   * X25519MLKEM768 where this phone has ML-KEM-768, unless that teammate is one to open with X25519 alone for now.
-   */
-  private mlkemFor(tag: string): 'x25519mlkem768' | undefined {
-    if (!this.opt.crypto.mlkem768) return undefined;
-    const until = this.x25519Only.get(tag);
-    if (until === undefined) return 'x25519mlkem768';
-    if (until > this.now) return undefined;
-    this.x25519Only.delete(tag);
-    return 'x25519mlkem768';
-  }
-
-  /**
-   * What a session says of the teammate's openings. A Hello decides: it can take X25519MLKEM768, or it is an older phone
-   * that cannot, for the run. Before any Hello, an offer that got no answer opens with X25519 alone for `mlkemAgainMs`.
-   */
-  private learnOpening(tag: string, report: NearbySessionReport, unanswered: boolean): void {
-    if (!this.opt.crypto.mlkem768) return;
-    if (report.peerMlkem === true) this.x25519Only.delete(tag);
-    else if (report.peerMlkem === false) this.x25519Only.set(tag, Number.POSITIVE_INFINITY);
-    else if (unanswered) this.x25519Only.set(tag, this.now + this.tune.mlkemAgainMs);
-  }
-
-  private async settle(session: NearbyRoomSession, tag: string | null, mine: string, theirs: string | null, report: NearbySessionReport, offeredMlkem = false): Promise<void> {
+  private async settle(session: NearbyRoomSession, tag: string | null, mine: string, theirs: string | null, report: NearbySessionReport): Promise<void> {
     const mineToSettle = this.session === session || this.connecting;
     const cutHere = this.cutForRecording === session;
     if (cutHere) this.cutForRecording = null;
@@ -1141,16 +1099,10 @@ export class NearbyRoom {
       if (this.running) await this.holdScan(false);
     }
     const { ended } = report;
-    // An X25519MLKEM768 offer nobody answered: an older phone reads it as a stranger's opening and says nothing. The same
-    // teammate is tried again at once with X25519 alone, with no back-off and nothing marked stale (2026-12-09).
-    const againNow = offeredMlkem && tag !== null && ended.how === 'no-answer';
-    if (tag !== null) this.learnOpening(tag, report, againNow);
     this.tally.sessions += 1;
-    if (tag !== null && !againNow) await this.noteSettled(tag, report);
+    if (tag !== null) await this.noteSettled(tag, report);
     if (ended.how === 'done') this.tally.done += 1;
-    if (againNow) this.tally.mlkemRetried = (this.tally.mlkemRetried ?? 0) + 1;
-    else if (ended.how === 'no-answer') this.tally.noAnswer += 1;
-    if (report.mlkem) this.tally.mlkem = (this.tally.mlkem ?? 0) + 1;
+    if (ended.how === 'no-answer') this.tally.noAnswer += 1;
     const ms = Math.max(0, this.now - (this.began.get(session) ?? this.now));
     // While LangQuest is open a finished session is summed in the room's record, so weeks offline do not fill the queue;
     // one that moved a starting copy, which is rare, writes its own, so what came of the copy is not lost in the sums.
@@ -1187,15 +1139,15 @@ export class NearbyRoom {
         // So a refused newcomer does not keep picking the same teammate.
         this.refused.set(tag, { mine, theirs: theirs ?? this.heard.get(tag)?.seen.summary ?? '' });
         this.cutWanted.delete(tag);
-      } else if (!againNow) {
+      } else {
         // `busy`, no answer to an opening, a drop, a recording here: tried again later.
         this.endedShort(tag, report, cutHere);
       }
     }
-    const heard = tag === null || againNow ? undefined : this.heard.get(tag);
+    const heard = tag === null ? undefined : this.heard.get(tag);
     if (heard) heard.stale = new Set(heard.heardBefore);
     // Heard until the session ended, though nothing scanned meanwhile, so hearing it again after a long one begins no meetup.
-    if (tag !== null && this.opt.cadence && !againNow) this.recentTags.set(tag, this.now);
+    if (tag !== null && this.opt.cadence) this.recentTags.set(tag, this.now);
     this.opt.report({ t: 'ended', tag, report });
     if (!this.running) return;
     this.peers = await this.opt.facts.peers();

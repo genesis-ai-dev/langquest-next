@@ -1,14 +1,13 @@
 import { base64urlEncode, concatBytes, utf8Encode } from '@langquest-next/core/nearby';
 import { nearbyDayOf } from '../src/nearbyKeep';
-import { channelKeysOf, findTagOf } from '../src/nearbyOpening';
-import type { NearbyCapabilities, NearbyLink, SeenPhone } from '../src/nearbyLink';
-import type { NearbyRole } from '../src/nearbySession';
+import { channelKeysOf } from '../src/nearbyOpening';
+import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
 import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, FIND, keys, newTime, record, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -1304,145 +1303,6 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       for (let i = 0; i < 24; i++) await turn(plain, time, off);
       expect(plain.pipes).toEqual([]);
       expect((await a!.phone.keep.met(0)).map((m) => m.day)).toEqual([today - 8]);
-    });
-  });
-
-  // PR 986 (2026-12-09): a phone with ML-KEM-768 offers the X25519MLKEM768 opening. An older phone reads it as a stranger's
-  // and says nothing, so the room tries the same teammate again at once with the X25519 opening, and the teammate's Hello
-  // says which opening to offer it after that. Before this, the first try waited out the back-off and the older phone's own
-  // wait to connect: the pair met 24 s after they heard each other, where two older phones meet in 4 s.
-  describe('with the X25519MLKEM768 opening', () => {
-    const OFFER = 1264;
-    const ANSWER = 1168;
-    const X25519 = 80;
-    const tagOf = (i: number) => findTagOf(people[i]!.crypto, keys.kFind, people[i]!.key);
-    /** Which of the first two phones connects: the lower tag (`choose`). */
-    const first = () => (tagOf(0) < tagOf(1) ? 0 : 1);
-    const opened = () => air.pipes.map((p) => [p.pair.sent.a.opening, p.pair.sent.b.opening]);
-    const records = (into: { t: Record<string, string>; n?: Record<string, number> }[]) => ({ room: { diag: (x: { t: Record<string, string>; n?: Record<string, number> }) => into.push(x) } });
-    const roomRecord = (into: readonly { t: Record<string, string>; n?: Record<string, number> }[]) => into.find((x) => x.t.event === 'room');
-    /** Turns until both stores hold the same events, and the seconds that took. */
-    const meet = async (pair: readonly TestRoom[], max = 60) => {
-      const from = time.now();
-      for (let i = 0; i < max; i++) {
-        await turn(air, time, pair);
-        const ends = pair.map((r) => r.events.filter((e) => e.t === 'ended' && (e as { report: { ended: { how: string } } }).report.ended.how === 'done').length);
-        if (ends.every((n) => n > 0) && (await idsOf(pair[0]!.phone.store)).join() === (await idsOf(pair[1]!.phone.store)).join()) return (time.now() - from) / 1000;
-      }
-      return Infinity;
-    };
-    /** A, which met B, gains a file outside any session, so the two meet once more. */
-    const gainFile = (r: TestRoom) => {
-      shelf.set(`${r.phone.who.deviceId}/f00d`, new Uint8Array([1]));
-      r.phone.files.here.add('f00d');
-    };
-    /** The responder's radio loses the openings of the first `n` sessions: it hears nothing, as at the edge of range. */
-    const losesOpenings = (n: number) => {
-      let left = n;
-      return (link: NearbyLink, role: NearbyRole): NearbyLink => {
-        if (role !== 'r' || left <= 0) return link;
-        left -= 1;
-        return Object.assign(Object.create(link) as NearbyLink, { receiveOpening: async () => null });
-      };
-    };
-
-    it('a new phone that connects to an older one hears nothing, tries again at once with X25519, and offers it no more', async () => {
-      const n = first();
-      const into: { t: Record<string, string>; n?: Record<string, number> }[] = [];
-      const [a, b] = await rooms(2, [0, 1].map((i) => (i === n ? { mlkem: true, ...records(into) } : {})));
-      await unit(a!.phone, 'a1');
-      await unit(b!.phone, 'b1');
-      const seconds = await meet([a!, b!]);
-      expect(air.pipes.map((p) => p.from)).toEqual([[a!, b!][n]!.radio.name, [a!, b!][n]!.radio.name]);
-      // The offer, which the older phone answered with silence, then the X25519 opening both ways.
-      expect(opened()).toEqual([[OFFER, 0], [X25519, X25519]]);
-      expect(seconds).toBeLessThanOrEqual(12);
-      // They meet again for a file: X25519 at once, as the older phone's Hello said it cannot take the other.
-      gainFile([a!, b!][n]!);
-      for (let i = 0; i < 60 && air.pipes.length < 3; i++) await turn(air, time, [a!, b!]);
-      await meet([a!, b!]);
-      expect(opened()[2]).toEqual([X25519, X25519]);
-      await [a!, b!][n]!.room.stop();
-      expect(roomRecord(into)?.n).toMatchObject({ sessions: 3, done: 2, mlkemRetried: 1, noAnswer: 0 });
-      expect(roomRecord(into)?.n?.mlkem).toBeUndefined();
-    });
-
-    it('an older phone that connects to a new one opens with X25519, and the new one answers it', async () => {
-      const n = 1 - first();
-      const into: { t: Record<string, string>; n?: Record<string, number> }[] = [];
-      const [a, b] = await rooms(2, [0, 1].map((i) => (i === n ? { mlkem: true, ...records(into) } : {})));
-      await unit(a!.phone, 'a1');
-      await unit(b!.phone, 'b1');
-      expect(await meet([a!, b!])).toBeLessThanOrEqual(8);
-      expect(opened()).toEqual([[X25519, X25519]]);
-      await [a!, b!][n]!.room.stop();
-      expect(roomRecord(into)?.n).toMatchObject({ sessions: 1, done: 1 });
-      expect(roomRecord(into)?.n?.mlkemRetried).toBeUndefined();
-    });
-
-    it('two new phones open with X25519MLKEM768, and each records it', async () => {
-      const into: { t: Record<string, string>; n?: Record<string, number> }[] = [];
-      const [a, b] = await rooms(2, [{ mlkem: true, ...records(into) }, { mlkem: true, ...records(into) }]);
-      await unit(a!.phone, 'a1');
-      await unit(b!.phone, 'b1');
-      expect(await meet([a!, b!])).toBeLessThanOrEqual(8);
-      expect(opened()).toEqual([[OFFER, ANSWER]]);
-      expect(into.filter((x) => x.t.event === 'session').map((x) => x.n?.mlkem)).toEqual([1, 1]);
-      await a!.room.stop();
-      await b!.room.stop();
-      expect(into.filter((x) => x.t.event === 'room').map((x) => x.n?.mlkem)).toEqual([1, 1]);
-    });
-
-    it('two new phones whose first offer is lost meet at once with X25519, then offer X25519MLKEM768 again', async () => {
-      const [a, b] = await rooms(2, [0, 1].map((i) => ({ mlkem: true, ...(i === first() ? {} : { pipe: losesOpenings(1) }) })));
-      await unit(a!.phone, 'a1');
-      await unit(b!.phone, 'b1');
-      expect(await meet([a!, b!])).toBeLessThanOrEqual(12);
-      expect(opened()).toEqual([[OFFER, 0], [X25519, X25519]]);
-      // The new phone's Hello said it can take X25519MLKEM768: one lost opening does not cost the pair it.
-      gainFile(a!);
-      for (let i = 0; i < 60 && air.pipes.length < 3; i++) await turn(air, time, [a!, b!]);
-      await meet([a!, b!]);
-      expect(opened()[2]).toEqual([OFFER, ANSWER]);
-    });
-
-    it('an X25519 try that also gets no answer waits out the back-off, as any other, and is not tried again at once', async () => {
-      const [a, b] = await rooms(2, [0, 1].map((i) => ({ mlkem: true, ...(i === first() ? {} : { pipe: losesOpenings(2) }) })));
-      await unit(a!.phone, 'a1');
-      await unit(b!.phone, 'b1');
-      const from = time.now();
-      for (let i = 0; i < 60 && air.pipes.length < 3; i++) await turn(air, time, [a!, b!]);
-      const thirdAt = (time.now() - from) / 1000;
-      // The offer and the X25519 try at once, both lost.
-      expect(opened().slice(0, 2)).toEqual([[OFFER, 0], [X25519, 0]]);
-      // No third try before the back-off is out: the other phone's own wait to connect may come first.
-      expect(thirdAt).toBeGreaterThanOrEqual(NEARBY_ROOM_DEFAULTS.retryMs / 1000);
-      expect(await meet([a!, b!])).toBeLessThan(Infinity);
-    });
-
-    it('with no Hello since an offer got no answer, the room offers X25519MLKEM768 again after mlkemAgainMs', async () => {
-      // Both phones lose every opening they hear, so no Hello ever comes. What the connecting phone tries is all that is read.
-      const AGAIN = 120_000;
-      const [a, b] = await rooms(2, [0, 1].map(() => ({ mlkem: true, pipe: losesOpenings(1_000), room: { tunables: { mlkemAgainMs: AGAIN }, idleLimitMs: 3_600_000 } })));
-      const [c, w] = first() === 0 ? [a!, b!] : [b!, a!];
-      const from = time.now();
-      const tries = () => air.pipes.filter((p) => p.from === c.radio.name).map((p) => p.pair.sent.a.opening);
-      /** Turns until the connecting phone has made `n` tries. */
-      const until = async (n: number) => {
-        for (let i = 0; i < 60 && tries().length < n; i++) await turn(air, time, [a!, b!]);
-        return time.now() - from;
-      };
-      await until(2);
-      expect(tries()).toEqual([OFFER, X25519]);
-      // The teammate gains work, so it is worth another try: X25519, while the two minutes run.
-      await unit(w.phone, 'w1');
-      expect(await until(3)).toBeLessThan(AGAIN);
-      expect(tries()[2]).toBe(X25519);
-      // Once they are out, the offer comes back, and X25519 at once after it.
-      for (let i = 0; i < AGAIN / 2_000; i++) await turn(air, time, [a!, b!]);
-      await unit(w.phone, 'w2');
-      await until(5);
-      expect(tries().slice(3, 5)).toEqual([OFFER, X25519]);
     });
   });
 

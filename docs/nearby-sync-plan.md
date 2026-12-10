@@ -2317,62 +2317,64 @@ JavaScript, then calls it again with connecting allowed. A phone that answers `b
 answer to an opening, is tried again later. The room says "Up to date" when this returns
 null.
 
-**Session keys.** Each side makes an X25519 key `eph` for this channel and a 32-byte
-`nonce`, with randomness from `expo-crypto`. Role `i` is the GATT client or the QR joiner,
-and role `r` the other. Nothing readable goes out until the other side proves it holds
+**Session keys.** The opening is X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem), on every link,
+a QR link's too (`docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md`). Role
+`i`, the GATT client or the QR joiner, makes an X25519 key `eph_i`, an ML-KEM-768 key pair
+(`ek`, 1184 bytes, and its decapsulation key) and a 32-byte `nonce_i`. Role `r`, the other,
+makes an X25519 key `eph_r` and a `nonce_r`, and encapsulates to `ek` (a 1088-byte
+ciphertext and a 32-byte shared secret). Randomness comes from `expo-crypto`, ML-KEM-768's
+seed and coins included. Nothing readable goes out until the other side proves it holds
 `kSess`, because anyone can connect to a pipe, and a readable first message in a public
 format would be a certain yes that a phone runs this app, with no key needed. So the
-opening is exactly 80 raw bytes, with no JSON, no type and no version:
+opening is raw bytes, with no JSON, no type and no version, 1264 bytes from `i` and 1168
+from `r`:
 
 ```
-kOpen = HKDF-SHA256(ikm = kSess, salt = '', info = 'lq-nearby-open-v1', 32 bytes)
+kOpen = HKDF-SHA256(ikm = kSess, salt = '', info = 'lq-nearby-open-x25519mlkem768-v1', 32 bytes)
+share_i = ek || eph_i                 share_r = ciphertext || eph_r
 i sends nonce_i || masked_i || HMAC-SHA256(kOpen, 'i' || salt || nonce_i || masked_i)[0..16]
-        masked_i = eph_i XOR HMAC-SHA256(kOpen, 'eph-i' || salt || nonce_i)
+        masked_i = share_i XOR HKDF-SHA256(kOpen, '', 'lq-nearby-eph-i-x25519mlkem768-v1\n' || hex(salt) || '\n' || hex(nonce_i), 1216 bytes)
 r sends nonce_r || masked_r || HMAC-SHA256(kOpen, 'r' || salt || i's whole opening || nonce_r || masked_r)[0..16]
-        masked_r = eph_r XOR HMAC-SHA256(kOpen, 'eph-r' || salt || nonce_i || nonce_r)
+        masked_r = share_r XOR HKDF-SHA256(kOpen, '', 'lq-nearby-eph-r-x25519mlkem768-v1\n' || hex(salt) || '\n' || hex(nonce_i) || '\n' || hex(nonce_r), 1120 bytes)
 ```
 
 `salt` is the responder's current advert salt, which the initiator has from `openPipe` and
 native hands up with `onPipe`, and on a QR link it is the fixed bytes `qr`. The salt stops
 a frame recorded from one phone opening on another, or after a rotation. The role labels
 stop reflection, and binding `i`'s opening stops reuse of a recorded reply. The mask makes
-a raw X25519 key, whose top bit is always clear, look random. A responder keeps each
-`nonce_i` seen under the current salt in memory and treats a repeat as a stranger. It
-checks the HMAC first, and runs X25519 only after that passes. JavaScript does all of this
-with `@noble/hashes` and `@noble/curves`, and ML-KEM-768 with `@noble/post-quantum`, so
-native still never sees `kSess`, and the size is checked before anything is allocated.
-`memoryNearbyPair` mirrors the opening, so the fleet runs it too: the fleet's phones open
-with the 80-byte form, and the room's tests (`packages/sync/test/nearbyRoom.test.ts`) run
-both forms, with an older phone among new ones.
+the keys, whose bytes are not uniform (an X25519 key's top bit is always clear), look
+random. A responder keeps each `nonce_i` seen under the current salt in memory and treats
+a repeat as a stranger. It checks the HMAC first, and runs ML-KEM and X25519 only after that
+passes; an encapsulation key FIPS 203 refuses gets silence too. JavaScript does all of this
+with `@noble/hashes`, `@noble/curves` and `@noble/post-quantum` (ML-KEM-768, 0.7.1, pinned),
+so native still never sees `kSess`, and the size is checked before anything is allocated.
+`memoryNearbyPair` mirrors the opening, and `fakeSigner` runs the same ML-KEM-768 from seeds,
+so the fleet runs it too.
 
-A stranger gets silence. Wrong bytes, a repeat and no bytes at all get the same thing:
-nothing, then a close at a short random deadline set from JavaScript. Such a connection
-holds nothing: it does not count as an open pipe, hold off rotation, stop scanning or make
-the phone busy. A busy phone replies with its opening and then sends `bye` `busy`, sealed.
-For the initiator, no reply by a deadline counts as `busy` in `NearbyRoom`, and the QR
-screen says to ask for a new code. Both sides count these locally in the diagnostics
-allowlist (open refused, no answer), because a phone silent to its peer must not be silent
-to `npm run diag`.
+A stranger gets silence. Wrong bytes, too few bytes, a repeat and no bytes at all get the
+same thing: nothing, then a close at a short random deadline set from JavaScript. Such a
+connection holds nothing: it does not count as an open pipe, hold off rotation, stop
+scanning or make the phone busy. A busy phone replies with its opening and then sends `bye`
+`busy`, sealed. For the initiator, no reply by a deadline counts as `busy` in `NearbyRoom`,
+and the QR screen says to ask for a new code. Both sides count these locally in the
+diagnostics allowlist (open refused, no answer), because a phone silent to its peer must not
+be silent to `npm run diag`.
 
-The 80-byte opening's form is frozen for the life of the app, because a phone that cannot open it
-never reaches Hello's "get a newer app". A later form gets a new `info`, and a responder tries
-every form it knows. An initiator that can speak X25519MLKEM768 offers that form first. An
-older phone reads the offer as a stranger's opening and says nothing, so the room connects to
-the same teammate again at once with this 80-byte form, with no back-off. After that it
-offers the form the teammate's Hello says it takes: Hello's `can` holds `opening-mlkem768`
-on a phone that takes X25519MLKEM768, whichever form its session used. With no Hello since
-an offer got no answer, the room uses the 80-byte form with that teammate for ten minutes
-(`mlkemAgainMs`), then offers X25519MLKEM768 again
-(`docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md`).
+The opening's form is frozen for the life of the app, because a phone that cannot open it
+never reaches Hello's "get a newer app". A build from before 2026-12-10, whose opening was 80
+bytes of X25519 alone under `lq-nearby-open-v1`, and a build since then are strangers to each
+other: each gets silence from the other. No organization but the test one had nearby sync on
+then, so no phone in the field was left behind. A later form would get a new `info`, and a
+responder would try every form it knows.
 Everything else is negotiated in Hello. Which discovery key to use follows from the
 advert, since each phone advertises under one key: the initiator uses the generation it
 matched and the responder its own newest. So neither the opening nor Hello carries a `gen`.
 Only `discovery-key`, `join-grant` and the certificate answer do, beside the key itself.
 
 ```
-th  = SHA-256(utf8('lq-nearby-th-v1\n') || eph_i || eph_r || nonce_i || nonce_r)
-ss  = X25519(my ephemeral private, their ephemeral public)    // refuse an all-zero result
-okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-v1', 128 bytes)
+th  = SHA-256(utf8('lq-nearby-th-x25519mlkem768-v1\n') || share_i || share_r || nonce_i || nonce_r)
+ss  = ML-KEM-768 shared secret || X25519(my ephemeral private, their ephemeral public)   // refuse an all-zero X25519 result
+okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-x25519mlkem768-v1', 128 bytes)
 
 first channel:  i to r = okm[0..32],  r to i = okm[32..64]
 Wi-Fi keys:     i to r = okm[64..96], r to i = okm[96..128]
@@ -2382,26 +2384,19 @@ Wi-Fi link of attempt n (its place in the arranged plan, from 0):
   i to r = ok[0..32], r to i = ok[32..64]
 ```
 
-A phone that also speaks ML-KEM-768 offers a second opening, X25519MLKEM768
-(draft-ietf-tls-ecdhe-mlkem), and still accepts the 80-byte opening above. The
-initiator sends `nonce_i || masked(ek || eph_i) || tag`, 1264 bytes, where `ek`
-is an ML-KEM-768 encapsulation key. The responder sends
-`nonce_r || masked(ciphertext || eph_r) || tag`, 1168 bytes. The mask is
-HKDF-SHA256 under the hybrid `kOpen`, of the share's length. The tag is the
-same construction as above, under `kOpen` from info
-`lq-nearby-open-x25519mlkem768-v1`. A responder reads 80 bytes first. When they
-check as the 80-byte opening, it answers with that form. When they do not, it reads
-the rest of a hybrid opening before the same deadline. Anything that does not check
-gets the same silence and the same close as on an older phone, so a stranger learns
-nothing more from a new phone. A link a QR code began stays on the 80-byte form.
+Ed25519 is not part of this opening. `i` decapsulates `r`'s ciphertext; a ciphertext that
+was changed on the way gives a different shared secret, not an error (FIPS 203's implicit
+rejection), so the first sealed frame fails to open. The session keys mix all three secrets,
+so a recording of a session stays closed to someone who later breaks X25519 unless they also
+break ML-KEM-768, even if they hold `kSess`. That matters most for a join: its `kSess` comes
+from the code's secret, which a photo of the screen gives, or, after Give the app, a crack of
+the group's Wi-Fi password, and the join carries the language's discovery key.
 
-```
-th  = SHA-256(utf8('lq-nearby-th-x25519mlkem768-v1\n') || share_i || share_r || nonce_i || nonce_r)
-ss  = ML-KEM-768 shared secret || X25519(my ephemeral private, their ephemeral public)  // refuse an all-zero X25519 result
-okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-x25519mlkem768-v1', 128 bytes)
-```
-
-Ed25519 is not part of this opening. The channel keys are the same slices of `okm` as above.
+On a QR link the inviter is `r`. It draws `eph_r` and `nonce_r` before it shows the code
+(`drawOpening`), so the code can hold a pin on them, `SHA-256(eph_r || nonce_r)[0..16]`. Its
+ciphertext cannot be drawn ahead, since it is made to the newcomer's `ek`. The pin does not
+need it: a rogue group that learned the secret from a photo of the code can send the pinned
+`eph_r` and a ciphertext of its own, but cannot work out the X25519 secret, so it has no keys.
 
 Each attempt's link has keys of its own, because every link starts its nonces at counter 0:
 a link secured for an attempt that was then abandoned, and the goodbye it seals as it closes,
@@ -3324,7 +3319,7 @@ do decides the design:
    Play's, so this starts `docs/app-store-declarations.md`: App Privacy, the review notes
    with a video of two phones, and `nearby` on LangQuest Sample. `app.json` says
    `ITSAppUsesNonExemptEncryption: false`, and an iPhone will now carry its own encryption
-   between phones (AES-GCM, X25519, Ed25519), so that answer is checked before the build.
+   between phones (AES-GCM, X25519MLKEM768, Ed25519), so that answer is checked before the build.
    While either store build is in review, hold merges touching these files (decision 155).
 7. CI: `ios-native`, scoped as `android-native` is and in `gate.needs`, on a macOS runner,
    builds the module and runs its XCTest against `test-vectors.json`.

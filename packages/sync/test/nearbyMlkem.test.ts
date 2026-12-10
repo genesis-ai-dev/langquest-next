@@ -1,15 +1,17 @@
 import { createHash, createHmac, createPrivateKey, createPublicKey, decapsulate, diffieHellman, encapsulate, hkdfSync, type KeyObject } from 'node:crypto';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
-import { concatBytes, MLKEM768_CT_BYTES, MLKEM768_EK_BYTES, NEARBY_OPENING_HYBRID_I_BYTES, NEARBY_OPENING_HYBRID_R_BYTES, openingTagInputI, openingTagInputR, utf8Encode } from '@langquest-next/core/nearby';
+import { concatBytes, MLKEM768_CT_BYTES, MLKEM768_EK_BYTES, NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, openingTagInputI, openingTagInputR, utf8Encode } from '@langquest-next/core/nearby';
 import type { NearbyCrypto } from '../src/nearbyLink';
-import { checkOpeningHybridI, checkOpeningHybridR, makeOpeningHybridI, makeOpeningHybridR, openingKeyHybridOf, sessionKeysHybridOf, type NearbyHybridCrypto } from '../src/nearbyOpening';
+import { checkOpeningI, checkOpeningR, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
 import { fakeSigner } from '../src/testing/memoryNearbyLink';
 
 /**
- * The X25519MLKEM768 opening (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md), proved two ways.
+ * The X25519MLKEM768 opening, the only one (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md), proved
+ * two ways.
  *
- * Fixed values: phones on different versions of the app's JavaScript meet each other for months, so a change to these
- * bytes or keys must be a new opening with a new ability in Hello, never an edit. The values below are frozen.
+ * Fixed values: phones on different versions of the app's JavaScript meet each other for months, and a phone that cannot
+ * open the other's opening never reaches Hello to hear "get a newer app". So these bytes and keys never change: the values
+ * below are frozen.
  *
  * OpenSSL: every step is worked out again from the decision's text with Node's own crypto, and ML-KEM-768 with OpenSSL's
  * (FIPS 203, in OpenSSL 3.5), not with `@noble/post-quantum`, which the phone runs. OpenSSL makes the encapsulation key
@@ -23,7 +25,7 @@ const SALT = new Uint8Array([1, 2, 3, 4, 5, 6]);
 const K_SESS = new Uint8Array(32).fill(4);
 
 /** A fleet signer with the phone's ML-KEM-768, that keeps each key seed and each set of coins it draws. */
-function recorded(name: string): NearbyHybridCrypto & { seeds: Uint8Array[]; coins: Uint8Array[] } {
+function recorded(name: string): NearbyCrypto & { seeds: Uint8Array[]; coins: Uint8Array[] } {
   const base: NearbyCrypto = fakeSigner(name);
   const seeds: Uint8Array[] = [];
   const coins: Uint8Array[] = [];
@@ -59,15 +61,14 @@ const xor = (a: Uint8Array, b: Uint8Array) => a.map((x, k) => x ^ b[k]!);
 function both() {
   const i = recorded('mlkem-vectors-i');
   const r = recorded('mlkem-vectors-r');
-  const kOpen = openingKeyHybridOf(i, K_SESS);
-  const oi = makeOpeningHybridI(i, kOpen, SALT);
-  const seenI = checkOpeningHybridI(r, kOpen, SALT, oi.bytes)!;
-  const or = makeOpeningHybridR(r, kOpen, SALT, oi.bytes, seenI.ek);
-  const seenR = checkOpeningHybridR(i, kOpen, SALT, oi.bytes, or.bytes)!;
-  const t = { shareI: oi.share, shareR: or.share, nonceI: oi.nonce, nonceR: or.nonce };
-  const ki = sessionKeysHybridOf(i, K_SESS, { secret: oi.secret, kemSecret: oi.kemSecret }, { eph: seenR.eph, kem: seenR.cipherText }, t)!;
-  const kr = sessionKeysHybridOf(r, K_SESS, { secret: or.secret, kemShared: or.kemShared }, { eph: seenI.eph, kem: seenI.ek }, t)!;
-  return { i, r, kOpen, oi, or, ki, kr };
+  const kOpen = openingKeyOf(i, K_SESS);
+  const oi = makeOpeningI(i, kOpen, SALT);
+  const seenI = checkOpeningI(r, kOpen, SALT, oi.bytes)!;
+  const or = makeOpeningR(r, kOpen, SALT, oi.bytes, seenI.ek);
+  const seenR = checkOpeningR(i, kOpen, SALT, oi.bytes, or.bytes)!;
+  const ki = sessionKeysOfI(i, K_SESS, oi, seenR)!;
+  const kr = sessionKeysOfR(r, K_SESS, or, seenI)!;
+  return { i, r, kOpen, oi, or, seenR, ki, kr };
 }
 
 describe('the X25519MLKEM768 opening', () => {
@@ -80,7 +81,8 @@ describe('the X25519MLKEM768 opening', () => {
 
   it('is what the decision says, worked out again with Node and with OpenSSL\'s ML-KEM-768', () => {
     const { i, r, kOpen, oi, or, ki } = both();
-    // kOpen: HKDF-SHA256 of kSess, no salt, under its own info, so no X25519 tag ever checks as a hybrid one.
+    // kOpen: HKDF-SHA256 of kSess, no salt, under its own info, so an opening from a build before 2026-12-10, keyed with
+    // lq-nearby-open-v1, never checks here, and this one never checks there.
     expect(kOpen).toEqual(hkdf(K_SESS, new Uint8Array(0), 'lq-nearby-open-x25519mlkem768-v1', 32));
     expect(kOpen).not.toEqual(hkdf(K_SESS, new Uint8Array(0), 'lq-nearby-open-v1', 32));
 
@@ -94,7 +96,7 @@ describe('the X25519MLKEM768 opening', () => {
     const maskI = hkdf(kOpen, new Uint8Array(0), `lq-nearby-eph-i-x25519mlkem768-v1\n${hex(SALT)}\n${hex(nonceI)}`, maskedI.length);
     expect(xor(maskedI, maskI)).toEqual(concatBytes(ek, oi.eph));
     expect(oi.bytes.slice(-16)).toEqual(bytes(createHmac('sha256', kOpen).update(openingTagInputI(SALT, nonceI, maskedI)).digest()).slice(0, 16));
-    expect(oi.bytes.length).toBe(NEARBY_OPENING_HYBRID_I_BYTES);
+    expect(oi.bytes.length).toBe(NEARBY_OPENING_I_BYTES);
 
     // r: nonce || (ciphertext (1088) || X25519 public) masked || HMAC tag, bound to all of i's opening.
     const nonceR = or.bytes.slice(0, 32);
@@ -102,7 +104,7 @@ describe('the X25519MLKEM768 opening', () => {
     const maskR = hkdf(kOpen, new Uint8Array(0), `lq-nearby-eph-r-x25519mlkem768-v1\n${hex(SALT)}\n${hex(nonceI)}\n${hex(nonceR)}`, maskedR.length);
     expect(xor(maskedR, maskR)).toEqual(concatBytes(or.cipherText, or.eph));
     expect(or.bytes.slice(-16)).toEqual(bytes(createHmac('sha256', kOpen).update(openingTagInputR(SALT, oi.bytes, nonceR, maskedR)).digest()).slice(0, 16));
-    expect(or.bytes.length).toBe(NEARBY_OPENING_HYBRID_R_BYTES);
+    expect(or.bytes.length).toBe(NEARBY_OPENING_R_BYTES);
 
     // OpenSSL opens the phone's ciphertext to the phone's shared secret.
     const kemShared = bytes(decapsulate(key, Buffer.from(or.cipherText)));
@@ -129,21 +131,20 @@ describe('the X25519MLKEM768 opening', () => {
   });
 
   it('a changed ciphertext gives keys that do not match, never the right ones and never a throw', () => {
-    const { i, r, oi, or, kr } = both();
-    const wrong = or.cipherText.slice();
+    const { i, r, oi, seenR, kr } = both();
+    const wrong = seenR.cipherText.slice();
     wrong[7] = wrong[7]! ^ 0x01;
-    const t = { shareI: oi.share, shareR: or.share, nonceI: oi.nonce, nonceR: or.nonce };
-    const ki = sessionKeysHybridOf(i, K_SESS, { secret: oi.secret, kemSecret: oi.kemSecret }, { eph: or.eph, kem: wrong }, t)!;
+    const ki = sessionKeysOfI(i, K_SESS, oi, { ...seenR, cipherText: wrong })!;
     expect(ki.first.iToR).not.toEqual(kr.first.iToR);
     // FIPS 203's implicit rejection, as OpenSSL does it: the same wrong secret, not an error.
     expect(i.mlkem768.decapsulate(wrong, oi.kemSecret)).toEqual(bytes(decapsulate(opensslKeyOf(i.seeds[0]!), Buffer.from(wrong))));
     // A ciphertext of the wrong length is no key at all.
-    expect(sessionKeysHybridOf(i, K_SESS, { secret: oi.secret, kemSecret: oi.kemSecret }, { eph: or.eph, kem: wrong.slice(1) }, t)).toBeNull();
+    expect(sessionKeysOfI(i, K_SESS, oi, { ...seenR, cipherText: wrong.slice(1) })).toBeNull();
     // An encapsulation key that fails FIPS 203's check is refused: the responder makes no reply.
     const bad = oi.ek.slice();
     bad[0] = 0xff;
     bad[1] = 0xff;
-    expect(() => makeOpeningHybridR(r, openingKeyHybridOf(r, K_SESS), SALT, oi.bytes, bad)).toThrow();
+    expect(() => makeOpeningR(r, openingKeyOf(r, K_SESS), SALT, oi.bytes, bad)).toThrow();
   });
 });
 

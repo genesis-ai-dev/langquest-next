@@ -1,4 +1,5 @@
 import { createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman, hkdfSync, sign as edSign, verify as edVerify } from 'node:crypto';
+import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { type AnyEvent, type Privilege } from '@langquest-next/core';
 import {
   attestationText, base64urlEncode, bytesToHex, eventDigest, linkText, NEARBY_CERTIFICATE_MS, nearbyBytes, signJoinPass, utf8Encode, type Attestation, type ChainLink, type ChainOrg, type JoinPass, type WorkerLink
@@ -9,9 +10,10 @@ import type { Message } from '../nearbyWire';
 import { OfflineError } from '../types';
 
 /**
- * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519 under
- * `node:crypto`, keyed from a name so that a run is deterministic, and a Worker that
- * issues certificates and attestations. Node only: nothing here reaches a phone.
+ * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519 and X25519 under
+ * `node:crypto`, and ML-KEM-768 from `@noble/post-quantum` as the phone runs it, keyed from a
+ * name so that a run is deterministic, and a Worker that issues certificates and attestations.
+ * Node only: nothing here reaches a phone.
  */
 
 const seedOf = (label: string) => createHash('sha256').update(label).digest();
@@ -57,6 +59,15 @@ export function fakeSigner(installId: string): NearbyCrypto {
       privateKey: privateKey(X25519_PKCS8, mine),
       publicKey: createPublicKey({ key: { kty: 'OKP', crv: 'X25519', x: base64urlEncode(theirs) }, format: 'jwk' })
     })),
+    // Seeded from `randomBytes`, with the coins the opening passes, as `phoneCryptoOf` does: Node's own ML-KEM-768 draws its own.
+    mlkem768: {
+      pair: () => {
+        const { secretKey, publicKey } = ml_kem768.keygen(randomBytes(64));
+        return { secret: secretKey, public: publicKey };
+      },
+      encapsulate: (publicKey, coins) => ml_kem768.encapsulate(publicKey, coins),
+      decapsulate: (cipherText, secret) => ml_kem768.decapsulate(cipherText, secret)
+    },
     randomBytes
   };
 }

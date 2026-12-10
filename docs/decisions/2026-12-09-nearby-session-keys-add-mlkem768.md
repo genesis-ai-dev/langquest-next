@@ -1,6 +1,6 @@
 # Nearby session keys add an X25519MLKEM768 opening and keep the X25519 one
 
-Date: 2026-12-09 · By: Keean · Status: accepted
+Date: 2026-12-09 · By: Keean · Status: superseded by 2026-12-10-nearby-opens-only-with-x25519mlkem768
 
 Reason: the nearby opening agreed session keys with X25519 only
 (`docs/nearby-sync-plan.md`, Session keys). A later form was always going to

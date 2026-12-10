@@ -47,3 +47,11 @@ check still gets silence and the same close, so a stranger learns nothing more
 from a new phone than from an older one. An older phone reads the longer
 opening as a stranger's; the phone that sent it connects again at once with
 the 80-byte opening.
+
+Amended (2026-12-10, Carl Sauder): the opening is X25519MLKEM768 on every
+link, a QR link's too, still raw bytes with no JSON, type or version that look
+random: 1264 bytes from the initiator and 1168 from the responder. The 80-byte
+opening, and the paragraph above's fallback to it, are gone, and this opening
+is the one frozen for the life of the app
+(docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). A build
+from before that decision and a build since are strangers to each other.

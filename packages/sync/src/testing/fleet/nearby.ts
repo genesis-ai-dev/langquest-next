@@ -358,7 +358,7 @@ export class FleetNearby {
           role: args.role, link: args.link, crypto: phone.crypto, orgId: this.ctx.orgId, languageId: this.ctx.streamId,
           deviceId: phone.device.deviceId, chain: phone.chain, signer: phone.signer, rootKeys: this.worker.rootKeys,
           gate: { people: () => this.people }, port: this.port(phone.device), keep: phone.keep, files: phone.files,
-          opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}), ...(args.form ? { form: args.form } : {}) },
+          opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
           generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
           ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
           arrange: { radio, radios: args.radios }, time, budget: this.o.budget

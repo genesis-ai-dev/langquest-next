@@ -178,11 +178,6 @@ export const NEARBY_DIAG_COPY_NO = ['versions', 'not-filled', 'not-allowed', 'no
  * `run`) says which card started it (`card`: `recordings`, `keep` or `all`) and whether it was for one teammate or everyone
  * here (`aim`); Connect starts none, and its taps are the room's `taps`. An iPhone's
  * room says how its Local Network question was answered (`localNet`).
- *
- * From 2026-12-09 (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md): a session
- * whose keys came from X25519MLKEM768 says `mlkem` 1, and a room counts such sessions, `mlkem`,
- * and the X25519MLKEM768 offers that got no answer and were tried again at once with X25519
- * alone, `mlkemRetried` (an older phone's; such an offer is not in `noAnswer`).
  */
 export const NEARBY_DIAG_TAP = ['here', 'there', 'either', 'none'] as const;
 export const NEARBY_DIAG_CARDS = ['recordings', 'keep', 'all'] as const;
@@ -198,8 +193,7 @@ export const NEARBY_DIAG_SCHEMA = {
       'waitMs', 'heldFeatureMs', 'heldSwitchMs', 'heldAllowMs', 'heldRadiosMs', 'heldOfferedMs', 'heldAudioMs', 'heldRestMs', 'heldReadyMs',
       'startingMs', 'restPieces', 'restStart', 'restRadio', 'restUnwelcome', 'restStopped', 'filesCapped',
       'batteryStart', 'batteryEnd', 'batteryUsed', 'batterySec',
-      'waitingMine', 'waitingTheirs', 'hostedForRun', 'cardsRecordings', 'cardsKeep', 'cardsConnect', 'cardsSettings', 'awakeWorkMin',
-      'mlkem', 'mlkemRetried'],
+      'waitingMine', 'waitingTheirs', 'hostedForRun', 'cardsRecordings', 'cardsKeep', 'cardsConnect', 'cardsSettings', 'awakeWorkMin'],
     t: {
       event: ['room', 'session', 'find', 'blocked', 'deliver', 'wait'],
       mode: ['screen', 'open', 'run', 'join'],
@@ -307,7 +301,7 @@ export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: Ne
       files: files.got, served: files.served, fileFails: files.failed, keyRefused: report.handedKeyRefused, farAhead: report.farAheadTaken,
       noRoom: flag(files.noRoom), cutBackups: flag(files.cutBackups), older: flag(report.older), clockOff: flag(report.clockOff), ...(files.capped ? { filesCapped: 1 } : {}),
       ...(files.waiting ? { waitingMine: files.waiting.mine, waitingTheirs: files.waiting.theirs } : {}), ...(report.hostedForRun ? { hostedForRun: 1 } : {}),
-      newerApp: flag(report.newerAppNeeded), ...(report.mlkem ? { mlkem: 1 } : {}),
+      newerApp: flag(report.newerAppNeeded),
       ...(topUp ? { docsKept: topUp.kept, docsRefused: topUp.refused, docsMissing: topUp.missing, docsCapped: flag(topUp.capped), docsUnreadable: topUp.unreadable ?? 0 } : {}),
       ...(lib ? { libHeld: lib.held, libTheirs: lib.theirs, libGot: lib.got, libServed: lib.served } : {}),
       ...(granted !== undefined ? { granted } : {}),
@@ -341,10 +335,6 @@ export interface NearbyRoomTally {
   code: NearbyDiagCode | null;
   /** While LangQuest is open, the last finished session's `upCode`: why a faster link did not come up (2026-12-04). */
   upCode?: NearbyDiagCode | null;
-  /** Sessions whose keys came from X25519MLKEM768 (2026-12-09); absent while none did. */
-  mlkem?: number;
-  /** X25519MLKEM768 offers that got no answer, each tried again at once with X25519 alone (2026-12-09); absent while none. */
-  mlkemRetried?: number;
 }
 
 export const emptyRoomTally = (): NearbyRoomTally => ({
