@@ -1,36 +1,34 @@
-// The admin's simple building blocks (decision 71, demo ADR-039; the
-// prototype's simple/admin.tsx and simple/onboarding.tsx): a big title for a
-// language's page, the four-question checklist, big radio cards with
-// examples under them, numbered steps, radio rows, a checkbox row with a
-// play button, a lock toggle, and the invite code. Built from kit
-// primitives and theme tokens; every pressable goes through `useHelpSpot`
-// so help mode explains it instead of pressing it.
-import { OrgLine } from '../verified/VerifiedSeal';
-import { FileText, Play, Route } from '../ui/icons';
+// Blocks for the pages that ask one thing at a time (decision 71, demo
+// ADR-039; the prototype's simple/admin.tsx and simple/onboarding.tsx): a big
+// title for a language's page, the question a step asks, big radio cards with
+// examples under them, numbered steps, radio and switch rows, a checkbox row
+// with a play button, a dashed action, a lock toggle and what a long job is
+// doing. Built from the kit's other parts and theme tokens; every pressable
+// goes through `useHelpSpot` so help mode explains it instead of pressing it.
+// kit.tsx re-exports them.
+import { FileText, Play, Route } from './icons';
 import { useContext, useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../ui/text';
-import QRCode from 'react-native-qrcode-svg';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { Text } from './text';
 import { useHelpMode, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpLit } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
-import { HelpInfo, Ico, SmallBtn, type IconName } from '../ui/kit';
-import { markedParts } from '../ui/textMatch';
-import { HeaderExtraContext } from '../ui/headerExtra';
-import { useLayout, useOpenDetail } from '../ui/useLayout';
-import { txt } from '../ui/textStyles';
-import { shadow } from '../ui/shadow';
-import { C, measure, radius, space, target, TINT, type as T } from '../ui/theme';
-import type { InviteState } from './useGroupInvite';
-import { a11yState } from '../ui/a11yModel';
+import { HelpInfo } from './kitButtons';
+import { Ico, type IconName } from './kitIcons';
+import { markedParts } from './textMatch';
+import { HeaderExtraContext } from './headerExtra';
+import { useLayout, useOpenDetail } from './useLayout';
+import { txt } from './textStyles';
+import { C, measure, radius, space, target, TINT, type as T } from './theme';
+import { a11yState } from './a11yModel';
 
 // ---- icons ----------------------------------------------------------------------------
 
-/** The kit's icons, plus the two the admin pages draw that the kit does not have. */
-type AdminIcon = IconName | 'file' | 'route' | 'playSolid';
+/** The kit's icons, plus the three these blocks draw that the kit does not have. */
+export type GlyphName = IconName | 'file' | 'route' | 'playSolid';
 
-function Glyph(props: { name: AdminIcon; size?: number; color?: string; strokeWidth?: number }) {
+export function Glyph(props: { name: GlyphName; size?: number; color?: string; strokeWidth?: number }) {
   const size = props.size ?? 22;
   const color = props.color ?? C.primary;
   const strokeWidth = props.strokeWidth ?? 2.2;
@@ -41,7 +39,7 @@ function Glyph(props: { name: AdminIcon; size?: number; color?: string; strokeWi
 }
 
 /** An icon on a soft tile, as rows and cards lead with. */
-export function IconTile(props: { icon: AdminIcon; size?: number; bg?: string; color?: string }) {
+export function IconTile(props: { icon: GlyphName; size?: number; bg?: string; color?: string }) {
   const size = props.size ?? 44;
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size >= 44 ? 14 : 12 }, props.bg ? { backgroundColor: props.bg } : null]}>
@@ -140,36 +138,10 @@ export function Question(props: { children: ReactNode }) {
   return <Text style={styles.question} accessibilityRole="header">{props.children}</Text>;
 }
 
-// ---- the checklist ------------------------------------------------------------------------
-
-/** One of the four questions: done (green tick), now (lit, brand border), or later (muted). */
-export function ChecklistRow(props: { state: 'done' | 'now' | 'later'; icon: AdminIcon; label: string; sub?: string; onPress?: () => void }) {
-  const { state } = props;
-  // The tick, the lit border and the muted look each say where the question stands: help says it in words.
-  const detail = state === 'done' ? (props.sub ? t('admin.checklist.doneHelp', { answer: props.sub }) : t('admin.checklist.answered'))
-    : state === 'now' ? t('admin.checklist.nowHelp') : t('admin.checklist.laterHelp');
-  const spot = useHelpSpot(props.label, detail, props.onPress);
-  return (
-    <Pressable onPress={spot.onPress} disabled={!props.onPress} accessibilityRole="button"
-      accessibilityLabel={state === 'done' ? t('admin.checklist.doneLabel', { label: props.label }) : props.label}
-      {...a11yState({ disabled: !props.onPress, selected: state === 'now' }, 'button')}
-      style={({ pressed }) => [styles.checkRow, state === 'now' && styles.checkRowNow, pressed && styles.pressed]}>
-      <View style={[styles.checkCircle, state === 'done' ? { backgroundColor: C.green } : state === 'now' ? { backgroundColor: C.primary } : { backgroundColor: C.light }]}>
-        {state === 'done' ? <Ico name="check" size={24} color={C.white} strokeWidth={3} />
-          : <Glyph name={props.icon} size={22} color={state === 'now' ? C.white : C.muted} />}
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.checkLabel, state === 'later' && { color: C.muted }]}>{props.label}</Text>
-        {props.sub && state === 'done' ? <Text style={[txt.sm, { color: C.muted }]} numberOfLines={2}>{props.sub}</Text> : null}
-      </View>
-      {state !== 'later' ? <Ico name="right" size={22} color={C.muted} /> : null}
-      <HelpBadge spot={spot} />
-    </Pressable>
-  );
-}
+// ---- a quiet link, and what a long job is doing -------------------------------------
 
 /** A quiet centred link with a small icon ("▶ How this works · 0:40"). */
-export function QuietLink(props: { icon: AdminIcon; label: string; onPress: () => void; detail?: string }) {
+export function QuietLink(props: { icon: GlyphName; label: string; onPress: () => void; detail?: string }) {
   const spot = useHelpSpot(props.label, props.detail, props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole="button" style={({ pressed }) => [styles.quietLink, pressed && styles.pressed]}>
@@ -219,9 +191,9 @@ function Radio(props: { on: boolean; size?: number }) {
 
 /** A big radio card: icon, title, a line under it, and, when given, examples or steps below. */
 /** One choice of several. `own` marks making your own: it comes first and looks set apart from the ready-made ones (design principle 12). */
-export function ChoiceCard(props: { on: boolean; icon: AdminIcon; title: string; sub?: string; onPress: () => void; children?: ReactNode; chevron?: boolean; own?: boolean;
+export function ChoiceCard(props: { on: boolean; icon: GlyphName; title: string; sub?: string; onPress: () => void; children?: ReactNode; chevron?: boolean; own?: boolean;
   /** What help mode says picking it means, where `sub` (its line otherwise) does not say it. */ help?: string;
-  /** The organization `sub` names, so its blue check shows after the name (decisions.md 173). */ subOrg?: { name: string; id: string } | null }) {
+  /** Draws `sub` in the style given, as the caller needs it: an organization it names with its blue check (verified/VerifiedSeal.tsx OrgLine, decisions.md 173). */ drawSub?: (style: StyleProp<TextStyle>) => ReactNode }) {
   const spot = useHelpSpot(props.title, props.help ?? props.sub, props.onPress);
   return (
     <Pressable onPress={spot.onPress} accessibilityRole={props.chevron ? 'button' : 'radio'} {...a11yState(props.chevron ? undefined : { selected: props.on }, props.chevron ? 'button' : 'radio')}
@@ -231,7 +203,7 @@ export function ChoiceCard(props: { on: boolean; icon: AdminIcon; title: string;
         <IconTile icon={props.icon} size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.choiceTitle}>{props.title}</Text>
-          {props.sub ? <OrgLine text={props.sub} orgName={props.subOrg?.name} orgId={props.subOrg?.id} style={[txt.xs, { fontSize: 14, color: C.muted, marginTop: 1 }]} /> : null}
+          {props.sub ? subLine(props.sub, [txt.xs, { fontSize: 14, color: C.muted, marginTop: 1 }], props.drawSub) : null}
         </View>
         {props.chevron ? <Ico name="right" size={22} color={C.muted} /> : <Radio on={props.on} />}
       </View>
@@ -257,7 +229,7 @@ export function NumberedSteps(props: { items: { label: string; lock?: boolean }[
 }
 
 /** A radio row ("Translate"), with the icon on a tile (inviting) or bare (letting someone in). */
-export function RadioRow(props: { icon: AdminIcon; label: string; sub?: string; on: boolean; onPress: () => void; tile?: boolean; subLines?: number;
+export function RadioRow(props: { icon: GlyphName; label: string; sub?: string; on: boolean; onPress: () => void; tile?: boolean; subLines?: number;
   /** What help mode says picking it means, where `sub` (its line otherwise) does not say it. */ help?: string;
   /** One of several that can be picked together: a tick instead of a dot. */ many?: boolean }) {
   const spot = useHelpSpot(props.label, props.help ?? props.sub, props.onPress);
@@ -326,7 +298,7 @@ function PickLink(props: { label: string; help: string; onPress: () => void }) {
  * TalkBack and tests, and the space after the icon is padding, which
  * Android keeps (it drops a margin there).
  */
-export function DashedRow(props: { icon: AdminIcon; label: string; onPress: () => void; detail?: string; centred?: boolean }) {
+export function DashedRow(props: { icon: GlyphName; label: string; onPress: () => void; detail?: string; centred?: boolean }) {
   const spot = useHelpSpot(props.label, props.detail, props.onPress);
   const icon = <Glyph name={props.icon} size={20} />;
   return (
@@ -349,7 +321,7 @@ export function Pills(props: { children: ReactNode }) {
 /** A pick-many row with a checkbox, and a play button that opens what it is. */
 export function CheckRow(props: { label: string; sub?: string; checked: boolean; onToggle: () => void; onPlay?: () => void; playLabel?: string; last?: boolean; disabled?: boolean; detail?: string;
   /** What help mode says the play button does. */ playHelp?: string;
-  /** The organization `sub` names, so its blue check shows after the name (decisions.md 173). */ subOrg?: { name: string; id: string } | null;
+  /** Draws `sub` in the style given, as the caller needs it: an organization it names with its blue check (verified/VerifiedSeal.tsx OrgLine, decisions.md 173). */ drawSub?: (style: StyleProp<TextStyle>) => ReactNode;
   /** Words someone searched for: lit where they appear in the label. */ highlight?: string }) {
   const onToggle = useHelpSpot(props.label, props.detail ?? (props.checked ? t('admin.checkRow.offered') : t('admin.checkRow.notOffered')), props.onToggle);
   const playLabel = props.playLabel ?? t('admin.checkRow.hear', { name: props.label });
@@ -365,7 +337,7 @@ export function CheckRow(props: { label: string; sub?: string; checked: boolean;
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[txt.body, { fontWeight: '700' }]} numberOfLines={2}>{marked(props.label, props.highlight)}</Text>
-          {props.sub ? <OrgLine text={props.sub} orgName={props.subOrg?.name} orgId={props.subOrg?.id} style={[txt.sm, { color: C.muted }]} /> : null}
+          {props.sub ? subLine(props.sub, [txt.sm, { color: C.muted }], props.drawSub) : null}
         </View>
         <HelpBadge spot={onToggle} />
       </Pressable>
@@ -393,7 +365,7 @@ function Pill(props: { on: boolean; disabled?: boolean }) {
  * A row that is one switch: the whole row takes the tap (a 64pt target) and speaks as the switch.
  * `below` sits under its words, outside the switch, so a link there is a tap of its own.
  */
-export function SwitchRow(props: { label: string; sub?: string; on: boolean; onToggle: () => void; disabled?: boolean; last?: boolean; icon?: AdminIcon;
+export function SwitchRow(props: { label: string; sub?: string; on: boolean; onToggle: () => void; disabled?: boolean; last?: boolean; icon?: GlyphName;
   /** What help mode says it turns on, where on or off alone does not say it. */ help?: string;
   /** The icon's colour, where the kind of thing has its own (a key word's key). */ iconColor?: string;
   /** Words someone searched for: lit where they appear in the label. */ highlight?: string;
@@ -441,6 +413,11 @@ function marked(text: string, query: string | undefined): ReactNode {
   return markedParts(text, query).map((p, i) => (p.match ? <Text key={i} style={styles.match}>{p.text}</Text> : p.text));
 }
 
+/** A card's or row's line under its words: as its caller draws it, else plain. */
+function subLine(text: string, style: StyleProp<TextStyle>, draw: ((style: StyleProp<TextStyle>) => ReactNode) | undefined): ReactNode {
+  return draw ? draw(style) : <Text style={style}>{text}</Text>;
+}
+
 /** A count on a solid amber disc (join requests waiting). */
 export function CountBadge(props: { n: number }) {
   return (
@@ -461,26 +438,6 @@ export function LockToggle(props: { on: boolean; onToggle: () => void; label: st
       <Ico name={props.on ? 'lock' : 'unlocked'} size={20} color={props.on ? TINT.amberText : C.muted} />
       <HelpBadge spot={spot} />
     </Pressable>
-  );
-}
-
-// ---- the invite code ------------------------------------------------------------------------
-
-/** The code to scan, with what to tell people. */
-export function InviteCode(props: { state: InviteState }) {
-  const s = props.state;
-  return (
-    <View style={{ alignItems: 'center', gap: space.md }}>
-      <View style={styles.qr}>
-        {s && 'uri' in s ? <QRCode value={s.uri} size={196} backgroundColor={C.white} color={C.dark} />
-          : <Text style={[txt.smMuted, { textAlign: 'center' }]}>{s && 'error' in s ? t('admin.inviteCode.notMade') : t('admin.inviteCode.making')}</Text>}
-      </View>
-      <Text style={[txt.body, { fontWeight: '700' }]}>{t('admin.inviteCode.askToScan')}</Text>
-      <Text style={[txt.sm, { color: C.muted, textAlign: 'center' }]}>
-        {s && 'error' in s ? s.error : t('admin.inviteCode.noPassword')}
-      </Text>
-      {s && 'error' in s ? <SmallBtn label={t('common.tryAgain')} icon="restart" help={t('help.details.tryAgain')} onPress={s.retry} /> : null}
-    </View>
   );
 }
 
@@ -509,10 +466,6 @@ const styles = StyleSheet.create({
   workLabel: { flex: 1, minWidth: 0, fontSize: T.base, fontWeight: '600', color: C.muted },
   workNow: { color: C.dark, fontWeight: '800' },
   question: { fontSize: 24, fontWeight: '800', color: C.dark, lineHeight: 31, paddingHorizontal: space.xs },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 74, paddingLeft: 14, paddingRight: 10, paddingVertical: 10, borderRadius: radius.xl, borderWidth: 2, borderColor: C.border, backgroundColor: C.card },
-  checkRowNow: { borderColor: C.primary },
-  checkCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  checkLabel: { fontSize: T.base, fontWeight: '800', color: C.dark },
   quietLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: target.min, alignSelf: 'center', paddingHorizontal: space.md },
   radio: { borderWidth: 2, borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
   choice: { padding: 14, borderRadius: radius.xl, backgroundColor: C.card, borderWidth: 2, borderColor: C.border, gap: 10 },
@@ -549,6 +502,5 @@ const styles = StyleSheet.create({
   match: { backgroundColor: TINT.match, borderRadius: 3 },
   count: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: TINT.amberText, alignItems: 'center', justifyContent: 'center' },
   lock: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.faint, alignItems: 'center', justifyContent: 'center' },
-  lockOn: { borderWidth: 0, backgroundColor: TINT.amber },
-  qr: { width: 232, height: 232, borderRadius: 24, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', padding: space.lg, ...shadow }
+  lockOn: { borderWidth: 0, backgroundColor: TINT.amber }
 });

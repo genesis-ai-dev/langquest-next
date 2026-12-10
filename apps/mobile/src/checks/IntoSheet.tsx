@@ -7,10 +7,9 @@
 // (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md).
 import { useState } from 'react';
 import { View } from 'react-native';
-import { PrimaryBtn, SearchField, SectionLabel, Sheet } from '../ui/kit';
+import { PrimaryBtn, SearchField, SectionLabel, Sheet, QuietLink, RadioRow } from '../ui/kit';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { QuietLink, RadioRow } from '../admin/admin';
 import { languageLabel } from '../reference/languages';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidLinks, useLanguoidSearch } from '../org/useLanguoids';

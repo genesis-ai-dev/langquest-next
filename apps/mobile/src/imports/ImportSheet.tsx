@@ -4,10 +4,9 @@
 // publishes what it made, shared for other organizations to follow.
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { CheckRow } from '../admin/admin';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Banner, Group, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
+import { Banner, Group, PrimaryBtn, SectionLabel, Sheet, CheckRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';

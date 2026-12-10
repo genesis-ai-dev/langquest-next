@@ -8,11 +8,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
-import { Disclosure, Group, SearchField, type IconName } from '../ui/kit';
+import { Disclosure, Group, SearchField, type IconName, CheckRow, Question } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
-import { CheckRow, Question } from '../admin/admin';
+import { OrgLine } from '../verified/VerifiedSeal';
 import { joinAnd } from '../i18n/format';
 import { languageLabel } from '../reference/languages';
 import { ReferenceLanguageChip } from '../reference/ReferenceLanguagePage';
@@ -73,7 +73,7 @@ export function MaterialPicker(props: {
                   <Group>
                     {rows.map((x, i) => (
                       <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
-                        <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
+                        <CheckRow label={x.label} sub={x.sub} drawSub={x.shared ? (style) => <OrgLine text={x.sub ?? ''} orgName={x.shared?.org_name} orgId={x.shared?.org_id} style={style} /> : undefined} checked={props.on(x.key)}
                           last={i === rows.length - 1} highlight={query}
                           detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
                           onToggle={() => props.onToggle(x.key)} />

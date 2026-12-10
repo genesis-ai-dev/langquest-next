@@ -29,10 +29,7 @@ import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { decideRequest, pendingRequests } from '../invites/invites';
 import { useJoinRequestList } from '../invites/useJoinRequestList';
-import {
-  Badge, Banner, Card, Chip, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, LinkBtn, PrimaryBtn, QuietLinks, Row, Screen,
-  SectionLabel, Sheet, ShowMore, SmallBtn, type IconName
-} from '../ui/kit';
+import { Badge, Banner, Card, Chip, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, LinkBtn, PrimaryBtn, QuietLinks, Row, Screen, SectionLabel, Sheet, ShowMore, SmallBtn, type IconName, BigTop, CountBadge, DashedRow, IconTile, Pills, QuietLink, RadioRow } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
@@ -58,7 +55,6 @@ import { canGo } from '../shell/session';
 import { C, radius, space, tile, TINT } from '../ui/theme';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { HelpRow } from '../helpMode/helpBadge';
-import { BigTop, CountBadge, DashedRow, IconTile, Pills, QuietLink, RadioRow } from '../admin/admin';
 import { inviteFailureText } from '../admin/inviteText';
 import { askedAgo, QUESTIONS, questionLabel } from '../admin/adminModel';
 import { useCheckChoices } from '../admin/useChoices';

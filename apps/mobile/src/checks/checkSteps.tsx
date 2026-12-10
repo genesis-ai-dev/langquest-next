@@ -12,10 +12,9 @@ import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Ico } from '../ui/kit';
+import { Ico, DashedRow, LockToggle } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { DashedRow, LockToggle } from '../admin/admin';
 import { dropIndex, moveTo } from '../ui/reorderModel';
 import { stepTitle } from '../flows/kindsModel';
 

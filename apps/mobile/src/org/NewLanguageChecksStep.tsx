@@ -2,8 +2,7 @@
 import type { ReactNode } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { Banner, PrimaryBtn, Screen } from '../ui/kit';
-import { Question } from '../admin/admin';
+import { Banner, PrimaryBtn, Screen, Question } from '../ui/kit';
 import type { useChecksUndo } from '../checks/useChecksUndo';
 import { ChecksContent } from '../checks/LanguageChecks';
 import { UndoRedo } from '../ui/undoRedo';

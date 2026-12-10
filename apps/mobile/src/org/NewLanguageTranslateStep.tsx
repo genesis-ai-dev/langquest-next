@@ -2,10 +2,9 @@
 import { templateBooks } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { Chip, PrimaryBtn, QuietLinks, Screen, SectionLabel } from '../ui/kit';
+import { Chip, PrimaryBtn, QuietLinks, Screen, SectionLabel, Pills } from '../ui/kit';
 import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel } from './orgAdmin';
 import { HelpRow } from '../helpMode/helpBadge';
-import { Pills } from '../admin/admin';
 import type { useNewLanguage } from './useNewLanguage';
 import { TranslateQuestion } from '../breakup/TranslateStep';
 import type { useTranslate } from '../breakup/useTranslate';

@@ -7,9 +7,8 @@ import { languageName, templateBooks, type TemplateDoc } from '@langquest-next/c
 import { useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { Header, PrimaryBtn, Screen, SectionLabel, ShowMore, SmallBtn } from '../ui/kit';
+import { Header, PrimaryBtn, Screen, SectionLabel, ShowMore, SmallBtn, PickCard, RadioRow } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
-import { PickCard, RadioRow } from '../admin/admin';
 import { useLibraryDocs } from '../library/useLibrary';
 import { teamLanguages, languageLabel } from '../reference/languages';
 import { namesInOrder, namesInUse, sampleNames, type NameSet } from './bookNamesModel';

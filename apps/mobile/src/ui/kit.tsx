@@ -6,7 +6,8 @@
 // colours with an icon (ADR-010), and field-sized targets (ADR-008).
 //
 // Each part lives in a file of its own (kitIcons, kitLayout, kitButtons,
-// kitFields, kitMarks, kitSheets, kitToast); screens import them from here.
+// kitFields, kitMarks, kitSheets, kitToast, kitChoices); screens import them
+// from here.
 export { Ico, PlayGlyph, type IconName } from './kitIcons';
 export { Screen, Header, HELP_FOOT_ROOM, HelpToggle, HelpTop, Card, Group, SectionLabel, OrDivider, Row, Disclosure } from './kitLayout';
 export { PrimaryBtn, GhostBtn, SmallBtn, LinkBtn, QuietLinks, IconBtn, Chip, ChipRow, ChipWrap, Toggle, HelpInfo } from './kitButtons';
@@ -14,4 +15,8 @@ export { Field, SearchField, ShowMore } from './kitFields';
 export { Badge, ProgressBar, MovingBar, Segments, EmptyState, StateMark, StepMarks, KindIcon, NoteCard, Banner } from './kitMarks';
 export { Sheet, ReasonSheet } from './kitSheets';
 export { ToastView } from './kitToast';
+export {
+  Glyph, IconTile, BigTop, Question, QuietLink, WorkSteps, ChoiceCard, NumberedSteps, RadioRow, PickCard, DashedRow, Pills, CheckRow, SwitchRow,
+  RowLink, CountBadge, LockToggle, type GlyphName
+} from './kitChoices';
 export type { ToastSpec } from './toastModel';

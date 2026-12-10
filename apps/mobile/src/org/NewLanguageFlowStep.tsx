@@ -6,11 +6,11 @@ import { choiceName, type LibraryChoice } from '../templates/contentTemplatesMod
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
-import { Banner, PrimaryBtn, Screen } from '../ui/kit';
+import { Banner, PrimaryBtn, Screen, ChoiceCard, NumberedSteps, Question, QuietLink } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
-import { ChoiceCard, NumberedSteps, Question, QuietLink } from '../admin/admin';
+import { OrgLine } from '../verified/VerifiedSeal';
 import { flowSub, stepTitle } from '../flows/kindsModel';
 import type { useCheckChoices, FlowEntry } from '../admin/useChoices';
 import { CHOOSE_STEPS } from './newLanguageModel';
@@ -54,10 +54,11 @@ export function NewLanguageFlowStep(props: {
     const from = flowFrom(e.c);
     // A long description would push the rest off the screen: then its number of checks says enough.
     const about = e.c.label?.description ?? e.doc.description;
+    const source = flowSource(e.c);
     const sub = e === chk.first ? t('org.newLanguage.suggested', { from }) : about && about.length <= 60 ? about : `${flowSub(e.doc.steps)} · ${from}`;
     return (
       <HelpRow key={e.c.key} of="newLanguage.way">
-        <ChoiceCard on={on} icon="flow" title={choiceName(e.c)} sub={sub} subOrg={flowSource(e.c)} help={t('getReady.checks.wayHelp')} onPress={() => setFlowKey(e.c.key)}>
+        <ChoiceCard on={on} icon="flow" title={choiceName(e.c)} sub={sub} drawSub={(style) => <OrgLine text={sub} orgName={source?.name} orgId={source?.id} style={style} />} help={t('getReady.checks.wayHelp')} onPress={() => setFlowKey(e.c.key)}>
           {on && e.doc.steps.length ? <NumberedSteps items={e.doc.steps.map((st) => ({ label: stepTitle(st.kindIds, chk.kindsOf(e.doc)), lock: !!st.checkpoint }))} /> : null}
         </ChoiceCard>
       </HelpRow>

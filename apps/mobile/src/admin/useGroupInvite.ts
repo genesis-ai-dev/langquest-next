@@ -1,4 +1,4 @@
-// A group invite for the admin screen: issue one, and say what went wrong (admin/admin.tsx).
+// A group invite for the admin screen: issue one, and say what went wrong (invites/InviteScanCode.tsx).
 import { useEffect, useState } from 'react';
 import { scopeKey, type Scope } from '@langquest-next/core';
 import { APP_URL } from '../web/appUrl';

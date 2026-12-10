@@ -1,4 +1,4 @@
-// What a failed group invite says (admin/admin.tsx).
+// What a failed group invite says (invites/InviteScanCode.tsx, Invite by QR).
 import { t } from '../i18n';
 
 /** How many people a group code admits (the server allows up to 50). */

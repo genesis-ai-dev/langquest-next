@@ -2,14 +2,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { Banner, Group, PrimaryBtn, Row, SearchField, Sheet } from '../ui/kit';
+import { Banner, Group, PrimaryBtn, Row, SearchField, Sheet, IconTile } from '../ui/kit';
 import { failureMessage } from '../diagnostics/report';
 import { LanguoidPicker } from './languoidPicker';
 import { useLanguoidName, useLanguoidSearch } from './useLanguoids';
 import { useLanguoidStates, useRelinkLanguoids } from './useLanguoidStates';
 import { mayBePending } from './languoidRequestModel';
 import type { LanguoidHit } from './languoidModel';
-import { IconTile } from '../admin/admin';
 import { joinAnd } from '../i18n/format';
 import { linkLanguageCode } from './orgCommands';
 import { teamLanguages, languageLabel } from '../reference/languages';

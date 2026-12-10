@@ -4,13 +4,12 @@ import { View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { Chip, Group, Ico, Row, SectionLabel } from '../ui/kit';
+import { Chip, Group, Ico, Row, SectionLabel, DashedRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { edgeFor } from '../shell/flow';
 import { grantableLanguages, levelLabel } from '../org/orgAdmin';
 import { C, space } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
-import { DashedRow } from '../admin/admin';
 import { useOrgView } from '../org/useOrgView';
 
 /**
