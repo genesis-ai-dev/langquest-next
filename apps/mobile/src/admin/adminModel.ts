@@ -7,13 +7,12 @@
 // the app would say. No React, no I/O, so it is tested on its own
 // (test/adminModel.test.ts). The words are in the language showing (LAN-42):
 // whole catalog sentences, never English grammar put together here.
-import { canonIndex } from '../templates/contentTemplatesModel';
+import { bookNameOf, canonIndex } from '../templates/contentTemplatesModel';
 import { keptListName, listName } from '../reference/listNamesModel';
 import {
-  bookIdOf, languagePeople, PRIVILEGES, templateBooks,
+  languagePeople, PRIVILEGES, templateBooks,
   type KindDef, type OrgState, type Privilege, type TemplateDoc
 } from '@langquest-next/core';
-import { bookName } from '../i18n/coreText';
 import { currentLocale, t } from '../i18n';
 import { booksInScope, languageScopeLabel, type LanguageScope } from '../org/orgAdmin';
 
@@ -131,18 +130,11 @@ function recordTitle(kind: RecordKind): string {
   }
 }
 
-/** A book by its USFM code ("LUK") in the language showing; the code when core has no such book. */
-function bookLabel(usfm: string): string {
-  const id = bookIdOf(usfm);
-  const name = bookName(id);
-  return name === id ? usfm : name;
-}
-
 /** "LUK 15:1-7" as people read it: "Luke 15:1–7". */
 export function readableRef(ref: string): string {
   const m = /^([1-3A-Z]{3})\s+(.*)$/.exec(ref.trim());
   if (!m) return ref;
-  return t('admin.reference', { book: bookLabel(m[1]!), place: m[2]!.replace(/-/g, '–') });
+  return t('admin.reference', { book: bookNameOf(m[1]!), place: m[2]!.replace(/-/g, '–') });
 }
 
 /** Which part of the Bible a language's books are, as the testament pills read it. */
@@ -158,7 +150,7 @@ export function scopeOfBooks(doc: TemplateDoc | null | undefined, books: readonl
 /** "New Testament", or for chosen books "Luke and Acts" / "5 books". */
 export function scopeLabel(scope: LanguageScope, books: readonly string[] = []): string {
   if (scope !== 'custom') return languageScopeLabel(scope);
-  const sorted = [...books].sort((a, b) => canonIndex(a) - canonIndex(b)).map(bookLabel);
+  const sorted = [...books].sort((a, b) => canonIndex(a) - canonIndex(b)).map(bookNameOf);
   if (sorted.length === 0) return t('admin.record.noBooks');
   if (sorted.length <= 2) return joinAnd(sorted);
   return t('admin.record.someBooks', { count: sorted.length });

@@ -7,7 +7,7 @@
 import type { LanguageState, LibraryDoc, LibraryItemView, OrgState, SourceDoc } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { BibleSummary } from '../sources/bibleBrain';
-import { providerName } from './biblesModel';
+import { bibleBrainIdsOf, providerName } from './biblesModel';
 import { languageLabel } from '../admin/adminModel';
 import { sourceLine, type SharedItem } from '../library/model';
 import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
@@ -68,11 +68,6 @@ function bibleBrainListing(b: BibleSummary): SourceDoc {
     provider: { kind: 'biblebrain', bibleId: b.bibleId, text: only(b.text), audio: only(b.audio) },
     offline: 'stream', copyright: {}, books: [], deps: []
   };
-}
-
-/** The Bible Brain editions these documents are, by id. */
-function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
-  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**

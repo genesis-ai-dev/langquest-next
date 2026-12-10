@@ -7,7 +7,7 @@ import { fromAquifer, mediaLine } from '../sources/model';
 import { t } from '../i18n';
 import { guideShortName, languageLabel } from '../admin/adminModel';
 import type { SharedItem } from '../library/model';
-import { providerName } from '../reference/biblesModel';
+import { bibleBrainIdsOf, providerName } from '../reference/biblesModel';
 import { refKindOf } from '../reference/model';
 import { isWordSet, setName, type GuideSet } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
@@ -50,11 +50,6 @@ interface OfferInput {
   readsAll: readonly string[];
   /** Bible Brain's Bibles in those languages, as far as it has answered. */
   bibleBrain?: readonly BibleSummary[];
-}
-
-/** The Bible Brain editions these documents are, by id. */
-function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
-  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**
