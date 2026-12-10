@@ -1,23 +1,29 @@
 import {
-  newCommandId, applyLanguageEvent, ORG_STREAM, PERSON_ORG, emptyLanguageState, eventPassage, eventSizeError, foldLanguage, isHlc, LINES_VERSION, PART_OF_KIND, putEntry, REDUCER_VERSION, sameEventBytes,
+  newCommandId, ORG_STREAM, PERSON_ORG, emptyLanguageState, eventPassage, eventSizeError, isHlc, LINES_VERSION, PART_OF_KIND, putEntry, sameEventBytes,
   type AnyEvent, type EventPayloads, type EventType, type LanguageState, type PassageLine, type PassageLines, type Snapshot, HlcClock, languageLines
 } from '@langquest-next/core';
 // Types only: the code behind them is the nearby entry's, which the web app does not carry.
 import type { NearbyVector, RevocationList } from '@langquest-next/core/nearby';
-import type { NearbyMaker, NearbyPart, NearbyPort } from './nearbyClient';
+import type { NearbyPart, NearbyPort } from './nearbyClient';
 import type { NearbyBatchPage, NearbyClaimsPage, NearbyGate, NearbyIntake, NearbyPage, NearbyReceipt, NearbySigned, NearbySigner } from './nearbyIntake';
-import type { CopyNeed, CopyReadiness, EventStore, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
+import type { CopyNeed, CopyReadiness, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
 import { WriteQueue } from './writeQueue';
 import { ClientTooOldError, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
 import { downloadPieces, fetchSnapshot } from './snapshotFetch';
 import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './requestLimit';
-import type { DIAG_SCHEMA, Diagnostics } from './diagnostics';
-import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS, SnapshotRows, SPLIT_MAPS } from './keptLanguage';
+import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage';
 import { KeptLines, lineRow } from './keptLines';
 import { CutGoneError, KeptFill, type FillRows } from './keptFill';
 import { MemoryStore } from './memoryStore';
-import { stateSplitter } from './stateSplit';
 import type { KeptRecord } from './types';
+import { Checkpoints, CopyMark, KEPT_CHECKPOINT_FORMAT, SnapshotPieces } from './checkpoints';
+import { LANGUAGE_MATERIALIZER, type Materializer, type PublishedState, type SyncClientOptions, type SyncResult } from './syncClientOptions';
+import { diagCodeOf, errorName, SyncRecords, type FillFallback, type LoadReason, type SnapshotWhy, type SyncOutcome, type SyncPhase } from './syncRecords';
+
+// What a client takes, its checkpoint's rows and its records have modules of their own; importers keep these names here.
+export { KEPT_CHECKPOINT_FORMAT, keptCheckpointVersion, startingCopyHeldIn, startingCopyKey } from './checkpoints';
+export { LANGUAGE_MATERIALIZER, type Materializer, type SyncClientOptions, type SyncResult } from './syncClientOptions';
+export { diagCodeOf, type LoadReason } from './syncRecords';
 
 /** Local events folded at once when the log is read a page at a time (`foldLog`). */
 const LOG_PAGE = 500;
@@ -25,251 +31,18 @@ const REDACTED = 'v1.Redacted';
 
 const byId = (rows: readonly LocalEvent[]) => new Map(rows.map((l) => [l.event.id, l]));
 
-/** Why a first download took the whole snapshot when it could have filled: the `fill` record's `reason`. */
-type FillFallback = Exclude<(typeof DIAG_SCHEMA.fill.t.reason)[number], 'cut_gone'>;
-/** Why the local log is folded again: the `load` record's `reason`. Only `open` is a person waiting on a screen. */
-export type LoadReason = (typeof DIAG_SCHEMA.load.t.reason)[number];
-/** Where a sync that ended in `error` failed. */
-type SyncPhase = (typeof DIAG_SCHEMA.sync.t.phase)[number];
-/** Why a server snapshot was asked for. */
-type SnapshotWhy = (typeof DIAG_SCHEMA.snapshot.t.why)[number];
-/** How taking a server snapshot ended: the `snapshot` record's `outcome`. */
-type SnapshotOutcome = (typeof DIAG_SCHEMA.snapshot.t.outcome)[number];
-
 /** A refusal's reason as the `sync` record counts it. */
 const REJECT_FIELD: Record<RejectCode, string> = {
   NOT_MEMBER: 'rejNotMember', NOT_ALLOWED: 'rejNotAllowed', NOT_LISTED: 'rejNotListed',
   INVALID: 'rejInvalid', CLOCK_AHEAD: 'rejClockAhead', UNKNOWN: 'rejOther'
 };
 
-/**
- * An error's own fixed code (a SQLSTATE, a PostgREST code) or HTTP status, never its message.
- * The phone's database says its cause only in its text: expo-sqlite's every native failure is
- * `ERR_INTERNAL_SQLITE_ERROR` with "Error code 13: database or disk is full" in the message, and
- * node's carries `errcode`. Those give `sqlite<n>`, the number alone (13 a full disk, 5 busy).
- */
-export function diagCodeOf(err: unknown): string | undefined {
-  const e = (err ?? {}) as { code?: unknown; status?: unknown; errcode?: unknown; message?: unknown };
-  if (typeof e.code === 'string' && /SQLITE/i.test(e.code)) {
-    if (typeof e.errcode === 'number' && Number.isInteger(e.errcode) && e.errcode >= 0) return `sqlite${e.errcode}`;
-    const n = typeof e.message === 'string' ? /\bError code (\d{1,6})\b/i.exec(e.message)?.[1] : undefined;
-    if (n !== undefined) return `sqlite${Number(n)}`;
-  }
-  if (typeof e.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(e.code)) return e.code;
-  if (typeof e.status === 'number' && e.status >= 100 && e.status < 600) return `http${e.status}`;
-  return undefined;
-}
-
-/** An error's class name for a record, never its message. */
-const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'non-error');
-
-/** A sync outcome as the `sync` record names it. */
-type SyncOutcome = (typeof DIAG_SCHEMA.sync.t.outcome)[number];
-
 /** Which network ms a call to the server counts toward: sending work (`append`, a teammate's `relay`) or the rest. */
 const callKind = (call: string): 'push' | 'pull' => (call === 'append' || call === 'relay' ? 'push' : 'pull');
-
-/**
- * How a stream's events become state. The language materializer is the
- * default; the organization stream (core `org.ts`) supplies its own.
- * Everything else in the client (log, outbox, cursor, checkpoints,
- * snapshots) is the same for both, which is the point: one sync path, two
- * folds.
- */
-export interface Materializer<S> {
-  empty(): S;
-  apply(state: S, event: AnyEvent): S;
-  fold(events: Iterable<AnyEvent>, initial: S): S;
-  /** Drop bookkeeping a checkpoint no longer needs (applied ids). */
-  compact(state: S): void;
-  /** Snapshots are tagged with this; a mismatch means fold the log instead. */
-  version: number;
-}
-
-/** The default: a language's work (core `reducer.ts`). */
-/** The meta row that marks a stream's checkpoint as a teammate's starting copy, until the server's first download replaces it. */
-export function startingCopyKey(orgId: string, streamId: string): string {
-  return `startingCopy:${orgId}/${streamId}`;
-}
-
-/**
- * Does this store hold a teammate's starting copy of the stream, with no client open (2026-11-24,
- * review item 26)? The app holds over-the-air updates while one is held, since a build with
- * another reducer cannot read it and offline only a teammate could give it again.
- */
-export async function startingCopyHeldIn(store: Pick<EventStore, 'meta'>, orgId: string, streamId: string): Promise<boolean> {
-  return !!(await store.meta(startingCopyKey(orgId, streamId)));
-}
-
-export const LANGUAGE_MATERIALIZER: Materializer<LanguageState> = {
-  empty: emptyLanguageState,
-  apply: applyLanguageEvent,
-  fold: foldLanguage,
-  compact: (s) => {
-    s.appliedEventIds = {};
-  },
-  version: REDUCER_VERSION
-};
-
-/** What screens subscribe to: the fold, its revision, and how many local writes are not yet on disk. */
-interface PublishedState<S = LanguageState> {
-  state: S;
-  revision: number;
-  saving: number;
-  /** Each passage's line, for a language kept on disk (`passageLines`). */
-  lines?: PassageLines;
-  /** Passages filled in of those the server has rows for, while a fill runs (decisions.md 147). */
-  fill?: { filled: number; total: number } | null;
-}
-
-/** What one `sync()` attempt did, and why it did nothing when it did nothing. */
-export interface SyncResult {
-  pushed: number;
-  rejected: number;
-  pulled: number;
-  /** The server refuses this client's protocol version. */
-  tooOld: boolean;
-  /** The server could not be reached at all. */
-  offline: boolean;
-  /** The server was reached and refused this actor; its reason, else null. */
-  refused: string | null;
-  /** The run stopped at a push or pull budget with work left; run again soon. */
-  more: boolean;
-  /**
-   * Passages' rows are still to fill in from the server (decisions.md 147):
-   * the language is up to date and every line exact, and the next sync
-   * fills in more. Run again soon while online.
-   */
-  filling: boolean;
-}
-
-export interface SyncClientOptions<S = LanguageState> {
-  /** Defaults to the language reducer. */
-  materializer?: Materializer<S>;
-  orgId: string;
-  /** The stream: `ORG_STREAM`, a language id, or a profile id under `PERSON_ORG`. */
-  streamId: string;
-  actorId: string;
-  deviceId: string;
-  store: EventStore;
-  transport: Transport;
-  /** Supply a clock for tests; otherwise one is seeded from the store. */
-  clock?: HlcClock;
-  now?: () => number;
-  newId?: () => string;
-  pullPageSize?: number;
-  /** Pending events per append call. Small so a weak link makes progress. */
-  pushBatchSize?: number;
-  /** Push batches per `sync()` before turning to pull, so an offline backlog cannot starve incoming work. */
-  pushBatchesPerRun?: number;
-  /** Wall time one `sync()` may spend pulling before it yields with `more: true`. */
-  pullBudgetMs?: number;
-  /** Confirmed events since the last local checkpoint before taking a new one. */
-  checkpointEvery?: number;
-  /** Local events folded at once when the log is read back (`foldLog`); small in tests, so a fold spans many pages. */
-  logPageSize?: number;
-  /**
-   * Called between pull pages so a long catch-up shares the thread with
-   * the screen (mobile passes a macrotask yield). Nothing is folded while it
-   * waits; what is already folded is already in state.
-   */
-  yieldBetweenPages?: () => Promise<void>;
-  /** A checkpoint clones the whole state; skip it while this is true (recording) and take it on a later pull. */
-  deferCheckpoint?: () => boolean;
-  /** Progress per pulled page: events so far this pull. */
-  onPullProgress?: (pulled: number) => void;
-  /**
-   * Field diagnostics (docs/diagnostics.md): timings of load, snapshot and
-   * sync, split into waiting on the network and working on the phone.
-   */
-  diag?: Diagnostics;
-  /**
-   * How long one call to the server may go without an answer before the sync
-   * stops waiting, as offline, and counts it on the `expected` tally
-   * (`withRequestLimit`). REQUEST_LIMIT_MS when left out; short in tests.
-   */
-  requestLimitMs?: number;
-  /**
-   * Nearby sharing, from `nearbyClient(platform)` in `@langquest-next/sync/nearby`: only the
-   * Android app passes it, so the web app does not carry that code. Without it the client
-   * takes no teammate's page, and a sync neither attests nor sweeps.
-   */
-  nearby?: NearbyMaker;
-  /**
-   * Push only, for a person who handed a shared phone on (`deliverQueued`,
-   * decisions.md 60): the client never folds, writes projections or
-   * re-stamps clocks, because the phone's own client owns those. An event
-   * refused for its clock stays queued for the person's own next session.
-   */
-  deliverOnly?: boolean;
-  /**
-   * This actor's membership changed in what was just pulled (only the
-   * organization stream holds memberships). The app re-queues work its
-   * language clients had refused for membership, which may pass now.
-   */
-  onMembershipChanged?: () => void;
-  /**
-   * A language stream only: keep its recordings and file verdicts on the
-   * phone rather than in memory, and hold in memory only the passages
-   * `loadUnits` asks for (decisions.md 143).
-   */
-  keepOnDisk?: boolean;
-  /** Events of this device's that the server just accepted: the device's own record of what went up (sentLog.ts). */
-  onSent?: (events: readonly AnyEvent[]) => void;
-  /**
-   * The build of the app this runs in. A language kept on disk keeps a line
-   * per passage that this code works out, so a line kept by another build is
-   * worked out again: a change to what a passage's status means reaches
-   * every passage after an update, with no migration (decisions.md 143).
-   */
-  build?: string;
-  /**
-   * The passages to fill in first after those a screen or this phone's own
-   * work asked for: the person's offline scope (decision 61). Read at each
-   * fill step.
-   */
-  fillFirst?: () => Iterable<string>;
-  /** Wall time one `sync()` may spend filling in passages' rows once the language is up to date. */
-  fillBudgetMs?: number;
-  /** A first download fills a language of at most this many rows in at once (`FILL_AT_ONCE_ROWS`); a test sets 0 to watch a fill run. */
-  fillAtOnceRows?: number;
-  /** Rows a fill asks for at once (`ROWS_PER_PAGE`); a test makes it small. */
-  fillPageRows?: number;
-  /** The kept checkpoint format this build writes; a test sets an older one to play a build from before. */
-  keptFormat?: number;
-}
-
-/**
- * The local checkpoint of a language kept on disk is not the whole language:
- * its passages' records are in the phone's `kept_rows` (decisions.md 143). It is
- * tagged `reducerVersion * 100 + KEPT_CHECKPOINT_FORMAT`, which no build that
- * holds the whole checkpoint matches, so such a build (an update rolled back)
- * drops it with the stream's cursor, as for another reducer (decisions.md 110),
- * and takes the server's snapshot, instead of reading it as the whole
- * language and saving that. Raise the format whenever what a kept checkpoint
- * leaves out changes (the server's cut, option F, does); server snapshots keep
- * the plain reducer version.
- */
-export const KEPT_CHECKPOINT_FORMAT = 2;
-
-/**
- * Kept formats this build reads. 1 (decision 143): every passage's rows are
- * on disk. 2 (decision 147): some passages' rows may still be on the server,
- * and the fill's record (`fill:<org>/<stream>`) says which; a build that
- * reads only format 1 would take such a checkpoint for the whole language.
- */
-const KEPT_FORMATS_READ: readonly number[] = [1, 2];
-
-/** The version a kept language's local checkpoint carries, for this reducer. */
-export function keptCheckpointVersion(reducerVersion: number, format = KEPT_CHECKPOINT_FORMAT): number {
-  return reducerVersion * 100 + format;
-}
 
 /** Per store and stream, the sync, push, pull or refold running now; the next waits for it (`SyncClient.exclusive`). */
 const TURNS = new WeakMap<object, Map<string, Promise<unknown>>>();
 
-/** A sync that moved nothing is recorded only when it took at least this long. */
-const SLOW_SYNC_MS = 2_000;
 /** After the server says it has no snapshot for a stream, how long before asking again. */
 const NO_SNAPSHOT_RECHECK_MS = 5 * 60 * 1000;
 /**
@@ -285,12 +58,8 @@ const SNAPSHOT_PIECES_IN_FLIGHT = 3;
  * first sync ends, as before the cut (decisions.md 147).
  */
 const FILL_AT_ONCE_ROWS = 2_000;
-/** Kept records written per commit while a snapshot is read: bounded memory, few transactions. */
-const KEPT_ROWS_PER_COMMIT = 2_000;
 /** How long after a change the passages' lines are worked out: once for a burst of events (a pull's pages), not per page. */
 const LINES_AFTER_MS = 150;
-/** A repeated non-ok outcome (offline, refused, the same error) is recorded at most this often; so is a snapshot download cut short. */
-const REPEAT_OUTCOME_MS = 60 * 60 * 1000;
 /** What a sync that moved nothing reports. */
 const IDLE: SyncResult = { pushed: 0, rejected: 0, pulled: 0, tooOld: false, offline: false, refused: null, more: false, filling: false };
 
@@ -342,26 +111,10 @@ export class SyncClient<S = LanguageState> {
   private foldWhole = false;
   /** Refusals in the current `sync()` by reason (`REJECT_FIELD`). */
   private refusals: Record<string, number> = {};
-  /** Refused events queued again since the last `sync` record (`retryRejected`). */
-  private requeuedSinceRecord = 0;
   /** Where each error a sync step threw came from, innermost step first, so a failed sync says where. */
   private readonly failedIn = new WeakMap<object, SyncPhase>();
   /** The last load dropped a checkpoint from an older reducer: the next snapshot is asked for because of that. */
   private reducerDropped = false;
-  /**
-   * From `trackOpen` until the first sync that reads the stream up to date; then the `open` record. Its start, `cold`
-   * and the sessions it took are kept in the store (`openingKey`), so an open the app was closed during goes on.
-   */
-  private opening: { started: number; priorMs: number; keptAt: number; cold: boolean; sessions: number; syncs: number; pulled: number; snapshotMs: number; loadMs: number } | null = null;
-  private lastOutcome: { outcome: string; at: number } | null = null;
-  /** Per outcome, phase and code: when a `sync` record of it was last written, and the syncs of it left unrecorded since. */
-  private readonly outcomes = new Map<string, { at: number; repeats: number }>();
-  /** When the phone last went away (offline or unrenewed); kept in the store (`offlineKey`), so a spell spans app sessions. Undefined until read. */
-  private offlineSince: number | null | undefined = undefined;
-  /** A download cut short: when last recorded, and the attempts since; at most one `cut_short` an hour. */
-  private cutShort: { at: number; repeats: number } | null = null;
-  /** The last `stale` snapshot record's snapshot and the seq it fell short of: the same pair is not recorded again. */
-  private staleSaid = '';
   /** The server had no snapshot for this stream; do not ask again before this (elapsed ms). */
   private noSnapshotUntil = 0;
   private readonly listeners = new Set<(s: PublishedState<S>) => void>();
@@ -372,8 +125,6 @@ export class SyncClient<S = LanguageState> {
   private linesAt: ReturnType<typeof setTimeout> | undefined;
   /** A sync asked for and not started yet: everyone who asks meanwhile shares it. */
   private nextSync: Promise<SyncResult> | null = null;
-  /** What this client's local checkpoint is tagged with: the reducer version, or a kept language's format (`keptCheckpointVersion`). */
-  private readonly checkpointVersion: number;
   /** Filling in passages' rows from the server's cut (decisions.md 147), for a language kept on disk. */
   private readonly fill: KeptFill | null;
   private readonly fillBudgetMs: number;
@@ -383,8 +134,14 @@ export class SyncClient<S = LanguageState> {
   private foldOwed = false;
   /** Nearby sharing's half, when this client was given one (`nearby`). */
   private readonly nearbyPart: NearbyPart | null;
-  /** A teammate's starting copy is this client's checkpoint (`startingCopy:` row); null until read. */
-  private copyHeld: boolean | null = null;
+  /** This stream's local checkpoint as the store keeps it, and which tags this client reads. */
+  private readonly checkpoints: Checkpoints;
+  /** A server snapshot's pieces kept while it downloads. */
+  private readonly pieces: SnapshotPieces;
+  /** A teammate's starting copy held as this client's checkpoint (`startingCopy:` row). */
+  private readonly copyMark: CopyMark;
+  /** The diagnostics records this client writes, and what they remember between syncs. */
+  private readonly records: SyncRecords;
 
   /** The organization and stream this client keeps (`SyncClientOptions`): a nearby session's phone glue reads them. */
   get orgId(): string { return this.opts.orgId; }
@@ -416,7 +173,10 @@ export class SyncClient<S = LanguageState> {
     this.pullBudgetMs = opts.pullBudgetMs ?? 2_000;
     this.checkpointEvery = opts.checkpointEvery ?? 2000;
     this.kept = opts.keepOnDisk ? new KeptLanguage(opts.store, opts.orgId, opts.streamId) : null;
-    this.checkpointVersion = this.kept ? keptCheckpointVersion(this.m.version, opts.keptFormat) : this.m.version;
+    this.checkpoints = new Checkpoints({
+      store: opts.store, orgId: opts.orgId, streamId: opts.streamId, reducerVersion: this.m.version, keptOnDisk: !!this.kept, keptFormat: opts.keptFormat,
+      commit: (b) => this.commit(b)
+    });
     this.lines = this.kept
       ? new KeptLines(opts.store, opts.orgId, opts.streamId, this.kept, (b) => this.commit(b), () => this.state as unknown as LanguageState, opts.build ?? '')
       : null;
@@ -424,6 +184,13 @@ export class SyncClient<S = LanguageState> {
       ? new KeptFill(opts.store, this.opts.transport, opts.orgId, opts.streamId, this.m.version, this.kept, this.lines, (b) => this.commitFill(b), () => this.state as unknown as LanguageState, opts.fillPageRows)
       : null;
     this.fillBudgetMs = opts.fillBudgetMs ?? 2_000;
+    this.pieces = new SnapshotPieces({ store: opts.store, orgId: opts.orgId, streamId: opts.streamId, write: (b) => this.storeWrite(b) });
+    this.copyMark = new CopyMark({ store: opts.store, orgId: opts.orgId, streamId: opts.streamId, fill: this.fill, claimedKey: this.nearbyKey('nearbyClaimed') });
+    this.records = new SyncRecords({
+      diag: opts.diag, store: opts.store, orgId: opts.orgId, streamId: opts.streamId, stream: () => this.stream(), elapsed: () => this.elapsed(),
+      write: (b) => this.storeWrite(b), calls: this.calls, pages: () => this.pages, refusals: () => this.refusals,
+      refusedAgain: () => this.progress.refusedAgain, pending: () => this.pendingCount()
+    });
     this.nearbyPart = opts.nearby?.(this.nearbyPort()) ?? null;
   }
 
@@ -448,10 +215,10 @@ export class SyncClient<S = LanguageState> {
         this.clockOffsetMs = Number((await this.opts.store.meta(this.offsetKey())) ?? 0);
         this.clock = new HlcClock(this.opts.deviceId, this.wall, seed ?? null);
       }
-      const copyHere = await this.holdsStartingCopy();
-      const checkpoint = await this.storedCheckpoint();
+      const copyHere = await this.copyMark.holdsStartingCopy();
+      const checkpoint = await this.checkpoints.storedCheckpoint();
       const readMs = this.elapsed() - started;
-      const staleSeq = checkpoint && !this.readable(checkpoint.reducerVersion) ? checkpoint.serverSeq : null;
+      const staleSeq = checkpoint && !this.checkpoints.readable(checkpoint.reducerVersion) ? checkpoint.serverSeq : null;
       if (staleSeq !== null) {
         // A teammate's starting copy that another reducer cannot read is lost, and offline only a teammate can give it
         // again: marked, so the app takes one on Share nearby and while open (2026-11-24, review item 26).
@@ -474,10 +241,10 @@ export class SyncClient<S = LanguageState> {
         if (split.placed.length > 0) {
           snapshot.state = split.lite;
           this.lines.invalidate();
-          await this.commit({ meta: { ...this.snapshotMeta(snapshot).meta, ...this.lines.owed(), ...(this.fill?.clear() ?? {}) }, kept: { ...this.stream(), clear: true, upsert: split.rows } });
+          await this.commit({ meta: { ...this.checkpoints.snapshotMeta(snapshot).meta, ...this.lines.owed(), ...(this.fill?.clear() ?? {}) }, kept: { ...this.stream(), clear: true, upsert: split.rows } });
         }
       }
-      if (this.fill && snapshot && snapshot.reducerVersion !== this.checkpointVersion) {
+      if (this.fill && snapshot && snapshot.reducerVersion !== this.checkpoints.version) {
         // A checkpoint a build without the fill wrote (a whole one, or a kept one of format 1) has every passage's rows:
         // what a fill of before says is still to come belongs to a checkpoint that build dropped (decisions.md 147).
         await this.commit({ meta: this.fill.clear() });
@@ -517,7 +284,7 @@ export class SyncClient<S = LanguageState> {
     this.loaded = true;
     this.foldWhole = true;
     const ms = this.elapsed() - o.started;
-    if (this.opening) this.opening.loadMs += ms;
+    if (this.records.opening) this.records.opening.loadMs += ms;
     this.opts.diag?.record('load', {
       ...this.stream(),
       n: {
@@ -535,48 +302,8 @@ export class SyncClient<S = LanguageState> {
    * first sync that reads it up to date, and record that once (`open`).
    * Call before `load`. Clients that only fold or push never call it.
    */
-  async trackOpen(): Promise<void> {
-    const started = this.elapsed();
-    const cursor = await this.opts.store.cursor(this.opts.orgId, this.opts.streamId);
-    let o = { since: started, priorMs: 0, cold: cursor === 0, sessions: 1 };
-    if (this.opts.diag) {
-      // An open the app was closed during goes on: a first download cut short is still cold when the next session
-      // finds part of the stream here, and its time is the sessions' own time on it, never the hours the app was
-      // closed, so `ms` means what it meant to every reader (diag.open_wait_ms, the watch's slow first download).
-      try {
-        const kept = JSON.parse((await this.opts.store.meta(this.openingKey())) || 'null') as { since?: unknown; activeMs?: unknown; cold?: unknown; sessions?: unknown } | null;
-        if (kept && typeof kept.since === 'number' && Number.isFinite(kept.since) && kept.since <= started) {
-          const prior = typeof kept.activeMs === 'number' && Number.isFinite(kept.activeMs) && kept.activeMs >= 0 ? kept.activeMs : 0;
-          o = { since: kept.since, priorMs: prior, cold: kept.cold === true, sessions: (typeof kept.sessions === 'number' && kept.sessions > 0 ? kept.sessions : 1) + 1 };
-        }
-        await this.storeWrite({ meta: { [this.openingKey()]: JSON.stringify({ since: o.since, activeMs: o.priorMs, cold: o.cold, sessions: o.sessions }) } });
-      } catch { /* diagnostics never stop an open: timed from this session */ }
-    }
-    this.opening = { started, priorMs: o.priorMs, keptAt: started, cold: o.cold, sessions: o.sessions, syncs: 0, pulled: 0, snapshotMs: 0, loadMs: 0 };
-  }
-
-  /** The time the app has spent on the open being timed: earlier sessions' and this one's so far. */
-  private openingMs(o: { started: number; priorMs: number }): number {
-    return o.priorMs + this.elapsed() - o.started;
-  }
-
-  /**
-   * Keep the open's time so far, at most every 30 s, so a session the app is closed in hands it on
-   * (`trackOpen`). What the app did after its last sync is lost with it, at most those seconds.
-   */
-  private async keepOpening(o: { started: number; priorMs: number; keptAt: number; cold: boolean; sessions: number }): Promise<void> {
-    if (!this.opts.diag || this.elapsed() - o.keptAt < 30_000) return;
-    o.keptAt = this.elapsed();
-    try {
-      const kept = JSON.parse((await this.opts.store.meta(this.openingKey())) || 'null') as { since?: unknown } | null;
-      const since = typeof kept?.since === 'number' ? kept.since : o.started;
-      await this.storeWrite({ meta: { [this.openingKey()]: JSON.stringify({ since, activeMs: this.openingMs(o), cold: o.cold, sessions: o.sessions }) } });
-    } catch { /* diagnostics never fail a sync */ }
-  }
-
-  /** `opening:<org>/<stream>`: an open being timed (`trackOpen`) whose first full pull has not come yet, '' once it has. */
-  private openingKey(): string {
-    return `opening:${this.opts.orgId}/${this.opts.streamId}`;
+  trackOpen(): Promise<void> {
+    return this.records.trackOpen();
   }
 
   /** Run one step of a sync under its name: an error it throws is marked with it, unless a step inside it marked it first. */
@@ -738,73 +465,6 @@ export class SyncClient<S = LanguageState> {
   // `checkpointEvery` confirmed events and prunes what the checkpoint covers,
   // so replay on launch is bounded by recent history, not stream age.
 
-  private snapshotKey(): string {
-    return `snapshot:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /**
-   * The checkpoint's reducer version and seq (`12:4810`), kept beside it in
-   * the same commit, so a sync learns the seq without parsing the whole
-   * language (performance-audit.md item 3). '' when there is no checkpoint.
-   */
-  private snapshotSeqKey(): string {
-    return `snapshotSeq:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** What writes a checkpoint: the snapshot and, beside it, its seq; and how long the snapshot's text is, for diagnostics. */
-  private snapshotMeta(given: Snapshot, stateText?: string): { meta: Record<string, string>; chars: number } {
-    // Every local checkpoint carries this client's tag: a kept language's format, not the server's reducer version (`readable`).
-    const snap = given.reducerVersion === this.checkpointVersion ? given : { ...given, reducerVersion: this.checkpointVersion };
-    // `stateText` is `snap.state` as the server sent it: the row is built around it, byte for byte what
-    // `JSON.stringify(snap)` writes, without serializing the language again.
-    const text = stateText === undefined
-      ? JSON.stringify(snap)
-      : `{"orgId":${JSON.stringify(snap.orgId)},"streamId":${JSON.stringify(snap.streamId)},"reducerVersion":${snap.reducerVersion},"serverSeq":${snap.serverSeq},"state":${stateText}}`;
-    return { meta: { [this.snapshotKey()]: text, [this.snapshotSeqKey()]: `${snap.reducerVersion}:${snap.serverSeq}` }, chars: text.length };
-  }
-
-  /**
-   * Can this client read a local checkpoint tagged `version`? Its own tag; and, for a language kept on
-   * disk, a whole checkpoint of the same reducer, written before the language was kept on disk (or by a
-   * build rolled back to), which `refold` moves onto disk the first time it opens.
-   */
-  private readable(version: number): boolean {
-    if (version === this.checkpointVersion) return true;
-    if (!this.kept) return false;
-    // A whole checkpoint of this reducer, or a kept one of a format this build reads (a format-1 one is filled).
-    return version === this.m.version || KEPT_FORMATS_READ.some((f) => f <= (this.opts.keptFormat ?? KEPT_CHECKPOINT_FORMAT) && version === keptCheckpointVersion(this.m.version, f));
-  }
-
-  /** The local checkpoint's seq, or null when there is none for this reducer. */
-  private async checkpointSeq(): Promise<number | null> {
-    const kept = await this.opts.store.meta(this.snapshotSeqKey());
-    if (kept === undefined) {
-      // A checkpoint from an app that did not keep the seq: read it once, keep the seq.
-      const raw = await this.opts.store.meta(this.snapshotKey());
-      if (!raw) return null;
-      const snap = JSON.parse(raw) as Snapshot;
-      await this.commit({ meta: { [this.snapshotSeqKey()]: `${snap.reducerVersion}:${snap.serverSeq}` } });
-      return this.readable(snap.reducerVersion) ? snap.serverSeq : null;
-    }
-    const [version, seq] = kept.split(':');
-    return kept !== '' && this.readable(Number(version)) ? Number(seq) : null;
-  }
-
-  private minSnapshotKey(): string {
-    return `snapshotMinSeq:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** The local checkpoint, whichever reducer wrote it. */
-  private async storedCheckpoint(): Promise<Snapshot | null> {
-    const raw = await this.opts.store.meta(this.snapshotKey());
-    return raw ? (JSON.parse(raw) as Snapshot) : null;
-  }
-
-  private async localSnapshot(): Promise<Snapshot | null> {
-    const snap = await this.storedCheckpoint();
-    return snap && this.readable(snap.reducerVersion) ? snap : null;
-  }
-
   /**
    * An update changed the reducer, and the checkpoint is from the old one.
    * This reducer cannot read it (invariant 10), and the events it covers
@@ -824,14 +484,14 @@ export class SyncClient<S = LanguageState> {
   private async dropStaleCheckpoint(copyLost = false): Promise<void> {
     await this.commit({
       meta: {
-        [this.snapshotKey()]: '', [this.snapshotSeqKey()]: '', [this.redactionKey()]: '', ...(this.lines ? { [this.lines.owedKey()]: '' } : {}), ...(this.fill?.clear() ?? {}), ...(await this.copyGone(0)),
+        [this.checkpoints.snapshotKey()]: '', [this.checkpoints.snapshotSeqKey()]: '', [this.redactionKey()]: '', ...(this.lines ? { [this.lines.owedKey()]: '' } : {}), ...(this.fill?.clear() ?? {}), ...(await this.copyMark.copyGone(0)),
         // Back to the start: nothing here is the server's newest any more (2026-11-24, review item 27).
-        [this.downloadedKey()]: '0', ...(copyLost ? { [this.copyLostKey()]: '1' } : {})
+        [this.copyMark.downloadedKey()]: '0', ...(copyLost ? { [this.copyMark.copyLostKey()]: '1' } : {})
       },
       cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: 0 },
       ...(this.kept ? { kept: { ...this.stream(), clear: true } } : {})
     });
-    this.heldCopy(false);
+    this.copyMark.heldCopy(false);
   }
 
   /**
@@ -846,26 +506,16 @@ export class SyncClient<S = LanguageState> {
   ): Promise<number> {
     const { orgId, streamId } = this.opts;
     const seq = Math.max(snap.serverSeq, await this.opts.store.cursor(orgId, streamId));
-    const { meta, chars } = this.snapshotMeta(snap, o.stateText);
+    const { meta, chars } = this.checkpoints.snapshotMeta(snap, o.stateText);
     await this.commit({
       // The server's snapshot replaces a starting copy, in the same write.
-      meta: { ...meta, ...(o.meta ?? {}), ...(await this.copyGone(seq)) },
+      meta: { ...meta, ...(o.meta ?? {}), ...(await this.copyMark.copyGone(seq)) },
       cursor: { orgId, streamId, seq },
       prune: { orgId, streamId, uptoSeq: snap.serverSeq, ...(o.own ? this.claimablePrune() : {}) },
       ...(o.kept ? { kept: o.kept } : {})
     });
-    this.heldCopy(false);
+    this.copyMark.heldCopy(false);
     return chars;
-  }
-
-  /** Index of saved pieces: which snapshot (seq and reducer version) they belong to and how many there are. */
-  private chunkKey(): string {
-    return `snapchunks:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** One piece, stored on its own so saving piece N never rewrites pieces 0..N-1. */
-  private chunkPieceKey(serverSeq: number, index: number): string {
-    return `${this.chunkKey()}:${serverSeq}:${index}`;
   }
 
   /**
@@ -884,56 +534,9 @@ export class SyncClient<S = LanguageState> {
     return this.inPhase('snapshot', () => this.fetchServerSnapshot(why));
   }
 
-  /**
-   * A `snapshot` record; its time (the download's, and writing it on the phone after) also counts toward the
-   * `open` being timed, whether or not the record is written (`say`).
-   */
-  private recordSnapshot(n: Record<string, number>, outcome: SnapshotOutcome, why: SnapshotWhy, say = true): void {
-    if (this.opening) this.opening.snapshotMs += (n.ms ?? 0) + (n.writeMs ?? 0);
-    if (say) this.opts.diag?.record('snapshot', { ...this.stream(), n, t: { outcome, why } });
-  }
-
-  /**
-   * The newest snapshot is older than the redaction this phone waits past: said once for each snapshot and seq it
-   * falls short of, since a phone waiting out a redaction asks on every pull for half an hour.
-   */
-  private recordStale(n: Record<string, number>, why: SnapshotWhy, seq: number, minSeq: number): void {
-    const said = `${seq}:${minSeq}`;
-    this.recordSnapshot(n, 'stale', why, this.staleSaid !== said);
-    this.staleSaid = said;
-  }
-
-  /** A download that failed part-way, at most once an hour, with the attempts since. */
-  private recordCutShort(n: Record<string, number>, why: SnapshotWhy): void {
-    const now = this.elapsed();
-    const last = this.cutShort;
-    if (last && now - last.at < REPEAT_OUTCOME_MS) {
-      last.repeats += 1;
-      this.recordSnapshot(n, 'cut_short', why, false);
-      return;
-    }
-    this.cutShort = { at: now, repeats: 0 };
-    this.recordSnapshot({ ...n, ...(last?.repeats ? { repeats: last.repeats } : {}) }, 'cut_short', why);
-  }
-
-  /** `fillFallback:<org>/<stream>`: the snapshot seq whose whole download a `fill` `fallback` record already named. */
-  private fallbackKey(): string {
-    return `fillFallback:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** Why the whole snapshot was taken rather than the cut, once per snapshot: a dropped link retries the download many times. */
-  private async recordFallback(reason: FillFallback, why: SnapshotWhy, seq: number): Promise<void> {
-    if (!this.opts.diag?.isEnabled) return;
-    try {
-      if ((await this.opts.store.meta(this.fallbackKey())) === String(seq)) return;
-      this.opts.diag.record('fill', { ...this.stream(), t: { event: 'fallback', why, reason } });
-      await this.storeWrite({ meta: { [this.fallbackKey()]: String(seq) } });
-    } catch { /* diagnostics never fail a download */ }
-  }
-
   private async fetchServerSnapshot(why: SnapshotWhy): Promise<number> {
     const started = this.elapsed();
-    const minSeq = Number((await this.opts.store.meta(this.minSnapshotKey())) ?? 0);
+    const minSeq = Number((await this.opts.store.meta(this.checkpoints.minSnapshotKey())) ?? 0);
     const { orgId, streamId } = this.opts;
     // Waiting for a snapshot past a redaction: where the newest is, a row, before downloading the cut's head to find
     // it older; the head carries what the whole language shares.
@@ -951,12 +554,12 @@ export class SyncClient<S = LanguageState> {
     if (!meta) {
       // A cold device with no snapshot for its reducer folds the whole log: the first thing to check when a first download is slow.
       // The organization's stream and a person's never have one (`snapshotWorker`): no news there, so no record.
-      this.recordSnapshot({ ms: this.elapsed() - started }, 'none', why, streamId !== ORG_STREAM && orgId !== PERSON_ORG);
+      this.records.recordSnapshot({ ms: this.elapsed() - started }, 'none', why, streamId !== ORG_STREAM && orgId !== PERSON_ORG);
       this.reducerDropped = false;
       this.noSnapshotUntil = this.elapsed() + NO_SNAPSHOT_RECHECK_MS;
       // A starting copy is never pulled onto, or anything forged in it would stay for good. The organization stream
       // never has a snapshot, so it is pulled aside and written in one commit; a language's copy is dropped first.
-      if (await this.holdsStartingCopy()) {
+      if (await this.copyMark.holdsStartingCopy()) {
         if (this.opts.streamId === ORG_STREAM) return this.replaceCopyByPull();
         await this.dropStaleCheckpoint();
         await this.refold('other');
@@ -966,13 +569,13 @@ export class SyncClient<S = LanguageState> {
     if (meta.serverSeq < minSeq) {
       // Waiting for a snapshot past a redaction: this one is older, so do not
       // download it to find that out (performance-audit.md item 7).
-      this.recordStale({ ms: this.elapsed() - started, seq: meta.serverSeq }, why, meta.serverSeq, minSeq);
+      this.records.recordStale({ ms: this.elapsed() - started, seq: meta.serverSeq }, why, meta.serverSeq, minSeq);
       return 0;
     }
-    if (fallback) await this.recordFallback(fallback, why, meta.serverSeq);
+    if (fallback) await this.records.recordFallback(fallback, why, meta.serverSeq);
     let index: { seq: number; chunks: number; version: number; said?: boolean } = { seq: 0, chunks: 0, version: 0 };
     try {
-      const parsed = JSON.parse((await this.opts.store.meta(this.chunkKey())) || '{}') as Partial<typeof index>;
+      const parsed = JSON.parse((await this.opts.store.meta(this.pieces.chunkKey())) || '{}') as Partial<typeof index>;
       // An older build stored every piece inside this one row; ignore it and refetch.
       if (typeof parsed.seq === 'number' && typeof parsed.chunks === 'number') {
         // A build that kept no reducer version gets 0, which is no reducer's: its pieces are cleared and refetched.
@@ -986,19 +589,19 @@ export class SyncClient<S = LanguageState> {
     const saved = new Map<number, string>();
     if (index.seq === meta.serverSeq && index.version === this.m.version) {
       for (let i = 0; i < index.chunks; i++) {
-        const text = await this.opts.store.meta(this.chunkPieceKey(index.seq, i));
+        const text = await this.opts.store.meta(this.pieces.chunkPieceKey(index.seq, i));
         if (text) saved.set(i, this.kept ? '' : text);
       }
     } else {
       // A download begun before is of a snapshot the server has moved past: what came of it goes, and is said once.
-      if (index.chunks > 0 && !index.said) this.recordSnapshot({ chunks: index.chunks, seq: index.seq }, 'moved', why);
+      if (index.chunks > 0 && !index.said) this.records.recordSnapshot({ chunks: index.chunks, seq: index.seq }, 'moved', why);
       // Pieces of another snapshot are no use: drop them and say whose pieces follow, before any arrives.
-      await this.clearChunks(index);
+      await this.pieces.clearChunks(index);
       index = { seq: meta.serverSeq, chunks: meta.chunks, version: this.m.version };
-      await this.storeWrite({ meta: { [this.chunkKey()]: JSON.stringify(index) } });
+      await this.storeWrite({ meta: { [this.pieces.chunkKey()]: JSON.stringify(index) } });
     }
     let got = 0;
-    const onChunk = (serverSeq: number, i: number, text: string) => this.storeWrite({ meta: { [this.chunkPieceKey(serverSeq, i)]: text } }).then(() => { got += 1; });
+    const onChunk = (serverSeq: number, i: number, text: string) => this.storeWrite({ meta: { [this.pieces.chunkPieceKey(serverSeq, i)]: text } }).then(() => { got += 1; });
     let snap: Snapshot | null;
     let stateText: string | undefined;
     const fetched = { chunks: meta.chunks, resumedChunks: saved.size, bytes: meta.bytes, seq: meta.serverSeq };
@@ -1016,7 +619,7 @@ export class SyncClient<S = LanguageState> {
     } catch (err) {
       // Cut short: how far it got, so a download that never finishes on a weak link shows.
       const have = saved.size + got;
-      if (have < meta.chunks) this.recordCutShort({ ms: this.elapsed() - started, ...fetched, savedChunks: have }, why);
+      if (have < meta.chunks) this.records.recordCutShort({ ms: this.elapsed() - started, ...fetched, savedChunks: have }, why);
       throw err;
     }
     // Fetching pieces is waiting on the network; writing the language and folding it after this is the phone's work
@@ -1025,12 +628,12 @@ export class SyncClient<S = LanguageState> {
     const ms = downloaded - started;
     if (!snap) {
       // The server's snapshot moved on while this one came: what came is of no use; the next asks again.
-      this.recordSnapshot({ ms, ...fetched, savedChunks: saved.size + got }, 'moved', why);
-      await this.storeWrite({ meta: { [this.chunkKey()]: JSON.stringify({ ...index, said: true }) } }).catch(() => {});
+      this.records.recordSnapshot({ ms, ...fetched, savedChunks: saved.size + got }, 'moved', why);
+      await this.storeWrite({ meta: { [this.pieces.chunkKey()]: JSON.stringify({ ...index, said: true }) } }).catch(() => {});
       return 0;
     }
     if (snap.serverSeq < minSeq) {
-      this.recordStale({ ms, ...fetched }, why, snap.serverSeq, minSeq);
+      this.records.recordStale({ ms, ...fetched }, why, snap.serverSeq, minSeq);
       return 0;
     }
     this.reducerDropped = false;
@@ -1040,20 +643,20 @@ export class SyncClient<S = LanguageState> {
       // A phone with a language here reads the new copy aside and switches to it with its checkpoint,
       // so dying part-way keeps what it had. A first download has nothing to keep: its rows go in place,
       // since moving 160,000 rows took Koro Miyan 200 s on a test phone (`load` drops rows with no checkpoint).
-      const first = (await this.checkpointSeq()) === null;
-      const into = first ? this.opts.streamId : this.incomingStream();
-      snap.state = await this.readKept(meta.serverSeq, meta.chunks, into);
+      const first = (await this.checkpoints.checkpointSeq()) === null;
+      const into = first ? this.opts.streamId : this.pieces.incomingStream();
+      snap.state = await this.pieces.readKept(meta.serverSeq, meta.chunks, into);
       // Every passage's line, worked out before the language opens, so no list shows it half known.
       owed = { ...await this.lines.build(snap.state, into), ...(this.fill?.clear() ?? {}) };
-      if (!first) kept = { ...this.stream(), replaceFrom: this.incomingStream() };
+      if (!first) kept = { ...this.stream(), replaceFrom: this.pieces.incomingStream() };
     }
-    await this.clearChunks(index);
-    await this.storeWrite({ meta: { [this.chunkKey()]: '' } });
+    await this.pieces.clearChunks(index);
+    await this.storeWrite({ meta: { [this.pieces.chunkKey()]: '' } });
     await this.saveSnapshot(snap, { stateText, kept, meta: owed });
     // Rows written in place bypass the commits that say the table changed.
     this.kept?.changed();
     // Taken: the download's time, and the time writing it took on the phone, which a big language spends minutes on.
-    this.recordSnapshot({ ms, ...fetched, writeMs: this.elapsed() - downloaded }, 'ok', why);
+    this.records.recordSnapshot({ ms, ...fetched, writeMs: this.elapsed() - downloaded }, 'ok', why);
     if (this.loaded && !this.kept) {
       // The checkpoint is committed: fold the local tail onto the state already parsed, rather than reading it back and parsing it again.
       await this.inPhase('load', async () => {
@@ -1109,10 +712,10 @@ export class SyncClient<S = LanguageState> {
     const lines = head.lines;
     const bytes = JSON.stringify(head).length;
     if (head.serverSeq < minSeq) {
-      this.recordStale({ ms: this.elapsed() - started, seq: head.serverSeq }, why, head.serverSeq, minSeq);
+      this.records.recordStale({ ms: this.elapsed() - started, seq: head.serverSeq }, why, head.serverSeq, minSeq);
       return 0;
     }
-    this.recordSnapshot({ ms: this.elapsed() - started, chunks: 0, resumedChunks: 0, bytes, seq: head.serverSeq }, 'ok', why);
+    this.records.recordSnapshot({ ms: this.elapsed() - started, chunks: 0, resumedChunks: 0, bytes, seq: head.serverSeq }, 'ok', why);
     this.reducerDropped = false;
     const shared = head.shared as LanguageState;
     shared.appliedEventIds ??= {};
@@ -1120,14 +723,14 @@ export class SyncClient<S = LanguageState> {
     const snap: Snapshot = { orgId: this.opts.orgId, streamId: this.opts.streamId, reducerVersion: this.m.version, serverSeq: head.serverSeq, state: shared };
     const { orgId, streamId } = this.opts;
     // Pieces of a whole-snapshot download cut short are no use now.
-    await this.dropChunks();
+    await this.pieces.dropChunks();
     await this.commit({
-      meta: { ...this.snapshotMeta(snap).meta, ...this.lines.adopt(serverLines, shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyGone(head.serverSeq)) },
+      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...this.lines.adopt(serverLines, shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyMark.copyGone(head.serverSeq)) },
       cursor: { orgId, streamId, seq: head.serverSeq },
       prune: { orgId, streamId, uptoSeq: head.serverSeq },
       kept: { ...this.stream(), clear: true, upsert: serverLines.map(lineRow) }
     });
-    this.heldCopy(false);
+    this.copyMark.heldCopy(false);
     // The Map opens on the shared part and the lines.
     await this.refold('snapshot');
     const extent = this.fill.extent();
@@ -1207,56 +810,6 @@ export class SyncClient<S = LanguageState> {
     });
   }
 
-  /** Forget pieces kept from a whole-snapshot download. */
-  private async dropChunks(): Promise<void> {
-    try {
-      const parsed = JSON.parse((await this.opts.store.meta(this.chunkKey())) || '{}') as { seq?: number; chunks?: number };
-      if (typeof parsed.seq === 'number' && typeof parsed.chunks === 'number') await this.clearChunks({ seq: parsed.seq, chunks: parsed.chunks });
-    } catch { /* nothing to clear */ }
-    await this.storeWrite({ meta: { [this.chunkKey()]: '' } });
-  }
-
-  /** Where a fresh snapshot's kept records are written until its checkpoint switches to them. */
-  private incomingStream(): string {
-    return `${this.opts.streamId}#incoming`;
-  }
-
-  /**
-   * Read a downloaded snapshot back one piece at a time, writing each
-   * passage's records and the file verdicts to disk as they pass
-   * (decisions.md 143). Returns what the whole language shares, which is
-   * what memory keeps. The records go under a stream id of their own, and
-   * the checkpoint that follows moves them in, so a phone that dies part-way
-   * still has the language it had.
-   */
-  private async readKept(serverSeq: number, chunks: number, streamId: string): Promise<LanguageState> {
-    const incoming = { orgId: this.opts.orgId, streamId };
-    await this.storeWrite({ kept: { ...incoming, clear: true } });
-    let rows: KeptRecord[] = [];
-    const placing = new SnapshotRows();
-    const splitter = stateSplitter(SPLIT_MAPS, (map, id, json) => { rows.push(...placing.entry(map, id, json)); });
-    for (let i = 0; i < chunks; i++) {
-      const text = await this.opts.store.meta(this.chunkPieceKey(serverSeq, i));
-      if (!text) throw new Error(`snapshot piece ${i} of ${chunks} is missing`);
-      splitter.push(text);
-      if (rows.length >= KEPT_ROWS_PER_COMMIT) {
-        await this.storeWrite({ kept: { ...incoming, upsert: rows } });
-        rows = [];
-      }
-    }
-    const lite = JSON.parse(splitter.end()) as LanguageState;
-    // What waited for what it hangs on finds its passage now; what has none stays with the language.
-    rows.push(...placing.end(lite));
-    for (let i = 0; i < rows.length; i += KEPT_ROWS_PER_COMMIT) await this.storeWrite({ kept: { ...incoming, upsert: rows.slice(i, i + KEPT_ROWS_PER_COMMIT) } });
-    return lite;
-  }
-
-  private async clearChunks(index: { seq: number; chunks: number }): Promise<void> {
-    const meta: Record<string, string> = {};
-    for (let i = 0; i < index.chunks; i++) meta[this.chunkPieceKey(index.seq, i)] = '';
-    if (index.chunks > 0) await this.storeWrite({ meta });
-  }
-
   /**
    * Roll the confirmed prefix into a local checkpoint and prune it, and
    * record what that cost (`checkpoint`): it serializes the whole state, so
@@ -1280,7 +833,7 @@ export class SyncClient<S = LanguageState> {
   /** Null when nothing was written: something was folded while the stored copies were read, and the next pull tries again. */
   private async takeCheckpoint(cursor: number): Promise<{ chars: number; path: 'fast' | 'slow' } | null> {
     // A starting copy's checkpoint keeps the sender's seq with the cursor at 0: one taken now would write 0 over it.
-    if (await this.holdsStartingCopy()) return null;
+    if (await this.copyMark.holdsStartingCopy()) return null;
     // With nothing unconfirmed, the live state is the confirmed fold up to the
     // cursor (a rejection or redaction refolds it from the log). Save it as
     // is: parsing the last checkpoint, cloning it and replaying onto it held
@@ -1311,7 +864,7 @@ export class SyncClient<S = LanguageState> {
         orgId: this.opts.orgId, streamId: this.opts.streamId, reducerVersion: this.m.version, serverSeq: cursor, state
       };
       const { orgId, streamId } = this.opts;
-      const { meta, chars } = this.snapshotMeta(snap);
+      const { meta, chars } = this.checkpoints.snapshotMeta(snap);
       await this.commit({
         meta: { ...meta, ...owed },
         prune: { orgId, streamId, uptoSeq: cursor, ...this.claimablePrune() },
@@ -1324,7 +877,7 @@ export class SyncClient<S = LanguageState> {
       } else this.kept?.stored(placed);
       return { chars, path: 'fast' };
     }
-    const base = (await this.localSnapshot()) ?? {
+    const base = (await this.checkpoints.localSnapshot()) ?? {
       orgId: this.opts.orgId,
       streamId: this.opts.streamId,
       reducerVersion: this.m.version,
@@ -1395,7 +948,7 @@ export class SyncClient<S = LanguageState> {
     // Memory lets go of passages only at a checkpoint, and one reading passage after passage may pull nothing to
     // take one: a checkpoint when memory has taken in many, on the fast path only (nothing unconfirmed), which sheds.
     // A nearby row sends a checkpoint down the slow path too, so it counts here, or each passage opened would run one for nothing.
-    if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.holdsStartingCopy())) {
+    if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.copyMark.holdsStartingCopy())) {
       const { store, orgId, streamId } = this.opts;
       const started = this.elapsed();
       await this.exclusive(async () => {
@@ -1719,7 +1272,7 @@ export class SyncClient<S = LanguageState> {
   private async retryNow(codes: readonly RejectCode[], reason: LoadReason = 'requeue'): Promise<number> {
     const n = (await this.requeue(codes)).length;
     if (n > 0) {
-      this.requeuedSinceRecord += n;
+      this.records.requeuedSinceRecord += n;
       await this.refold(reason);
     }
     return n;
@@ -1793,21 +1346,21 @@ export class SyncClient<S = LanguageState> {
     let after = await this.opts.store.cursor(this.opts.orgId, this.opts.streamId);
     // A stream with nothing yet would ask for a snapshot on every sync; ask again after a while.
     // A starting copy takes the first-download route too, which replaces it (docs/nearby-sync-plan.md 14.1, 6).
-    const copy = await this.holdsStartingCopy();
+    const copy = await this.copyMark.holdsStartingCopy();
     // A download from the start: until a pull here reaches the server's newest, what this stream holds is no copy to give
     // (2026-11-24, review item 27). Marked before the first page moves the cursor, whether or not a starting copy is held:
     // one a build before the mark took has none, and the first download that replaces it would count as downloaded between
     // its slices, its cursor past 0 and no mark, and give what it held so far as a whole copy.
-    let downloaded = await this.opts.store.meta(this.downloadedKey());
+    let downloaded = await this.opts.store.meta(this.copyMark.downloadedKey());
     if (after === 0 && downloaded !== '0') {
-      await this.commit({ meta: { [this.downloadedKey()]: '0' } });
+      await this.commit({ meta: { [this.copyMark.downloadedKey()]: '0' } });
       downloaded = '0';
     }
-    if (after === 0 && this.elapsed() >= this.noSnapshotUntil && (copy || (await this.checkpointSeq()) === null)) {
+    if (after === 0 && this.elapsed() >= this.noSnapshotUntil && (copy || (await this.checkpoints.checkpointSeq()) === null)) {
       after = await this.adoptServerSnapshot(this.reducerDropped ? 'reducer' : 'cold');
     }
     // Only the server's first download ends a starting copy: nothing is ever pulled on top of one.
-    if (copy && await this.holdsStartingCopy()) return { pulled: 0, more: false };
+    if (copy && await this.copyMark.holdsStartingCopy()) return { pulled: 0, more: false };
     let total = 0;
     let more = false;
     let redacted = false;
@@ -1815,7 +1368,7 @@ export class SyncClient<S = LanguageState> {
     /** The newest redaction whose target is inside the checkpoint: a snapshot at or past it will do. */
     let redactionSeq = 0;
     let membershipChanged = false;
-    let base = (await this.checkpointSeq()) ?? 0;
+    let base = (await this.checkpoints.checkpointSeq()) ?? 0;
     // A nearby copy or a restamp can differ from the server's. Everyone else reads nothing here.
     // So does a phone holding a teammate's row in another language, whose id the server may hold here.
     const compares = (await this.comparesHere()) || (!!this.nearbyPart && await this.nearbyPart.holdsAny());
@@ -1896,7 +1449,7 @@ export class SyncClient<S = LanguageState> {
       }
       // The last page: this stream now holds everything up to the server's newest (2026-11-24, review item 27), in the
       // same write as the cursor, and a copy lost to an update is no longer missing.
-      const caughtUp = page.length < this.pullPageSize && downloaded !== '1' ? { [this.downloadedKey()]: '1', [this.copyLostKey()]: '' } : {};
+      const caughtUp = page.length < this.pullPageSize && downloaded !== '1' ? { [this.copyMark.downloadedKey()]: '1', [this.copyMark.copyLostKey()]: '' } : {};
       await this.commit({
         events: nearby ? [...writes, ...nearby.events] : writes,
         cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: after },
@@ -1928,7 +1481,7 @@ export class SyncClient<S = LanguageState> {
       // Past the redaction, not past what this slice pulled: a snapshot taken
       // right after the redaction excludes the target, and the events after
       // it are already here (performance-audit.md item 7).
-      await this.commit({ meta: { [this.minSnapshotKey()]: String(redactionSeq), [this.redactionKey()]: JSON.stringify({ seq: redactionSeq, since: this.wall() }) } });
+      await this.commit({ meta: { [this.checkpoints.minSnapshotKey()]: String(redactionSeq), [this.redactionKey()]: JSON.stringify({ seq: redactionSeq, since: this.wall() }) } });
       if (await this.resolvePendingRedaction()) {
         const rest = await this.pullNow(budgetMs);
         return { pulled: total + rest.pulled, more: rest.more };
@@ -1982,11 +1535,11 @@ export class SyncClient<S = LanguageState> {
     }
     if (this.wall() - since < SyncClient.REDACTION_SNAPSHOT_WAIT_MS) return false;
     await this.commit({
-      meta: { [this.redactionKey()]: '', [this.snapshotKey()]: '', [this.snapshotSeqKey()]: '' },
+      meta: { [this.redactionKey()]: '', [this.checkpoints.snapshotKey()]: '', [this.checkpoints.snapshotSeqKey()]: '' },
       cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: 0 },
       // What was kept on disk came from the checkpoint dropped here, and so did every line.
       ...(this.kept ? { kept: { ...this.stream(), clear: true } } : {}),
-      ...(this.lines ? { meta: { [this.redactionKey()]: '', [this.snapshotKey()]: '', [this.snapshotSeqKey()]: '', [this.lines.owedKey()]: '' } } : {})
+      ...(this.lines ? { meta: { [this.redactionKey()]: '', [this.checkpoints.snapshotKey()]: '', [this.checkpoints.snapshotSeqKey()]: '', [this.lines.owedKey()]: '' } } : {})
     });
     await this.refold('redaction');
     return true;
@@ -2020,7 +1573,7 @@ export class SyncClient<S = LanguageState> {
   private async syncNow(): Promise<SyncResult> {
     const started = this.elapsed();
     this.restartRun();
-    if (this.opening) this.opening.syncs += 1;
+    if (this.records.opening) this.records.opening.syncs += 1;
     let result: SyncResult;
     let unrenewed = false;
     let refusedIn: SyncPhase | undefined;
@@ -2043,14 +1596,14 @@ export class SyncClient<S = LanguageState> {
         result = { ...IDLE, refused: err.message };
         refusedIn = this.failedIn.get(err);
       } else {
-        await this.recordSync(started, this.soFar(), 'error', this.failureOf(err, 'push'));
+        await this.records.recordSync(started, this.soFar(), 'error', this.failureOf(err, 'push'));
         throw err;
       }
     }
     const outcome: SyncOutcome = result.offline ? (unrenewed ? 'unrenewed' : 'offline') : result.tooOld ? 'too_old' : result.refused !== null ? 'refused' : 'ok';
     // A sync that stopped part-way says what it moved before it stopped; the caller is told nothing moved, as before.
-    await this.recordSync(started, outcome === 'ok' ? result : this.soFar(), outcome, refusedIn ? { phase: refusedIn } : {});
-    await this.recordOpen(result);
+    await this.records.recordSync(started, outcome === 'ok' ? result : this.soFar(), outcome, refusedIn ? { phase: refusedIn } : {});
+    await this.records.recordOpen(result);
     return result;
   }
 
@@ -2087,7 +1640,7 @@ export class SyncClient<S = LanguageState> {
     if (err instanceof OfflineError || err instanceof CutGoneError) return;
     const outcome: SyncOutcome = err instanceof NotAuthorizedError ? 'refused' : err instanceof ClientTooOldError ? 'too_old' : 'error';
     const failure = outcome === 'error' ? this.failureOf(err, phase) : { phase: this.failureOf(err, phase).phase };
-    await this.recordSync(started, net ? this.soFar() : IDLE, outcome, failure, { net });
+    await this.records.recordSync(started, net ? this.soFar() : IDLE, outcome, failure, { net });
   }
 
   /** Push, pull, then attest and sweep (docs/nearby-sync-plan.md section 6); the sweep and what it settles wait until nothing more is to pull. */
@@ -2125,59 +1678,9 @@ export class SyncClient<S = LanguageState> {
   // and a marker, until the server's first download replaces it. Everyone else gets state only
   // from the server: a phone with anything from it refuses one.
 
-  private copyKey(): string {
-    return startingCopyKey(this.opts.orgId, this.opts.streamId);
-  }
-
-  /**
-   * `downloaded:<org>/<stream>` (2026-11-24, review item 27): '1' once a pull here reached the
-   * server's newest since the cursor last went back to 0, '0' from the start of a download from 0
-   * (and while a starting copy is held) until then. Absent on a stream from a build before it,
-   * which reads as downloaded once it holds anything from the server, as that build gave copies.
-   */
-  private downloadedKey(): string {
-    return `downloaded:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** `copyLost:<org>/<stream>`: '1' when a checkpoint another reducer could not read was a teammate's starting copy (review item 26). */
-  private copyLostKey(): string {
-    return `copyLost:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** Has this stream been downloaded right up to the server's newest (`downloadedKey`)? */
-  private async downloadedHere(): Promise<boolean> {
-    const mark = await this.opts.store.meta(this.downloadedKey());
-    if (mark === '1') return true;
-    if (mark === '0') return false;
-    // A build before the mark: anything from the server counts, as it did then.
-    return (await this.opts.store.cursor(this.opts.orgId, this.opts.streamId)) > 0;
-  }
-
-  /** While a copy is held, a fill reads only a teammate's link: never the server, whose rows would join a stand-in. */
-  private readonly noCopyRows: FillRows = () => Promise.reject(new OfflineError('a starting copy fills only from a teammate'));
-
-  private heldCopy(held: boolean): void {
-    this.copyHeld = held;
-    this.fill?.rowsFrom(held ? this.noCopyRows : null);
-  }
-
-  private async holdsStartingCopy(): Promise<boolean> {
-    if (this.copyHeld === null) this.heldCopy(!!(await this.opts.store.meta(this.copyKey())));
-    return this.copyHeld!;
-  }
-
-  /**
-   * What a commit that replaces this stream's checkpoint writes about a starting copy: the marker
-   * cleared, and while one is held, `nearbyClaimed` at the new cursor. A copy's seq is only what a
-   * teammate said, so a forged one would otherwise hold claims above the server's head for good.
-   */
-  private async copyGone(cursor: number): Promise<Record<string, string>> {
-    return { [this.copyKey()]: '', ...((await this.holdsStartingCopy()) ? { [this.nearbyKey('nearbyClaimed')]: String(cursor) } : {}) };
-  }
-
   /** Does this stream hold a teammate's starting copy, not yet replaced by the server's? */
   holdsCopy(): Promise<boolean> {
-    return this.holdsStartingCopy();
+    return this.copyMark.holdsStartingCopy();
   }
 
   /**
@@ -2192,7 +1695,7 @@ export class SyncClient<S = LanguageState> {
       if (typeof copy.state !== 'object' || copy.state === null || !Number.isSafeInteger(copy.serverSeq) || copy.serverSeq < 0 || !copy.kept !== !this.fill) {
         throw new Error('not a starting copy this stream can take');
       }
-      if ((await store.cursor(orgId, streamId)) !== 0 || (!(await this.holdsStartingCopy()) && (await this.checkpointSeq()) !== null)) {
+      if ((await store.cursor(orgId, streamId)) !== 0 || (!(await this.copyMark.holdsStartingCopy()) && (await this.checkpoints.checkpointSeq()) !== null)) {
         throw new Error('only a phone with nothing from the server takes a starting copy');
       }
       const state = copy.state as LanguageState;
@@ -2200,10 +1703,10 @@ export class SyncClient<S = LanguageState> {
       const snap: Snapshot = { orgId, streamId, reducerVersion: this.m.version, serverSeq: copy.serverSeq, state };
       const claimed = this.nearbyKey('nearbyClaimed');
       let meta: Record<string, string> = {
-        ...this.snapshotMeta(snap).meta, [this.copyKey()]: String(copy.serverSeq),
+        ...this.checkpoints.snapshotMeta(snap).meta, [this.copyMark.copyKey()]: String(copy.serverSeq),
         [claimed]: String(Math.max(Number((await store.meta(claimed)) ?? 0) || 0, copy.serverSeq)),
         // Not the server's: the first download that replaces it starts from 0 (review item 27). A copy lost is found again (item 26).
-        [this.downloadedKey()]: '0', [this.copyLostKey()]: ''
+        [this.copyMark.downloadedKey()]: '0', [this.copyMark.copyLostKey()]: ''
       };
       let kept: WriteBatch['kept'];
       if (copy.kept && this.lines && this.fill) {
@@ -2211,9 +1714,9 @@ export class SyncClient<S = LanguageState> {
         meta = { ...meta, ...this.lines.adopt(lines, state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
         kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
       }
-      await this.dropChunks();
+      await this.pieces.dropChunks();
       await this.commit({ meta, cursor: { orgId, streamId, seq: 0 }, ...(kept ? { kept } : {}) });
-      this.heldCopy(true);
+      this.copyMark.heldCopy(true);
       await this.refold('snapshot');
     });
   }
@@ -2225,7 +1728,7 @@ export class SyncClient<S = LanguageState> {
   fillFromCopy(rows: FillRows): Promise<{ filled: number; filling: boolean }> {
     return this.exclusive(async () => {
       const fill = this.fill;
-      if (!fill || !this.loaded || !(await this.holdsStartingCopy())) return { filled: 0, filling: false };
+      if (!fill || !this.loaded || !(await this.copyMark.holdsStartingCopy())) return { filled: 0, filling: false };
       let filled = 0;
       fill.rowsFrom(rows);
       try {
@@ -2236,7 +1739,7 @@ export class SyncClient<S = LanguageState> {
           await this.afterFill();
         }
       } finally {
-        if (this.copyHeld) fill.rowsFrom(this.noCopyRows);
+        if (this.copyMark.held) fill.rowsFrom(this.copyMark.noCopyRows);
       }
       return { filled, filling: fill.active() };
     });
@@ -2254,15 +1757,15 @@ export class SyncClient<S = LanguageState> {
       const { store, orgId, streamId } = this.opts;
       // A stream not yet downloaded to the server's newest (a first download cut short, or a checkpoint another reducer
       // dropped) gives no copy, which would be part of it (2026-11-24, review item 27). A whole copy held here goes on.
-      if (!(await this.holdsStartingCopy()) && !(await this.downloadedHere())) return null;
-      let base = await this.localSnapshot();
+      if (!(await this.copyMark.holdsStartingCopy()) && !(await this.copyMark.downloadedHere())) return null;
+      let base = await this.checkpoints.localSnapshot();
       if (this.kept) {
         if (this.fill?.active()) return null;
-        if (!base && !(await this.holdsStartingCopy())) {
+        if (!base && !(await this.copyMark.holdsStartingCopy())) {
           const cursor = await store.cursor(orgId, streamId);
           if (cursor > 0) {
             await this.checkpoint(cursor);
-            base = await this.localSnapshot();
+            base = await this.checkpoints.localSnapshot();
           }
         }
         if (!base) return null;
@@ -2304,7 +1807,7 @@ export class SyncClient<S = LanguageState> {
    */
   startingCopyRowsAt(unitId: string): Promise<{ serverSeq: number; rows: KeptRecord[] } | null> {
     return this.exclusive(async () => {
-      const serverSeq = await this.checkpointSeq();
+      const serverSeq = await this.checkpoints.checkpointSeq();
       if (serverSeq === null) return null;
       const rows = await this.startingCopyRows(unitId);
       return rows ? { serverSeq, rows } : null;
@@ -2318,10 +1821,10 @@ export class SyncClient<S = LanguageState> {
    * nothing from the server at all. Only the internet ends either, so the screen says so.
    */
   async canGiveCopy(): Promise<CopyReadiness> {
-    const held = await this.holdsStartingCopy();
+    const held = await this.copyMark.holdsStartingCopy();
     if (this.fill?.active()) return { ok: false, why: 'filling', fill: this.fill.progress() };
     if (held) return { ok: true };
-    if (await this.downloadedHere()) return { ok: true };
+    if (await this.copyMark.downloadedHere()) return { ok: true };
     return { ok: false, why: (await this.opts.store.cursor(this.opts.orgId, this.opts.streamId)) > 0 ? 'downloading' : 'nothing' };
   }
 
@@ -2333,9 +1836,9 @@ export class SyncClient<S = LanguageState> {
    * with anything from the server needs none: a phone with that refuses a copy.
    */
   async copyNeed(): Promise<CopyNeed> {
-    if (await this.holdsStartingCopy()) return this.fill?.active() ? 'filling' : null;
-    if ((await this.opts.store.cursor(this.opts.orgId, this.opts.streamId)) > 0 || (await this.checkpointSeq()) !== null) return null;
-    return (await this.opts.store.meta(this.copyLostKey())) === '1' ? 'lost' : 'missing';
+    if (await this.copyMark.holdsStartingCopy()) return this.fill?.active() ? 'filling' : null;
+    if ((await this.opts.store.cursor(this.opts.orgId, this.opts.streamId)) > 0 || (await this.checkpoints.checkpointSeq()) !== null) return null;
+    return (await this.opts.store.meta(this.copyMark.copyLostKey())) === '1' ? 'lost' : 'missing';
   }
 
   /**
@@ -2346,7 +1849,7 @@ export class SyncClient<S = LanguageState> {
    */
   dropStartingCopy(): Promise<void> {
     return this.exclusive(async () => {
-      if (!(await this.holdsStartingCopy())) throw new Error('only a starting copy is dropped for another');
+      if (!(await this.copyMark.holdsStartingCopy())) throw new Error('only a starting copy is dropped for another');
       this.fillRunning = false;
       await this.dropStaleCheckpoint();
       await this.refold('other');
@@ -2369,113 +1872,12 @@ export class SyncClient<S = LanguageState> {
     const snap = { orgId, streamId, reducerVersion: this.m.version, serverSeq: seq, state } as unknown as Snapshot;
     // Pulled aside to the server's newest: this stream is downloaded in the same write (2026-11-24, review item 27).
     await this.commit({
-      meta: { ...this.snapshotMeta(snap).meta, ...(await this.copyGone(seq)), [this.downloadedKey()]: '1', [this.copyLostKey()]: '' },
+      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...(await this.copyMark.copyGone(seq)), [this.copyMark.downloadedKey()]: '1', [this.copyMark.copyLostKey()]: '' },
       cursor: { orgId, streamId, seq }, prune: { orgId, streamId, uptoSeq: seq }
     });
-    this.heldCopy(false);
+    this.copyMark.heldCopy(false);
     await this.refold('snapshot');
     return seq;
-  }
-
-  /** The first sync since `trackOpen` that read the stream up to date: what opening it cost, once, and its start forgotten. */
-  private async recordOpen(r: SyncResult): Promise<void> {
-    const o = this.opening;
-    if (!o) return;
-    o.pulled += r.pulled;
-    if (r.offline || r.tooOld || r.refused !== null || r.more) { await this.keepOpening(o); return; }
-    this.opening = null;
-    this.opts.diag?.record('open', {
-      ...this.stream(),
-      n: { ms: this.openingMs(o), syncs: o.syncs, pulled: o.pulled, snapshotMs: o.snapshotMs, loadMs: o.loadMs, sessions: o.sessions },
-      t: { cold: o.cold ? 'yes' : 'no' }
-    });
-    if (this.opts.diag) await this.storeWrite({ meta: { [this.openingKey()]: '' } }).catch(() => { /* diagnostics never fail a sync */ });
-  }
-
-  /** `offlineSince:<org>/<stream>`: when the phone last went away from the server (wall ms), '' when it is back. */
-  private offlineKey(): string {
-    return `offlineSince:${this.opts.orgId}/${this.opts.streamId}`;
-  }
-
-  /** When the phone went away from the server, kept across app sessions, or null while it is not away. */
-  private async awaySince(): Promise<number | null> {
-    if (this.offlineSince === undefined) {
-      const kept = Number((await this.opts.store.meta(this.offlineKey())) || NaN);
-      this.offlineSince = Number.isFinite(kept) ? kept : null;
-    }
-    return this.offlineSince;
-  }
-
-  private async setAwaySince(at: number | null): Promise<void> {
-    this.offlineSince = at;
-    await this.storeWrite({ meta: { [this.offlineKey()]: at === null ? '' : String(at) } });
-  }
-
-  /**
-   * One record per sync worth knowing about: it moved something, it was
-   * slow, it ended a quiet spell, or its outcome changed. A failure (offline,
-   * refused, an error) is recorded at most once an hour for each outcome,
-   * phase and code, with `repeats`, the syncs of it left unrecorded since: a
-   * phone polling a dead radio every few minutes for a month writes one
-   * record an hour, not thousands, and a second failure in the hour is not
-   * hidden behind the first. Never throws: a diagnostics failure must not
-   * fail a sync. `net`: the run's network ms and pages are its own (a step
-   * outside a sync gives none unless it restarted the run).
-   */
-  private async recordSync(
-    started: number,
-    r: SyncResult,
-    outcome: SyncOutcome,
-    failure: { error?: string; code?: string; phase?: SyncPhase } = {},
-    o: { net?: boolean } = {}
-  ): Promise<void> {
-    const diag = this.opts.diag;
-    if (!diag?.isEnabled) return;
-    try {
-      const now = this.elapsed();
-      const ms = now - started;
-      // A sign-in that cannot be renewed keeps the phone off the server as surely as no signal: one spell.
-      const away = outcome === 'offline' || outcome === 'unrenewed';
-      const since = await this.awaySince();
-      const offlineMs = !away && since !== null ? Math.max(0, now - since) : undefined;
-      if (away && since === null) await this.setAwaySince(started);
-      else if (!away && since !== null) await this.setAwaySince(null);
-      const key = `${outcome}|${failure.phase ?? ''}|${failure.code ?? ''}`;
-      const seen = this.outcomes.get(key);
-      // Events queued again as not listed and refused again moved nothing: a language never listed is not news every poll.
-      const moved = r.pushed + r.pulled + Math.max(0, r.rejected - this.progress.refusedAgain) + this.requeuedSinceRecord > 0;
-      const worth = outcome === 'ok'
-        ? moved || ms >= SLOW_SYNC_MS || offlineMs !== undefined || this.lastOutcome?.outcome !== 'ok'
-        : !seen || now - seen.at >= REPEAT_OUTCOME_MS;
-      if (!worth) {
-        if (seen) seen.repeats += 1;
-        return;
-      }
-      this.lastOutcome = { outcome, at: now };
-      if (outcome !== 'ok') this.outcomes.set(key, { at: now, repeats: 0 });
-      const repeats = seen?.repeats ?? 0;
-      const requeued = this.requeuedSinceRecord;
-      this.requeuedSinceRecord = 0;
-      const pushNetMs = this.calls.ms('push');
-      const pullNetMs = this.calls.ms('pull');
-      diag.record('sync', {
-        ...this.stream(),
-        n: {
-          ms,
-          ...(o.net !== false ? { pushNetMs, pullNetMs, applyMs: Math.max(0, ms - pushNetMs - pullNetMs), pages: this.pages } : {}),
-          pushed: r.pushed,
-          rejected: r.rejected,
-          ...(o.net !== false ? this.refusals : {}),
-          requeued,
-          pulled: r.pulled,
-          more: r.more ? 1 : 0,
-          pending: await this.pendingCount(),
-          ...(offlineMs !== undefined ? { offlineMs } : {}),
-          ...(repeats > 0 ? { repeats } : {})
-        },
-        t: { outcome, ...failure }
-      });
-    } catch { /* diagnostics never fail a sync */ }
   }
 
   private stream(): { orgId: string; streamId: string } {
@@ -2491,7 +1893,7 @@ export class SyncClient<S = LanguageState> {
       this.opts.store.nearbyCount(orgId, streamId),
       this.opts.store.count(orgId, streamId),
       this.opts.store.cursor(orgId, streamId),
-      this.checkpointSeq()
+      this.checkpoints.checkpointSeq()
     ]);
     return { pending, rejected, nearby, total, cursor, checkpointSeq };
   }
@@ -2578,7 +1980,7 @@ export class SyncClient<S = LanguageState> {
       clockMeta: () => this.clockMeta(),
       compareFromNow: () => { this.pullCompares = true; },
       key: (what, signer) => this.nearbyKey(what, signer),
-      checkpointSeq: () => this.checkpointSeq(),
+      checkpointSeq: () => this.checkpoints.checkpointSeq(),
       pushNow: () => this.pushNow()
     };
   }
