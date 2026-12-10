@@ -18,8 +18,6 @@ export function AudioClip(props: {
   hashes: string[];
   label?: string;
   disabled?: boolean;
-  /** Ten seconds back and on, within the part loaded now. */
-  seekControls?: boolean;
 }) {
   const clip = useClip(props.language, props.hashes, {
     disabled: props.disabled, rows: false,
@@ -28,13 +26,9 @@ export function AudioClip(props: {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {props.seekControls ? <IconBtn name="restart" label={t('recording.player.rewindSource')} help={t('recording.player.back10Help')} size={target.min}
-          bg={C.light} color={C.primary} disabled={props.disabled || !clip.available} onPress={() => clip.skip(-10)} /> : null}
         <IconBtn name={clip.available ? clip.playing ? 'pause' : 'play' : 'download'} busy={clip.loading} size={target.primary} bg={C.light} color={C.primary}
           label={clip.available ? clip.playing ? t('common.pause') : props.label ?? t('recording.player.playAudio') : t('recording.player.notOnDevice')}
           help={t('recording.player.playHelp')} disabled={!clip.available || props.disabled} onPress={clip.toggle} />
-        {props.seekControls ? <IconBtn name="skip" label={t('recording.player.forwardSource')} help={t('recording.player.forwardHelp')} size={target.min}
-          bg={C.light} color={C.primary} disabled={props.disabled || !clip.available} onPress={() => clip.skip(10)} /> : null}
       </View>
       {/* Wraps under the buttons rather than widening the clip and squeezing the words beside it. */}
       {clip.error ? <Text accessibilityRole="alert" style={[txt.error, { maxWidth: ERROR_WIDTH }]}>{clip.error}</Text> : null}

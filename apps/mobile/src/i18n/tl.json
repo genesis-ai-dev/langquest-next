@@ -5043,8 +5043,6 @@
       "notOnDeviceYet": "Wala pa sa device na ito ang audio.",
       "notOnDevice": "Wala pa sa device na ito ang audio",
       "couldNotSeek": "Hindi makalipat sa ibang bahagi ng audio (code {{code}}).",
-      "rewindSource": "Ibalik nang 10 segundo ang pinagmulan",
-      "forwardSource": "Isulong nang 10 segundo ang pinagmulan",
       "playAudio": "I-play ang audio",
       "back10Help": "Pakinggan ulit ang huling ilang segundo.",
       "note": "Tala",

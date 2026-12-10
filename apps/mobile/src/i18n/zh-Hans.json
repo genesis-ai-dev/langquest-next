@@ -4874,8 +4874,6 @@
       "notOnDeviceYet": "音频还不在本设备上。",
       "notOnDevice": "音频还不在本设备上",
       "couldNotSeek": "音频无法跳转（代码 {{code}}）。",
-      "rewindSource": "源音频后退 10 秒",
-      "forwardSource": "源音频前进 10 秒",
       "playAudio": "播放音频",
       "back10Help": "再听一遍最后几秒。",
       "note": "备注",

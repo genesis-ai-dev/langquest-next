@@ -5212,8 +5212,6 @@
       "notOnDeviceYet": "O áudio ainda não está neste aparelho.",
       "notOnDevice": "O áudio ainda não está neste aparelho",
       "couldNotSeek": "Não foi possível avançar ou voltar o áudio (código {{code}}).",
-      "rewindSource": "Voltar o texto-fonte 10 segundos",
-      "forwardSource": "Avançar o texto-fonte 10 segundos",
       "playAudio": "Tocar o áudio",
       "back10Help": "Ouvir de novo os últimos segundos.",
       "note": "Nota",

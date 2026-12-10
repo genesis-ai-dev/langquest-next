@@ -5043,8 +5043,6 @@
       "notOnDeviceYet": "Audio is not on this device yet.",
       "notOnDevice": "Audio is not on this device yet",
       "couldNotSeek": "Audio could not seek (code {{code}}).",
-      "rewindSource": "Rewind source 10 seconds",
-      "forwardSource": "Forward source 10 seconds",
       "playAudio": "Play audio",
       "back10Help": "Hear the last few seconds again.",
       "note": "Note",

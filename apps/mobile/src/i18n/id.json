@@ -4874,8 +4874,6 @@
       "notOnDeviceYet": "Audio belum ada di perangkat ini.",
       "notOnDevice": "Audio belum ada di perangkat ini",
       "couldNotSeek": "Audio tidak dapat dipindah posisinya (kode {{code}}).",
-      "rewindSource": "Mundurkan sumber 10 detik",
-      "forwardSource": "Majukan sumber 10 detik",
       "playAudio": "Putar audio",
       "back10Help": "Dengarkan lagi beberapa detik terakhir.",
       "note": "Catatan",
