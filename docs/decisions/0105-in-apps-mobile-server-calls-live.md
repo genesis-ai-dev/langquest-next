@@ -178,3 +178,30 @@ gone: its sections went to the folders that own them (`src/roles/model.ts`,
 `src/reference/model.ts`, `src/keyTerms/model.ts`), as `roles/` and `flows/`
 already held the rest of those features. The rule it illustrates, pure
 models in the feature folder, is unchanged.
+
+Amended (2026-12-10, Carl Sauder): the rings among the feature folders are
+measured and may only shrink. Measured on value imports (`import` and
+`export … from` of anything but types; `import()` and `require()` left
+out), at 9c0e10995 the largest ring held 38 of the 51 folders under
+`apps/mobile/src` and 57 pairs of folders imported each other; after the
+audit's cleanup, 30 and 40. Both counts include `ui` <-> `helpMode`, the
+one pair this decision allows. `apps/mobile/test/folderCycles.test.ts`
+builds the graph the same way and fails when either number is above the
+one it records. The cleanup moved code to the folder that owns it (nearby's
+chain names, sync's reference counts, the shell's sync effects, the
+recorder's voice note, the tab's title, the join-request id, the heard
+levels in a new `mic/model.ts`, the flow, material and key-term writes out
+of `config/configCommands.ts` into `flows/flowCommands.ts`,
+`reference/materialCommands.ts` and `keyTerms/termCommands.ts`, still named
+commands with their rules in a model, and a new kind's id into
+`src/reference/model.ts`), and moved shared helpers down to base folders
+(`ui/lazyModules.ts`, `ui/badgeModel.ts`, `ui/useDragRows.ts` and
+`ui/dragModel.ts`, `diagnostics/recorderFaultModel.ts`). To lower the
+numbers further, the same three ways: move code to the folder that owns it,
+pass it in as a prop or callback, or move a pure helper down; never add a
+layer of indirection only to hide an import. When a change lowers either
+number, lower the record in the test with it; never raise it. Left as they
+are: the `shell` pairs with `nearby` and `study` through the cover stubs in
+`shell/` (an iPhone must not reach `src/disguise`, decision 171), and the
+pairs between a feature and its sub-feature (`reference` and `imports`,
+`library` and `moves`, `org` and `clusters`).
