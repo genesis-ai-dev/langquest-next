@@ -894,8 +894,8 @@ Expected:
 - Step 2: the bar says the day 6 days from now, and has no close button,
   closed before or not. Sync carries on.
 - Step 3: the store page opens.
-- Step 4: a bar says "Update now to keep getting your team's work", with
-  "Update" and no close button, and Sync still downloads.
+- Step 4: a bar says "You are required to update now", with "Update" and
+  no close button, and Sync still downloads.
 - Step 5: after the second time, "Please update the app" covers the screen,
   and below it the phone still sends its own work (SYNC-006).
 

@@ -8136,7 +8136,7 @@
     "requiredSub": "Pupunta pa rin sa iyong pangkat ang iyong mga rekording at pagbabago. Walang bagong darating mula sa kanila sa teleponong ito hangga't hindi ka nag-a-update.",
     "requiredBar": "Mag-update para makuha ang gawa ng iyong pangkat",
     "due": "Kailangan mong mag-update sa {{date}}",
-    "grace": "Mag-update ngayon para patuloy na makuha ang gawa ng iyong pangkat",
+    "grace": "Kailangan mong mag-update ngayon",
     "keepWorking": "Magpatuloy sa paggawa",
     "keepWorkingHelp": "Isinasara muna ito. Maaari kang magpatuloy sa pagre-record; pupunta pa rin sa iyong pangkat ang iyong gawa."
   },

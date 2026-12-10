@@ -8136,7 +8136,7 @@
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
       "due": "You will be required to update on {{date}}",
-      "grace": "Update now to keep getting your team’s work",
+      "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },

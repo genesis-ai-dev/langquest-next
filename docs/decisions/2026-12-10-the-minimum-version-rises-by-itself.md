@@ -35,8 +35,8 @@ rebuild as its version (157), so the two stores never share one.
 - Below the floor, downloads stop on the third day the phone has reached
   the server since it was told (`GRACE_DAYS`, counted by the phone's own
   date and kept on the phone, `app-versions:below-days`). Until then a bar
-  says "Update now to keep getting your team's work", with Update and no
-  close button, and downloads go on (`grace`). Carl chose (2026-12-10) to
+  says "You are required to update now", with Update and no close
+  button, and downloads go on (`grace`). Carl chose (2026-12-10) to
   count days with a connection, not days on the calendar, for phones at
   the edge of coverage: one short connection, or a week offline, is not
   what stops a phone, and one that was offline for all three weeks gets
