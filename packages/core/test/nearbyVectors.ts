@@ -64,13 +64,25 @@ export const PASS_ID = 'eab02b990e75aeef3c161424ee218e55';
 export const SUMMARY_TEXT = `{"h":{"${PUBLIC_KEY}":3},"k":9,"r":1,"v":{"${PUBLIC_KEY}":{"ahead":[[5,6]],"mark":2}}}`;
 export const SUMMARY = '1f1d85db';
 
-/** Bytes for the opening: `kOpen` of 0x09, salt 0 to 5, then each nonce and ephemeral key a repeated byte. */
+/**
+ * The X25519MLKEM768 opening's bytes (docs/nearby-sync-plan.md 5.12, Session keys): `kOpen` of 0x09, salt 0 to 5, then
+ * each nonce, ML-KEM-768 key or ciphertext and X25519 key a repeated byte. The layout does not care whether the key is
+ * one ML-KEM would take. Worked out with Python's hmac and hashlib, HKDF by RFC 5869: the openings' SHA-256, their
+ * last 48 bytes (the end of the masked share and the tag), and `th`.
+ */
 export const OPENING = {
-  kOpen: '09'.repeat(32), salt: '000102030405', nonceI: '11'.repeat(32), ephI: '22'.repeat(32), nonceR: '33'.repeat(32), ephR: '44'.repeat(32),
-  i: '111111111111111111111111111111111111111111111111111111111111111146a993867de656374e989d5edcfe3b344c5cc6416b71d66a31c8e4b85c5c687a289930e269d1d9d93d5260d2a90c9316',
-  r: '33333333333333333333333333333333333333333333333333333333333333332cb013794561667ebbddd5c105f21a463953a19eea9c8f9fc8b1dc4b4e2c6f830f642e70d7fdbabce205a348807d91cb',
-  th: '10e57d5908136bd37a7c06de41530498c4e2408c1749ebf17556b568b846f6eb'
+  kOpen: '09'.repeat(32), salt: '000102030405', nonceI: '11'.repeat(32), ek: '22'.repeat(1184), ephI: '23'.repeat(32), nonceR: '33'.repeat(32), cipherText: '44'.repeat(1088), ephR: '45'.repeat(32),
+  iSha256: '7aef3bed3300f3091a12e9f59d5d6c5bf90d5150b4921c32d54e816ad241c4c9',
+  iTail: '368e17ce3e58aa811b7569cc2ca889050c5cf9e76f97056733448752746c198a9fb53c2351bc5ca45f35d49b91e6adb9',
+  rSha256: 'a9f3962d5003f33b44b42e19223e09123f75d232db003e7922af8c0f07f0f42c',
+  rTail: '6613bab17a21d5d7cb4ddeb76043cc8f20e89767b5fb4dede7bea308d5a2086757877b01d0374bbda128a040deae5097',
+  th: '2729612739a6d61a760b95d0d5bf986730d9ab830c0f062821b4a439cc4d9689',
+  /** `kOpen` from a `kSess` of 0x03. */
+  kOpenOf03: 'd915c70e0fe01e5e4d7c822fe877afa82d3e971941894a6a1dbbb8d1a6e5d273'
 };
+
+/** A transcript hash, for what a session's `th` is the input of: the proof text and the pictures. */
+export const TH = '10e57d5908136bd37a7c06de41530498c4e2408c1749ebf17556b568b846f6eb';
 
 /**
  * A Wi-Fi attempt's keys (5.12, Session keys): `HKDF-SHA256(ikm = wifi i to r || wifi r to i,
@@ -88,7 +100,7 @@ export const ATTEMPT_KEYS = {
 /** A generation's key, then the three below it (`key(g - 1) = SHA-256('lq-nearby-gen-v1' || key(g))`). The migration's vector is the same. */
 export const GENERATIONS = ['BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc', 'ZKxHYBpq0T77wN5AfJJc7t_0qrA041KqcKWrV2JAl10', '8Fjjxvz7bHRokg2U6V91J8qKQ8oLNCHdzOQb2XZQVx8', '0-wAuKHDruwZMVUSkqDDdTTYHQBxTLaIbtwivjANPCI'];
 
-/** The two pictures (phase 6) from `OPENING.th`, worked out with Python: the hash under the pictures prefix, its first nibble, then the next that differs. */
+/** The two pictures (phase 6) from `TH`, worked out with Python: the hash under the pictures prefix, its first nibble, then the next that differs. */
 export const PICTURES_HASH = '70883f5387382d5599180c3cf6cdff92911a194346b860a7e1a463ee52d14860';
 export const PICTURES = [7, 0] as const;
 /** A `th` whose hash starts with two equal nibbles (eec5...), so the second picture is the third nibble. */
