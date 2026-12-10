@@ -7878,8 +7878,6 @@
     "chipHelp": "La langue de leurs Bibles et guides d’étude. Touchez pour la changer.",
     "change": "Changer",
     "rowHelp": "Ajoute cette langue pour les Bibles et guides de l’équipe, ou la retire. La ligne dit ce qu’elle contient.",
-    "listed": "Seules les langues ayant des Bibles ou des guides d’étude sont listées.",
-    "noMatch": "Aucune langue de ce nom n’a encore de Bibles ni de guides d’étude.",
     "setWords_one": "{{name}} ({{count, number}} mot)",
     "setWords_many": "{{name}} ({{count, number}} mots)",
     "setWords_other": "{{name}} ({{count, number}} mots)",
