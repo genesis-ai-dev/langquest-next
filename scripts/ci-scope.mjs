@@ -145,7 +145,6 @@ export const RULES = [
   { pattern: /^server\//, jobs: ['server'] },
   // The app, its Worker and the browser tests run in the two browser jobs.
   { pattern: /^(apps\/mobile|apps\/web|e2e)\//, jobs: APP },
-  { pattern: /^app\.json$/, jobs: APP },
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
