@@ -5,12 +5,18 @@
  * weeks after a version goes live
  * (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md). This
  * says what a phone running some version should show:
- * - `required`: below the minimum. The app stops syncing and keeps the
- *   person's work on the phone until they update.
+ * - `required`: below the minimum, on the third day this phone has reached
+ *   the server since it learned so (`GRACE_DAYS`). The app stops downloading
+ *   and keeps sending the person's work until they update.
+ * - `grace`: below the minimum, on fewer days with a connection than that. A
+ *   bar says to update now, and downloads go on, so a phone at the edge of
+ *   coverage is not cut off by its first short contact.
  * - `due`: below the version that becomes the minimum within a week. A bar
  *   says to update by that day, and it cannot be dismissed.
  * - `available`: an older version than the newest live one, and the person
- *   has not dismissed that newest one.
+ *   has not dismissed that newest one. When a coming minimum passes this
+ *   version, the bar says the day (`updateBy`), from the first time the phone
+ *   hears of it.
  * - `none`: up to date, or nothing known yet.
  */
 
@@ -32,10 +38,57 @@ export interface PlatformVersions {
   nextMinAt: number | null;
 }
 
-export type Offer = 'none' | 'available' | 'due' | 'required';
+export type Offer = 'none' | 'available' | 'due' | 'grace' | 'required';
 
-/** How long before the minimum rises past a phone's version the phone says to update by that day. */
+/** How long before the minimum rises past a phone's version the bar with the day cannot be dismissed. */
 export const DUE_NOTICE_MS = 7 * 24 * 60 * 60_000;
+
+/** On how many days a phone below the minimum reaches the server before its downloads stop. */
+export const GRACE_DAYS = 3;
+
+/** The days (the phone's own dates, 'YYYY-MM-DD') on which the server told this version it is below the minimum. */
+export interface BelowDays {
+  running: string;
+  days: string[];
+}
+
+/** The phone's own date at `ms`, as BelowDays keeps it. */
+export function dayOf(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Whether `running` is below the minimum `versions` gives. A version that cannot be read never is. */
+export function belowMinimum(running: string | null, versions: PlatformVersions | null): boolean {
+  return !!versions && !!versionParts(running) && !!versionParts(versions.minVersion) && compareVersions(running!, versions.minVersion) < 0;
+}
+
+/**
+ * The record after the server answered on `day`: the day added while `running` is below the minimum, and
+ * nothing once it is not. A record for another version (before an update) starts again.
+ */
+export function afterAnswer(record: BelowDays | null, running: string | null, versions: PlatformVersions, day: string): BelowDays | null {
+  if (!running || !belowMinimum(running, versions)) return null;
+  const days = record?.running === running ? record.days : [];
+  return { running, days: days.includes(day) ? days : [...days, day] };
+}
+
+/** How many days the server told `running` it is below the minimum (0 for a record of another version). */
+export function daysBelow(record: BelowDays | null, running: string | null): number {
+  return record && record.running === running ? record.days.length : 0;
+}
+
+/** The saved record, or null when it is missing or not what was saved. */
+export function parseBelowDays(raw: string | null): BelowDays | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<BelowDays> | null;
+    if (!v || typeof v.running !== 'string' || !Array.isArray(v.days) || !v.days.every((d) => typeof d === 'string')) return null;
+    return { running: v.running, days: v.days };
+  } catch {
+    return null;
+  }
+}
 
 /** When `running` falls below the minimum next, or null when the next minimum is not above it. */
 export function updateBy(running: string | null, versions: PlatformVersions | null): number | null {
@@ -43,11 +96,14 @@ export function updateBy(running: string | null, versions: PlatformVersions | nu
   return compareVersions(running!, versions.nextMinVersion) < 0 ? versions.nextMinAt : null;
 }
 
-/** What a phone running `running` should show at `now`. A version it cannot read is never stopped. */
-export function offerFor(input: { running: string | null; versions: PlatformVersions | null; dismissed: string | null; now: number }): Offer {
+/**
+ * What a phone running `running` should show at `now`, having been told it is below the minimum on `daysBelow`
+ * days. A version it cannot read is never stopped.
+ */
+export function offerFor(input: { running: string | null; versions: PlatformVersions | null; dismissed: string | null; now: number; daysBelow: number }): Offer {
   const { running, versions, dismissed, now } = input;
   if (!versions || !versionParts(running)) return 'none';
-  if (versionParts(versions.minVersion) && compareVersions(running!, versions.minVersion) < 0) return 'required';
+  if (belowMinimum(running, versions)) return input.daysBelow >= GRACE_DAYS ? 'required' : 'grace';
   const by = updateBy(running, versions);
   if (by !== null && by - now <= DUE_NOTICE_MS) return 'due';
   if (!versions.version || !versionParts(versions.version)) return 'none';

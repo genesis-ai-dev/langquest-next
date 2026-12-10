@@ -10,17 +10,27 @@ import type { Offer } from './appVersionModel';
 /**
  * Telling people to update (decisions.md 154). An older version than the
  * newest in the store shows a bar with Update, which opens the store page,
- * and a close button that hides it until a newer version comes out. In the
- * week before the minimum rises past this version, a bar says the day to
- * update by, with Update and no close button
- * (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md). Below
- * the minimum, the whole screen says "Please update the app", and why:
+ * and a close button that hides it until a newer version comes out; once a
+ * coming minimum passes this version, the bar says the day to update by. In
+ * the week before that day the bar has no close button, and below the
+ * minimum, until the third day with a connection, a bar says to update now
+ * (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md). Then
+ * the whole screen says "Please update the app", and why:
  * the phone still sends its own work, but nothing new from the team reaches
  * it (syncGate.ts). Keep working closes the screen for this launch, and a
  * bar with Update stays.
  */
 export function AppVersionPrompt(props: { offer: Offer; updateBy: number | null; onUpdate: () => void; onDismiss: () => void }) {
   const [keptWorking, setKeptWorking] = useState(false);
+  // Below the minimum, before downloads stop: update now, with no close button.
+  if (props.offer === 'grace') {
+    return (
+      <View style={styles.bar} testID="update-grace-bar">
+        <Text style={styles.barText}>{t('appVersion.grace')}</Text>
+        <GhostBtn label={t('appVersion.update')} help={t('appVersion.updateHelp')} onPress={props.onUpdate} full={false} />
+      </View>
+    );
+  }
   // A week before the minimum rises past this version: the day to update by, with no close button.
   if (props.offer === 'due' && props.updateBy !== null) {
     return (
@@ -33,7 +43,7 @@ export function AppVersionPrompt(props: { offer: Offer; updateBy: number | null;
   if (props.offer === 'available') {
     return (
       <View style={styles.bar} testID="new-version-bar">
-        <Text style={styles.barText}>{t('appVersion.available')}</Text>
+        <Text style={styles.barText}>{props.updateBy !== null ? t('appVersion.due', { date: formatDayYear(props.updateBy) }) : t('appVersion.available')}</Text>
         <GhostBtn label={t('appVersion.update')} help={t('appVersion.updateHelp')} onPress={props.onUpdate} full={false} />
         <IconBtn name="close" label={t('appVersion.dismiss')} help={t('appVersion.dismissHelp')} onPress={props.onDismiss} />
       </View>

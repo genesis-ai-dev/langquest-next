@@ -23,13 +23,26 @@ rebuild as its version (157), so the two stores never share one.
 - The days count from no earlier than `min_version_days_from`, the time
   the migration ran, so a build live for months when this began becomes
   the floor three weeks later, not at once.
-- The app gives the date first. `app_versions()` also returns the version
-  that becomes the floor next, and when. In the last week before the floor
-  passes a phone's version, a bar says "Update by <date> to keep getting
-  your team's work", with Update and no close button
-  (`src/appVersion/appVersionModel.ts`, `due`). Below the floor nothing
-  changes from 154: the phone sends its own work and delivers its
-  teammates', and only downloads stop.
+- The app gives the date first, from the first time it hears of it.
+  `app_versions()` also returns the version that becomes the floor next,
+  and when. Once that floor passes a phone's version, the "New version
+  available" bar says "Update by <date> to keep getting your team's work",
+  so a phone that reaches the server only now and then still learns the
+  day three weeks ahead. In the last week the bar has no close button
+  (`src/appVersion/appVersionModel.ts`, `due`). The phone saves the
+  server's answer, so it shows the bar offline too; but only the server's
+  answer moves a phone below the floor, never the phone's own clock.
+- Below the floor, downloads stop on the third day the phone has reached
+  the server since it was told (`GRACE_DAYS`, counted by the phone's own
+  date and kept on the phone, `app-versions:below-days`). Until then a bar
+  says "Update now to keep getting your team's work", with Update and no
+  close button, and downloads go on (`grace`). Carl chose (2026-12-10) to
+  count days with a connection, not days on the calendar, for phones at
+  the edge of coverage: one short connection, or a week offline, is not
+  what stops a phone, and one that was offline for all three weeks gets
+  the bar before it is stopped. Once stopped, nothing changes from 154:
+  the phone sends its own work and delivers its teammates', and only
+  downloads stop.
 - The floor never rises to a build that needs a newer iOS or Android than
   a build below it: a phone on the older OS could not install it, and would
   never receive its team's work again. The store check records the oldest
@@ -59,7 +72,7 @@ Partly supersedes 154 ("'0' today, raised only on purpose"), and amends
 151. Caleb should see this, since 154 is his entry.
 
 Reverse if: people below the floor stay there for weeks after it passes
-them (then the bar shows earlier than a week before); a store stops showing
+them (then give more days with a connection, or more than 21 days); a store stops showing
 the oldest OS a version runs on, so versions are recorded without it (then
 the floor could pass an OS raise unseen: read it from EAS or the build's
 commit instead); or the floor has to come down after server calls that only

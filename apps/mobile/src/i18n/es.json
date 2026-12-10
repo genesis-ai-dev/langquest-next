@@ -8495,6 +8495,7 @@
     "requiredSub": "Tus grabaciones y cambios siguen llegando a tu equipo. Nada nuevo de ellos llega a este teléfono hasta que actualices.",
     "requiredBar": "Actualiza para recibir el trabajo de tu equipo",
     "due": "Actualiza antes del {{date}} para seguir recibiendo el trabajo de tu equipo",
+    "grace": "Actualiza ahora para seguir recibiendo el trabajo de tu equipo",
     "keepWorking": "Seguir trabajando",
     "keepWorkingHelp": "Cierra esto por ahora. Puedes seguir grabando; tu trabajo sigue llegando a tu equipo."
   },

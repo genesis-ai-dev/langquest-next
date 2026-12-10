@@ -404,8 +404,9 @@ export default function App() {
     const unwatchStops = watchStoppedRequests();
     return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); unwatchStops(); };
   }, []);
-  // "New version available", "Update by" in the week before the minimum passes this version, and below it "Please update
-  // the app" with sync stopped (decisions.md 154, docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md).
+  // "New version available", with the day to update by once a coming minimum passes this version; below it "Update now",
+  // then from the third day with a connection "Please update the app" with downloads stopped (decisions.md 154,
+  // docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md).
   const appVersion = useAppVersion(!!auth);
   // Someone let in offline works as a local person until first contact (docs/nearby-sync-plan.md 14.1, 5): read beside the sign-in.
   const local = useLocalPerson();

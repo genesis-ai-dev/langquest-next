@@ -123,7 +123,7 @@ function floorAlerts(f: Fleet, now: number): Alert[] {
       return v !== null && olderThan(v, next);
     }).reduce((s, b) => s + b.week, 0);
     if (behind > 0) {
-      out.push({ level: 'watch', key: 'version-floor-soon', subject: floor.platform, text: `${plural(behind, 'install')} heard from this week run an ${os} version below ${floor.nextMinVersion}, which becomes the lowest that may still sync on ${new Date(at).toISOString().slice(0, 10)}: from then they receive nothing new from their team until they update.` });
+      out.push({ level: 'watch', key: 'version-floor-soon', subject: floor.platform, text: `${plural(behind, 'install')} heard from this week run an ${os} version below ${floor.nextMinVersion}, which becomes the lowest that may still sync on ${new Date(at).toISOString().slice(0, 10)}: from their third day online after that, they receive nothing new from their team until they update.` });
     }
   }
   return out;

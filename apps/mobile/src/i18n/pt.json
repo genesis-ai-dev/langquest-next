@@ -8495,6 +8495,7 @@
     "requiredSub": "Suas gravações e mudanças continuam indo para a sua equipe. Nada novo deles chega a este telefone até você atualizar.",
     "requiredBar": "Atualize para receber o trabalho da sua equipe",
     "due": "Atualize até {{date}} para continuar recebendo o trabalho da sua equipe",
+    "grace": "Atualize agora para continuar recebendo o trabalho da sua equipe",
     "keepWorking": "Continuar trabalhando",
     "keepWorkingHelp": "Fecha isto por agora. Você pode continuar gravando; seu trabalho continua indo para a equipe."
   },
