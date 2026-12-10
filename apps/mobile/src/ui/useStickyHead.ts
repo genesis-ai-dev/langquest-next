@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, type LayoutChangeEvent, type ViewInstance, type ViewStyle } from 'react-native';
+import { Platform, type Animated, type LayoutChangeEvent, type ViewInstance, type ViewStyle } from 'react-native';
 import { StickyOffsetContext, StickyScrollContext } from './stickyScroll';
 
 const web = Platform.OS === 'web';

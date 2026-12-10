@@ -44,6 +44,7 @@ import { ModalCover } from './ModalCover';
 import { ScrollHoldContext } from './scrollHoldContext';
 import { StickyOffsetContext, StickyScrollContext } from './stickyScroll';
 import { useStickyHead } from './useStickyHead';
+import { CLIP } from './clip';
 import { useStickyScroll } from './useStickyScroll';
 import { toastLook, type ToastSpec } from './toastModel';
 import { useSheetOnTop, useShownToast } from './useToastLayer';
@@ -1301,13 +1302,6 @@ export function ToastView(props: { toast: ToastSpec | null; onDismiss: () => voi
     </View>
   );
 }
-
-/**
- * A card's rounded corners still cut what is inside, but on the web without
- * `overflow: hidden`, which would stop a heading inside it staying in view
- * (CSS `position: sticky` sticks to the nearest box that hides overflow).
- */
-export const CLIP = (Platform.OS === 'web' ? { overflow: 'clip' } : {}) as ViewStyle;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
