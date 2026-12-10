@@ -3363,7 +3363,7 @@
         "block": "Toshewa",
         "unblock": "Cire toshewa",
         "onboarding": "Shigar da sabon memba",
-        "feedback": "Ra'ayi"
+        "feedback": "Sharhi"
       },
       "failedSub": "{{reason}} · Taɓa don sake gwadawa",
       "waiting": "Yana jiran a aika",
@@ -6532,7 +6532,7 @@
       "howManyHelp": "Ku faɗi yawan waɗanda suka saurara. Ba dole ba.",
       "doneRecordedHelp": "Yana sa {{what}} a tarihin nassin.",
       "looksGoodOffline": "Yana da kyau. {{name}} zai samu idan wannan na'ura ta samu intanet.",
-      "feedbackOffline": "An adana ra'ayin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
+      "feedbackOffline": "An adana sharhin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
       "helpWordsHelp": "Yana buɗe muhimman kalmomin wannan nassi, tare da kalmar tawagar ga kowacce da kuma ko wannan siga ta yi amfani da ita.",
       "addedAtCheckpoint": "An ƙara {{kind}} cikin rikodin. Wurin dubawar har yanzu yana jiran dubawar da aka yi a cikin manhajar.",
       "keptNotSent": "An ajiye bitarka a wannan wayar. Ba a aika ta ba tukuna.",
@@ -6720,7 +6720,7 @@
       "openStep": "Buɗe matakin"
     },
     "feedback": {
-      "title": "Ra’ayoyi",
+      "title": "Sharhi",
       "toggleHelp": "Yana nuna ko ɓoye dukan bayanan da kuka yi a wannan bitar. Suna tafiya tare da bitarku.",
       "recording": "Rikodi",
       "study": "Nazari",
@@ -7702,7 +7702,7 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "earlierFrom": "Sigogi da sharhi daga",
       "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
