@@ -1,6 +1,6 @@
 import {
   accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
-  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
+  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch, type HomeCounts
 } from './youtube';
 
 /**
@@ -103,8 +103,8 @@ export interface PublishReport {
   incomplete: number;
   /** Put right on the channels: a video put in its playlist, an old version's entry taken out or the old version unlisted. */
   tidied: number;
-  /** Rows of the channels' home pages put or taken away (youtube.ts `setHome`), 50 units each. */
-  homeRows: number;
+  /** The channels' home pages: rows put or taken away, and why (youtube.ts `setHome`). */
+  home: HomeCounts;
   /** Out of the day's uploads or units: the rest wait for tomorrow. */
   outOfQuota: boolean;
   /** Channels that reached their own day's limit: their videos wait, the others went on. */
@@ -137,7 +137,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, () => { report.homeRows += 1; });
+      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, report.home);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -225,7 +225,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (report.outOfQuota) return;
     }
     try {
-      await setHome(deps.fetcher, token, channel.language, () => { report.homeRows += 1; });
+      await setHome(deps.fetcher, token, channel.language, report.home);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

@@ -445,7 +445,7 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'dat
  */
 export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
-  'data-kind', 'data-ver', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
+  'data-kind', 'data-ver', 'data-langreq', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',

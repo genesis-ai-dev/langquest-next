@@ -162,6 +162,7 @@ export const KINDS = {
   // ---- People, support, access ----
   'join-requests-waiting': { part: 'people', title: 'Join requests wait', recheck: LIVE, person: true },
   'blue-check-waiting': { part: 'support', title: 'Organizations wait for a blue check', recheck: LIVE, person: true },
+  'language-request-waiting': { part: 'support', title: 'Languages wait to be added to the language list', recheck: LIVE, person: true },
   'content-report-due': { part: 'support', title: 'A content report waits', recheck: LIVE, person: true },
   'staff-only-reports': { part: 'support', title: 'Reports only staff can act on', recheck: LIVE, person: true },
   'device-code-limit': { part: 'security', title: 'The device-code limit refused many requests', recheck: DAY },
