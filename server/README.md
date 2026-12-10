@@ -47,7 +47,8 @@ projection schedule beside it. Later changes are new migrations as before.
 - `scripts/record-parity-sql.ts` (part of `npm run db:test`; `node scripts/db-test.mjs --parity` alone)
   holds `validate_payload`, `event_privilege` and `language_of_org_event` to
   core for every event type and its broken variants, and checks that the
-  rows reach every family function.
+  rows reach every family function. `_org_event_types`, `_entity_key` and
+  `_event_files` ask one function per family too (`docs/events.md`).
   `validate_payload`, `event_privilege`, `role_may_emit_event` and their
   family functions are not granted to API roles: only functions that run as
   their owner call them (`surfaceSmoke.sql`).

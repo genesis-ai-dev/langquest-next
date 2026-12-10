@@ -56,9 +56,12 @@ Then do the checklist in `docs/events.md` (Adding an event): type in
 `events.ts` or `record.ts`, case in `reducer.ts`, case in `validate.ts`, the
 same rule in SQL via a **new** migration in `supabase/migrations/` that
 restates only the event's family, `_validate_payload_<family>` and
-`_event_privilege_<family>`, never `validate_payload` or `event_privilege`
-themselves (they hand each event to its family and name no event type;
-`scripts/sqlValidation.test.ts` fails otherwise), fixture in
+`_event_privilege_<family>`, and its `_org_event_types_<family>`,
+`_entity_key_<family>` or `_event_files_<family>` when it is an
+organization-stream event, creates an entity or names a file; never
+`validate_payload`, `event_privilege`, `_org_event_types`, `_entity_key` or
+`_event_files` themselves (they hand each event to its family and name no
+event type; `scripts/sqlValidation.test.ts` fails otherwise), fixture in
 `packages/core/test/fixtures.ts` (the permutation and idempotence tests then
 cover it), and `scripts/record-parity-sql.ts` green.
 

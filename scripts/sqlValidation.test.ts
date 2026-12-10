@@ -1,18 +1,28 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
-// validate_payload and event_privilege hand each event to one function per
-// family of events, and a migration that changes an event's rule restates
-// only that family's two (docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md).
-// Before, each migration restated the whole of both, and two branches that
-// did so from the same base each dropped the other's rule when they merged.
-// These hold the shape that stops that: the two name no event type, they ask
-// every family there is, no event type is in two families, and an event's
-// privilege is in the family that validates it.
+// The server's functions that hold a rule or a list per event type
+// (validate_payload, event_privilege, _org_event_types, _entity_key,
+// _event_files) hand each event to one function per family of events, and a
+// migration that changes an event's rule restates only that family's
+// functions (docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md).
+// Before, each migration restated the whole of one, and two branches that did
+// so from the same base each dropped the other's rule when they merged. These
+// hold the shape that stops that: none of the five names an event type, each
+// asks every family of its own there is, no event type is in two families of
+// one, and an event is in the same family in each as in validate_payload.
 
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-/** The migration that split them; from it on, neither may hold an event type. */
-const SPLIT = '20261210091800_validation_by_event_family.sql';
+
+/** Each function, the prefix of its families, and the migration that split it: from it on, it may hold no event type. */
+const PARTS = [
+  { dispatcher: 'validate_payload', prefix: '_validate_payload_', split: '20261210091800_validation_by_event_family.sql' },
+  { dispatcher: 'event_privilege', prefix: '_event_privilege_', split: '20261210091800_validation_by_event_family.sql' },
+  { dispatcher: '_org_event_types', prefix: '_org_event_types_', split: '20261210143100_event_lists_by_family.sql' },
+  { dispatcher: '_entity_key', prefix: '_entity_key_', split: '20261210143100_event_lists_by_family.sql' },
+  { dispatcher: '_event_files', prefix: '_event_files_', split: '20261210143100_event_lists_by_family.sql' }
+] as const;
+const VALIDATE = PARTS[0].prefix;
 
 interface Definition { file: string; name: string; body: string }
 
@@ -39,38 +49,34 @@ function readMigrations(): { definitions: Definition[]; live: Map<string, Defini
 
 const { definitions, live } = readMigrations();
 const EVENT_TYPE = /'(v\d+\.[A-Z][A-Za-z]*)'/g;
-/** The event types a CASE's `when` lists name. */
-const typesOf = (body: string) => [...body.matchAll(/\bwhen\b([^\n]*?)\bthen\b/g)].flatMap((w) => [...w[1]!.matchAll(EVENT_TYPE)].map((t) => t[1]!));
+/** The event types a body names. */
+const typesOf = (body: string) => [...new Set([...body.matchAll(EVENT_TYPE)].map((t) => t[1]!))];
+/** Each live family function of a prefix, by family name. */
+const familiesOf = (prefix: string) => [...live].filter(([name]) => name.startsWith(prefix)).map(([name, d]) => ({ family: name.slice(prefix.length), name, d }));
 
-const PARTS = [
-  { dispatcher: 'validate_payload', prefix: '_validate_payload_' },
-  { dispatcher: 'event_privilege', prefix: '_event_privilege_' }
-] as const;
+describe('SQL rules and lists by family of events', () => {
+  for (const { dispatcher, prefix, split } of PARTS) {
+    it(`${dispatcher} was split in ${split}`, () => {
+      expect(files).toContain(split);
+    });
 
-describe('SQL validation by family of events', () => {
-  it('starts at the migration that split it', () => {
-    expect(files).toContain(SPLIT);
-  });
-
-  for (const { dispatcher, prefix } of PARTS) {
-    it(`${dispatcher} names no event type: a rule goes in its family's ${prefix}<family>`, () => {
-      const restated = definitions.filter((d) => d.name === dispatcher && d.file >= SPLIT && d.body.match(EVENT_TYPE));
-      expect(restated.map((d) => `${d.file} restates ${dispatcher} with ${d.body.match(EVENT_TYPE)!.slice(0, 3).join(', ')}…`)).toEqual([]);
+    it(`${dispatcher} names no event type: an event's goes in its family's ${prefix}<family>`, () => {
+      const restated = definitions.filter((d) => d.name === dispatcher && d.file >= split && typesOf(d.body).length > 0);
+      expect(restated.map((d) => `${d.file} restates ${dispatcher} with ${typesOf(d.body).slice(0, 3).join(', ')}…`)).toEqual([]);
     });
 
     it(`${dispatcher} asks every ${prefix}<family> there is, and only those`, () => {
       const asked = [...live.get(dispatcher)!.body.matchAll(/public\.([a-z0-9_]+)\s*\(/g)].map((m) => m[1]!).filter((n) => n.startsWith(prefix)).sort();
-      const families = [...live.keys()].filter((n) => n.startsWith(prefix)).sort();
+      const families = familiesOf(prefix).map((f) => f.name).sort();
       expect(families.length).toBeGreaterThan(1);
-      expect(asked).toEqual(families);
+      expect([...new Set(asked)]).toEqual(families);
     });
 
     it(`no event type is in two ${prefix}<family> functions`, () => {
       const familyOf = new Map<string, string>();
       const twice: string[] = [];
-      for (const [name, d] of live) {
-        if (!name.startsWith(prefix)) continue;
-        for (const t of new Set(typesOf(d.body))) {
+      for (const { name, d } of familiesOf(prefix)) {
+        for (const t of typesOf(d.body)) {
           const other = familyOf.get(t);
           if (other) twice.push(`${t}: ${other} and ${name}`);
           familyOf.set(t, name);
@@ -80,14 +86,14 @@ describe('SQL validation by family of events', () => {
     });
   }
 
-  it("an event's privilege is in the family that validates it", () => {
+  it('an event is in the same family in each as in validate_payload', () => {
     const validatedBy = new Map<string, string>();
-    for (const [name, d] of live) if (name.startsWith('_validate_payload_')) for (const t of typesOf(d.body)) validatedBy.set(t, name.slice('_validate_payload_'.length));
+    for (const { family, d } of familiesOf(VALIDATE)) for (const t of typesOf(d.body)) validatedBy.set(t, family);
     const astray: string[] = [];
-    for (const [name, d] of live) {
-      if (!name.startsWith('_event_privilege_')) continue;
-      const family = name.slice('_event_privilege_'.length);
-      for (const t of typesOf(d.body)) if (validatedBy.get(t) !== family) astray.push(`${t}: privilege in ${family}, validated in ${validatedBy.get(t) ?? 'none'}`);
+    for (const { prefix } of PARTS.slice(1)) {
+      for (const { family, name, d } of familiesOf(prefix)) {
+        for (const t of typesOf(d.body)) if (validatedBy.get(t) !== family) astray.push(`${t}: in ${name}, validated in ${validatedBy.get(t) ?? 'none'}`);
+      }
     }
     expect(astray).toEqual([]);
   });

@@ -187,6 +187,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       for (const flowId of ['a/b', 'a@b', 'a b']) variants.push({ ...p, flowId });
       variants.push({ ...p, docHash: 'abc' }, { ...p, docHash: HASH });
       break;
+    case 'v1.MaterialFieldSet':
+      // A field said aloud names its file; the fixtures only write text.
+      variants.push({ ...p, blobHash: HASH }, { materialId: p['materialId'], fieldId: p['fieldId'], blobHash: HASH });
+      break;
     case 'v1.MaterialDefined':
       variants.push({ ...p, scope: { teamId: 'x' } }, { ...p, scope: { unitId: '' } }, { ...p, scope: [] }, { ...p, scope: { unitId: 5 } },
         { ...p, scope: { unitId: 'u', stepId: 's' } });
@@ -383,13 +387,23 @@ do $$ declare r jsonb; f text; reached boolean; begin
       raise exception 'validate_payload disagrees with core: % (sql says %)', r, public.validate_payload(r->>'type', r->'payload');
     end if;
   end loop;
-  -- validate_payload and event_privilege hand each event to its family's function
-  -- (20261210091800_validation_by_event_family.sql). Each family refuses some payload
-  -- above and names a privilege for some event, so the rows prove every one.
+  -- validate_payload, event_privilege, _entity_key, _event_files and _org_event_types hand
+  -- each event to its family's function (20261210091800_validation_by_event_family.sql,
+  -- 20261210143100_event_lists_by_family.sql). Each family refuses some payload above, names a
+  -- privilege, an entity or a file for some event, or lists some type, so the checks below
+  -- prove every one.
   for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
-      and (starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_')) loop
+      and (starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_') or starts_with(p.proname, '_entity_key_')) loop
     execute format('select exists (select 1 from parity_rows x where public.%I(x.r->>''type'', x.r->''payload'') is not null)', f) into reached;
     if not reached then raise exception '% answers null for every row: add its events to packages/core/test/fixtures.ts', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_event_files_') loop
+    execute format('select exists (select 1 from parity_rows x, public.%I(x.r->>''type'', x.r->''payload''))', f) into reached;
+    if not reached then raise exception '% names no file for any row: add an event that names one to packages/core/test/fixtures.ts or to the variants above', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_org_event_types_') loop
+    execute format('select cardinality(public.%I()) > 0', f) into reached;
+    if not reached then raise exception '% lists no type', f; end if;
   end loop;
   if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_validate_payload_')) < 2 then
     raise exception 'no family functions of validate_payload found';

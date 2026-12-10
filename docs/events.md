@@ -130,10 +130,17 @@ A new event type needs, in the same change:
   languages, key_terms, library, passages, flow, recordings, reviews,
   reference, files and log, first written in
   `20261210091800_validation_by_event_family.sql`), each copied from the
-  newest migration that defines it. `validate_payload` and `event_privilege`
-  hand each event to its family and name no event type, so a migration
-  never restates them for an event; a new family is a new pair of functions
-  and one line in each (`scripts/sqlValidation.test.ts`,
+  newest migration that defines it. If the event belongs on the
+  organization stream, creates an entity (core `entityKeyOf`) or names a
+  file (core `filesNamedBy`), the same goes for its family's
+  `_org_event_types_<family>`, `_entity_key_<family>` or
+  `_event_files_<family>` (first written in
+  `20261210143100_event_lists_by_family.sql`; a family that has none yet
+  gets one). `validate_payload`, `event_privilege`, `_org_event_types`,
+  `_entity_key` and `_event_files` hand each event to its family and name
+  no event type, so a migration never restates them for an event; a new
+  family is a new function and one line in each that needs it
+  (`scripts/sqlValidation.test.ts`,
   `docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md`).
   `scripts/record-parity-sql.ts` checks the SQL against core;
 - coverage in the order-independence and idempotence tests. They generate
