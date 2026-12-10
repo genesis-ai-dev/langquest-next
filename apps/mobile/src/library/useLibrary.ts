@@ -67,18 +67,18 @@ export function useLibrary(ctx: Ctx) {
     run(archiveLibraryItem({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, archived })), [library, run]);
 
   /** Get access to a shared version (and what it depends on) before naming it here. A collection's guides stay on the server (`loadDocs`). */
-  const adopt = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
+  const access = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
     const { error } = await server.adopt(orgId, s.org_id, s.item_id, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
   }, [orgId]);
 
   const copy = useCallback(async (s: SharedItem) => {
-    await adopt(s);
+    await access(s);
     const itemId = newItemId(s.name, Crypto.randomUUID());
     await run(copyOps(s, itemId));
     return itemId;
-  }, [adopt, run]);
+  }, [access, run]);
 
   /** Make a followed item this organization's own, from the version it is at (readable here even if the owner stopped sharing). */
   const copyFollowed = useCallback(async (it: LibraryItemView) => {
@@ -93,11 +93,17 @@ export function useLibrary(ctx: Ctx) {
   }, [run]);
 
   const subscribe = useCallback(async (s: SharedItem, autoUpdate: boolean) => {
-    await adopt(s);
+    await access(s);
     const { itemId, ops } = subscribeOps(s, autoUpdate, library ?? {});
     await run(ops);
     return itemId;
-  }, [adopt, run, library]);
+  }, [access, run, library]);
+
+  /**
+   * Take another organization's item into this one: followed, with automatic
+   * updates, or copied when its owner does not allow following. Its item id here.
+   */
+  const adopt = useCallback((s: SharedItem) => (s.subscribable ? subscribe(s, true) : copy(s)), [subscribe, copy]);
 
   const follow = useCallback((itemId: string, change: { autoUpdate?: boolean; active?: boolean }) =>
     run(followOps(library ?? {}, itemId, change)), [library, run]);
@@ -140,7 +146,7 @@ export function useLibrary(ctx: Ctx) {
   /** May this person write the organization's library for this kind (organization scope, `mayWriteLibrary`)? */
   const canWrite = useCallback((kind: LibraryKind) => mayWriteLibrary(orgState ?? null, ctx.session.actorId, kind), [orgState, ctx.session.actorId]);
 
-  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, follow, takeUpdate, applySpecs, canWrite };
+  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, adopt, follow, takeUpdate, applySpecs, canWrite };
 }
 
 /**

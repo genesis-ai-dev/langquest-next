@@ -111,7 +111,7 @@ export function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
       let hash = refs.refs.length ? chosen.hash : null;
       if (hash && chosen.shared) {
         const s = chosen.shared;
-        await (s.subscribable ? lib.subscribe(s, true) : lib.copy(s));
+        await lib.adopt(s);
         hash = s.latest_hash;
       }
       const out = libraryMaterialDoc({ material, kind: k, title: titleText, language: lang, body: b, refs: refs.refs, linked, versification: hash });

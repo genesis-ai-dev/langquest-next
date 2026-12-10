@@ -917,7 +917,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
       }, {
         resolveTemplate: () => tq.resolve(),
         loadDoc: async (hash) => (await loadDocs(lib.orgId, [hash])).get(hash) ?? undefined,
-        adopt: (shared) => (shared.subscribable ? lib.subscribe(shared, true) : lib.copy(shared)),
+        adopt: lib.adopt,
         addBibleBrain: async (bibleId) => addBibleBrainSource(lib, await bibleDetail(bibleId), versifications.rows),
         applySpecs: (itemId, opts) => lib.applySpecs(itemId, opts),
         appendOrg: (type, payload) => ctx.org.append(type, payload),

@@ -286,7 +286,7 @@ function useHelpItems(ctx: Ctx) {
    */
   const take = async (x: { itemId: string | null; shared: SharedItem | null; bibleBrain?: { bibleId: string } }) =>
     x.itemId ?? (x.bibleBrain ? await addBibleBrainSource(lib, await bibleDetail(x.bibleBrain.bibleId), versifications.rows)
-      : x.shared!.subscribable ? await lib.subscribe(x.shared!, true) : await lib.copy(x.shared!));
+      : await lib.adopt(x.shared!));
   /** The says that turn on what goes with something turned on (decision 172): a set in the language `turnOnWith` chose, anything else as its switch would. */
   async function withSays(plan: readonly TurnOn[]): Promise<ReferenceSay[]> {
     const level = { kind: 'language' as const, languageId };
@@ -516,7 +516,7 @@ function ReferenceLanguageStep({ ctx, lang, header, back, onDone }: StepProps & 
         const m = memberIn(set, value);
         // A set the admin offers in several languages keeps them all (Caleb, 2026-12-08).
         if (!m || reach.length !== 1 || sameLanguage(reach[0]!.language, value)) continue;
-        const itemId = m.itemId ?? (m.shared!.subscribable ? await lib.subscribe(m.shared!, true) : await lib.copy(m.shared!));
+        const itemId = m.itemId ?? await lib.adopt(m.shared!);
         const held = { ...set, members: set.members.map((x) => (x === m ? { ...x, itemId, shared: null } : x)) };
         const plan = chooseSetLanguage(held, itemId, ctx.language.state);
         says.push(...plan.says.map((p) => ({ type: 'v1.ReferenceSet' as const, payload: p })));

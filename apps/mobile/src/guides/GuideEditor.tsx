@@ -249,7 +249,7 @@ function Editor(props: {
     const hash = draft.ref.trim() ? draft.versification : null;
     if (!hash || lib.items('versification').some((v) => v.current === hash)) return;
     const s = sharedV.rows.find((r) => r.latest_hash === hash && !lib.item(followerItemId(ctx.org.state?.library ?? {}, r.org_id, r.item_id))?.subscription?.active);
-    if (s) await (s.subscribable ? lib.subscribe(s, true) : lib.copy(s));
+    if (s) await lib.adopt(s);
   }
 
   async function publish() {

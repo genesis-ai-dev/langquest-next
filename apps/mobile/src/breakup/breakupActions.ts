@@ -18,7 +18,7 @@ import { copyName, copyOffOps, planChange, type TemplateUser } from './model';
  */
 export async function adoptWay(lib: ReturnType<typeof useLibrary>, c: LibraryChoice): Promise<string> {
   if (c.source === 'ours') return c.item.itemId;
-  return c.shared.subscribable ? lib.subscribe(c.shared, true) : lib.copy(c.shared);
+  return lib.adopt(c.shared);
 }
 
 /**
