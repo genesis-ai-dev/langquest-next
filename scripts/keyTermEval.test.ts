@@ -1,7 +1,7 @@
 import {
   BASELINES, decodeWav, formatReports, manifestProblem, meetsBar, reportFor, scorePairs, tally,
   type EvalClip, type EvalSet, type Matcher, type PairScore
-} from '../src/keyTermEval';
+} from './keyTermEval';
 
 /**
  * Why: this is the bar stages 3 and 4 of the key-term check are judged by

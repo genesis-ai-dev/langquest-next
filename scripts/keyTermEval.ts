@@ -1,7 +1,8 @@
 // The bar for the key-term check (decision 207, LAN-228 stage 2): a set of
 // recorded term examples and passages whose content is known, and the
 // precision and recall of a matcher over them. Pure: bytes and numbers in,
-// numbers and text out. `scripts/key-term-eval.ts` reads the set from disk.
+// numbers and text out. `scripts/key-term-eval.ts` (`npm run key-terms:eval`)
+// reads the set from disk; this is evaluation tooling, not part of core.
 //
 // A matcher says how sure it is that a passage's audio holds a term, from
 // the term's recorded examples (query by example, not speech recognition).
