@@ -67,10 +67,11 @@ async function publishJob(sb: SupabaseClient, job: { id: string; publish_org: st
     if (e) throw new DbError('library_seed_document', e.code, `library_seed_document: ${e.message}`);
     if (stored !== d.hash) throw new Error(`stored ${String(stored)} for ${d.hash}`);
   }
+  const id = `timings:${job.id}:${pub.source.hash.slice(0, 12)}`;
   const events = publishLibraryVersion(null, {
     itemId: job.publish_item, kind: 'material', docHash: pub.source.hash,
     note: `Verse timings for ${pub.placed.length} chapter${pub.placed.length === 1 ? '' : 's'}`
-  }).map((ev) => ({ id: `timings:${job.id}:${pub.source.hash.slice(0, 12)}`, ...ev }));
+  }).map((ev) => ({ id, ...ev }));
   const { error: e } = await sb.rpc('library_seed_events', { p_org: job.publish_org, p_events: events });
   if (e) throw new DbError('library_seed_events', e.code, `library_seed_events: ${e.message}`);
   return true;
