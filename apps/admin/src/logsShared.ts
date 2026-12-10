@@ -75,12 +75,21 @@ export const need = (token: string | undefined, name: string, what: string): str
 };
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
+/**
+ * The gate's status when a provider refuses: a provider's 404 stays 404,
+ * because the reader asked for a run, job, build or path that is not there.
+ * Anything else (a refused key, the provider failing) is the gate's own 502.
+ * A 404 passed on as 502 made the watch count Claude's reads of a missing
+ * GitHub run as the ops dashboard's server errors (LAN-327).
+ */
+export const providerStatus = (status: number): number => (status === 404 ? 404 : 502);
+
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, 502);
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, providerStatus(res.status));
   }
   return (await res.json()) as T;
 }

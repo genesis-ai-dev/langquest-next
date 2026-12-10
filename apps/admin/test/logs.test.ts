@@ -26,6 +26,7 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
+      if (body instanceof Response) return body;
       return typeof body === 'string' ? new Response(body) : Response.json(body);
     }) as typeof fetch,
     tokenSha256: await sha256(TOKEN),
@@ -161,6 +162,19 @@ describe('EAS and GitHub', () => {
     const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json();
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
+  });
+
+  it('answers 404 for a run or job that is not there, and 502 only when the provider fails (LAN-327)', async () => {
+    const notFound = await deps(() => Response.json({ message: 'Not Found' }, { status: 404 }));
+    for (const ask of [{ source: 'github-api', path: 'actions/runs/1/jobs' }, { source: 'github-job-log', job: '1' }, { source: 'worker-build-log', build: BUILD }]) {
+      const res = await handleLogs(post(ask, AGENT_JWT), notFound);
+      expect(res.status).toBe(404);
+      expect((await res.json()).error).toContain('HTTP 404');
+    }
+    const refused = await deps(() => new Response('Bad credentials', { status: 401 }));
+    expect((await handleLogs(post({ source: 'github-api', path: 'actions/runs' }, AGENT_JWT), refused)).status).toBe(502);
+    const down = await deps(() => new Response('unavailable', { status: 503 }));
+    expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), down)).status).toBe(502);
   });
 });
 
