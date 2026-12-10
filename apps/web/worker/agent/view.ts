@@ -226,9 +226,25 @@ export type Receipts = (keys: readonly string[]) => Promise<ReadonlyMap<string, 
  * What one answer asks `Receipts` for: each item is built with its times
  * null, named here by its keys, and stamped once every passage of the page
  * is built, with one question for them all.
+ *
+ * Each key is kept once, however many items name it, and a version's parts
+ * are one entry of their keys' numbers (`onAll`), not one per part: a
+ * passage the import brought over can have dozens of versions that each
+ * name the same hundred parts again, so a page of 500 such passages names
+ * hundreds of thousands of parts, three keys each, for a tenth as many
+ * distinct keys. Kept one entry per part, such a page went past the
+ * 128 MB isolate (LAN-399).
  */
-class Arrivals {
-  private readonly wants: [string, (at: string) => void][] = [];
+export class Arrivals {
+  private readonly ids = new Map<string, number>();
+  private readonly wants: [number, (at: string) => void][] = [];
+  private readonly groups: [Uint32Array, (times: string[]) => void][] = [];
+
+  private idOf(key: string): number {
+    let id = this.ids.get(key);
+    if (id === undefined) this.ids.set(key, (id = this.ids.size));
+    return id;
+  }
 
   /** The item's `uploadedAt`, from the key's time. */
   want(key: string, item: { uploadedAt: string | null }): void {
@@ -237,15 +253,38 @@ class Arrivals {
 
   /** The key's time, if it has one, to `use`. */
   on(key: string, use: (at: string) => void): void {
-    this.wants.push([key, use]);
+    this.wants.push([this.idOf(key), use]);
+  }
+
+  /** The times of these keys that have one, in the keys' order, to `use` once (also with none). */
+  onAll(keys: readonly string[], use: (times: string[]) => void): void {
+    this.groups.push([Uint32Array.from(keys, (key) => this.idOf(key)), use]);
+  }
+
+  /** What it keeps until `stamp`: distinct keys, and answers waiting for them (tests: the bound of LAN-399). */
+  held(): { keys: number; answers: number } {
+    return { keys: this.ids.size, answers: this.wants.length + this.groups.length };
   }
 
   async stamp(received: Receipts): Promise<void> {
-    if (!this.wants.length) return;
-    const at = await received([...new Set(this.wants.map(([key]) => key))]);
-    for (const [key, use] of this.wants) {
-      const t = at.get(key);
+    if (!this.ids.size) {
+      for (const [, use] of this.groups) use([]);
+      return;
+    }
+    const keys = [...this.ids.keys()];
+    const at = await received(keys);
+    const times = keys.map((key) => at.get(key));
+    for (const [id, use] of this.wants) {
+      const t = times[id];
       if (t !== undefined) use(t);
+    }
+    for (const [ids, use] of this.groups) {
+      const found: string[] = [];
+      for (const id of ids) {
+        const t = times[id];
+        if (t !== undefined) found.push(t);
+      }
+      use(found);
     }
   }
 }
@@ -255,13 +294,11 @@ const V2_IMPORT = 'v2import';
 const byImport = (hlc: string) => decodeHlc(hlc).nodeId === V2_IMPORT;
 
 /** A version the import brought over: when v2 had all of it, the newest of v2's stamps on its parts' segments and audio. */
-function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: string | null }): void {
+export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'cardHashes'>, item: { v2UploadedAt: string | null }): void {
   if (!byImport(ver.hlc)) return;
-  for (const hash of ver.cardHashes) {
-    for (const key of [`v2:segment:${hash}`, `v2:file:${hash}`]) {
-      arrivals.on(key, (at) => { if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at; });
-    }
-  }
+  arrivals.onAll(ver.cardHashes.flatMap((hash) => [`v2:segment:${hash}`, `v2:file:${hash}`]), (times) => {
+    for (const at of times) if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at;
+  });
 }
 
 /**
@@ -269,15 +306,11 @@ function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: s
  * (`v2:upload:<hash>`); a part without that mark was recorded. Asked only in
  * a passage the import brought over.
  */
-function wantOrigin(arrivals: Arrivals, ver: Version, item: { origin: VersionOrigin }): void {
-  const parts = new Set(ver.cardHashes);
-  let uploaded = 0;
-  for (const hash of parts) {
-    arrivals.on(`v2:upload:${hash}`, () => {
-      uploaded += 1;
-      item.origin = uploaded === parts.size ? 'web_upload' : 'mixed';
-    });
-  }
+export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }): void {
+  const parts = [...new Set(ver.cardHashes)];
+  arrivals.onAll(parts.map((hash) => `v2:upload:${hash}`), (times) => {
+    if (times.length) item.origin = times.length === parts.length ? 'web_upload' : 'mixed';
+  });
 }
 
 /** A whole chapter has null verses; a whole book, null chapters too. A range may end in a later chapter. */
