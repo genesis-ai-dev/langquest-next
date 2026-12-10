@@ -5231,7 +5231,31 @@
       "closest_other": "Estes são os {{count, number}} mais próximos. Digite mais do nome para filtrar.",
       "pickHelp": "Escolhe este na lista de idiomas.",
       "changeHelp": "Desfaz a escolha, para escolher outro da lista."
-    }
+    },
+    "request": {
+      "title": "Pedir à LangQuest para adicioná-lo",
+      "itsName": "O nome",
+      "otherNames": "Outros nomes",
+      "otherNamesPlaceholder": "Um nome em cada linha",
+      "place": "Onde as pessoas o falam",
+      "placePlaceholder": "Aldeia, distrito ou país",
+      "send": "Enviar à LangQuest",
+      "sendHelp": "Envia isto para a LangQuest. O idioma entra na lista na hora, marcado como pendente.",
+      "notSent": "Não enviado",
+      "refused": {
+        "tooMany": "Você enviou muitos pedidos hoje. Tente de novo amanhã.",
+        "badName": "Escreva o nome.",
+        "offline": "Conecte-se à internet e tente de novo."
+      },
+      "itsNameHelp": "O nome do idioma, como os seus falantes o dizem.",
+      "otherNamesHelp": "Outros nomes que as pessoas usam para ele, um em cada linha. A LangQuest procura cada um na lista.",
+      "placeHelp": "Onde as pessoas o falam: uma aldeia, um distrito ou um país.",
+      "row": "Não encontrou? Pedir para adicionar \"{{name}}\"",
+      "rowHelp": "Abre um formulário curto. A LangQuest adiciona o idioma à lista na hora, marcado como pendente. Depois a LangQuest o verifica.",
+      "relinked": "A LangQuest encontrou {{name}} na lista como {{linked}}. Agora está vinculado a {{linked}}.",
+      "unlinked": "A LangQuest não adicionou {{linked}} à lista. {{name}} não está mais vinculado."
+    },
+    "pending": "Pendente"
   },
   "recording": {
     "parts": {

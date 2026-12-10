@@ -5063,7 +5063,31 @@
       "closest_other": "Hizi ndizo {{count, number}} zilizo karibu zaidi. Andika zaidi ya jina lake ili kupunguza.",
       "pickHelp": "Huchagua hii kutoka orodha ya lugha.",
       "changeHelp": "Huacha kuichagua, ili uchague nyingine kutoka orodha."
-    }
+    },
+    "request": {
+      "title": "Iombe LangQuest iiongeze",
+      "itsName": "Jina lake",
+      "otherNames": "Majina mengine",
+      "otherNamesPlaceholder": "Jina moja kila mstari",
+      "place": "Mahali watu wanaiongea",
+      "placePlaceholder": "Kijiji, wilaya au nchi",
+      "send": "Tuma kwa LangQuest",
+      "sendHelp": "Inatuma hii kwa LangQuest. Lugha inaingia kwenye orodha mara moja, ikiwa na alama ya kusubiri.",
+      "notSent": "Haikutumwa",
+      "refused": {
+        "tooMany": "Umetuma maombi mengi leo. Jaribu tena kesho.",
+        "badName": "Andika jina lake.",
+        "offline": "Unganisha kwenye intaneti, kisha ujaribu tena."
+      },
+      "itsNameHelp": "Jina la lugha, kama wazungumzaji wake wanavyolisema.",
+      "otherNamesHelp": "Majina mengine ambayo watu wanaitumia, jina moja kila mstari. LangQuest inatafuta kila moja kwenye orodha.",
+      "placeHelp": "Mahali watu wanaiongea: kijiji, wilaya au nchi.",
+      "row": "Haipatikani? Omba iongezwe \"{{name}}\"",
+      "rowHelp": "Inafungua fomu fupi. LangQuest inaongeza lugha kwenye orodha mara moja, ikiwa na alama ya kusubiri. Kisha LangQuest inaikagua.",
+      "relinked": "LangQuest imepata {{name}} kwenye orodha kama {{linked}}. Sasa imeunganishwa na {{linked}}.",
+      "unlinked": "LangQuest haikuongeza {{linked}} kwenye orodha. {{name}} haijaunganishwa sasa."
+    },
+    "pending": "Inasubiri"
   },
   "recording": {
     "parts": {

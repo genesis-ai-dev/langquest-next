@@ -5063,7 +5063,31 @@
       "closest_other": "These are the closest {{count, number}}. Type more of its name to narrow them.",
       "pickHelp": "Picks this one from the language list.",
       "changeHelp": "Unpicks it, to choose another from the list."
-    }
+    },
+    "request": {
+      "title": "Ask LangQuest to add it",
+      "itsName": "Its name",
+      "otherNames": "Other names",
+      "otherNamesPlaceholder": "One name on each line",
+      "place": "Where people speak it",
+      "placePlaceholder": "Village, district or country",
+      "send": "Send to LangQuest",
+      "sendHelp": "Sends this to LangQuest. The language goes into the list at once, marked pending.",
+      "notSent": "Not sent",
+      "refused": {
+        "tooMany": "You sent many requests today. Try again tomorrow.",
+        "badName": "Give its name.",
+        "offline": "Connect to the internet, then try again."
+      },
+      "itsNameHelp": "The language's own name, as its speakers say it.",
+      "otherNamesHelp": "Other names people use for it, one on each line. LangQuest searches the list for each.",
+      "placeHelp": "Where people speak it: a village, a district or a country.",
+      "row": "Not found? Ask to add \"{{name}}\"",
+      "rowHelp": "Opens a short form. LangQuest adds the language to the list at once, marked pending. Then LangQuest checks it.",
+      "relinked": "LangQuest found {{name}} in the list as {{linked}}. It is linked to {{linked}} now.",
+      "unlinked": "LangQuest did not add {{linked}} to the list. {{name}} is not linked now."
+    },
+    "pending": "Pending"
   },
   "recording": {
     "parts": {

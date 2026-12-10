@@ -5063,7 +5063,31 @@
       "closest_other": "እነዚህ በጣም ቅርብ የሆኑት {{count, number}} ናቸው። ለማጥበብ ተጨማሪ የስሙን ክፍል ይጻፉ።",
       "pickHelp": "ይህን ከቋንቋዎች ዝርዝር ይመርጣል።",
       "changeHelp": "ከዝርዝሩ ሌላ ለመምረጥ ምርጫውን ይሰርዛል።"
-    }
+    },
+    "request": {
+      "title": "LangQuest እንዲጨምረው ይጠይቁ",
+      "itsName": "ስሙ",
+      "otherNames": "ሌሎች ስሞች",
+      "otherNamesPlaceholder": "በእያንዳንዱ መስመር አንድ ስም",
+      "place": "ሰዎች የሚናገሩበት ቦታ",
+      "placePlaceholder": "መንደር፣ ወረዳ ወይም አገር",
+      "send": "ወደ LangQuest ላክ",
+      "sendHelp": "ይህንን ወደ LangQuest ይልካል። ቋንቋው ወዲያውኑ በዝርዝሩ ውስጥ ይገባል፤ በመጠባበቅ ላይ የሚል ምልክት አለው።",
+      "notSent": "አልተላከም",
+      "refused": {
+        "tooMany": "ዛሬ ብዙ ጥያቄዎችን ልከዋል። ነገ እንደገና ይሞክሩ።",
+        "badName": "ስሙን ይጻፉ።",
+        "offline": "ከበይነመረብ ጋር ይገናኙ፣ ከዚያ እንደገና ይሞክሩ።"
+      },
+      "itsNameHelp": "የቋንቋው ስም፣ ተናጋሪዎቹ እንደሚሉት።",
+      "otherNamesHelp": "ሰዎች የሚጠሩበት ሌሎች ስሞች፣ በእያንዳንዱ መስመር አንድ። LangQuest እያንዳንዱን በዝርዝሩ ውስጥ ይፈልጋል።",
+      "placeHelp": "ሰዎች የሚናገሩበት ቦታ፦ መንደር፣ ወረዳ ወይም አገር።",
+      "row": "አልተገኘም? \"{{name}}\" እንዲጨመር ይጠይቁ",
+      "rowHelp": "አጭር ቅጽ ይከፍታል። LangQuest ቋንቋውን ወዲያውኑ በዝርዝሩ ላይ ይጨምራል፤ በመጠባበቅ ላይ የሚል ምልክት አለው። ከዚያ LangQuest ይፈትሸዋል።",
+      "relinked": "LangQuest {{name}}ን በዝርዝሩ ውስጥ እንደ {{linked}} አገኘው። አሁን ከ{{linked}} ጋር ተያይዟል።",
+      "unlinked": "LangQuest {{linked}}ን ወደ ዝርዝሩ አልጨመረም። {{name}} አሁን አልተያያዘም።"
+    },
+    "pending": "በመጠባበቅ ላይ"
   },
   "recording": {
     "parts": {

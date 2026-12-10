@@ -603,7 +603,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 527 KB and this branch's 2 KB, added when both merged.
 // Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
 // merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
+// Raised by 10 KB with asking LangQuest to add a language the language list lacks from every search of it
+// (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md): the request's form
+// (org/LanguoidAsk.tsx, loaded when first opened), the pending marks and relinking (org/useLanguoidStates.ts), and the
+// request's lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 556 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1018,7 +1022,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
 // Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
 // merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
+// Raised by 5 KB with asking LangQuest to add a missing language (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the English lines in the catalog every visit carries, the search's "Ask to add" row and Pending marks, the two server
+// calls and the relinking hook. The request's form loads when first opened.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 331 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

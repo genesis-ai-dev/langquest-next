@@ -4895,7 +4895,31 @@
       "closest_other": "Ini {{count, number}} yang paling mirip. Ketik lebih banyak dari namanya untuk mempersempit.",
       "pickHelp": "Memilih yang ini dari daftar bahasa.",
       "changeHelp": "Membatalkan pilihan ini, untuk memilih yang lain dari daftar."
-    }
+    },
+    "request": {
+      "title": "Minta LangQuest menambahkannya",
+      "itsName": "Namanya",
+      "otherNames": "Nama lain",
+      "otherNamesPlaceholder": "Satu nama di setiap baris",
+      "place": "Tempat orang menuturkannya",
+      "placePlaceholder": "Desa, kabupaten, atau negara",
+      "send": "Kirim ke LangQuest",
+      "sendHelp": "Mengirim ini ke LangQuest. Bahasa itu langsung masuk daftar, ditandai tertunda.",
+      "notSent": "Tidak terkirim",
+      "refused": {
+        "tooMany": "Anda mengirim banyak permintaan hari ini. Coba lagi besok.",
+        "badName": "Tulis namanya.",
+        "offline": "Sambungkan ke internet, lalu coba lagi."
+      },
+      "itsNameHelp": "Nama bahasa itu, seperti yang diucapkan penuturnya.",
+      "otherNamesHelp": "Nama lain yang dipakai orang untuknya, satu di setiap baris. LangQuest mencari masing-masing di daftar.",
+      "placeHelp": "Tempat orang menuturkannya: desa, kabupaten, atau negara.",
+      "row": "Tidak ketemu? Minta tambahkan \"{{name}}\"",
+      "rowHelp": "Membuka formulir singkat. LangQuest langsung menambahkan bahasa itu ke daftar, ditandai tertunda. Lalu LangQuest memeriksanya.",
+      "relinked": "LangQuest menemukan {{name}} di daftar sebagai {{linked}}. Sekarang tertaut ke {{linked}}.",
+      "unlinked": "LangQuest tidak menambahkan {{linked}} ke daftar. {{name}} sekarang tidak tertaut."
+    },
+    "pending": "Tertunda"
   },
   "recording": {
     "parts": {

@@ -66,6 +66,8 @@ import { contractsFor } from '../shell/screenContracts';
 import { languageFigures } from '../org/orgFigures';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidName, useLanguoidSearch } from '../org/useLanguoids';
+import { useLanguoidStates, useRelinkLanguoids } from '../org/useLanguoidStates';
+import { mayBePending } from '../org/languoidRequestModel';
 import { languoidQuery, nameAfterPick, type LanguoidHit } from '../org/languoidModel';
 import { edgeAllowed } from '../shell/session';
 import { shareText } from '../ui/share';
@@ -389,6 +391,7 @@ export function OrgHome(ctx: Ctx) {
         onOpen={(languageId) => ctx.go('language_home', { languageId })} />
       <PeopleRows ctx={ctx} level="org" {...(firstLanguage && invite ? { invite } : {})} />
       <HomeSetup ctx={ctx} from="org_home" level="org" />
+      <RelinkLanguoids ctx={ctx} />
     </Screen>
   );
 }
@@ -645,6 +648,10 @@ function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code:
   const [open, setOpen] = useState<'menu' | 'link' | null>(null);
   const linked = !!props.languoidId;
   const linkedName = useLanguoidName(props.languoidId);
+  // Linked to a language someone asked LangQuest to add, not checked yet (docs/languoids.md): marked pending.
+  const asks = useMemo(() => (props.languoidId && mayBePending(props.code) ? [props.languoidId] : []), [props.languoidId, props.code]);
+  const states = useLanguoidStates(asks);
+  const pending = props.languoidId && states.get(props.languoidId)?.state === 'pending' ? { badge: t('languoid.pending'), badgeTone: 'amber' as const } : {};
   const understood = joinAnd(teamLanguages(ctx.org.state, ctx.language.state, languageId).map(languageLabel));
   const target = !linked ? t('org.link.notLinked')
     : linkedName ? t('org.link.linkedTo', { name: linkedName, code: props.code.toUpperCase() }) : t('org.link.linked', { code: props.code.toUpperCase() });
@@ -655,15 +662,26 @@ function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code:
         help={t('org.languages.rowHelp')} {...unlinked} onPress={() => setOpen('menu')} />
       <Sheet visible={open === 'menu'} title={t('org.languages.row')} sub={props.name} onClose={() => setOpen(null)}>
         <Group>
-          <Row icon="globe" label={t('org.languages.target')} sub={target} {...unlinked}
+          <Row icon="globe" label={t('org.languages.target')} sub={target} {...unlinked} {...pending}
             help={linked ? t('org.link.rowHelp') : t('org.link.rowLinkHelp')} {...(props.may ? { onPress: () => setOpen('link') } : {})} />
           <Row icon="book" label={t('org.languages.understood')} sub={understood} help={t('org.languages.understoodHelp')} last
             onPress={() => { setOpen(null); ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' }); }} />
         </Group>
       </Sheet>
       <LanguoidLinkSheet ctx={ctx} visible={open === 'link'} onClose={() => setOpen(null)} languageId={languageId} name={props.name} linked={linked} />
+      <RelinkLanguoids ctx={ctx} />
     </>
   );
+}
+
+/**
+ * Links each language linked to one LangQuest merged into another to that
+ * one, and unlinks each linked to one LangQuest declined, for whoever may
+ * link it (docs/languoids.md); draws nothing.
+ */
+function RelinkLanguoids(props: { ctx: Ctx }) {
+  useRelinkLanguoids(props.ctx.org, props.ctx.session.actorId, props.ctx.toast);
+  return null;
 }
 
 /**

@@ -277,6 +277,29 @@ Expected:
 - Locally the language list returns nothing, so the test checks the sheet
   and that "Link it" stays disabled; picking an entry runs on preview.
 
+### SETUP-086 Ask to add a language the list lacks from its search; others find it pending
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (e2e/ui/09-language-setup-missing.spec.ts)
+
+Preconditions (in addition to the global ones):
+- A language "Rasuwa Tamang" added to ORG for this test, unlinked. The language list has no "Rasuwa Tamang".
+
+Steps:
+1. Open its page. Tap "Languages", then "They translate into".
+2. Tap "Not found? Ask to add "Rasuwa Tamang"" under the search.
+3. Type two other names, one a line, and where people speak it. Tap "Send to LangQuest".
+4. Tap "Link it".
+5. Open "They translate into" again. Search for "Western Tamang".
+6. Staff merge it into a language the list has under another name (the script's `found`, here with the service role).
+7. Open the language's page again.
+
+Expected:
+- The form "Ask LangQuest to add it" has "Its name" filled with the name searched for.
+- After sending: the search shows it "In the language list", marked "Pending", with the code X-RASUWA-TAMANG.
+- After linking: "They translate into" reads "Linked to Rasuwa Tamang · X-RASUWA-TAMANG" and is marked "Pending".
+- The search for "Western Tamang" finds it, "also called Western Tamang", marked "Pending".
+- After staff merge it: toast "LangQuest found Rasuwa Tamang in the list as {other name}. It is linked to
+  {other name} now."; "They translate into" reads "Linked to {other name} · {its glottocode}", with no "Pending".
+
 ### SETUP-009 Show a language on the public list
 Roles: ADMIN, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
