@@ -60,7 +60,7 @@ export interface Code {
  */
 export const APP_BUILD_PATHS = ['apps/web/', 'apps/mobile/', 'packages/core/', 'packages/sync/', 'server/',
   'package.json', 'package-lock.json', 'scripts/cloudflare-deploy.mjs', 'scripts/build-jobs.mjs',
-  'scripts/watch-model.mjs'];
+  'scripts/watch-model.mjs', 'scripts/linear-client.mjs'];
 
 /**
  * A commit's title as people know it, the title of its pull request: a merge

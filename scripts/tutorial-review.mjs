@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { CLAUDE_WHY, cardWordProblems, fixNote } from './card-words.mjs';
 // The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
 import { DISGUISE } from './watch-model.mjs';
+import { oidcToken } from './gh.mjs';
 
 export const API = process.env.TUTORIAL_REVIEW_API ?? 'https://next.langquest.org/api/tutorial-review';
 /** What the Worker expects the token to be for (apps/web/worker/tutorialReview.ts REVIEW_RULE). */
@@ -285,23 +286,13 @@ async function check(dir) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `problems=${problems.length ? 'yes' : 'no'}\n`);
 }
 
-let token = null;
-async function oidcToken() {
-  // A token lasts some minutes: one serves a look's pictures and the look.
-  if (token && token.until > Date.now()) return token.value;
-  const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-  const bearer = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-  if (!url || !bearer) throw new Error('No GitHub OIDC token here: this runs only in tutorial-review.yml, with id-token: write.');
-  const res = await fetch(`${url}&audience=${encodeURIComponent(AUDIENCE)}`, { headers: { authorization: `bearer ${bearer}` } });
-  if (!res.ok) throw new Error(`GitHub OIDC token: HTTP ${res.status}`);
-  token = { value: (await res.json()).value, until: Date.now() + 120_000 };
-  return token.value;
-}
+// A token lasts some minutes: one serves a look's pictures and the look.
+const token = () => oidcToken(AUDIENCE, { workflow: 'tutorial-review.yml', keepMs: 120_000 });
 
 async function call(method, body, path = '') {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { authorization: `Bearer ${await oidcToken()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${await token()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const text = await res.text();
@@ -338,7 +329,7 @@ async function sendPicture(name, path) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await fetch(`${API}/pictures/${name}`, {
       method: 'PUT',
-      headers: { authorization: `Bearer ${await oidcToken()}`, 'content-type': name.endsWith('.png') ? 'image/png' : 'image/jpeg', 'content-length': String(bytes.length) },
+      headers: { authorization: `Bearer ${await token()}`, 'content-type': name.endsWith('.png') ? 'image/png' : 'image/jpeg', 'content-length': String(bytes.length) },
       body: bytes
     }).catch(() => null);
     if (res?.ok) return true;

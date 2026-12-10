@@ -21,7 +21,7 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
     expect(yml).toContain('cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
@@ -266,7 +266,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.check).toContain('package-manager-cache: false');
       expect(jobs.open).not.toMatch(/npm (ci|install)|npx /);
       expect(jobs.open).toContain('node scripts/tutorial-review.mjs fix-open .tutorial-fix');
-      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs "$RUNNER_TEMP/fix/"');
+      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/fix/"');
     });
 
     it('has a second Claude read only the change, with no key but its own, before the App opens a pull request that merges itself', () => {
@@ -275,7 +275,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.vet).not.toMatch(/id-token|contents: write|pull-requests|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
       expect(jobs.vet).toContain('persist-credentials: false');
       expect(jobs.vet).not.toMatch(/suggestion\.json|tutorial-fix-input|npm (ci|install)|npx /);
-      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
+      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
       expect(jobs.vet).toContain('node "$RUNNER_TEMP/vet/tutorial-review.mjs" vet-out .tutorial-vet');
       // The opener: after the second Claude, with LangQuest's GitHub App, whose pull requests start the checks.
       expect(jobs.open).toContain('needs: [queue, fix, check, vet]');

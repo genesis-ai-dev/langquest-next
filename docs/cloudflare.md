@@ -28,13 +28,14 @@ secrets `npm run secrets` set on it (decisions.md 51).
 | Build command | | | | | |
 | Deploy command | `npm run email:deploy` | `npm run web:deploy` | `npm run email:deploy:preview` | `npm run web:deploy:preview` | `npm run admin:deploy` |
 | Build variables and secrets | none | none | none | none | none |
-| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs`, `scripts/watch-model.mjs` | as invite email | as app | `apps/admin/*`, `server/diagSignals.ts`, `scripts/card-words.mjs`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
+| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs`, `scripts/watch-model.mjs`, `scripts/linear-client.mjs` | as invite email | as app | `apps/admin/*`, `server/diagSignals.ts`, `scripts/card-words.mjs`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
 
 The app Worker's include paths cover `server/*` and `scripts/build-jobs.mjs`
 because the job image (The job runner, below) is built from them: without
 them a change to the pass alone would not rebuild the image. They cover
-`scripts/watch-model.mjs` because `server/` imports it: the rules the
-watches' plain-Node scripts share with the Worker. The admin Worker's cover
+`scripts/watch-model.mjs` and `scripts/linear-client.mjs` because `server/`
+imports them: the rules and the call to Linear that the watches' plain-Node
+scripts share with the server. The admin Worker's cover
 `server/diagSignals.ts` and `scripts/card-words.mjs`, the two files outside
 `apps/admin` and core that it imports. Set on
 2026-10-16 with decision 141; check it in the Cloudflare dashboard if a

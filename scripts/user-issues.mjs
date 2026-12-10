@@ -46,7 +46,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TEAM_KEY } from './linear-sync.mjs';
+import { LinearError, linearGql, TEAM_KEY } from './linear-client.mjs';
+import { oidcToken } from './gh.mjs';
 import { ask as askGate, post as postGate, parseArgs as readArgs, LOGS_URL } from './prod-read.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { ADDRESSES, DIAGRAM, EMAIL, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT, isClosedState } from './watch-model.mjs';
@@ -959,28 +960,9 @@ export function leaks(text, priv) {
 
 // ---- Linear -----------------------------------------------------------------------------------------
 
-/** A Linear call that failed, by its code and a short message: never what was sent. */
-export class LinearError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'LinearError';
-  }
-}
-
+/** The watch's calls to Linear, on the call every script shares (scripts/linear-client.mjs). */
 export function linearClient(key, fetchImpl = fetch) {
-  async function gql(query, variables = {}) {
-    const res = await fetchImpl('https://api.linear.app/graphql', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: key },
-      body: JSON.stringify({ query, variables })
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.errors || !json.data) {
-      const e = json.errors?.[0];
-      throw new LinearError(`Linear ${e?.extensions?.code ?? res.status}: ${String(e?.message ?? '').slice(0, 200)}`);
-    }
-    return json.data;
-  }
+  const gql = linearGql(key, fetchImpl);
   return {
     /** The team's id and the User issue label's, made when missing. */
     async team() {
@@ -1090,19 +1072,10 @@ export function linearClient(key, fetchImpl = fetch) {
 
 // ---- the two steps ------------------------------------------------------------------------------
 
-async function oidcToken() {
-  const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-  const bearer = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-  if (!url || !bearer) throw new Error('No GitHub OIDC token here: this runs only in user-issues.yml, with id-token: write.');
-  const res = await fetch(`${url}&audience=${encodeURIComponent(AUDIENCE)}`, { headers: { authorization: `bearer ${bearer}` } });
-  if (!res.ok) throw new Error(`GitHub OIDC token: HTTP ${res.status}`);
-  return (await res.json()).value;
-}
-
 export async function call(method, body, query = '') {
   const res = await fetch(`${API}${query}`, {
     method,
-    headers: { authorization: `Bearer ${await oidcToken()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${await oidcToken(AUDIENCE, { workflow: 'user-issues.yml' })}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const answer = await res.text();
