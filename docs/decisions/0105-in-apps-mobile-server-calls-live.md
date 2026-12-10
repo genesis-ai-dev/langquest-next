@@ -165,3 +165,9 @@ builds an event goes through a named command (`org/orgCommands.ts`,
 `config/configCommands.ts`) with the rules in a model. The same audit
 gave server refusals one classifier (`diagnostics/refusalModel.ts`), so
 callers stop re-reading `error.code`, the reverse-if above.
+
+Amended (2026-12-10, Carl Sauder): the named commands stay, but the events
+`org/orgCommands.ts` and its neighbours append are built by core
+(`packages/core/src/orgCommands.ts`), which the Worker's admin API and the
+library seed call too; the app's command only appends what core returns
+(docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md).

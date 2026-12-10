@@ -1,24 +1,23 @@
 // Writes the configuration screens ask for by name (roles, reference
 // material, question sets): each builds its payload and appends or plans it.
 import { randomUUID } from 'expo-crypto';
-import { commands, newCommandId, type EventPayloads, type EventSpec, type LanguageState, type MaterialDoc } from '@langquest-next/core';
+import { commands, newCommandId, recommendReference as recommendToEveryLanguage, type EventPayloads, type EventSpec, type LanguageState, type MaterialDoc } from '@langquest-next/core';
 import { indexesFor } from '../sync/indexes';
 import { copyFlowSpecs } from '../flows/model';
 import { defineTermInput } from '../keyTerms/model';
 import { defineMaterialInput } from '../reference/materialModel';
 import type { OrgHandle } from '../sync/useOrg';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { questionSetToReviews } from './model';
 
-type Org = Pick<OrgHandle, 'append'>;
-
 /** Save a role as defined (new, or a new version of an existing one). */
-export function defineRole(org: Org, role: EventPayloads['v1.RoleDefined']): Promise<void> {
+export function defineRole(org: Pick<OrgHandle, 'append'>, role: EventPayloads['v1.RoleDefined']): Promise<void> {
   return org.append('v1.RoleDefined', role);
 }
 
-/** Recommend a library item to every language. */
-export function recommendReference(org: Org, itemId: string): Promise<void> {
-  return org.append('v1.ReferenceRecommended', { itemId, recommended: true });
+/** Recommend a library item to every language (core `recommendReference`; nothing when it is already). */
+export function recommendReference(org: Pick<OrgHandle, 'append' | 'state'>, itemId: string): Promise<void> {
+  return appendOrgSpecs(org, recommendToEveryLanguage(org.state, itemId, true));
 }
 
 /** Turn a question set into review questions: the events, and the ones that undo them. Throws what the commands refuse. */

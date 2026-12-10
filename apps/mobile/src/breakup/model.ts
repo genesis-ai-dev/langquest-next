@@ -4,7 +4,7 @@
 // to a template becomes its next version or a copy for some languages.
 // Screens and hooks are in parts.tsx and useBreakup.ts.
 import {
-  bookParts, partCount, sameParts, templateBooks, wayCovers, wayPartCount, parseRef,
+  bookParts, defineLibraryItem, partCount, publishLibraryVersion, sameParts, templateBooks, wayCovers, wayPartCount, parseRef,
   type LibraryItemView, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import { bookNameOf, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
@@ -280,9 +280,9 @@ export function copyOffOps(c: {
     ? { orgId: sub.sourceOrgId, orgName: sub.sourceOrgName, itemId: sub.sourceItemId, docHash: c.from }
     : { orgId: c.orgId, orgName: c.orgName, itemId: c.item.itemId, docHash: c.from };
   return [
-    { type: 'v1.LibraryItemDefined', payload: { itemId: c.itemId, kind: 'template', name: c.name, description: c.item.description, copiedFrom } },
-    { type: 'v1.LibraryVersionPublished', payload: { itemId: c.itemId, kind: 'template', docHash: c.from } },
-    ...(c.next !== c.from ? [{ type: 'v1.LibraryVersionPublished' as const, payload: { itemId: c.itemId, kind: 'template' as const, docHash: c.next } }] : [])
+    ...defineLibraryItem(null, { itemId: c.itemId, kind: 'template', name: c.name, description: c.item.description, copiedFrom }),
+    ...publishLibraryVersion(null, { itemId: c.itemId, kind: 'template', docHash: c.from }),
+    ...(c.next !== c.from ? publishLibraryVersion(null, { itemId: c.itemId, kind: 'template', docHash: c.next }) : [])
   ];
 }
 

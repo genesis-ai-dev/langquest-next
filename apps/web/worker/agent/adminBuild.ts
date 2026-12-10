@@ -1,9 +1,13 @@
 import {
-  checkHelpSpecs, checkShowsSpecs, clusterName, commands, deriveFlow, deriveKinds, emptyLanguageState, indexesOf, isTemplateDoc, KEY_TERM_FIELD_ID,
-  KEY_TERM_STATUSES, keyTermFieldsFor, keyTermView, kindOfDoc, languageInfo, languageLinksOf, languageRemoval, libraryItemView, materialView, mayViewLanguage, orgClusters, privilegesFor, RECORD_STEP,
-  RESERVED_KEY_TERM_FIELD_IDS, selectBookNamesSpec, selectTemplateSpecs, sharedKeyTerm, sharedLinksOf, stepAllowsLinks, templateBooks, templateUnits, unitPrefixOf, validateDoc, withDeps, YES_NO,
-  type EventSpec, type FlowDoc, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type LanguageState, type LibraryDoc, type LibraryItemView, type NamesDoc,
-  type OrgState, type VersificationDoc
+  addLanguage as languageAddedEvents, archiveLibraryItem, archiveSharedKeyTerm, checkHelpSpecs, checkShowsSpecs, clusterEvents, clusterName, commands, defineLibraryItem,
+  defineOrgKeyTermField, defineSharedKeyTerm, deriveFlow, deriveKinds, emptyLanguageState, indexesOf, isTemplateDoc, KEY_TERM_FIELD_ID, KEY_TERM_STATUSES,
+  keyTermFieldsFor, keyTermView, kindOfDoc, languageInfo, languageLinksOf, libraryItemView, materialView, mayViewLanguage, orgClusters, privilegesFor,
+  publishLibraryVersion as publishVersionEvents, RECORD_STEP, recommendReference, renameLanguage, renameOrgKeyTermField, RESERVED_KEY_TERM_FIELD_IDS,
+  selectBookNamesSpec, selectTemplateSpecs, setLanguageCode, setLanguageCountry, setLanguageRemoved, setLanguageTarget, setLibrarySharing,
+  setOrgKeyTermFieldOption, sharedKeyTerm, sharedLinksOf, showOrgKeyTermField, stepAllowsLinks, templateBooks, templateUnits, unitPrefixOf, validateDoc,
+  withDeps, YES_NO,
+  type EventSpec, type FlowDoc, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type LanguageState, type LanguageTarget, type LibraryDoc,
+  type LibraryItemView, type NamesDoc, type OrgEventSpec, type OrgState, type VersificationDoc
 } from '@langquest-next/core';
 import { LIBRARY_KIND_SCOPE, type ApiLibraryKind } from './adminScopes';
 import { KEY_WORDS_PAGE, KEY_WORDS_PAGE_MAX } from './adminSchemas';
@@ -66,6 +70,8 @@ export type After = Pick<Ctx, 'org' | 'language' | 'passage' | 'grant'>;
 interface Outcome { drafts: Draft[]; view(after: After): Promise<unknown> | unknown }
 
 const org = (type: string, payload: unknown): Draft => ({ streamId: ORG, type, payload });
+/** Core's org commands (orgCommands.ts) as drafts for the organization's stream. */
+const toOrg = (specs: readonly OrgEventSpec[]): Draft[] => specs.map((s) => org(s.type, s.payload));
 const inLanguage = (languageId: string) => (s: EventSpec | { type: string; payload: unknown }): Draft => ({ streamId: languageId, type: s.type, payload: s.payload });
 const cmd = (state: LanguageState) => commands(state, indexesOf(state));
 const same = (a: readonly string[] | undefined, b: readonly string[] | undefined) => (a === undefined) === (b === undefined) && (a ?? []).join('\n') === (b ?? []).join('\n');
@@ -145,10 +151,12 @@ async function createLibraryItem(c: Ctx): Promise<Outcome> {
   const doc = sentDoc(b.document, b.kind);
   const itemId = `${slug(b.name, 32, 'item')}.${c.seed.slice(0, 8)}`;
   const docHash = await c.put(doc);
+  // Made already: this is the same request again, so only a version it still lacks is written.
   const now = libraryItemView(c.org.library, itemId);
-  const drafts: Draft[] = [];
-  if (!now) drafts.push(org('v1.LibraryItemDefined', { itemId, kind: b.kind, name: b.name.trim(), description: (b.description ?? '').trim() }));
-  if (!now?.versions.some((x) => x.docHash === docHash)) drafts.push(org('v1.LibraryVersionPublished', { itemId, kind: b.kind, docHash, ...(b.note ? { note: b.note } : {}) }));
+  const drafts = toOrg([
+    ...(now ? [] : defineLibraryItem(c.org, { itemId, kind: b.kind, name: b.name.trim(), description: (b.description ?? '').trim() })),
+    ...publishVersionEvents(c.org, { itemId, kind: b.kind, docHash, ...(b.note ? { note: b.note } : {}) })
+  ]);
   return { drafts, view: itemView(itemId) };
 }
 
@@ -160,8 +168,7 @@ async function publishLibraryVersion(c: Ctx): Promise<Outcome> {
   if (b.ifCurrent !== undefined && b.ifCurrent !== v.current) refuse(409, 'not_current', `"${v.itemId}" has a newer version than the one you changed. Read it again, then publish.`);
   const doc = sentDoc(b.document, v.kind);
   const docHash = await c.put(doc);
-  const drafts = v.versions.some((x) => x.docHash === docHash) ? []
-    : [org('v1.LibraryVersionPublished', { itemId: v.itemId, kind: v.kind, docHash, ...(b.note ? { note: b.note } : {}) })];
+  const drafts = toOrg(publishVersionEvents(c.org, { itemId: v.itemId, kind: v.kind, docHash, ...(b.note ? { note: b.note } : {}) }));
   return { drafts, view: itemView(v.itemId) };
 }
 
@@ -169,26 +176,23 @@ async function updateLibraryItem(c: Ctx): Promise<Outcome> {
   const b = c.body as { name?: string; description?: string; shared?: boolean; subscribable?: boolean; archived?: boolean; recommended?: boolean };
   const v = itemOf(c, c.params['itemId']!);
   const drafts: Draft[] = [];
-  const name = b.name?.trim() ?? v.name;
-  const description = b.description?.trim() ?? v.description;
-  if (name !== v.name || description !== v.description) {
-    ownItem(v, 'its name');
-    drafts.push(org('v1.LibraryItemDefined', { itemId: v.itemId, kind: v.kind, name, description }));
-  }
+  const defined = defineLibraryItem(c.org, { itemId: v.itemId, kind: v.kind, name: b.name?.trim() ?? v.name, description: b.description?.trim() ?? v.description });
+  if (defined.length) ownItem(v, 'its name');
+  drafts.push(...toOrg(defined));
   if (b.shared !== undefined || b.subscribable !== undefined) {
     // Following needs sharing: what other organizations cannot see, they cannot follow.
     const subscribable = b.subscribable ?? (b.shared === false ? false : v.subscribable);
     const shared = b.shared ?? (subscribable ? true : v.shared);
     if (subscribable && !shared) refuse(400, 'bad_request', 'An item other organizations follow is shared: "subscribable" cannot be true while "shared" is false.');
-    if (shared !== v.shared || subscribable !== v.subscribable) {
-      ownItem(v, 'how it is shared');
-      drafts.push(org('v1.LibrarySharingSet', { itemId: v.itemId, kind: v.kind, shared, subscribable }));
-    }
+    const sharing = setLibrarySharing(c.org, { itemId: v.itemId, kind: v.kind, shared, subscribable });
+    if (sharing.length) ownItem(v, 'how it is shared');
+    drafts.push(...toOrg(sharing));
   }
-  if (b.archived !== undefined && b.archived !== v.archived) drafts.push(org('v1.LibraryItemArchived', { itemId: v.itemId, kind: v.kind, archived: b.archived }));
-  if (b.recommended !== undefined && b.recommended !== (c.org.recommendations[v.itemId]?.value === true)) {
-    if (v.kind !== 'material') refuse(400, 'wrong_kind', 'Only reference material is recommended to languages.');
-    drafts.push(org('v1.ReferenceRecommended', { itemId: v.itemId, recommended: b.recommended }));
+  if (b.archived !== undefined) drafts.push(...toOrg(archiveLibraryItem(c.org, { itemId: v.itemId, kind: v.kind, archived: b.archived })));
+  if (b.recommended !== undefined) {
+    const recommend = recommendReference(c.org, v.itemId, b.recommended);
+    if (recommend.length && v.kind !== 'material') refuse(400, 'wrong_kind', 'Only reference material is recommended to languages.');
+    drafts.push(...toOrg(recommend));
   }
   return { drafts, view: itemView(v.itemId) };
 }
@@ -253,49 +257,36 @@ async function addLanguage(c: Ctx): Promise<Outcome> {
   // Listed already: this is the same request again, so only what it still lacks is written.
   const listed = !!languageInfo(c.org, languageId);
   const state = listed ? await c.language(languageId) : emptyLanguageState();
-  const drafts: Draft[] = [];
-  if (!listed) {
-    drafts.push(org('v1.LanguageAdded', { languageId, name, code, sourceCode: b.readsIn ?? 'eng' }));
-    if (b.languoidId) drafts.push(org('v1.LanguageCodeSet', { languageId, code, languoidId: b.languoidId.toLowerCase() }));
-  }
+  const drafts = toOrg(languageAddedEvents(c.org, { languageId, name, code, ...(b.readsIn ? { sourceCode: b.readsIn } : {}), languoidId: b.languoidId?.toLowerCase() ?? null }));
   drafts.push(...await templateDrafts(c, languageId, state, b.template));
   if (!state.flow) drafts.push(...await flowDrafts(c, languageId, state, b.flow ?? { steps: [] }));
   return { drafts, view: settingsView(languageId) };
 }
 
 async function updateLanguage(c: Ctx): Promise<Outcome> {
-  const b = c.body as { name?: string; code?: string; languoidId?: string | null; country?: string; target?: { scope: string; startDate: string; targetDate: string }; removed?: boolean };
+  const b = c.body as { name?: string; code?: string; languoidId?: string | null; country?: string; target?: LanguageTarget; removed?: boolean };
   const languageId = c.params['languageId']!;
   await c.language(languageId);
   const info = languageInfo(c.org, languageId)!;
-  const drafts: Draft[] = [];
-  const name = b.name?.trim();
-  if (name !== undefined && name !== info.name) drafts.push(org('v1.LanguageRenamed', { languageId, name }));
   const code = b.code?.trim().toLowerCase() ?? info.code;
   const languoidId = b.languoidId === undefined ? info.languoidId : b.languoidId === null ? null : b.languoidId.toLowerCase();
-  if (code !== info.code || languoidId !== info.languoidId) drafts.push(org('v1.LanguageCodeSet', { languageId, code, languoidId }));
-  if (b.country !== undefined && b.country !== info.country) drafts.push(org('v1.LanguageCountrySet', { languageId, country: b.country }));
-  const t = b.target;
-  if (t && (t.scope !== info.target?.scope || t.startDate !== info.target.startDate || t.targetDate !== info.target.targetDate)) {
-    drafts.push(org('v1.LanguageTargetSet', { languageId, scope: t.scope, startDate: t.startDate, targetDate: t.targetDate }));
-  }
-  // Removed or restored, as the bin on the language's page (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
-  if (b.removed !== undefined && b.removed !== !!languageRemoval(c.org, languageId)) drafts.push(org('v1.LanguageRemoved', { languageId, removed: b.removed }));
+  const drafts = toOrg([
+    ...(b.name !== undefined ? renameLanguage(c.org, languageId, b.name) : []),
+    ...setLanguageCode(c.org, languageId, code, languoidId),
+    ...(b.country !== undefined ? setLanguageCountry(c.org, languageId, b.country) : []),
+    ...(b.target ? setLanguageTarget(c.org, languageId, b.target) : []),
+    // Removed or restored, as the bin on the language's page (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+    ...(b.removed !== undefined ? setLanguageRemoved(c.org, languageId, b.removed) : [])
+  ]);
   return { drafts, view: settingsView(languageId) };
 }
 
 /** The events that bring a cluster to what was asked: its name when new or changed, and a tag on or off for each language that differs (decision 108). */
 function clusterDrafts(o: OrgState, change: { clusterId: string; name?: string; add?: readonly string[]; remove?: readonly string[] }): Draft[] {
-  const drafts: Draft[] = [];
-  const isIn = (languageId: string) => o.clusters?.[change.clusterId]?.languages[languageId]?.value === true;
   for (const languageId of [...(change.add ?? []), ...(change.remove ?? [])]) {
     if (!languageInfo(o, languageId)) refuse(404, 'no_language', `The organization has no language "${languageId}".`);
   }
-  const name = change.name?.trim();
-  if (name && name !== clusterName(o, change.clusterId)) drafts.push(org('v1.ClusterNamed', { clusterId: change.clusterId, name }));
-  for (const languageId of new Set(change.add ?? [])) if (!isIn(languageId)) drafts.push(org('v1.LanguageClusterSet', { languageId, clusterId: change.clusterId, inCluster: true }));
-  for (const languageId of new Set(change.remove ?? [])) if (isIn(languageId)) drafts.push(org('v1.LanguageClusterSet', { languageId, clusterId: change.clusterId, inCluster: false }));
-  return drafts;
+  return toOrg(clusterEvents(o, change));
 }
 
 /** A cluster names only the languages the token reaches, as GET /languages lists only those. */
@@ -736,7 +727,8 @@ async function addSharedKeyWord(c: Ctx): Promise<Outcome> {
   const term = b.term.trim();
   if (!term) refuse(400, 'bad_request', '"term" must not be empty.');
   const termId = `sk-${c.seed}`;
-  const drafts = sharedKeyTerm(c.org.sharedKeyTerms, termId) ? [] : [org('v1.OrgKeyTermDefined', { termId, language: b.language, term, gloss: (b.meaning ?? '').trim() })];
+  // Made already: this is the same request again.
+  const drafts = sharedKeyTerm(c.org.sharedKeyTerms, termId) ? [] : toOrg(defineSharedKeyTerm(c.org, { termId, language: b.language, term, gloss: b.meaning ?? '' }));
   return { drafts, view: sharedResult(termId) };
 }
 
@@ -749,8 +741,8 @@ async function updateSharedKeyWord(c: Ctx): Promise<Outcome> {
   const gloss = b.meaning?.trim() ?? word.gloss;
   // A word that is only said keeps an empty term (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
   if (!term && !word.recording) refuse(400, 'bad_request', '"term" must not be empty.');
-  if (term !== word.term || gloss !== word.gloss) drafts.push(org('v1.OrgKeyTermDefined', { termId, language: word.language, term, gloss }));
-  if (b.archived !== undefined && b.archived !== word.archived) drafts.push(org('v1.OrgKeyTermArchived', { termId, archived: b.archived }));
+  drafts.push(...toOrg(defineSharedKeyTerm(c.org, { termId, language: word.language, term, gloss })));
+  if (b.archived !== undefined) drafts.push(...toOrg(archiveSharedKeyTerm(c.org, termId, b.archived)));
   const linked = new Set(sharedLinksOf(c.org.sharedKeyTerms, termId).map((l) => l.termId));
   for (const l of b.links ?? []) {
     if (l.linked) {
@@ -779,8 +771,7 @@ async function updateSharedKeyWordFields(c: Ctx): Promise<Outcome> {
     const name = a.name.trim();
     if (!name) refuse(400, 'bad_request', 'Name the field.');
     added.add(fieldId);
-    drafts.push(org('v1.OrgKeyTermFieldDefined', { fieldId, name, kind: a.kind }));
-    for (const o of options.filter((x) => x.label.trim())) drafts.push(org('v1.OrgKeyTermFieldOptionSet', { fieldId, optionId: o.optionId, label: o.label.trim(), removed: false }));
+    drafts.push(...toOrg(defineOrgKeyTermField(c.org, { fieldId, name, kind: a.kind, options })));
   }
   const def = (fieldId: string) => {
     const d = defs[fieldId];
@@ -790,22 +781,19 @@ async function updateSharedKeyWordFields(c: Ctx): Promise<Outcome> {
     const d = def(r.fieldId);
     const name = r.name.trim();
     if (!name) refuse(400, 'bad_request', 'Name the field.');
-    if (name !== d.name.value) drafts.push(org('v1.OrgKeyTermFieldDefined', { fieldId: r.fieldId, name, kind: d.kind.value }));
+    if (name !== d.name.value) drafts.push(...toOrg(renameOrgKeyTermField(c.org, r.fieldId, name)));
   }
   for (const [i, o] of (b.options ?? []).entries()) {
-    const d = def(o.fieldId);
+    def(o.fieldId);
     const optionId = o.optionId ?? `o-${c.seed.slice(0, 8)}-${i}`;
-    const label = o.label.trim();
-    if (!label) refuse(400, 'bad_request', 'Name the choice.');
-    const was = d.options[optionId]?.value;
-    if (was && was.label === label && was.removed === (o.removed ?? false)) continue;
-    drafts.push(org('v1.OrgKeyTermFieldOptionSet', { fieldId: o.fieldId, optionId, label, removed: o.removed ?? false }));
+    if (!o.label.trim()) refuse(400, 'bad_request', 'Name the choice.');
+    drafts.push(...toOrg(setOrgKeyTermFieldOption(c.org, { fieldId: o.fieldId, optionId, label: o.label, removed: o.removed ?? false })));
   }
   const fields = new Map(keyTermFieldsFor(c.org.keyTermFields, null).map((f) => [f.fieldId, f]));
   for (const s of b.show ?? []) {
     const f = fields.get(s.fieldId);
     if (!f && !added.has(s.fieldId)) refuse(404, 'no_field', `The organization's key words have no field "${s.fieldId}".`);
-    if ((f?.orgShown ?? true) !== s.shown) drafts.push(org('v1.OrgKeyTermFieldShown', { fieldId: s.fieldId, shown: s.shown }));
+    drafts.push(...toOrg(showOrgKeyTermField(c.org, s.fieldId, s.shown)));
   }
   return { drafts, view: (a) => ({ fields: fieldsOut(a.org, null) }) };
 }

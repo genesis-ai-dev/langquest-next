@@ -14,6 +14,8 @@ export * from './materials';
 export * from './version';
 export * from './carriedApk';
 export * from './commands';
+export * from './orgCommands';
+export * from './outsideWrites';
 export * from './sourceBibles';
 export * from './record';
 export * from './undo';

@@ -148,13 +148,19 @@ Demo-only tools are out of scope (see above). Beyond those:
 - A native date picker when asking someone (chips plus a typed date).
 
 **Events built without a core command**
-- Organization stream (no core commands exist for it): `v1.OrgCreated`,
-  `v1.RoleDefined`, `v1.MemberAdded`/`Removed` with a scope, and
-  `v1.LanguageAdded` (New Language lists the language in the organization,
-  then picks its template and flow in the language's own stream, decision 63).
-- Structure: `src/orgAdmin.ts` (review teams, adding a language),
-  `src/templates/contentTemplatesModel.ts` (template selection and its units), and the dev
-  seed.
+- Organization stream: core's `orgCommands.ts` builds the organization's
+  name, license and removal, languages (`v1.LanguageAdded` and its code,
+  name, country, target and removal), clusters, the library (define,
+  publish, share, archive, follow, pin), recommendations, shared words and
+  their language names, and the organization's key-word fields. The app
+  still builds, each in one place, what only it writes: founding an
+  organization (`src/org/createOrg.ts`: `v1.OrgCreated`, its seed roles, its
+  first admin and license), roles (`src/config/configCommands.ts`
+  `v1.RoleDefined`), membership changes with their Undo
+  (`src/org/orgAdmin.ts`: `v1.MemberAdded`/`Removed` with a scope, whose undo
+  is built from what was there before the change lands), and shared words'
+  recordings, rows and row notes (`src/keyTerms/`).
+- The dev seed.
 
 **Known rough edges**
 - A local native build needs an Xcode whose Swift accepts `weak let`

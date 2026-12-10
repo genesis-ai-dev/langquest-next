@@ -69,10 +69,11 @@ Expo 58 app, run as a development build (the native recorder module does not loa
 
 No sync logic lives here. Screens read `state` through core derivations
 (`derivePassage`, `highlightsFor`, `languageProgress` and the rest in
-`packages/core/src/passage.ts`) and write through core `commands()`. A few
-screen models build organization-stream events core has no commands for
-(`src/org/orgAdmin.ts`, `src/config/model.ts`, `src/templates/contentTemplatesModel.ts`);
-they are listed in `docs/ux/demo-parity.md`.
+`packages/core/src/passage.ts`) and write through core `commands()`, and
+the organization's stream through core's `orgCommands.ts`, which the admin
+API and the library seed use too. The few organization events the app still
+builds itself (founding an organization, roles, membership with its Undo,
+shared words' recordings and rows) are listed in `docs/ux/demo-parity.md`.
 
 Run: the app's env files are committed and plain (they hold only public
 `EXPO_PUBLIC_*` settings, `docs/environments.md`), so there is nothing to copy

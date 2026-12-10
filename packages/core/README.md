@@ -15,3 +15,10 @@ code, so a state means the same thing everywhere (PLAN.md section 3).
   each event type to it.
 - Status is derived, never stored (invariant 5): ask `passage.ts`.
 - A new event type follows `docs/events.md` ("Adding an event").
+- Every event is built here, once, whoever writes it: a language's through
+  `commands()` (`commands.ts`), the organization's through `orgCommands.ts`
+  (the app, the Worker's admin API and the library seed), and the ones the
+  Worker writes for outside callers through `outsideWrites.ts`. Each returns
+  nothing when nothing would change. Callers keep their own refusals and give
+  each event its id and clock
+  (`docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md`).

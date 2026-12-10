@@ -1,5 +1,5 @@
 import {
-  newCommandId, CommandError, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
+  archiveLibraryItem, newCommandId, CommandError, pinLibraryVersion, setLibrarySharing, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
   type FlowDoc, type LibraryDoc, type LibraryItemView, type LibraryKind, type LanguageState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -56,18 +56,15 @@ export function useLibrary(ctx: Ctx) {
   const publishHeld = useCallback(async (items: readonly { itemId: string; kind: LibraryKind; name: string; description: string; docHash: string; note?: string }[], share: boolean) => {
     for (const c of items) {
       await run(publishOps(library ?? {}, c));
-      const it = libraryItemView(library ?? {}, c.itemId);
-      if (share && !(it?.shared && it.subscribable)) {
-        await run([{ type: 'v1.LibrarySharingSet', payload: { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true } }]);
-      }
+      if (share) await run(setLibrarySharing({ library: library ?? {} }, { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true }));
     }
   }, [library, run]);
 
   const setSharing = useCallback((it: LibraryItemView, shared: boolean, subscribable: boolean) =>
-    run([{ type: 'v1.LibrarySharingSet', payload: { itemId: it.itemId, kind: it.kind, shared, subscribable: shared && subscribable } }]), [run]);
+    run(setLibrarySharing({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, shared, subscribable })), [library, run]);
 
   const archive = useCallback((it: LibraryItemView, archived: boolean) =>
-    run([{ type: 'v1.LibraryItemArchived', payload: { itemId: it.itemId, kind: it.kind, archived } }]), [run]);
+    run(archiveLibraryItem({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, archived })), [library, run]);
 
   /** Get access to a shared version (and what it depends on) before naming it here. A collection's guides stay on the server (`loadDocs`). */
   const adopt = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
@@ -112,8 +109,8 @@ export function useLibrary(ctx: Ctx) {
     const { error } = await server.adopt(orgId, sub.sourceOrgId, sub.sourceItemId, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
-    await run([{ type: 'v1.LibraryPinned', payload: { itemId: it.itemId, kind: it.kind, docHash: hash } }]);
-  }, [orgId, run]);
+    await run(pinLibraryVersion({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, docHash: hash }));
+  }, [orgId, library, run]);
 
   /**
    * The events that make a language use an item's current version (template or flow).

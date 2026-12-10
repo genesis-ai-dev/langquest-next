@@ -19,13 +19,17 @@
 //   organization (its stream) or in a language (core's commands); and a
 //   word's values. Each says what it did in a toast, or "Not saved" and why.
 import { randomUUID } from 'expo-crypto';
-import { commands, KEY_TERM_FIELD_KINDS, languageName, newCommandId, type EventSpec, type KeyTermField, type KeyTermFieldKind, type KeyTermView } from '@langquest-next/core';
+import {
+  commands, defineOrgKeyTermField, KEY_TERM_FIELD_KINDS, languageName, newCommandId, renameOrgKeyTermField, setOrgKeyTermFieldOption, showOrgKeyTermField,
+  type EventSpec, type KeyTermField, type KeyTermFieldKind, type KeyTermView
+} from '@langquest-next/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { failureMessage } from '../diagnostics/report';
 import { Disclosure, Field, Group, Header, IconBtn, Ico, PrimaryBtn, Row, Screen, SearchField, SectionLabel, Sheet, SmallBtn, Toggle } from '../ui/kit';
 import { C, space } from '../ui/theme';
@@ -375,7 +379,7 @@ function toggleField(ctx: Ctx, f: KeyTermField, languageView: boolean): Promise<
   const w = shownWrite(f, languageView);
   const name = fieldName(f);
   const message = f.shown ? t('keyWordFields.toast.hidden', { name }) : t('keyWordFields.toast.shown', { name });
-  if (w.to === 'org') return inOrg(ctx, 'show key word field', () => ctx.org.append('v1.OrgKeyTermFieldShown', w.payload), message); // i18n-ignore: log label
+  if (w.to === 'org') return inOrg(ctx, 'show key word field', () => appendOrgSpecs(ctx.org, showOrgKeyTermField(ctx.org.state, w.payload.fieldId, w.payload.shown)), message); // i18n-ignore: log label
   const commandId = newCommandId(ctx.session.actorId, randomUUID());
   return inLanguage(ctx, 'show key word field', () => commands(state(ctx), indexesFor(state(ctx))).showKeyTermField({ commandId, ...w.payload }), message); // i18n-ignore: log label
 }
@@ -388,8 +392,7 @@ function addField(ctx: Ctx, languageView: boolean, c: { name: string; kind: KeyT
   const message = t('keyWordFields.toast.added', { name });
   if (!languageView) {
     return inOrg(ctx, 'add key word field', async () => { // i18n-ignore: log label
-      await ctx.org.append('v1.OrgKeyTermFieldDefined', { fieldId, name, kind: c.kind });
-      for (const o of choices) await ctx.org.append('v1.OrgKeyTermFieldOptionSet', { fieldId, optionId: o.optionId, label: o.label.trim(), removed: false });
+      await appendOrgSpecs(ctx.org, defineOrgKeyTermField(ctx.org.state, { fieldId, name, kind: c.kind, options: choices.map((o) => ({ optionId: o.optionId, label: o.label })) }));
     }, message);
   }
   const commandId = newCommandId(ctx.session.actorId, randomUUID());
@@ -408,9 +411,12 @@ function saveField(ctx: Ctx, f: KeyTermField, languageView: boolean, c: { name: 
   const message = t('keyWordFields.toast.saved', { name });
   if (!languageView) {
     return inOrg(ctx, 'save key word field', async () => { // i18n-ignore: log label
-      if (name && name !== f.name) await ctx.org.append('v1.OrgKeyTermFieldDefined', { fieldId: f.fieldId, name, kind: f.kind as KeyTermFieldKind });
-      for (const o of changed) await ctx.org.append('v1.OrgKeyTermFieldOptionSet', { fieldId: f.fieldId, optionId: o.optionId, label: o.label.trim(), removed: false });
-      for (const o of removed) await ctx.org.append('v1.OrgKeyTermFieldOptionSet', { fieldId: f.fieldId, optionId: o.optionId, label: o.label, removed: true });
+      const org = ctx.org.state;
+      await appendOrgSpecs(ctx.org, [
+        ...(name ? renameOrgKeyTermField(org, f.fieldId, name) : []),
+        ...changed.flatMap((o) => setOrgKeyTermFieldOption(org, { fieldId: f.fieldId, optionId: o.optionId, label: o.label, removed: false })),
+        ...removed.flatMap((o) => setOrgKeyTermFieldOption(org, { fieldId: f.fieldId, optionId: o.optionId, label: o.label, removed: true }))
+      ]);
     }, message);
   }
   return inLanguage(ctx, 'save key word field', () => { // i18n-ignore: log label

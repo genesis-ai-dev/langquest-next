@@ -373,9 +373,7 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
     setBusy(what);
     setStatus(null);
     try {
-      await saveLanguageSetting(row.orgId, ctx.session.actorId, what === 'country'
-        ? { type: 'v1.LanguageCountrySet', payload: { languageId: r.languageId, country } }
-        : { type: 'v1.LanguageTargetSet', payload: { languageId: r.languageId, scope, startDate: start, targetDate: end } });
+      await saveLanguageSetting(row.orgId, ctx.session.actorId, r.languageId, what === 'country' ? { country } : { target: { scope, startDate: start, targetDate: end } });
       setStatus({ tone: 'green', text: t('reports.settings.saved') });
       props.refresh();
     } catch (e) {
