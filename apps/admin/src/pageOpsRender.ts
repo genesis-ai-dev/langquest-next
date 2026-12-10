@@ -105,6 +105,11 @@ Object.assign(RENDER, {
       { h: 'Installs', n: true, v: (u) => num(u.installs) }, { h: 'Crashed', n: true, v: (u) => '<span class="' + (u.crashed ? 'warn' : '') + '">' + num(u.crashed) + '</span>' },
       { h: 'Crash-free', n: true, v: (u) => share(u.installs - u.crashed, u.installs) }, { h: 'First seen', v: (u) => when(u.firstSeen) }
     ], d.updates);
+    if (d.floors && d.floors.length) h += '<h3>Lowest version that may sync</h3>' + table([
+      { h: 'Platform', v: (f) => esc(f.platform) }, { h: 'Now', v: (f) => '<code>' + esc(f.minVersion) + '</code>' },
+      { h: 'Next', v: (f) => f.nextMinVersion ? '<code>' + esc(f.nextMinVersion) + '</code>' : '–' }, { h: 'From', v: (f) => f.nextMinAt ? esc(String(f.nextMinAt).slice(0, 10)) : '–' },
+      { h: 'Waits at', v: (f) => f.heldBy ? '<code>' + esc(f.heldBy) + '</code> <span class="warn">needs ' + esc(f.heldOs || '?') + '</span>' : '–' }
+    ], d.floors);
     h += '<h3>Reducer and protocol, installs this week</h3>' + table([{ h: 'Reducer', v: (v) => esc(v.reducer || '?') }, { h: 'Protocol', v: (v) => esc(v.protocol || '?') }, { h: 'Installs', n: true, v: (v) => num(v.installs) }], d.versions);
     h += '<h3>Browsers by web commit, this week</h3>' + table([{ h: 'Commit', v: (w) => '<code>' + esc(String(w.commit || '?').slice(0, 8)) + '</code>' }, { h: 'Installs', n: true, v: (w) => num(w.installs) }], d.web);
     h += '<h3>Time to a usable Map</h3><p class="muted">open: a language\'s first full download, without the wait for a connection; fill: a big language, until its Map shows.</p>' + table([

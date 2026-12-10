@@ -7956,6 +7956,8 @@
     "required": "Da fatan za a sabunta manhajar",
     "requiredSub": "Rikodinka da canje-canjenka suna zuwa ga ƙungiyarka har yanzu. Babu sabon abu daga gare su da zai iso wannan waya har sai ka sabunta.",
     "requiredBar": "Sabunta don samun aikin ƙungiyarka",
+    "due": "Za a buƙace ka ka sabunta a ranar {{date}}",
+    "grace": "Ana buƙatar ka sabunta yanzu",
     "keepWorking": "Ci gaba da aiki",
     "keepWorkingHelp": "Yana rufe wannan yanzu. Kana iya ci gaba da rikodi; aikinka yana zuwa ga ƙungiyarka har yanzu."
   },
