@@ -5064,7 +5064,31 @@
       "closest_other": "Ito ang {{count, number}} pinakamalapit. Mag-type pa ng pangalan nito para paliitin ang mga ito.",
       "pickHelp": "Pinipili ang isang ito mula sa listahan ng mga wika.",
       "changeHelp": "Inaalis ang pagpili, para pumili ng iba mula sa listahan."
-    }
+    },
+    "request": {
+      "title": "Hilingin sa LangQuest na idagdag ito",
+      "itsName": "Ang pangalan nito",
+      "otherNames": "Ibang pangalan",
+      "otherNamesPlaceholder": "Isang pangalan sa bawat linya",
+      "place": "Kung saan ito sinasalita ng mga tao",
+      "placePlaceholder": "Nayon, distrito o bansa",
+      "send": "Ipadala sa LangQuest",
+      "sendHelp": "Ipinapadala ito sa LangQuest. Agad pumapasok ang wika sa listahan, may markang nakabinbin.",
+      "notSent": "Hindi naipadala",
+      "refused": {
+        "tooMany": "Marami kang naipadalang kahilingan ngayon. Subukan ulit bukas.",
+        "badName": "Isulat ang pangalan nito.",
+        "offline": "Kumonekta sa internet, saka subukan ulit."
+      },
+      "itsNameHelp": "Ang pangalan ng wika, ayon sa mga nagsasalita nito.",
+      "otherNamesHelp": "Ibang pangalang ginagamit ng mga tao para dito, isa sa bawat linya. Hinahanap ng LangQuest ang bawat isa sa listahan.",
+      "placeHelp": "Kung saan ito sinasalita ng mga tao: isang nayon, distrito o bansa.",
+      "row": "Hindi makita? Hilinging idagdag ang \"{{name}}\"",
+      "rowHelp": "Nagbubukas ng maikling form. Agad idinadagdag ng LangQuest ang wika sa listahan, may markang nakabinbin. Pagkatapos ay sinusuri ito ng LangQuest.",
+      "relinked": "Nakita ng LangQuest ang {{name}} sa listahan bilang {{linked}}. Naka-link na ito sa {{linked}}.",
+      "unlinked": "Hindi idinagdag ng LangQuest ang {{linked}} sa listahan. Hindi na naka-link ang {{name}}."
+    },
+    "pending": "Nakabinbin"
   },
   "recording": {
     "parts": {
