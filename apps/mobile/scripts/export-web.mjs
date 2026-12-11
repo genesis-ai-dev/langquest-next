@@ -655,7 +655,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-10 (Caleb Koster): +6 KB, 5 KB past it in production, for headings that stay in view and a part for each
 // language on New language's Reference material (decision 146 amended 2026-12-10): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what) and, in the org chunk, the language parts (org/MaterialPicker.tsx).
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 599 * 1024;
+// Release copy, 2026-12-11: +4 KB, 2 KB past it in the release export, the same sum of main's changes as the first visit's.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 603 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
