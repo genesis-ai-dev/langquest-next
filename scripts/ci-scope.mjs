@@ -100,12 +100,63 @@ export function workerServerFiles(root = ROOT) {
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * The agent team's and the research team's own scripts under `scripts/`
+ * (the watch for user issues and its fixes, the research team, card
+ * questions, merge issues, the tutorial review, the Claude plan reading) and
+ * their unit tests. Only their own workflows run them, and `unit` runs their
+ * tests; nothing that `server` or the browser jobs run imports them
+ * (scripts/ciScope.test.ts holds that). A script that is not named here,
+ * such as the watch's model or the Linear client that the Worker imports,
+ * keeps the shared jobs.
+ */
+export const AGENT_SCRIPTS = [
+  'agent-research.mjs',
+  'agent-team.mjs',
+  'card-questions.mjs',
+  'card-words.mjs',
+  'card-words.d.mts',
+  'claude-plan.mjs',
+  'merge-issues.mjs',
+  'research-codemap.mjs',
+  'research-prompts.mjs',
+  'research-run.mjs',
+  'research-team.mjs',
+  'research-topics.mjs',
+  'research-twins.mjs',
+  'tutorial-review.mjs',
+  'tutorial-review-fix.mjs',
+  'user-issues.mjs',
+  'user-issues-evidence.mjs',
+  'user-issues-fix.mjs',
+  'user-issues-linear.mjs',
+  'user-issues-logs.mjs',
+  'user-issues-text.mjs',
+  'agentResearch.test.ts',
+  'agentTeam.test.ts',
+  'cardQuestions.test.ts',
+  'cardWords.test.ts',
+  'claudePlan.test.ts',
+  'mergeIssues.test.ts',
+  'researchRun.test.ts',
+  'researchTeam.test.ts',
+  'tutorialReview.test.ts',
+  'userIssues.test.ts',
+].map((name) => `scripts/${name}`);
+
+/**
  * The first rule whose pattern matches a file says which of JOBS it needs.
  * Order matters: the shared code (core, sync, migrations, scripts, CI,
  * dependencies) comes before the rules for documents, so its README runs
  * the shared jobs too. Unit tests anywhere run in `unit`.
  */
 export const RULES = [
+  // The agent team's and the research team's scripts, and the workflows
+  // other than guardrails.yml (the watch, the research, the nightly reviews,
+  // the phone tests, the release copies): no shared job runs them, so
+  // `checks` and `unit` hold them. guardrails.yml and the actions it uses
+  // (.github/actions) keep the shared rule below.
+  { pattern: new RegExp(`^(${AGENT_SCRIPTS.map(escape).join('|')})$`), jobs: [] },
+  { pattern: /^\.github\/workflows\/(?!guardrails\.yml$)[^/]+\.ya?ml$/, jobs: [] },
   // What every shared job runs on: the shared packages, the database, the
   // dependencies, the CI and its scripts, the library that jobs seed.
   { pattern: /^(packages\/(core|sync)|supabase|library|scripts|\.github|\.githooks)\//, jobs: SHARED },
@@ -162,9 +213,10 @@ export const RULES = [
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },
-  // Lint's rules and the invite email Worker are held by `checks` and `unit`
-  // alone (lint, typecheck, unit tests).
-  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/)/, jobs: [] },
+  // Lint's rules, the invite email Worker and the ops dashboard's Worker are
+  // held by `checks` and `unit` alone (lint, typecheck, unit tests): nothing
+  // that the other jobs run imports the ops dashboard.
+  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/|apps\/admin\/)/, jobs: [] },
 ];
 
 /** The jobs that a list of changed files needs, and for each, the first file that needs it. */
