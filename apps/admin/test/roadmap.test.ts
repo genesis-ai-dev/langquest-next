@@ -5,7 +5,10 @@ import { roadmapAlerts, type Roadmap } from '../src/sources/roadmap';
 
 /** The Roadmap page (docs/roadmap.md): the items with how important people said they are, and the suggestions to answer. */
 type Row = Record<string, unknown>;
-const logic = new Function(`${ROADMAP_LOGIC}; return { rmOrder, rmBarParts, rmItemAction, rmTotal, rmWrote, rmFileItems, rmFileSummary };`)() as {
+const logic = new Function(`${ROADMAP_LOGIC}; return { rmOrder, rmBarParts, rmItemAction, rmTotal, rmWrote, rmFileItems, rmFileSummary, rmOpensSaved, rmSuggestionSaid, rmRefused };`)() as {
+  rmOpensSaved: (action: Row) => boolean;
+  rmSuggestionSaid: (decision: string) => string;
+  rmRefused: (message: string) => string;
   rmOrder: (items: Row[]) => Row[];
   rmBarParts: (counts: number[]) => { k: number; x: number; w: number }[];
   rmItemAction: (id: string, state: string, title: string, body: string, issue: string, picture?: string | null) => Row;
@@ -32,6 +35,27 @@ const item = (id: string, over: Partial<Roadmap['items'][number]> = {}): Roadmap
   counts: [0, 0, 0, 0], notes: [], ...over
 });
 const data = (over: Partial<Roadmap> = {}): Roadmap => ({ items: [], suggestions: [], day: 0, dayMax: 1000, ...over });
+
+// LAN-419: the page's saves change the public roadmap, so what a save answers and what a refused one says are tested.
+describe('a save on the Roadmap page', () => {
+  it('opens the item saved, and the new item a suggestion made, but not an item a suggestion was added to', () => {
+    expect(logic.rmOpensSaved({ kind: 'roadmap-item', id: 'new' })).toBe(true);
+    expect(logic.rmOpensSaved({ kind: 'roadmap-suggestion', decision: 'new' })).toBe(true);
+    expect(logic.rmOpensSaved({ kind: 'roadmap-suggestion', decision: 'add' })).toBe(false);
+    expect(logic.rmOpensSaved({ kind: 'roadmap-suggestion', decision: 'hide' })).toBe(false);
+  });
+
+  it('says what a suggestion\'s answer did', () => {
+    expect(logic.rmSuggestionSaid('new')).toBe('It is a new item under consideration. Change its words, then save.');
+    expect(logic.rmSuggestionSaid('add')).toBe('Added to the item.');
+    expect(logic.rmSuggestionSaid('hide')).toBe('Hidden.');
+  });
+
+  it('asks a signed-out admin to sign in and save again, and else says the server\'s reason', () => {
+    expect(logic.rmRefused('Signed out')).toBe('You are signed out. Sign in, then save again.');
+    expect(logic.rmRefused('Not an admin')).toBe('Not an admin');
+  });
+});
 
 describe('the Roadmap page', () => {
   it('puts the most critical item first, then the most answered, then the newest', () => {

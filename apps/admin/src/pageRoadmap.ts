@@ -123,6 +123,12 @@ function rmFileSummary(added, skipped, errors) {
   if (errors.length) parts.push('Not added: ' + errors.join(' '));
   return parts.join(' ');
 }
+/** Whether a save the server took opens what it saved (its id is the answer): an item, or the new item a suggestion made. */
+const rmOpensSaved = (action) => action.kind === 'roadmap-item' || (action.kind === 'roadmap-suggestion' && action.decision === 'new');
+/** What a suggestion's answer says when the server took it, by the decision. */
+const rmSuggestionSaid = (decision) => decision === 'new' ? 'It is a new item under consideration. Change its words, then save.' : decision === 'add' ? 'Added to the item.' : 'Hidden.';
+/** What a refused save says. A signed-out admin is asked to sign in and save again; else the server's reason. */
+const rmRefused = (message) => message === 'Signed out' ? 'You are signed out. Sign in, then save again.' : message;
 `;
 
 /** Drawing the page; uses the page's helpers (esc, num, when, post, say, reread, results, show). */
@@ -214,11 +220,10 @@ async function rmDo(action, button, said) {
   try {
     const body = await post(action);
     say(said(body.result), 'good');
-    if (action.kind === 'roadmap-item') { rmOpen = body.result; rmState = null; rmPicture = undefined; }
-    if (action.kind === 'roadmap-suggestion' && action.decision === 'new') { rmOpen = body.result; rmState = null; rmPicture = undefined; }
+    if (rmOpensSaved(action)) { rmOpen = body.result; rmState = null; rmPicture = undefined; }
     await reread(['roadmap']);
   } catch (err) {
-    say(err.message === 'Signed out' ? 'You are signed out. Sign in, then save again.' : err.message, 'red');
+    say(rmRefused(err.message), 'red');
     if (button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
   }
 }
@@ -242,7 +247,7 @@ document.addEventListener('click', (e) => {
     const decision = t.dataset.rmDo;
     const pick = $('rm-pick-' + t.dataset.rmSug);
     const action = { kind: 'roadmap-suggestion', id: t.dataset.rmSug, decision, item: decision === 'add' && pick ? pick.value : null };
-    return rmDo(action, t, () => decision === 'new' ? 'It is a new item under consideration. Change its words, then save.' : decision === 'add' ? 'Added to the item.' : 'Hidden.');
+    return rmDo(action, t, () => rmSuggestionSaid(decision));
   }
 });
 /** A JSON file of items: each one saved in turn, then the board read again once. */
