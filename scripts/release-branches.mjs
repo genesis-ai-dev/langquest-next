@@ -26,7 +26,9 @@
 // rebuild/<platform>/<commit>, so a later run knows where each new build
 // started. scripts/release-rebuilds.json lists the ones made while a
 // platform kept no branch, and each run puts back any of those tags that is
-// missing.
+// missing. Each newer version that a store shows gets one too,
+// live/<platform>/<version>, so that an older answer from the store later
+// does not count (`liveOf`).
 //
 //   node scripts/release-branches.mjs after-merge --platform ios --old <fp> --new <fp> --sha <commit>
 //   node scripts/release-branches.mjs tidy                  move or delete branches whose new build is public,
@@ -63,6 +65,7 @@ export function platformsFrom(value) {
 
 export const branchOf = (platform) => `release/${platform}`;
 export const rebuildTag = (platform, sha) => `rebuild/${platform}/${sha}`;
+export const liveTag = (platform, version) => `live/${platform}/${version}`;
 /** One commit's copy branch, or a catch-up's: `copy/ios/0123abcd`, `copy/ios/0123abcd-89abcdef`. */
 export const copyBranch = (platform, first, last = null) =>
   `copy/${platform}/${first.slice(0, 8)}${last && last !== first ? `-${last.slice(0, 8)}` : ''}`;
@@ -237,6 +240,25 @@ export function atLeast(a, b) {
   const pb = parts(b);
   for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
   return true;
+}
+
+/**
+ * The live version a run goes by, from what the store answered (`read`) and
+ * the versions it showed before (`seen`, the live/<platform>/<version>
+ * tags): the newest of them, since a store never goes back to an older
+ * build. Apple's lookup answers from many servers that do not agree for a
+ * day or more after a release: on 2026-12-09 and 12-10 it gave three
+ * versions by turns, and release/ios was deleted and started again 17 times
+ * in 30 hours. `remember` is the version to tag: one of ours (from
+ * 2026 on, and no later than `now`, so that a page read wrong cannot stand
+ * for good) that is newer than every one seen. A store that could not be
+ * read stays null, which keeps the branch.
+ */
+export function liveOf({ read, seen, now = Date.now() }) {
+  if (!read) return { live: null, remember: null };
+  const newest = seen.reduce((max, v) => (max && atLeast(max, v) ? max : v), null);
+  if (newest && atLeast(newest, read)) return { live: newest, remember: null };
+  return { live: read, remember: atLeast(read, '2026.0.0') && atLeast(storeVersion(now), read) ? read : null };
 }
 
 /**
@@ -527,10 +549,22 @@ function startBranch(platform, from, rebuilds) {
   copy(platform, mergesToCopy(mergesAfter(from), rebuilds.map((r) => r.sha)));
 }
 
-const storeOrNull = (platform) => liveVersion(platform).catch((err) => {
-  console.log(`${platform}: the store could not be read (${err.message})`);
-  return null;
-});
+/** The public build's version: what the store shows, or a newer one it showed before (`liveOf`). Null when the store cannot be read. Run `allRebuilds` first, which fetches the tags. */
+async function storeOrNull(platform) {
+  const read = await liveVersion(platform).catch((err) => {
+    console.log(`${platform}: the store could not be read (${err.message})`);
+    return null;
+  });
+  const seen = git('tag', '--list', liveTag(platform, '*')).split('\n').filter(Boolean).map((t) => t.split('/')[2]);
+  const { live, remember } = liveOf({ read, seen });
+  if (live !== read) console.log(`${platform}: the store shows ${read}, older than ${live}, which it showed before, so ${live} stands`);
+  if (remember) {
+    // A tag that will not push is asked for again within the hour.
+    const pushed = run('git', ['push', '--quiet', '--no-verify', 'origin', `origin/main:refs/tags/${liveTag(platform, remember)}`], { allowFail: true });
+    console.log(pushed.status === 0 ? `${platform}: tagged ${liveTag(platform, remember)}` : `${platform}: ${liveTag(platform, remember)} could not be pushed (${pushed.stderr.trim()})`);
+  }
+  return live;
+}
 
 /** A platform with no release branch whose public build is older than a newer build gets one. */
 async function ensureBranch(platform) {
