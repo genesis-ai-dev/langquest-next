@@ -534,7 +534,7 @@ begin
     and jsonb_array_length(v->'ask'->'choices') = 2 and v->'links'->>0 = 'https://github.com/advisories/GHSA-aaaa', 'the item keeps what the team found';
   assert public.ops_research_context()->'last'->>'headline' = 'Replaced.', 'the leads read the last headline';
   begin
-    perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'odd-beat', 'beat', 'gossip'))));
+    perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'odd-beat', 'beat', 'Gossip Beat'))));
     assert false, 'an odd beat was kept';
   exception when check_violation then null;
   end;

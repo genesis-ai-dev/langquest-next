@@ -1,0 +1,285 @@
+#!/usr/bin/env node
+// The research team's topic teams, run and waited on (docs/research-team.md). Plain Node, no packages.
+//
+// Each topic of the day has its own team, and the teams work side by side:
+//
+//   topic lead plans (Opus) ──plan.json──▶ its scouts, side by side ──scouts/<n>.json──▶ topic lead checks ──report.json
+//
+// Then the editor (Opus) joins the topics' reports into the day's report. Each role is its own `claude -p`
+// session that this script starts and waits for, with its own time limit, so no session ends the others: the
+// old lead started its scouts with the Agent tool, ended its turn, and the job stopped them (12-11 audit).
+//
+//   node scripts/research-run.mjs team <dir>   <dir> is the facts step's team folder (.research/team): it reads
+//                                              facts.md, context.md, beats.md and run.json there, and writes the
+//                                              day's report.json, each topic's report as scouts/<topic>.json and
+//                                              usage.json there for scripts/agent-research.mjs report.
+//
+// The agents run as their own user (RESEARCH_USER) when there is one, in a copy of the repository they can read
+// but not change (RESEARCH_WORK), with only the Claude token (CLAUDE_CODE_OAUTH_TOKEN) and no shell. They write
+// only in their folder (RESEARCH_OUT). This script reads what they wrote as data, and code checks it again in the
+// report step. Locally (no RESEARCH_USER) they run as you.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BEATS, EDITOR, LEAD, MAX_PARTS, TEAM_MINUTES } from './research-team.mjs';
+import { checkPrompt, checkSystem, editorPrompt, editorSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
+
+const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+/** The tools of every session: read the code, read the web, write its own file. No shell, no Agent. */
+export const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'WebFetch', 'WebSearch'];
+/** The model a session falls back to when its own is busy. */
+export const FALLBACK = { opus: 'sonnet', sonnet: 'opus', haiku: 'sonnet' };
+/** At most this many sessions at the same time (4 topics with 3 scouts are 12). */
+export const MAX_SESSIONS = 10;
+
+// ------------------------------------------------------------------------------------------ pure parts
+
+/**
+ * The scouts of a topic: the lead's plan when it is one, else one scout for each part of the topic, with no
+ * focus. At most the topic's parts, and MAX_PARTS.
+ */
+export function scoutsOf(rawPlan, beat) {
+  const parts = BEATS[beat].parts;
+  const max = Math.min(parts.length, MAX_PARTS);
+  const planned = isObj(rawPlan) && Array.isArray(rawPlan.scouts)
+    ? rawPlan.scouts.filter(isObj).map((s) => ({ part: clip(s.part, 600), focus: clip(s.focus, 800) || null })).filter((s) => s.part).slice(0, max)
+    : [];
+  return planned.length ? planned : parts.slice(0, max).map((part) => ({ part, focus: null }));
+}
+
+/** Minutes for a scout, a check or the editor, inside TEAM_MINUTES, with `used` minutes gone. */
+export function minutesFor(role, used, beat) {
+  const room = TEAM_MINUTES - used;
+  if (role === 'scout') return Math.max(0, Math.min(BEATS[beat].minutes, room - LEAD.check.minutes - EDITOR.minutes - 1));
+  if (role === 'check') return Math.max(4, Math.min(LEAD.check.minutes, room - EDITOR.minutes - 1));
+  return Math.max(3, Math.min(EDITOR.minutes, room));
+}
+
+/**
+ * A topic's report for the report step (team/scouts/<topic>.json): its lead's report when it wrote one
+ * (`lead: 'ok'`), else its scouts' notes put together (`lead: 'failed'`), else null.
+ */
+export function topicReport(report, notes) {
+  if (isObj(report) && Array.isArray(report.items)) {
+    return { checked: clip(report.checked, 400), result: report.result, note: clip(report.note, 300) || null, items: report.items, lead: 'ok' };
+  }
+  const got = notes.filter(isObj);
+  if (!got.length) return null;
+  return { checked: clip(got.map((n) => clip(n.checked, 200)).filter(Boolean).join(' '), 400), items: got.flatMap((n) => (Array.isArray(n.items) ? n.items : [])), lead: 'failed' };
+}
+
+/**
+ * The editor's report with every topic item it left out: an item it neither kept (by tag) nor joined into another
+ * goes back in, so the editor can join items but not lose one. Null when the editor wrote no report.
+ */
+export function withAllItems(editor, topics) {
+  if (!isObj(editor) || typeof editor.headline !== 'string') return null;
+  const items = Array.isArray(editor.items) ? [...editor.items] : [];
+  const have = new Set(items.filter(isObj).map((i) => i.tag));
+  const joined = new Set(Array.isArray(editor.joined) ? editor.joined.filter((t) => typeof t === 'string') : []);
+  let back = 0;
+  for (const [beat, t] of topics) {
+    for (const it of t?.items ?? []) {
+      if (!isObj(it) || typeof it.tag !== 'string' || have.has(it.tag) || joined.has(it.tag)) continue;
+      items.push({ ...it, beat });
+      have.add(it.tag);
+      back += 1;
+    }
+  }
+  const { joined: _j, ...rest } = editor;
+  return { report: { ...rest, items }, back };
+}
+
+// ------------------------------------------------------------------------------------------ sessions
+
+const log = (...a) => console.log(...a);
+/** The tools a session got, said once in the log (the CLI can leave one out). */
+let toolsSaid = false;
+
+/** A limit on how many sessions run at the same time. */
+function limiter(max) {
+  let running = 0;
+  const waiting = [];
+  return async (fn) => {
+    if (running >= max) await new Promise((r) => waiting.push(r));
+    running += 1;
+    try {
+      return await fn();
+    } finally {
+      running -= 1;
+      waiting.shift()?.();
+    }
+  };
+}
+
+/**
+ * One Claude session, as the agents' user when there is one. Resolves { ok, timedOut, minutes, turns }. A session
+ * past its minutes gets SIGTERM, and SIGKILL 20 seconds later.
+ */
+function claudeSession({ env, model, effort, system, prompt, minutes, label }) {
+  const { token, bin, user, work, out } = env;
+  const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
+    '--tools', TOOLS.join(','), '--allowedTools', ...TOOLS, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', system];
+  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
+  const [cmd, cmdArgs, opts] = user
+    ? ['sudo', ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN,DISABLE_AUTOUPDATER,CI,LANG', '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
+    : [bin, args, { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...vars } }];
+  const started = Date.now();
+  return new Promise((done) => {
+    const child = spawn(cmd, cmdArgs, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = '', result = null, err = '', timedOut = false, tools = 0;
+    child.stdout.on('data', (chunk) => {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        try {
+          const e = JSON.parse(line);
+          if (e.type === 'result') result = e;
+          if (e.type === 'system' && e.subtype === 'init' && !toolsSaid) toolsSaid = !!log(`the sessions' tools: ${(e.tools ?? []).join(', ')}`) || true;
+          if (e.type === 'assistant') for (const c of e.message?.content ?? []) if (c.type === 'tool_use') tools += 1;
+        } catch {
+          // not a JSON line
+        }
+      }
+    });
+    child.stderr.on('data', (c) => (err = (err + c).slice(-2000)));
+    let kill;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      log(`[${label}] reached its ${minutes} minutes`);
+      child.kill('SIGTERM');
+      kill = setTimeout(() => child.kill('SIGKILL'), 20_000);
+    }, minutes * 60_000);
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      clearTimeout(kill);
+      const ok = code === 0 && !!result && !result.is_error;
+      // Only the code and a count: the words of a session stay out of this public log.
+      if (!ok && !timedOut) log(`[${label}] ended with code ${code}${err ? ` (${err.split('\n').filter(Boolean).at(-1)?.slice(0, 160) ?? ''})` : ''}`);
+      done({ ok, timedOut, minutes: Math.round(((Date.now() - started) / 60_000) * 10) / 10, turns: Number(result?.num_turns ?? 0) || 0, tools });
+    });
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      log(`[${label}] could not start: ${e.message}`);
+      done({ ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0 });
+    });
+  });
+}
+
+/** A file an agent wrote, as JSON, or null (missing, a link, too big, not JSON). */
+export function readAgentJson(path) {
+  try {
+    const st = lstatSync(path);
+    if (!st.isFile() || st.size > 2_000_000) return null;
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------------------------------ the team
+
+async function team(dir) {
+  const run = readAgentJson(join(dir, 'run.json'));
+  const beats = (Array.isArray(run?.beats) ? run.beats : []).filter((b) => Object.hasOwn(BEATS, b));
+  if (!beats.length) throw new Error('no topics today (run.json): the facts step said there is no work');
+  const env = {
+    token: process.env.CLAUDE_CODE_OAUTH_TOKEN || '',
+    bin: process.env.CLAUDE_BIN || 'claude',
+    user: process.env.RESEARCH_USER || '',
+    work: resolve(process.env.RESEARCH_WORK || process.cwd()),
+    out: resolve(process.env.RESEARCH_OUT || join(dir, 'out'))
+  };
+  if (!env.token) throw new Error('no CLAUDE_CODE_OAUTH_TOKEN: the topic teams cannot start');
+  const { out, user } = env;
+  // The agents' folder: theirs to write, with today's facts in it.
+  const folders = [out, ...beats.flatMap((b) => [topicDir(out, b), `${topicDir(out, b)}/scouts`])];
+  const files = ['facts.md', 'context.md', 'beats.md'];
+  if (user) {
+    spawnSync('sudo', ['rm', '-rf', out]);
+    spawnSync('sudo', ['install', '-d', '-o', user, '-m', '755', ...folders]);
+    for (const f of files) spawnSync('sudo', ['install', '-o', user, '-m', '644', join(dir, f), join(out, f)]);
+  } else {
+    rmSync(out, { recursive: true, force: true });
+    for (const f of folders) mkdirSync(f, { recursive: true });
+    for (const f of files) copyFileSync(join(dir, f), join(out, f));
+  }
+
+  const t0 = Date.now();
+  const used = () => (Date.now() - t0) / 60_000;
+  const usage = [];
+  const slot = limiter(MAX_SESSIONS);
+  const session = (o) => slot(() => claudeSession({ env, ...o }));
+
+  async function topic(beat) {
+    const b = BEATS[beat];
+    const dirOf = topicDir(out, beat);
+    const plan = await session({ model: LEAD.model, effort: LEAD.plan.effort, system: planSystem({ out, beat }), prompt: planPrompt({ out, beat }), minutes: LEAD.plan.minutes, label: `${beat} lead` });
+    usage.push({ role: 'plan', beat, model: LEAD.model, ...plan });
+    const scouts = scoutsOf(readAgentJson(`${dirOf}/plan.json`), beat);
+    log(`${beat}: ${scouts.length} scouts start (${b.model})${plan.ok ? '' : ', with the parts as written (the lead left no plan)'}`);
+    await Promise.all(scouts.map(async (s, i) => {
+      const n = i + 1;
+      const minutes = minutesFor('scout', used(), beat);
+      if (minutes < 3) return usage.push({ role: 'scout', beat, model: b.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
+      const r = await session({ model: b.model, effort: b.effort, system: scoutSystem({ out, beat, n, minutes }), prompt: scoutPrompt({ beat, n, part: s.part, focus: s.focus }), minutes, label: `${beat} scout ${n}` });
+      usage.push({ role: 'scout', beat, model: b.model, ...r, ok: r.ok || !!readAgentJson(`${dirOf}/scouts/${n}.json`) });
+    }));
+    const missing = scouts.map((_, i) => i + 1).filter((n) => !readAgentJson(`${dirOf}/scouts/${n}.json`));
+    const minutes = minutesFor('check', used());
+    const check = await session({ model: LEAD.model, effort: LEAD.check.effort, system: checkSystem({ out, beat, minutes }), prompt: checkPrompt({ out, beat, missing }), minutes, label: `${beat} lead` });
+    usage.push({ role: 'check', beat, model: LEAD.model, ...check, ok: check.ok || !!readAgentJson(`${dirOf}/report.json`) });
+    log(`${beat}: done at minute ${Math.round(used())}`);
+  }
+
+  log(`topic teams start: ${beats.join(', ')}`);
+  await Promise.all(beats.map(topic));
+  const missing = beats.filter((b) => !readAgentJson(`${topicDir(out, b)}/report.json`));
+  const minutes = minutesFor('editor', used());
+  const ed = await session({ model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' });
+  usage.push({ role: 'editor', beat: null, model: EDITOR.model, ...ed });
+  if (user) spawnSync('sudo', ['pkill', '-KILL', '-u', user]);
+
+  // What the team wrote, for the report step: each topic's report and the day's report.
+  mkdirSync(join(dir, 'scouts'), { recursive: true });
+  const topics = [];
+  for (const b of beats) {
+    const notes = BEATS[b].parts.map((_, i) => readAgentJson(`${topicDir(out, b)}/scouts/${i + 1}.json`));
+    const t = topicReport(readAgentJson(`${topicDir(out, b)}/report.json`), notes);
+    topics.push([b, t]);
+    if (t) writeFileSync(join(dir, 'scouts', `${b}.json`), JSON.stringify(t));
+  }
+  const day = withAllItems(readAgentJson(join(out, 'report.json')), topics);
+  if (day) {
+    writeFileSync(join(dir, 'report.json'), JSON.stringify(day.report));
+    if (day.back) log(`${day.back} items the editor left out went back into the report`);
+  } else log('::warning::the editor wrote no report: the topics\' own reports become the day\'s report');
+  const wall = Math.round(used() * 10) / 10;
+  writeFileSync(join(dir, 'usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
+  // Only counts reach this public log.
+  for (const u of usage) log(`${u.role}${u.beat ? ` ${u.beat}` : ''}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  log(`the topic teams took ${wall} minutes; ${topics.filter(([, t]) => t?.lead === 'ok').length} of ${beats.length} topic reports checked by their lead; editor ${day ? 'ok' : 'failed'}`);
+}
+
+const COMMANDS = { team };
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [command, dir] = process.argv.slice(2);
+  if (!dir || !Object.hasOwn(COMMANDS, command) || !existsSync(dir)) {
+    console.error(`usage: node scripts/research-run.mjs <${Object.keys(COMMANDS).join('|')}> <dir>`);
+    process.exit(2);
+  }
+  try {
+    await COMMANDS[command](dir);
+  } catch (e) {
+    console.log(`::error::${e instanceof Error ? e.message : e}`);
+    if (process.env.RESEARCH_USER) spawnSync('sudo', ['pkill', '-KILL', '-u', process.env.RESEARCH_USER]);
+    process.exit(1);
+  }
+}
