@@ -54,5 +54,40 @@ do $$ begin
   if not exists (select 1 from public.notifications where id = 'ns-org') then raise exception 'recently inactive row was purged'; end if;
   if not exists (select 1 from public.notifications where id = 'ns-l2' and active) then raise exception 'active row was purged'; end if;
 end $$;
+-- Push delivery tries a row ten times, each try held off twice as long as the
+-- last, and asks for a receipt until it is read or a day old.
+insert into public.push_tokens (token, profile_id) values ('ns-phone', 'ns-push');
+insert into public.notifications (id, profile_id, org_id, kind, title) values ('ns-try', 'ns-push', 'nsmoke-org', 'x', 't');
+do $$
+declare n record; waits int[] := '{}';
+begin
+  for i in 1..10 loop
+    update public.notifications set push_lease_until = null where id = 'ns-try';
+    if not exists (select 1 from public.claim_notification_pushes() c where c.id = 'ns-try') then raise exception 'try % was not claimed', i; end if;
+    perform public.record_notification_pushes('[{"id": "ns-try", "error": "ticket_error"}]');
+    select * into n from public.notifications where id = 'ns-try';
+    waits := waits || round(extract(epoch from n.push_lease_until - now()) / 60)::int;
+  end loop;
+  if waits <> '{5,10,20,40,80,160,320,360,360,360}' then raise exception 'waits between tries: %', waits; end if;
+  update public.notifications set push_lease_until = null where id = 'ns-try';
+  if exists (select 1 from public.claim_notification_pushes() c where c.id = 'ns-try') then raise exception 'an eleventh try was claimed'; end if;
+end $$;
+
+-- Nothing else in this database is waiting, so what follows is this file's alone.
+update public.notifications set active = false where id <> 'ns-try' and active and pushed_at is null;
+delete from public.push_receipts;
+do $$ begin
+  if public.push_work_waiting() then raise exception 'a notification past its last try counts as work'; end if;
+  insert into public.push_receipts (ticket_id, token, notification_id, created_at) values ('ns-unread', 'ns-phone', 'ns-try', now() - interval '20 minutes');
+  if not public.push_work_waiting() then raise exception 'a receipt to read does not count as work'; end if;
+  update public.push_receipts set read_at = now() where ticket_id = 'ns-unread';
+  if public.push_work_waiting() then raise exception 'a receipt that was read counts as work'; end if;
+  update public.push_receipts set read_at = null, created_at = now() - interval '25 hours' where ticket_id = 'ns-unread';
+  if public.push_work_waiting() then raise exception 'a receipt Expo no longer keeps counts as work'; end if;
+  update public.push_receipts set created_at = now() - interval '3 days' where ticket_id = 'ns-unread';
+  execute (select command from cron.job where jobname = 'langquest-purge-notifications');
+  if exists (select 1 from public.push_receipts where ticket_id = 'ns-unread') then raise exception 'an old receipt was not purged'; end if;
+  if (diag.ops_push()->>'pending')::int <> 0 then raise exception 'ops_push counts a notification past its last try: %', diag.ops_push(); end if;
+end $$;
 select 'notifications smoke passed' as result;
 rollback;

@@ -305,8 +305,9 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `diag.job_history` gives one job's runs.
 - `diag.inbox_health(org)`: push delivery for an organization, counts and
   ages only (pending, oldest pending, attempts, the last errors by code,
-  members with no push token). Notifications carry `push_attempts` and
-  `push_last_error` (a fixed code), and `projection_marks` `projected_at`.
+  members with no push token). Notifications carry `push_attempts` (ten at
+  most, then the row only waits in the Inbox) and `push_last_error` (a fixed
+  code), and `projection_marks` `projected_at`.
 - `diag.v2_import_status()`: the v2 import per project, running, cut off,
   failed or done, with its counts; no messages, no names.
 - `diag.v2_person(profile)`: one account's v2 projects, as Welcome back

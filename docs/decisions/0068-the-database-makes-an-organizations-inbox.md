@@ -81,3 +81,13 @@ moves the mark's `org_seq`. A projection that starts to read something more
 from the organization must put it in the fingerprint or bump
 `PROJECTION_VERSION`. The pass also reads one snapshot row per stream
 (`snapshot_heads_page`) and only the listed languages' visibility rows.
+
+Amended (2026-12-11, Carl Sauder): a notification is pushed to each of a
+person's phones at most once, and tried at most ten times over about a day.
+One phone that refused a push left the whole row waiting, so all of that
+person's phones got it again every five minutes, with no end. Now Expo's
+receipts stay for two days once read (`push_receipts.read_at`), so a later
+try skips the phones that took it, and each try waits twice as long as the
+last, up to six hours. After the tenth the row only waits in the Inbox, and
+the ops dashboard counts it there. A receipt Expo never gives is asked for
+until it is a day old; before, it kept the job running every minute.
