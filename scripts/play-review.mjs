@@ -25,6 +25,8 @@
 //
 //   node scripts/play-review.mjs             look, and send when it is time
 //   node scripts/play-review.mjs --dry-run   look, and say what it would do
+//   node scripts/play-review.mjs --action-file <path>
+//                                            also write what the run did, in one word (stepOutput)
 //
 // It needs a Google Play service account key with "Release to production",
 // as PLAY_REVIEW_KEY: the JSON file Google Cloud gives for the key. It is a
@@ -33,7 +35,7 @@
 // key"). Its only writes are a production release of a build already in
 // internal testing.
 import { createPrivateKey, createSign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /** The Play Developer API's applications, and Google's token endpoint (scripts/carried-build.mjs uses them too). */
@@ -204,14 +206,34 @@ export async function run({ env = process.env, args = [], fetch: fetchImpl = fet
   return step;
 }
 
+/**
+ * What a run did, in one word, for the EAS job's output `action`
+ * (app-store-review.yml, `--action-file`): the step's action (wait, promote
+ * or none), or `no-key` when the key is missing (that run also says `wait`,
+ * but nothing will ever send the build). The ops dashboard reads it from the
+ * newest hourly run (apps/admin/src/sources/pipeline.ts, stepHolds): a run
+ * that waited for a review or sent a build holds back the line "a build
+ * waits with nothing in review" until the next run, because Play's page can
+ * show a review ended before the next run sends the build that waited
+ * (LAN-421; LAN-356 for the iPhone).
+ */
+export const stepOutput = (step) => (step.why === NO_KEY ? 'no-key' : step.action);
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = JSON.parse(readFileSync(new URL('../apps/mobile/app.json', import.meta.url), 'utf8'));
   if (app.expo?.android?.package !== PACKAGE) {
     console.error(`app.json's android.package is ${app.expo?.android?.package}, not ${PACKAGE}`);
     process.exit(1);
   }
-  run({ args: process.argv.slice(2) }).catch((err) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--action-file');
+  const actionFile = at >= 0 ? args[at + 1] : undefined;
+  run({ args })
+    .then((step) => {
+      if (actionFile) writeFileSync(actionFile, stepOutput(step));
+    })
+    .catch((err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
 }
