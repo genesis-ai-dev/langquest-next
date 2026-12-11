@@ -8200,16 +8200,32 @@
     "other": "Bahasa lain",
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
   },
-  "videoDownloads": {
-    "section": "Video",
-    "title": "Video di ponsel",
-    "person": "Setiap orang memilih",
-    "personSub": "Aktif sampai orang itu mematikannya",
-    "always": "Selalu unduh",
-    "alwaysSub": "Setiap ponsel mengunduh video dari perikop yang disimpannya",
-    "never": "Jangan pernah unduh",
-    "neverSub": "Video hanya diputar dengan koneksi",
-    "help": "Memilih apakah ponsel tim mengunduh video bersama perikop yang mereka simpan.",
-    "saved": "Video di ponsel: {{choice}}"
+  "contentTypes": {
+    "section": "Unduhan",
+    "title": "Yang boleh diunduh ponsel",
+    "none": "Tidak ada",
+    "helpOrg": "Membuka jenis bahan referensi yang boleh diunduh ponsel di semua bahasa.",
+    "helpLanguage": "Membuka jenis bahan referensi yang boleh diunduh ponsel tim ini.",
+    "subOrg": "Orang memilih dari jenis-jenis ini saat mengunduh. Jenis yang dimatikan di sini mati di semua bahasa.",
+    "subLanguage": "Orang memilih dari jenis-jenis ini saat mengunduh. Mematikan satu jenis menghentikan unduhan baru; yang sudah ada di ponsel tetap ada.",
+    "offByOrg": "Dimatikan oleh {{organization}}",
+    "lockedHelp": "Organisasi mematikan jenis ini, jadi bahasa tidak dapat menyalakannya.",
+    "switchHelp": "Mengizinkan ponsel mengunduh jenis ini, atau menghentikan unduhan barunya. Yang sudah ada di ponsel tetap ada.",
+    "savedOn": "{{type}}: boleh diunduh",
+    "savedOff": "{{type}}: tidak ada unduhan baru",
+    "name": {
+      "bibleText": "Teks Alkitab",
+      "bibleAudio": "Audio Alkitab",
+      "guides": "Panduan studi",
+      "helps": "Catatan dan kamus",
+      "videos": "Video"
+    },
+    "holds": {
+      "bibleText": "Alkitab untuk dibaca",
+      "bibleAudio": "Alkitab untuk didengarkan",
+      "guides": "Panduan dengan gambar dan rekamannya",
+      "helps": "Catatan studi, pertanyaan, kamus, dan kata kunci",
+      "videos": "Video dalam panduan dan kamus"
+    }
   }
 }

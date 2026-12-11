@@ -8942,16 +8942,32 @@
     "other": "Outros idiomas",
     "otherHelp": "Ajudas e Bíblias em idiomas que você não escolheu em Eu → Idiomas que conheço."
   },
-  "videoDownloads": {
-    "section": "Vídeos",
-    "title": "Vídeos nos telefones",
-    "person": "Cada pessoa escolhe",
-    "personSub": "Ligado até que a pessoa o desligue",
-    "always": "Sempre baixar",
-    "alwaysSub": "Cada telefone baixa os vídeos das passagens que guarda",
-    "never": "Nunca baixar",
-    "neverSub": "Os vídeos só são reproduzidos com conexão",
-    "help": "Escolhe se os telefones da equipe baixam os vídeos com as passagens que guardam.",
-    "saved": "Vídeos nos telefones: {{choice}}"
+  "contentTypes": {
+    "section": "Downloads",
+    "title": "O que os telefones podem baixar",
+    "none": "Nada",
+    "helpOrg": "Abre os tipos de material de referência que os telefones de todos os idiomas podem baixar.",
+    "helpLanguage": "Abre os tipos de material de referência que os telefones desta equipe podem baixar.",
+    "subOrg": "As pessoas escolhem entre estes tipos ao baixar. Um tipo desativado aqui fica desativado em todos os idiomas.",
+    "subLanguage": "As pessoas escolhem entre estes tipos ao baixar. Desativar um tipo interrompe os novos downloads; o que o telefone já tem permanece.",
+    "offByOrg": "Desativado por {{organization}}",
+    "lockedHelp": "A organização desativou este tipo, então um idioma não pode ativá-lo.",
+    "switchHelp": "Permite que os telefones baixem este tipo, ou interrompe os novos downloads dele. O que um telefone já tem permanece.",
+    "savedOn": "{{type}}: download permitido",
+    "savedOff": "{{type}}: sem novos downloads",
+    "name": {
+      "bibleText": "Texto da Bíblia",
+      "bibleAudio": "Áudio da Bíblia",
+      "guides": "Guias de estudo",
+      "helps": "Notas e dicionários",
+      "videos": "Vídeos"
+    },
+    "holds": {
+      "bibleText": "Bíblias para ler",
+      "bibleAudio": "Bíblias para ouvir",
+      "guides": "Guias com suas imagens e gravações",
+      "helps": "Notas de estudo, perguntas, dicionários e palavras-chave",
+      "videos": "Vídeos dos guias e dos dicionários"
+    }
   }
 }

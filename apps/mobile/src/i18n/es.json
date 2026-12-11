@@ -8942,16 +8942,32 @@
     "other": "Otros idiomas",
     "otherHelp": "Ayudas y Biblias en idiomas que no elegiste en Yo → Idiomas que conozco."
   },
-  "videoDownloads": {
-    "section": "Videos",
-    "title": "Videos en los teléfonos",
-    "person": "Cada persona elige",
-    "personSub": "Activado hasta que una persona lo desactive",
-    "always": "Descargar siempre",
-    "alwaysSub": "Cada teléfono descarga los videos de los pasajes que guarda",
-    "never": "No descargar nunca",
-    "neverSub": "Los videos solo se reproducen con conexión",
-    "help": "Elige si los teléfonos del equipo descargan los videos con los pasajes que guardan.",
-    "saved": "Videos en los teléfonos: {{choice}}"
+  "contentTypes": {
+    "section": "Descargas",
+    "title": "Lo que los teléfonos pueden descargar",
+    "none": "Nada",
+    "helpOrg": "Abre los tipos de material de referencia que los teléfonos de todos los idiomas pueden descargar.",
+    "helpLanguage": "Abre los tipos de material de referencia que los teléfonos de este equipo pueden descargar.",
+    "subOrg": "Las personas eligen entre estos tipos al descargar. Un tipo desactivado aquí queda desactivado en todos los idiomas.",
+    "subLanguage": "Las personas eligen entre estos tipos al descargar. Desactivar un tipo detiene las descargas nuevas; lo que el teléfono ya tiene se queda.",
+    "offByOrg": "Desactivado por {{organization}}",
+    "lockedHelp": "La organización desactivó este tipo, así que un idioma no puede activarlo.",
+    "switchHelp": "Permite que los teléfonos descarguen este tipo, o detiene sus descargas nuevas. Lo que un teléfono ya tiene se queda.",
+    "savedOn": "{{type}}: se puede descargar",
+    "savedOff": "{{type}}: sin descargas nuevas",
+    "name": {
+      "bibleText": "Texto de la Biblia",
+      "bibleAudio": "Audio de la Biblia",
+      "guides": "Guías de estudio",
+      "helps": "Notas y diccionarios",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Biblias para leer",
+      "bibleAudio": "Biblias para escuchar",
+      "guides": "Guías con sus imágenes y grabaciones",
+      "helps": "Notas de estudio, preguntas, diccionarios y palabras clave",
+      "videos": "Videos de las guías y los diccionarios"
+    }
   }
 }

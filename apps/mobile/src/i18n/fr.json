@@ -8942,16 +8942,32 @@
     "other": "Autres langues",
     "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   },
-  "videoDownloads": {
-    "section": "Vidéos",
-    "title": "Vidéos sur les téléphones",
-    "person": "Chacun choisit",
-    "personSub": "Activé jusqu'à ce qu'une personne le désactive",
-    "always": "Toujours télécharger",
-    "alwaysSub": "Chaque téléphone télécharge les vidéos des passages qu’il garde",
-    "never": "Ne jamais télécharger",
-    "neverSub": "Les vidéos se lisent seulement avec une connexion",
-    "help": "Choisit si les téléphones de l'équipe téléchargent les vidéos avec les passages qu'ils gardent.",
-    "saved": "Vidéos sur les téléphones : {{choice}}"
+  "contentTypes": {
+    "section": "Téléchargements",
+    "title": "Ce que les téléphones peuvent télécharger",
+    "none": "Rien",
+    "helpOrg": "Ouvre les types de documents de référence que les téléphones de toutes les langues peuvent télécharger.",
+    "helpLanguage": "Ouvre les types de documents de référence que les téléphones de cette équipe peuvent télécharger.",
+    "subOrg": "Chacun choisit parmi ces types quand il télécharge. Un type désactivé ici l’est dans toutes les langues.",
+    "subLanguage": "Chacun choisit parmi ces types quand il télécharge. Désactiver un type arrête les nouveaux téléchargements ; ce que le téléphone a déjà reste.",
+    "offByOrg": "Désactivé par {{organization}}",
+    "lockedHelp": "L’organisation a désactivé ce type : une langue ne peut pas l’activer.",
+    "switchHelp": "Permet aux téléphones de télécharger ce type, ou arrête ses nouveaux téléchargements. Ce qu’un téléphone a déjà reste.",
+    "savedOn": "{{type}} : téléchargement permis",
+    "savedOff": "{{type}} : plus de nouveaux téléchargements",
+    "name": {
+      "bibleText": "Texte de la Bible",
+      "bibleAudio": "Audio de la Bible",
+      "guides": "Guides d’étude",
+      "helps": "Notes et dictionnaires",
+      "videos": "Vidéos"
+    },
+    "holds": {
+      "bibleText": "Bibles à lire",
+      "bibleAudio": "Bibles à écouter",
+      "guides": "Guides avec leurs images et leurs enregistrements",
+      "helps": "Notes d’étude, questions, dictionnaires et mots clés",
+      "videos": "Vidéos des guides et des dictionnaires"
+    }
   }
 }

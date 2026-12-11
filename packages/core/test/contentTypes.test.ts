@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT_FORMATS, CONTENT_TYPES, contentFilesOf, contentRightsOf, contentType, contentTypeIdReads, contentTypeOfFormat, isContentTypeId } from '../src/contentTypes';
 import type { LibraryDoc } from '../src/libraryDocs';
 import { libraryFilesOf, libraryLinksOf, STARTING_COPY_FORMATS } from '../src/libraryInUse';
+import { offerContentType } from '../src/orgCommands';
+import { applyReferenceEvent, contentTypeOffered, contentTypeSwitches, emptyReferenceState } from '../src/references';
+import { buildRecordFixture } from './fixtures';
 
 /**
  * The types of reference material (docs/offline-content-plan.md section 3). Why these tests:
@@ -172,5 +175,58 @@ describe('what a licence allows', () => {
 
   it('keeps a DBL Bible inside its organization', () => {
     expect(contentRightsOf({ itemId: 'dbl.abc123', doc: source({ kind: 'library' }, 'allowed') })).toEqual({ keep: true, pass: true, leaveOrganization: false });
+  });
+});
+
+describe('the switches for a language', () => {
+  const reg = (value: boolean) => ({ value, hlc: '001800000000000:000000:dA', eventId: 'e' });
+  const on = (s: { id: string; offered: boolean }[]) => s.filter((x) => x.offered).map((x) => x.id);
+
+  it('offers every type but videos until an admin chooses', () => {
+    expect(on(contentTypeSwitches(null, null))).toEqual(['bible-text', 'bible-audio', 'guides', 'helps']);
+    expect(on(contentTypeSwitches({}, {}))).toEqual(['bible-text', 'bible-audio', 'guides', 'helps']);
+  });
+
+  it('lets a language narrow what the organization offers, and never widen it', () => {
+    const org = { contentTypes: { 'bible-audio': reg(false) } };
+    expect(contentTypeOffered(org, { contentTypes: { 'bible-audio': reg(true) } }, 'bible-audio')).toBe(false);
+    expect(contentTypeOffered(null, { contentTypes: { guides: reg(false) } }, 'guides')).toBe(false);
+    expect(contentTypeOffered(null, { contentTypes: { videos: reg(true) } }, 'videos')).toBe(true);
+    expect(contentTypeOffered({ contentTypes: { videos: reg(false) } }, { contentTypes: { videos: reg(true) } }, 'videos')).toBe(false);
+    // The switches say where it was stopped, so a language's screen can say the organization turned it off.
+    expect(contentTypeSwitches(org, { contentTypes: { 'bible-audio': reg(true) } }).find((s) => s.id === 'bible-audio')).toEqual({ id: 'bible-audio', organization: false, language: true, offered: false });
+  });
+
+  it('reads the videos setting this replaces until the language says otherwise', () => {
+    const was = (value: 'always' | 'never' | 'person') => ({ videoDownloads: { value, hlc: '001800000000000:000000:dA', eventId: 'v' } });
+    expect(contentTypeOffered(null, was('always'), 'videos')).toBe(true);
+    expect(contentTypeOffered(null, was('person'), 'videos')).toBe(true);
+    expect(contentTypeOffered(null, was('never'), 'videos')).toBe(false);
+    expect(contentTypeOffered(null, { ...was('always'), contentTypes: { videos: reg(false) } }, 'videos')).toBe(false);
+    expect(contentTypeOffered(null, { ...was('never'), contentTypes: { videos: reg(true) } }, 'videos')).toBe(true);
+  });
+
+  it('offers no type it does not know, and is not fooled by a word every object has', () => {
+    expect(contentTypeOffered(null, { contentTypes: { maps: reg(true) } }, 'maps')).toBe(false);
+    expect(contentTypeOffered(null, null, 'constructor')).toBe(false);
+    expect(on(contentTypeSwitches({ contentTypes: JSON.parse('{"__proto__":{"guides":{"value":false,"hlc":"1","eventId":"x"}}}') }, null))).toContain('guides');
+  });
+
+  it('folds each event as a register per type, in any order', () => {
+    const events = buildRecordFixture().filter((e) => e.type === 'v1.ContentTypeOffered');
+    expect(events.length).toBeGreaterThan(2);
+    const fold = (list: typeof events) => { const s = emptyReferenceState(); for (const e of list) applyReferenceEvent(s, e); return s.contentTypes; };
+    const forward = fold(events);
+    expect(fold([...events].reverse())).toEqual(forward);
+    expect(fold([...events, ...events])).toEqual(forward);
+    // A later build's type is kept, though this one shows no row for it.
+    expect(Object.keys(forward ?? {}).sort()).toEqual(['bible-audio', 'maps', 'videos']);
+  });
+
+  it('builds the organization\'s event only when it changes something this build knows', () => {
+    expect(offerContentType(null, 'videos', true)).toEqual([]);
+    expect(offerContentType(null, 'videos', false).map((e) => [e.type, e.payload])).toEqual([['v1.OrgContentTypeOffered', { type: 'videos', offered: false }]]);
+    expect(offerContentType({ contentTypes: { videos: reg(false) } }, 'videos', false)).toEqual([]);
+    expect(offerContentType(null, 'maps', false)).toEqual([]);
   });
 });

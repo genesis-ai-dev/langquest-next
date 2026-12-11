@@ -30,15 +30,15 @@ export interface ContentType {
 /** In the order a list shows them. */
 export const CONTENT_TYPES = [
   // The Bible, to read: sources' text, and the timings that join a text to a recording.
-  { id: 'bible-text', nameKey: 'content.type.bibleText', startsOn: true, languageStartsOn: true },
+  { id: 'bible-text', nameKey: 'contentTypes.name.bibleText', startsOn: true, languageStartsOn: true },
   // The Bible, to hear or watch. The largest material by far, and Bible Brain's may not be passed on.
-  { id: 'bible-audio', nameKey: 'content.type.bibleAudio', startsOn: true, languageStartsOn: true },
+  { id: 'bible-audio', nameKey: 'contentTypes.name.bibleAudio', startsOn: true, languageStartsOn: true },
   // What leads someone through a passage step by step, with its pictures and step recordings.
-  { id: 'guides', nameKey: 'content.type.guides', startsOn: true, languageStartsOn: true },
+  { id: 'guides', nameKey: 'contentTypes.name.guides', startsOn: true, languageStartsOn: true },
   // What explains a verse, a word or a place: notes, question sets, dictionaries, lexicons, key-word lists, pictures.
-  { id: 'helps', nameKey: 'content.type.helps', startsOn: true, languageStartsOn: true },
+  { id: 'helps', nameKey: 'contentTypes.name.helps', startsOn: true, languageStartsOn: true },
   // A film any of the above shows. Off until a language's admin turns it on (Caleb, 2026-12-09), and until a person does.
-  { id: 'videos', nameKey: 'content.type.videos', startsOn: false, languageStartsOn: false }
+  { id: 'videos', nameKey: 'contentTypes.name.videos', startsOn: false, languageStartsOn: false }
 ] as const satisfies readonly ContentType[];
 
 export type ContentTypeId = (typeof CONTENT_TYPES)[number]['id'];

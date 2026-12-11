@@ -1,15 +1,15 @@
 // The language-stream events that change what a team's reference material
 // is: what it is offered (`v1.ReferenceSet`, decision 172), the languages
 // it reads (`v1.ReferenceLanguageSet`, `v1.ReferenceLanguageAdded`, decision
-// 130) and whether phones download its videos (`v1.VideoDownloadsSet`,
-// docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
+// 130) and which types of it phones may download (`v1.ContentTypeOffered`,
+// docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md).
 // Screens and hooks hand them to `ctx.act` as one step.
 import { newCommandId, type EventSpec } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import type { ReferenceSay } from './guideSets';
 
 /** One change to a language's reference material, as its event carries it. */
-export interface ReferenceWrite { type: 'v1.ReferenceSet' | 'v1.ReferenceLanguageSet' | 'v1.ReferenceLanguageAdded' | 'v1.VideoDownloadsSet'; payload: object }
+export interface ReferenceWrite { type: 'v1.ReferenceSet' | 'v1.ReferenceLanguageSet' | 'v1.ReferenceLanguageAdded' | 'v1.ContentTypeOffered'; payload: object }
 
 /** The events for these changes, in order, each under a new command id. */
 export function referenceEvents(actorId: string, writes: readonly ReferenceWrite[]): EventSpec[] {

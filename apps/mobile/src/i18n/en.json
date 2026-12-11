@@ -8571,16 +8571,32 @@
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   },
-  "videoDownloads": {
-    "section": "Videos",
-    "title": "Videos on phones",
-    "person": "Each person chooses",
-    "personSub": "On until a person turns it off",
-    "always": "Always download",
-    "alwaysSub": "Every phone downloads the videos of the passages it keeps",
-    "never": "Never download",
-    "neverSub": "Videos play only with a connection",
-    "help": "Chooses whether the team's phones download videos with the passages they keep.",
-    "saved": "Videos on phones: {{choice}}"
+  "contentTypes": {
+    "section": "Downloads",
+    "title": "What phones may download",
+    "none": "Nothing",
+    "helpOrg": "Opens the types of reference material that phones in every language may download.",
+    "helpLanguage": "Opens the types of reference material that this team's phones may download.",
+    "subOrg": "People choose from these types when they download. A type turned off here is off in every language.",
+    "subLanguage": "People choose from these types when they download. Turning a type off stops new downloads; what a phone has stays.",
+    "offByOrg": "Turned off by {{organization}}",
+    "lockedHelp": "The organization turned this type off, so a language cannot turn it on.",
+    "switchHelp": "Lets phones download this type, or stops new downloads of it. What a phone already has stays.",
+    "savedOn": "{{type}}: phones may download",
+    "savedOff": "{{type}}: no new downloads",
+    "name": {
+      "bibleText": "Bible text",
+      "bibleAudio": "Bible audio",
+      "guides": "Study guides",
+      "helps": "Notes and dictionaries",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Bibles to read",
+      "bibleAudio": "Bibles to listen to",
+      "guides": "Guides with their pictures and recordings",
+      "helps": "Study notes, questions, dictionaries and key words",
+      "videos": "Videos in guides and dictionaries"
+    }
   }
 }

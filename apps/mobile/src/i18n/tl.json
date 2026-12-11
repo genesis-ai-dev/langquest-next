@@ -8571,16 +8571,32 @@
     "other": "Ibang mga wika",
     "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   },
-  "videoDownloads": {
-    "section": "Mga video",
-    "title": "Mga video sa telepono",
-    "person": "Bawat tao ang pipili",
-    "personSub": "Bukas hanggang patayin ng tao",
-    "always": "Laging i-download",
-    "alwaysSub": "Dina-download ng bawat telepono ang mga video ng mga talatang itinatago nito",
-    "never": "Huwag kailanman i-download",
-    "neverSub": "Napapatugtog lang ang mga video kapag may koneksyon",
-    "help": "Pinipili kung ida-download ng mga telepono ng team ang mga video kasama ng mga talatang itinatago nila.",
-    "saved": "Mga video sa telepono: {{choice}}"
+  "contentTypes": {
+    "section": "Mga download",
+    "title": "Ang maaaring i-download ng mga telepono",
+    "none": "Wala",
+    "helpOrg": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono sa bawat wika.",
+    "helpLanguage": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono ng team na ito.",
+    "subOrg": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang uring pinatay dito ay patay sa bawat wika.",
+    "subLanguage": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang pagpatay ng isang uri ay humihinto sa mga bagong download; nananatili ang nasa telepono na.",
+    "offByOrg": "Pinatay ng {{organization}}",
+    "lockedHelp": "Pinatay ng organisasyon ang uring ito, kaya hindi ito mabubuksan ng isang wika.",
+    "switchHelp": "Pinapayagan ang mga telepono na i-download ang uring ito, o inihihinto ang mga bagong download nito. Nananatili ang nasa telepono na.",
+    "savedOn": "{{type}}: maaaring i-download ng mga telepono",
+    "savedOff": "{{type}}: walang bagong download",
+    "name": {
+      "bibleText": "Teksto ng Bibliya",
+      "bibleAudio": "Audio ng Bibliya",
+      "guides": "Mga gabay sa pag-aaral",
+      "helps": "Mga tala at diksiyonaryo",
+      "videos": "Mga video"
+    },
+    "holds": {
+      "bibleText": "Mga Bibliyang babasahin",
+      "bibleAudio": "Mga Bibliyang pakikinggan",
+      "guides": "Mga gabay kasama ang mga larawan at recording nito",
+      "helps": "Mga tala sa pag-aaral, tanong, diksiyonaryo at mahahalagang salita",
+      "videos": "Mga video sa mga gabay at diksiyonaryo"
+    }
   }
 }

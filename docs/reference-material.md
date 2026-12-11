@@ -73,8 +73,24 @@ reference material review and design" (2026-10-05).
   `contentRightsOf` what a licence allows: Bible Brain is kept only where
   FCBH allows and never passed on, and a DBL Bible stays in its
   organization. The table is the one place a type is named, so a type is
-  added there. Nothing reads it yet: the download's list and the admins'
-  switches are `docs/offline-content-plan.md`'s later phases.
+  added there.
+- **Admins turn each type on or off for their phones' downloads**, at two
+  levels (`contentTypeSwitches`, `packages/core/src/references.ts`): the
+  organization (`v1.OrgContentTypeOffered`) and a language
+  (`v1.ContentTypeOffered`), each written with Manage Reference at its
+  level. A type is offered to a language's phones only when both are on:
+  the organization limits and a language narrows, so a type the
+  organization turned off shows off in the language and says who turned it
+  off. Until an admin chooses, a type is on, except videos in a language.
+  The switches are the row "What phones may download" on Reference
+  material, at the organization and in a language
+  (`apps/mobile/src/reference/ContentTypesRow.tsx`). A switch stops new
+  downloads and removes nothing a phone keeps. It takes the place of
+  "Videos on phones" (`v1.VideoDownloadsSet`), which the app reads until a
+  language writes its own switch for videos (`always` and `person` as on,
+  `never` as off) and no longer writes. Only videos read the switches so
+  far (`apps/mobile/src/study/useVideoChoice.ts`): the download's list by
+  type is `docs/offline-content-plan.md`'s phases 3 and 4.
 - **Coordinates place material on passages.** A library passage's verse
   range comes from its unit id (`libraryUnitRange`), never its label; an
   older unit's, for its guides and text, from its label (`unitLabelVerses`),

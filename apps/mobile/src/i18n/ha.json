@@ -8571,16 +8571,32 @@
     "other": "Wasu harsuna",
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   },
-  "videoDownloads": {
-    "section": "Bidiyo",
-    "title": "Bidiyo a wayoyi",
-    "person": "Kowane mutum ya zaɓa",
-    "personSub": "A kunne har sai mutum ya kashe shi",
-    "always": "A sauke koyaushe",
-    "alwaysSub": "Kowace waya tana sauke bidiyon nassosin da take ajiyewa",
-    "never": "Kada a taɓa saukewa",
-    "neverSub": "Bidiyo suna kunnuwa ne kawai da haɗi",
-    "help": "Yana zaɓar ko wayoyin ƙungiyar za su sauke bidiyo tare da nassosin da suke ajiyewa.",
-    "saved": "Bidiyo a wayoyi: {{choice}}"
+  "contentTypes": {
+    "section": "Saukewa",
+    "title": "Abin da wayoyi za su iya saukewa",
+    "none": "Babu",
+    "helpOrg": "Yana buɗe nau'o'in kayan bincike da wayoyin kowane harshe za su iya saukewa.",
+    "helpLanguage": "Yana buɗe nau'o'in kayan bincike da wayoyin wannan tawaga za su iya saukewa.",
+    "subOrg": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Nau'in da aka kashe a nan, an kashe shi a kowane harshe.",
+    "subLanguage": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Kashe nau'i yana dakatar da sababbin saukewa; abin da ke kan waya yana nan.",
+    "offByOrg": "{{organization}} ta kashe shi",
+    "lockedHelp": "Ƙungiya ta kashe wannan nau'in, don haka harshe ba zai iya kunna shi ba.",
+    "switchHelp": "Yana barin wayoyi su sauke wannan nau'in, ko ya dakatar da sababbin saukewarsa. Abin da ke kan waya tuni yana nan.",
+    "savedOn": "{{type}}: wayoyi za su iya saukewa",
+    "savedOff": "{{type}}: babu sababbin saukewa",
+    "name": {
+      "bibleText": "Rubutun Littafi Mai Tsarki",
+      "bibleAudio": "Sautin Littafi Mai Tsarki",
+      "guides": "Jagororin nazari",
+      "helps": "Bayanai da ƙamus",
+      "videos": "Bidiyo"
+    },
+    "holds": {
+      "bibleText": "Littattafai Masu Tsarki na karantawa",
+      "bibleAudio": "Littattafai Masu Tsarki na saurare",
+      "guides": "Jagorori tare da hotunansu da rikodinsu",
+      "helps": "Bayanan nazari, tambayoyi, ƙamus da muhimman kalmomi",
+      "videos": "Bidiyon da ke cikin jagorori da ƙamus"
+    }
   }
 }

@@ -8200,16 +8200,32 @@
     "other": "其他语言",
     "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
   },
-  "videoDownloads": {
-    "section": "视频",
-    "title": "手机上的视频",
-    "person": "每个人自己选",
-    "personSub": "开启，直到本人关闭",
-    "always": "始终下载",
-    "alwaysSub": "每部手机都下载其保存经文的视频",
-    "never": "从不下载",
-    "neverSub": "视频只能在联网时播放",
-    "help": "选择团队的手机是否随保存的经文下载视频。",
-    "saved": "手机上的视频：{{choice}}"
+  "contentTypes": {
+    "section": "下载",
+    "title": "手机可以下载的内容",
+    "none": "无",
+    "helpOrg": "打开各语言的手机可以下载的参考资料类型。",
+    "helpLanguage": "打开本团队的手机可以下载的参考资料类型。",
+    "subOrg": "大家下载时从这些类型中选择。在这里关闭的类型，在所有语言中都关闭。",
+    "subLanguage": "大家下载时从这些类型中选择。关闭一个类型会停止新的下载；手机上已有的内容会保留。",
+    "offByOrg": "已由{{organization}}关闭",
+    "lockedHelp": "机构关闭了这个类型，所以语言无法打开它。",
+    "switchHelp": "允许手机下载这个类型，或停止它的新下载。手机上已有的内容会保留。",
+    "savedOn": "{{type}}：手机可以下载",
+    "savedOff": "{{type}}：不再有新下载",
+    "name": {
+      "bibleText": "圣经文本",
+      "bibleAudio": "圣经音频",
+      "guides": "学习指南",
+      "helps": "注释和词典",
+      "videos": "视频"
+    },
+    "holds": {
+      "bibleText": "供阅读的圣经",
+      "bibleAudio": "供聆听的圣经",
+      "guides": "指南及其图片和录音",
+      "helps": "学习注释、问题、词典和关键词",
+      "videos": "指南和词典中的视频"
+    }
   }
 }

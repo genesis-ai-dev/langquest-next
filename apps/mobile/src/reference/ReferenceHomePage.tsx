@@ -21,6 +21,8 @@ import { libraryMaterialLine, questionCount, questionCountLabel, referenceKindNa
 import { openLanguageName, orgName, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 import { SharedItems } from '../library/SharedItems';
+import { ContentTypesRow } from './ContentTypesRow';
+import { orgLevelCan } from './model';
 
 export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
   const state = ctx.language.state;
@@ -91,6 +93,12 @@ export function ReferenceHomePage({ ctx }: { ctx: Ctx }) {
 
       <SectionLabel label={t('config.reference.offered')} />
       <OfferedRows ctx={ctx} languageId={own ? languageId : null} offered={offered} materials={materials} get={docs.get} />
+
+      {/* Which types of it phones may download: the organization limits, a language narrows (docs/offline-content-plan.md section 4). */}
+      <SectionLabel label={t('contentTypes.section')} />
+      <Group>
+        <ContentTypesRow ctx={ctx} level={own ? 'language' : 'org'} may={own ? canManage : orgLevelCan(ctx.org.state, ctx.session.actorId, 'manage_reference')} />
+      </Group>
 
       <SectionLabel label={t('config.reference.keyTermsSection')} />
       <Group>
