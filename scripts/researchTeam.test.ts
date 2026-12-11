@@ -133,6 +133,19 @@ describe('the lead\'s report', () => {
     expect(teamItem(item({ title: ' ' }), ['security'], isFile)).toBeNull();
   });
 
+  it('keeps the recommended items first when there are more than its limit', () => {
+    const many = [
+      ...Array.from({ length: TEAM_LIMITS.items }, (_, n) => item({ tag: `watch-${n}`, decision: 'watch' })),
+      item({ tag: 'late-but-recommended' }),
+      item({ tag: 'rejected-one', decision: 'reject' })
+    ];
+    const out = checkTeamReport(report({ items: many }), { beats: ['security'], isFile })!;
+    expect(out.items).toHaveLength(TEAM_LIMITS.items);
+    expect(out.items[0]?.tag).toBe('late-but-recommended');
+    expect(out.items.some((i) => i.tag === 'rejected-one')).toBe(false);
+    expect(out.dropped).toEqual([`items[${TEAM_LIMITS.items - 1}]: more than ${TEAM_LIMITS.items} items`, `items[${TEAM_LIMITS.items + 1}]: more than ${TEAM_LIMITS.items} items`]);
+  });
+
   it('keeps the Linear issue of an item an earlier run filed', () => {
     const known = new Map([['hono-cookie-hole', { tag: 'hono-cookie-hole', issue: 'LAN-77' }]]);
     expect(checkTeamReport(report(), { beats: ['security'], isFile, known })!.items[0]?.issue).toBe('LAN-77');

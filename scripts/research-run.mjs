@@ -100,7 +100,7 @@ const log = (...a) => console.log(...a);
 let toolsSaid = false;
 
 /** A limit on how many sessions run at the same time. */
-function limiter(max) {
+export function limiter(max) {
   let running = 0;
   const waiting = [];
   return async (fn) => {
@@ -215,25 +215,33 @@ async function team(dir) {
   const used = () => (Date.now() - t0) / 60_000;
   const usage = [];
   const slot = limiter(MAX_SESSIONS);
-  const session = (o) => slot(() => claudeSession({ env, ...o }));
+  // A session's options are made when its slot opens, so a session that waited gets the time that is left (LAN-412).
+  const session = (make) => slot(async () => {
+    const o = make();
+    return o ? claudeSession({ env, ...o }) : null;
+  });
 
   async function topic(beat) {
     const b = BEATS[beat];
     const dirOf = topicDir(out, beat);
-    const plan = await session({ model: LEAD.model, effort: LEAD.plan.effort, system: planSystem({ out, beat }), prompt: planPrompt({ out, beat }), minutes: LEAD.plan.minutes, label: `${beat} lead` });
+    const plan = await session(() => ({ model: LEAD.model, effort: LEAD.plan.effort, system: planSystem({ out, beat }), prompt: planPrompt({ out, beat }), minutes: LEAD.plan.minutes, label: `${beat} lead` }));
     usage.push({ role: 'plan', beat, model: LEAD.model, ...plan });
     const scouts = scoutsOf(readAgentJson(`${dirOf}/plan.json`), beat);
     log(`${beat}: ${scouts.length} scouts start (${b.model})${plan.ok ? '' : ', with the parts as written (the lead left no plan)'}`);
     await Promise.all(scouts.map(async (s, i) => {
       const n = i + 1;
-      const minutes = minutesFor('scout', used(), beat);
-      if (minutes < 3) return usage.push({ role: 'scout', beat, model: b.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
-      const r = await session({ model: b.model, effort: b.effort, system: scoutSystem({ out, beat, n, minutes }), prompt: scoutPrompt({ beat, n, part: s.part, focus: s.focus }), minutes, label: `${beat} scout ${n}` });
+      const r = await session(() => {
+        const minutes = minutesFor('scout', used(), beat);
+        return minutes < 3 ? null : { model: b.model, effort: b.effort, system: scoutSystem({ out, beat, n, minutes }), prompt: scoutPrompt({ beat, n, part: s.part, focus: s.focus }), minutes, label: `${beat} scout ${n}` };
+      });
+      if (!r) return usage.push({ role: 'scout', beat, model: b.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
       usage.push({ role: 'scout', beat, model: b.model, ...r, ok: r.ok || !!readAgentJson(`${dirOf}/scouts/${n}.json`) });
     }));
     const missing = scouts.map((_, i) => i + 1).filter((n) => !readAgentJson(`${dirOf}/scouts/${n}.json`));
-    const minutes = minutesFor('check', used());
-    const check = await session({ model: LEAD.model, effort: LEAD.check.effort, system: checkSystem({ out, beat, minutes }), prompt: checkPrompt({ out, beat, missing }), minutes, label: `${beat} lead` });
+    const check = await session(() => {
+      const minutes = minutesFor('check', used());
+      return { model: LEAD.model, effort: LEAD.check.effort, system: checkSystem({ out, beat, minutes }), prompt: checkPrompt({ out, beat, missing }), minutes, label: `${beat} lead` };
+    });
     usage.push({ role: 'check', beat, model: LEAD.model, ...check, ok: check.ok || !!readAgentJson(`${dirOf}/report.json`) });
     log(`${beat}: done at minute ${Math.round(used())}`);
   }
@@ -241,8 +249,10 @@ async function team(dir) {
   log(`topic teams start: ${beats.join(', ')}`);
   await Promise.all(beats.map(topic));
   const missing = beats.filter((b) => !readAgentJson(`${topicDir(out, b)}/report.json`));
-  const minutes = minutesFor('editor', used());
-  const ed = await session({ model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' });
+  const ed = await session(() => {
+    const minutes = minutesFor('editor', used());
+    return { model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' };
+  });
   usage.push({ role: 'editor', beat: null, model: EDITOR.model, ...ed });
   if (user) spawnSync('sudo', ['pkill', '-KILL', '-u', user]);
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { codeMap, codeMapMarkdown, quotedStems, stemOf } from './research-codemap.mjs';
 import { checkSystem, editorSystem, planSystem, scoutPrompt, scoutSystem } from './research-prompts.mjs';
-import { minutesFor, readAgentJson, scoutsOf, TOOLS, topicReport, withAllItems } from './research-run.mjs';
+import { limiter, minutesFor, readAgentJson, scoutsOf, TOOLS, topicReport, withAllItems } from './research-run.mjs';
 import { BEATS, EDITOR, LEAD, TEAM_MINUTES } from './research-team.mjs';
 
 /** Each topic team, run and waited on (scripts/research-run.mjs, docs/research-team.md). */
@@ -25,6 +25,23 @@ describe('a topic team', () => {
     expect(minutesFor('check', TEAM_MINUTES)).toBe(4);
     expect(minutesFor('editor', 30)).toBe(EDITOR.minutes);
     expect(minutesFor('editor', TEAM_MINUTES)).toBe(3);
+  });
+
+  it('works out what a session gets only when its slot opens, so one that waited gets the time left (LAN-412)', async () => {
+    const slot = limiter(1);
+    const order: string[] = [];
+    let release!: () => void;
+    const first = slot(async () => {
+      order.push('first starts');
+      await new Promise<void>((r) => (release = r));
+      order.push('first ends');
+    });
+    const second = slot(async () => order.push('second works out its minutes'));
+    await Promise.resolve();
+    expect(order).toEqual(['first starts']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first starts', 'first ends', 'second works out its minutes']);
   });
 
   it('gives the sessions no shell and no Agent tool', () => {

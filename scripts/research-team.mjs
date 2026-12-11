@@ -169,7 +169,11 @@ export function checkTeamReport(raw, { beats, isFile, known = new Map() }) {
   const headline = said(raw.headline, TEAM_LIMITS.headline);
   if (!headline) return null;
   const items = [], dropped = [], seen = new Set();
-  for (const [n, x] of (Array.isArray(raw.items) ? raw.items : []).entries()) {
+  // Past the limit, the recommended items stay first, then those to watch, then the rejected (a day's 4 topic teams
+  // can find more than TEAM_LIMITS.items). n stays each item's place in the lead's list.
+  const rank = (x) => ({ recommend: 0, watch: 1, reject: 2 })[isObj(x) ? x.decision : ''] ?? 1;
+  const ordered = (Array.isArray(raw.items) ? raw.items : []).map((x, n) => [n, x]).sort((a, b) => rank(a[1]) - rank(b[1]) || a[0] - b[0]);
+  for (const [n, x] of ordered) {
     const it = teamItem(x, beats, isFile);
     if (!it) { dropped.push(`items[${n}]: needs a title, found and why`); continue; }
     if (seen.has(it.tag)) { dropped.push(`items[${n}] ${it.tag}: the tag of another item`); continue; }
