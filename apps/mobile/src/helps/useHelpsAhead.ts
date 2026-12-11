@@ -9,8 +9,14 @@ import { onContentChoice } from '../sync/contentChoice';
 import { referenceUnits } from '../sync/offlineModel';
 import type { LanguageHandle } from '../sync/useLanguage';
 import type { OrgHandle } from '../sync/useOrg';
-import { helpPicturesPass } from './helpPictures';
-import { helpsAheadPass } from './helpsAhead';
+import { registerLoader } from '../ui/lazyModules';
+
+// The passes load when the first one runs, so a browser's first visit does not carry them; registered so the web
+// app fetches them with its other screens before it goes offline (ui/lazyModules.ts).
+const loadPass = () => import('./helpsAhead');
+const loadPictures = () => import('./helpPicturesPass');
+registerLoader(loadPass);
+registerLoader(loadPictures);
 
 /** How long after a change a pass runs: kept passages change one after another when a book is kept. */
 const PASS_AFTER_MS = 5000;
@@ -31,9 +37,9 @@ export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session:
           const { language: l, org: o, session: s } = latest.current;
           // A pass that fails is noted and the pictures are still worked out: the list of a kept passage's files is
           // whole only once they are (study/StudyPrefetch.tsx).
-          try { if (await helpsAheadPass(l, o, s)) again.current = true; } catch (e) { noteExpected('helps ahead', e); }
+          try { if (await (await loadPass()).helpsAheadPass(l, o, s)) again.current = true; } catch (e) { noteExpected('helps ahead', e); }
           // Then the pictures on verses the kept passages take along, from the books now held; offline too.
-          await helpPicturesPass(l, o);
+          await (await loadPictures()).helpPicturesPass(l, o);
         } while (again.current);
       } catch (e) { noteExpected('helps ahead', e); } finally { running.current = false; }
     })();

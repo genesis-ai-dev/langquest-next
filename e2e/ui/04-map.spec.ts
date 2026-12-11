@@ -563,6 +563,9 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
     .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
   // Kept: coming down, waiting its turn, or here; never "Not on this device" as if nothing had been asked (Carl, 2026-11-23).
   await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+  // What the book includes can be changed from the same row once nothing is coming: beside a download's bar it would not
+  // fit a phone's row (docs/offline-content-plan.md section 2).
+  await expect.poll(async () => (await progress.count()) + (await byId(page, 'book-offline-change').count())).toBe(1);
   await wholeBook(page);
   await expect.poll(async () => (await labels(page)).filter((l) => /^Download for offline/.test(l))).toHaveLength(0);
   // One kind of kept passage: a book's passages take their reference material too, with no switch to give it up.

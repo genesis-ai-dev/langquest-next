@@ -276,7 +276,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   (`apps/mobile/src/helps/helpsAhead.ts`, new with the list: until then
   these came only when a screen opened them).
 - **A kept book's line opens the same list** ("What it includes") to add an
-  item or remove one. Removing asks the sources to free the Bible
+  item or remove one. On a phone the button is there once nothing of the
+  book is left to download and nothing is coming: a third button beside
+  "Download" and "Stop keeping" wrapped the row and moved the passages
+  under it. A wide screen always shows it
+  (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
   `keysToFree`); nothing is freed unasked. Guide files and videos that no
   kept passage needs are cleared by the rule they already had

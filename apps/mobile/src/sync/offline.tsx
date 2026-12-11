@@ -386,6 +386,9 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
  * has been on this screen, so the chapters under it never move under a thumb
  * (LAN-253 for the banner). Nothing for a book with no passages.
  */
+/** From this width the row holds three buttons: "Download · 240 MB", "What it includes" and "Stop keeping", in the longest catalogs too. */
+const CHANGE_BESIDE_WIDTH = 720;
+
 export function GroupOfflineBar(props: {
   ctx: Ctx; group: GroupOffer; name: string; testID?: string;
   /** Offline, a teammate in range whose phone holds what this book lacks: the download comes from it (map/NearbySave.native.tsx). */
@@ -412,6 +415,7 @@ export function GroupOfflineBar(props: {
     props.ctx.toast(t('contentList.change.saved'));
   };
   const [tallest, setTallest] = useState(0);
+  const [width, setWidth] = useState(0);
   if (props.group.count === 0) return null;
   // "Download", never "Download the rest": the header says how much is here, and beside "Stop keeping" the longer words
   // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23).
@@ -432,10 +436,13 @@ export function GroupOfflineBar(props: {
       {lead || remove || tallest > 0 ? (
         <Card style={styles.groupCard}>
           <Text style={[txt.label, styles.groupCardTitle]}>{t('offline.group.cardTitle')}</Text>
-          <View testID={testID} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }}
+          <View testID={testID} onLayout={(e) => { const { height: h, width: w } = e.nativeEvent.layout; if (h > tallest) setTallest(h); if (w !== width) setWidth(w); }}
             style={[styles.groupActions, { minHeight: tallest }]}>
             {lead}
-            {remove ? <SmallBtn testID={`${testID}-change`} label={t('contentList.change.button')} icon="settings" help={t('contentList.change.help')} onPress={() => { setChanged(true); setChanging(true); }} /> : null}
+            {/* Only where the row has room for it: a third button beside "Download" and "Stop keeping" wrapped on a phone,
+                and the passages under the card moved (e2e/ui/04-map.spec.ts MAP-036). So a phone shows it once nothing is
+                left to download and nothing is coming; a wide screen always. */}
+            {remove && (!lead || width >= CHANGE_BESIDE_WIDTH) ? <SmallBtn testID={`${testID}-change`} label={t('contentList.change.button')} icon="settings" help={t('contentList.change.help')} onPress={() => { setChanged(true); setChanging(true); }} /> : null}
             {remove ? <SmallBtn testID={`${testID}-remove`} label={t('offline.group.removeConfirm')} icon="close" help={t('offline.group.letGoHelp')} onPress={() => setRemoving(true)} /> : null}
           </View>
         </Card>
