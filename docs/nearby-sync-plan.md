@@ -1466,11 +1466,12 @@ How a pipe sends is JavaScript's to say (`configureLinks`, from the first store 
 (`apps/mobile/src/nearby/nearbyLink.native.ts`). `pipeLowLatency`, on, asks for the short
 connection interval while a pipe is open: the connecting Android by its connection's priority,
 the advertising iPhone by its connection's latency, so each value waits less for its turn on the
-air. `pipeAckBytes`, 0 and so off until two real phones have tried it, lets the connecting phone
-write without an acknowledgement but for one each that many bytes (`AckPace`), where today it
-waits for one after every value of at most 512 bytes; the other phone's notifications never wait
-for one. Only a phone on that store build takes such writes, which its GATT characteristic says,
-and a lost one fails its frame's tag and so ends the link.
+air. `pipeAckBytes`, 16 KB, lets the connecting phone write without an acknowledgement but for
+one each that many bytes (`AckPace`); at 0, and between phones that are not both on that store
+build, it waits for one after every value of at most 512 bytes. The other phone's notifications
+never wait for one. A phone says by its GATT characteristic that it takes such writes. A lost
+one fails its frame's tag and so ends the link (`TAG_FAILED`); no two real phones have tried it
+yet, and 0 in an app update takes it back.
 
 **A session, in order.** Both sides send at once wherever the table says "each". Both
 directions stream at the same time, so nothing waits for an acknowledgement. A message a

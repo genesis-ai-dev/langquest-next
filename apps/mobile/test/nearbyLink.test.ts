@@ -134,7 +134,7 @@ describe('calls, as the binding wants them', () => {
       .rejects.toMatchObject({ name: 'NearbyNativeError', code: 'BAD_ARGUMENT' });
   });
 
-  // 2026-12-11: a pipe at a phone's own pace takes seconds over a few KB. Writing unacknowledged stays off until two real phones show none is lost.
+  // 2026-12-11: a pipe at a phone's own pace, every 512 bytes acknowledged, takes seconds over a few KB.
   it('says how a pipe sends before it finds anyone, and finds all the same on a phone that will not hear it', async () => {
     const tunables = { rotateMinMs: 1, rotateMaxMs: 2, scanStartGapMs: 3, scanRestartMs: 4, connectRetries: 5, connectable: 'always' as const };
     const find = { kFind: new Uint8Array(32), scanKeys: [new Uint8Array(32)], payload: new Uint8Array(14), r: new Uint8Array(2), tunables };
@@ -143,7 +143,7 @@ describe('calls, as the binding wants them', () => {
       if (refuses) f.fail.set('configureLinks', coded('INTERNAL'));
       await nearbyRadioOver(f.native).startFind(find);
       expect(f.calls.map(([name]) => name)).toEqual(['configureLinks', 'startFind']);
-      expect(f.calls[0]).toEqual(['configureLinks', { pipeLowLatency: true, pipeAckBytes: 0 }]);
+      expect(f.calls[0]).toEqual(['configureLinks', { pipeLowLatency: true, pipeAckBytes: 16384 }]);
     }
   });
 

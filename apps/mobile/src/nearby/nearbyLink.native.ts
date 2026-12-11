@@ -33,12 +33,12 @@ interface NearbyRadioOptions {
 const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, joinDeadlineMs: 25_000 };
 
 /**
- * How a Bluetooth pipe sends (docs/nearby-sync-plan.md 5.12), from the store build that reads these on. The short
- * connection interval is on. Writing without an acknowledgement is built and off (`pipeAckBytes` 0): a phone that
- * loses such a write loses the whole session, so it waits for two real phones to show that none does, then 16 KB here
- * in an app update turns it on (docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md).
+ * How a Bluetooth pipe sends (docs/nearby-sync-plan.md 5.12), from the store build that reads these on: with the short
+ * connection interval, and asking for an acknowledgement once each 16 KB, not of every 512 bytes. A phone that loses a
+ * write nobody acknowledges loses the whole session (`TAG_FAILED`). Should phones turn out to, `pipeAckBytes` 0 in an
+ * app update asks for every one again (docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md).
  */
-export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 0 };
+export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 16 * 1024 };
 
 /** What the app reads beside sync's radio: the module's own facts and Find's errors. */
 export interface PhoneRadio extends NearbyRadio {

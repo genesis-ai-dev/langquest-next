@@ -38,3 +38,11 @@ malformed, or old phones slow while they pack (then only messages short enough
 for one block, or the phone's own zlib); files refused for want of room rise
 (then back to one at a time); or work waits at a carrier whose refusal had
 already lifted (then shorter waits).
+
+Amended (2026-12-11, Carl Sauder): writing without an acknowledgement ships on
+(`pipeAckBytes` 16 KB), not off. Share nearby is still only tested, by the
+organizations LangQuest staff turned it on for, so a session lost to a dropped
+write costs a tester a second try, and the test is what will show whether any
+phone drops one. Also reverse if: sessions over Bluetooth between phones on the
+store build after 2026-12-11 end in `TAG_FAILED` or `LINK_DROPPED` more than
+before; 0 in an app update does it.
