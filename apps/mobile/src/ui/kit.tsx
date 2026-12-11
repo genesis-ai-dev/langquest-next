@@ -590,19 +590,16 @@ function marked(text: string, query: string | undefined): ReactNode {
 export type DisclosureTone = 'amber' | 'red';
 
 /**
- * A fold: a title, a one-line summary and, tapped, what is inside. With no
- * `children` it is a fact with nothing more to show, drawn the same with no
- * Show and no arrow, so it never promises to open. A `tone` colours the
- * summary and the icon when the line needs attention.
+ * A fold: a title, a one-line summary and, tapped, what is inside. A `tone`
+ * colours the summary and the icon when the line needs attention.
  */
-export function Disclosure(props: { icon: IconName; title: string; summary: string; open?: boolean; onToggle?: () => void; children?: ReactNode; testID?: string;
+export function Disclosure(props: { icon: IconName; title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode; testID?: string;
   tone?: DisclosureTone;
   /** What help mode says is inside, where the title alone does not. */ help?: string;
   /** Open, its heading stays at the top while what is inside scrolls under it (`useStickyHead`; the Screen needs `sticky`). */ sticky?: boolean }) {
-  const folds = props.children !== undefined && props.onToggle !== undefined;
-  const open = folds && !!props.open;
+  const { open } = props;
   const stick = useStickyHead(open && !!props.sticky);
-  const spot = useHelpSpot(props.title, props.help ?? (open ? t('help.details.disclosureOpen') : t('help.details.disclosure')), folds ? props.onToggle : undefined);
+  const spot = useHelpSpot(props.title, props.help ?? (open ? t('help.details.disclosureOpen') : t('help.details.disclosure')), props.onToggle);
   const tint = props.tone === 'red' ? TINT.redText : props.tone === 'amber' ? TINT.amberText : null;
   const head = (
     <>
@@ -614,16 +611,6 @@ export function Disclosure(props: { icon: IconName; title: string; summary: stri
     </>
   );
   const label = t('shell.a11y.labelDetail', { label: props.title, detail: props.summary });
-  if (!folds) {
-    return (
-      <View style={styles.disclosure}>
-        <View {...(props.testID ? { testID: props.testID } : {})} accessible accessibilityLabel={label} style={styles.disclosureHead}>
-          {head}
-          <HelpBadge spot={spot} inset />
-        </View>
-      </View>
-    );
-  }
   const toggle = (
     <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ expanded: open }, 'button')}
       accessibilityLabel={label} accessibilityHint={open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
