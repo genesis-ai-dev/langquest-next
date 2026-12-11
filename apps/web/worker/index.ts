@@ -9,6 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
+import { sizeLibraryDocuments } from '../../../server/librarySizes';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
@@ -179,9 +180,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -217,11 +218,17 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    const run = Promise.all([timings, checks, cleanup, catchUp, stores]).then((): JobRun => {
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): a batch of
+    // those with no size yet, each file it names without a size looked up in the file store.
+    const sizes = sizeLibraryDocuments(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then((r) => {
+      n.documentsSized = r.sized;
+      n.sizeLookups = r.lookups;
+    }).catch(failed('sizesFailed', 'library sizes'));
+    const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
-        outcome: errors.length === 0 ? 'ok' : errors.length < 5 ? 'partial' : 'error',
+        outcome: errors.length === 0 ? 'ok' : errors.length < PARTS.length ? 'partial' : 'error',
         ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
       };
     });

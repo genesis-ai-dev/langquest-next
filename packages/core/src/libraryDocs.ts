@@ -335,6 +335,11 @@ export interface MediaRef {
   lowHash?: string;
   format?: string;
   seconds?: number;
+  /**
+   * The file's size in bytes (the phone's copy's, where there is a `lowHash`), where whoever wrote the document
+   * knew it: a download says how large it is before it starts (contentSizes.ts). Older documents name none.
+   */
+  bytes?: number;
 }
 
 /**

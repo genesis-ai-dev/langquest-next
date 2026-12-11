@@ -407,4 +407,51 @@ do $$ declare f text := 'libA/_org/'; begin
   end if;
 end $$;
 
+-- 10. Sizes (docs/offline-content-plan.md section 5). The pass takes documents
+--     with no size, keeps what it worked out, and is not offered them again
+--     until core's version moves on; a member reads the sizes of documents
+--     their organization may read, and nobody reaches the table itself.
+select set_config('request.jwt.claim.sub', '', false);
+do $$ declare n int; v_orgs text[]; begin
+  select u.orgs into v_orgs from public.library_documents_unsized(1, 500, 2000000000) u where u.hash = pg_temp.h('G');
+  if v_orgs is null or v_orgs[1] <> 'libA' or not ('libC' = any (v_orgs)) then raise exception 'the pass is told who reads a document, its publisher first: %', v_orgs; end if;
+  if (select count(*) from public.library_documents_unsized(1, 500, 1)) <> 1 then raise exception 'a batch over its bytes still brings its first document'; end if;
+  n := public.library_document_sizes_put(jsonb_build_array(
+    jsonb_build_object('hash', pg_temp.h('G'), 'v', 2, 'sizes', '{"v":2,"type":"guides","text":10,"files":[]}'::jsonb),
+    jsonb_build_object('hash', repeat('9', 64), 'v', 2, 'sizes', '{"v":2}'::jsonb),
+    jsonb_build_object('hash', pg_temp.h('K'), 'v', 2, 'sizes', 'null'::jsonb)));
+  if n <> 1 then raise exception 'put keeps only a size of a document there is: %', n; end if;
+  perform public.library_document_sizes_put(jsonb_build_array(jsonb_build_object('hash', pg_temp.h('G'), 'v', 1, 'sizes', '{"v":1}'::jsonb)));
+  if (select s.v from public.library_document_sizes s where s.doc_hash = pg_temp.h('G')) <> 2 then raise exception 'an older version put over a newer one'; end if;
+  if exists (select 1 from public.library_documents_unsized(2, 500, 2000000000) u where u.hash = pg_temp.h('G')) then raise exception 'a sized document offered again'; end if;
+  if not exists (select 1 from public.library_documents_unsized(3, 500, 2000000000) u where u.hash = pg_temp.h('G')) then raise exception 'a newer version does not take it again'; end if;
+  if not exists (select 1 from public.library_documents_unsized(2, 500, 2000000000) u where u.hash = pg_temp.h('K')) then raise exception 'a document with no size is not offered'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', 'carol', false);
+do $$ declare r record; n int := 0; begin
+  for r in select * from public.library_sizes('libC', array[pg_temp.h('G'), pg_temp.h('K')]) loop
+    n := n + 1;
+    if r.hash <> pg_temp.h('G') or r.v <> 2 or r.sizes->>'type' <> 'guides' then raise exception 'sizes read wrong: %', r; end if;
+  end loop;
+  if n <> 1 then raise exception 'a member reads the sizes there are, and no row for the rest: %', n; end if;
+end $$;
+select set_config('request.jwt.claim.sub', 'bob', false);
+do $$ begin
+  if (select count(*) from public.library_sizes('libB', array[pg_temp.h('G')])) <> 0 then raise exception 'sizes of a document the organization may not read'; end if;
+  begin
+    perform public.library_sizes('libC', array[pg_temp.h('G')]);
+    raise exception 'sizes read by someone outside the organization';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  if has_table_privilege('authenticated', 'public.library_document_sizes', 'select')
+     or has_function_privilege('authenticated', 'public.library_documents_unsized(int, int, int)', 'execute')
+     or has_function_privilege('authenticated', 'public.library_document_sizes_put(jsonb)', 'execute')
+     or not has_function_privilege('authenticated', 'public.library_sizes(text, text[])', 'execute') then
+    raise exception 'the sizes are not granted as they should be';
+  end if;
+end $$;
+
 select 'library smoke ok' as result;

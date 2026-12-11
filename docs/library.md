@@ -209,8 +209,10 @@ MIT, from versification-tool).
 
 Tables (no direct access; only the functions below): `library_items`,
 `library_versions`, `library_subscriptions` (projections of the events, kept
-by `_apply_org_event`), `library_documents` (hash, format, body, deps) and
-`library_document_access` (which organization may read which document).
+by `_apply_org_event`), `library_documents` (hash, format, body, deps),
+`library_document_access` (which organization may read which document) and
+`library_document_sizes` (how much each document brings with it, by type:
+`docs/reference-material.md`, Sizes).
 
 | Function | Who | What |
 | --- | --- | --- |
@@ -222,6 +224,8 @@ by `_apply_org_event`), `library_documents` (hash, format, body, deps) and
 | `library_adopt(p_org, p_source_org, p_source_item, p_hash)` | a member of `p_org` who manages that kind | gives `p_org` access to one version of a shared item and its deps |
 | `library_updates(p_org)` | a member of `p_org` | each active subscription's newest available version |
 | `library_move_targets`, `library_move_offer`, `library_moves_for`, `library_move_withdraw`, `library_move_decline`, `library_move_accept` | someone who manages the item's kind at that organization | moving an item to another organization (decisions.md 175) |
+| `library_sizes(p_org, p_hashes) → (hash, v, sizes)` | a member of `p_org` | the sizes of documents `p_org` may read, for those worked out; at most 2,000 a call |
+| `library_documents_unsized` / `library_document_sizes_put` | service role only | the pass that works sizes out (`server/librarySizes.ts`) |
 | `library_seed_document` / `library_seed_events` | service role only | how `scripts/library-seed.ts` publishes the LangQuest organization |
 
 ## Content in this repository

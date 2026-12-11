@@ -144,8 +144,9 @@ describe('LangQuest sources seed', () => {
     const source = doc(build.items[0]!.docHash) as SourceDoc;
     const [gen, psa] = [doc(source.books[0]!.doc!) as SourceBookDoc, doc(source.books[1]!.doc!) as SourceBookDoc];
     expect(gen.chapters.map((c) => c.audio)).toEqual([
-      { url: bsbAudioUrl('GEN', 1), hash: gen1, format: 'mp3' },
-      { url: bsbAudioUrl('GEN', 2), hash: gen2, format: 'mp3' }
+      // Its size too, so a download says how large a book's recordings are before it fetches them.
+      { url: bsbAudioUrl('GEN', 1), hash: gen1, bytes: 4_384_709, format: 'mp3' },
+      { url: bsbAudioUrl('GEN', 2), hash: gen2, bytes: 3_000_000, format: 'mp3' }
     ]);
     expect(gen.chapters[0]!.timing).toBeDefined();
     expect(gen.chapters[1]!.timing).toBeUndefined();

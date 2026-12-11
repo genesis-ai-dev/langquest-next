@@ -42,6 +42,7 @@ export * from './breakup';
 export * from './bibleBreaks';
 export * from './references';
 export * from './contentTypes';
+export * from './contentSizes';
 export * from './keyTermFields';
 export * from './sharedKeyTerms';
 export * from './keyTermChanges';

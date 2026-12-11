@@ -1,6 +1,6 @@
 # Plan: a person chooses what reference material downloads, by type, from the server or a teammate's phone
 
-Kind: plan · Status: in progress, with Carl's answers in section 10 (2026-12-11). Phases 1 and 2 are built (the types in `packages/core/src/contentTypes.ts`, the admins' switches in `packages/core/src/references.ts` and `apps/mobile/src/reference/ContentTypesRow.tsx`; how they work is in `docs/reference-material.md`). The download's list has not changed yet. The decision is `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`.
+Kind: plan · Status: in progress, with Carl's answers in section 10 (2026-12-11). Phases 1 to 3 are built (the types in `packages/core/src/contentTypes.ts`, the admins' switches in `packages/core/src/references.ts` and `apps/mobile/src/reference/ContentTypesRow.tsx`, the sizes in `packages/core/src/contentSizes.ts` and `server/librarySizes.ts`; how they work is in `docs/reference-material.md`). The download's list has not changed yet. The decision is `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`.
 
 ## 1. Why
 

@@ -90,7 +90,7 @@ reference material review and design" (2026-10-05).
   language writes its own switch for videos (`always` and `person` as on,
   `never` as off) and no longer writes. Only videos read the switches so
   far (`apps/mobile/src/study/useVideoChoice.ts`): the download's list by
-  type is `docs/offline-content-plan.md`'s phases 3 and 4.
+  type is `docs/offline-content-plan.md`'s phase 4.
 - **Coordinates place material on passages.** A library passage's verse
   range comes from its unit id (`libraryUnitRange`), never its label; an
   older unit's, for its guides and text, from its label (`unitLabelVerses`),
@@ -200,6 +200,37 @@ reference material review and design" (2026-10-05).
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
   organization (decision 38).
+
+## Sizes
+
+A download says how large each type is before it fetches anything
+(`docs/offline-content-plan.md`, section 5). A book's guides are a document
+a passage and each names about a dozen files, so a phone cannot afford to
+read the documents first.
+
+- **One function says a document's size** (`documentSizeOf`,
+  `packages/core/src/contentSizes.ts`): the bytes of its own text under its
+  type, and the files it names by type, a source book's recordings a chapter
+  at a time. A file counts with its size where the document names one
+  (`bytes` on a file, `lowBytes` on a film) and as "no size" where it does
+  not, so a sum can say "at least". `sizeByType` sums a request's documents.
+- **The server keeps each document's size** (`library_document_sizes`). A
+  document is named by its hash and never changes, so it is worked out once.
+  The Worker's ten-minute run takes a batch of documents with no size
+  (`server/librarySizes.ts`), and for a file the document names by hash
+  without a size it looks in the file store, under each organization that
+  reads the document and then LangQuest's copy. `npm run library:sizes` does
+  the same at once without the file store, after a seed. A new version of
+  `SIZES_VERSION` has every document worked out again.
+- **A phone asks once for a request's documents** (`library_sizes`, at most
+  2,000 hashes) and works out itself, with the same function, any the server
+  has not reached: the team's own guide published a minute ago, say.
+- **New documents name each file's size.** The guide editor writes the size
+  of the copy a phone keeps (`apps/mobile/src/guides/files.ts`), the FIA
+  seed the size of LangQuest's copy (`scripts/fia-files.ts`), and the BSB
+  seed each chapter's MP3 (`library/bsb-audio.json`). The next seed
+  therefore publishes a new version of each FIA guide and each BSB book:
+  the text is the same and so are the files, by hash.
 
 ## Bibles from Bible Aquifer
 
@@ -370,6 +401,7 @@ material has. Web first; on a phone it edits text and records step audio.
 | --- | --- |
 | Formats, events, derivations | `packages/core/src/libraryDocs.ts`, `references.ts` |
 | The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
+| A document's size by type, and the pass that keeps it | `packages/core/src/contentSizes.ts`, `server/librarySizes.ts`, `supabase/migrations/20261211190000_library_document_sizes.sql` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |
 | Reader, sources, explore, record of use | `apps/mobile/src/sources/` |

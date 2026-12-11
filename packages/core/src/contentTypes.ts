@@ -130,8 +130,10 @@ function film(out: ContentFile[], v: { url?: string | undefined; lowHash?: strin
  */
 export function contentFilesOf(doc: LibraryDoc): ContentFile[] {
   const out: ContentFile[] = [];
-  const media = (type: ContentTypeId, role: 'audio' | 'picture', ref: { url?: string | undefined; hash?: string; lowHash?: string; format?: string } | undefined, more?: { chapter: number }) => {
+  const media = (type: ContentTypeId, role: 'audio' | 'picture', ref: { url?: string | undefined; hash?: string; lowHash?: string; format?: string; bytes?: number } | undefined) => {
     if (!ref) return;
+    const bytes = size(ref.bytes);
+    const more = bytes ? { bytes } : {};
     const stored = mediaFileOf({ ...(ref.hash ? { hash: ref.hash } : {}), ...(ref.lowHash ? { lowHash: ref.lowHash } : {}), ...(ref.format ? { format: ref.format } : {}) }, role === 'audio' ? 'audio' : 'image', true);
     const url = web(ref.url);
     if (stored && isHash(stored.hash)) out.push({ type, role, hash: stored.hash, format: stored.format, ...(url ? { url } : {}), ...more });
@@ -145,8 +147,10 @@ export function contentFilesOf(doc: LibraryDoc): ContentFile[] {
         // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
         const format = a.format === 'm4a' || a.format === 'wav' ? a.format : 'mp3';
         const url = web(a.url);
-        if (isHash(a.hash)) out.push({ type: 'bible-audio', role: 'audio', hash: a.hash, format, ...(url ? { url } : {}), chapter: c.chapter });
-        else if (url) out.push({ type: 'bible-audio', role: 'audio', url, chapter: c.chapter });
+        const bytes = size(a.bytes);
+        const more = { ...(bytes ? { bytes } : {}), chapter: c.chapter };
+        if (isHash(a.hash)) out.push({ type: 'bible-audio', role: 'audio', hash: a.hash, format, ...(url ? { url } : {}), ...more });
+        else if (url) out.push({ type: 'bible-audio', role: 'audio', url, ...more });
       }
       break;
     case 'study@1':
