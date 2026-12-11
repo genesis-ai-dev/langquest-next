@@ -895,6 +895,10 @@ export class SyncClient<S = LanguageState> {
       const split = await this.kept.split(state as unknown as LanguageState, { tailOnly: true });
       const chars = await this.saveSnapshot({ ...base, serverSeq: cursor, state: split.lite }, { kept: { ...this.stream(), upsert: split.rows }, meta: this.lines.owed(), own: true });
       this.kept.stored(split.placed);
+      // What was pulled is on disk now, though work is still to send: without this, a phone that cannot send holds all it pulls.
+      const live = this.state;
+      const now = this.revision;
+      if (await this.shedAroundUnsent()) await this.compactGuard(live as unknown as LanguageState, now);
       return { chars, path: 'slow' };
     }
     return { chars: await this.saveSnapshot({ ...base, serverSeq: cursor, state: state as unknown as LanguageState }, { own: true }), path: 'slow' };
@@ -909,6 +913,23 @@ export class SyncClient<S = LanguageState> {
   private claimablePrune(): { claimable?: NearbyClaimableBound } {
     const bound = this.nearbyPart?.claimable;
     return bound ? { claimable: bound } : {};
+  }
+
+  /**
+   * Memory lets go of passages not open while work is still to send: all
+   * but what the local log holds is on disk with the last checkpoint
+   * (`KeptLanguage.shedAround`). False when it let go of nothing, because
+   * something was being written or folded; the next time does it. The
+   * caller holds the stream's turn.
+   */
+  private async shedAroundUnsent(): Promise<boolean> {
+    const base = await this.checkpoints.localSnapshot();
+    // An event folded but not in the log yet would be taken for one on disk.
+    if (!this.kept || !base || this.foldOwed || this.writer.size !== 0) return false;
+    const live = this.state;
+    const revision = this.revision;
+    const { state: log } = await this.foldLog(base.state as unknown as S, { after: base.serverSeq });
+    return this.kept.shedAround(live as unknown as LanguageState, log as unknown as LanguageState, () => revision === this.revision && this.state === live);
   }
 
   /**
@@ -950,15 +971,16 @@ export class SyncClient<S = LanguageState> {
       this.revision += 1;
       this.publish();
     }
-    // Memory lets go of passages only at a checkpoint, and one reading passage after passage may pull nothing to
-    // take one: a checkpoint when memory has taken in many, on the fast path only (nothing unconfirmed), which sheds.
-    // A nearby row sends a checkpoint down the slow path too, so it counts here, or each passage opened would run one for nothing.
+    // A pull lets go of passages at its checkpoint, and one reading passage after passage may pull nothing to take one:
+    // a checkpoint when memory has taken in many, which sheds. With anything unconfirmed (a nearby row too) there is
+    // nothing new to write, so memory lets go of what the last one wrote: someone offline with work to send reads on.
     if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.copyMark.holdsStartingCopy())) {
       const { store, orgId, streamId } = this.opts;
       const started = this.elapsed();
       await this.exclusive(async () => {
-        if (!this.kept?.holdsTooMany() || (await store.unconfirmedCount(orgId, streamId)) > 0) return;
-        await this.checkpoint(await store.cursor(orgId, streamId));
+        if (!this.kept?.holdsTooMany()) return;
+        if ((await store.unconfirmedCount(orgId, streamId)) > 0) await this.shedAroundUnsent();
+        else await this.checkpoint(await store.cursor(orgId, streamId));
       }).catch((err: unknown) => this.recordStepFailure(started, err, 'checkpoint')); // a disk error: the next pull's checkpoint lets go instead
     }
     // A passage whose rows are still on the server is filled in now, if the server can be reached (decisions.md 147).

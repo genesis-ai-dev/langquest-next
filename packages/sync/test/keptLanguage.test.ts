@@ -464,6 +464,9 @@ describe('a language that keeps its recordings on disk', () => {
     });
   }
 
+  /** What the language is with this phone's unsent work in it: every event the server has, and those still here. */
+  const withUnsent = async (server: FakeServer, c: SyncClient) => foldLanguage([...server.stream('org1', 'p1'), ...(await c.inspect()).pending.map((l) => l.event)], emptyLanguageState());
+
   it('reading passage after passage on a quiet language lets go of them, and keeps any work not yet sent', async () => {
     // Why: memory lets go of passages only at a checkpoint, which a quiet language never pulls enough to take, so
     // a reader's memory grew with every passage opened, and what memory names was worked out again over all of
@@ -476,17 +479,98 @@ describe('a language that keeps its recordings on disk', () => {
     await client.pull();
     for (let i = 0; i < 70; i++) await client.loadUnits([`u${i}`]);
     // Twelve open, and at most four times that taken in since the last time memory let go.
-    expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 1);
+    const bound = 12 * 4 + 1;
+    expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(bound);
+    expect(Object.keys(client.getState().blobs).length).toBeLessThanOrEqual(bound);
     expect(Object.keys(client.getState().recordings)).toEqual(expect.arrayContaining(['r69', 'r58']));
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
-    // With work not sent, memory holds on: only a checkpoint of the confirmed fold may let go, and that one sheds nothing.
+    // With work not sent, it lets go all the same, but for that work: a day's recording with no connection reads as many.
     server.offline = true;
     await client.append('v1.RecordingAdded', { recordingId: 'mine', unitId: 'u2', kind: 'target', cards: [{ hash: 'hm', durationMs: 9 }] });
-    for (let i = 0; i < 70; i++) await client.loadUnits([`u${(i + 10) % 80}`]);
+    await client.append('v1.CardVerseSet', { unitId: 'u3', hash: 'h3', mark: 'next' });
+    for (let i = 0; i < 70; i++) {
+      await client.loadUnits([`u${(i + 10) % 80}`]);
+      expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(bound + 1);
+    }
+    expect(Object.keys(client.getState().blobs).length).toBeLessThanOrEqual(bound);
     expect(client.getState().recordings['mine']).toBeDefined();
+    expect(client.getState().cardVerses!['u3']).toBeDefined();
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
     server.offline = false;
     await client.sync();
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('lets go with everything a team does still unsent in the passages it lets go of, and the language and its lines stay as memory has them', async () => {
+    // Why: unsent work is in no checkpoint, so letting go of any of it loses it from the screen until a relaunch. The
+    // work here changes records already on disk as well as adding its own, and some of it hangs on what is not here yet.
+    const server = new FakeServer();
+    await language(server, 80);
+    const lead = phone(server, 'dL', 'lead');
+    await lead.client.load();
+    await lead.client.sync();
+    await work(lead.client, 'theirs', ['u2', 'u3']);
+    await lead.client.sync();
+    const kept = phone(server, 'dK', 'r1', { keepOnDisk: true, checkpointEvery: 20 });
+    const held = phone(server, 'dM', 'r1', { store: new MemoryStore() });
+    for (const p of [kept, held]) { await p.client.load(); await p.client.pull(); }
+    await kept.client.loadUnits(['u2', 'u3']);
+    // A newer word on a file than its row has, since the last checkpoint, of a passage not open.
+    server.storeBlob('org1', 'p1', 'h0', 999);
+    await kept.client.pull();
+    server.offline = true;
+    await work(kept.client, 'mine', ['u3', 'u2']);
+    // On records of the others', which are on disk: an answer to a request, a version archived, a note taken back.
+    await kept.client.append('v1.TakeArchived', { takeId: 't-theirs' });
+    await kept.client.append('v1.RequestWithdrawn', { requestId: 'q-theirs' });
+    await kept.client.append('v1.NoteWithdrawn', { noteId: 'n-theirs' });
+    await kept.client.append('v1.CardVerseSet', { unitId: 'u2', hash: 'c2-theirs', mark: 'join' });
+    for (let i = 10; i < 75; i++) await kept.client.loadUnits([`u${i}`]);
+    expect(Object.keys(kept.client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 1);
+    const expected = await withUnsent(server, kept.client);
+    expect(comparable(await whole(kept.client, kept.store))).toEqual(comparable(expected));
+    // What a list reads, and a passage opened again.
+    await kept.client.settleLines();
+    const units = Array.from({ length: 80 }, (_, i) => `u${i}`);
+    expect(linesOf(kept.client.passageLines(), units)).toEqual(linesOf(languageLines(expected), units));
+    await kept.client.loadUnits(['u2', 'u3']);
+    const open = kept.client.getState();
+    expect(JSON.parse(JSON.stringify(derivePassage(open, 'u2')))).toEqual(JSON.parse(JSON.stringify(derivePassage(expected, 'u2'))));
+    expect(open.notes['n-theirs']).toEqual(expected.notes['n-theirs']);
+    // And it all goes out, and ends as the server has it.
+    server.offline = false;
+    await kept.client.sync();
+    await kept.client.settleLines();
+    expect(comparable(await whole(kept.client, kept.store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('lets go of nothing when someone records while it works out what it may let go of', async () => {
+    // Why: what is unsent is read from the log, and a record made after that is not in it. Letting go then would lose
+    // the work from the screen, though the log has it.
+    const server = new FakeServer();
+    const lead = await language(server, 80);
+    await lead.client.append('v1.CardVerseSet', { unitId: 'u0', hash: 'theirs', mark: 'next' });
+    await lead.client.sync();
+    const store = makeStore();
+    let during: (() => Promise<unknown>) | null = null;
+    const slow = new Proxy(store, { get: (t, k) => async (...a: unknown[]) => {
+      const run = during;
+      if (k === 'keptById' && a[2] === 'recording' && run) { during = null; await run(); }
+      return (t as unknown as Record<string, (...x: unknown[]) => unknown>)[k as string]!(...a);
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 20, store: slow });
+    await client.load();
+    await client.pull();
+    server.offline = true;
+    await client.append('v1.CardVerseSet', { unitId: 'u79', hash: 'h79', mark: 'next' });
+    let marked = 0;
+    for (let i = 0; i < 75; i++) {
+      during = async () => { marked += 1; await client.append('v1.CardVerseSet', { unitId: 'u0', hash: `mine${marked}`, mark: 'join' }); };
+      await client.loadUnits([`u${i}`]);
+    }
+    during = null;
+    expect(marked).toBeGreaterThan(0);
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
   });
 
   it('a checkpoint taken with work not yet sent keeps the passages on disk and the unsent work in the log', async () => {
@@ -517,6 +601,10 @@ describe('a language that keeps its recordings on disk', () => {
     expect(Object.keys(checkpoint.state.recordings)).toEqual([]);
     expect(await store.keptCount('org1', 'p1', 'recording')).toBe(28);
     expect(await store.keptById('org1', 'p1', 'recording', ['mine'])).toHaveLength(0);
+    // Memory lets go of what that put on disk: a phone that cannot send holds no more for pulling than one that can.
+    expect(Object.keys(client.getState().recordings)).toEqual(['mine']);
+    expect(Object.keys(client.getState().appliedEventIds)).toHaveLength(1);
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
     // The unsent recording is in the fold, and goes out and onto disk with the next sync and checkpoint.
     expect(client.getState().recordings['mine']).toBeDefined();
     await client.sync();

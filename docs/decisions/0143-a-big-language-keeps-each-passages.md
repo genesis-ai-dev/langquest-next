@@ -166,3 +166,14 @@ types. The reducer is left out: `REDUCER_VERSION` drops the lines with the
 record. A development launch still works every line out again. The
 organization's Durable Object, which had no build to stamp with, now does
 so too under a new version.
+
+Amended (2026-12-11, Carl Sauder): memory lets go of passages with work
+still to send too. It let go only at a checkpoint of a confirmed live state,
+so on a phone with one event unsent, memory kept every passage opened and
+everything pulled until that event went out. All that the rows on disk can
+lack is in the local log, so that log folded onto the checkpoint says what
+must stay, and every other entry whose row is found on disk goes, if its
+passage is not open (`KeptLanguage.shedAround`): after a checkpoint taken
+with work unsent, and as passages are opened. `keptLanguage.test.ts` holds
+the language and its lines to memory's fold with everything a team does
+unsent.
