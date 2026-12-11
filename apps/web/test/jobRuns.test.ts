@@ -1,6 +1,6 @@
 import { CRASHED, CRASHED_RECORDED, errorClassOf, jobRunSink, postJobRun, type JobRun } from '../../../server/jobRuns';
 import { recordCrashes, type CrashDeps } from '../../../server/jobCrash';
-import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS, type RpcClient } from '../../../supabase/functions/_shared/jobRun';
+import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS } from '../../../supabase/functions/_shared/jobRun';
 import { RequestTally, routeClass } from '../worker/requestTally';
 
 const run: JobRun = { job: 'push_delivery', startedAt: Date.parse('2026-10-15T12:00:00Z'), ms: 1234.6, outcome: 'partial', n: { sent: 3, failed: 1 } };
@@ -132,39 +132,42 @@ describe('an error nobody caught in a container job (server/jobCrash.ts)', () =>
   });
 });
 
-describe('an email function\'s run (supabase/functions/_shared/jobRun.ts)', () => {
+describe('an email function\'s run (supabase/functions/_shared/jobRun.ts, around server/jobRuns.ts bundled)', () => {
   const emailRun = { job: 'invite_email' as const, startedAt: 1_000, outcome: 'ok' as const, n: { sent: 1 }, orgId: 'org-1' };
-  function client(answer: Promise<unknown>) {
-    const calls: { fn: string; args: Record<string, unknown>; signal?: AbortSignal }[] = [];
-    const service: RpcClient = {
-      rpc(fn, args) {
-        const call: (typeof calls)[number] = { fn, args };
-        calls.push(call);
-        return Object.assign(answer, { abortSignal(signal: AbortSignal) { call.signal = signal; return answer; } });
-      }
-    };
-    return { calls, service };
+  function project(answer: () => Promise<Response>) {
+    const calls: { url: string; body: Record<string, unknown>; signal: AbortSignal | null | undefined }[] = [];
+    const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(init!.body as string), signal: init!.signal });
+      return answer();
+    }) as typeof fetch;
+    return { calls, deps: { url: 'https://x.supabase.co', serviceKey: 'service-key', fetcher } };
   }
 
   it('hands the write to the runtime when it can, so the answer does not wait for it', async () => {
-    const { calls, service } = client(new Promise(() => {}));
+    const { calls, deps } = project(() => new Promise(() => {}));
     const kept: Promise<unknown>[] = [];
     const host = { EdgeRuntime: { waitUntil: (p: Promise<unknown>) => { kept.push(p); } } };
-    await recordEmailRun(service, emailRun, 1_250, host);
+    await recordEmailRun(emailRun, { ...deps, now: 1_250, host });
     expect(kept).toHaveLength(1);
-    expect(calls[0]!.fn).toBe('diag_job_ingest');
-    expect(calls[0]!.args).toEqual({
-      p_job: 'invite_email', p_started_at: new Date(1_000).toISOString(), p_ms: 250, p_outcome: 'ok', p_n: { sent: 1 }, p_error_class: null, p_org: 'org-1'
+    expect(calls[0]!.url).toBe('https://x.supabase.co/rest/v1/rpc/diag_job_ingest');
+    expect(calls[0]!.body).toEqual({
+      p_job: 'invite_email', p_started_at: new Date(1_000).toISOString(), p_ms: 250, p_outcome: 'ok', p_n: { sent: 1 }, p_error_class: null, p_org: 'org-1', p_stream: null
     });
     expect(calls[0]!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('writes as every job does: the account it was for, numbers only, and a duration Postgres takes', async () => {
+    const { calls, deps } = project(async () => new Response('1'));
+    await recordEmailRun({ ...emailRun, startedAt: 0, n: { sent: 1, bad: Number.NaN }, profileId: 'p-1' }, { ...deps, now: 1_761_480_000_000, host: {} });
+    expect(calls[0]!.body).toMatchObject({ p_ms: 2_147_483_647, p_n: { sent: 1 }, p_profile: 'p-1' });
   });
 
   it('without a runtime to hand it to, waits for the write at most WAIT_MS, and never rejects', async () => {
     vi.useFakeTimers();
     try {
-      const { service } = client(new Promise(() => {}));
+      const { deps } = project(() => new Promise(() => {}));
       let done = false;
-      const waiting = recordEmailRun(service, emailRun, 1_000, {}).then(() => { done = true; });
+      const waiting = recordEmailRun(emailRun, { ...deps, now: 1_000, host: {} }).then(() => { done = true; });
       await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -173,8 +176,14 @@ describe('an email function\'s run (supabase/functions/_shared/jobRun.ts)', () =
     } finally {
       vi.useRealTimers();
     }
-    await expect(recordEmailRun(client(Promise.reject(new Error('down'))).service, emailRun, 1_000, {})).resolves.toBeUndefined();
-    await expect(recordEmailRun(client(Promise.resolve({ data: 1 })).service, { ...emailRun, profileId: 'p-1' }, 1_000, {})).resolves.toBeUndefined();
+    await expect(recordEmailRun(emailRun, { ...project(() => Promise.reject(new TypeError('down'))).deps, host: {} })).resolves.toBeUndefined();
+    await expect(recordEmailRun(emailRun, { ...project(async () => new Response('1')).deps, host: {} })).resolves.toBeUndefined();
+  });
+
+  it('writes nothing without the project\'s address and key', async () => {
+    const { calls, deps: { url: _url, ...noUrl } } = project(async () => new Response('1'));
+    await recordEmailRun(emailRun, { ...noUrl, host: {} });
+    expect(calls).toHaveLength(0);
   });
 
   it('names a failure by where it was and its code, or `unreached`, never by its message', () => {

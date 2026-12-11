@@ -194,7 +194,7 @@ describe('unfoldingWord Translation Words', () => {
     const a = byId.get('aaron')!;
     expect(a.gloss).toBe('Aaron was Moses’ older brother.');
     // The article's title is the word, shown above it: not again at its top.
-    expect(a.body.startsWith('## Definition:')).toBe(true);
+    expect(a.body?.startsWith('## Definition:')).toBe(true);
     // A word it names links to that word; one not in the list stays plain; the Bible stories go.
     expect(a.body).toContain('(See also: [priest](#priest-priesthood), unknown)');
     expect(a.body).not.toContain('Bible stories');

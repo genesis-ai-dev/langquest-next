@@ -1,7 +1,7 @@
 // Which language this phone has open (decision 63). Each language is its
 // own stream; the phone syncs the organization's stream and the open
 // language's, and keeps any it opened before. Pure, so it can be tested.
-import { languageRemoval, orgLanguages, privilegesFor, type OrgState } from '@langquest-next/core';
+import { languageRemoval, membershipsOf, orgLanguages, privilegesFor, type OrgState } from '@langquest-next/core';
 
 /**
  * The language to open: the one the current screen is about, else the one
@@ -25,8 +25,8 @@ export function openLanguage(
   const readable = (id: string) => !org || readsAll || privilegesFor(org, actorId, id).size > 0;
   const anyReadable = languages.some((l) => readable(l.languageId));
   const ok = (id: string | null | undefined): id is string => !!id && added.has(id) && (!anyReadable || readable(id));
-  const mine = Object.values(org?.members[actorId] ?? {})
-    .filter((m) => m.removed.value === false && m.scope.level === 'language' && added.has(m.scope.languageId))
+  const mine = (org ? membershipsOf(org, actorId) : [])
+    .filter((m) => m.scope.level === 'language' && added.has(m.scope.languageId))
     .map((m) => (m.scope.level === 'language' ? m.scope.languageId : ''))
     .sort();
   // A removed language opens when a screen names it, or when it is the only one this person may open

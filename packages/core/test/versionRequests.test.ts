@@ -3,7 +3,8 @@ import { HlcClock } from '../src/hlc';
 import { CommandError, commands } from '../src/commands';
 import { foldLanguage as fold } from '../src/reducer';
 import { emptyLanguageState as emptyState } from '../src/state';
-import { deriveKinds, derivePassage, versionChecks } from '../src/passage';
+import { derivePassage, versionChecks } from '../src/passage';
+import { deriveKinds } from '../src/passageFlow';
 import { flowTemplate, instantiateFlow } from '../src/record';
 import { validateEvent } from '../src/validate';
 

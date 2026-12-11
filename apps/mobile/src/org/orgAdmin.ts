@@ -5,10 +5,10 @@
 // memberIsEditableAt, languageReviewers). Requirements ORG-1, ORG-2, ORG-5,
 // ORG-6, ORG-7, FLOW-5.
 import {
-  FLOWS, languagePeople, orgLanguages, privilegesFor, scopeKey,
-  type EventPayloads, type LanguageInfo, type EventSpec, type EventType, type LanguageState, type OrgState, type Scope, type ScopeLevel, type TemplateDoc
+  addLanguage as languageAddedEvents, FLOWS, orgLanguages, privilegesFor, scopeKey,
+  type EventPayloads, type OrgEventSpec, type LanguageInfo, type EventSpec, type OrgState, type Scope, type ScopeLevel, type TemplateDoc
 } from '@langquest-next/core';
-import { canonIndex, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
+import { canonIndex, STARTER_TEMPLATE } from '../templates/contentTemplatesModel';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 
@@ -173,53 +173,6 @@ export function removeMembership(entry: MemberEntry): { apply: OrgOp[]; undo: Or
   };
 }
 
-// ---- review teams (FLOW-5) ------------------------------------------------------------
-
-/** Demo `languageReviewers`: people holding Review over this language. */
-export function reviewEligible(org: OrgState | null, languageId: string): string[] {
-  return [...languagePeople(org, languageId).values()].filter((p) => p.privileges.has('review')).map((p) => p.profileId).sort();
-}
-
-export function teamMembers(state: LanguageState, teamId: string): string[] {
-  return Object.entries(state.teams[teamId]?.members ?? {}).filter(([, r]) => r.value).map(([id]) => id).sort();
-}
-
-const spec = <T extends EventType>(id: string, type: T, payload: EventPayloads[T]): EventSpec => ({ id, type, payload } as EventSpec);
-const counter = (commandId: string) => {
-  let n = 0;
-  return () => `${commandId}:${n++}`;
-};
-
-/**
- * Save a team: its name, and who joins or leaves. Only what changed is
- * written. `undo` restores the name and membership it had, or is null for a
- * new team (there is no event that removes a team).
- */
-export function saveTeam(state: LanguageState, c: { commandId: string; teamId: string; name: string; members: string[] }): { specs: EventSpec[]; undo: (() => EventSpec[]) | null } {
-  const next = counter(c.commandId);
-  const team = state.teams[c.teamId];
-  const before = team ? teamMembers(state, c.teamId) : [];
-  const chosen = new Set(c.members);
-  const name = c.name.trim();
-  const specs: EventSpec[] = [];
-  if (!team || team.name.value !== name) specs.push(spec(next(), 'v1.ReviewTeamDefined', { teamId: c.teamId, name }));
-  for (const id of [...chosen].sort()) if (!before.includes(id)) specs.push(spec(next(), 'v1.ReviewTeamMemberSet', { teamId: c.teamId, profileId: id, member: true }));
-  for (const id of before) if (!chosen.has(id)) specs.push(spec(next(), 'v1.ReviewTeamMemberSet', { teamId: c.teamId, profileId: id, member: false }));
-  if (!team) return { specs, undo: null };
-  const oldName = team.name.value;
-  return {
-    specs,
-    undo: () => {
-      const back = counter(`${c.commandId}:undo`);
-      const out: EventSpec[] = [];
-      if (oldName !== name) out.push(spec(back(), 'v1.ReviewTeamDefined', { teamId: c.teamId, name: oldName }));
-      for (const id of before) if (!chosen.has(id)) out.push(spec(back(), 'v1.ReviewTeamMemberSet', { teamId: c.teamId, profileId: id, member: true }));
-      for (const id of chosen) if (!before.includes(id)) out.push(spec(back(), 'v1.ReviewTeamMemberSet', { teamId: c.teamId, profileId: id, member: false }));
-      return out;
-    }
-  };
-}
-
 // ---- a new language (ORG-2) ---------------------------------------------------------------
 
 export type LanguageScope = 'nt' | 'ot' | 'all' | 'custom';
@@ -255,18 +208,6 @@ export function booksInScope(doc: TemplateDoc, scope: LanguageScope, chosen: Rea
 export const STARTER_FLOW = { orgId: STARTER_TEMPLATE.orgId, name: FLOWS[0]!.name } as const;
 
 /**
- * What a new language starts from (ORG-2): the item the open language uses,
- * else LangQuest's starter, else the first there is. Returns a choice's
- * key, or null when there is nothing to choose.
- */
-export function suggestedChoice(inUse: string | null | undefined, choices: LibraryChoice[], starter: { orgId: string; name: string }): string | null {
-  const used = inUse ? choices.find((c) => c.source === 'ours' && c.item.itemId === inUse) : undefined;
-  if (used) return used.key;
-  const first = choices.find((c) => c.name === starter.name && (c.source === 'ours' || c.shared.org_id === starter.orgId));
-  return (first ?? choices[0])?.key ?? null;
-}
-
-/**
  * Add a language: `LanguageAdded` for the organization's stream, then the
  * new language's own first events, its template (`TemplateSelected` and
  * the units it needs) and its flow (`FlowSelected` and its steps), as
@@ -279,18 +220,14 @@ export function addLanguage(
   org: OrgState | null,
   c: { languageId: string; code: string; name: string; template: EventSpec[]; flow: EventSpec[]; languoidId?: string | null; sourceCode?: string }
 ): { added: EventPayloads['v1.LanguageAdded']; link: EventPayloads['v1.LanguageCodeSet'] | null; specs: EventSpec[] } {
-  const code = c.code.trim().toLowerCase();
-  const name = c.name.trim();
-  if (!code) throw new Error('Enter a language code.');
+  if (!c.code.trim()) throw new Error('Enter a language code.');
   if (org?.languages[c.languageId]?.added) throw new Error('That language is already here.');
   if (!c.template.some((s) => s.type === 'v1.TemplateSelected')) throw new Error('Choose a template.');
   if (!c.flow.some((s) => s.type === 'v1.FlowSelected')) throw new Error('Choose a review flow.');
-  return {
-    added: { languageId: c.languageId, name: name || code.toUpperCase(), code, sourceCode: c.sourceCode || SOURCE_CODE },
-    // Picked from the language list: linked to it from the start. Typed in, it stays unlinked until someone links it.
-    link: c.languoidId ? { languageId: c.languageId, code, languoidId: c.languoidId } : null,
-    specs: [...c.template, ...c.flow]
-  };
+  // Core lists it (its name, code and reading language) and, picked from the language list, links it to
+  // that languoid; typed in, it stays unlinked until someone links it.
+  const [added, link] = languageAddedEvents(org, c) as [OrgEventSpec<'v1.LanguageAdded'>, OrgEventSpec<'v1.LanguageCodeSet'>?];
+  return { added: added.payload, link: link?.payload ?? null, specs: [...c.template, ...c.flow] };
 }
 
 /**
@@ -310,12 +247,6 @@ export function similarLanguages(org: OrgState | null, c: { code: string; name: 
 }
 
 const nameKey = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-
-/**
- * The language its reference material is in when New language does not
- * say (decision 84): English, the language of most of what LangQuest shares.
- */
-const SOURCE_CODE = 'eng';
 
 /** A language id people can read in logs, unique per add: "L-din-3f9a2c". It is also its stream's id. */
 export function newLanguageId(code: string, random: string): string {

@@ -26,13 +26,13 @@ import { VERSION_PATTERN, VERSION_TEXT } from '@langquest-next/core';
  */
 
 /** The App Store's id for LangQuest Next (apps/mobile/eas.json, submit.production.ios.ascAppId). */
-export const APP_STORE_ID = '6812492008';
+const APP_STORE_ID = '6812492008';
 /** The app's id on Google Play (app.json, android.package). */
-export const PLAY_ID = 'com.frontierrnd.langquestnext';
+const PLAY_ID = 'com.frontierrnd.langquestnext';
 /** The storefront asked: the version is the same in every storefront where the app is live. */
 const COUNTRY = 'us';
 
-export interface LiveVersion {
+interface LiveVersion {
   platform: 'ios' | 'android';
   version: string;
   liveSince: string | null;
@@ -112,7 +112,7 @@ export function storeCheckDue(scheduledTime: number): boolean {
  * play.google.com (a consent or captcha page), and whether a version was
  * found. No page text.
  */
-export interface StoreCounts {
+interface StoreCounts {
   appleStatus: number;
   /** The App Store page's status, when the lookup was refused and the page was asked instead; 0 when it was not. */
   applePageStatus: number;
@@ -138,7 +138,7 @@ const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537
  * page is the fallback.
  */
 export const APPLE_REQUEST: RequestInit = { headers: { 'user-agent': BROWSER, 'accept-language': 'en-US,en;q=0.9', accept: 'application/json' } };
-export const APPLE_PAGE_REQUEST: RequestInit = { headers: { 'user-agent': BROWSER, 'accept-language': 'en-US,en;q=0.9', accept: 'text/html' }, redirect: 'follow' };
+const APPLE_PAGE_REQUEST: RequestInit = { headers: { 'user-agent': BROWSER, 'accept-language': 'en-US,en;q=0.9', accept: 'text/html' }, redirect: 'follow' };
 
 export const PLAY_REQUEST: RequestInit = {
   headers: {

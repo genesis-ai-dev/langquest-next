@@ -2,7 +2,7 @@
 // amended 2026-11-30): which kinds show, in what order, what each closed row
 // says is ticked, and what a search inside a long one finds. No rendering.
 import { t } from '../i18n';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import { matchesWords } from '../reference/helpItemsModel';
 import { sameLanguage } from '../reference/languages';
 import type { MaterialChoice } from './newLanguage';
@@ -10,13 +10,13 @@ import type { MaterialChoice } from './newLanguage';
 export type MaterialKind = MaterialChoice['kind'];
 
 /** The kinds in the order their rows show: Bibles, study guides, key words, notes. */
-export const MATERIAL_KINDS: readonly MaterialKind[] = ['source', 'guide', 'words', 'note'];
+const MATERIAL_KINDS: readonly MaterialKind[] = ['source', 'guide', 'words', 'note'];
 
 /** A list this long or longer gets a search inside its row, as other long pickers do. */
 export const FIND_FROM = 8;
 
 /** One kind's row: everything offered of it, in the order offered, and the ticked ones among them. */
-export interface MaterialGroup { kind: MaterialKind; rows: MaterialChoice[]; ticked: MaterialChoice[] }
+interface MaterialGroup { kind: MaterialKind; rows: MaterialChoice[]; ticked: MaterialChoice[] }
 
 /** The offers by kind, in the order the rows show; a kind with nothing offered has no row. */
 export function materialGroups(items: readonly MaterialChoice[], on: (key: string) => boolean): MaterialGroup[] {

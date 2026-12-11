@@ -13,7 +13,7 @@ import { DEVICE } from '@langquest-next/v2-import';
 /** Most events read per language per pass: the newest ones. */
 export const ARRIVAL_SAMPLE = 1000;
 /** An event stamped later than this after the server's clock when it arrived came from a wrong clock. */
-export const FUTURE_SLACK_MS = 5 * 60_000;
+const FUTURE_SLACK_MS = 5 * 60_000;
 
 /**
  * Devices that write work on the server rather than upload it: the v2

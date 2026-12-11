@@ -1091,7 +1091,6 @@
       "ownList": "तपाईंको आफ्नै सूची"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "सहकर्मी जाँच",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "{{name}} अब {{language}} मा छ"
     },
     "page": {
-      "title": "उनीहरूलाई केले मद्दत गर्छ",
       "addMore": "थप्नुहोस्",
       "addToOffer": "केही दिन थप्नुहोस्",
       "bibles": "बाइबलहरू",
@@ -1436,9 +1434,7 @@
       "guideSub": "अरूले सेयर गरेको पछ्याउनुहोस्, वा आफ्नै लेख्नुहोस्",
       "note": "अनुवादकहरूका लागि टिप्पणी",
       "noteSub": "रेकर्ड गर्नुअघि जान्नुपर्ने कुरा",
-      "keyWordsSub": "हरेक पटक एउटै तरिकाले भन्नुपर्ने शब्दहरू",
-      "library": "तपाईंको पुस्तकालयमा भएका सबै",
-      "librarySub": "प्रश्न सूची, सेयर गर्ने र अरू"
+      "keyWordsSub": "हरेक पटक एउटै तरिकाले भन्नुपर्ने शब्दहरू"
     },
     "checks": {
       "onlyChoosers": "कसले जाँच्छ भनेर छान्ने मानिसहरूले मात्र यो बदल्न सक्छन्।",
@@ -2345,11 +2341,6 @@
         "label": "सबैको काम हेर्ने",
         "desc": "उनको भूमिका लागू हुने ठाउँमा नक्सा र खण्डका रेकर्डहरू नबदली हेर्ने"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "काम गर्ने",
-      "checkTheWork": "काम जाँच्ने",
-      "runTheTeam": "टोली चलाउने"
     },
     "referenceKinds": {
       "tmf": {
@@ -3569,24 +3560,14 @@
       "refused": "सर्भरले यो संस्थाका लागि यो खाता अस्वीकार गर्यो।",
       "tooOld": "सिंक गर्न एप अपडेट गर्नुहोस्।",
       "tooOldSends": "यो एप तपाईंको टोलीका परिवर्तनहरू पाउन धेरै पुरानो छ। तपाईंको आफ्नै काम भने अझै पठाइन्छ।",
-      "waitingUpload": "अपलोड गर्न पर्खिरहेको",
-      "refusedByServer": "सर्भरले अस्वीकार गरेको",
-      "latestConfirmed": "पछिल्लो पक्का भएको",
-      "localCheckpoint": "स्थानीय जाँच बिन्दु",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "अडियो अपलोड हुँदैछ",
-      "audioDown": "अडियो डाउनलोड हुँदैछ",
-      "transferIdle": "{{label}}: केही छैन",
-      "transferBusy": "{{label}}: {{total, number}} मध्ये {{done, number}}, {{speed}}",
-      "left_one": "{{count, number}} बाँकी · {{speed}}",
-      "left_other": "{{count, number}} बाँकी · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "पर्खिरहेका · {{n, number}}",
       "refusedCount": "अस्वीकार भएका · {{n, number}}",
-      "events_one": "यो यन्त्रमा {{count, number}} घटना",
-      "events_other": "यो यन्त्रमा {{count, number}} घटना",
+      "refusedWhy": {
+        "role": "यो भूमिकाका लागि अनुमति छैन",
+        "other": "सर्भरले यसलाई प्रयोग गर्न सकेन"
+      },
       "standing": {
         "live": "लाइभ",
         "checking": "जोडिएको",
@@ -3600,13 +3581,9 @@
         "checking": "जोडिएको छ, तर लाइभ च्यानल बन्द छ, त्यसैले यो उपकरणले केही मिनेटमा परिवर्तन जाँच्छ। अहिले सिंक गर्नुहोस् ले तुरुन्तै जाँच्छ।",
         "offline": "जडान छैन। तपाईंले गर्ने सबै कुरा यो उपकरणमा राखिन्छ र फेरि अनलाइन हुँदा आफैँ पठाइन्छ।",
         "refused": "सर्भरले यो उपकरणबाट परिवर्तन स्वीकार गरिरहेको छैन। तपाईंको काम यहीँ सुरक्षित छ।",
-        "tooOld": "यो एप तपाईंको टोलीका परिवर्तनहरू पाउन धेरै पुरानो छ। स्टोरबाट अपडेट गर्नुहोस्।",
-        "toReceive": "यो उपकरणले आफ्ना खण्डहरूका लागि अझै डाउनलोड गर्दै गरेका फाइलहरू: रेकर्डिङ, अध्ययन निर्देशिका र सन्दर्भ अडियो।",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "विवरण",
       "syncNowHelp": "पर्खिरहेको कुरा पठाउँछ र नयाँ कुरा ल्याउँछ, तुरुन्तै।",
-      "detailsHelp": "पर्खिरहेका वा अस्वीकार भएका हरेक परिवर्तन, र अडियो पठाउने-ल्याउने काम: समस्या समाधान गर्ने व्यक्तिका लागि।",
       "eventHelp": "यो परिवर्तन जुन खण्डबारे हो, त्यो खोल्छ।",
       "title": "सिंक र अफलाइन",
       "rowHelp": "यो यन्त्रले के पठाउँछ र पाउँछ, अनि इन्टरनेटबिना काम गर्न के राख्छ, खोल्छ।",
@@ -3619,15 +3596,13 @@
         "refusedHelp": "सर्भरले स्वीकार नगरेका परिवर्तन, प्रत्येकको कारणसहित। यी यो यन्त्रमै रहन्छन्।",
         "uploads": "अपलोड",
         "uploadsHelp": "यो यन्त्रमा खण्डअनुसार अपलोड गर्न के पर्खिरहेको छ, र के अपलोड भयो।",
-        "downloads": "डाउनलोड",
         "readyHelp": "अफलाइन हुनुअघि तपाईंलाई चाहिने कुरा यो फोनमा छ कि छैन।"
       },
       "down": {
         "count_one": "{{count, number}} रेकर्डिङ पाउन बाँकी",
         "count_other": "{{count, number}} रेकर्डिङ पाउन बाँकी",
         "files_one": "{{count, number}} फाइल पाउन बाँकी",
-        "files_other": "{{count, number}} फाइल पाउन बाँकी",
-        "offline": "फेरि अनलाइन हुँदा नयाँ काम जाँच्छ"
+        "files_other": "{{count, number}} फाइल पाउन बाँकी"
       }
     },
     "lock": {
@@ -3816,7 +3791,6 @@
         "needsChanges": "परिवर्तन चाहिन्छ"
       },
       "outcomeStart": {
-        "recorded": "रेकर्ड भयो",
         "looksGood": "ठीक छ",
         "needsChanges": "परिवर्तन चाहिन्छ"
       },
@@ -3847,37 +3821,15 @@
         "voiceNote": "आवाज टिप्पणीमा बुझाइएको।"
       },
       "waitingOn": "{{name}}को पर्खाइमा",
-      "waiting": "पर्खँदै",
-      "hero": {
-        "done": "सकियो",
-        "recording": "रेकर्ड हुँदैछ",
-        "notStarted": "सुरु भएको छैन",
-        "feedbackForYou": "तपाईंले जवाफ दिनुपर्ने प्रतिक्रिया",
-        "inReview": "जाँचमा",
-        "yourTurn": "तपाईंको पालो: {{kind}}",
-        "next": "अर्को: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "{{step}} जाँच बिन्दु पर्खन्छ।",
         "done": "यो चरण सकियो।",
         "movedPast": "कारण दिएर जाँच बिन्दु नाघियो — पछिका चरणहरू अगाडि बढ्न सक्छन्। इतिहासबाट फिर्ता गर्नुहोस्।",
         "checkpoint": "जाँच बिन्दु — पछिका चरणहरूले यसलाई पर्खन्छन्।"
       },
-      "caption": {
-        "latestOf_one": "{{count, number}} मध्ये पछिल्लो",
-        "latestOf_other": "{{count, number}} मध्ये पछिल्लो",
-        "recorded": "रेकर्ड भएको",
-        "older_one": "पुरानो · {{count, number}} नयाँ",
-        "older_other": "पुरानो · {{count, number}} नयाँ"
-      },
       "startsAfter": "{{step}} जाँच बिन्दुपछि सुरु हुन्छ",
       "startsAfterCheckpoint": "जाँच बिन्दुपछि सुरु हुन्छ",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "जाँच भएको छैन",
-      "notReviewedHere": "यो संस्करणमा जाँच भएको छैन",
       "setAsideBecause": "पन्छाइयो: {{reason}}",
-      "notYet": "अझै बाँकी",
-      "whoOnVersion": "{{version}} मा {{who}}",
       "actions": {
         "reviewNow": "अहिले जाँच गर्नुहोस्",
         "sendTo": "{{target}}लाई पठाउनुहोस्",
@@ -3983,7 +3935,6 @@
       "guestMessageNoName": "नमस्ते — के तपाईं {{language}} मा {{passage}} सुनेर तपाईंले के बुझ्नुभयो हामीलाई भन्न सक्नुहुन्छ?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "अध्ययन",
       "studyDone": "{{name}} · सकियो",
       "studySteps_one": "{{name}} · {{count, number}} मध्ये {{done}} चरण",
@@ -4054,55 +4005,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "पूरा भयो",
-        "answered": "प्रतिक्रियाको जवाफ दिइयो",
-        "current": "अर्को",
-        "todo": "गर्न बाँकी",
-        "locked": "ताल्चा लागेको",
-        "attention": "ध्यान चाहिन्छ",
-        "waiting": "पर्खँदै",
-        "checkpoint": "जाँच बिन्दु",
-        "movedPast": "नाघियो"
-      },
-      "kindOnVersion": "{{version}} मा {{kind}}",
-      "recording": "रेकर्ड हुँदैछ",
-      "partsNotPublished": "भागहरू रेकर्ड भए, अझै प्रकाशित भएका छैनन्",
-      "notRecorded": "अझै रेकर्ड भएको छैन",
-      "backToLatest": "पछिल्लो संस्करणमा फर्कनुहोस्",
-      "pill": {
-        "checkpoint": "जाँच बिन्दु",
-        "next": "अर्को",
-        "feedback": "प्रतिक्रिया"
-      },
-      "eitherOrder": "जुनसुकै क्रम",
-      "anyOrder": "जुनसुकै क्रम",
-      "allOptions": "{{step}}, सबै विकल्प",
-      "stepOptions": "यो चरणका विकल्पहरू",
-      "done": "सकियो",
-      "allStepsDone": "{{flow}}का हरेक चरण पूरा भए।",
-      "hintSteps": "चरण खोल्न त्यसलाई थिच्नुहोस्। यसका विकल्पहरूबाट तपाईं कसैलाई सोध्न, पहिले नै भइसक्यो भन्न, वा पन्छाउन सक्नुहुन्छ।",
-      "hintVersions": "हरेक संस्करणमा के भयो हेर्न स्वाइप गर्नुहोस्, वा ‹ › थिच्नुहोस्।",
-      "earlier": "अघिल्लो संस्करण",
-      "newer": "नयाँ संस्करण",
-      "versions": "संस्करणहरू",
-      "playVersion": "{{version}} बजाउनुहोस्",
-      "parts_one": "{{count, number}} भाग",
-      "parts_other": "{{count, number}} भाग",
-      "openRecording": "रेकर्डिङ खोल्नुहोस्",
-      "madeAfter": "पछि बनाइएको",
-      "madeAfterShow": "{{label}} पछि बनाइएको। त्यो संस्करण देखाउनुहोस्",
       "voiceFeedback": "आवाज प्रतिक्रिया",
-      "playVoiceFeedback": "आवाज प्रतिक्रिया बजाउनुहोस्",
-      "theMade": "{{what}}",
       "playMade": "{{what}} बजाउनुहोस्",
-      "captured": "के टिपियो",
-      "playCaptured": "टिपिएको बजाउनुहोस्",
-      "ledToShow": "{{version}} बन्यो। देखाउनुहोस्",
-      "ledTo": "{{version}} बन्यो",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "कारणसहित राखियो",
-      "showVersionHelp": "त्यो संस्करण र त्यसमा के भयो, देखाउँछ।"
+      "captured": "के टिपियो"
     },
     "page": {
       "skipReasons": {
@@ -5123,8 +5028,6 @@
       "notOnDeviceYet": "अडियो अझै यो यन्त्रमा छैन।",
       "notOnDevice": "अडियो अझै यो यन्त्रमा छैन",
       "couldNotSeek": "अडियोमा ठाउँ सार्न सकिएन (कोड {{code}})।",
-      "rewindSource": "स्रोत १० सेकेन्ड पछाडि",
-      "forwardSource": "स्रोत १० सेकेन्ड अगाडि",
       "playAudio": "अडियो बजाउनुहोस्",
       "back10Help": "पछिल्ला केही सेकेन्ड फेरि सुन्नुहोस्।",
       "note": "टिप्पणी",
@@ -5327,55 +5230,6 @@
       "doneAskNobodyHelp": "कसैलाई नसोधी {{version}} पूरा गर्छ। टोलीले यो सुन्न सक्छ, र समीक्षा गर्ने जो कोहीले यो जाँच्न सक्छ।",
       "nextCheck": "अर्को जाँच",
       "checkNowHelp": "{{version}} पूरा गर्छ, त्यसपछि अर्को जाँच अहिले आफैं गर्न खोल्छ।"
-    },
-    "tray": {
-      "help": "मद्दत",
-      "helpHint": "यो खण्डका मुख्य शब्द, अध्ययन, टिप्पणी र इतिहास",
-      "helpSub": "यो खण्डबारे टोलीलाई थाहा भएका कुरा।",
-      "keyTerms": "मुख्य शब्दहरू",
-      "studyPill": "{{pattern}} अध्ययन {{done}}/{{total}}",
-      "notes": "टिप्पणीहरू",
-      "history": "इतिहास",
-      "tied": "तपाईंको मस्यौदासँग जोडिएको।",
-      "noTerms": "यो खण्डमा कुनै मुख्य शब्द छैन।",
-      "noRendering": "अझै शब्द छैन",
-      "termLabel": "{{term}}। {{rendered}}",
-      "termLabelTied": "{{term}}। {{rendered}}। तपाईंको मस्यौदासँग जोडिएको",
-      "noLanguageRendering": "अझै {{language}} शब्द छैन",
-      "tiedBadge": "जोडिएको",
-      "tying": "जोड्दै…",
-      "tie": "मस्यौदासँग जोड्नुहोस्",
-      "recordFirst": "पहिले एउटा भाग रेकर्ड गर्नुहोस्; त्यसपछि तपाईं शब्दहरूलाई मस्यौदासँग जोड्न सक्नुहुन्छ।",
-      "allTerms": "सबै मुख्य शब्द →",
-      "studyTitle": "{{pattern}} अध्ययन · {{passage}}",
-      "openStudy": "अध्ययन खोल्नुहोस् →",
-      "anchor": {
-        "passage": "पूरै खण्ड",
-        "draft": "एउटा मस्यौदा",
-        "verse": "पद {{verse}}",
-        "term": "मुख्य शब्द",
-        "study": "अध्ययन"
-      },
-      "notesEmpty": "तपाईंले यहाँ छोडेका टिप्पणी खण्डसँगै जान्छन् — जाँचकर्ता र अर्को अनुवादकले तिनलाई देख्नेछन्।",
-      "noteAdded": "टिप्पणी थपियो।",
-      "noteSheetSub": "पूरै खण्डसँग जोडिएको। यो खण्डसँगै जाँच र पछिका संस्करणहरूमा जान्छ।",
-      "saveNote": "टिप्पणी सेभ गर्नुहोस्",
-      "firstVersion": "यो पहिलो संस्करण हुनेछ।",
-      "firstRecording": "पहिलो रेकर्डिङ।",
-      "saidInVoiceNote": "आवाज टिप्पणीमा भनिएको।",
-      "playWhatChanged": "{{version}} मा के बदलियो, बजाउनुहोस्",
-      "helpButtonHelp": "यो खण्डका मुख्य शब्द, अध्ययन, टिप्पणी र इतिहास खोल्छ।",
-      "termsTabHelp": "यो खण्डका मुख्य शब्दहरू र तपाईंको भाषामा तिनलाई कसरी भनिन्छ, देखाउँछ।",
-      "studyTabHelp": "अध्ययनका चरणहरू देखाउँछ। सङ्ख्याहरूले सबै चरणमध्ये कति सकिए देखाउँछन्।",
-      "notesTabHelp": "यो खण्डबारे टोलीका टिप्पणीहरू देखाउँछ।",
-      "historyTabHelp": "अहिलेसम्म रेकर्ड भएका हरेक संस्करण, र के बदलियो, देखाउँछ।",
-      "termHelp": "यो मुख्य शब्द खोल्छ: यसको अर्थ र यसलाई कसरी भनिन्छ।",
-      "termTiedHelp": "तपाईंको मस्यौदासँग जोडिएको। यो मुख्य शब्द खोल्छ: यसको अर्थ र यसलाई कसरी भनिन्छ।",
-      "tieHelp": "यो मुख्य शब्द तपाईंको मस्यौदामा भनिएको छ भनेर चिनो लगाउँछ। जोडेपछि फिर्ता गर्न सकिँदैन।",
-      "allTermsHelp": "यो खण्डका मात्र होइन, हरेक मुख्य शब्द खोल्छ।",
-      "studyBarHelp": "अध्ययन कति सकियो। हरेक चरण सकिएपछि यो हरियो हुन्छ।",
-      "openStudyHelp": "यो खण्डको पूरै अध्ययन खोल्छ।",
-      "addNoteHelp": "यो खण्डमा बोलेर वा टाइप गरेर टिप्पणी छोड्नुहोस्। यो खण्डसँगै जान्छ।"
     },
     "vad": {
       "recordedFor": "{{time}} रेकर्ड भयो",
@@ -6372,18 +6226,9 @@
     },
     "parts": {
       "yourAnswer": "तपाईंको जवाफ",
-      "questions": "प्रश्नहरू",
-      "requiredCount_one": "{{count, number}} अनिवार्य",
-      "requiredCount_other": "{{count, number}} अनिवार्य",
       "leftUnanswered": "जवाफ नदिइएका:",
-      "answer": "जवाफ दिनुहोस्",
-      "cantAnswer": "यसको जवाफ दिन सक्नुहुन्न?",
       "listen": "सुन्नुहोस्",
-      "firstRecording": "पहिलो रेकर्डिङ।",
-      "playVersion": "संस्करण {{n}} बजाउनुहोस्",
-      "whatChanged": "के बदलियो:",
       "playWhatChanged": "के बदलियो, बजाउनुहोस्",
-      "publishedBy": "{{name}}ले प्रकाशित गर्नुभयो · {{when}}",
       "asked": "{{name}}ले सोध्नुभयो",
       "playDirections": "उहाँका निर्देशनहरू बजाउनुहोस्",
       "toCompare": "दाँज्नका लागि {{kind}}",
@@ -6397,43 +6242,15 @@
       "btNote": "उल्टो अनुवादकको टिप्पणी",
       "theirNote": "उहाँको टिप्पणी",
       "playTheirNote": "उहाँको टिप्पणी बजाउनुहोस्",
-      "recordings_one": "{{count, number}} रेकर्डिङ",
-      "recordings_other": "{{count, number}} रेकर्डिङ",
-      "review": "जाँच",
-      "playRecorded": "उहाँहरूले रेकर्ड गरेको बजाउनुहोस्",
-      "revised": "सुधारियो:",
-      "kept": "राखियो:",
-      "newVersionAnswered": "नयाँ संस्करणले यसको जवाफ दियो।",
-      "keptAsIs": "जस्ताको तस्तै राखियो।",
-      "nothingElse": "अरू केही भनिएन।",
-      "earlierReviews": "पहिलेका जाँचहरू · {{kinds}}",
-      "fromTranslator": "अनुवादकबाट",
       "playNote": "टिप्पणी बजाउनुहोस्",
-      "teamStudy": "टोलीको अध्ययन · {{pattern}}",
-      "notStarted": "सुरु भएको छैन",
-      "studyIntro": "{{summary}}। मस्यौदा बनाउनुअघि टोलीले के-के गर्यो, र उनीहरूले के भने। उनीहरूका जवाफ र टिप्पणीहरू त्यहीँ हेर्न कुनै चरण थिच्नुहोस्।",
       "openStudy": "अध्ययन खोल्नुहोस्",
-      "bg": {
-        "source": "स्रोत",
-        "terms_one": "{{count, number}} शब्द",
-        "terms_other": "{{count, number}} शब्द",
-        "notes_one": "{{count, number}} टिप्पणी",
-        "notes_other": "{{count, number}} टिप्पणी",
-        "study": "टोलीको अध्ययन",
-        "earlier_one": "{{count, number}} पहिलेको जाँच",
-        "earlier_other": "{{count, number}} पहिलेका जाँच"
-      },
       "background": "पृष्ठभूमि",
-      "stagesLabel": "जाँचका चरणहरू",
-      "backToStage": "{{stage}} मा फर्कनुहोस्",
-      "stageOf": "{{stage}}, {{total, number}} मध्ये चरण {{index, number}}",
       "oneFewer": "एक जना कम",
       "oneMore": "एक जना थप",
       "people_one": "{{count, number}} जना",
       "people_other": "{{count, number}} जना",
       "howManyListened": "कति जनाले सुने?",
-      "counterHelp": "कति जनाले सुने, बदल्छ। यो जाँचसँगै अभिलेखमा रहन्छ।",
-      "cantAnswerHelp": "यो प्रश्नको जवाफ नदिई छोड्नुहोस्। तपाईं किन भन्नुहुन्छ।"
+      "counterHelp": "कति जनाले सुने, बदल्छ। यो जाँचसँगै अभिलेखमा रहन्छ।"
     },
     "screen": {
       "notInLanguage": "यो खण्ड यो भाषामा छैन",
@@ -6461,7 +6278,6 @@
       "whoIsListening": "को सुन्दै हुनुहुन्छ?",
       "addDetails": "विवरण थप्नुहोस्",
       "where": "कहाँ",
-      "versionLatest": "संस्करण {{n}} (पछिल्लो)",
       "retellingRecorded": "फेरि सुनाएको रेकर्ड भयो",
       "retelling": "फेरि सुनाएको",
       "answerIt": "जवाफ दिनुहोस्",
@@ -6649,7 +6465,6 @@
       "hideNotes_other": "पद {{verse}} का टिप्पणीहरू लुकाउनुहोस्",
       "atTime": "{{time}} मा",
       "findUnderMore": "‘थप बाइबलहरू’ मा खोज्नुहोस्।",
-      "noteAdded": "टिप्पणी थपियो — यो यस खण्डसँगै रहन्छ",
       "noteOnVerse": "पद {{verse}} मा टिप्पणी",
       "noteOnVerseAt": "पद {{verse}} मा टिप्पणी · {{time}} मा",
       "playYourNoteAt": "{{time}} मा भएको तपाईंको टिप्पणी बजाउनुहोस्",
@@ -7429,7 +7244,6 @@
       "noAudioForChapter": "यो अध्यायको अडियो छैन।",
       "noVerses": "यो खण्डमा पदहरूको नाम छैन, त्यसैले कुनै पनि बाइबलको पाठ यससँग मिलाउन सकिँदैन।",
       "moreBibles": "थप बाइबलहरू",
-      "moreBiblesLabel": "थप बाइबलहरू: अर्को बाइबल खोज्नुहोस् र थप्नुहोस्",
       "playIn": "{{abbr}} मा खण्ड बजाउनुहोस्",
       "forwardTen": "१० सेकेन्ड अगाडि",
       "playingVerse": "{{verse}} बज्दैछ",
@@ -7444,11 +7258,8 @@
       "missingChapters_one": "{{abbr}} मा अध्याय {{chapters}} को अडियो छैन।",
       "missingChapters_other": "{{abbr}} मा अध्याय {{chapters}} को अडियो छैन।",
       "noBible": "यो खण्डका लागि अझै कुनै बाइबल छैन।",
-      "findMore": "‘थप बाइबलहरू’ मा खोज्नुहोस्।",
       "verseLabel": "पद {{verse}}। {{text}}",
       "playsFromVerse": "यो पदबाट बजाउँछ",
-      "keyTerm": "{{term}}, मुख्य शब्द",
-      "keyTermTied": "{{term}}, मुख्य शब्द, तपाईंको मस्यौदासँग जोडिएको",
       "builtIn": "एपमै भएको पाठ, तपाईंको संस्थाले बाइबल सिफारिस नगरेसम्मको अन्तिम उपाय।",
       "sharedBy": "{{org}}ले सेयर गरेको।",
       "copyright": "{{abbr}}: {{line}}",
@@ -7457,15 +7268,9 @@
       "chipLibrary": "पुस्तकालय",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "पाठ {{text}} · अडियो {{audio}}",
-      "fromRecommended": "सिफारिस गरिएको",
-      "fromMine": "मेरो बाइबल",
-      "fromPassage": "यो खण्डका लागि",
       "forwardHelp": "अर्को केही सेकेन्ड नाघेर अगाडि जान्छ।",
       "termsHelp": "Bible Brain प्रयोग गर्ने Faith Comes By Hearing का सर्तहरू खोल्छ।",
-      "verseHelpNote": "टिप्पणी थप्न, यो पद छान्छ।",
-      "verseHelpPlays": "यो पदबाट बजाउँछ।",
-      "verseHelpPlaysNote": "यो पदबाट बजाउँछ र टिप्पणी थप्न यसलाई छान्छ।",
-      "versionHelp": "यो बाइबलमा खण्ड देखाउँछ र बजाउँछ।"
+      "verseHelpPlays": "यो पदबाट बजाउँछ।"
     },
     "text": {
       "noBibleBrain": "यो यन्त्रमा Bible Brain मिलाइएको छैन।",
@@ -7821,6 +7626,7 @@
     },
     "lists": {
       "here": "यहाँका मुख्य शब्द",
+      "added": "तपाईंको टोलीले थपेका",
       "from": "{{name}}बाट · {{language}}",
       "inPassage": "यो खण्डमा",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -8207,6 +8013,7 @@
     "changesWaiting_one": "{{count, number}} परिवर्तन पर्खिरहेको",
     "changesWaiting_other": "{{count, number}} परिवर्तन पर्खिरहेका",
     "otherChanges": "अन्य परिवर्तनहरू",
+    "otherPeople": "यो यन्त्रमा अरू मानिसहरूको काम",
     "recordings_one": "{{count, number}} रेकर्डिङ",
     "recordings_other": "{{count, number}} रेकर्डिङ"
   },

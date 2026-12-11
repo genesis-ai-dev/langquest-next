@@ -132,7 +132,7 @@ export type PermissionStep =
   | { t: 'settings' }
   | { t: 'ready' };
 
-export interface PermissionStepFacts {
+interface PermissionStepFacts {
   sdk: number;
   /** Android's rules unless `ios`. */
   os?: NearbyOs;

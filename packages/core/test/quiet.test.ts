@@ -1,9 +1,10 @@
 import fc from 'fast-check';
 import type { AnyEvent } from '../src/events';
 import { buildIndexes } from '../src/indexes';
-import { unitTitle, updatesFor } from '../src/passage';
+import { unitTitle } from '../src/unitPlace';
+import { updatesFor } from '../src/inboxUpdates';
 import { languageProgress } from '../src/passageLines';
-import { eventsThatCannotChangeInbox, eventsThatCannotChangeReport, onlyEventsThatLeaveTheReport, onlyQuietEvents } from '../src/quiet';
+import { eventsThatCannotChangeInbox, eventsThatCannotChangeReport, onlyEventsThatLeaveTheReport } from '../src/quiet';
 import { reportInputs } from '../src/reports';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState, type LanguageState } from '../src/state';
@@ -31,8 +32,6 @@ describe('eventsThatCannotChangeInbox (decisions.md 68)', () => {
     const seen = new Set(language.map((e) => e.type));
     for (const type of eventsThatCannotChangeInbox) expect(seen.has(type), type).toBe(true);
     expect(eventsThatCannotChangeInbox.has('v1.Redacted')).toBe(false);
-    expect(onlyQuietEvents([])).toBe(true);
-    expect(onlyQuietEvents([{ type: 'v1.Redacted' }])).toBe(false);
   });
 
   it('a tail of only quiet events leaves every Inbox row, every title and the progress unchanged', () => {

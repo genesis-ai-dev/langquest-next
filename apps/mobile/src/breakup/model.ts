@@ -4,7 +4,7 @@
 // to a template becomes its next version or a copy for some languages.
 // Screens and hooks are in parts.tsx and useBreakup.ts.
 import {
-  bookParts, partCount, sameParts, templateBooks, wayCovers, wayPartCount, parseRef,
+  bookParts, defineLibraryItem, partCount, publishLibraryVersion, sameParts, templateBooks, wayCovers, wayPartCount, parseRef,
   type LibraryItemView, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import { bookNameOf, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
@@ -23,8 +23,6 @@ export const WAY_ITEMS = [
 ] as const;
 /** Every book waiting to be broken up, one at a time. */
 export const LATER_ITEM = 'langquest.bible.book-by-book';
-/** What the books FIA leaves out are broken up with, when the admin says "by chapter". */
-export const CHAPTERS_ITEM = 'langquest.bible.chapters';
 /** The book the ways are shown with: short, and every way breaks it up (FIA too). */
 export const SAMPLE_BOOK = 'RUT';
 /** Books a preview offers, the sample first. */
@@ -218,7 +216,7 @@ export function groupNames(entries: { name: string; from: string }[]): { name: s
   return [...out].map(([name, from]) => ({ name, from }));
 }
 
-export interface Piece {
+interface Piece {
   /** "Ruth 1:1–7", "Ruth 2". */
   label: string;
   /** How many verses it covers, for the bar. */
@@ -282,9 +280,9 @@ export function copyOffOps(c: {
     ? { orgId: sub.sourceOrgId, orgName: sub.sourceOrgName, itemId: sub.sourceItemId, docHash: c.from }
     : { orgId: c.orgId, orgName: c.orgName, itemId: c.item.itemId, docHash: c.from };
   return [
-    { type: 'v1.LibraryItemDefined', payload: { itemId: c.itemId, kind: 'template', name: c.name, description: c.item.description, copiedFrom } },
-    { type: 'v1.LibraryVersionPublished', payload: { itemId: c.itemId, kind: 'template', docHash: c.from } },
-    ...(c.next !== c.from ? [{ type: 'v1.LibraryVersionPublished' as const, payload: { itemId: c.itemId, kind: 'template' as const, docHash: c.next } }] : [])
+    ...defineLibraryItem(null, { itemId: c.itemId, kind: 'template', name: c.name, description: c.item.description, copiedFrom }),
+    ...publishLibraryVersion(null, { itemId: c.itemId, kind: 'template', docHash: c.from }),
+    ...(c.next !== c.from ? publishLibraryVersion(null, { itemId: c.itemId, kind: 'template', docHash: c.next }) : [])
   ];
 }
 
@@ -302,7 +300,7 @@ export function copyName(base: string, languages: string[]): string {
 
 // ---- the walk-through ---------------------------------------------------------------------------
 
-export interface LessonSlide {
+interface LessonSlide {
   title: string;
   text: string;
   /** Folders and what is recorded in them, for the storytelling and Bible slides. */
@@ -382,7 +380,7 @@ export function verseSays(says: string): string {
 // ---- which languages use which way, and where numberings clash -------------------------
 
 /** A language and the template item it uses, as the server lists template users. */
-export interface TemplateUse {
+interface TemplateUse {
   language_id: string;
   item_id: string;
 }
@@ -429,7 +427,7 @@ export function clashShown<T>(clash: T | null, key: string, ignored: string | nu
 }
 
 /** A row of the server's list of who uses which template (`library_template_users`). */
-export interface TemplateUserRow {
+interface TemplateUserRow {
   language_id: string;
   item_id: string;
   unit_prefix: string;

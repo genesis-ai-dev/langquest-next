@@ -3,7 +3,7 @@
 // and stops scrolling under the finger while the part moves.
 import { useMemo, useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
-import type { DragScroll } from './useDragRows';
+import type { DragScroll } from '../ui/useDragRows';
 
 export function useDragScroll() {
   const ref = useRef<ScrollViewInstance>(null);

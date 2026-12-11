@@ -256,7 +256,7 @@ describe('POST /api/relay', () => {
     };
     const madeAts: (number | undefined)[] = [];
     const accounts = (state: Record<string, unknown> | { error: RpcAnswer['error'] }, calls: string[]): Omit<AccountDeps, 'rootKeys' | 'verify' | 'sha256'> => ({
-      state: async (a) => { calls.push('state'); madeAts.push(a.madeAt); return 'error' in state ? { data: null, error: state.error } : { data: state, error: null }; },
+      state: async (a) => { calls.push('state'); madeAts.push(a.madeAt); return 'error' in state ? { data: null, error: state.error as RpcAnswer['error'] } : { data: state, error: null }; },
       finish: async (a) => { calls.push('finish'); madeAts.push(a.madeAt); return { data: { orgId: a.pass.orgId, email: 'ye-1@people.langquest.org', signIn: true }, error: null }; },
       preview: async () => { calls.push('preview'); return { data: null, error: null }; },
       createUser: async (a) => { calls.push(`createUser ${a.id} ${a.chainKey}`); return { error: null }; },

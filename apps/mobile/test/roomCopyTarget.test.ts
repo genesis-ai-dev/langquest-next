@@ -24,7 +24,7 @@ vi.mock('../src/session/localPersonModel', () => ({
   membershipOf: (p: { orgId: string; languageId: string } | null) => p
 }));
 vi.mock('../src/nearby/nearbyLibrary.native', () => ({ phoneDocs: { head: async () => null, text: async () => null, keep: async () => true }, phoneLabels: { lang: async () => null } }));
-vi.mock('../src/account/chainNames', () => ({ noteChainNames: async (_actorId: string, names: { profileId: string; name: string }[]) => { fake.chainNames.push(names); } }));
+vi.mock('../src/nearby/chainNames', () => ({ noteChainNames: async (_actorId: string, names: { profileId: string; name: string }[]) => { fake.chainNames.push(names); } }));
 
 function client(need: { now: CopyNeed }) {
   return {

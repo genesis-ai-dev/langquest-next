@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { pathBeside } from '../../../../scripts/testFiles';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ownTempDirs, sweepTempDirs, testTempDir } from '../../../../scripts/testTempDirs';
 
@@ -21,7 +21,7 @@ import { ownTempDirs, sweepTempDirs, testTempDir } from '../../../../scripts/tes
  * its bound exists to stop, and must fail there, so the test is known to be
  * able to catch it.
  */
-const HARNESS = fileURLToPath(new URL('./orgFolderHeap.ts', import.meta.url));
+const HARNESS = pathBeside('./orgFolderHeap.ts', import.meta.url);
 /** Below the isolate's 128 MB, for the memory the isolate spends outside V8's old space. */
 const HEAP_MB = 112;
 /**

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseJsonc } from '../../../scripts/env-files.mjs';
@@ -7,7 +7,7 @@ import { ownsResponse } from '../worker/securityHeaders';
 
 /** The ops dashboard's paths reach its Worker through the binding, and nothing else does (decisions.md 160). */
 
-const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')) as {
+const config = parseJsonc(readBeside('../wrangler.jsonc', import.meta.url)) as {
   assets: { run_worker_first: string[] };
   services?: { binding: string; service: string; entrypoint?: string }[];
   env: { preview: { services?: unknown } };

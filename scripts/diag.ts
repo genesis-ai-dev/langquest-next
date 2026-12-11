@@ -23,7 +23,7 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { LINES_VERSION, REDUCER_VERSION } from '../packages/core/src/index';
-import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from './diagSignals';
+import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
 
 if (process.argv.includes('--hosted')) {
   const rest = process.argv.slice(1).filter((a) => a !== '--hosted');

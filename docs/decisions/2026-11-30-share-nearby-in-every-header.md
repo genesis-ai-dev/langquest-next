@@ -92,3 +92,7 @@ Amended (2026-12-08, Carl Sauder): the button says "needs you", with
 attention's amber dot, while a card on Share nearby waits on the person, and
 its small people badge marks a share they tapped for, in place of a meeting
 (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+
+Amended (2026-12-10, Carl Sauder): Sync and offline has one row for nearby,
+Share nearby. Giving LangQuest to a new person is on Share nearby alone
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).

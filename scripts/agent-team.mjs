@@ -9,7 +9,7 @@
 // starts workers and gives a verdict with its change; a reviewer reads only
 // the change; then `gate` below decides, in code, whether the change merges
 // without a person or waits for a developer. No agent can change this file
-// (scripts/user-issues.mjs FIX_REFUSED), and the mode is a file on main.
+// (scripts/user-issues-fix.mjs FIX_REFUSED), and the mode is a file on main.
 //
 //   node scripts/agent-team.mjs review-needed <dir>
 //                                        writes yes=true|false to GITHUB_OUTPUT: whether the reviewer must read
@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkVet, runUrl } from './tutorial-review.mjs';
+import { PLAN_TEXT } from './watch-model.mjs';
 
 export { checkVet };
 
@@ -103,8 +104,8 @@ export function verdictOf(raw) {
 
 // ---- when the cause is not proven yet ------------------------------------------------------------
 
-/** The longest of a plan's words (server/userIssues.ts PLAN_TEXT holds the same numbers). */
-export const NEXT_LIMITS = { do: 300, steps: 600 };
+/** The longest of a plan's words (scripts/watch-model.mjs PLAN_TEXT, which server/userIssues.ts checks against). */
+export const NEXT_LIMITS = { do: PLAN_TEXT.next, steps: PLAN_TEXT.steps };
 /** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
 export const NEXT_HOURS = { min: 0.25, max: 168 };
 /** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */

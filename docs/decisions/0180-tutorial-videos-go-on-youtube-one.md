@@ -72,13 +72,23 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-11, the developer who approves LAN-300's draft fix): English
-first held for every version, and the project's day now ends each run after
-about 23 uploads, not 100. From 2026-12-01 to 12-04 all 92 uploads were
-English, since some nights made about 50 new English versions, and Spanish
-versions chosen on 12-01 still waited on 12-11 (LAN-300). Now English, then
-French, then the others by the plan's place holds for a video not on YouTube
-yet, which goes first. New versions of videos already up take turns, one of
-each language at a time in that same order (`takeTurns` in
-`server/tutorialPublisher.ts`), so each channel gets new versions each day.
-Reverse if: a language needs its new versions before the others' on purpose.
+Amended (2026-12-11, the agent team for LAN-300, for the developer who merges it to confirm):
+English first, then French, now holds only for a video with nothing on its
+channel yet. Each run ends at YouTube's day of units after about 23 uploads
+(`youtube_quotaExceeded`, every run from 1 to 11 December but one), not at
+100, and English and French and Spanish are filmed each night (183,
+amended). A night that filmed about 50 English videos again took every
+upload of the next days: from 1 to 4 December all 92 uploads were English,
+and Spanish had none from 9 to 11 December while 47 Spanish films waited,
+the oldest since 1 December. Now a new film of a video already up goes
+after every video with nothing up yet, and the languages take turns among
+those new films: each language's longest-waiting one, then each language's
+next (migration `*_tutorial_new_films_take_turns.sql`). On 11 December's
+queue the day's 23 would have been 5 English, 9 French and 9 Spanish. A
+first video still goes up first, English first, since a channel without it
+shows people nothing; a new film only replaces a video they can already
+watch. Rejected: oldest choice first across all languages (a night's films
+are chosen minutes apart by language, so whichever language's intake ran
+first would still take the day). Reverse if: the team wants English's new
+films up before the other languages' again (then English takes the day
+whenever it is filmed again in bulk).

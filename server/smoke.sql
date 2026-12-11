@@ -55,7 +55,9 @@ do $$ begin
     raise exception 'language membership row wrong';
   end if;
   if not public.language_listed('org1', 'L1') then raise exception 'L1 should be listed'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 't1', 'L1')) <> 'translator' then raise exception 't1 should translate L1'; end if;
+  if array(select unnest(public.org_privileges('org1', 't1', 'L1')) order by 1) <> array['fill_reference', 'send_to_reviewers', 'translate', 'view_status'] then
+    raise exception 't1 should hold the translator role at L1, holds %', public.org_privileges('org1', 't1', 'L1');
+  end if;
   if cardinality(public.org_privileges('org1', 't1', null)) <> 0 then raise exception 't1 holds nothing at org scope'; end if;
 end $$;
 
@@ -516,7 +518,9 @@ select * from public.append_events(format('[
 ]', lpad(((extract(epoch from now()) * 1000)::bigint - 30000)::text, 15, '0'))::jsonb);
 select set_config('request.jwt.claim.sub', 't1', false);
 do $$ declare r record; begin
-  if public.effective_role_of(public.org_privileges('org1', 't1', 'L1')) <> 'translator' then raise exception 't1 should be a translator again'; end if;
+  if array(select unnest(public.org_privileges('org1', 't1', 'L1')) order by 1) <> array['fill_reference', 'send_to_reviewers', 'translate', 'view_status'] then
+    raise exception 't1 should be a translator again, holds %', public.org_privileges('org1', 't1', 'L1');
+  end if;
   select * into r from public.append_events(format('[
     {"id":"e7c1","type":"v1.TakeSubmitted","orgId":"org1","streamId":"L1","actorId":"t1","deviceId":"dB","hlc":"%s:000000:dB","payload":{"takeId":"take-old"}}
   ]', lpad(((extract(epoch from now()) * 1000)::bigint - 2 * 86400000)::text, 15, '0'))::jsonb);
@@ -809,7 +813,7 @@ declare v_org text; n int; v_actor text;
 begin
   v_org := public.redeem_invite_v2('tok-secret-1');
   if v_org <> 'org1' then raise exception 'redeem returned %', v_org; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'newbie', 'L1')) is null then raise exception 'membership not granted'; end if;
+  if cardinality(public.org_privileges('org1', 'newbie', 'L1')) = 0 then raise exception 'membership not granted'; end if;
   select actor_id into v_actor from public.events
     where stream_id = '_org' and type = 'v1.MemberAdded' and payload->>'profileId' = 'newbie';
   if v_actor <> 'service' then raise exception 'membership granted under actor %, not service', v_actor; end if;
@@ -886,7 +890,7 @@ begin
   if n <> 0 then raise exception 'a request wrote to the log'; end if;
   -- An asker cannot admit themselves.
   begin
-    perform public.decide_join_request('req1', true, 'org_admin');
+    perform public.decide_join_request_v2('req1', true, 'org_admin');
     raise exception 'asker admitted themselves';
   exception when sqlstate '42501' then null;
   end;
@@ -898,15 +902,15 @@ declare n int;
 begin
   -- Accepting without a role is refused: a membership needs one.
   begin
-    perform public.decide_join_request('req1', true, null);
+    perform public.decide_join_request_v2('req1', true, null);
     raise exception 'accepted with no role';
   exception when sqlstate '22023' then null;
   end;
-  perform public.decide_join_request('req1', true, 'lang_lead');
+  perform public.decide_join_request_v2('req1', true, 'lang_lead');
   select count(*) into n from public.events
     where stream_id = '_org' and type = 'v1.JoinDecided' and payload->>'requestId' = 'req1' and (payload->>'accepted')::boolean;
   if n <> 1 then raise exception 'JoinDecided not appended'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker', 'L1')) is null then raise exception 'asker not admitted'; end if;
+  if cardinality(public.org_privileges('org1', 'asker', 'L1')) = 0 then raise exception 'asker not admitted'; end if;
   select count(*) into n from public.join_requests where id = 'req1';
   if n <> 0 then raise exception 'decided request left open'; end if;
 end $$;
@@ -941,10 +945,10 @@ begin
   exception when sqlstate '22023' then null;
   end;
   perform public.decide_join_request_v2('req-scope', true, 'lang_lead', '{"level":"language","languageId":"din"}');
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', 'din')) is null then raise exception 'asker-scope not admitted to din'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', 'nus')) is not null then raise exception 'asker-scope admitted beyond din'; end if;
-  if public.effective_role_of(public.org_privileges('org1', 'asker-scope', null)) is not null then raise exception 'asker-scope admitted org-wide'; end if;
-  -- Asking again after the decision is a no-op, as for the old signature.
+  if cardinality(public.org_privileges('org1', 'asker-scope', 'din')) = 0 then raise exception 'asker-scope not admitted to din'; end if;
+  if cardinality(public.org_privileges('org1', 'asker-scope', 'nus')) <> 0 then raise exception 'asker-scope admitted beyond din'; end if;
+  if cardinality(public.org_privileges('org1', 'asker-scope', null)) <> 0 then raise exception 'asker-scope admitted org-wide'; end if;
+  -- Asking again after the decision is a no-op.
   perform public.decide_join_request_v2('req-scope', true, 'lang_lead', '{"level":"language","languageId":"din"}');
 end $$;
 

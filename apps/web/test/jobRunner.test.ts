@@ -196,7 +196,7 @@ describe('the job runner object', () => {
     await settle();
     expect(await o.run()).toBe('started');
     expect(container.starts[1]!.entrypoint).toEqual(['node', 'v2.mjs', 'sync', '--all']);
-    expect(storage.data.get<RunMark>('run' as never)).toMatchObject({ all: true });
+    expect(storage.data.get('run') as RunMark).toMatchObject({ all: true });
     expect(storage.data.has('allDue')).toBe(false);
     container.exit(0);
     await settle();
@@ -294,7 +294,7 @@ describe('the job runner object', () => {
 
   it('names a job its settings refuse, for the tick\'s run (jobsModel.ts startFailureClass)', async () => {
     const saved = env.API_URL;
-    (env as { API_URL?: string }).API_URL = undefined;
+    (env as { API_URL?: string | undefined }).API_URL = undefined;
     try {
       const { container, object } = job('blob-reconcile');
       await expect(object().tick()).rejects.toThrow(/^not_configured: blob reconcile: API_URL not set/);

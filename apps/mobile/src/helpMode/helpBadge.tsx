@@ -121,7 +121,7 @@ export function HelpHost(props: { id: string; children: ReactNode }) {
 }
 
 /** Inside a sheet that opened a help host (kit's Sheet): while it is on top, help dims and numbers here. */
-export function HelpHostLayer(props: { id: string }) {
+function HelpHostLayer(props: { id: string }) {
   const slot = useContext(HelpLayerContext);
   return slot?.host === props.id ? <>{slot.layer}</> : null;
 }

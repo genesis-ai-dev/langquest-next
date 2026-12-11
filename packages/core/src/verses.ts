@@ -16,7 +16,7 @@ export type PartMark = { t: 'next' } | { t: 'join' } | { t: 'set'; s: number; e:
 /** The verses a part holds: indexes s to e, and how it got them. */
 export interface PartLabel { s: number; e: number; kind: 'next' | 'join' | 'set' }
 
-export interface PartVerses {
+interface PartVerses {
   labels: (PartLabel | null)[];
   /** Every label inside the passage and in order down the list. */
   ok: boolean;
@@ -62,7 +62,7 @@ const labelAbove = (labels: readonly (PartLabel | null)[], i: number) => {
 };
 
 /** What a tap on part i's space does, and why. */
-export type PartTap =
+type PartTap =
   | { ok: true; marks: PartMark[]; labels: (PartLabel | null)[]; how: 'next' | 'joinFallback' | 'join' | 'split' }
   | { ok: false; why: 'start' | 'nothingToJoin' | 'gapAbove' | 'noRoom' };
 
@@ -135,13 +135,6 @@ export function skippedVerses(labels: readonly (PartLabel | null)[]): { s: numbe
   return out;
 }
 
-/** The verses after the last label, or null when every verse has a part. */
-export function versesStillToLabel(labels: readonly (PartLabel | null)[], count: number): { s: number; e: number } | null {
-  let cursor = -1;
-  for (const l of labels) if (l) cursor = Math.max(cursor, l.e);
-  return cursor + 1 < count ? { s: cursor + 1, e: count - 1 } : null;
-}
-
 // ---- the record (v1.CardVerseSet) ----------------------------------------------------
 
 /** The stored marks of a list of cards, as positions in the passage's verses. A chosen verse the passage no longer has reads as no mark. */
@@ -158,7 +151,7 @@ export function partMarksFor(state: LanguageState, unitId: string, cards: readon
 }
 
 /** A position mark as it is stored. */
-export function cardVerseMark(mark: PartMark, verses: readonly string[]): CardVerseMark {
+function cardVerseMark(mark: PartMark, verses: readonly string[]): CardVerseMark {
   if (!mark) return { mark: 'none' };
   if (mark.t !== 'set') return { mark: mark.t };
   return { mark: 'set', from: verses[mark.s]!, to: verses[mark.e]! };

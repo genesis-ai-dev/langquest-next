@@ -11,13 +11,13 @@ import { githubApi, type GitHubEnv } from './githubApi';
  * Claude token. A reading that could not be made says why; nothing is ever
  * shown as zero.
  */
-export const PLAN_WORKFLOW = 'claude-plan.yml';
-export const PLAN_JOB = 'read';
+const PLAN_WORKFLOW = 'claude-plan.yml';
+const PLAN_JOB = 'read';
 const TITLE = 'Claude plan';
 
-export interface PlanWindow { used: number; resetsAt: string }
-export interface PlanReading { week: PlanWindow | null; fiveHour: PlanWindow | null; readAt: string | null; said: string | null }
-export interface ClaudePlan extends PlanReading {
+interface PlanWindow { used: number; resetsAt: string }
+interface PlanReading { week: PlanWindow | null; fiveHour: PlanWindow | null; readAt: string | null; said: string | null }
+interface ClaudePlan extends PlanReading {
   repo: string;
   run: { url: string; at: string; conclusion: string | null } | null;
 }

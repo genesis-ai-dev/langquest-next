@@ -16,7 +16,7 @@ export interface ExportItem {
 export const isOpen = (e: ExportItem | undefined): boolean => e?.status === 'queued' || e?.status === 'running';
 
 /** The key of the words for where an export stands, with the numbers they hold. */
-export type ExportLine =
+type ExportLine =
   | { key: 'orgExport.waiting' | 'orgExport.reading' | 'orgExport.log' | 'orgExport.ready' | 'orgExport.failed' | 'orgExport.expired' }
   | { key: 'orgExport.audio'; done: number; total: number };
 

@@ -7,16 +7,16 @@
 import {
   draftsBy, feedbackIsMine, isCompleteState,
   type FlowStepStatus, type KindDef, type KindStatus, type LanguageState, type OrgState, type PassageLines, type PassageNote, type PassageState,
-  type RecordEntry, type ReviewView, type Version
+  type RecordEntry, type ReviewView
 } from '@langquest-next/core';
-import { edgeFor, type ScreenId } from '../shell/flow';
+import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
 import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
-import { edgeAllowed, type Session } from '../shell/session';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { canGo, type Session } from '../shell/session';
+import { checkName, stepTitle } from '../flows/kindsModel';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,
@@ -33,12 +33,6 @@ export interface RecordCan extends KindRowCan {
   keep: boolean;
 }
 
-/** May this session take the edge from the record to `to` (flow.ts gate)? */
-function canGo(s: Session, to: ScreenId): boolean {
-  const edge = edgeFor('passage_record', to);
-  return !!edge && edgeAllowed(edge, s);
-}
-
 /** What the person looking may do on a passage's record, from their privileges here. */
 export function recordCan(s: Session): RecordCan {
   // Looking in, read-only (decisions.md 158): an admin's privileges still hold
@@ -46,10 +40,10 @@ export function recordCan(s: Session): RecordCan {
   // sheet, Something else? or Undo suggests a check could be asked, logged or moved past.
   if (s.readOnly) return { record: false, review: false, ask: false, log: false, skip: false, override: false, undo: false, withdraw: false, note: false, keep: false };
   return {
-    record: canGo(s, 'workspace'),
-    review: canGo(s, 'review_capture'),
-    ask: canGo(s, 'ask_someone'),
-    log: canGo(s, 'add_record'),
+    record: canGo(s, 'passage_record', 'workspace'),
+    review: canGo(s, 'passage_record', 'review_capture'),
+    ask: canGo(s, 'passage_record', 'ask_someone'),
+    log: canGo(s, 'passage_record', 'add_record'),
     skip: s.can('translate') || s.can('review') || s.can('assign_work'),
     override: s.can('override_checkpoints'),
     undo: s.can('translate') || s.can('review') || s.can('assign_work') || s.can('override_checkpoints'),
@@ -112,7 +106,7 @@ export type RecordMain =
   | { id: 'record'; label: string; icon: IconName }
   | { id: 'ask'; label: string; icon: IconName; kindId: string };
 
-export interface RecordModel {
+interface RecordModel {
   /** This person answers feedback on the latest version (its author, who may record and keep). */
   answersMine: boolean;
   /** The feedback "Hear the feedback" is about. */
@@ -236,7 +230,7 @@ export function currentCheck(p: PassageState, currentStepId: string | undefined)
   return step && kind ? { step, kind } : undefined;
 }
 
-export type ElseOptionId = 'recordSomeone' | 'checkSomeone' | 'myself' | 'already' | 'notNow' | 'newVersion' | 'movePast';
+type ElseOptionId = 'recordSomeone' | 'checkSomeone' | 'myself' | 'already' | 'notNow' | 'newVersion' | 'movePast';
 export interface ElseOption { id: ElseOptionId; label: string; sub: string; icon: IconName; kindId?: string; stepId?: string; produces?: boolean }
 
 /**
@@ -289,7 +283,7 @@ export function elseOptions(o: {
 }
 
 /** The checkpoint a step waits for, by its checks' one names (decision 91). */
-export function lockedNameFor(p: PassageState, step: FlowStepStatus, kinds: KindDef[]): string | undefined {
+function lockedNameFor(p: PassageState, step: FlowStepStatus, kinds: KindDef[]): string | undefined {
   const gate = step.lockedBy ? p.steps.slice(0, step.index).find((st) => st.step.checkpoint && !st.complete && !st.override) : undefined;
   return gate ? stepTitle(gate.step.kindIds, kinds) : undefined;
 }
@@ -393,7 +387,7 @@ export function stepMove(st: PathStep, o: { p: PassageState; can: RecordCan; ear
 }
 
 /** What a button on a check's row does: along an edge, send it on with one tap, set it aside (after the sheet closes), or take back your review. */
-export type RowMove = RecordMove | { id: 'send'; kindId: string } | { id: 'skip'; kindId: string; stepId: string } | { id: 'undoReview'; reviewId: string };
+type RowMove = RecordMove | { id: 'send'; kindId: string } | { id: 'skip'; kindId: string; stepId: string } | { id: 'undoReview'; reviewId: string };
 
 /** Where a check's row button goes; a request asked of this person travels with "do" (the check answers it). */
 export function rowMove(a: RowAction, k: KindStatus, o: { produces: boolean; stepId: string; askedMe: boolean }): RowMove | undefined {
@@ -408,7 +402,7 @@ export function rowMove(a: RowAction, k: KindStatus, o: { produces: boolean; ste
 }
 
 /** The ways forward on "Something else?" that move: someone else, already done, new version, and the rest are sheets (the screen's). */
-export type ElseMove = RecordMove | { id: 'skip'; kindId: string; stepId: string } | { id: 'override'; stepId: string };
+type ElseMove = RecordMove | { id: 'skip'; kindId: string; stepId: string } | { id: 'override'; stepId: string };
 
 export function elseMove(o: ElseOption): ElseMove {
   if (o.id === 'recordSomeone') return goTo('ask_someone', { what: 'record' });
@@ -495,7 +489,7 @@ export function askForLabel(kindId: string, kinds: KindDef[], p?: Pick<PassageSt
  * it was given: a review through a link that the step does not count is
  * still a check that was done (LAN-200).
  */
-export function lastReview(p: Pick<PassageState, 'reviews'>, kindId: string): ReviewView | undefined {
+function lastReview(p: Pick<PassageState, 'reviews'>, kindId: string): ReviewView | undefined {
   return [...p.reviews].reverse().find((r) => r.kindId === kindId);
 }
 
@@ -540,7 +534,7 @@ export function historyHelp(e: RecordEntry): string | undefined {
 }
 
 /** The one small button on a history entry: take it back, withdraw it, or report it. */
-export type HistoryAction =
+type HistoryAction =
   | { id: 'undo'; departureId: string; type: string }
   | { id: 'undoReview'; reviewId: string }
   | { id: 'undoNote'; noteId: string }

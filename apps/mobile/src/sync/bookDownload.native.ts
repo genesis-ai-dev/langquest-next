@@ -48,7 +48,7 @@ export function bookDownloadState(): BookDownloadState {
 }
 
 /** What runs now, by its book's name, where a new download must wait for it: a server download or a teammate's save. */
-export function downloadRunning(): string | null {
+function downloadRunning(): string | null {
   if (serverDownloadRuns(state.server)) return state.server!.what;
   return state.teammate?.what ?? null;
 }

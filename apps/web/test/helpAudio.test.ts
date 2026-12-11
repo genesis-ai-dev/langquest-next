@@ -18,8 +18,9 @@ function bucket(objects: Record<string, string>): BlobBucket {
 
 const deps = (objects: Record<string, string>): ApiDeps => ({
   profileOf: async () => null,
+  orgsOf: async () => [],
   reports: async () => null,
-  blobs: { bucket: bucket(objects), serviceKey: 'k', mayUse: async () => false, record: async () => {} } as unknown as ApiDeps['blobs']
+  blobs: { bucket: bucket(objects), serviceKey: 'k', mayUse: async () => false, record: async () => {} } as unknown as NonNullable<ApiDeps['blobs']>
 });
 
 describe('/api/help-audio', () => {

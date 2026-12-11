@@ -1,0 +1,434 @@
+// Draft fixes and an admin's instructions: what a fix may change, what Claude's fix.json says, the words on
+// the pull request and the issue, and which issues Claude takes first (scripts/user-issues.mjs fix-context,
+// fix-patch, fix-paths and fix-open run them). Plain Node with no packages, as every file the watch copies
+// before Claude runs.
+import { createHash } from 'node:crypto';
+import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
+import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
+import { decisionLines, planNext, readsOf, REPAIR_MAX, verdictOf } from './agent-team.mjs';
+import { cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW } from './user-issues-text.mjs';
+import { SYNC_STATUSES } from './user-issues-linear.mjs';
+
+/** The steps to the screen of a display fix, as the manager writes them beside fix.json (never part of the change). */
+export const PICTURE_SPEC = 'picture.spec.ts';
+
+// ---- draft fixes (decisions.md 202, amended) ----------------------------------------------------
+//
+// Each new issue gets a draft pull request with Claude's fix, written in three jobs that trust
+// each other less as they go (.github/workflows/user-issues.yml): Claude edits a checkout with
+// no key and no shell; a job with no key applies the patch and runs the checks; a job that runs
+// nothing of the patch pushes it and opens the pull request. Its checks run when a person marks
+// it Ready for review, since what people wrote shaped the code.
+
+/** At most this many new issues get a draft fix in one run; the rest are only filed. */
+export const FIX_MAX = 3;
+/**
+ * The watch's own scripts: every file the workflow copies before Claude runs (.github/workflows/user-issues.yml),
+ * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
+ * scripts/userIssues.test.ts holds every copied file to it.
+ */
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-team|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay)\.(mjs|d\.mts)$/;
+/**
+ * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
+ * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
+ */
+export const FIX_REFUSED = [
+  /^\.github\//, /^\.githooks\//, /(^|\/)\.env/, /(^|\/)package(-lock)?\.json$/, /(^|\/)\.npmrc$/,
+  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^\.user-issues\//,
+  /(^|\/)\.git(\/|$)/,
+  // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
+  /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
+];
+export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000 };
+/** The checks the job with no key ran, as it may say them; anything else is "not run". */
+const CHECK_RESULTS = ['passed', 'failed', 'none'];
+export const REPO = 'genesis-ai-dev/langquest-next';
+export const FIX_BOT = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
+
+/** The branch a draft fix goes on, and the issue of such a branch (null for any other). */
+export const fixBranch = (issue) => `user-issue/${issue.toLowerCase()}`;
+export const ISSUE_OF_BRANCH = (ref) => {
+  const id = /^user-issue\/([a-z]{1,10}-[0-9]{1,7})$/.exec(String(ref ?? ''))?.[1]?.toUpperCase() ?? '';
+  return ISSUE_ID.test(id) ? id : null;
+};
+
+// pathsOf and oldPathsOf are tutorial-review.mjs's, whose fix jobs read patches the same way.
+
+/** Why a draft fix may not go on, or null: a path it may never change, or too much to review. */
+export function fixRefusal(paths, bytes) {
+  if (!paths.length) return 'it changes nothing';
+  const odd = (p) => p.startsWith('/') || /["\\\x00-\x1f]/.test(p) || p.split('/').includes('..');
+  const bad = paths.find((p) => odd(p) || FIX_REFUSED.some((r) => r.test(p)));
+  if (bad !== undefined) return `it changes ${bad}, which a draft fix may not`;
+  if (paths.length > FIX_LIMITS.files) return `it changes ${paths.length} files, more than ${FIX_LIMITS.files}`;
+  if (bytes > FIX_LIMITS.bytes) return `it is ${Math.round(bytes / 1000)} KB, more than ${FIX_LIMITS.bytes / 1000}`;
+  return null;
+}
+
+/** At most this many changes to an issue in Linear from one instruction, and their words' lengths. */
+export const LINEAR_CHANGES = { max: 5, comment: 1000, title: 120, status: 40 };
+
+/**
+ * The changes to the issue in Linear that the issue manager chose from an admin's instruction (`linear` in
+ * fix.json): its status by the team's name for it, its priority (0 none, 1 urgent, 2 high, 3 medium, 4 low),
+ * its title, a comment, or the issue it duplicates. Claude reads what the admin meant; no list of words
+ * decides it. Only these kinds, on this issue only, and fixOpen makes them only in a run with an admin's
+ * instruction. Anything else is dropped.
+ */
+export function linearChanges(raw) {
+  const out = [];
+  for (const c of Array.isArray(raw) ? raw : []) {
+    if (!isObj(c)) continue;
+    if (typeof c.status === 'string' && c.status.trim()) {
+      // The deploy's statuses belong to linear-sync.mjs, which sets them from what shipped.
+      if (!SYNC_STATUSES.includes(c.status.trim().toLowerCase())) out.push({ status: cut(c.status.trim(), LINEAR_CHANGES.status) });
+    }
+    else if (Number.isInteger(c.priority) && c.priority >= 0 && c.priority <= 4) out.push({ priority: c.priority });
+    else if (typeof c.title === 'string' && c.title.trim()) out.push({ title: cut(redact(c.title.trim()), LINEAR_CHANGES.title) });
+    else if (typeof c.comment === 'string' && c.comment.trim()) out.push({ comment: cut(redact(lines(c.comment)), LINEAR_CHANGES.comment) });
+    else if (typeof c.duplicateOf === 'string' && ISSUE_ID.test(c.duplicateOf)) out.push({ duplicateOf: c.duplicateOf });
+  }
+  return out.slice(0, LINEAR_CHANGES.max);
+}
+
+/**
+ * fix.json as Claude wrote it: what the change does and how it is tested, or why there is no
+ * fix. It goes into a public pull request, so addresses are taken out.
+ */
+export function checkFix(raw) {
+  const o = isObj(raw) ? raw : {};
+  const noFix = cut(text(o.noFix), FIX_LIMITS.noFix);
+  const summary = cut(text(o.summary), FIX_LIMITS.summary);
+  // The manager's verdict and reasoning (scripts/agent-team.mjs verdictOf), addresses out.
+  const v = verdictOf(o);
+  const next = v.next ? { ...v.next, do: redact(v.next.do), steps: redact(v.next.steps) } : null;
+  const team = { verdict: v.verdict, cause: redact(v.cause), proof: redact(v.proof), why: redact(v.why), twins: redact(v.twins), display: v.display, askFirst: v.askFirst, next };
+  // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
+  // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
+  const linear = linearChanges(o.linear);
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
+}
+
+/**
+ * The one general rule the manager learned from an admin's instruction (`lesson` in fix.json; 2026-12-04): one
+ * line, addresses out, cut to LESSON_MAX. Kept only in a run with an instruction (fixOpen), for later runs.
+ */
+export function lessonOf(raw) {
+  const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
+  return one ? cut(one, LESSON_MAX) : null;
+}
+
+/** How many of each the manager starts with (migration 20261204180000 ops_agent_choices holds the same). */
+export const CHOICES = { lessons: 40, answers: 12, handled: 12 };
+
+/**
+ * How the admins decide, for issue.json `choices` (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md):
+ * the rules the manager learned from their answers, their last instructions on any issue with Claude's answers,
+ * and the issues they closed on the dashboard with what the team had said. Words redacted. Null when there are none.
+ */
+export function choicesOf(raw) {
+  const o = isObj(raw) ? raw : {};
+  const list = (v, n) => (Array.isArray(v) ? v.filter(isObj).slice(0, n) : []);
+  const word = (v, max) => cut(redact(text(v)).replace(/\s+/g, ' ').trim(), max) || null;
+  const lessons = list(o.lessons, CHOICES.lessons).map((l) => ({ rule: word(l.text, LESSON_MAX), issue: ISSUE_ID.test(text(l.issue)) ? l.issue : null })).filter((l) => l.rule);
+  const answers = list(o.answers, CHOICES.answers).map((a) => ({ issue: ISSUE_ID.test(text(a.issue)) ? a.issue : null, at: text(a.at) || null, admin: word(a.text, 600), claude: word(a.answer, 600) })).filter((a) => a.admin);
+  const handled = list(o.handled, CHOICES.handled).filter((h) => ISSUE_ID.test(text(h.issue)))
+    .map((h) => ({ issue: h.issue, at: text(h.at) || null, closedAs: text(h.closed).replace(/^state:/, '') || null, teamSaid: [text(h.verdict), text(h.reason)].filter(Boolean).join(', ') || null }));
+  return lessons.length || answers.length || handled.length ? { lessons, answers, handled } : null;
+}
+
+/**
+ * The issue's card as the manager writes it once it knows the cause (`card` in fix.json; 2026-12-04, LAN-381):
+ * a title and the four lines in the order of a report (who saw what and where, what is wrong, the cause, the fix),
+ * each cut to its limit, addresses out. It replaces the card the watch wrote before anyone read the code, on the
+ * dashboard and in Linear. Null when the manager wrote none, or one without what is wrong and what fixes it.
+ */
+export function cardOf(raw) {
+  if (!isObj(raw)) return null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw) };
+  return card.problem && card.solution ? card : null;
+}
+
+/** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
+export function cardText(card) {
+  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['The fix', card.solution]]
+    .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
+}
+
+/**
+ * The changes in Linear that put the manager's card on an issue the watch filed: the title, and the card in place
+ * of the summary the watch wrote above its facts. An issue a person filed keeps the person's words (null).
+ */
+export function cardInLinear(issue, card) {
+  const d = String(issue?.description ?? '');
+  const at = d.indexOf(WATCH_SAW);
+  if (!card || at < 0 || !String(issue?.title ?? '').startsWith(ISSUE_PREFIX)) return null;
+  const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
+  if (card.title && `${ISSUE_PREFIX}${card.title}` !== issue.title) out.title = `${ISSUE_PREFIX}${card.title}`;
+  return out.description === d && !out.title ? null : out;
+}
+
+/** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */
+export function checkResults(raw) {
+  const o = isObj(raw) ? raw : {};
+  const one = (v) => (CHECK_RESULTS.includes(v) ? v : 'not run');
+  return { typecheck: one(o.typecheck), tests: one(o.tests) };
+}
+
+const said = (r, what) => ({ passed: `${what} passed`, failed: `${what} **failed**`, none: `no ${what} near the change`, 'not run': `${what} did not run` })[r];
+
+/**
+ * The pull request's body: what happens to it and why (the gate's words), then Claude's words about
+ * the code and the team's reasoning, never what people wrote (they stay in Linear).
+ */
+export function fixBody(issue, fix, checks, run, team = null) {
+  const merge = team?.decision?.merge === true;
+  return [
+    ...(team?.decision ? [...decisionLines(team.decision), ''] : []),
+    `A ${merge ? 'fix' : 'draft fix'} for [${issue.identifier}](${issue.url}), written by Claude for the watch for user issues (docs/agent-team.md, decisions.md 202). What people reported is on the issue in Linear.`,
+    '',
+    fix.summary,
+    ...(fix.cause ? ['', `**Cause:** ${fix.cause}`] : []),
+    ...(fix.proof ? ['', `**Proof:** ${fix.proof}`] : []),
+    ...(fix.tests ? ['', `**Tests:** ${fix.tests}`] : []),
+    ...(fix.twins ? ['', `**The same mistake in other places:** ${fix.twins}`] : []),
+    '',
+    `**In the workflow:** ${said(checks.typecheck, 'typecheck')}; ${said(checks.tests, 'tests')} ([run](${run})).`,
+    ...(team?.vet ? ['', `**The reviewer** (a second Claude that read only this change): ${team.vet.why}`] : []),
+    ...(merge ? [] : ['', 'CI runs when a person marks this pull request Ready for review. Read the change first: it was written from what people reported.'])
+  ].join('\n');
+}
+
+/** What the issue is told: the fix, its checks and what happens next; or why there is none. */
+export function fixComment(pr, checks, decision = null) {
+  const next = decision?.merge
+    ? 'It merges without a person when its checks pass (docs/agent-team.md). To stop it, make the pull request a draft.'
+    : `${decision?.why ? `It waits for a developer. ${decision.why} ` : ''}Review it, then mark it Ready for review on GitHub to run CI and merge it.`;
+  return [`**Claude wrote a ${decision?.merge ? 'fix' : 'draft fix'}:** [PR ${pr.number}](${pr.url}).`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', next].join('\n');
+}
+export function noFixComment(reason, run, next = null, now = Date.now()) {
+  if (!next) return [`**Claude looked for a fix and wrote none.** ${reason}`, '', `The watch for user issues: ${run}`].join('\n');
+  const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return [`**The cause is not proven yet. Claude goes on.** ${reason}`, '', `**Next (at about ${at} UTC):** ${next.do}`, ...(next.steps ? ['', `The plan: ${next.steps}`] : []), '', `The watch for user issues: ${run}`].join('\n');
+}
+export function branchComment(branch, run) {
+  return [`**Claude wrote a draft fix**, on the branch \`${branch}\`, but GitHub did not let the workflow open its pull request.`, '', `[Open it](https://github.com/${REPO}/compare/main...${branch}?expand=1) as a draft, or turn on Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (\`npm run github:rules -- --apply\`).`, '', `The watch for user issues: ${run}`].join('\n');
+}
+
+/**
+ * What Claude does next when it wrote a fix and GitHub did not let the workflow open its pull request: a new
+ * try, whose fix takes the branch's place, and the workflow tries to open the pull request again.
+ */
+export const OPEN_AGAIN = { do: 'Claude tries again, and the workflow tries again to open the pull request of its fix.', steps: '', inHours: 6, probeAt: null, reads: [] };
+
+/** Why a fix has no pull request: GitHub refused to open it (its answer), and when Claude tries again. */
+export function refusedWhy(branch, status, message) {
+  return `Claude wrote a fix, on the branch ${branch}. GitHub did not let the workflow open its pull request (${status}${message ? `: ${String(message).slice(0, 160)}` : ''}). Claude tries again in ${OPEN_AGAIN.inHours} hours.`;
+}
+
+export function updateComment(pr, checks, instructed = true) {
+  return [`**Claude changed the draft fix** ([PR ${pr.number}](${pr.url})) ${instructed ? 'after an instruction from the ops dashboard' : 'in a new try'}.`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', 'Review it, then mark it Ready for review on GitHub to run CI and merge it.'].join('\n');
+}
+
+// ---- an admin's instructions (docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md) ----
+//
+// An issue's card on the ops dashboard has a box, "Tell Claude what to do". The watch hands what an
+// admin wrote there to the same three jobs that write a draft fix: Claude starts from the draft fix
+// the issue has, answers, and may change it. The answer goes back to the card through the Worker.
+
+export const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The ids in a list of instructions' ids, as the script wrote them; anything else is left out. */
+/**
+ * The agent team's record of an issue's fix for the Worker (server/userIssues.ts FixRecord): the gate's
+ * decision, and the reasoning in Claude's words, each cut to what the Worker takes.
+ */
+export function fixRecord(issue, { decision, reason = null, why = null, pr = null }, fix = {}, plan = {}, vet = null, pictures = null) {
+  const word = (v, max) => cut(String(v ?? '').replace(/\s+/g, ' '), max).replace(EMAIL, '[address]') || null;
+  return {
+    // The screen without the change and, when there is a change, with it (base64 JPEG), as the picture job made them.
+    ...(pictures?.before ? { before: pictures.before.toString('base64'), ...(pictures.after ? { after: pictures.after.toString('base64') } : {}) } : {}),
+    issue, decision, reason, why: word(why, 600), pr, verdict: fix.ended ? null : fix.verdict ?? null, model: plan.model ?? null, effort: plan.effort ?? null,
+    summary: word(fix.summary, 1000), cause: word(fix.cause, 600), proof: word(fix.proof, 400), review: word(vet?.why, 1000), twins: word(fix.twins, 1000),
+    // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
+    ...(fix.card && !fix.ended ? { card: fix.card } : {})
+  };
+}
+
+/**
+ * What the manager does next on an issue whose cause it did not prove yet, for the Worker (server/userIssues.ts
+ * PlanRecord): `next: null` removes the plan, when the verdict is not `unconfirmed` and names no next step.
+ * `probe` is what the manager's own test printed on main, in the local test world, its last PLAN_TEXT.probe characters (scripts/watch-model.mjs).
+ */
+export function planRecord(issue, fix, probe = '', reason = null) {
+  // A record that waits because the cause is not proven (also when the manager's job failed) always has a next step.
+  const next = planNext(reason === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix);
+  if (!next) return { issue, next: null };
+  const out = String(probe ?? '').replace(new RegExp(EMAIL.source, 'g'), '[address]').trim();
+  const reads = readsOf(next.reads);
+  return { issue, next: next.do, steps: next.steps || null, inHours: next.inHours, probe: out ? out.slice(-PLAN_TEXT.probe) : null, reads: reads.length ? reads : null };
+}
+
+/** The most rows of each read Claude gets in reads.json, and the longest a cell may be. */
+export const READ_ROWS = 200;
+export const READ_CELL = 500;
+
+/**
+ * Runs the reads the manager's last plan named, through the read gate, before Claude starts: this step holds the
+ * job's OIDC token, which Claude's shell never gets (docs/production-reads.md, "The fix team's reads"). The gate
+ * answers as agent_reader, read only. The answers go to Claude in <dir>/reads.json, never to the public job log,
+ * which says only how many reads answered. `asker(read)` is the gate: a statement, or a log as `--logs <source>
+ * name=value ...` (prod-read.mjs ask and post).
+ */
+export async function planReads(reads, asker = askRead) {
+  const out = [];
+  const cell = (v) => (typeof v === 'string' && v.length > READ_CELL ? v.slice(0, READ_CELL) + '…' : v);
+  for (const sql of readsOf(reads)) {
+    try {
+      const a = await asker(sql);
+      if (!a.ok) { out.push({ sql, error: cut(String(a.body?.error ?? `the gate answered ${a.status}`), 500) }); continue; }
+      if (Array.isArray(a.body.lines)) {
+        // A log: its newest lines.
+        const lines = a.body.lines.slice(-READ_ROWS).map(cell);
+        out.push({ sql, lines, cut: a.body.lines.length > READ_ROWS || a.body.truncated === true, login: a.body.login ?? null });
+        continue;
+      }
+      const rows = (a.body.rows ?? []).slice(0, READ_ROWS).map((r) => r.map(cell));
+      out.push({ sql, columns: a.body.columns ?? [], rows, cut: (a.body.rows ?? []).length > READ_ROWS || a.body.truncated === true, login: a.body.login ?? null });
+    } catch (e) {
+      out.push({ sql, error: cut(e instanceof Error ? e.message : String(e), 500) });
+    }
+  }
+  return out;
+}
+
+/** One read of a plan through the gate: a statement, or a log (`--logs <source> name=value ...`). */
+function askRead(read) {
+  if (!read.startsWith('--logs ')) return askGate(read);
+  return postGate(LOGS_URL, readArgs(read.split(' ')).logs);
+}
+
+/**
+ * Which issues whose plan's time has come get a run of the fix jobs (docs/agent-team.md "When the cause is
+ * not proven yet"): after the new issues and the instructions, before the research and the issues never
+ * tried, the oldest time first, while FIX_MAX has room.
+ */
+export function dueToTake(due, fixes) {
+  return researchToTake(due, fixes);
+}
+
+export const noteIdsOf = (raw) => (Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((i) => typeof i === 'string' && NOTE_ID.test(i)))].slice(0, 20) : []);
+
+/**
+ * Which issues with an admin's instruction get a run of the fix jobs: after the new issues, the
+ * oldest instruction first, while FIX_MAX has room. Returns the issues to run and the ids of the
+ * instructions those runs take; the rest wait for the next run.
+ */
+export function notesToTake(notes, fixes) {
+  const out = { fixes: [...fixes], taken: [] };
+  for (const n of Array.isArray(notes) ? notes : []) {
+    if (!isObj(n) || !ISSUE_ID.test(text(n.issue)) || out.fixes.includes(n.issue)) continue;
+    const ids = noteIdsOf(n);
+    if (!ids.length || out.fixes.length >= FIX_MAX) continue;
+    out.fixes.push(n.issue);
+    out.taken.push(...ids);
+  }
+  return out;
+}
+
+/**
+ * Which issues the research recommends a fix for get a run of the fix jobs: after the new issues
+ * and the issues with an instruction, the oldest first, while FIX_MAX has room. The rest wait.
+ */
+export function researchToTake(research, fixes) {
+  const out = [];
+  for (const id of Array.isArray(research) ? research : []) {
+    if (typeof id !== 'string' || !ISSUE_ID.test(id) || fixes.includes(id) || out.includes(id)) continue;
+    if (fixes.length + out.length >= FIX_MAX) break;
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Which open issues Claude never tried get a run of the fix jobs (docs/agent-team.md "Issues Claude
+ * never tried"): last, after the new issues, the instructions and the research, the oldest first,
+ * while FIX_MAX has room. The rest wait for a later run, in the same order.
+ */
+export function untriedToTake(untried, fixes) {
+  return researchToTake(untried, fixes);
+}
+
+/** Linear's priority numbers as Linear names them. 0 is none, which the order counts as Medium. */
+export const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low'];
+
+/**
+ * Which issues that wait for the fix team get a run of the fix jobs (docs/agent-team.md "Which issue
+ * Claude takes first"): the Worker's order (`ops_user_issue_order`), the most important first, after
+ * the issues with an admin's instruction, while FIX_MAX has room. The rest wait for a later run, in the
+ * same order. Returns the issues to run and, of them, the research's (`handed`).
+ */
+export function orderToTake(order, fixes) {
+  const rows = (Array.isArray(order) ? order : []).filter((o) => isObj(o) && ISSUE_ID.test(text(o.issue)));
+  const take = researchToTake(rows.map((o) => o.issue), fixes);
+  const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
+  return { take, handed };
+}
+
+/** Why an issue has its place in the order, in a few words: "High · 12 people · 3 kinds · 40 times". */
+export function whyInOrder(o) {
+  const n = (v, one, many) => (Number(v) > 0 ? `${Number(v)} ${Number(v) === 1 ? one : many}` : '');
+  return [o?.sent ? 'A person sent it' : '', o?.back ? 'The failure came back' : '', PRIORITY_NAMES[Number(o?.priority)] ?? PRIORITY_NAMES[0], n(o?.people, 'person', 'people'), n(o?.kinds, 'kind', 'kinds'), n(o?.places, 'place with the same mistake', 'places with the same mistake'), n(o?.times, 'time', 'times')].filter(Boolean).join(' · ');
+}
+
+/** The issues the job `follow` hands back to the fix team (its output `repairs`): ids only, at most REPAIR_MAX. */
+export function repairsOf(raw) {
+  let list = [];
+  try {
+    list = JSON.parse(String(raw ?? '[]'));
+  } catch {
+    return [];
+  }
+  return Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === 'string' && ISSUE_ID.test(id)))].slice(0, REPAIR_MAX) : [];
+}
+
+/**
+ * What the job `follow` wrote for an issue it hands back: the pull request, why it did not get into
+ * main, and the failed jobs with the last lines of their logs. Null when there is none for the issue.
+ */
+export function repairOf(raw, id) {
+  if (!isObj(raw) || raw.issue !== id || !Number.isInteger(raw.pr) || raw.pr < 1) return null;
+  const failures = (Array.isArray(raw.failures) ? raw.failures : []).filter(isObj).slice(0, 3).map((f) => ({
+    job: cut(text(f.job), 200), steps: (Array.isArray(f.steps) ? f.steps : []).map((st) => cut(text(st), 200)).slice(0, 5), log: cut(text(f.log), 12_000)
+  }));
+  return { pr: raw.pr, why: cut(text(raw.why), 600), failures };
+}
+
+/**
+ * What the card shows under the admin's words: Claude's answer, or fixed words when it wrote none,
+ * then what the workflow adds (why a change did not go on). At most the Worker's limit, no address.
+ */
+/**
+ * Why a draft fix does not merge though the admin said "merge it", for the end of the answer on the card: '' when
+ * the admin did not say it, or it merges. On LAN-220 the claimer said "merge it", Claude's answer said the fix merges
+ * when its checks pass, and nothing merged: a claimed issue never merges by itself (decision of 2026-11-24).
+ */
+export function notMerging(notes) {
+  if (notes?.saysMerge !== true || notes?.approved === true) return '';
+  if (notes?.claimed === true) return 'A developer claimed this issue, so the draft fix does not merge by itself. Merge it on GitHub.';
+  return 'The draft fix did not merge, because Claude did not find it ready to merge as it is. Read the answer above.';
+}
+
+/** Claude's answer without each sentence that says the fix merges: kept only when it does (notMerging). */
+export function dropMergeClaims(answer) {
+  return String(answer ?? '').split('\n').map((line) => line.split(/(?<=[.!?])\s+/).filter((x) => !/\b(merges?|merging|will merge)\b/i.test(x) || /\b(not|never|cannot|does not|did not)\b/i.test(x)).join(' '))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export function noteAnswer(fix, result, extra = '') {
+  const own = fix.answer || (result === 'changed' ? 'Claude changed the draft fix.' : result === 'answered' ? 'Claude changed nothing.' : '');
+  const all = cut([own, redact(extra).replace(/\s+/g, ' ').trim()].filter(Boolean).join('\n\n'), FIX_LIMITS.answer);
+  return EMAIL.test(all) ? all.replace(/@/g, ' at ') : all;
+}
+
+export const sha256 = (s) => createHash('sha256').update(s).digest('hex');

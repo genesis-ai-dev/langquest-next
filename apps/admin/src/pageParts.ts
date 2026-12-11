@@ -1,0 +1,106 @@
+/**
+ * The page's parts, in the order page.ts puts them in its one style element and its one script. The order is part
+ * of the code: a later style rule wins over an earlier one, and every script part runs in one script with page.ts's
+ * own helpers (esc, num, api…) and the names the parts before it declare, so a part comes after what it uses. A new
+ * page*.ts part adds its CSS and its LOGIC and SCRIPT here, where they belong in that order.
+ */
+import { BASE_CSS } from './pageBase';
+import { OPS_SCRIPT } from './pageOps';
+import { VIDEO_CSS, VIDEO_LOGIC, VIDEO_SCRIPT } from './pageVideos';
+import { CODE_CSS, CODE_LOGIC, CODE_SCRIPT } from './pageCode';
+import { EXPO_LOGIC, EXPO_SCRIPT } from './pageExpo';
+import { LISTS_CSS, LISTS_LOGIC, LISTS_SCRIPT } from './pageLists';
+import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
+import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
+import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
+import { START_CSS, START_LOGIC, START_SCRIPT } from './pageStart';
+import { ICONS, NAV, SHELL_CSS, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
+import { OVERVIEW_CSS, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
+import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
+import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
+import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
+import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
+import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
+import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
+import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
+import { RESEARCH_TEAM } from './researchTeam';
+import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { HOLD_CSS } from './pageHold';
+import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
+import { STEPS_CSS } from './pageSteps';
+import { LIVE_CSS } from './pageLive';
+import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
+import { MINE_CSS, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
+import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
+import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
+import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
+import { RLINE_SCRIPT } from './pageReleaseLineDraw';
+import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
+import { KINDS } from './alertKinds';
+import { GLANCE, METRICS } from './sources/history';
+
+/** The style element's parts, in order: the page's own first, then each part's. */
+export const CSS_PARTS: readonly string[] = [
+  BASE_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
+  CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
+  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS
+];
+
+/** A comment line in the script that says what the parts under it are. */
+const heading = (what: string) => `// ---- ${what} ----`;
+/** Data the parts read, as a constant of the script; `<` is escaped where the data holds text that could close it. */
+const constant = (name: string, value: unknown, text = false) => {
+  const json = JSON.stringify(value);
+  return `const ${name} = ${text ? json.replace(/</g, '\\u003c') : json};`;
+};
+
+/**
+ * The script's parts after page.ts's own code (its helpers, RENDER, the sections' layout and tooltips) and before
+ * its loading and start. Each part's LOGIC (pure functions the tests run too) comes before its SCRIPT.
+ */
+export const SCRIPT_PARTS: readonly string[] = [
+  heading('what a tap shows while it goes and after, and each card\'s record (pageSends.ts)'),
+  SEND_LOGIC, SEND_SCRIPT,
+  OPS_SCRIPT,
+  heading('the Tutorial videos page\'s tabs, cards\' buttons and rows (pageVideos.ts)'),
+  VIDEO_LOGIC, VIDEO_SCRIPT,
+  '',
+  heading('the start page, each section\'s numbers over a range, and the detail panel (pageStart.ts)'),
+  constant('METRIC', METRICS, true), constant('GLANCE', GLANCE),
+  START_LOGIC, START_SCRIPT,
+  heading('the menu and the top line (pageShell.ts), and the Overview (pageOverview.ts)'),
+  constant('NAV', NAV), constant('SHAPES', ICONS, true),
+  SHELL_LOGIC, SHELL_SCRIPT, OVERVIEW_LOGIC, OVERVIEW_SCRIPT,
+  heading('each line\'s Linear issue and fix, and the lines resolved (pageFixes.ts)'),
+  constant('KINDS', KINDS, true),
+  SYSMAP_LOGIC, SYSMAP_SCRIPT, FIX_LOGIC, FIX_SCRIPT,
+  heading('Resolved: a line hidden until its problem comes back (pageResolve.ts)'),
+  RESOLVE_LOGIC, RESOLVE_SCRIPT,
+  heading('what each PR and LAN number is about, in a box over it (pageRefs.ts)'),
+  REF_LOGIC, REF_SCRIPT,
+  heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
+  ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
+  heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
+  constant('RESEARCH_TEAM', RESEARCH_TEAM),
+  RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,
+  heading('each line as a card on its section\'s page, and the way from the Overview to it (pageCards.ts)'),
+  CARD_LOGIC, CARD_SCRIPT,
+  heading('Ask Claude on every card and page (pageAsk.ts)'),
+  ASK_LOGIC, ASK_SCRIPT,
+  heading('Claude\'s replies in the corner, and a claim on each issue (pageMine.ts)'),
+  MINE_LOGIC, MINE_SCRIPT,
+  heading('each section\'s page: its verdict, numbers with their usual range, lines, and All the details (pageSummary.ts)'),
+  SUMMARY_LOGIC, SUMMARY_SCRIPT,
+  heading('the blocks of their own some pages show in their summary (pageBlocks.ts)'),
+  BLOCKS_LOGIC, BLOCKS_SCRIPT,
+  LISTS_LOGIC, CODE_LOGIC, EXPO_LOGIC, METERS_LOGIC,
+  LISTS_SCRIPT, CODE_SCRIPT, EXPO_SCRIPT, METERS_SCRIPT,
+  heading('what a chart says under the pointer: a line and its values (pageHover.ts)'),
+  HOVER_LOGIC, HOVER_SCRIPT,
+  heading('what a box shows while it loads, and when its answer fails (pageLoading.ts)'),
+  LOADING_SCRIPT,
+  heading('the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts)'),
+  RLINE_LOGIC, RLINE_SCRIPT, RLERR_SCRIPT
+];

@@ -10,7 +10,7 @@ import type { LetInCopyReady } from './letInModel';
  */
 
 /** The flag a feature is granted under (`org_features`, decision 53 as amended). */
-export const NEARBY_FEATURE = 'nearby';
+const NEARBY_FEATURE = 'nearby';
 
 /** A certificate refreshes once a day (5.5). */
 export const ASK_EVERY_MS = 86_400_000;
@@ -137,7 +137,7 @@ export function findKeysForOrgs(held: FindKeys, orgsOn: ReadonlySet<string>): Fi
 }
 
 /** One discovery key in a certificate answer. */
-export interface AnsweredFindKey {
+interface AnsweredFindKey {
   orgId: string;
   languageId: string;
   gen: number;
@@ -174,7 +174,7 @@ export interface SignedText {
   sig: string;
 }
 
-export type CertificateAnswer =
+type CertificateAnswer =
   | { revoked: true }
   | { revoked: false; chains: { orgId: string; chain: unknown[] }[]; discoveryKeys: AnsweredFindKey[]; revocations: SignedText[]; passes: HeldPass[] };
 
@@ -263,7 +263,7 @@ const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isSa
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 /** A pass's shape, as core's `isJoinPass` reads it; the signature is the caller's to check. */
-export function passShapeOf(v: unknown): PassShape | null {
+function passShapeOf(v: unknown): PassShape | null {
   if (!isObject(v) || v['kind'] !== 'pass@1' || !isId(v['kid']) || typeof v['sig'] !== 'string' || !isObject(v['body'])) return null;
   const { passId, orgId, languageId, inviter, inviterKey, roles, maxUses, expiresAt } = v['body'];
   if (!isId(passId) || !isId(orgId) || !isId(languageId) || !isId(inviter) || !isKey32(inviterKey) || !isTime(maxUses) || !isTime(expiresAt)) return null;
@@ -381,11 +381,6 @@ export function copyReadAgain(copy: LetInCopyReady | null | undefined): boolean 
   return copy?.ok !== true;
 }
 
-/** This person's pass for one language at `now`, or null: what Let someone in offers (14.1, 3). */
-export function passFor(held: readonly HeldPass[], orgId: string, languageId: string, now: number): PassShape | null {
-  return passInEffect(passesFor(held, orgId, languageId), now);
-}
-
 // ---- when to ask -----------------------------------------------------------------------
 
 /** `nearbyCertAsked:<profileId>`: when this person last had an answer, and their membership then in each organization. */
@@ -436,7 +431,7 @@ export interface AskFacts {
   languageWithoutKey: boolean;
 }
 
-export type AskReason = 'first' | 'day' | 'membership' | 'revoked' | 'noChain' | 'language';
+type AskReason = 'first' | 'day' | 'membership' | 'revoked' | 'noChain' | 'language';
 
 /**
  * Whether to ask for a certificate now, and why (5.12): only while an organization of theirs
@@ -472,7 +467,7 @@ export function languagesToName(held: FindKeys, orgId: string, opened: readonly 
 export type HoldChoice = { hold: true } | { hold: false; reviewWindow: number };
 
 /** Open-for-review passages a phone with the row off takes, as a starting guess (5.6). */
-export const REVIEW_WINDOW = 5;
+const REVIEW_WINDOW = 5;
 
 /**
  * Whether this phone holds teammates' recordings: always, unless it wears a cover

@@ -35,7 +35,7 @@ import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
  * too. Suspending, deleting, moderating and granting stay in the CLIs.
  */
 
-export type Action =
+type Action =
   | { kind: 'feedback'; id: string; status: 'new' | 'seen' | 'done' }
   | { kind: 'run'; key: JobKey }
   | { kind: 'verification'; id: string; decision: 'grant' | 'decline' }
@@ -104,7 +104,7 @@ export type Action =
   | RoadmapAction;
 
 /** A line as the page showed it when the admin tapped Resolved (migration 20261124013000_ops_line_resolves.sql). */
-export interface ResolvedLine {
+interface ResolvedLine {
   /** '<key>[:<subject>]' (apps/admin/src/alertKinds.ts alertId). */
   line: string;
   /** The part whose answer holds the line. */
@@ -117,11 +117,11 @@ export interface ResolvedLine {
   text: string | null;
 }
 
-export type ActionResult =
+type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-export interface ActionDeps {
+interface ActionDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -193,24 +193,24 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** A Linear issue's id (LAN-12). */
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 /** The most issues one read of their states asks Linear about (one page of Linear's answer). */
-export const ISSUE_STATES_MAX = 100;
+const ISSUE_STATES_MAX = 100;
 /** More than every video in every language at once (47 × 15), so one Publish can send them all. */
 export const PUBLISH_MAX = 2000;
 /** The longest note, edited detail and reason the dashboard sends. */
-export const NOTE_MAX = 2000;
-export const DETAIL_MAX = 4000;
-export const REASON_MAX = 500;
+const NOTE_MAX = 2000;
+const DETAIL_MAX = 4000;
+const REASON_MAX = 500;
 /** The longest problem line an instruction's card sends, and the most inputs it names. */
-export const PROBLEM_MAX = 200;
-export const INSTRUCTION_INPUTS_MAX = 20;
+const PROBLEM_MAX = 200;
+const INSTRUCTION_INPUTS_MAX = 20;
 /** A line's id (alertKinds.ts alertId): its kind, and its subject after a colon. */
-export const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
+const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
 const PART = /^[a-z0-9_]{1,40}$/;
 const LEVELS = new Set(['urgent', 'problem', 'watch']);
 /** The most lines one tap resolves: an Overview row holds a part's lines of one kind. */
-export const RESOLVE_MAX = 20;
-export const LINE_TITLE_MAX = 300;
-export const LINE_TEXT_MAX = 1000;
+const RESOLVE_MAX = 20;
+const LINE_TITLE_MAX = 300;
+const LINE_TEXT_MAX = 1000;
 
 function resolvedLines(input: unknown): ResolvedLine[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > RESOLVE_MAX) return null;
@@ -654,7 +654,7 @@ export async function instructIssue(issue: string, text: string, by: string,
 }
 
 /** The service-role wiring of `act`, for the entrypoint. */
-export function actionDeps(env: Env): ActionDeps {
+function actionDeps(env: Env): ActionDeps {
   const db = () => serviceClient(env);
   return {
     whoIs: async (token) => {

@@ -110,7 +110,7 @@ export const GROUPS = [
     title: 'Build steps (other scripts and the git hooks run these)',
     scripts: {
       prepare: 'turn on the git hooks in .githooks (npm install runs it)',
-      'build:push-delivery': 'bundle the push-delivery Edge Function into supabase/functions',
+      'build:edge': 'bundle what the Edge Functions take from server/ into supabase/functions',
       'build:jobs': "bundle the job runner's jobs into apps/web/jobs/dist",
       'build:explorer': 'bundle the languoid explorer globe into apps/mobile/public',
       'email:typecheck': 'the invite email Worker, with its generated types',

@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { alignedRows, dictEntry, dictionaryDocs, inParts, lexiconEntry, lexiconVerses, shortId, videoCopiesOf, videoEntry, videoSource } from '../../../server/aquiferDict';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
-import { AQUIFER_CATALOG, importStep, jsonArrayItems, VIDEOS_PER_STEP, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
+import { VIDEOS_PER_STEP } from '../../../server/aquiferDictImport';
+import { AQUIFER_CATALOG, jsonArrayItems } from '../../../server/aquiferSource';
+import { importStep, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');

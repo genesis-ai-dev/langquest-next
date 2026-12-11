@@ -61,12 +61,11 @@ describe('the jobs that changed files need', () => {
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
   });
 
-  it('the microphone module compiles its Kotlin or builds the iPhone app with its Swift, and its plugin and the app\'s config run both', () => {
+  it('the microphone module compiles its Kotlin or builds the iPhone app with its Swift, and its module config and the app\'s config run both', () => {
     // Before 2026-12-04 these compiled nothing on a pull request: the recording pipeline's native code met a compiler only in the store build.
     expect(needs('apps/mobile/modules/microphone-energy/android/src/main/java/x.kt')).toEqual(['web-smoke', 'ui-web', 'android-native']);
     expect(needs('apps/mobile/modules/microphone-energy/ios/Level.swift')).toEqual(['web-smoke', 'ui-web', 'ios-native']);
     for (const file of [
-      'apps/mobile/modules/microphone-energy/plugin/src/index.ts',
       'apps/mobile/modules/microphone-energy/expo-module.config.json',
       'apps/mobile/plugins/withAndroidAppIcons.js',
       'apps/mobile/app.json',

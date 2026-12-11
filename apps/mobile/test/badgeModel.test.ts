@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEEN_CAP, badgeShape, badgeTotal, seeAll } from '../src/shell/badgeModel';
+import { SEEN_CAP, badgeShape, badgeTotal, seeAll } from '../src/ui/badgeModel';
 import { syncStanding } from '../src/sync/syncStanding';
 import { tabsFor } from '../src/shell/session';
 import { roleSession } from './sessions';

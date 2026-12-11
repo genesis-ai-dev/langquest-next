@@ -298,6 +298,14 @@ films itself counts as none, so no tall film goes up as a Short unless a
 person chooses it again. Connecting the channels and publishing are in `docs/admin.md`
 ("Tutorial videos on YouTube").
 
+YouTube's day of units ends a run after about 23 uploads, so the order
+matters (`ops_tutorials_due`, decision 180 amended 2026-12-11): a video with
+nothing on its channel yet goes first, English, then French, then the other
+languages' in turn by their place in the plan; then the new films of videos
+already up, the languages taking turns, each language's longest-waiting
+film first. A night that films many English videos again so no longer
+keeps the other languages off YouTube for days.
+
 Every video is wide (16:9), never tall (decision 191): YouTube makes a tall
 video under three minutes a Short, whose links cannot be clicked and which a
 channel lists apart from its videos. A video's description is read at a
@@ -360,11 +368,7 @@ every channel's playlists in order before its uploads (`tidyChannel` in
 version in its playlist in the plan's order, no older version in one, and
 every older version unlisted, so a step an upload left undone is done the
 next day. A playlist YouTube will not take in the channel's language
-(Hausa) is made without one. YouTube's day for the project ends each run
-after about 23 uploads (December 2026), so the order matters: a video not on
-YouTube yet goes first, English, then French, then the others, and new
-versions of videos already up take turns, one of each language at a time
-(`takeTurns`, decision 180 amended 2026-12-11). The links under a channel's name can only
+(Hausa) is made without one. The links under a channel's name can only
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
 
@@ -542,7 +546,7 @@ watch for user issues does (`user-issues.yml`):
 3. `check` refuses a patch that changes any other file, or adds a line to a
    video's file that reads a file, the environment or the network, runs
    another program or code from text, or reaches into the page beyond
-   Playwright's own steps (`codeRefusal` in `scripts/tutorial-review.mjs`).
+   Playwright's own steps (`codeRefusal` in `scripts/tutorial-review-fix.mjs`).
    It applies the patch and runs the videos' typecheck and tests, with no
    key.
 4. `vet` has a second Claude read only the patch, never the comment or the

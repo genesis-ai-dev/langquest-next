@@ -6,7 +6,7 @@
  * Every room's start and stop goes through `turn`, one at a time in the order asked, so a stop
  * still finishing can never turn off radios a start has just turned on. Holds no radio itself.
  */
-export interface NearbyOwner {
+interface NearbyOwner {
   /** A screen that runs the radios is open: the quiet room stops, and stays stopped until every claim is let go. Returns the release. */
   claim(): () => void;
   /** Some screen holds a claim now. */

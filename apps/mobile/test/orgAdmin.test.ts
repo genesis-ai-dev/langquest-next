@@ -1,7 +1,7 @@
 // The organization screens' derivations and event plans (src/org/orgAdmin.ts):
 // who is listed where (ORG-5), what an admin may grant (ORG-6), what a role
-// or scope change writes and how Undo puts it back (ORG-7, CORE-5), what a
-// new language adds (ORG-2), and review teams (FLOW-5).
+// or scope change writes and how Undo puts it back (ORG-7, CORE-5), and what a
+// new language adds (ORG-2).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,16 +9,13 @@ import { addCatalog, showLanguage } from '../src/i18n';
 import {
   BIBLE_BOOKS, emptyLanguageState, foldLanguage, foldOrg, HlcClock, languageInfo, languageName, languageProgress, ORG_STREAM, selectFlowSpecs,
   selectTemplateSpecs,
-  type AnyEvent, type EventPayloads, type EventSpec, type EventType, type FlowDoc, type LibraryItemView, type OrgState, type TemplateDoc,
+  type AnyEvent, type EventPayloads, type EventSpec, type EventType, type FlowDoc, type OrgState, type TemplateDoc,
   type VersificationDoc
 } from '@langquest-next/core';
-import type { LibraryChoice } from '../src/templates/contentTemplatesModel';
 import {
   addLanguage, assignableLevels, booksInScope, changeMembership, grantableLanguages, grantFloor, groupBelow, inviteScope, mayGrantAt, memberEntries,
-  membersAbove, membersAt, newLanguageId, progressLine, removeMembership, reviewEligible, saveTeam, similarLanguages, STARTER_FLOW, suggestedChoice,
-  sumProgress, teamMembers
+  membersAbove, membersAt, newLanguageId, progressLine, removeMembership, similarLanguages, sumProgress
 } from '../src/org/orgAdmin';
-import { STARTER_TEMPLATE } from '../src/templates/contentTemplatesModel';
 
 let seq = 0;
 const clock = new HlcClock('dev1', () => 1_700_000_000_000 + seq * 1000);
@@ -137,30 +134,6 @@ describe('changing a member (ORG-7)', () => {
   });
 });
 
-describe('review teams (FLOW-5)', () => {
-  it('offers people holding Review over the language, from the organization or that language', () => {
-    expect(reviewEligible(orgFixture(), 'L1')).toEqual(['admin', 'lin', 'pat']);
-    expect(reviewEligible(orgFixture(), 'L2')).toEqual(['admin', 'pat', 'sue']);
-  });
-
-  it('saves only what changed, and Undo restores the name and members', () => {
-    let state = emptyLanguageState();
-    const created = saveTeam(state, { commandId: 'c1', teamId: 't1', name: 'Elders', members: ['lin', 'pat'] });
-    expect(created.undo).toBeNull();
-    state = foldLanguage(fromSpecs(created.specs), state);
-    expect(teamMembers(state, 't1')).toEqual(['lin', 'pat']);
-    expect(saveTeam(state, { commandId: 'c2', teamId: 't1', name: 'Elders', members: ['pat', 'lin'] }).specs).toEqual([]);
-
-    const edit = saveTeam(state, { commandId: 'c3', teamId: 't1', name: 'Church elders', members: ['pat', 'admin'] });
-    const after = foldLanguage(fromSpecs(edit.specs), state);
-    expect(after.teams['t1']!.name.value).toBe('Church elders');
-    expect(teamMembers(after, 't1')).toEqual(['admin', 'pat']);
-    const undone = foldLanguage(fromSpecs(edit.undo!()), after);
-    expect(undone.teams['t1']!.name.value).toBe('Elders');
-    expect(teamMembers(undone, 't1')).toEqual(['lin', 'pat']);
-  });
-});
-
 describe('a new language (ORG-2)', () => {
   const HASH = 'a'.repeat(64);
   const FLOW_HASH = 'c'.repeat(64);
@@ -247,17 +220,7 @@ describe('a new language (ORG-2)', () => {
     expect(similarLanguages(org, { code: '', name: 'Nuer', except: 'L1' }).map((l) => l.languageId)).toEqual(['L2']);
   });
 
-  it('suggests what the open language uses, else the LangQuest starter, else the first', () => {
-    const ours = (itemId: string): LibraryChoice => ({ key: `ours:${itemId}`, source: 'ours', item: { itemId } as LibraryItemView, name: itemId, hash: HASH });
-    const shared = (org: string, name: string): LibraryChoice => ({
-      key: `shared:${org}/${name}`, source: 'shared', name, hash: HASH,
-      shared: { org_id: org, org_name: org, item_id: name, kind: 'template', name, description: '', subscribable: true, version_count: 1, latest_hash: HASH, updated_hlc: '1' }
-    });
-    const starter = shared('langquest', STARTER_TEMPLATE.name);
-    expect(suggestedChoice('lq.bible', [ours('mine'), ours('lq.bible'), starter], STARTER_TEMPLATE)).toBe('ours:lq.bible');
-    expect(suggestedChoice(null, [ours('mine'), shared('wa', 'Acts'), starter], STARTER_TEMPLATE)).toBe(starter.key);
-    expect(suggestedChoice(undefined, [shared('wa', 'Acts')], STARTER_FLOW)).toBe('shared:wa/Acts');
-    expect(suggestedChoice(null, [], STARTER_FLOW)).toBeNull();
+  it('makes a language id from its code', () => {
     expect(newLanguageId('D I N', 'abcdef12-3456')).toBe('L-din-abcdef');
   });
 });

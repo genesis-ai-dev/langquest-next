@@ -35,7 +35,7 @@ export function CleanUpMark(props: { ctx: Ctx; hash: string; part: string; disab
   return <NoiseMark sound={sound} part={props.part} disabled={props.disabled} onCleanUp={props.cleanUp} />;
 }
 
-export function NoiseMark(props: { sound: PartSound; part: string; disabled: boolean; onCleanUp: () => void }) {
+function NoiseMark(props: { sound: PartSound; part: string; disabled: boolean; onCleanUp: () => void }) {
   const ref = useRef<ViewInstance>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const { width, height } = useWindowDimensions();
