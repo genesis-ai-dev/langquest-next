@@ -1,14 +1,13 @@
 // What the key-term screens decide and write (TERM-1..6): the first-rendering
 // note, which terms a passage holds, where a term was used, whether a draft
-// can be tied to it, and the inputs of the commands a save runs. Pure: no
-// React, so it is tested (test/keyTermsModel.test.ts).
+// can be tied to it, the inputs of the commands a save runs, and finding a
+// term (FIA's, by a search, in a passage's text). Pure: no React, so it is
+// tested (test/keyTermsModel.test.ts, test/configModel.test.ts).
 import {
-  derivePassage, takesLinkingTerm, unitTitle,
-  type KeyTermView, type LanguageState, type PassageState
+  derivePassage, takesLinkingTerm, unitAncestry, unitTitle, type KeyTermView, type LanguageState, type PassageState
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
-import { matchesTerm } from '../config/model';
 
 /**
  * A new term's first adjustment, when nobody wrote why: written into the
@@ -33,6 +32,18 @@ export function groupTerms(terms: KeyTermView[], here: ReadonlySet<string>, q: s
     inPassage: matching.filter((term) => here.has(term.termId)),
     rest: matching.filter((term) => !here.has(term.termId))
   };
+}
+
+/**
+ * The words the team made itself, newest first: not an FIA word and not a
+ * word taken from a key-word list (`fromList`). They show in their own
+ * group at the top of the Key words chip and the Key Words screen, so a
+ * word just added is there at once, even when the Bible's text does not
+ * have it (Caleb, 2026-12-11). A word is as new as its first change.
+ */
+export function addedByTeam<T extends Pick<KeyTermView, 'termId' | 'adjustments'>>(terms: readonly T[], fromList: (termId: string) => boolean): T[] {
+  const added = (x: T) => x.adjustments[0]?.hlc ?? '';
+  return terms.filter((x) => !isFiaTerm(x) && !fromList(x.termId)).sort((a, b) => (added(a) === added(b) ? 0 : added(a) < added(b) ? 1 : -1));
 }
 
 /** What a new term is made of, typed in the sheet. */
@@ -206,4 +217,45 @@ export function termWords(
     })
   ];
   return made.map((m, i) => ({ m, i })).sort((x, y) => (x.m.hlc < y.m.hlc ? -1 : x.m.hlc > y.m.hlc ? 1 : x.i - y.i)).map((x) => x.m.word).reverse();
+}
+
+// ---- finding terms (TERM-1, TERM-2) ------------------------------------------------------
+
+/**
+ * A term from FIA's shared list (TERM-1, demo `isFiaTerm`). The log has no
+ * source field for a term yet, so FIA terms are known by their id prefix
+ * (`fia:`), the convention for terms imported from FIA's glossary.
+ */
+export function isFiaTerm(term: Pick<KeyTermView, 'termId'>): boolean {
+  return /^fia[:/-]/i.test(term.termId);
+}
+
+/** Search on the term and its meaning (TERM-2). */
+export function matchesTerm(term: Pick<KeyTermView, 'term' | 'gloss'>, q: string): boolean {
+  const needle = q.trim().toLowerCase();
+  return !needle || `${term.term} ${term.gloss}`.toLowerCase().includes(needle);
+}
+
+/** The words a term is found by in a text: "Word (Logos)" -> ["word", "logos"]. */
+export function termSearchWords(term: string): string[] {
+  return term
+    .toLowerCase()
+    .split(/[()\/,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+}
+
+/**
+ * "In this passage" (TERM-2): terms scoped to the passage or a part it
+ * belongs to, and terms whose words appear in its source text.
+ */
+export function termsInPassage(state: LanguageState, terms: KeyTermView[], unitId: string, source: string | null): Set<string> {
+  const ancestors = unitAncestry(state, unitId);
+  const text = source?.toLowerCase() ?? '';
+  const out = new Set<string>();
+  for (const term of terms) {
+    if (term.unitScope.some((u) => ancestors.has(u))) { out.add(term.termId); continue; }
+    if (text && termSearchWords(term.term).some((w) => new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(text))) out.add(term.termId);
+  }
+  return out;
 }

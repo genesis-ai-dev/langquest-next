@@ -200,9 +200,47 @@ describe('OrgFolder across evictions (decision 44, amended 2026-10-03)', () => {
     await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
     log.add('din', 'v1.UnitAdded', unit('d2'));
     log.pulls.length = 0;
-    const out = await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
+    const out = await new OrgFolder(log, ORG, cache, () => at + 61_000).reportsFor('admin');
     expect(log.pulls).toEqual([{ streamId: 'din', after: 1 }]);
     expect(report(out).progress.total).toBe(2);
+  });
+
+  it('a woken object answers from its cache within a minute of its last pass, and asks the database after it (LAN-319)', async () => {
+    // Why: Cloudflare puts an idle object to sleep within seconds. Each woken object passed again: from an object
+    // far from the database, two round trips of 0.25 to 0.75 s, and Reports took a second or more.
+    const log = orgLog();
+    const cache = new MemoryCache();
+    const first = await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
+    log.pulls.length = 0;
+    log.headCalls = 0;
+    log.add('din', 'v1.UnitAdded', unit('d2'));
+    const woken = await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('admin');
+    expect(log.headCalls).toBe(0);
+    expect(log.pulls).toEqual([]);
+    // The same answer, as a phone receives it, that a warm object gives for that minute, as fresh as it says.
+    expect(JSON.stringify(woken)).toBe(JSON.stringify(first));
+    expect(languages(await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('dinka'))).toEqual(['din']);
+    // A fresh request, or a minute after the pass, asks again.
+    expect(report(await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('admin', true)).progress.total).toBe(2);
+    expect(log.headCalls).toBe(1);
+    expect(report(await new OrgFolder(log, ORG, cache, () => at + 91_000).reportsFor('admin')).progress.total).toBe(2);
+    expect(log.headCalls).toBe(2);
+  });
+
+  it('a woken object passes when the organization moved since its last pass', async () => {
+    const log = orgLog();
+    const cache = new MemoryCache();
+    let now = at;
+    const folder = new OrgFolder(log, ORG, cache, () => now);
+    await folder.reportsFor('admin');
+    // An access check catches the organization up between passes, and writes it to the cache.
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Renamed' });
+    now += 10_000;
+    await folder.orgOnly(true);
+    log.headCalls = 0;
+    const woken = await new OrgFolder(log, ORG, cache, () => at + 20_000).reportsFor('admin');
+    expect(log.headCalls).toBe(1);
+    expect(report(woken).name).toBe('Renamed');
   });
 
   it('refolds the reports of a language that did not move when the day turns', async () => {
@@ -325,24 +363,24 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
   });
 
   it('asks for the stored inputs while it asks for the heads, not after them (LAN-319)', async () => {
-    // Why: each is a round trip to the database, 0.2 to 0.8 s far from it, and neither needs the other's answer.
+    // Why: each is a round trip to the database, 0.25 to 0.75 s far from it, and neither needs the other's answer.
     const log = orgLog();
     const { source } = withInputs(log, ['din', 'nus']);
     const asked: string[] = [];
-    const gate: { answerHeads?: () => void } = {};
+    const gate: { open?: () => void } = {};
     const heads = source.heads!;
     const reportHeads = source.reportHeads!;
     source.heads = async (org) => {
       asked.push('heads');
-      await new Promise<void>((resolve) => { gate.answerHeads = resolve; });
+      await new Promise<void>((resolve) => { gate.open = resolve; });
       return heads(org);
     };
     source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
     const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
-    await vi.waitFor(() => expect(gate.answerHeads).toBeDefined());
-    await Promise.resolve();
+    await vi.waitFor(() => expect(gate.open).toBeDefined());
+    // The heads have not answered, and the stored inputs are already asked for.
     expect(asked.sort()).toEqual(['heads', 'stored']);
-    gate.answerHeads!();
+    gate.open!();
     expect(languages(await out)).toEqual(['din', 'nus']);
     expect(languagePulls(log)).toEqual([]);
   });
@@ -567,7 +605,7 @@ describe('the reports API', () => {
     const attention = { feedback: 1, openRequests: 3, atCheckpoint: 0 };
     const rows = [{ languageId: 'l1', report: { attention } as never }];
     const res = await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => ({ rows, asOf: body.asOf }) }));
-    expect((await res.json()).rows[0].report.attention).toEqual({ ...attention, overdueRequests: 0 });
+    expect((await res.json<{ rows: { report: { attention: unknown } }[] }>()).rows[0]!.report.attention).toEqual({ ...attention, overdueRequests: 0 });
   });
 
   it('refuses a missing or bad token before touching the organization', async () => {
@@ -577,37 +615,6 @@ describe('the reports API', () => {
     expect(d.calls).toEqual([]);
   });
 
-  it('asks for the organizations while the session is checked, and answers only once it is live (LAN-319)', async () => {
-    // Why: far from the database each question is a round trip of 0.2 to 0.8 s; asked one after the other, Reports
-    // took a second or more.
-    const session: { live?: (yes: boolean) => void } = {};
-    const asked: string[] = [];
-    const d = deps({
-      profileOf: async (token, early) => {
-        if (token !== 'good') return null;
-        early?.('p1');
-        return (await new Promise<boolean>((resolve) => { session.live = resolve; })) ? 'p1' : null;
-      },
-      orgsOf: async (profileId) => { asked.push(profileId); return ['o']; }
-    });
-    const res = handleApi(get('/api/orgs/o/reports', 'good'), d);
-    await vi.waitFor(() => expect(session.live).toBeDefined());
-    await Promise.resolve();
-    expect(asked).toEqual(['p1']);
-    expect(d.calls).toEqual([]);
-    session.live!(true);
-    expect((await res).status).toBe(200);
-    expect(asked).toEqual(['p1']);
-    expect(d.calls).toEqual([['o', 'p1', false]]);
-    // A session signed out since: the organizations were asked for, and nothing is answered or woken.
-    delete session.live;
-    const out = handleApi(get('/api/orgs/o/reports', 'good'), d);
-    await vi.waitFor(() => expect(session.live).toBeDefined());
-    session.live!(false);
-    expect((await out).status).toBe(401);
-    expect(d.calls).toHaveLength(1);
-  });
-
   it('asks about membership before waking the organization, so naming one wakes nothing', async () => {
     // Why: any signed-in account could otherwise create or wake an object
     // per made-up id, and make a real one read the database with fresh=1.
@@ -615,6 +622,35 @@ describe('the reports API', () => {
     const res = await handleApi(get('/api/orgs/someone-else/reports?fresh=1', 'good'), d);
     expect(res.status).toBe(403);
     expect(d.calls).toEqual([]);
+  });
+
+  it('asks for the organizations while the session is checked, and answers only once it is live (LAN-319)', async () => {
+    // Why: far from the database each question is a round trip of 0.25 to 0.75 s; asked one after the other,
+    // Reports took a second or more.
+    const order: string[] = [];
+    const session: { live?: (yes: boolean) => void } = {};
+    const d = deps({
+      profileOf: async (token, early) => {
+        if (token !== 'good') return null;
+        early?.('p1');
+        const live = await new Promise<boolean>((resolve) => { session.live = resolve; });
+        order.push('session');
+        return live ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { order.push('orgs'); return profileId === 'p1' ? ['o'] : []; }
+    });
+    const pending = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await vi.waitFor(() => expect(session.live).toBeDefined());
+    expect(order).toEqual(['orgs']);
+    expect(d.calls).toEqual([]);
+    session.live!(true);
+    expect((await pending).status).toBe(200);
+    expect(order).toEqual(['orgs', 'session']);
+    expect(d.calls).toEqual([['o', 'p1', false]]);
+    // Signed out meanwhile: nobody, and the organization is not woken.
+    const out = deps({ profileOf: async (_token, early) => { early?.('p1'); return null; } });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), out)).status).toBe(401);
+    expect(out.calls).toEqual([]);
   });
 
   it('answers a Global Viewer whose access is on for any organization, every language (decisions.md 158)', async () => {
@@ -676,7 +712,7 @@ describe('the reports API', () => {
   it('names the languages whose report is being prepared, and a language becoming ready changes the ETag', async () => {
     const preparing = [{ languageId: 'big', name: 'Koro Miyan' }];
     const waiting = await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => ({ ...body, preparing }) }));
-    expect((await waiting.json()).preparing).toEqual(preparing);
+    expect((await waiting.json<{ preparing: unknown }>()).preparing).toEqual(preparing);
     const ready = await handleApi(get('/api/orgs/o/reports', 'good'), deps());
     expect(waiting.headers.get('etag')).not.toBe(ready.headers.get('etag'));
   });

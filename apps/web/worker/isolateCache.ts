@@ -73,8 +73,8 @@ export type Identity = { profileId: string; aal?: string | undefined };
  * `early` hears the verified person before the session check answers, so a
  * caller can start its own lookup for them alongside it (the reports route
  * asks for their organizations): far from the database each is a round trip
- * of 0.2 to 0.8 s (LAN-319). What it starts must not answer anyone until
- * this returns the person.
+ * of 0.25 to 0.75 s (LAN-319). What it starts must answer nobody until this
+ * returns the person.
  */
 export function cachedIdentityOf(
   verify: (token: string) => Promise<Verified>,
@@ -95,16 +95,6 @@ export function cachedIdentityOf(
     if (verified.sessionId && sessionLive && !(await sessionLive(verified.sessionId))) return null;
     return { profileId: verified.sub, aal: verified.aal };
   };
-}
-
-/** `cachedIdentityOf`, when only the person is wanted. */
-export function cachedProfileOf(
-  verify: (token: string) => Promise<Verified>,
-  now: () => number = Date.now,
-  sessionLive?: (sessionId: string) => Promise<boolean>
-) {
-  const identityOf = cachedIdentityOf(verify, now, sessionLive);
-  return async (token: string, early?: (profileId: string) => void): Promise<string | null> => (await identityOf(token, early))?.profileId ?? null;
 }
 
 /**

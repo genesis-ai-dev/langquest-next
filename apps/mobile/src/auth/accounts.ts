@@ -4,9 +4,13 @@
  *
  * A looked-after account belongs to someone with no email of their own. Its
  * address is `<sign-in name>@people.langquest.org`; nothing is delivered
- * there, and the server's `is_managed_email` uses the same domain.
+ * there, and the server's `is_managed_email` uses the same domain. The
+ * domain and the sign-in name are core's (packages/core/src/accounts.ts),
+ * which the `join` Edge Function and the Worker's offline join also use.
  */
-export const MANAGED_DOMAIN = 'people.langquest.org';
+import { MANAGED_DOMAIN } from '@langquest-next/core';
+
+export { MANAGED_DOMAIN, makeSignInName } from '@langquest-next/core';
 
 export function isManagedEmail(email: string | null | undefined): boolean {
   return !!email && email.trim().toLowerCase().endsWith(`@${MANAGED_DOMAIN}`);
@@ -23,24 +27,6 @@ export function signInName(email: string | null | undefined): string | null {
   return isManagedEmail(email) ? email!.trim().toLowerCase().split('@')[0]! : null;
 }
 
-/**
- * A readable sign-in name from a person's name: lower-case letters and
- * digits joined by dashes, then three digits so two Nyibols never collide
- * (`nyibol-deng-482`). Names in other scripts keep only what is ASCII;
- * nothing left gives `member`. `width` digits instead, when three keep
- * clashing: a name a thousand people share would otherwise never fit.
- */
-export function makeSignInName(name: string, digits: number, width = 3): string {
-  const base = name
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24)
-    .replace(/-+$/g, '');
-  return `${base || 'member'}-${String(Math.abs(Math.trunc(digits)) % 10 ** width).padStart(width, '0')}`;
-}
 
 /** A sign-in name a person could type back: what makeSignInName produces, or older hand-made ones. */
 export function isSignInName(input: string): boolean {

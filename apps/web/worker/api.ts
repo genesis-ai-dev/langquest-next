@@ -151,9 +151,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  // The person's organizations are asked for while their session is checked, not after it: two round trips
-  // to the database one after the other made Reports take a second or more far from it (LAN-319). The
-  // answer is used only once the session is live.
+  // The person's organizations are asked for while their session is checked, not after it: asked one after the
+  // other, far from the database, the two made Reports take a second or more (LAN-319). The answer is used only
+  // once the session is live.
   const early: { profileId?: string; orgs?: Promise<string[]> } = {};
   const profileId = token ? await deps.profileOf(token, (id) => {
     early.profileId = id;
@@ -168,7 +168,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    const orgs = early.orgs && early.profileId === profileId ? early.orgs : deps.orgsOf(profileId);
+    const orgs = early.profileId === profileId && early.orgs ? early.orgs : deps.orgsOf(profileId);
     out = (await orgs).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
       : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
       : null;

@@ -12,7 +12,7 @@ import type { AnyEvent, Card } from './events';
  * a take's `cardHashes`, not a verse mark, and not free text. Behind the nearby entry,
  * since only a phone carrying teammates' files asks.
  */
-export interface NamedFile {
+interface NamedFile {
   hash: string;
   /** Absent for a voice note: the log says its format. */
   format?: 'wav' | 'm4a';

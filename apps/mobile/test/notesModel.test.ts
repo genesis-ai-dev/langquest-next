@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { anchorLookFor, firstName } from '../src/reviewing/notesModel';
+import { anchorLookFor } from '../src/reviewing/notesModel';
 
 describe('notes on a check', () => {
-  it('takes the first word of a name', () => {
-    expect(firstName('Tom Lee')).toBe('Tom');
-    expect(firstName('Tom')).toBe('Tom');
-  });
-
   it('looks a note\'s anchor up in the passage', () => {
     const p = {
       versions: [{ takeId: 't1', n: 2, cardHashes: ['a', 'b'] }],

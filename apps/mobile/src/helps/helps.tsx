@@ -24,7 +24,7 @@ import { noteExpected } from '../diagnostics/report';
 import type { VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { firstTouched, keyLabel, runKey, tapVerse, wordHits, type OtherSays, type VerseRun } from './helpsModel';
 import { styles as ps } from '../recording/blockStyles';
 import { BibleSheet, type Bible } from './BibleSheet';
@@ -51,7 +51,7 @@ const verseOf = (row: VerseRow) => keyLabel(row.key.includes(':') ? row.key.slic
 const NOTHING = () => undefined;
 
 /** The chosen Bible (tap to choose another) and Listen, as two amber chips (demo `BibleChips`). */
-export function BibleChips(props: { ctx: Ctx; bible: Bible }) {
+function BibleChips(props: { ctx: Ctx; bible: Bible }) {
   const { bible } = props;
   const listen = useHelpSpot(t('reference.passageText.listen'), t('reference.passageText.listenHelp'), bible.player.toggle);
   if (!bible.option) return null;

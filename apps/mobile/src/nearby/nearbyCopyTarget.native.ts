@@ -5,8 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readLocalPerson } from '../server/localPerson';
 import { localPersonIs, membershipOf } from '../session/localPersonModel';
 import type { NearbyLanguage } from '../sync/useLanguage';
-import { noteChainNames } from '../account/chainNames';
-import { namesNotMembers } from '../account/chainNamesModel';
+import { noteChainNames } from './chainNames';
+import { namesNotMembers } from './chainNamesModel';
 import { phoneDocs, phoneLabels } from './nearbyLibrary.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
 
@@ -21,7 +21,7 @@ import { phoneSharedFor } from '../library/sharedTeammate.native';
  */
 
 /** The first of the two streams' needs, the language's before the organization's: what Share nearby says. */
-export function copyNeedOf(language: CopyNeed, org: CopyNeed): CopyNeed {
+function copyNeedOf(language: CopyNeed, org: CopyNeed): CopyNeed {
   return language ?? org;
 }
 

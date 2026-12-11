@@ -315,7 +315,7 @@ export function lineRow(line: PassageLine): KeptRecord {
  * and kinds, which steps take shared links, and the review teams. A change
  * here owes every line.
  */
-export function settingsStamp(state: LanguageState): string {
+function settingsStamp(state: LanguageState): string {
   const revision = stateRevision(state);
   const hit = stamps.get(state);
   if (hit && hit.revision === revision) return hit.stamp;

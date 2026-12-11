@@ -7,7 +7,7 @@ import { ok, off, type Alert, type Section } from '../section';
  * Worker cannot start or stop a job there.
  */
 
-export interface JobState { key: string; job: string; running: boolean; startedAt: string | null; timeLimitMs: number; all: boolean; error?: string }
+interface JobState { key: string; job: string; running: boolean; startedAt: string | null; timeLimitMs: number; all: boolean; error?: string }
 
 /** The app Worker's `JobStatus` entrypoint (apps/web/worker/jobStatus.ts), over the APP_JOBS service binding. */
 export interface JobStatusRpc {

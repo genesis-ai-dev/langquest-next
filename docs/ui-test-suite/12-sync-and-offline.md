@@ -19,14 +19,12 @@ The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
   on the right, then the status word ("Live", "Connected", "Offline", "Not
   syncing"…) and its sentence. "Sync now" is the footer button.
 - Then folds, each one line that opens in place: "Refused by the server"
-  (only when something is refused), "Uploads", "Downloads" (a line with
-  nothing to open), "Ready for offline", the "Share nearby" row (where this
-  phone may share), and "Details".
-- "Details" holds the tiles ("waiting to upload", "refused by the server",
-  "latest confirmed", "local checkpoint"), the "Audio uploading" and "Audio
-  downloading" cards and the "Waiting · {n}" list. A step that reads any
-  of these opens "Details" first. The running build is not here: it is the
-  last thing on Me (ACCT-001).
+  (only when something is refused), "Uploads" and "Ready for offline"; then
+  the "Share nearby" row (where this phone may share). Each thing is said in
+  one of them
+  (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md): what
+  is coming down is on "Ready for offline"'s line. The running build is not
+  here: it is the last thing on Me (ACCT-001).
 - Only "Refused by the server" and the fold a link asks for arrive open.
   Nothing is remembered between visits.
 
@@ -53,8 +51,7 @@ Preconditions: None.
 
 Steps:
 1. Tap "Me", then "Sync and offline".
-2. Tap "Details". Wait 5 seconds.
-3. Tap "Ready for offline", then "What works offline".
+2. Tap "Ready for offline", then "What works offline".
 
 Expected:
 - Header "Sync and offline", with Back.
@@ -64,20 +61,17 @@ Expected:
   live channel opens, "Connected" and its sentence). No ⓘ.
 - No "The server refused this account for this organization." and no
   "Refused by the server" fold.
-- The folds "Uploads", "Downloads", "Ready for offline" and "Details",
-  each one line. "Always on this device" does not show until step 3.
-- Step 2: four tiles: "waiting to upload" 0, "refused by the server" 0,
-  "latest confirmed" (a number above 0), "local checkpoint" (a number). On
-  a phone they sit two by two.
-- Two cards, "Audio uploading" and "Audio downloading", each with a green
-  "Up to date" badge.
-- No "Waiting · {n}" list.
-- "{n} events on this device" (SYNC-004), and no build line (it is on Me,
+- The folds "Uploads" and "Ready for offline", each one line. "Uploads"
+  says "All uploaded". "Ready for offline" says how many passages are on
+  this device and, while files still come down, "{n} recordings to receive"
+  (or "files") and how fast. "Always on this device" does not show until
+  step 2.
+- No "Downloads" and no "Details", and no build line (it is on Me,
   ACCT-001).
-- Step 3: "Always on this device" and "Needs a connection" (details in
+- Step 2: "Always on this device" and "Needs a connection" (details in
   SYNC-017).
 - A footer button "Sync now".
-- The numbers update by themselves about once a second.
+- The lines update by themselves within a few seconds.
 
 ### SYNC-002 The Sync screen, offline
 Roles: TRANS · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
@@ -86,7 +80,7 @@ Preconditions:
 - The device is offline.
 
 Steps:
-1. Open "Sync and offline", then "Details".
+1. Open "Sync and offline".
 2. Tap "Sync now".
 
 Expected:
@@ -95,7 +89,7 @@ Expected:
   strip's line is broken.
 - Step 2: the button says "Syncing…" briefly, then "Sync now" again. No
   error toast and no crash.
-- The tiles keep their values.
+- The folds' lines keep what they said.
 
 Fixed (2026-10-13): going offline is noticed only by the next try to
 reach the server. Nothing tries when the network goes (`wake.ts` wakes sync
@@ -112,31 +106,24 @@ Preconditions:
 
 Steps:
 1. Add three notes to P-SUBMITTED (PASS).
-2. Open "Sync and offline", then "Details".
+2. Open "Sync and offline" and tap "Uploads".
 3. Go online and watch the screen for 30 seconds.
 
 Expected:
-- Step 2: "waiting to upload" is 3 (or the number of events those notes
-  made). A section "Waiting · 3" lists one row per event: its type without
-  the version prefix and the passage it is about (for example "NoteAdded ·
-  Luke 15:11–32", not "v1.NoteAdded"; updated 2026-10-13 for main's change
-  labels), and the time it was made, to the second.
-- Never more than 20 rows, however many are waiting.
-- Step 3: the rows go, "waiting to upload" returns to 0, "latest confirmed"
-  rises, and the section disappears.
+- Step 2: "Uploads" says "1 passage waiting to upload · Saved on this
+  device" in amber: three notes on one passage are one passage waiting
+  (docs/decisions/2026-12-01-sync-counts-work-by-passage.md). Opened,
+  "Waiting to upload" lists P-SUBMITTED once, "Saved on this device". No
+  event's name shows.
+- On a phone others have used, another person's work still waiting is one
+  row, "Other people's work on this device". It is not in the count: it is
+  theirs to send (decision 60).
+- Step 3: the row goes, and "Uploads" says "All uploaded".
 
-### SYNC-004 The event count
-Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
-
-Preconditions: None.
-
-Steps:
-1. Open "Sync and offline" and tap "Details".
-
-Expected:
-- "{n} events on this device", with {n} above 0.
-- No build line under "Details". The running build is the last thing on Me
-  now, and ACCT-001 checks it (decision 71, amended 2026-12-01).
+### SYNC-004 The event count (retired)
+Retired 2026-12-10: Sync and offline has no "Details", and no count of events
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
+running build is on Me (ACCT-001).
 
 ### SYNC-005 Sync now
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -146,12 +133,10 @@ Preconditions:
 
 Steps:
 1. Device 2 (COORD): add a note to P-SUBMITTED.
-2. Device 1 (TRANS): open "Sync and offline", then "Details". Note "latest
-   confirmed". Tap "Sync now".
+2. Device 1 (TRANS): open "Sync and offline". Tap "Sync now".
 
 Expected:
 - The button says "Syncing…" and cannot be tapped again until it finishes.
-- "latest confirmed" goes up.
 - COORD's note shows on P-SUBMITTED on Device 1.
 
 ### SYNC-006 An app too old to sync says so
@@ -168,10 +153,10 @@ Steps:
 Expected:
 - The header's sync icon is an amber cloud with a down arrow, named
   "Update to receive", not "Not syncing" (UI audit, finding 119).
-- The status says "Update to receive" with its sentence, and under it
-  "Update the app to sync." (below the minimum version set in app_versions
-  instead: "This app is too old to receive your team's changes. Your own
-  work still goes out.").
+- The status says "Update to receive", and under it one sentence, "Update
+  the app to sync." (below the minimum version set in app_versions instead:
+  "This app is too old to receive your team's changes. Your own work still
+  goes out.").
 - On a phone the main button is "Update", which opens the store page; on
   the web "Sync now" is disabled.
 - Work made now still saves on the device and shows as waiting.
@@ -230,7 +215,7 @@ Preconditions:
 Steps:
 1. Device 1 (TRANS): open P-NEW from My Work, record about 10 seconds in
    two parts, and publish Version 1 (REC).
-2. Device 1: open P-NEW's record, then "Sync and offline" and "Details".
+2. Device 1: open P-NEW's record, then "Sync and offline".
 3. Device 1: kill the app and open it again, still offline.
 4. Device 1: go online. Wait 30 seconds.
 5. Device 2 (COORD): tap "Sync now", open P-NEW and play Version 1.
@@ -238,11 +223,10 @@ Steps:
 Expected:
 - Step 1: publishing works offline, with no error. P-NEW shows Version 1 on
   Device 1 at once, by "You".
-- Step 2: "waiting to upload" is above 0. "Audio uploading" says "Offline":
-  nothing moves offline (decision 166).
+- Step 2: "Uploads" says "1 passage waiting to upload · Saved on this
+  device", never "Uploading": nothing moves offline (decision 166).
 - Step 3: P-NEW still has Version 1, and it plays.
-- Step 4: "waiting to upload" returns to 0, "Audio uploading" to "Up to
-  date". "refused by the server" stays 0.
+- Step 4: "Uploads" says "All uploaded". No "Refused by the server" shows.
 - Step 5: Version 1 is there, by {TRANS}, and the whole recording plays.
   P-NEW's state on Device 2 matches Device 1's.
 - Device 2's Inbox shows "{TRANS} recorded Luke 13:1-9" if COORD asked for
@@ -366,8 +350,8 @@ Preconditions:
 
 Steps:
 1. Tap "Me" at once and read "Sync and offline".
-2. Wait until the downloads finish (Sync's "Audio downloading" is "Up to
-   date"). Read it again.
+2. Wait until the downloads finish ("Ready for offline" says nothing more
+   "to receive"). Read it again.
 3. Open the Map for LANG-A and count the passages with the kept mark.
 4. On Me, tap "Sync and offline". Read "Ready for offline", tap it, then
    tap "What works offline".
@@ -429,10 +413,11 @@ Steps:
 
 Expected:
 - Step 1: the line says what Me's row says ("{ready} of {n} passages ready
-  on this device"), in amber. Opened: "Kept passages", with the counts as
+  on this device"), in amber, then how much is still coming down ("{n} files
+  to receive · {speed}"). Opened: "Kept passages", with the counts as
   a sentence, then "Stay connected until this finishes." and a bar. During
   a language's first download the sentence is "{filled} of {total}
-  passages are on this device." instead.
+  passages are on this device." instead, and the line counts those too.
 - "Always on this device" and "Needs a connection" do not show until
   step 3.
 - Step 2: the sentence ends "Connect to finish before you travel."
@@ -458,7 +443,8 @@ Expected:
   the install file" opens its screen; offline, "Getting the install file
   needs the internet." The "Ready for offline" line adds "Install file for
   a new person: not got yet" (or "…: for an older version") in amber until
-  it has the file, then "Install file got".
+  it has the file, then "Install file got"; while files come down it says
+  those instead, still in amber.
 
 ### SYNC-018 Work refused after removal is kept and shown
 Roles: TRANS, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto (web; phones by hand)
@@ -474,23 +460,21 @@ Steps:
    language" for LANG-A (PEOPLE).
 3. Device 1: go online. Wait 60 seconds.
 4. Device 1: look at My Work, then open "Sync and offline" (from the chip
-   or Me), and "Details".
+   or Me).
 5. Device 1: open P-Q1.
 
 Expected:
-- Step 4: My Work's chip says "Not syncing". Under Details, "refused by
-  the server" is above 0. If the server refused the whole language, the
-  status card says "Not syncing" and "The server refused this account for
-  this organization."
-- "Refused by the server" comes first, already open, with "{n} change(s)"
-  ({n} as in the tile). It lists Version 1's events, each with a red flag
-  and the server's reason (for example "not a member").
-- "waiting to upload" does not count them, and they are not deleted: "{n}
-  events on this device" is not lower than before step 3.
+- Step 4: if the server refused the whole language, My Work's chip and the
+  status card say "Not syncing", and the card "The server refused this
+  account for this organization."
+- "Refused by the server" comes first, already open, with "{n} change(s)".
+  It lists P-Q1, with a red flag and "{n} change(s) · Not allowed for this
+  role".
+- "Uploads" does not count them, and they are not deleted.
 - Me's "Sync and offline" row says "This account cannot sync this
   organization" when the whole language is refused.
 - Step 5: Device 1 no longer shows Version 1 as published (refused work
-  leaves the passage), but it is still listed under "Refused by the
+  leaves the passage), but P-Q1 is still listed under "Refused by the
   server".
 - Device 2 never shows Version 1 of P-Q1.
 
@@ -500,8 +484,7 @@ to "Join your team", where Sync cannot be opened, so the refused work is
 kept but cannot be seen. Record which happens.
 Not reproduced on the web (2026-10-13): the device stayed in the
 organization, the chip said "Not syncing" and Sync listed the refused
-events with "not a member". Fixed (2026-10-13): "{n} events on this device"
-now counts refused events too (it left them out, so the count dropped).
+work.
 
 Resets: TRANS is not in LANG-A. SYNC-020 puts TRANS back.
 
@@ -518,18 +501,20 @@ Steps:
 2. Device 2 (COORD): change TRANS's role at LANG-A from Translator to
    Reviewer (PEOPLE).
 3. Device 1: go online. Wait 60 seconds. Tap "Sync now".
-4. Device 1: open "Sync and offline", then "Details".
+4. Device 1: open "Sync and offline".
 5. Device 1: open My Work, then Me.
 
 Expected:
-- "refused by the server" above 0. "Refused by the server" comes first,
-  already open, with "{n} change(s)". It lists Version 1's events, each
-  with the reason (for example "may not emit v1.…").
+- "Refused by the server" comes first, already open, with "{n} change(s)".
+  It lists P-Q2 with "{n} change(s) · Not allowed for this role", and a tap
+  opens it. The server's own reason is English and stays in the log.
+- The status still says "Live" (or "Connected"): the rest of this person's
+  work still goes.
 - P-Q2 on Device 1 no longer shows Version 1. Device 2 never does.
-- The events are still on Device 1 ("{n} events on this device" did not
-  drop).
-- Step 5: My Work shows the sync chip, and Me's "Sync and offline" row
-  says "Refused · {n}" (PLAN.md invariant 1).
+- The refused work is still on Device 1.
+- Step 5: My Work's sync icon is the red warning, read out as "Live, Refused
+  · {n}", and Me's "Sync and offline" row says "Refused · {n}" (PLAN.md
+  invariant 1).
 
 Fixed (2026-10-13): outside the Sync screen nothing says work was
 refused: My Work's chip and Me's "More settings" count only waiting work and
@@ -555,9 +540,8 @@ Steps:
 3. Device 2: tap "Sync now" and open P-Q1 and P-Q2.
 
 Expected:
-- Step 2: the refused events move back to "Waiting", then go. "refused by
-  the server" returns to 0, and "Refused by the server" is gone from the
-  screen. My Work has no chip.
+- Step 2: the refused work goes, and "Refused by the server" is gone from
+  the screen. My Work's sync icon is the plain one again.
 - Step 3: Version 1 of each is there, by {TRANS}, and plays.
 - If they stay refused, record the reasons shown.
 
@@ -574,14 +558,13 @@ Preconditions:
 
 Steps:
 1. Record and publish 60 seconds on P-Q3.
-2. Open "Sync and offline", then "Details", at once.
+2. Open "Sync and offline" at once, and tap "Uploads".
 
 Expected:
-- "Audio uploading" shows "{n} left · {speed}" (speed in "B/s", "KB/s" or
-  "MB/s") and a bar that fills.
-- A screen reader reads the card as "Audio uploading: {done} of {total},
-  {speed}".
-- When done, the card says "Up to date". COORD can play the recording.
+- "Uploads" says "1 passage waiting to upload · Uploading · {speed}" (speed
+  in "B/s", "KB/s" or "MB/s"). Opened, P-Q3 says "{m} of {n} recordings
+  uploaded", with a box per recording that turns green as it goes.
+- When done, "Uploads" says "All uploaded". COORD can play the recording.
 
 ### SYNC-022 An upload cut off by the network carries on
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Device
@@ -590,16 +573,16 @@ Preconditions:
 - Slow network, as in SYNC-021.
 
 Steps:
-1. Record and publish 60 seconds on P-Q4. Open "Sync and offline", then
-   "Details".
-2. When the bar is about half full, go offline for 2 minutes.
+1. Record and publish 60 seconds on P-Q4. Open "Sync and offline" and tap
+   "Uploads".
+2. When about half the recordings have gone, go offline for 2 minutes.
 3. Go online.
 
 Expected:
-- Step 2: the card still says how many are left. Nothing is marked refused.
-  The status says "Offline".
+- Step 2: "Uploads" still says what waits. Nothing is marked refused. The
+  status says "Offline".
 - Step 3: the upload carries on by itself without "Sync now", and ends at
-  "Up to date". COORD can play the whole recording, with no gap or repeat.
+  "All uploaded". COORD can play the whole recording, with no gap or repeat.
 
 ### SYNC-023 Killing the app during an upload
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device
@@ -609,35 +592,34 @@ Preconditions:
 
 Steps:
 1. Record and publish 60 seconds on Luke 17:1-10. Open "Sync and
-   offline", then "Details".
-2. While "Audio uploading" shows files left, kill the app.
+   offline".
+2. While "Uploads" says "Uploading", kill the app.
 3. Open the app again.
 
 Expected:
 - The work is still there: Luke 17:1-10 shows the version, which plays from
   the device.
-- "Audio uploading" shows the files still to go and carries on, then
-  "Up to date".
+- "Uploads" says what is still to go and carries on, then "All uploaded".
 - COORD can play the whole recording.
 
 ### SYNC-024 A large backlog goes in pages
 Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
 
 Preconditions:
-- Offline. More than 200 events waiting (watch "waiting to upload"): make
-  them by repeated work, such as notes and "Already happened", each taken
-  back with "Undo" in "Versions and history" → "History", or any developer
-  tool that writes ordinary events.
+- Offline. More than 200 events waiting, which the screen does not count
+  (it counts passages): make them by repeated work, such as notes and
+  "Already happened", each taken back with "Undo" in "Versions and history"
+  → "History", or any developer tool that writes ordinary events.
 
 Steps:
-1. Note "waiting to upload" (for example 250).
-2. Go online and watch Sync.
+1. Open "Sync and offline" and read "Uploads".
+2. Go online and watch it.
 3. Read the Worker or Supabase log for the append requests.
 
 Expected:
-- "waiting to upload" falls to 0 within a few minutes, in steps.
+- "Uploads" says "All uploaded" within a few minutes.
 - No single request carries more than 200 events.
-- "refused by the server" stays 0. COORD sees all of the work.
+- No "Refused by the server" shows. COORD sees all of the work.
 
 Changed (2026-10-16, decision 134): no toast offers Undo; History's Undo takes back each note and logged check.
 
@@ -668,17 +650,16 @@ Automated as a Maestro flow; REV's voice note is made beside it with
 `npx tsx e2e/ui/sync-wrap.ts rev-voice-note <world.json>`.
 
 Preconditions:
-- Device 1 (TRANS) is on Sync and offline (Me → "Sync and offline"), with
-  "Details" open.
+- Device 1 (TRANS) is on Sync and offline (Me → "Sync and offline").
 
 Steps:
 1. Device 2 (REV): record a 30-second voice note as feedback on P-SUBMITTED
    (REV).
-2. Watch Device 1's "Audio downloading" card.
+2. Watch Device 1's "Ready for offline" line.
 
 Expected:
-- It shows "{n} left · {speed}" with a bar, then "Up to date" (P-SUBMITTED
-  is kept on TRANS's device).
+- It adds "1 recording to receive · {speed}", then drops it (P-SUBMITTED is
+  kept on TRANS's device).
 - The voice note then plays on Device 1 offline.
 
 ---
@@ -821,7 +802,7 @@ Steps:
 1. Open Luke 1:1–4 (not kept: nobody asked TRANS for it, and TRANS never
    worked on it). Read the line at the top, and tap it.
 2. Record and publish a part on P-Q4.
-3. Open "Sync and offline", then "Details".
+3. Open "Sync and offline".
 
 Expected:
 - Step 1: the line reads "Download needs a connection" and does nothing when
@@ -837,11 +818,10 @@ Expected:
   (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
   Nothing says "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
   "0 of {n} recording(s) uploaded".
-- Step 3: "Downloads" says "Checks for new work when back online" (or "{n}
-  recordings to receive", the files this device already knows it must
-  fetch), never "Up to date", and the transfers under Details say
-  "Offline", not "Up to date": what is new on the server cannot be known.
-  Nowhere says "All uploaded".
+- Step 3: "Ready for offline" says how many passages are on this device
+  (and "{n} recordings to receive", the files this device already knows it
+  must fetch, with no speed). Nothing says "Up to date": what is new on the
+  server cannot be known. Nowhere says "All uploaded".
 - Online, "Uploading" and a moving download show only while a file is
   going up or coming down, and a kept passage says "On this device" only
   once the device has counted every file of it; until then "Checking this
@@ -866,3 +846,38 @@ Expected:
   it is connected. The app asks the server itself after 20 seconds with no
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
+
+### SYNC-035 The day to update by, and the days before the minimum version stops downloads
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
+
+Preconditions:
+- On the local stack, a store version above the phone's own is recorded as
+  live 2 days ago, so it becomes the lowest version that may sync in 19
+  days (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md):
+  `select record_app_release('<platform>', '2099.101.0', now() - interval '2 days', null)`
+  and `update server_config set min_version_days_from = now() - interval '30 days'`.
+
+Steps:
+1. Close the app and open it again.
+2. Record the version as live 15 days ago instead
+   (`update app_releases set live_since = now() - interval '15 days' where version = '2099.101.0'`),
+   then close the app and open it again.
+3. Tap "Update".
+4. Record the version as live 22 days ago instead, then close the app and
+   open it again.
+5. Set the phone's date one day ahead and open the app with a connection;
+   then do it once more.
+
+Expected:
+- Step 1: a bar says "You will be required to update on <the day 19 days
+  from now>", with "Update" and a close button.
+- Step 2: the bar says the day 6 days from now, and has no close button,
+  closed before or not. Sync carries on.
+- Step 3: the store page opens.
+- Step 4: a bar says "You are required to update now", with "Update" and
+  no close button, and Sync still downloads.
+- Step 5: after the second time, "Please update the app" covers the screen,
+  and below it the phone still sends its own work (SYNC-006).
+
+Resets: delete the row from app_releases, set min_version_days_from back to
+when the migration ran, and set the phone's date back.

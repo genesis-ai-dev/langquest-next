@@ -5,59 +5,37 @@ import { t } from '../i18n';
 
 // ---- getting a language ready -------------------------------------------------------
 
-export type ReadyStepId = 'template' | 'helps' | 'flow' | 'invite';
+/** The four questions, in the order of the ready summary's answers (admin/adminModel.ts QUESTIONS). */
+const READY_QUESTIONS = ['template', 'helps', 'flow', 'invite'] as const;
+type ReadyStepId = (typeof READY_QUESTIONS)[number];
 
-export interface ReadyStep {
-  id: ReadyStepId;
-  /** The question as the coordinator reads it (ADR-039, amended 2026-10-07). */
-  question: string;
-  done: boolean;
+/** A question as the coordinator reads it on My Work (ADR-039, amended 2026-10-07). */
+function readyQuestion(id: ReadyStepId): string {
+  switch (id) {
+    case 'template': return t('work.ready.template');
+    case 'helps': return t('work.ready.helps');
+    case 'flow': return t('work.ready.flow');
+    case 'invite': return t('work.ready.invite');
+  }
 }
 
-/** What a language has, for the four questions. */
-export interface ReadyFacts {
-  /** A content template is chosen. */
-  template: boolean;
-  /** How many Bibles, guides and notes are offered to it. */
-  helps: number;
-  /** A review flow is chosen. */
-  flow: boolean;
-  /** Members of the organization, at any scope, not counting removed ones. */
-  members: number;
-}
-
-/** The four questions in the order a coordinator thinks them, each answered or not. */
-export function readySteps(f: ReadyFacts): ReadyStep[] {
-  return [
-    { id: 'template', question: t('work.ready.template'), done: f.template },
-    { id: 'helps', question: t('work.ready.helps'), done: f.helps > 0 },
-    { id: 'flow', question: t('work.ready.flow'), done: f.flow },
-    // Someone besides the coordinator: the language has a team.
-    { id: 'invite', question: t('work.ready.invite'), done: f.members > 1 }
-  ];
-}
-
+/** The language's readiness as My Work's lead card shows it. */
 export interface Readiness {
   /** Questions answered. */
   done: number;
   total: number;
   /** The first unanswered question, or null once the language is ready. */
-  next: ReadyStep | null;
+  next: { id: ReadyStepId; question: string } | null;
   /** Its number, 1 to 4, as the Get ready screen takes it (`step`); 0 once ready. */
   step: number;
 }
 
-export function readiness(steps: ReadyStep[]): Readiness {
-  const i = steps.findIndex((s) => !s.done);
-  return { done: steps.filter((s) => s.done).length, total: steps.length, next: i < 0 ? null : steps[i]!, step: i + 1 };
-}
-
 // ---- what is waiting on you ------------------------------------------------------------
 
-export type WorkKind = Highlight['kind'];
+type WorkKind = Highlight['kind'];
 
 /** Where Start (or a row) goes for each kind: recording and feedback open the passage's path. */
-export type WorkTarget = 'passage' | 'review' | 'back_translation';
+type WorkTarget = 'passage' | 'review' | 'back_translation';
 
 export function workTarget(kind: WorkKind): WorkTarget {
   switch (kind) {
@@ -121,7 +99,7 @@ export function nextSub(kind: WorkKind, what: string, opts: { by?: string } = {}
 }
 
 /** What you asked of someone else, as "Waiting on others" says it. */
-export interface WaitingRequest {
+interface WaitingRequest {
   what: 'record' | 'review';
   kindId?: string;
   profileId?: string;
@@ -155,10 +133,18 @@ export const THEN_CAP = 3;
 
 // ---- what My Work gathers around the lead ---------------------------------------------
 
-/** The language's readiness, from the summary's four answers; once ready there is no next question. */
+/**
+ * The language's readiness, read straight from the ready summary's four
+ * answers and whether it is ready (admin/adminModel.ts `readiness`, the one
+ * rule): how many are answered, and the first not answered yet, until the
+ * language is ready. What helps them is asked but never required, so a ready
+ * language may still have it open; then there is no next question.
+ */
 export function readinessFrom(r: { ready: boolean; done: readonly boolean[] }): Readiness {
-  const all = readiness(readySteps({ template: r.done[0]!, helps: r.done[1] ? 1 : 0, flow: r.done[2]!, members: r.done[3] ? 2 : 1 }));
-  return r.ready ? { ...all, next: null, step: 0 } : all;
+  const done = r.done.filter(Boolean).length;
+  const i = r.done.findIndex((d) => !d);
+  const id = r.ready ? undefined : READY_QUESTIONS[i];
+  return { done, total: READY_QUESTIONS.length, next: id ? { id, question: readyQuestion(id) } : null, step: id ? i + 1 : 0 };
 }
 
 /** Join requests nobody has decided yet (a decision this phone knows of removes the row before the server's list catches up). */

@@ -7,8 +7,6 @@ import { t } from '../i18n';
 import { noteExpected } from '../diagnostics/report';
 import { formatBytes, formatDay } from '../i18n/format';
 import { Banner, Ico, PrimaryBtn, ProgressBar, Row, Sheet, SmallBtn } from '../ui/kit';
-import { Text } from '../ui/text';
-import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
 import { fraction, isOpen, lineOf, type ExportItem } from './exportModel';
 import { exportLink, listExports, startExport } from './orgExports';

@@ -98,12 +98,6 @@ export function pickColumn(columns: readonly ColumnKey[], at: number, key: Colum
   return next;
 }
 
-/** Another column at the end: the first language not shown yet, else none. */
-export function addColumn(columns: readonly ColumnKey[], choices: readonly ColumnKey[]): ColumnKey[] {
-  const next = choices.find((c) => !columns.includes(c));
-  return next === undefined ? [...columns] : [...columns, next];
-}
-
 /** One column fewer; never fewer than two. */
 export function removeColumn(columns: readonly ColumnKey[], at: number): ColumnKey[] {
   return columns.length <= 2 ? [...columns] : columns.filter((_, i) => i !== at);
@@ -227,7 +221,7 @@ export function placedWords(shared: readonly SharedKeyTerm[], team: readonly Key
 }
 
 /** Some rows as a small table (RowTable.tsx). */
-export interface RowsTable {
+interface RowsTable {
   columns: ColumnKey[];
   rows: ColumnRow[];
 }

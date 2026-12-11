@@ -14,6 +14,24 @@ const vis = (page: Page, selector: string) => page.locator(selector).locator('vi
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).locator('visible=true').last();
 const body = (page: Page) => page.locator('body').innerText();
 
+/**
+ * Types into a field, and checks at once that the field took it. Playwright
+ * fills in two steps, selecting the field and then inserting the text, and on
+ * a busy CI machine WebKit once lost the text between them: New language had
+ * no name, its Continue stayed off, and the test waited out its 4 minutes
+ * (2026-12-10). Typing again is said in the output, so it does not happen
+ * unseen. A field the app empties later still fails the test.
+ */
+async function fill(page: Page, selector: string, value: string): Promise<void> {
+  const field = vis(page, selector);
+  await field.fill(value);
+  if ((await field.inputValue()) !== value) {
+    console.warn(`${selector} did not take what was typed; typing it again`);
+    await field.fill(value);
+  }
+  await expect(field).toHaveValue(value);
+}
+
 /** Every Content Security Policy refusal on the page, recorded from the start. */
 async function watchCsp(page: Page): Promise<() => Promise<string[]>> {
   await page.addInitScript(() => {
@@ -31,20 +49,20 @@ async function start(page: Page): Promise<void> {
 
 async function createAccountAndOrg(page: Page, email: string): Promise<void> {
   await page.getByText('Create Account', { exact: true }).first().click();
-  await vis(page, 'input[aria-label="Email"]').fill(email);
-  await vis(page, 'input[aria-label="Password"]').fill('smoke-test-1234');
-  await vis(page, 'input[aria-label="Confirm password"]').fill('smoke-test-1234');
+  await fill(page, 'input[aria-label="Email"]', email);
+  await fill(page, 'input[aria-label="Password"]', 'smoke-test-1234');
+  await fill(page, 'input[aria-label="Confirm password"]', 'smoke-test-1234');
   await button(page, 'Create Account').click();
   await page.getByText('Start a new one', { exact: true }).locator('visible=true').first().click({ timeout: 60_000 });
-  await vis(page, `input[aria-label="What's it called?"]`).fill('Smoke Org');
+  await fill(page, `input[aria-label="What's it called?"]`, 'Smoke Org');
   await button(page, 'Create Organization').click();
   await button(page, /Add a language/).click({ timeout: 60_000 });
   // New Language shows its six steps first (decision 146): its name and the languages its translators
   // use (decision 193), what they record and how it is broken up, what they will have in those languages,
   // its review flow and its checks (each with the suggestion picked), then inviting, which can wait.
   await button(page, 'Start').click({ timeout: 60_000 });
-  await vis(page, 'input[aria-label="Its name"]').fill('Dinka');
-  await vis(page, 'input[aria-label="Its code, if it has one"]').fill('din');
+  await fill(page, 'input[aria-label="Its name"]', 'Dinka');
+  await fill(page, 'input[aria-label="Its code, if it has one"]', 'din');
   await button(page, 'Continue').click();
   await expect(page.getByText(/translators use\?/).first()).toBeVisible({ timeout: 60_000 });
   await button(page, 'Continue').click({ timeout: 60_000 });

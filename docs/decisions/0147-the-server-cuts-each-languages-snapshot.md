@@ -212,3 +212,8 @@ as "On this device" with a full bar and the same height, until the person
 leaves the screen. Taken away at once, it moved the list under it up by its
 height mid-tap: on the web the tap landed on nothing, and on a phone it can
 land on the row below (LAN-253, the nightly's STUDY-030).
+
+Amended (2026-12-10, Carl Sauder): `passage.ts` was split into files, so
+`linesVersion.test.ts` hashes the code a line is read with: `passage.ts`,
+`passageIndexes.ts` (the record indexes), `passageFlow.ts` (the kinds and
+flow) and `passageLines.ts`. What `LINES_VERSION` means is unchanged.

@@ -45,18 +45,25 @@ Ask these in order. If an answer is "no", redesign before writing code.
 - **Is it self-contained in its stream?** It references entities in the same
   stream, the organization's library and identity, or blobs by hash, and a
   work payload never names its language: the stream does (invariant 6).
-- **Who may emit it?** Add it to the SQL `event_privilege`; the server's
-  membership fold is the only authorization on the write path.
+- **Who may emit it?** Add it to its family's SQL `_event_privilege_<family>`
+  (which `event_privilege` asks); the server's membership fold is the only
+  authorization on the write path.
 - **What does an old client do with it?** Old reducers must skip unknown types
   without throwing. A changed meaning is a new versioned type (`v2.X`); the old
   materializer stays forever.
 
-Then do the checklist from CLAUDE.md: type in `events.ts` or `record.ts`,
-case in `reducer.ts`, case in `validate.ts`, the same rule in SQL
-`validate_payload` and `event_privilege` via a **new** migration in
-`supabase/migrations/`, fixture in `packages/core/test/fixtures.ts` (the
-permutation and idempotence tests then cover it), and
-`scripts/record-parity-sql.ts` green.
+Then do the checklist in `docs/events.md` (Adding an event): type in
+`events.ts` or `record.ts`, case in `reducer.ts`, case in `validate.ts`, the
+same rule in SQL via a **new** migration in `supabase/migrations/` that
+restates only the event's family, `_validate_payload_<family>` and
+`_event_privilege_<family>`, and its `_org_event_types_<family>`,
+`_entity_key_<family>` or `_event_files_<family>` when it is an
+organization-stream event, creates an entity or names a file; never
+`validate_payload`, `event_privilege`, `_org_event_types`, `_entity_key` or
+`_event_files` themselves (they hand each event to its family and name no
+event type; `scripts/sqlValidation.test.ts` fails otherwise), fixture in
+`packages/core/test/fixtures.ts` (the permutation and idempotence tests then
+cover it), and `scripts/record-parity-sql.ts` green.
 
 ## Failure handling on the sync path
 

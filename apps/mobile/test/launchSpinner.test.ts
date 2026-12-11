@@ -8,8 +8,8 @@ import path from 'node:path';
 // first-screen spinner came. Every wait before the first screen is the spinner.
 
 const app = fs.readFileSync(path.resolve(__dirname, '..', 'App.tsx'), 'utf8');
-/** App, Shell and Workspace: everything drawn before OrgWork and its navigator exist. */
-const beforeFirstScreen = app.slice(app.indexOf('export default function App('), app.indexOf('function OrgWork('));
+/** App, Shell and Workspace: everything drawn before OrgWork (src/shell/OrgWork.tsx) and its navigator exist. */
+const beforeFirstScreen = app.slice(app.indexOf('export default function App('));
 
 describe('before the first screen', () => {
   it('the slice holds the shell and the organization waits', () => {

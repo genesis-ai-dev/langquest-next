@@ -26,7 +26,7 @@ import { noteRefusal } from '../session/signOutCause';
  *
  * Pure (no app imports), so the tests run it against supabase-js itself.
  */
-export interface SessionSafeOptions {
+interface SessionSafeOptions {
   /** The project's public key: a request carrying it as its bearer is sent as no one. */
   anonKey: string;
   /** Whether this client's storage still holds a sign-in. */

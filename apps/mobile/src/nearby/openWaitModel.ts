@@ -56,7 +56,7 @@ export function openHeldOf(g: OpenGate, running: boolean): OpenHeld[] | null {
 }
 
 /** A `nearby` record's fields, as `NearbyDiagInput` takes them. */
-export interface OpenWaitRecord {
+interface OpenWaitRecord {
   t: Record<string, string>;
   n: Record<string, number>;
 }

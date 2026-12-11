@@ -1,4 +1,4 @@
-import { getReferenceSlides, referenceRunSignature } from '../src/passage/passageResources';
+import { getReferenceSlides } from '../src/passage/passageResources';
 
 function state() {
   return {
@@ -27,11 +27,6 @@ describe('passage reference resources', () => {
   it('inherits ancestor material audio and excludes question audio', () => {
     const slides = getReferenceSlides(state(), 'passage');
     expect(slides.map((s) => s.hash)).toEqual(['m1']);
-  });
-
-  it('creates an order-independent stable signature', () => {
-    const a = getReferenceSlides(state(), 'passage');
-    expect(referenceRunSignature(a)).toBe(referenceRunSignature(a.slice().reverse()));
   });
 
   it('includes source recordings, without target audio', () => {

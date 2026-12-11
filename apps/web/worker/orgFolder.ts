@@ -25,7 +25,7 @@ export type Source = Pick<Transport, 'pull' | 'snapshotMeta' | 'snapshotChunk'> 
 };
 
 /** Where a language's stored report inputs stand: the stream position they were extracted at, and when (ms). */
-export interface StoredInputs { seq: number; at: number }
+interface StoredInputs { seq: number; at: number }
 
 /**
  * Text the folder keeps across evictions: the object's own SQLite in
@@ -57,9 +57,9 @@ export const STATE_SAVE_EVERY = 500;
  * test/memory). The rest are read back from the cache when they move. One
  * fold is always kept, however large.
  */
-export const STATE_BUDGET_BYTES = 12_000_000;
+const STATE_BUDGET_BYTES = 12_000_000;
 /** A language whose fold is at least this big is refreshed alone; smaller ones run PARALLEL at a time. */
-export const LARGE_STATE_BYTES = 2_000_000;
+const LARGE_STATE_BYTES = 2_000_000;
 const PAGE = 1000;
 /**
  * The most events a language may have for the Worker to fold it for a
@@ -74,7 +74,7 @@ export const FOLD_ON_CATCH_UP_EVENTS = 25_000;
 const PARALLEL = 4;
 
 /** Memory limits; tests set small ones. */
-export interface FolderLimits {
+interface FolderLimits {
   stateBudgetBytes?: number;
   largeStateBytes?: number;
 }
@@ -110,6 +110,22 @@ interface Summary {
 }
 
 const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** The cache's key for the last pass that finished. */
+const PASS_KEY = 'pass';
+
+/**
+ * When the last pass finished its work, for a woken object (`wake`): when it
+ * started (ms), the organization cursor it saw, and each language's `asOf`,
+ * which a pass changes in memory without writing the summary again.
+ */
+interface PassRecord {
+  v: number;
+  rv: number;
+  at: number;
+  orgCursor: number;
+  asOf: Record<string, number>;
+}
 
 /**
  * One organization's reports, kept by the app's Worker (decision 44):
@@ -203,8 +219,42 @@ export class OrgFolder {
   }
 
   private start(force: boolean): Promise<void> {
-    this.running = this.exclusive(() => this.pass(force)).finally(() => { this.running = null; });
+    this.running = this.exclusive(async () => {
+      if (!force && !this.restored && (await this.wake())) return;
+      await this.pass(force);
+    }).finally(() => { this.running = null; });
     return this.running;
+  }
+
+  /**
+   * A woken object (a new instance on the same storage) takes up what its
+   * last pass left in the cache when that pass is younger than `maxAgeMs`, as
+   * the object it replaced would have, rather than ask the database again.
+   * Cloudflare puts an idle object to sleep within seconds, so without this
+   * nearly every Reports request paid a whole pass: far from the database, a
+   * second or more (LAN-319). Only when every language of the organization
+   * has its kept report, from the organization the pass saw; otherwise false,
+   * and the caller passes.
+   */
+  private async wake(): Promise<boolean> {
+    this.org = await this.restore<OrgState>('org');
+    this.restored = true;
+    const text = await this.cache.get(PASS_KEY);
+    if (!text || !this.org) return false;
+    const last = JSON.parse(text) as PassRecord;
+    const age = this.now() - last.at;
+    if (last.v !== REDUCER_VERSION || last.rv !== REPORT_VERSION || last.orgCursor !== this.org.cursor || age < 0 || age >= this.maxAgeMs) return false;
+    const kept = new Map<string, Summary>();
+    for (const { languageId } of orgLanguages(this.org.state)) {
+      const summary = this.summaries.get(languageId) ?? (await this.restoreSummary(languageId));
+      if (!summary) return false;
+      const asOf = last.asOf[languageId];
+      if (asOf !== undefined) summary.asOf = asOf;
+      kept.set(languageId, summary);
+    }
+    for (const [id, summary] of kept) this.summaries.set(id, summary);
+    this.refreshedAt = last.at;
+    return true;
   }
 
   /**
@@ -279,9 +329,9 @@ export class OrgFolder {
   private async pass(force: boolean): Promise<void> {
     const startedAt = this.now();
     const day = isoDay(startedAt);
-    // What the projection pass stored (decisions.md 142), asked for with the heads rather than after the
-    // organization caught up: neither needs the other, and far from the database each is a round trip of
-    // 0.2 to 0.8 s (LAN-319). Before its table exists, or when the read fails, every language is folded as before.
+    // What the projection pass stored (decisions.md 142), asked for with the heads rather than after them: neither
+    // needs the other, and far from the database each is a round trip of 0.25 to 0.75 s (LAN-319). Before its
+    // table exists, or when the read fails, every language is folded as before.
     const storedRead = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : null;
     const heads = (await this.source.heads?.(this.orgId)) ?? null;
     await this.catchUpOrg(heads);
@@ -316,6 +366,13 @@ export class OrgFolder {
     }
     await flush();
     this.refreshedAt = startedAt;
+    const org = this.org!;
+    if (org.cursor === 0) return; // nothing in the log, nothing worth keeping
+    const asOf: Record<string, number> = {};
+    for (const [id, summary] of this.summaries) if (summary.asOf !== undefined) asOf[id] = summary.asOf;
+    const record: PassRecord = { v: REDUCER_VERSION, rv: REPORT_VERSION, at: startedAt, orgCursor: org.cursor, asOf };
+    // A write that fails costs the next woken object one pass, never this answer.
+    await this.cache.put(PASS_KEY, JSON.stringify(record)).catch(() => undefined);
   }
 
   private isLarge(id: string): boolean {

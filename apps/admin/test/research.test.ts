@@ -17,7 +17,7 @@ const logic = new Function(`${RESEARCH_LOGIC}; return { researchWay, researchTab
   researchDays: (reports: Row[]) => string[];
   researchSays: (item: Row) => string;
   choiceText: (c: Row) => string;
-  weekOf: (team: readonly Row[]) => { day: string; beats: Row[] }[];
+  weekOf: (team: readonly object[]) => { day: string; beats: Row[] }[];
 };
 
 /** The drawing code with the page's helpers as plain stand-ins, as in issues.test.ts. */

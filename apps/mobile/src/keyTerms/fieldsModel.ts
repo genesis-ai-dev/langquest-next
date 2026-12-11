@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 
 /** Fields a word holds a value in, shown as rows; Recording, the notes and History are sections of their own. */
-export const VALUE_FIELDS: ReadonlySet<string> = new Set(['properNoun', 'status', 'otherForms']);
+const VALUE_FIELDS: ReadonlySet<string> = new Set(['properNoun', 'status', 'otherForms']);
 
 export const isValueField = (f: KeyTermField): boolean => f.source !== 'builtIn' || VALUE_FIELDS.has(f.fieldId);
 
@@ -102,7 +102,7 @@ export function statusTone(value: string | undefined): 'green' | 'red' | 'defaul
  * for every language. In a language: back to following the organization
  * when that is what the switch now says, else the language's own say.
  */
-export type FieldShownWrite =
+type FieldShownWrite =
   | { to: 'org'; payload: { fieldId: string; shown: boolean } }
   | { to: 'language'; payload: { fieldId: string; state: KeyTermFieldLanguageSay } };
 

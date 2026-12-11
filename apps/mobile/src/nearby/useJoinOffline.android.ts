@@ -2,7 +2,7 @@ import type { NearbyRoom, NearbyRoomEvent, NearbySession } from '@langquest-next
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { noteChainNames } from '../account/chainNames';
+import { noteChainNames } from './chainNames';
 import { noteExpected } from '../diagnostics/report';
 import { heldJoinCode, onJoinCode, takeJoinCode } from '../invites/heldJoinCode';
 import type { JoinCode } from '../invites/inviteCode';

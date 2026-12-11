@@ -39,12 +39,13 @@ tags:
 - assertVisible: "Stop recording"
 # Two parts end (speak, pause, speak, pause)...
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 # ...and the third is being spoken when the app is killed.
 - extendedWaitUntil:
-    visible: "Recording…"
-    timeout: 10000
+    visible: "Recording…|Recording what you say"
+    # Maestro counts this from the last tap, not from here.
+    timeout: 60000
 - killApp
 - runFlow: ../rec/relaunch.yaml
 # No crash screen on the way back in.
@@ -61,9 +62,29 @@ tags:
 - assertNotVisible: "Parts 1–4.*"
 - assertNotVisible: "This screen could not open"
 # Each part plays.
-- tapOn: "Play Part 1"
-- assertVisible: "Pause Part 1"
-- tapOn: "Pause Part 1"
-- tapOn: "Play Part 2"
-- assertVisible: "Pause Part 2"
-- tapOn: "Pause Part 2"
+# On an iPhone Maestro's tap comes back about four seconds later, when a part of
+# three seconds has ended: only Android can see it playing.
+- tapOn:
+    text: "Play Part 1"
+    waitToSettleTimeoutMs: 0
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Pause Part 1"
+- extendedWaitUntil:
+    visible: "Play Part 1"
+    timeout: 20000
+- assertNotVisible: "Audio (could not|is not).*"
+- tapOn:
+    text: "Play Part 2"
+    waitToSettleTimeoutMs: 0
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Pause Part 2"
+- extendedWaitUntil:
+    visible: "Play Part 2"
+    timeout: 20000
+- assertNotVisible: "Audio (could not|is not).*"

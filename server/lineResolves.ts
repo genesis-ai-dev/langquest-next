@@ -14,7 +14,7 @@ import { EMAIL } from './userIssues';
 /** The longest reason the database keeps. */
 export const WHY_MAX = 1000;
 /** At most this many resolves in one run's verdicts (ops_line_resolves_due gives at most 20). */
-export const CHECKED_MAX = 20;
+const CHECKED_MAX = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
