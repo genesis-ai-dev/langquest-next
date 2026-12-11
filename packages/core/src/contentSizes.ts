@@ -38,11 +38,15 @@ export const SIZES_VERSION = 1;
 /**
  * A document's size. `textBytes` is the stored document's length in bytes. `sizeOf` may give
  * the size of a file the document names without one (the server's pass looks them up in the
- * file store); a size the document names itself wins.
+ * file store); a size the document names itself wins. `have` leaves a file out altogether: a
+ * phone that holds the document counts only what it still lacks.
  */
-export function documentSizeOf(doc: LibraryDoc, textBytes: number, sizeOf?: (file: ContentFile) => number | undefined): DocumentSize {
+export function documentSizeOf(
+  doc: LibraryDoc, textBytes: number, sizeOf?: (file: ContentFile) => number | undefined, have?: (file: ContentFile) => boolean
+): DocumentSize {
   const parts = new Map<string, SizePart>();
   for (const file of contentFilesOf(doc)) {
+    if (have?.(file)) continue;
     const key = `${file.type}:${file.chapter ?? ''}`;
     let part = parts.get(key);
     if (!part) parts.set(key, (part = { type: file.type, ...(file.chapter !== undefined ? { chapter: file.chapter } : {}), bytes: 0, files: 0, unsized: 0 }));

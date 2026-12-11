@@ -232,6 +232,65 @@ read the documents first.
   therefore publishes a new version of each FIA guide and each BSB book:
   the text is the same and so are the files, by hash.
 
+## What a download includes
+
+A person chooses what comes with a download, by type and, where a type has
+several items, by item (`docs/offline-content-plan.md`, section 2;
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+
+- **The choice** (`ContentChoice`, `packages/core/src/contentChoice.ts`) is
+  a switch for a type and switches for items. An item follows its own
+  switch, then its type's, then the type a new type was split from, then
+  whether the type starts on (every type but videos). A switch on a type
+  clears its items' switches.
+- **A phone keeps two things for each language**
+  (`apps/mobile/src/sync/contentChoice.ts`, in the phone's own storage and
+  never synced): the choice it remembers, which fills the next sheet and
+  speaks for the person's own work, and the choice each downloaded passage
+  was kept with (`KeptChoices`). `choiceOfUnit` gives a passage its own
+  choice, or the remembered one. The old videos switch is read into the
+  remembered choice once.
+- **The list** is worked out when the sheet opens, not before
+  (`apps/mobile/src/study/useContentList.ts`). `askedItems`
+  (`contentListModel.ts`) names the documents the passages need: each of the
+  person's Bibles a book at a time with the chapters asked, each passage's
+  guide, and of the items recommended to the language the part of a book of
+  notes the passages are in, a dictionary's index and the articles on their
+  verses, and a list of key words whole. It reads the items' own small
+  documents first (four rounds at most). `listParts` sums the sizes by item
+  and type, from the server's table for documents the phone lacks and with
+  `documentSizeOf` for those it holds, leaving out the files already here.
+  `listRows` makes the rows: a type with one item is one row, a type with
+  several a row each under it, videos always one row, and only the types
+  the admins offer.
+- **A row without a switch** is a Bible a licence keeps online ("Plays
+  online only"). A Bible Brain recording FCBH lets phones keep has a switch
+  and no size, since its size is not known before it comes; the total then
+  says "or more".
+- **What follows the choice.** Each fetcher asks, a passage at a time,
+  whether the type is offered (`contentTypeOffered`) and the passage's
+  choice includes it: reference audio and Bible text
+  (`apps/mobile/src/sources/offline.ts`), guides and their files and videos
+  (`apps/mobile/src/study/StudyPrefetch.tsx`), and notes, dictionary
+  articles, key words and Bible Brain text
+  (`apps/mobile/src/helps/helpsAhead.ts`, new with the list: until then
+  these came only when a screen opened them).
+- **A kept book's line opens the same list** ("What it includes") to add an
+  item or remove one. Removing asks the sources to free the Bible
+  recordings no kept passage on the phone wants any more (`askToFree`,
+  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  kept passage needs are cleared by the rule they already had
+  (`docs/blobs.md`, Cache eviction).
+- **Sync and offline** shows the remembered choice and changes it
+  (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
+  keeps its own list.
+- **A browser** keeps no guide files and plays no kept videos, so its list
+  has neither row.
+
+Not in the list yet: an item an admin linked to single passages without
+recommending it to the language, which comes when its passage opens, as
+before.
+
 ## Bibles from Bible Aquifer
 
 Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
@@ -401,6 +460,7 @@ material has. Web first; on a phone it edits text and records step audio.
 | --- | --- |
 | Formats, events, derivations | `packages/core/src/libraryDocs.ts`, `references.ts` |
 | The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
+| A person's choice, the list a download shows, and what fetches by it | `packages/core/src/contentChoice.ts`, `apps/mobile/src/sync/contentChoice.ts`, `apps/mobile/src/study/contentListModel.ts`, `contentList.ts`, `useContentList.ts`, `ContentRows.tsx`, `apps/mobile/src/helps/helpsAhead.ts` |
 | A document's size by type, and the pass that keeps it | `packages/core/src/contentSizes.ts`, `server/librarySizes.ts`, `supabase/migrations/20261211190000_library_document_sizes.sql` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |

@@ -4956,7 +4956,6 @@
       "keepWhat_one": "Grabaciones de {{count, number}} pasaje",
       "keepWhat_many": "Grabaciones de {{count, number}} pasajes",
       "keepWhat_other": "Grabaciones de {{count, number}} pasajes",
-      "keepReference": "Su material de referencia también llega. Su tamaño no se sabe hasta que llega.",
       "keepRoom": "Este dispositivo tiene espacio para {{room}}.",
       "keepSizeUnknown": "No se pudo calcular su tamaño ahora.",
       "keepHereAlready": "Sus grabaciones ya están en este dispositivo.",
@@ -4999,13 +4998,6 @@
         "someStay_many": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo.",
         "someStay_other": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo."
       }
-    },
-    "videos": {
-      "title": "Videos",
-      "sub_one": "{{count, number}} video · {{minutes}} min",
-      "sub_many": "{{count, number}} videos · {{minutes}} min",
-      "sub_other": "{{count, number}} videos · {{minutes}} min",
-      "switchHelp": "Descarga también los videos. Este dispositivo guarda tu elección. Los videos no descargados se reproducen con conexión."
     },
     "room": {
       "free": "Este dispositivo: {{room}} libres",
@@ -8968,6 +8960,33 @@
       "guides": "Guías con sus imágenes y grabaciones",
       "helps": "Notas de estudio, preguntas, diccionarios y palabras clave",
       "videos": "Videos de las guías y los diccionarios"
+    }
+  },
+  "contentList": {
+    "title": "Material de referencia que incluir",
+    "working": "Calculando qué más puede llegar…",
+    "none": "Estos pasajes no tienen material de referencia para descargar.",
+    "onlineOnly": "Solo se reproduce en línea",
+    "here": "En este dispositivo",
+    "unknown": "Tamaño aún no conocido",
+    "atLeast": "{{size}} o más",
+    "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
+    "change": {
+      "button": "Qué incluye",
+      "help": "Abre la lista de lo que estos pasajes guardan en este dispositivo, para añadir o quitar.",
+      "title": "Qué incluye {{name}}",
+      "body": "Lo que actives se descarga ahora. Lo que desactives deja de guardarse, y este dispositivo puede borrarlo.",
+      "saveHelp": "Guarda la lista. Lo que añadiste se descarga, y lo que quitaste deja de guardarse.",
+      "saved": "Guardado. Este dispositivo está actualizando lo que guarda."
+    },
+    "mine": {
+      "title": "Lo que llevan tus pasajes",
+      "body": "Los pasajes en los que trabajas se descargan con: {{types}}.",
+      "bodyNone": "Los pasajes en los que trabajas se descargan solo con sus grabaciones.",
+      "change": "Cambiar lo que llega",
+      "help": "Abre los interruptores de lo que se descarga con los pasajes en los que trabajas.",
+      "sub": "Los pasajes que te pidieron y aquellos en los que trabajaste se descargan solos. Llevan lo que esté activado aquí, y la lista de la próxima descarga empieza así.",
+      "note": "Un libro que ya descargaste conserva su propia lista. Cámbiala en el libro."
     }
   }
 }

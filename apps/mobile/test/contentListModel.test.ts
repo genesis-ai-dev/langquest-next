@@ -1,0 +1,185 @@
+import { describe, expect, it, vi } from 'vitest';
+import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type DocumentSize, type LibraryDoc, type OrgState } from '@langquest-next/core';
+
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
+
+import { askedDocs, askedItems, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart } from '../src/study/contentListModel';
+import { keysToFree } from '../src/sources/offlineModel';
+
+// A download's list (docs/offline-content-plan.md section 2): the items the passages have, under the
+// five types, each with what is still to fetch.
+
+const H = (c: string) => c.repeat(64);
+const reg = <T>(value: T) => ({ value, hlc: '1:0:a' });
+const item = (kind: string, name: string, docHash: string) => ({
+  kind: reg(kind), name: reg(name), description: reg(''), copiedFrom: reg(null), subscription: reg(null), pinned: reg(null),
+  sharing: reg({ shared: false, subscribable: false }), archived: reg(false), versions: { v1: { eventId: 'v1', hlc: '1:0:a', docHash } }
+});
+const org = {
+  library: { notes: item('material', 'Study Notes', H('1')), dict: item('material', 'Bible Dictionary', H('2')), words: item('material', 'Key words', H('3')), bsb: item('material', 'BSB', H('4')) },
+  recommendations: { notes: reg(true), dict: reg(true), words: reg(true), bsb: reg(true) }
+} as unknown as Pick<OrgState, 'library' | 'recommendations'>;
+
+const docs = new Map<string, unknown>([
+  [H('1'), { format: 'helps@1', kind: 'notes', title: 'Notes', language: 'eng', source: '', versification: H('v'), deps: [], books: [
+    { book: 'GEN', doc: H('a'), rows: 10, chapters: [1, 25] }, { book: 'GEN', doc: H('b'), rows: 10, chapters: [26, 50] }, { book: 'EXO', doc: H('c'), rows: 5 }
+  ] }],
+  [H('2'), { format: 'dictionary@1', kind: 'dictionary', title: 'Dictionary', language: 'eng', source: '', versification: H('v'), deps: [],
+    words: [{ id: 'ark', w: 'Ark', p: 0 }, { id: 'zion', w: 'Zion', p: 1 }], parts: [{ doc: H('p'), entries: 1 }, { doc: H('q'), entries: 1 }], books: [{ book: 'GEN', doc: H('i'), entries: 1 }] }],
+  [H('i'), { format: 'dictionaryBook@1', book: 'GEN', rows: [{ ref: '1:1-5', ids: ['ark'] }, { ref: '40:1', ids: ['zion'] }], deps: [] }],
+  [H('3'), { format: 'material@1', kind: 'terms', title: 'Key words', terms: [{ id: 't', term: 'grace' }], deps: [] }],
+  [H('4'), { format: 'source@1', name: 'Berean Standard Bible', abbreviation: 'BSB', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'allowed', copyright: {},
+    books: [{ book: 'GEN', name: 'Genesis', doc: H('g') }], deps: [] }],
+  [H('5'), { format: 'source@1', name: 'Stream only', abbreviation: 'SO', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'stream', copyright: {}, books: [], deps: [] }]
+]);
+const get = (h: string | null | undefined) => (h ? (docs.get(h) as LibraryDoc | undefined) ?? null : null);
+const ONE = 'item/GEN.1.1-1.5';
+const TWO = 'item/GEN.2.1-3.4';
+const ask = (over: Partial<Parameters<typeof askedItems>[0]> = {}) => askedItems({
+  org, state: emptyLanguageState(), unitIds: [ONE, TWO], bibles: [{ itemId: 'bsb', name: 'BSB', hash: H('4') }], guides: new Map(), get, ...over
+});
+
+describe('the items a request has', () => {
+  it('names each Bible book once, with the chapters the passages are in', () => {
+    const bsb = ask().items.find((i) => i.itemId === 'bsb')!;
+    expect(bsb).toEqual({ itemId: 'bsb', name: 'Berean Standard Bible', kind: 'source', docs: [{ hash: H('g'), chapters: [1, 2, 3] }] });
+  });
+
+  it('gives a Bible a licence keeps online no documents and no switch', () => {
+    const found = ask({ bibles: [{ itemId: 'so', name: 'SO', hash: H('5') }, { itemId: 'bb', name: 'A Bible Brain Bible', biblebrain: true, keep: false }, { itemId: 'bb2', name: 'Kept', biblebrain: true, keep: true }] });
+    expect(found.items.filter((i) => i.kind === 'source')).toEqual([
+      { itemId: 'so', name: 'Stream only', kind: 'source', docs: [], fixed: 'onlineOnly' },
+      { itemId: 'bb', name: 'A Bible Brain Bible', kind: 'source', docs: [], fixed: 'onlineOnly' },
+      // FCBH lets phones keep it, and its size is not known before it comes.
+      { itemId: 'bb2', name: 'Kept', kind: 'source', docs: [], unsized: true }
+    ]);
+  });
+
+  it("takes the part of a book of notes the passages are in, a dictionary's index and the articles on their verses, and a list of key words whole", () => {
+    const { items, toRead } = ask();
+    const by = (id: string) => items.find((i) => i.itemId === id)!.docs.map((d) => d.hash);
+    expect(by('notes')).toEqual([H('a')]);
+    // "Ark" is on Genesis 1:1-5; "Zion" is on chapter 40, which nobody asked for.
+    expect(by('dict')).toEqual([H('i'), H('p')]);
+    expect(by('words')).toEqual([H('3')]);
+    // Only the numbering could not be read, which changes nothing here: the passages name their own verses.
+    expect(toRead).toEqual([H('v')]);
+    expect(askedDocs(items)).toHaveLength(5);
+  });
+
+  it('says which documents it must read before it knows more, and leaves out an item it cannot read', () => {
+    const none = ask({ get: () => null });
+    expect(none.items).toEqual([]);
+    expect(none.toRead.sort()).toEqual([H('1'), H('2'), H('3'), H('4')].sort());
+    // The dictionary is read, its index of Genesis not yet.
+    const some = ask({ get: (h) => (h === H('i') ? null : get(h)) });
+    expect(some.items.find((i) => i.itemId === 'dict')!.docs).toEqual([{ hash: H('i') }]);
+    expect(some.toRead).toContain(H('i'));
+  });
+
+  it('groups the passages\' guides by the item they are from', () => {
+    const guides = new Map([[ONE, { hash: H('x'), item: 'fia', name: 'FIA' }], [TWO, { hash: H('y'), item: 'fia', name: 'FIA' }]]);
+    expect(ask({ guides }).items.find((i) => i.kind === 'guide')).toEqual({ itemId: 'fia', name: 'FIA', kind: 'guide', docs: [{ hash: H('x') }, { hash: H('y') }] });
+  });
+
+  it('leaves out what the language is not recommended', () => {
+    const fewer = { ...org, recommendations: { notes: reg(true) } } as unknown as typeof org;
+    expect(ask({ org: fewer, bibles: [] }).items.map((i) => i.itemId)).toEqual(['notes']);
+  });
+});
+
+const size = (type: DocumentSize['type'], text: number, files: DocumentSize['files'] = []): DocumentSize => ({ v: 1, type, text, files });
+
+describe('what is still to fetch of each', () => {
+  const items: AskedItem[] = [
+    { itemId: 'bsb', name: 'BSB', kind: 'source', docs: [{ hash: H('g'), chapters: [1, 2] }] },
+    { itemId: 'fia', name: 'FIA', kind: 'guide', docs: [{ hash: H('x') }, { hash: H('y') }] },
+    { itemId: 'notes', name: 'Notes', kind: 'helps', docs: [{ hash: H('a') }] }
+  ];
+  const sizes = new Map<string, DocumentSize | null>([
+    [H('g'), size('bible-text', 300_000, [{ type: 'bible-audio', chapter: 1, bytes: 4_000_000, files: 1, unsized: 0 }, { type: 'bible-audio', chapter: 2, bytes: 3_000_000, files: 1, unsized: 0 },
+      { type: 'bible-audio', chapter: 3, bytes: 9_000_000, files: 1, unsized: 0 }])],
+    [H('x'), size('guides', 20_000, [{ type: 'guides', bytes: 500_000, files: 6, unsized: 0 }, { type: 'videos', bytes: 9_000_000, files: 2, unsized: 0 }])],
+    [H('y'), size('guides', 10_000, [{ type: 'guides', bytes: 100_000, files: 3, unsized: 1 }])],
+    [H('a'), size('helps', 40_000)]
+  ]);
+
+  it('sums an item by type, a Bible\'s recordings only for the chapters asked', () => {
+    expect(listParts(items, sizes)).toEqual([
+      { type: 'bible-text', itemId: 'bsb', name: 'BSB', size: { bytes: 300_000, files: 0, unsized: 0 } },
+      { type: 'bible-audio', itemId: 'bsb', name: 'BSB', size: { bytes: 7_000_000, files: 2, unsized: 0 } },
+      { type: 'guides', itemId: 'fia', name: 'FIA', size: { bytes: 630_000, files: 9, unsized: 1 } },
+      { type: 'videos', itemId: 'fia', name: 'FIA', size: { bytes: 9_000_000, files: 2, unsized: 0 } },
+      { type: 'helps', itemId: 'notes', name: 'Notes', size: { bytes: 40_000, files: 0, unsized: 0 } }
+    ]);
+  });
+
+  it('says no size where a document\'s could not be had, and at least where only some could', () => {
+    const parts = listParts(items, new Map([...sizes, [H('y'), null], [H('a'), null]]));
+    expect(parts.find((p) => p.type === 'helps')!.size).toBeNull();
+    expect(parts.find((p) => p.type === 'guides')!.size).toEqual({ bytes: 520_000, files: 6, unsized: 1 });
+  });
+
+  it('gives a Bible that only plays online a row in both its types, with no size', () => {
+    expect(listParts([{ itemId: 'bb', name: 'BB', kind: 'source', docs: [], fixed: 'onlineOnly' }], new Map())).toEqual([
+      { type: 'bible-text', itemId: 'bb', name: 'BB', size: null, fixed: 'onlineOnly' }, { type: 'bible-audio', itemId: 'bb', name: 'BB', size: null, fixed: 'onlineOnly' }
+    ]);
+  });
+});
+
+describe('the rows of the list', () => {
+  const part = (type: ListPart['type'], itemId: string, bytes: number, more: Partial<ListPart> = {}): ListPart => ({ type, itemId, name: itemId.toUpperCase(), size: { bytes, files: 1, unsized: 0 }, ...more });
+  const parts = [part('bible-text', 'bsb', 300_000), part('bible-text', 'ulb', 400_000), part('bible-audio', 'bsb', 127_000_000), part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' }),
+    part('guides', 'fia', 35_000_000), part('videos', 'fia', 300_000_000), part('videos', 'dict', 10_000_000)];
+  const all = () => true;
+
+  it('gives a type with one item one row, a type with several a row each, and videos one row whatever shows them', () => {
+    const rows = listRows(parts, NO_CHOICE, all);
+    expect(rows.map((r) => [r.key, r.on, r.bytes])).toEqual([
+      ['bible-text', true, 700_000], ['bible-text/bsb', true, 300_000], ['bible-text/ulb', true, 400_000],
+      ['bible-audio', true, 127_000_000], ['bible-audio/bsb', true, 127_000_000], ['bible-audio/bb', false, 0],
+      ['guides', true, 35_000_000], ['videos', false, 310_000_000]
+    ]);
+    expect(rows.find((r) => r.key === 'guides')!.sub).toBe('FIA');
+    expect(rows.find((r) => r.key === 'bible-audio/bb')!.fixed).toBe('onlineOnly');
+    // The first list: everything but videos.
+    expect(listTotal(rows)).toEqual({ bytes: 700_000 + 127_000_000 + 35_000_000, atLeast: false });
+  });
+
+  it('counts what is switched on, one Bible left out and videos added', () => {
+    const choice = withChoice(withChoice(NO_CHOICE, 'bible-text', 'ulb', false), 'videos', undefined, true);
+    const rows = listRows(parts, choice, all);
+    expect(rows.find((r) => r.key === 'bible-text')).toMatchObject({ on: true, bytes: 300_000 });
+    expect(rows.find((r) => r.key === 'bible-text/ulb')!.on).toBe(false);
+    expect(listTotal(rows).bytes).toBe(300_000 + 127_000_000 + 35_000_000 + 310_000_000);
+  });
+
+  it('shows only the types the admins offer', () => {
+    expect(listRows(parts, NO_CHOICE, (t) => t !== 'bible-audio' && t !== 'videos').map((r) => r.type)).toEqual(['bible-text', 'bible-text', 'bible-text', 'guides']);
+    expect(listRows(parts, NO_CHOICE, () => false)).toEqual([]);
+  });
+
+  it('says what a row cannot say a size for, and that what is here is here', () => {
+    const row = (p: ListPart) => listRows([p], NO_CHOICE, all)[0]!;
+    expect(rowSizeWords(row(part('helps', 'n', 2.5 * 1024 * 1024)))).toBe('2.5 MB');
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 0, files: 0, unsized: 0 } })))).toBe('On this device');
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: null })))).toBe('Size not known yet');
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 1024 * 1024, files: 3, unsized: 1 } })))).toBe('1 MB or more');
+    expect(rowSizeWords(row(part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' })))).toBe('Plays online only');
+    // An unknown size makes the total "at least".
+    expect(listTotal(listRows([part('helps', 'n', 0, { size: null })], NO_CHOICE, all))).toEqual({ bytes: 0, atLeast: true });
+  });
+});
+
+describe('what follows a choice', () => {
+  it('groups kept passages by the choice they download with', () => {
+    const off = withChoice(NO_CHOICE, 'helps', undefined, false);
+    const groups = unitsByChoice(['a', 'b', 'c'], (u) => (u === 'b' ? off : NO_CHOICE));
+    expect(groups).toEqual([{ choice: NO_CHOICE, unitIds: ['a', 'c'] }, { choice: off, unitIds: ['b'] }]);
+  });
+
+  it('frees only what this language wanted before and nobody wants now', () => {
+    expect(keysToFree(['a', 'b', 'c', 'a'], new Set(['b']), new Set(['c']))).toEqual(['a']);
+    expect(keysToFree([], new Set(), new Set())).toEqual([]);
+  });
+});

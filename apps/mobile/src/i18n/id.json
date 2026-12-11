@@ -4640,7 +4640,6 @@
       "downloadButtonSize": "Unduh · {{size}}",
       "keepTitle": "Unduh {{name}} untuk offline?",
       "keepWhat_other": "Rekaman untuk {{count, number}} perikop",
-      "keepReference": "Bahan referensinya juga ikut. Ukurannya baru diketahui saat tiba.",
       "keepRoom": "Perangkat ini punya ruang untuk {{room}}.",
       "keepSizeUnknown": "Ukurannya tidak bisa dihitung sekarang.",
       "keepHereAlready": "Rekamannya sudah ada di perangkat ini.",
@@ -4675,11 +4674,6 @@
         "letGo": "Tidak lagi disimpan. Audionya mungkin dihapus untuk memberi ruang.",
         "someStay_other": "Tidak lagi disimpan, kecuali {{count, number}} perikop yang merupakan pekerjaan Anda."
       }
-    },
-    "videos": {
-      "title": "Video",
-      "sub_other": "{{count, number}} video · {{minutes}} mnt",
-      "switchHelp": "Mengunduh videonya juga. Perangkat ini menyimpan pilihan Anda. Video yang belum diunduh diputar dengan koneksi."
     },
     "room": {
       "free": "Perangkat ini: {{room}} kosong",
@@ -8226,6 +8220,33 @@
       "guides": "Panduan dengan gambar dan rekamannya",
       "helps": "Catatan studi, pertanyaan, kamus, dan kata kunci",
       "videos": "Video dalam panduan dan kamus"
+    }
+  },
+  "contentList": {
+    "title": "Bahan referensi yang disertakan",
+    "working": "Menghitung apa lagi yang bisa ikut…",
+    "none": "Perikop ini tidak punya bahan referensi untuk diunduh.",
+    "onlineOnly": "Hanya diputar saat online",
+    "here": "Di perangkat ini",
+    "unknown": "Ukuran belum diketahui",
+    "atLeast": "{{size}} atau lebih",
+    "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
+    "change": {
+      "button": "Apa isinya",
+      "help": "Membuka daftar yang disimpan perikop ini di perangkat ini, untuk menambah atau menghapus.",
+      "title": "Yang disertakan {{name}}",
+      "body": "Yang Anda aktifkan diunduh sekarang. Yang Anda matikan tidak lagi disimpan, dan perangkat ini dapat menghapusnya.",
+      "saveHelp": "Menyimpan daftar. Yang Anda tambahkan diunduh, dan yang Anda hapus tidak lagi disimpan.",
+      "saved": "Tersimpan. Perangkat ini memperbarui yang disimpannya."
+    },
+    "mine": {
+      "title": "Yang ikut dengan perikop Anda",
+      "body": "Perikop yang Anda kerjakan diunduh dengan: {{types}}.",
+      "bodyNone": "Perikop yang Anda kerjakan diunduh dengan rekamannya saja.",
+      "change": "Ubah yang ikut",
+      "help": "Membuka sakelar untuk apa yang diunduh bersama perikop yang Anda kerjakan.",
+      "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini.",
+      "note": "Kitab yang sudah Anda unduh menyimpan daftarnya sendiri. Ubah di kitab itu."
     }
   }
 }

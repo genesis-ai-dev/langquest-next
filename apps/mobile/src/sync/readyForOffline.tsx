@@ -1,3 +1,4 @@
+import { ContentMineRow } from './ContentMineRow';
 import { languageName } from '@langquest-next/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -54,6 +55,8 @@ export function ReadyForOffline(props: { ctx: Ctx; s: OfflineOverview | null; in
         </HelpInfo>
       ) : null}
       {s && s.notSent ? <Text style={txt.xs}>{t('offline.card.notSent', { count: s.notSent })}</Text> : null}
+      {/* What a person's own passages take along, and the next download's list starts from (docs/offline-content-plan.md section 2). */}
+      <ContentMineRow ctx={ctx} />
       {install ? (
         <>
           <Block icon={install.good ? 'check' : 'warning'} tint={install.good ? onColor.green : TINT.amberText} bg={install.good ? TINT.green : TINT.amber}

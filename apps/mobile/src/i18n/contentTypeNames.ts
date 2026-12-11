@@ -2,7 +2,7 @@
 // (docs/offline-content-plan.md section 3). Core's table says which types
 // there are (`CONTENT_TYPES`); a type added there needs its words here.
 import type { ContentTypeId } from '@langquest-next/core';
-import { t } from '../i18n';
+import { t } from '.';
 
 const NAME: Record<ContentTypeId, () => string> = {
   'bible-text': () => t('contentTypes.name.bibleText'),

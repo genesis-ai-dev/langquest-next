@@ -14,7 +14,7 @@ import { joinAnd } from '../i18n/format';
 import { appendOrgSpecs } from '../org/orgCommands';
 import type { Ctx } from '../shell/ctx';
 import { Group, Row, Sheet } from '../ui/kit';
-import { contentTypeHolds, contentTypeName } from './contentTypeNames';
+import { contentTypeHolds, contentTypeName } from '../i18n/contentTypeNames';
 import { typeRows, type TypeLevel, type TypeRow } from './contentTypesModel';
 import { referenceFailure } from './failureModel';
 import { referenceEvents } from './referenceCommands';

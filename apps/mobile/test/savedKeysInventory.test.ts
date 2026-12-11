@@ -44,8 +44,9 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   // Names from the language list for codes the app cannot name (reference/useListNames.ts, 2026-12-09).
   'languageListNames.v1': { server: 'language names are read from the language list once online; until then a code shows' },
   // The person's own, which every new phone starts without.
-  // Whether videos download on this phone, where the admin lets each person choose (study/videoChoice.ts).
-  'videos-download:': 'own',
+  // What this person includes in a download, and the choice kept with each passage they downloaded (sync/contentChoice.ts);
+  // the videos switch from before the list had a row for each type is read once into it.
+  'content-choice:': 'own', 'content-kept:': 'own', 'videos-download:': 'own',
   'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'inbox-seen:': 'own', 'language:': 'own',
   'hand-overs': 'own', 'hand-over-session:': 'own', 'held-ask': 'own', 'held-invite': 'own', 'feedback-before-sign-in': 'own',
   'guide-draft:v1:': 'own', 'locked-find-keys:': 'own', 'app-lock-people': 'own', 'disguise-code': 'own', 'disguise-look': 'own',

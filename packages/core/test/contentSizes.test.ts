@@ -27,6 +27,12 @@ const guide = {
 } as unknown as LibraryDoc;
 
 describe('a document\'s size', () => {
+  it('leaves out the files a phone already has, so a size is what is still to fetch', () => {
+    const size = documentSizeOf(sourceBook, 0, undefined, (f) => f.hash === h('a') || f.url === 'https://example.org/mat3.mp3');
+    expect(size.text).toBe(0);
+    expect(size.files).toEqual([{ type: 'bible-audio', chapter: 2, bytes: 3_000_000, files: 1, unsized: 0 }]);
+  });
+
   it('counts a source book\'s recordings a chapter at a time, and says which have no size', () => {
     const size = documentSizeOf(sourceBook, 250_000);
     expect(size).toEqual({

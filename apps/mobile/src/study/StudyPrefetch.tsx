@@ -19,7 +19,7 @@ import { wishListWhole } from './prefetchModel';
 import { useSlowly } from '../ui/useSlowly';
 import { useKeptCounted } from '../sync/useKeptOffline';
 import { useVideosAhead } from './videosAhead';
-import { useVideoChoice } from './useVideoChoice';
+import { useContentChoice } from '../sync/useContentChoice';
 
 /** How far behind the language the looking up may run. */
 const FOLLOW_MS = 3000;
@@ -42,8 +42,19 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
   // Matching 97 passages on every change took most of half a second each time. The first state is
   // taken at once, so nothing waits when the language opens.
   const slow = useSlowly(state, FOLLOW_MS);
-  const guideSet = useStudyGuideSet(ctx, unitIds, { state: slow ?? state });
-  const { guides, lookedUp } = guideSet;
+  // Each kept passage takes along what its own choice includes (docs/offline-content-plan.md section 2, sync/contentChoice.ts):
+  // a passage whose choice leaves out both guides and videos has no guide read for it at all.
+  const content = useContentChoice(ctx);
+  const { includes } = content;
+  // By their members, as the kept passages are above: a choice read again that says the same looks nothing up again.
+  const guideKey = unitIds.filter((u) => includes(u, 'guides') || includes(u, 'videos')).join(',');
+  const videoKey = unitIds.filter((u) => includes(u, 'videos')).join(',');
+  const guideUnits = useMemo(() => (guideKey ? guideKey.split(',') : []), [guideKey]);
+  const videoUnits = useMemo(() => (videoKey ? videoKey.split(',') : []), [videoKey]);
+  const guideSet = useStudyGuideSet(ctx, guideUnits, { state: slow ?? state });
+  const { guides, chosen } = guideSet;
+  // A passage that takes no guide along is looked up already: it wants none of a guide's files.
+  const lookedUp = useMemo(() => new Set([...guideSet.lookedUp, ...unitIds.filter((u) => !guideUnits.includes(u))]), [guideSet.lookedUp, unitIds, guideUnits]);
   const online = ctx.language.online !== false;
   const { orgId, languageId } = ctx.language;
   // The list names every file the kept passages need only once the language has counted what it keeps (the
@@ -51,16 +62,18 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
   // then may study files no kept passage needs be cleared (studyFiles.ts).
   // Their videos' phone copies and still pictures too, where videos download on this phone
   // (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
-  const videosOn = useVideoChoice(ctx).on;
   // The guides' films too: the guides are looked up here already, so the finder does not look them up again.
-  const videos = useVideosAhead(ctx, STUDY_FILES_OFFLINE ? unitIds : [], videosOn, guideSet);
-  const complete = wishListWhole({ open: !!state, counted, unitIds, lookedUp }) && videos.ready;
+  const videos = useVideosAhead(ctx, STUDY_FILES_OFFLINE ? videoUnits : [], videoUnits.length > 0, guideSet);
+  // Whole only once the phone's choices are read: until then a passage's choice is not known, and nothing may be cleared.
+  const complete = content.ready && wishListWhole({ open: !!state, counted, unitIds, lookedUp }) && videos.ready;
   useEffect(() => {
     if (!STUDY_FILES_OFFLINE) return;
     const next = new Map<string, string[]>();
     // A team's own guide's files, named by hash, go to the blob store (guideFilesAhead.ts, 2026-11-24).
     const stored = new Map<string, GuideFile[]>();
     for (const [unitId, guide] of guides) {
+      // Its text, pictures and step recordings, where the passage's choice includes its guide; its films are videos' below.
+      if (!includes(unitId, 'guides', chosen.get(unitId)?.item)) { next.set(unitId, []); continue; }
       next.set(unitId, studyUrls(guide));
       const files = guideStoredFiles(guide);
       if (files.length) stored.set(unitId, files);
@@ -73,6 +86,6 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
     // then it may have one, and its study files are not counted as here (decisions.md 166).
     setStudyWanted(next, online, { orgId, languageId }, lookedUp, complete);
     setGuideFilesWanted(stored, online, orgId, { orgId, languageId }, complete);
-  }, [guides, lookedUp, online, orgId, languageId, complete, videos.byUnit]);
+  }, [guides, chosen, includes, lookedUp, online, orgId, languageId, complete, videos.byUnit]);
   return videos.finder;
 }

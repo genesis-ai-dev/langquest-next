@@ -4956,7 +4956,6 @@
       "keepWhat_one": "Enregistrements de {{count, number}} passage",
       "keepWhat_many": "Enregistrements de {{count, number}} passages",
       "keepWhat_other": "Enregistrements de {{count, number}} passages",
-      "keepReference": "Leurs documents de référence viennent aussi. Leur taille n’est connue qu’à leur arrivée.",
       "keepRoom": "Cet appareil a de la place pour {{room}}.",
       "keepSizeUnknown": "Leur taille n’a pas pu être calculée pour l’instant.",
       "keepHereAlready": "Leurs enregistrements sont déjà sur cet appareil.",
@@ -4999,13 +4998,6 @@
         "someStay_many": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail.",
         "someStay_other": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail."
       }
-    },
-    "videos": {
-      "title": "Vidéos",
-      "sub_one": "{{count, number}} vidéo · {{minutes}} min",
-      "sub_many": "{{count, number}} vidéos · {{minutes}} min",
-      "sub_other": "{{count, number}} vidéos · {{minutes}} min",
-      "switchHelp": "Télécharge aussi les vidéos. Cet appareil garde votre choix. Les vidéos non téléchargées se lisent avec une connexion."
     },
     "room": {
       "free": "Cet appareil : {{room}} libres",
@@ -8968,6 +8960,33 @@
       "guides": "Guides avec leurs images et leurs enregistrements",
       "helps": "Notes d’étude, questions, dictionnaires et mots clés",
       "videos": "Vidéos des guides et des dictionnaires"
+    }
+  },
+  "contentList": {
+    "title": "Documents de référence à inclure",
+    "working": "Calcul de ce qui peut venir en plus…",
+    "none": "Ces passages n’ont pas de documents de référence à télécharger.",
+    "onlineOnly": "Se lit seulement en ligne",
+    "here": "Sur cet appareil",
+    "unknown": "Taille pas encore connue",
+    "atLeast": "{{size}} ou plus",
+    "switchHelp": "Inclut {{name}} dans le téléchargement, ou le laisse de côté. Cet appareil retient ce choix.",
+    "change": {
+      "button": "Ce qu’il inclut",
+      "help": "Ouvre la liste de ce que ces passages gardent sur cet appareil, pour en ajouter ou en retirer.",
+      "title": "Ce que {{name}} inclut",
+      "body": "Ce que vous activez se télécharge maintenant. Ce que vous désactivez n'est plus conservé, et cet appareil peut l'effacer.",
+      "saveHelp": "Enregistre la liste. Ce que vous avez ajouté se télécharge, et ce que vous avez retiré n'est plus conservé.",
+      "saved": "Enregistré. Cet appareil met à jour ce qu’il garde."
+    },
+    "mine": {
+      "title": "Ce qui accompagne vos passages",
+      "body": "Les passages sur lesquels vous travaillez se téléchargent avec : {{types}}.",
+      "bodyNone": "Les passages sur lesquels vous travaillez se téléchargent avec leurs seuls enregistrements.",
+      "change": "Changer ce qui vient",
+      "help": "Ouvre les interrupteurs de ce qui se télécharge avec les passages sur lesquels vous travaillez.",
+      "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là.",
+      "note": "Un livre déjà téléchargé garde sa propre liste. Changez-la sur le livre."
     }
   }
 }

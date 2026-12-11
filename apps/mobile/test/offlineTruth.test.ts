@@ -313,17 +313,18 @@ describe("a book's download line tells the truth", () => {
   });
 
   // Carl, 2026-11-25: a book's download says how much data will come and asks to confirm or cancel before it starts.
-  it('asks before a book downloads, saying how much its recordings are, what else comes and the room there is', () => {
+  // Their reference material is the sheet's list, with a size and a switch for each type (docs/offline-content-plan.md section 2).
+  it('asks before a book downloads, saying how much its recordings are and the room there is', () => {
     const cost = { bytes: 240 * MB, files: 120, here: 0, room: 3 * 1024 * MB };
     expect(keepAsk('Luke', 97, cost, false)).toEqual({
       title: 'Download Luke for offline?', size: '240 MB', what: 'Recordings for 97 passages',
-      lines: ["Their reference material comes too. Its size isn't known until it arrives.", 'This device has room for 3 GB.'],
+      lines: ['This device has room for 3 GB.'],
       confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB,
       help: "Keeps every passage's recordings and reference material on this device, so they work without a connection."
     });
     expect(keepAsk('Luke', 1, cost, false).what).toBe('Recordings for 1 passage');
     // A browser cannot say how much room it has: nothing is said of it.
-    expect(keepAsk('Luke', 97, { ...cost, room: null }, false).lines).toEqual(["Their reference material comes too. Its size isn't known until it arrives."]);
+    expect(keepAsk('Luke', 97, { ...cost, room: null }, false).lines).toEqual([]);
     // Offline where Share nearby runs, a teammate's phone brings them.
     expect(keepAsk('Luke', 97, cost, true)).toMatchObject({
       lines: expect.arrayContaining(["They come from teammates' phones when you meet, or from the internet once you're online."]),
@@ -377,13 +378,13 @@ describe("a book's download line tells the truth", () => {
   it('says why there is no size to say: not worked out, recordings here already, or none made yet', () => {
     const room = null;
     expect(keepAsk('Luke', 97, { bytes: null, files: null, here: null, room }, false)).toMatchObject({
-      size: null, confirm: 'Download', lines: ["Their size couldn't be worked out now.", "Their reference material comes too. Its size isn't known until it arrives."]
+      size: null, confirm: 'Download', lines: ["Their size couldn't be worked out now."]
     });
     // A book let go keeps its files until room is needed.
     expect(keepAsk('Luke', 97, { bytes: 0, files: 0, here: 6, room }, false).lines[0]).toBe("Their recordings are on this device already.");
     expect(keepAsk('Luke', 97, { bytes: 0, files: 0, here: 0, room }, false).lines[0]).toBe('None are recorded yet. Recordings come as they are made.');
     // Files whose size the server has not said: no size, and nothing claimed about them.
-    expect(keepAsk('Luke', 97, { bytes: 0, files: 4, here: 0, room }, false)).toMatchObject({ size: null, lines: ["Their reference material comes too. Its size isn't known until it arrives."] });
+    expect(keepAsk('Luke', 97, { bytes: 0, files: 4, here: 0, room }, false)).toMatchObject({ size: null, lines: [] });
   });
 
   it("counts a book's download in files once it is asked for, from each passage's own counts", () => {

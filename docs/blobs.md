@@ -79,13 +79,13 @@ below was earned in production there.
     (`docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md`).
     A book's download button keeps each of its passages, in one write
     (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`), as
-    a passage's own button keeps one: with its reference material (study
-    guide files, reference audio), which follows every kept passage
-    (`referenceUnits`). A passage is "on this device" only once its
+    a passage's own button keeps one: with the reference material its choice
+    includes (`docs/reference-material.md`, What a download includes),
+    which follows every kept passage (`referenceUnits`). A passage is "on this device" only once its
     recordings, study guide files and reference audio are here; reference
     audio is worked out per passage from what the device holds, offline too
     (`sync/referenceCounts.ts`), and a chapter that cannot come (no room
-    left in the 1 GB kept for reference audio, or not downloadable now) is
+    left above what recording keeps, or not downloadable now) is
     named on the passage's line instead of keeping it amber, as a study file
     its source refuses is. A chapter whose connection dropped (its link got
     no answer in time, or its download stopped coming) is still to come:
@@ -93,7 +93,8 @@ below was earned in production there.
     later (`sources/passRunner.ts`); after three drops in a session it
     cannot come until the app restarts. It says first how much its recordings are
     (`offlineCost`, on its button and in the sheet that asks before it runs;
-    reference material's size is not known before it comes), and does not
+    the sheet lists the reference material by type, each with its size and
+    a switch), and does not
     run when that would not fit in what is free above the 500 MB kept for
     recording (`BlobStore.roomBytes`) and what the device would free by
     itself (`freeable`), since kept files are never
@@ -122,8 +123,11 @@ device is short of the 500 MB kept for recording or when such files come to
 more than 256 MB, oldest first. Each language saves the list of files its
 kept passages need once that list is whole (`wishListWhole`), and a file any
 list names stays; a file from before the phone first saved such lists is
-never cleared. Reference audio has its own 1 GB share (`SOURCE_CACHE_BYTES`,
-`sources/offline.ts`).
+never cleared. Reference audio has no share of its own (it had 1 GB until 2026-12-11): a
+chapter a kept passage's choice includes comes while the device has room
+above what recording keeps (`BlobStore.roomBytes`), stays while any kept
+passage on the phone wants it, and is freed when the person takes it out of
+what they keep (`askToFree`, `sources/offline.ts`).
 
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
