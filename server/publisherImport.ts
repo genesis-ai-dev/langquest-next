@@ -37,7 +37,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { aquiferNews } from './aquiferSource';
-import { importBiblesLanguage } from './aquiferBiblesImport';
+import { importBiblesLanguage, type BibleTimings } from './aquiferBiblesImport';
 import { importDictLanguage } from './aquiferDictImport';
 import { importNotesLanguage } from './aquiferNotesImport';
 import { importUbsLanguage } from './aquiferUbsImport';
@@ -88,6 +88,8 @@ export interface Cursor {
     part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null>;
     /** A DBL Bible with a recording: its books' names, numbering, releases, language and each chapter's recording kept so far (`[hash, format]`, by "BOOK chapter"). */
     names?: Record<string, string>; v11n?: string; ids?: string[]; language?: string; audio?: Record<string, KeptChapter>;
+    /** An Aquifer Bible whose books are kept and whose chapters' verse timings are being made (`BibleTimings`). */
+    bible?: BibleTimings;
   };
   /**
    * The English set of UBS's pictures the run built first, by hash: every
