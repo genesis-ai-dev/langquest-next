@@ -125,27 +125,38 @@ async function urlKey(serviceKey: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-const signed = (key: string, expires: number) => new TextEncoder().encode(`${key}\n${expires}`);
+const signed = (key: string, expires: number, size?: number) =>
+  new TextEncoder().encode(size === undefined ? `${key}\n${expires}` : `${key}\n${expires}\n${size}`);
 
 /**
  * `/api/blobs/<key>?expires=…&sig=…`, readable by anyone holding it until it
  * expires. A path, not a URL: the app already knows the Worker's address,
  * and the agent API adds the address its request came in on (right under
  * `wrangler dev` too, which runs without routes: scripts/web-dev-vars.ts).
+ *
+ * `size`, when known, is signed into the link (`&size=…`), so each Range read
+ * through it asks R2 once, not for the size first (LAN-323: a phone's player
+ * reads a streamed file in four or more ranges, one after another).
  */
-export async function readPath(key: string, deps: Pick<BlobDeps, 'serviceKey' | 'now'>): Promise<{ path: string; expiresAt: number }> {
+export async function readPath(key: string, deps: Pick<BlobDeps, 'serviceKey' | 'now'>, size?: number): Promise<{ path: string; expiresAt: number }> {
   const expiresAt = (deps.now ?? Date.now)() + URL_TTL_MS;
-  const sig = hex(await crypto.subtle.sign('HMAC', await urlKey(deps.serviceKey), signed(key, expiresAt)));
+  const sized = size !== undefined && Number.isSafeInteger(size) && size >= 0 ? size : undefined;
+  const sig = hex(await crypto.subtle.sign('HMAC', await urlKey(deps.serviceKey), signed(key, expiresAt, sized)));
   const encoded = key.split('/').map(encodeURIComponent).join('/');
-  return { path: `/api/blobs/${encoded}?expires=${expiresAt}&sig=${sig}`, expiresAt };
+  return { path: `/api/blobs/${encoded}?expires=${expiresAt}${sized === undefined ? '' : `&size=${sized}`}&sig=${sig}`, expiresAt };
 }
 
-async function validLink(url: URL, key: string, deps: BlobDeps): Promise<boolean> {
+/** False for a link that is not valid; else the object's size when the link carries it. */
+async function validLink(url: URL, key: string, deps: BlobDeps): Promise<false | { size?: number }> {
   const expires = Number(url.searchParams.get('expires'));
   const sig = url.searchParams.get('sig') ?? '';
+  const sizeParam = url.searchParams.get('size');
   if (!Number.isSafeInteger(expires) || expires < (deps.now ?? Date.now)() || !/^[0-9a-f]{64}$/.test(sig)) return false;
+  if (sizeParam !== null && !/^\d{1,15}$/.test(sizeParam)) return false;
+  const size = sizeParam === null ? undefined : Number(sizeParam);
   const bytes = new Uint8Array(sig.match(/../g)!.map((b) => parseInt(b, 16)));
-  return crypto.subtle.verify('HMAC', await urlKey(deps.serviceKey), bytes, signed(key, expires));
+  if (!(await crypto.subtle.verify('HMAC', await urlKey(deps.serviceKey), bytes, signed(key, expires, size)))) return false;
+  return size === undefined ? {} : { size };
 }
 
 /**
@@ -166,7 +177,8 @@ export function resolveRange(header: string | null, size: number): { offset: num
   return { offset: start, length: end - start + 1 };
 }
 
-async function read(request: Request, b: BlobKey, deps: BlobDeps): Promise<Response> {
+/** `knownSize`: the object's size from a link that carries it, so a Range read does not ask R2 for it first. */
+async function read(request: Request, b: BlobKey, deps: BlobDeps, knownSize?: number): Promise<Response> {
   const headers: Record<string, string> = {
     'content-type': MIME[b.ext]!,
     // Read as the type its name says, never sniffed into something a browser would run.
@@ -180,9 +192,12 @@ async function read(request: Request, b: BlobKey, deps: BlobDeps): Promise<Respo
   let range: { offset: number; length: number } | undefined;
   let size: number;
   if (rangeHeader) {
-    const head = await deps.bucket.head(b.key);
-    if (!head) return json(404, { error: 'Not stored.' });
-    size = head.size;
+    if (knownSize !== undefined) size = knownSize;
+    else {
+      const head = await deps.bucket.head(b.key);
+      if (!head) return json(404, { error: 'Not stored.' });
+      size = head.size;
+    }
     const r = resolveRange(rangeHeader, size);
     if (r === 'unsatisfiable') return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
     if (r) range = r;
@@ -295,8 +310,12 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     if (!b) return json(404, { error: 'Not a stored file name.' });
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
+    // The size goes into the link (readPath), asked of R2 while the database answers who may read.
+    const sizing = deps.bucket.head(b.key).catch(() => null);
     if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return json(200, await readPath((await whereKept(who, b, deps)).key, deps));
+    const kept = await whereKept(who, b, deps);
+    const size = kept.key === b.key ? (await sizing)?.size : undefined;
+    return json(200, await readPath(kept.key, deps, size));
   }
 
   if (url.pathname === '/api/blobs' || url.pathname === '/api/blobs/') {
@@ -314,7 +333,8 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
 
   if (method === 'GET' || method === 'HEAD') {
     if (url.searchParams.has('sig')) {
-      return (await validLink(url, b.key, deps)) ? read(request, b, deps) : json(403, { error: 'This link has expired.' });
+      const link = await validLink(url, b.key, deps);
+      return link ? read(request, b, deps, link.size) : json(403, { error: 'This link has expired.' });
     }
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });

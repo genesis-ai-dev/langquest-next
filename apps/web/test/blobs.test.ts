@@ -192,6 +192,46 @@ describe('blob reads', () => {
     expect(past.status).toBe(416);
   });
 
+  it('a Range read through a link asks R2 once: the link carries the size (LAN-323)', async () => {
+    // Why: a phone's player reads a streamed file in four or more ranges, one after another, and each
+    // R2 call from a far data centre took 0.15 to 0.3 s; asking for the size first doubled every read.
+    const { deps, bucket } = world();
+    await put(deps, key, audio, 'tok-lead');
+    const { url } = await linkFor(deps, key, 'tok-viewer');
+    expect(new URL(url).searchParams.get('size')).toBe(String(audio.byteLength));
+    const calls: string[] = [];
+    const get = bucket.get.bind(bucket);
+    const head = bucket.head.bind(bucket);
+    bucket.get = (k, range) => { calls.push('get'); return get(k, range); };
+    bucket.head = (k) => { calls.push('head'); return head(k); };
+
+    const part = await handleBlobs(new Request(url, { headers: { range: 'bytes=0-1' } }), deps);
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe(`bytes 0-1/${audio.byteLength}`);
+    expect(await part.text()).toBe('RI');
+    const tail = await handleBlobs(new Request(url, { headers: { range: 'bytes=-5' } }), deps);
+    expect(tail.headers.get('content-range')).toBe(`bytes ${audio.byteLength - 5}-${audio.byteLength - 1}/${audio.byteLength}`);
+    expect(await tail.text()).toBe('bytes');
+    expect(calls).toEqual(['get', 'get']);
+
+    expect((await handleBlobs(new Request(url, { headers: { range: `bytes=${audio.byteLength}-` } }), deps)).status).toBe(416);
+    // A size changed or taken out of the link breaks its signature, as a changed name does.
+    expect((await handleBlobs(new Request(url.replace(/size=\d+/, 'size=4')), deps)).status).toBe(403);
+    expect((await handleBlobs(new Request(url.replace(/size=\d+/, 'size=x')), deps)).status).toBe(403);
+    const unsized = new URL(url);
+    unsized.searchParams.delete('size');
+    expect((await handleBlobs(new Request(unsized), deps)).status).toBe(403);
+    // A link made without the size (a file not stored yet when asked, or an older link) still reads ranges.
+    bucket.get = get; bucket.head = head;
+    bucket.objects.delete(key);
+    const { url: before } = await linkFor(deps, key);
+    expect(new URL(before).searchParams.has('size')).toBe(false);
+    await put(deps, key, audio, 'tok-lead');
+    const late = await handleBlobs(new Request(before, { headers: { range: 'bytes=4-7' } }), deps);
+    expect(late.status).toBe(206);
+    expect(late.headers.get('content-range')).toBe(`bytes 4-7/${audio.byteLength}`);
+  });
+
   it('a link expires, and cannot be moved to another file', async () => {
     let now = 1_800_000_000_000;
     const { deps } = world({ now: () => now });
