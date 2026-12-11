@@ -9181,6 +9181,7 @@
     },
     "lists": {
       "here": "الكلمات الرئيسية هنا",
+      "added": "أضافها فريقك",
       "from": "من {{name}} · {{language}}",
       "inPassage": "في هذا المقطع",
       "saidAs": "{{verses}} (“{{form}}”)",
