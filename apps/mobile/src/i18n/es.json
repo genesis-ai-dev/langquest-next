@@ -7974,6 +7974,7 @@
     },
     "lists": {
       "here": "Palabras clave aquí",
+      "added": "Añadidas por tu equipo",
       "from": "De {{name}} · {{language}}",
       "inPassage": "En este pasaje",
       "saidAs": "{{verses}} (“{{form}}”)",

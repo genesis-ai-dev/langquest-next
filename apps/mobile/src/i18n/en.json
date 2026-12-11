@@ -7642,6 +7642,7 @@
     },
     "lists": {
       "here": "Key words here",
+      "added": "Added by your team",
       "from": "From {{name}} · {{language}}",
       "words_one": "{{count, number}} word",
       "words_other": "{{count, number}} words",

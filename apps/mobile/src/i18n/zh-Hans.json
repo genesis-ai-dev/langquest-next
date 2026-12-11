@@ -7310,6 +7310,7 @@
     },
     "lists": {
       "here": "这里的关键词",
+      "added": "你的团队添加的",
       "from": "来自{{name}} · {{language}}",
       "inPassage": "在这个经段中",
       "saidAs": "{{verses}}（“{{form}}”）",

@@ -7642,6 +7642,7 @@
     },
     "lists": {
       "here": "Muhimman kalmomi a nan",
+      "added": "Ƙungiyarku ta ƙara",
       "from": "Daga {{name}} · {{language}}",
       "inPassage": "A wannan nassi",
       "saidAs": "{{verses}} (“{{form}}”)",
