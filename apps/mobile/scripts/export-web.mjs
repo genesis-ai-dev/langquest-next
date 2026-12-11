@@ -655,7 +655,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-10 (Caleb Koster): +6 KB, 5 KB past it in production, for headings that stay in view and a part for each
 // language on New language's Reference material (decision 146 amended 2026-12-10): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what) and, in the org chunk, the language parts (org/MaterialPicker.tsx).
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 599 * 1024;
+// Raised by 3 KB on release/ios with the copy of PR 1064: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 602 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1118,7 +1119,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 599 * 1024;
 // Raised by 3 KB with headings that stay in view and a part for each language on New language's Reference material
 // (Caleb Koster, 2026-12-10, decision 146 amended 2026-12-10): 2 KB past it in production. The kit's Disclosure,
 // which every screen draws, and Screen carry the sticky heading (ui/useStickyHead.ts, ui/useStickyScroll.ts).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 359 * 1024;
+// Raised by 3 KB on release/ios with the copy of PR 1064 (a word the team adds comes first, and a word only said
+// plays from its row; Caleb, 2026-12-11): the copied code in the Key Words screen (screens/config.tsx) and the chip
+// came out 2 KB past the budget in this branch's export.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 362 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
