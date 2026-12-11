@@ -3069,7 +3069,7 @@
       "createdSub": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous. Vous pourrez créer une organisation, demander à en rejoindre une, ou scanner une invitation quand vous serez prêt.",
       "createdSubJoining": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous sur cet appareil. Votre invitation est gardée : vous rejoignez l’équipe dès que c’est fait.",
       "emailPlaceholder": "vous@exemple.com",
-      "passwordPlaceholder": "Choisissez un mot de passe (6 caractères ou plus)",
+      "passwordPlaceholder": "6 caractères ou plus",
       "confirmLabel": "Confirmer le mot de passe",
       "confirmPlaceholder": "Retapez le mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas.",
@@ -3465,7 +3465,7 @@
         "block": "Blocage",
         "unblock": "Déblocage",
         "onboarding": "Accueil",
-        "feedback": "Avis"
+        "feedback": "Remarques"
       },
       "failedSub": "{{reason}} · Touchez pour réessayer",
       "waiting": "En attente d’envoi",
@@ -4118,6 +4118,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
       "someParts": "Certaines parties sont enregistrées, pas encore publiées.",
@@ -6819,7 +6820,7 @@
       "howManyHelp": "Dites combien de personnes ont écouté. Facultatif.",
       "doneRecordedHelp": "Met la {{what}} dans l’historique du passage.",
       "looksGoodOffline": "C’est bon. {{name}} le reçoit quand cet appareil sera connecté.",
-      "feedbackOffline": "Retour enregistré. {{name}} le reçoit quand cet appareil sera connecté.",
+      "feedbackOffline": "Remarques enregistrées. {{name}} les reçoit quand cet appareil sera connecté.",
       "helpWordsHelp": "Ouvre les mots clés de ce passage, avec le mot de l’équipe pour chacun et si cette version l’a utilisé.",
       "addedAtCheckpoint": "{{kind}} : ajouté à l’historique. Le point de contrôle attend toujours une vérification faite dans l’app.",
       "keptNotSent": "Votre vérification est gardée sur ce téléphone. Elle n’est pas encore envoyée.",
@@ -7013,7 +7014,7 @@
       "openStep": "Ouvrir l’étape"
     },
     "feedback": {
-      "title": "Retours",
+      "title": "Remarques",
       "toggleHelp": "Affiche ou masque toutes les notes faites dans cette révision. Elles accompagnent votre révision.",
       "recording": "Enregistrement",
       "study": "Étude",
@@ -8051,7 +8052,7 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de",
+      "earlierFrom": "Versions et remarques de",
       "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",
@@ -8494,6 +8495,8 @@
     "required": "Veuillez mettre à jour l’application",
     "requiredSub": "Vos enregistrements et modifications partent toujours vers votre équipe. Rien de nouveau de leur part n’arrive sur ce téléphone avant la mise à jour.",
     "requiredBar": "Mettez à jour pour recevoir le travail de votre équipe",
+    "due": "Vous devrez faire la mise à jour le {{date}}",
+    "grace": "Vous devez faire la mise à jour maintenant",
     "keepWorking": "Continuer à travailler",
     "keepWorkingHelp": "Ferme ceci pour l’instant. Vous pouvez continuer à enregistrer ; votre travail part toujours vers votre équipe."
   },

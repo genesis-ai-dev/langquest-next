@@ -3988,6 +3988,7 @@
       "studyDone": "{{name}} · tapos na",
       "studySteps_one": "{{name}} · {{done}} sa {{count, number}} hakbang",
       "studySteps_other": "{{name}} · {{done}} sa {{count, number}} hakbang",
+      "connectForGuides": "Kumonekta para i-load ang mga gabay sa pag-aaral.",
       "record": "Mag-record",
       "yourParts": "Na-record na ang iyong mga bahagi, hindi pa na-publish.",
       "someParts": "Na-record na ang ilang bahagi, hindi pa na-publish.",
@@ -8135,6 +8136,8 @@
     "required": "Paki-update ang app",
     "requiredSub": "Pupunta pa rin sa iyong pangkat ang iyong mga rekording at pagbabago. Walang bagong darating mula sa kanila sa teleponong ito hangga't hindi ka nag-a-update.",
     "requiredBar": "Mag-update para makuha ang gawa ng iyong pangkat",
+    "due": "Kailangan mong mag-update sa {{date}}",
+    "grace": "Kailangan mong mag-update ngayon",
     "keepWorking": "Magpatuloy sa paggawa",
     "keepWorkingHelp": "Isinasara muna ito. Maaari kang magpatuloy sa pagre-record; pupunta pa rin sa iyong pangkat ang iyong gawa."
   },

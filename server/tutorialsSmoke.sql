@@ -583,9 +583,8 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migration *_tutorial_publish_order.sql): a video not up yet in English,
--- then French, then the other languages' videos in turn, by their place in the plan; a new version of a video
--- already up comes after those (migration *_tutorial_publish_turns.sql): English's record-a-passage is up.
+-- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
+-- then the other languages' videos in turn, by their place in the plan.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -594,51 +593,9 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage', 'French, then the rest by place, then the new English version: %', v;
+    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
 end $$;
 reset role;
-
--- New versions of videos already up take turns between the languages (migration *_tutorial_publish_turns.sql,
--- decisions.md 180 amended 2026-12-10, LAN-300): YouTube's day of units ends a run after about 23 uploads, and a
--- night of about 50 new English films took every day while the Spanish ones waited. Each language's first new
--- version goes, then each one's second, English before French before the rest in each turn. A video not up yet
--- still goes before all of them. Rolled back after, so the tests below see what they saw before.
-savepoint turns;
-set local role service_role;
-do $$ declare t text[]; begin
-  foreach t slice 1 in array array[['turn-a', 'en', '40'], ['turn-b', 'en', '41'], ['turn-c', 'en', '42'],
-                                   ['turn-a', 'es', '40'], ['turn-b', 'es', '41'], ['turn-a', 'fr', '40']] loop
-    perform public.ops_tutorial_made(t[1], t[2], encode(sha256(convert_to(t[1] || t[2] || ' up', 'UTF8')), 'hex'),
-      'Turns ' || t[1], 'Up.', 'Translators', t[3]::int, 40, 4000000, true);
-    perform public.ops_tutorial_published(t[1], t[2], encode(sha256(convert_to(t[1] || t[2] || ' up', 'UTF8')), 'hex'),
-      rpad(replace(t[1], '-', '') || t[2], 11, '0'), null);
-  end loop;
-end $$;
-reset role;
-update ops.tutorial_videos set made_at = now() - interval '1 day' where tutorial like 'turn-%';
-set local role service_role;
-do $$ declare t text[]; v jsonb; begin
-  foreach t slice 1 in array array[['turn-a', 'en', '40'], ['turn-b', 'en', '41'], ['turn-c', 'en', '42'],
-                                   ['turn-a', 'es', '40'], ['turn-b', 'es', '41'], ['turn-a', 'fr', '40']] loop
-    perform public.ops_tutorial_made(t[1], t[2], encode(sha256(convert_to(t[1] || t[2] || ' again', 'UTF8')), 'hex'),
-      'Turns ' || t[1], 'Again.', 'Translators', t[3]::int, 40, 4000000, true);
-  end loop;
-  -- A Spanish video not up yet, late in the plan: it still goes before every new version.
-  perform public.ops_tutorial_made('turn-new', 'es', encode(sha256(convert_to('turn-new es', 'UTF8')), 'hex'),
-    'Turns new', 'New.', 'Translators', 50, 40, 4000000, true);
-  v := public.ops_tutorials_due(500);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'fr record-a-passage, es key-words, es record-a-passage, es turn-new, '
-      'en record-a-passage, fr turn-a, es turn-a, en turn-a, es turn-b, en turn-b, en turn-c',
-    'videos not up first, then the new versions one language at a time: %', v;
-  assert (select bool_and(x->>'replaces' is not null) from jsonb_array_elements(v) with ordinality t(x, n) where n > 4),
-    'each in the turns replaces a video up: %', v;
-  v := public.ops_tutorials_due(6);
-  assert (select count(distinct x->>'language') from jsonb_array_elements(v) x where x->'replaces' <> 'null'::jsonb) = 2,
-    'a short day still reaches more than English: %', v;
-end $$;
-reset role;
-rollback to savepoint turns;
 
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.

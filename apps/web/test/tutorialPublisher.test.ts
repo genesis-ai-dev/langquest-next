@@ -195,6 +195,20 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['a video000001', 'b failed youtube_quotaExceeded']);
   });
 
+  it('puts videos not up yet first, English first, and new versions of the languages in turn before the day runs out (LAN-300)', async () => {
+    // A night made many new English versions: they took every upload of the day, and Spanish waited for days.
+    const yt = youtube({ uploads: 7 });
+    const of = (language: 'en' | 'fr' | 'es', tutorial: string, replaces: string | null = `old-${language}-${tutorial}`) =>
+      video(tutorial, { language, channelId: CHANNELS[language], replaces });
+    // As the database lists them: English first, then French, then the others, each by the plan's order.
+    const due = [of('en', 'a'), of('en', 'b'), of('en', 'c'), of('en', 'new', null), of('en', 'd'), of('fr', 'a'), of('fr', 'new', null), of('es', 'a'), of('es', 'b')];
+    const d = deps(due, yt, { [CHANNELS.en]: '1//en', [CHANNELS.fr]: '1//fr', [CHANNELS.es]: '1//es' });
+    const tried: string[] = [];
+    d.deps.published = async (v: Due) => { tried.push(`${v.language} ${v.tutorial}`); };
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 7, outOfQuota: true });
+    expect(tried.slice(0, 7)).toEqual(['en new', 'fr new', 'en a', 'fr a', 'es a', 'en b', 'es b']);
+  });
+
   it('leaves a channel at its own day\'s limit to wait, with its videos not failed, and goes on with the others', async () => {
     // Arabic's first morning: ten up, then YouTube took no more on that channel, and the run stopped for every language.
     const yt = youtube({ perChannel: 1 });

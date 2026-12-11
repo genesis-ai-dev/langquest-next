@@ -7,7 +7,8 @@ import {
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
  * video a Publish chose goes up on its language's channel, in the plan's
- * order, and the database is told which YouTube video it became as soon as
+ * order, with new versions of videos already up taking turns by language
+ * (`takeTurns`), and the database is told which YouTube video it became as soon as
  * it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
@@ -128,7 +129,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
-    const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
+    const due = takeTurns((await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId)));
     if (!due.length) break;
     await publishSome(deps, run, due, report);
   }
@@ -145,6 +146,33 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
 }
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
+
+/**
+ * The order a run tries what is due in. A video not on YouTube yet keeps the
+ * plan's order, English first, then French, then the others (decision 180,
+ * amended 2026-10-29). A new version of a video already up comes after them,
+ * and the languages take turns: one of each language, in that same order of
+ * languages, then the next of each. The project's day stops a run after about
+ * 23 uploads; from 2026-12-01 to 12-04 each night made about 50 new English
+ * versions, so English took every upload of the day and Spanish waited from
+ * 12-01 on (LAN-300).
+ */
+export function takeTurns(due: Due[]): Due[] {
+  const first = due.filter((v) => v.replaces === null);
+  const byLanguage = new Map<ChannelLanguage, Due[]>();
+  for (const v of due) {
+    if (v.replaces === null) continue;
+    const list = byLanguage.get(v.language);
+    if (list) list.push(v);
+    else byLanguage.set(v.language, [v]);
+  }
+  const turns: Due[] = [];
+  const lists = [...byLanguage.values()];
+  for (let i = 0; turns.length < due.length - first.length; i += 1) {
+    for (const list of lists) if (i < list.length) turns.push(list[i]!);
+  }
+  return [...first, ...turns];
+}
 
 interface Run {
   /** Per channel: its access token (an hour's, asked again past 45 minutes) or why there is none. */

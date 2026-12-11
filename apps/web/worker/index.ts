@@ -21,7 +21,7 @@ import { liveSessions } from './liveSessions';
 import { cachedBlobAccess, cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache, type Identity } from './isolateCache';
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
-import { checkStores, storeCheckDue } from './storeReleases';
+import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
 import { isOpsPath, toOps } from './ops';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch } from './tutorialVideos';
@@ -301,6 +301,13 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
     // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
     return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+  }
+  // Each platform's lowest version that may still sync (storeReleases.ts): store versions only, so public; scripts/server-calls.mjs reads it.
+  if (url.pathname === '/api/version-floor' && request.method === 'GET') {
+    const floors = await versionFloors(serviceClient(env));
+    return floors
+      ? Response.json({ floors }, { headers: { 'cache-control': 'public, max-age=300' } })
+      : Response.json({ floors: null }, { status: 503, headers: { 'cache-control': 'no-store' } });
   }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {

@@ -360,7 +360,11 @@ every channel's playlists in order before its uploads (`tidyChannel` in
 version in its playlist in the plan's order, no older version in one, and
 every older version unlisted, so a step an upload left undone is done the
 next day. A playlist YouTube will not take in the channel's language
-(Hausa) is made without one. The links under a channel's name can only
+(Hausa) is made without one. YouTube's day for the project ends each run
+after about 23 uploads (December 2026), so the order matters: a video not on
+YouTube yet goes first, English, then French, then the others, and new
+versions of videos already up take turns, one of each language at a time
+(`takeTurns`, decision 180 amended 2026-12-11). The links under a channel's name can only
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
 

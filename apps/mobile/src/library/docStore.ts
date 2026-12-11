@@ -280,12 +280,13 @@ export async function flushOutbox(orgId: string): Promise<number> {
  * organization may read). Missing ones are simply absent from the result.
  * A source's books, a collection's guides and a set of notes' books are not
  * followed: each is fetched by its own hash when a passage reads it. `deps: false` fetches
- * only the documents named.
+ * only the documents named. `first`: what the person is looking at, so it waits for no longer
+ * read that names the same documents (`fromServer`).
  */
 /** The browser refused to write a document once: the rest of this visit keeps them in memory only. */
 let diskRefused = false;
 
-export async function loadDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean } = {}): Promise<Map<string, LibraryDoc>> {
+export async function loadDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; first?: boolean } = {}): Promise<Map<string, LibraryDoc>> {
   const out = new Map<string, LibraryDoc>();
   let want = [...new Set(hashes.filter((h): h is string => !!h))];
   const seen = new Set<string>();
@@ -302,7 +303,7 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
     }
     // One refusal is enough to know the server is away this time.
     if (missing.length && !failed) {
-      const fetched = fromServer(orgId, missing);
+      const fetched = fromServer(orgId, missing, opts.first);
       for (let i = 0; i < missing.length; i++) {
         try {
           const doc = await fetched[i]!;
@@ -334,9 +335,14 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
  * Each hash from the server, a hundred to a request, one request after another; a hash another read
  * is already fetching is that read's. After a refusal the rest are not asked: one is enough to know
  * the server is away this time. Null for a hash the server does not give this organization.
+ *
+ * A `first` read waits only for another `first` read. An opened passage's guide may already be far
+ * down a longer read (every kept passage's guides, every Bible others share), and waiting for that
+ * kept the guide back for minutes on a slow tablet (Carl, 2026-12-10); so it is asked for at once,
+ * and the longer read leaves out what has come meanwhile.
  */
-function fromServer(orgId: string, hashes: readonly string[]): Promise<LibraryDoc | null>[] {
-  const key = (h: string) => `${orgId}|${h}`;
+function fromServer(orgId: string, hashes: readonly string[], first = false): Promise<LibraryDoc | null>[] {
+  const key = (h: string) => `${first ? 'first|' : ''}${orgId}|${h}`;
   const mine = hashes.filter((h) => !serverReads.has(key(h)));
   const settle = new Map<string, { resolve: (doc: LibraryDoc | null) => void; reject: (e: unknown) => void }>();
   for (const h of mine) {
@@ -348,7 +354,12 @@ function fromServer(orgId: string, hashes: readonly string[]): Promise<LibraryDo
     void (async () => {
       let refused: unknown = null;
       for (let i = 0; i < mine.length; i += 100) {
-        const batch = mine.slice(i, i + 100);
+        const batch = mine.slice(i, i + 100).filter((h) => {
+          const here = memory.get(h);
+          if (here) settle.get(h)!.resolve(here);
+          return !here;
+        });
+        if (!batch.length) continue;
         if (refused) { for (const h of batch) settle.get(h)!.reject(refused); continue; }
         try {
           const { data, error, status } = await server.getDocuments(orgId, batch);

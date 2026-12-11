@@ -72,17 +72,13 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-10, the developer who approves LAN-300): new versions of
-videos already up take turns between the languages. YouTube's day of units
-ends each run after about 23 uploads (`quotaExceeded` each morning from
-2026-12-01), far fewer than the 100 uploads above. The nightly filming made
-about 50 new films a night in each of English, French and Spanish on
-2026-12-01, 12-03 and 12-08, nearly all new versions of videos already up.
-English went first, so all 92 uploads of 2026-12-01 to 12-04 were English,
-and Spanish films waited from 2026-12-01. The ops dashboard counts a channel
-with chosen videos and no upload in 30 hours as stuck, so each channel must
-move each day. Now a video not up yet still goes first: English, then French,
-then the rest by their place in the plan, as Caleb asked. Then each
-language's first new version by place, then each one's second, and so on,
-English before French before the others in each turn (migration
-`*_tutorial_publish_turns.sql`).
+Amended (2026-12-11, the developer who approves LAN-300's draft fix): English
+first held for every version, and the project's day now ends each run after
+about 23 uploads, not 100. From 2026-12-01 to 12-04 all 92 uploads were
+English, since some nights made about 50 new English versions, and Spanish
+versions chosen on 12-01 still waited on 12-11 (LAN-300). Now English, then
+French, then the others by the plan's place holds for a video not on YouTube
+yet, which goes first. New versions of videos already up take turns, one of
+each language at a time in that same order (`takeTurns` in
+`server/tutorialPublisher.ts`), so each channel gets new versions each day.
+Reverse if: a language needs its new versions before the others' on purpose.

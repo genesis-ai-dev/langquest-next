@@ -1,5 +1,5 @@
 import { canonicalJson, docHeadOf, HlcClock, keptVerdict, ORG_STREAM, PART_OF_KIND, putEntry, validateDoc, withOwnParts, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { nearbyDocHeadOf } from '@langquest-next/core/nearby';
+import { NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyDocHeadOf } from '@langquest-next/core/nearby';
 import {
   base64urlEncode, bytesToHex, checkChain, joinPassBody, linkText, NEARBY_NEWCOMER_MS, nearbyBytes, newcomerProfileId, revocationText, utf8Encode,
   type ChainLink, type InviteLink, type JoinPass, type RevocationList, type WorkerLink
@@ -365,7 +365,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(await s.n.p.client.holdsCopy()).toBe(true);
   });
 
-  it('a QR link opens only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
+  it('a QR link opens with X25519MLKEM768, and only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
     const qr = fakeSigner('qr');
     const secret = qr.randomBytes(16);
     const kSess = qrSessionKeyOf(qr, secret);
@@ -381,6 +381,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
       if (pinned) {
         expect(rn.join?.granted).toBe(true);
         expect(ri.ended).toEqual({ how: 'done' });
+        // The join is where a recording is worth most later: it carries the discovery key (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md).
+        expect([s.pair.sent.a.opening, s.pair.sent.b.opening]).toEqual([NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES]);
       } else {
         expect(rn.ended).toEqual({ how: 'silent' });
         expect(s.granted).toEqual([]);
