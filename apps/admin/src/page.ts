@@ -7,7 +7,7 @@
  * from the API as data and is escaped before it reaches the page.
  */
 import { GROUP_HELP, HELP, HELP_PREFIXES, SECTION_HELP } from './pageHelp';
-import { GROUPS, OPS_IDS, OPS_SECTIONS, OWN_CALL_IDS, PART_TITLES } from './pageOps';
+import { GROUPS, OPS_IDS, OPS_SECTIONS, OWN_CALL_IDS, PART_TITLES, SLOW_IDS, SLOW_MS } from './pageOps';
 import { QUEUE_SOURCE } from './pageLists';
 import { START_HTML } from './pageStart';
 import { ICONS, SHELL_HTML } from './pageShell';
@@ -600,6 +600,22 @@ async function reread(parts) {
     : p === 'diag' ? api('/ops/api/diag?fresh=1').then((d) => { for (const id of ['jobs', 'clients', 'database', 'v2', 'feedback']) show(id, d[id]); })
     : api('/ops/api/' + p + '?fresh=1').then((d) => show(p, d))).catch(() => {})));
 }
+/**
+ * A part whose source changes by the hour or the day, and whose answer is still young (pageOps.ts SLOW_IDS): the
+ * five-minute refresh leaves it. By the size of the difference, so a computer whose clock is wrong reads it again.
+ */
+const SLOW = ${JSON.stringify(SLOW_IDS)};
+const stands = (id) => SLOW.includes(id) && !!results[id] && results[id].state !== 'error' && Math.abs(Date.now() - Date.parse(results[id].checkedAt)) < ${SLOW_MS};
+/** The small reads beside the parts, in one call (index.ts SMALL_READS). Without one the page keeps what it shows there. */
+async function loadSmall() {
+  const d = await api('/ops/api/start').catch(() => ({}));
+  if (d.glance) glanceData = d.glance;
+  takeNavHist(d.navcounts);
+  takeResolves(d.resolves);
+  // Draws the Overview, with the pictures and the resolves too.
+  takeQuestions(d.questions);
+  takeMine(d.mine);
+}
 async function load(fresh) {
   // A load asked for while one runs goes after it, so the page never keeps an answer older than the ask.
   if (loading) { loadAgain = true; return; }
@@ -613,13 +629,8 @@ async function load(fresh) {
   const jobs = [
     api('/ops/api/diag' + q).then((d) => { for (const id of ['jobs', 'clients', 'database', 'v2', 'feedback']) show(id, d[id]); }).catch(fail(['jobs', 'clients', 'database', 'v2', 'feedback'])),
     api('/ops/api/ops' + q).then((d) => { for (const id of ${JSON.stringify(OPS_IDS)}) show(id, d[id]); }).catch(fail(${JSON.stringify(OPS_IDS)})),
-    ...['code', 'cloudflare', 'supabase', 'expo', 'googleplay', 'appstore', ...${JSON.stringify(OWN_CALL_IDS)}].map((id) => api('/ops/api/' + id + q).then((d) => show(id, d)).catch(fail([id]))),
-    // The start page's pictures: without them it still shows every card and line.
-    api('/ops/api/glance').then((d) => { glanceData = d; renderStart(); }).catch(() => {}),
-    loadQuestions(),
-    loadResolves(),
-    // Each page's counts of the last days, for the menu's small lines: without them the menu shows its numbers.
-    loadNavHist(),
+    ...['code', 'cloudflare', 'supabase', 'expo', 'googleplay', 'appstore', ...${JSON.stringify(OWN_CALL_IDS)}].filter((id) => fresh || !stands(id)).map((id) => api('/ops/api/' + id + q).then((d) => show(id, d)).catch(fail([id]))),
+    loadSmall(),
     // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
     rlineLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
@@ -647,8 +658,6 @@ async function start() {
   await finishYouTube();
   const deep = /^\\/ops-dashboard\\/org\\/([^/]+)$/.exec(location.pathname);
   if (deep) openOrg(decodeURIComponent(deep[1]), false);
-  // Claims on the issues' cards and Claude's replies in the corner: one small read, beside the rest.
-  loadMine();
   await Promise.all([me, load(false)]);
 }
 
@@ -658,7 +667,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && !$('board').hi
 // so its state (works on it now, answered) shows without a reload.
 setInterval(() => {
   if (document.visibilityState !== 'visible' || $('board').hidden || loading || !issueWaits()) return;
-  api('/ops/api/ops').then((d) => { for (const id of ${JSON.stringify(OPS_IDS)}) show(id, d[id]); }).catch(() => {});
+  api('/ops/api/userissues').then((d) => show('userissues', d)).catch(() => {});
 }, 60000);
 if (session() || borrowed()) start(); else showSignIn();
 </script>

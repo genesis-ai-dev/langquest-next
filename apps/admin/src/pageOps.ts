@@ -58,6 +58,14 @@ export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push',
 /** Each from its own call (/ops/api/<id>), like the providers. */
 export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap'] as const;
 
+/**
+ * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
+ * five-minute refresh leaves them, and the Worker gives everyone the one it has (index.ts memo). Refresh, and a
+ * tap that changes one, read it again. Nothing an admin acts on within minutes belongs here.
+ */
+export const SLOW_IDS = ['expo', 'googleplay', 'appstore', 'expiry', 'storage', 'capacity', 'adoption', 'nightly', 'claudeplan'] as const;
+export const SLOW_MS = 15 * 60_000;
+
 export const OPS_SECTIONS = [
   { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots', wide: true },
   { id: 'fleet', title: 'Builds and stuck phones', src: 'Updates in the field and their crash-free rate, versions, time to a usable Map, stuck and silent phones', wide: true },
