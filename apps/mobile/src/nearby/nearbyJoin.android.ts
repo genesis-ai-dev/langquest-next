@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { noteChainNames, readChainNames } from './chainNames';
 import { namesNotMembers, withChainNames } from './chainNamesModel';
-import { appBuild } from '../diagnostics/appBuild';
+import { DEV_LAUNCH } from '../diagnostics/appBuild';
 import { noteExpected } from '../diagnostics/report';
 import type { JoinCode } from '../invites/inviteCode';
 import { joinUri } from '../invites/inviteCode';
@@ -107,7 +107,7 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
   const org = new SyncClient<OrgState>({ materializer: ORG_MATERIALIZER, orgId, streamId: ORG_STREAM, actorId: person.profileId, deviceId, store, transport, newId });
   await org.load('open');
   const nearby = await nearbyMakerFor(orgId, person.profileId);
-  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, build: appBuild(), nearby });
+  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, ...(DEV_LAUNCH ? { build: DEV_LAUNCH } : {}), nearby });
   await client.load('open');
   // The names the copy's members go by, with the person's own, and what the app reads at its first start as them. Those
   // the copy's organization does not list are people let in offline: kept as chain names too, since the server's directory,
@@ -305,7 +305,7 @@ async function ownLanguage(person: LocalPerson, clients: NewcomerClients): Promi
   const session = await LanguageSession.open({
     orgId, languageId, actorId, deviceId, store: platform.store, files: platform.files, transport: offlineTransport(),
     upload: none, download: none, budget: platform.budget, limits: platform.limits, isDeferred: platform.isDeferred,
-    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, build: platform.build
+    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, ...(platform.build ? { build: platform.build } : {})
   });
   const moves = session.nearbyMoves();
   if (!moves) {

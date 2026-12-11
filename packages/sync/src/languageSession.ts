@@ -177,7 +177,7 @@ export interface LanguageSessionOptions {
    * memory only the passages `loadUnits` asks for (decisions.md 143).
    */
   keepOnDisk?: boolean;
-  /** The app's build: lines kept by another build are worked out again (`SyncClientOptions.build`). */
+  /** A name for this launch, in development only (`SyncClientOptions.build`). */
   build?: string;
 }
 

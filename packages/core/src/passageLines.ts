@@ -25,10 +25,12 @@ import type { LanguageState } from './state';
  * 147). The server works out every passage's line in its pass and a phone
  * part-way through filling a language in shows the server's line for a
  * passage whose rows have not arrived, so the two must be the same code's
- * answer: a phone takes server lines of its own `LINES_VERSION` only.
- * Bump it when `passage.ts`, the indexes and flow it reads
- * (`passageIndexes.ts`, `passageFlow.ts`) or this file change what a line
- * says; `linesVersion.test.ts` holds it to a hash of the four files' text.
+ * answer: a phone takes server lines of its own `LINES_VERSION` only. And a
+ * phone keeps its own lines through an app update that leaves this alone
+ * (decisions.md 143): a change to what a line says reaches passages nobody
+ * touches again only by a bump. Bump it when the code a line is read with
+ * changes what one says; `linesVersion.test.ts` names those files and holds
+ * it to a hash of their code.
  */
 export const LINES_VERSION = 2;
 

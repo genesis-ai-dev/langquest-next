@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
-  buildIndexes, derivePassage, emptyLanguageState, foldLanguage, HlcClock, newCommandId, REDUCER_VERSION, keptVerdict, languageLines, PART_OF_KIND, putEntry, referencedBlobs, updatesFor, withOwnParts,
+  buildIndexes, derivePassage, emptyLanguageState, foldLanguage, HlcClock, newCommandId, REDUCER_VERSION, keptVerdict, languageLines, LINES_VERSION, PART_OF_KIND, putEntry, referencedBlobs, updatesFor, withOwnParts,
   type LanguageState
 } from '@langquest-next/core';
 import { PART_KINDS } from '../src/keptLanguage';
@@ -612,26 +612,34 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(b.client.passageLines(), ['u1', 'u2'])).toEqual(linesOf(languageLines(await whole(b.client, store)), ['u1', 'u2']));
   });
 
-  it('works out every line again under a new build of the app, and only then', async () => {
+  it.each([
+    ['an earlier LINES_VERSION', `${LINES_VERSION - 1}`, undefined],
+    ['a build that stamped them with its own name', 'runtime:update', undefined],
+    ['another launch, in development', `${LINES_VERSION}launch:1`, 'launch:2']
+  ])('works out again every line kept by %s, and none after an update that leaves LINES_VERSION alone', async (_, by, launch) => {
     const server = new FakeServer();
     await language(server, 6);
     const store = makeStore();
     const units = ['u1', 'u2', 'u4'];
-    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 4, store, build: 'one' });
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 4, store });
     await a.client.load();
     await a.client.sync();
     await work(a.client, 'w', ['u1', 'u2']);
     await a.client.sync();
     await a.client.settleLines();
     const truth = linesOf(a.client.passageLines(), units);
-    // u4's line as an earlier build's code might have read it. Nothing since touched u4.
+    // u4's line as earlier code might have read it. Nothing since touched u4.
     const kept = (await store.keptAll('org1', 'p1', 'line')).find((r) => r.unitId === 'u4')!;
     await store.commit({ kept: { orgId: 'org1', streamId: 'p1', upsert: [{ ...kept, kind: 'line', json: JSON.stringify({ ...JSON.parse(kept.json), takes: 99 }) }] } });
-    const same = phone(server, 'dB', 'r1', { keepOnDisk: true, store, build: 'one' });
+    const same = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
     await same.client.load();
     await same.client.settleLines();
-    expect(same.client.passageLines().get('u4').takes, 'the same build trusts the lines it kept').toBe(99);
-    const next = phone(server, 'dB', 'r1', { keepOnDisk: true, store, build: 'two' });
+    expect(same.client.passageLines().get('u4').takes, 'the same version trusts the lines it kept').toBe(99);
+    const owed = JSON.parse((await store.meta('linesOwed:org1/p1'))!) as { settings: string };
+    expect(owed.settings.startsWith(`${LINES_VERSION}|`)).toBe(true);
+    const settings = owed.settings.slice(owed.settings.indexOf('|'));
+    await store.commit({ meta: { 'linesOwed:org1/p1': JSON.stringify({ ...owed, settings: `${by}${settings}` }) } });
+    const next = phone(server, 'dB', 'r1', { keepOnDisk: true, store, ...(launch ? { build: launch } : {}) });
     await next.client.load();
     await next.client.settleLines();
     expect(linesOf(next.client.passageLines(), units)).toEqual(truth);

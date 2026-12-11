@@ -4,7 +4,7 @@ import { getBlobStore, RECORDING_RESERVE_BYTES } from './blobs';
 import { downloadBlob, uploadBlob } from '../server/blobTransport';
 import { diagnostics, flushDiagnostics, registerDeviceProbe, timedTransfer } from '../diagnostics/diagnostics';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { appBuild } from '../diagnostics/appBuild';
+import { DEV_LAUNCH } from '../diagnostics/appBuild';
 import { getRecordingJournal } from '../recording/recordingJournal';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { isRecording } from '../recording/recorderState';
@@ -43,7 +43,7 @@ export async function appLanguagePlatform(): Promise<LanguagePlatform> {
       diag: diagnostics
     },
     aroundSync: trackSync,
-    build: appBuild(),
+    build: DEV_LAUNCH,
     newId: () => Crypto.randomUUID(),
     send: uploadBlob,
     fetch: downloadBlob,

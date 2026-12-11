@@ -137,10 +137,10 @@ export interface SyncClientOptions<S = LanguageState> {
   /** Events of this device's that the server just accepted: the device's own record of what went up (sentLog.ts). */
   onSent?: (events: readonly AnyEvent[]) => void;
   /**
-   * The build of the app this runs in. A language kept on disk keeps a line
-   * per passage that this code works out, so a line kept by another build is
-   * worked out again: a change to what a passage's status means reaches
-   * every passage after an update, with no migration (decisions.md 143).
+   * A name for this launch, given in development only. A language kept on
+   * disk (`keepOnDisk`) keeps a line per passage, and opens on those kept
+   * under this code's `LINES_VERSION` and settings; given a launch, only on
+   * those the same launch kept, so code being changed is seen at once.
    */
   build?: string;
   /**
