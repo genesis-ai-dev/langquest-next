@@ -114,6 +114,7 @@ import { wireBase } from './src/shell/wiring';
 import { AppCover } from './src/shell/AppCover';
 import { AppLockGate } from './src/shell/AppLockGate';
 import { useAppLockSignOut } from './src/shell/useAppLockSignOut';
+import { useListNames } from './src/reference/useListNames';
 
 // What the base folders need from folders above them (decisions.md 105), once, before anything draws.
 wireBase();
@@ -221,6 +222,8 @@ function hostFor(id: ScreenId) {
     const key = props.route.key;
     const onFooter = useMemo(() => (report ? (height: number) => report(key, height) : null), [report, key]);
     const ready = usePassageReady(ctx, props.route.params);
+    // A language the app cannot name takes the language list's name once it comes, on every screen.
+    useListNames();
     if (!ctx) return null;
     if (pane && props.route.key === pane.key) return <PaneEmpty spec={pane.empty} />;
     // A passage's screen waits the moment it takes to bring the passage in from the phone's disk, on the ground every
@@ -401,7 +404,9 @@ export default function App() {
     const unwatchStops = watchStoppedRequests();
     return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); unwatchStops(); };
   }, []);
-  // "New version available", and below the minimum version "Please update the app" with sync stopped (decisions.md 154).
+  // "New version available", with the day to update by once a coming minimum passes this version; below it "Update now",
+  // then from the third day with a connection "Please update the app" with downloads stopped (decisions.md 154,
+  // docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md).
   const appVersion = useAppVersion(!!auth);
   // Someone let in offline works as a local person until first contact (docs/nearby-sync-plan.md 14.1, 5): read beside the sign-in.
   const local = useLocalPerson();
@@ -415,7 +420,7 @@ export default function App() {
       <SafeAreaView style={styles.root}>
         <StatusBar style="dark" />
         <UpdateBanner />
-        <AppVersionPrompt offer={appVersion.offer} onUpdate={appVersion.openStore} onDismiss={appVersion.dismiss} />
+        <AppVersionPrompt offer={appVersion.offer} updateBy={appVersion.updateBy} onUpdate={appVersion.openStore} onDismiss={appVersion.dismiss} />
         {serverConfigError ? (
           <Fatal title={t('shell.errors.notConfigured')} detail={serverConfigError} />
         ) : !updateLooked || !who || !wordsReady ? (

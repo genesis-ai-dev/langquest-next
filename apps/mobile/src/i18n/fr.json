@@ -3069,7 +3069,7 @@
       "createdSub": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous. Vous pourrez créer une organisation, demander à en rejoindre une, ou scanner une invitation quand vous serez prêt.",
       "createdSubJoining": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous sur cet appareil. Votre invitation est gardée : vous rejoignez l’équipe dès que c’est fait.",
       "emailPlaceholder": "vous@exemple.com",
-      "passwordPlaceholder": "Choisissez un mot de passe (6 caractères ou plus)",
+      "passwordPlaceholder": "6 caractères ou plus",
       "confirmLabel": "Confirmer le mot de passe",
       "confirmPlaceholder": "Retapez le mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas.",
@@ -3465,7 +3465,7 @@
         "block": "Blocage",
         "unblock": "Déblocage",
         "onboarding": "Accueil",
-        "feedback": "Avis"
+        "feedback": "Remarques"
       },
       "failedSub": "{{reason}} · Touchez pour réessayer",
       "waiting": "En attente d’envoi",
@@ -3676,26 +3676,14 @@
       "refused": "Le serveur a refusé ce compte pour cette organisation.",
       "tooOld": "Mettez à jour l’application pour synchroniser.",
       "tooOldSends": "Cette application est trop ancienne pour recevoir les changements de votre équipe. Votre propre travail part toujours.",
-      "waitingUpload": "en attente d’envoi",
-      "refusedByServer": "refusé par le serveur",
-      "latestConfirmed": "dernier confirmé",
-      "localCheckpoint": "point de sauvegarde local",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Envoi de l’audio",
-      "audioDown": "Téléchargement de l’audio",
-      "transferIdle": "{{label}} : rien",
-      "transferBusy": "{{label}} : {{done, number}} sur {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} restant · {{speed}}",
-      "left_many": "{{count, number}} restants · {{speed}}",
-      "left_other": "{{count, number}} restants · {{speed}}",
       "speedB": "{{value}} o/s",
       "speedKB": "{{value}} Ko/s",
       "speedMB": "{{value}} Mo/s",
-      "waitingCount": "En attente · {{n, number}}",
       "refusedCount": "Refusés · {{n, number}}",
-      "events_one": "{{count, number}} événement sur cet appareil",
-      "events_many": "{{count, number}} événements sur cet appareil",
-      "events_other": "{{count, number}} événements sur cet appareil",
+      "refusedWhy": {
+        "role": "Non autorisé pour ce rôle",
+        "other": "Le serveur n’a pas pu l’utiliser"
+      },
       "standing": {
         "live": "En direct",
         "checking": "Connecté",
@@ -3709,13 +3697,9 @@
         "checking": "Connecté, mais le canal en direct est coupé : cet appareil vérifie les modifications toutes les quelques minutes. Synchroniser maintenant vérifie tout de suite.",
         "offline": "Pas de connexion. Tout ce que vous faites est gardé sur cet appareil et part tout seul quand vous êtes de nouveau en ligne.",
         "refused": "Le serveur n’accepte pas les modifications de cet appareil. Votre travail reste gardé ici.",
-        "tooOld": "Cette application est trop ancienne pour recevoir les changements de votre équipe. Mettez-la à jour depuis le store.",
-        "toReceive": "Fichiers que cet appareil télécharge encore pour ses passages : enregistrements, guides d’étude et audio de référence.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Détails",
       "syncNowHelp": "Envoie ce qui attend et reçoit ce qui est nouveau, tout de suite.",
-      "detailsHelp": "Chaque modification en attente ou refusée, et les transferts audio : pour quelqu’un qui résout un problème.",
       "eventHelp": "Ouvre le passage concerné par cette modification.",
       "title": "Synchronisation et hors-ligne",
       "rowHelp": "Ouvre ce que cet appareil envoie et reçoit, et ce qu’il garde pour travailler sans connexion.",
@@ -3729,7 +3713,6 @@
         "refusedHelp": "Les modifications que le serveur n’a pas acceptées, chacune avec sa raison. Elles restent sur cet appareil.",
         "uploads": "Envois",
         "uploadsHelp": "Ce qui attend d’être envoyé sur cet appareil, par passage, et ce qui est déjà parti.",
-        "downloads": "Téléchargements",
         "readyHelp": "Si ce téléphone a ce qu’il vous faut avant de passer hors ligne."
       },
       "down": {
@@ -3738,8 +3721,7 @@
         "count_other": "{{count, number}} enregistrements à recevoir",
         "files_one": "1 fichier à recevoir",
         "files_many": "{{count, number}} fichiers à recevoir",
-        "files_other": "{{count, number}} fichiers à recevoir",
-        "offline": "Cherche du nouveau travail quand vous êtes de nouveau en ligne"
+        "files_other": "{{count, number}} fichiers à recevoir"
       }
     },
     "lock": {
@@ -4118,6 +4100,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
       "someParts": "Certaines parties sont enregistrées, pas encore publiées.",
@@ -5248,7 +5231,31 @@
       "closest_other": "Voici les {{count, number}} plus proches. Tapez une plus grande partie de son nom pour affiner.",
       "pickHelp": "Choisit celle-ci dans la liste des langues.",
       "changeHelp": "Annule ce choix, pour en choisir une autre dans la liste."
-    }
+    },
+    "request": {
+      "title": "Demander à LangQuest de l'ajouter",
+      "itsName": "Son nom",
+      "otherNames": "Autres noms",
+      "otherNamesPlaceholder": "Un nom par ligne",
+      "place": "Où on la parle",
+      "placePlaceholder": "Village, district ou pays",
+      "send": "Envoyer à LangQuest",
+      "sendHelp": "Envoie ceci à LangQuest. La langue entre dans la liste tout de suite, marquée en attente.",
+      "notSent": "Non envoyée",
+      "refused": {
+        "tooMany": "Vous avez envoyé beaucoup de demandes aujourd'hui. Réessayez demain.",
+        "badName": "Donnez son nom.",
+        "offline": "Connectez-vous à Internet, puis réessayez."
+      },
+      "itsNameHelp": "Le nom de la langue, comme ses locuteurs le disent.",
+      "otherNamesHelp": "Les autres noms qu'on lui donne, un par ligne. LangQuest cherche chacun dans la liste.",
+      "placeHelp": "Où on la parle : un village, un district ou un pays.",
+      "row": "Introuvable ? Demander d'ajouter « {{name}} »",
+      "rowHelp": "Ouvre un court formulaire. LangQuest ajoute la langue à la liste tout de suite, marquée en attente. Ensuite, LangQuest la vérifie.",
+      "relinked": "LangQuest a trouvé {{name}} dans la liste sous le nom {{linked}}. Elle est maintenant liée à {{linked}}.",
+      "unlinked": "LangQuest n'a pas ajouté {{linked}} à la liste. {{name}} n'est plus liée."
+    },
+    "pending": "En attente"
   },
   "recording": {
     "parts": {
@@ -6795,7 +6802,7 @@
       "howManyHelp": "Dites combien de personnes ont écouté. Facultatif.",
       "doneRecordedHelp": "Met la {{what}} dans l’historique du passage.",
       "looksGoodOffline": "C’est bon. {{name}} le reçoit quand cet appareil sera connecté.",
-      "feedbackOffline": "Retour enregistré. {{name}} le reçoit quand cet appareil sera connecté.",
+      "feedbackOffline": "Remarques enregistrées. {{name}} les reçoit quand cet appareil sera connecté.",
       "helpWordsHelp": "Ouvre les mots clés de ce passage, avec le mot de l’équipe pour chacun et si cette version l’a utilisé.",
       "addedAtCheckpoint": "{{kind}} : ajouté à l’historique. Le point de contrôle attend toujours une vérification faite dans l’app.",
       "keptNotSent": "Votre vérification est gardée sur ce téléphone. Elle n’est pas encore envoyée.",
@@ -6989,7 +6996,7 @@
       "openStep": "Ouvrir l’étape"
     },
     "feedback": {
-      "title": "Retours",
+      "title": "Remarques",
       "toggleHelp": "Affiche ou masque toutes les notes faites dans cette révision. Elles accompagnent votre révision.",
       "recording": "Enregistrement",
       "study": "Étude",
@@ -7869,8 +7876,6 @@
     "chipHelp": "La langue de leurs Bibles et guides d’étude. Touchez pour la changer.",
     "change": "Changer",
     "rowHelp": "Ajoute cette langue pour les Bibles et guides de l’équipe, ou la retire. La ligne dit ce qu’elle contient.",
-    "listed": "Seules les langues ayant des Bibles ou des guides d’étude sont listées.",
-    "noMatch": "Aucune langue de ce nom n’a encore de Bibles ni de guides d’étude.",
     "setWords_one": "{{name}} ({{count, number}} mot)",
     "setWords_many": "{{name}} ({{count, number}} mots)",
     "setWords_other": "{{name}} ({{count, number}} mots)",
@@ -8029,7 +8034,7 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de",
+      "earlierFrom": "Versions et remarques de",
       "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",
@@ -8138,6 +8143,7 @@
     },
     "lists": {
       "here": "Mots clés ici",
+      "added": "Ajoutés par votre équipe",
       "from": "De {{name}} · {{language}}",
       "inPassage": "Dans ce passage",
       "saidAs": "{{verses}} (« {{form}} »)",
@@ -8472,6 +8478,8 @@
     "required": "Veuillez mettre à jour l’application",
     "requiredSub": "Vos enregistrements et modifications partent toujours vers votre équipe. Rien de nouveau de leur part n’arrive sur ce téléphone avant la mise à jour.",
     "requiredBar": "Mettez à jour pour recevoir le travail de votre équipe",
+    "due": "Vous devrez faire la mise à jour le {{date}}",
+    "grace": "Vous devez faire la mise à jour maintenant",
     "keepWorking": "Continuer à travailler",
     "keepWorkingHelp": "Ferme ceci pour l’instant. Vous pouvez continuer à enregistrer ; votre travail part toujours vers votre équipe."
   },
@@ -8547,6 +8555,7 @@
     "changesWaiting_many": "{{count, number}} modifications en attente",
     "changesWaiting_other": "{{count, number}} modifications en attente",
     "otherChanges": "Autres modifications",
+    "otherPeople": "Travail d’autres personnes sur cet appareil",
     "recordings_one": "{{count, number}} enregistrement",
     "recordings_many": "{{count, number}} enregistrements",
     "recordings_other": "{{count, number}} enregistrements"

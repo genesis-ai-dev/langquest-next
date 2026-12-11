@@ -72,7 +72,7 @@ const APP_FILES = [/^apps\/mobile\//, /^packages\/(core|sync)\/src\//, /^package
 /** In those folders but not in the phone's bundle: tests, scripts, the website's files, EAS's own settings, docs, the Node-only test helpers of packages/sync. */
 const NOT_APP_FILES = [
   /^apps\/mobile\/(\.claude|\.eas|dist[^/]*|explorer|public|scripts|test)\//,
-  /^apps\/mobile\/(store-builds\.json|\.env\.(development|preview|example)|LICENSE)$/,
+  /^apps\/mobile\/(store-builds\.json|webBudget\.json|\.env\.(development|preview|example)|LICENSE)$/,
   /^packages\/sync\/src\/testing\//,
   /\.md$/, /\.web\.tsx?$/, /\.test\.tsx?$/
 ];

@@ -116,3 +116,35 @@ languages that neither has, each off. Turning one on publishes it in the
 organization's library as Add a Bible does (`addBibleBrainSource`) and
 recommends it to the language. Caleb reported from a Swahili language that
 the page had fewer Bibles than New language had offered (LAN-2, 2026-12-03).
+
+Amended (2026-12-09, Carl Sauder): the six steps come before any of the
+later steps' library reads. On Carl's Android tablet they came 8 s after
+Add Language, where an iPhone and the web showed them at once: the page
+started every later step's reads as it opened (eight lists of what other
+organizations share, six document loaders, Bible Brain's lists), and the
+tablet does the app's own work 7 to 20 times slower than an iPhone (its
+field diagnostics that day). Those reads now start once the six steps are
+in, or once Start or a set-up kept on the phone opens a later page
+(`library/libraryWaitContext.ts`). A person who taps Start at once may wait
+a moment longer for a later page's lists, which already say when something
+is still loading.
+
+Amended (2026-12-10, Caleb Koster): on step 4 (Reference material), an
+open kind's heading stays at the top of the page while its list scrolls
+under it, so one tap on it closes the kind again from anywhere in its
+list. When a kind's rows are in two or more of the team's languages, its
+list is one part for each language, in the order the team's languages are
+listed, each closed at first with its own count ("English · 0 of 18",
+"French · 0 of 2"). One part opens at a time, and while it is open the
+kind's other languages hide, so seven languages do not push its list down;
+a tap on its heading closes it and brings them back. A search inside the
+kind shows and opens every part it finds something in. An open part's
+heading stays just under the kind's. A
+row with no language counts as English when the team reads English. Caleb
+asked for both (2026-12-10): with a long list open, the kind's heading
+scrolled away, and one Korean Bible could hide among hundreds of English
+ones. On the web the headings are CSS `position: sticky`; on a phone they
+move with the scroll view's offset on the native side, as React Native's
+own sticky headers do (`ui/useStickyHead.ts`; a Screen gives the offset
+with `sticky`). React Native's `stickyHeaderIndices` was not used: it only
+holds the scroll view's own children, and these headings sit inside cards.

@@ -28,7 +28,9 @@ export interface ClusterTarget { clusterId: string; name?: string; existing?: re
 export interface Offer { itemId: string | null; shared: SharedItem | null; name: string; label: string; set?: GuideSet; member?: SetMember; bibleBrain?: { bibleId: string } }
 
 /** One thing New language can give a new team, on its Reference material step (decision 146): a Bible, a set of study guides, key words (decision 172), a note. */
-export type MaterialChoice = Offer & { key: string; kind: 'source' | 'guide' | 'words' | 'note'; sub: string };
+export type MaterialChoice = Offer & { key: string; kind: 'source' | 'guide' | 'words' | 'note'; sub: string;
+  /** The codes of the language it is in (its own and its languoid's); none when it gives none. */
+  languages?: readonly string[] };
 
 /**
  * The parts Continue goes through: helps only when something is offered.

@@ -3569,24 +3569,14 @@
       "refused": "Tinanggihan ng server ang account na ito para sa organisasyong ito.",
       "tooOld": "I-update ang app para makapag-sync.",
       "tooOldSends": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. Naipapadala pa rin ang sarili mong gawain.",
-      "waitingUpload": "naghihintay na ma-upload",
-      "refusedByServer": "tinanggihan ng server",
-      "latestConfirmed": "pinakahuling nakumpirma",
-      "localCheckpoint": "lokal na checkpoint",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Ina-upload ang audio",
-      "audioDown": "Dina-download ang audio",
-      "transferIdle": "{{label}}: wala",
-      "transferBusy": "{{label}}: {{done, number}} sa {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} pa · {{speed}}",
-      "left_other": "{{count, number}} pa · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Naghihintay · {{n, number}}",
       "refusedCount": "Tinanggihan · {{n, number}}",
-      "events_one": "{{count, number}} event sa device na ito",
-      "events_other": "{{count, number}} event sa device na ito",
+      "refusedWhy": {
+        "role": "Hindi pinapayagan para sa tungkuling ito",
+        "other": "Hindi ito nagamit ng server"
+      },
       "standing": {
         "live": "Live",
         "checking": "Nakakonekta",
@@ -3600,13 +3590,9 @@
         "checking": "Nakakonekta, pero hindi gumagana ang live na channel, kaya tumitingin ang device na ito ng mga pagbabago bawat ilang minuto. Agad na tumitingin ang I-sync ngayon.",
         "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maipapadala kapag online ka na muli.",
         "refused": "Hindi tumatanggap ang server ng mga pagbabago mula sa device na ito. Itinatago pa rin dito ang iyong gawain.",
-        "tooOld": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-update ito mula sa store.",
-        "toReceive": "Mga file na dina-download pa ng device na ito para sa mga talata nito: mga rekording, gabay sa pag-aaral, at audio na sanggunian.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Mga Detalye",
       "syncNowHelp": "Ipinapadala ang naghihintay at kinukuha ang bago, ngayon din.",
-      "detailsHelp": "Bawat pagbabagong naghihintay o tinanggihan, at mga paglilipat ng audio: para sa taong nag-aayos ng problema.",
       "eventHelp": "Binubuksan ang siping tinutukoy ng pagbabagong ito.",
       "title": "Pag-sync at offline",
       "rowHelp": "Binubuksan kung ano ang ipinapadala at tinatanggap ng device na ito, at kung ano ang itinatago nito para makapagtrabaho nang walang koneksiyon.",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "Mga pagbabagong hindi tinanggap ng server, bawat isa ay may dahilan. Nananatili ang mga ito sa device na ito.",
         "uploads": "Mga upload",
         "uploadsHelp": "Ang naghihintay na ma-upload sa device na ito, ayon sa sipi, at ang na-upload na.",
-        "downloads": "Mga download",
         "readyHelp": "Kung nasa teleponong ito na ang kailangan mo bago ka mag-offline."
       },
       "down": {
         "count_one": "{{count, number}} rekording na tatanggapin",
         "count_other": "{{count, number}} rekording na tatanggapin",
         "files_one": "{{count, number}} file na tatanggapin",
-        "files_other": "{{count, number}} file na tatanggapin",
-        "offline": "Titingnan kung may bagong gawain kapag online ka na muli"
+        "files_other": "{{count, number}} file na tatanggapin"
       }
     },
     "lock": {
@@ -3988,6 +3972,7 @@
       "studyDone": "{{name}} · tapos na",
       "studySteps_one": "{{name}} · {{done}} sa {{count, number}} hakbang",
       "studySteps_other": "{{name}} · {{done}} sa {{count, number}} hakbang",
+      "connectForGuides": "Kumonekta para i-load ang mga gabay sa pag-aaral.",
       "record": "Mag-record",
       "yourParts": "Na-record na ang iyong mga bahagi, hindi pa na-publish.",
       "someParts": "Na-record na ang ilang bahagi, hindi pa na-publish.",
@@ -5078,7 +5063,31 @@
       "closest_other": "Ito ang {{count, number}} pinakamalapit. Mag-type pa ng pangalan nito para paliitin ang mga ito.",
       "pickHelp": "Pinipili ang isang ito mula sa listahan ng mga wika.",
       "changeHelp": "Inaalis ang pagpili, para pumili ng iba mula sa listahan."
-    }
+    },
+    "request": {
+      "title": "Hilingin sa LangQuest na idagdag ito",
+      "itsName": "Ang pangalan nito",
+      "otherNames": "Ibang pangalan",
+      "otherNamesPlaceholder": "Isang pangalan sa bawat linya",
+      "place": "Kung saan ito sinasalita ng mga tao",
+      "placePlaceholder": "Nayon, distrito o bansa",
+      "send": "Ipadala sa LangQuest",
+      "sendHelp": "Ipinapadala ito sa LangQuest. Agad pumapasok ang wika sa listahan, may markang nakabinbin.",
+      "notSent": "Hindi naipadala",
+      "refused": {
+        "tooMany": "Marami kang naipadalang kahilingan ngayon. Subukan ulit bukas.",
+        "badName": "Isulat ang pangalan nito.",
+        "offline": "Kumonekta sa internet, saka subukan ulit."
+      },
+      "itsNameHelp": "Ang pangalan ng wika, ayon sa mga nagsasalita nito.",
+      "otherNamesHelp": "Ibang pangalang ginagamit ng mga tao para dito, isa sa bawat linya. Hinahanap ng LangQuest ang bawat isa sa listahan.",
+      "placeHelp": "Kung saan ito sinasalita ng mga tao: isang nayon, distrito o bansa.",
+      "row": "Hindi makita? Hilinging idagdag ang \"{{name}}\"",
+      "rowHelp": "Nagbubukas ng maikling form. Agad idinadagdag ng LangQuest ang wika sa listahan, may markang nakabinbin. Pagkatapos ay sinusuri ito ng LangQuest.",
+      "relinked": "Nakita ng LangQuest ang {{name}} sa listahan bilang {{linked}}. Naka-link na ito sa {{linked}}.",
+      "unlinked": "Hindi idinagdag ng LangQuest ang {{linked}} sa listahan. Hindi na naka-link ang {{name}}."
+    },
+    "pending": "Nakabinbin"
   },
   "recording": {
     "parts": {
@@ -7538,8 +7547,6 @@
     "chipHelp": "Ang wika ng kanilang mga Bibliya at gabay sa pag-aaral. I-tap para baguhin ito.",
     "change": "Baguhin",
     "rowHelp": "Idinadagdag o inaalis ang wikang ito para sa mga Bibliya at gabay ng pangkat. Sinasabi ng linya kung ano ang mayroon ito.",
-    "listed": "Ang mga wikang may Bibliya o gabay sa pag-aaral lang ang nakalista.",
-    "noMatch": "Wala pang wikang may ganiyang pangalan na may Bibliya o gabay sa pag-aaral.",
     "setWords_one": "{{name}} ({{count, number}} salita)",
     "setWords_other": "{{name}} ({{count, number}} salita)",
     "bookNames": "Mga pangalan ng aklat"
@@ -7798,6 +7805,7 @@
     },
     "lists": {
       "here": "Mahahalagang salita rito",
+      "added": "Idinagdag ng iyong team",
       "from": "Mula sa {{name}} · {{language}}",
       "words_one": "{{count, number}} salita",
       "words_other": "{{count, number}} salita",
@@ -8113,6 +8121,8 @@
     "required": "Paki-update ang app",
     "requiredSub": "Pupunta pa rin sa iyong pangkat ang iyong mga rekording at pagbabago. Walang bagong darating mula sa kanila sa teleponong ito hangga't hindi ka nag-a-update.",
     "requiredBar": "Mag-update para makuha ang gawa ng iyong pangkat",
+    "due": "Kailangan mong mag-update sa {{date}}",
+    "grace": "Kailangan mong mag-update ngayon",
     "keepWorking": "Magpatuloy sa paggawa",
     "keepWorkingHelp": "Isinasara muna ito. Maaari kang magpatuloy sa pagre-record; pupunta pa rin sa iyong pangkat ang iyong gawa."
   },
@@ -8182,6 +8192,7 @@
     "changesWaiting_one": "{{count, number}} pagbabago ang naghihintay",
     "changesWaiting_other": "{{count, number}} pagbabago ang naghihintay",
     "otherChanges": "Iba pang pagbabago",
+    "otherPeople": "Gawa ng ibang tao sa device na ito",
     "recordings_one": "{{count, number}} rekording",
     "recordings_other": "{{count, number}} rekording"
   },

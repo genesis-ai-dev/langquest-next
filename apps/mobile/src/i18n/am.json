@@ -3569,24 +3569,14 @@
       "refused": "አገልጋዩ ይህን መለያ ለዚህ ድርጅት እምቢ ብሏል።",
       "tooOld": "ለማመሳሰል መተግበሪያውን ያዘምኑ።",
       "tooOldSends": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። የራስዎ ሥራ ግን አሁንም ይላካል።",
-      "waitingUpload": "ለመስቀል በመጠበቅ ላይ",
-      "refusedByServer": "በአገልጋዩ ውድቅ የተደረገ",
-      "latestConfirmed": "የመጨረሻው የተረጋገጠ",
-      "localCheckpoint": "የአካባቢ መቆጣጠሪያ ነጥብ",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "ድምፅ በመስቀል ላይ",
-      "audioDown": "ድምፅ በማውረድ ላይ",
-      "transferIdle": "{{label}}፦ ምንም የለም",
-      "transferBusy": "{{label}}፦ {{done, number}} ከ{{total, number}}፣ {{speed}}",
-      "left_one": "{{count, number}} ቀርቷል · {{speed}}",
-      "left_other": "{{count, number}} ቀርተዋል · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "በመጠበቅ ላይ · {{n, number}}",
       "refusedCount": "ውድቅ የተደረጉ · {{n, number}}",
-      "events_one": "በዚህ መሣሪያ ላይ {{count, number}} ክስተት",
-      "events_other": "በዚህ መሣሪያ ላይ {{count, number}} ክስተቶች",
+      "refusedWhy": {
+        "role": "ለዚህ ሚና አይፈቀድም",
+        "other": "አገልጋዩ ሊጠቀምበት አልቻለም"
+      },
       "standing": {
         "live": "በቀጥታ",
         "checking": "ተገናኝቷል",
@@ -3600,13 +3590,9 @@
         "checking": "ተገናኝቷል፣ ግን የቀጥታ ቻናሉ ተቋርጧል፣ ስለዚህ ይህ መሣሪያ በጥቂት ደቂቃዎች ልዩነት ለውጦችን ይፈትሻል። አሁን አሰምር ወዲያውኑ ይፈትሻል።",
         "offline": "ግንኙነት የለም። የሚያደርጉት ሁሉ በዚህ መሣሪያ ላይ ይቀመጣል፣ እንደገና መስመር ላይ ሲሆኑ ራሱ ይላካል።",
         "refused": "አገልጋዩ ከዚህ መሣሪያ ለውጦችን እየተቀበለ አይደለም። ሥራዎ አሁንም እዚህ ተቀምጧል።",
-        "tooOld": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ከመደብሩ ያዘምኑት።",
-        "toReceive": "ይህ መሣሪያ ለምንባቦቹ አሁንም እያወረዳቸው ያሉ ፋይሎች፦ ቅጂዎች፣ የጥናት መመሪያዎች እና የማጣቀሻ ድምፅ።",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "ዝርዝሮች",
       "syncNowHelp": "የሚጠብቀውን ወዲያውኑ ይልካል፣ አዲሱንም ያመጣል።",
-      "detailsHelp": "የሚጠብቅ ወይም ውድቅ የተደረገ እያንዳንዱ ለውጥ፣ የድምፅ ዝውውሮችም፦ ችግር ለሚያስተካክል ሰው።",
       "eventHelp": "ይህ ለውጥ የሚመለከተውን ክፍል ይከፍታል።",
       "title": "ማመሳሰል እና ከመስመር ውጭ",
       "rowHelp": "ይህ መሣሪያ የሚልከውንና የሚቀበለውን፣ እንዲሁም ያለ ግንኙነት ለመሥራት የሚይዘውን ይከፍታል።",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "አገልጋዩ ያልተቀበላቸው ለውጦች፣ እያንዳንዳቸው ከምክንያታቸው ጋር። በዚህ መሣሪያ ላይ ይቆያሉ።",
         "uploads": "መስቀል",
         "uploadsHelp": "በዚህ መሣሪያ ላይ ለመስቀል የሚጠብቀው በየክፍሉ፣ እንዲሁም የተሰቀለው።",
-        "downloads": "ማውረድ",
         "readyHelp": "ከመስመር ውጭ ከመሆንዎ በፊት ይህ ስልክ የሚያስፈልግዎትን ይዞ እንደሆነ።"
       },
       "down": {
         "count_one": "{{count, number}} የሚቀበል ቀረጻ",
         "count_other": "{{count, number}} የሚቀበሉ ቀረጻዎች",
         "files_one": "{{count, number}} የሚቀበሉ ፋይሎች",
-        "files_other": "{{count, number}} የሚቀበሉ ፋይሎች",
-        "offline": "እንደገና መስመር ላይ ሲሆኑ አዲስ ሥራ ይፈትሻል"
+        "files_other": "{{count, number}} የሚቀበሉ ፋይሎች"
       }
     },
     "lock": {
@@ -3988,6 +3972,7 @@
       "studyDone": "{{name}} · ተከናውኗል",
       "studySteps_one": "{{name}} · {{done}} ከ{{count, number}} ደረጃ",
       "studySteps_other": "{{name}} · {{done}} ከ{{count, number}} ደረጃዎች",
+      "connectForGuides": "የጥናት መመሪያዎቹን ለመጫን ከኢንተርኔት ጋር ይገናኙ።",
       "record": "ይቅረጹ",
       "yourParts": "ቁራጮችዎ ተቀርጸዋል፣ ገና አልታተሙም።",
       "someParts": "አንዳንድ ቁራጮች ተቀርጸዋል፣ ገና አልታተሙም።",
@@ -5078,7 +5063,31 @@
       "closest_other": "እነዚህ በጣም ቅርብ የሆኑት {{count, number}} ናቸው። ለማጥበብ ተጨማሪ የስሙን ክፍል ይጻፉ።",
       "pickHelp": "ይህን ከቋንቋዎች ዝርዝር ይመርጣል።",
       "changeHelp": "ከዝርዝሩ ሌላ ለመምረጥ ምርጫውን ይሰርዛል።"
-    }
+    },
+    "request": {
+      "title": "LangQuest እንዲጨምረው ይጠይቁ",
+      "itsName": "ስሙ",
+      "otherNames": "ሌሎች ስሞች",
+      "otherNamesPlaceholder": "በእያንዳንዱ መስመር አንድ ስም",
+      "place": "ሰዎች የሚናገሩበት ቦታ",
+      "placePlaceholder": "መንደር፣ ወረዳ ወይም አገር",
+      "send": "ወደ LangQuest ላክ",
+      "sendHelp": "ይህንን ወደ LangQuest ይልካል። ቋንቋው ወዲያውኑ በዝርዝሩ ውስጥ ይገባል፤ በመጠባበቅ ላይ የሚል ምልክት አለው።",
+      "notSent": "አልተላከም",
+      "refused": {
+        "tooMany": "ዛሬ ብዙ ጥያቄዎችን ልከዋል። ነገ እንደገና ይሞክሩ።",
+        "badName": "ስሙን ይጻፉ።",
+        "offline": "ከበይነመረብ ጋር ይገናኙ፣ ከዚያ እንደገና ይሞክሩ።"
+      },
+      "itsNameHelp": "የቋንቋው ስም፣ ተናጋሪዎቹ እንደሚሉት።",
+      "otherNamesHelp": "ሰዎች የሚጠሩበት ሌሎች ስሞች፣ በእያንዳንዱ መስመር አንድ። LangQuest እያንዳንዱን በዝርዝሩ ውስጥ ይፈልጋል።",
+      "placeHelp": "ሰዎች የሚናገሩበት ቦታ፦ መንደር፣ ወረዳ ወይም አገር።",
+      "row": "አልተገኘም? \"{{name}}\" እንዲጨመር ይጠይቁ",
+      "rowHelp": "አጭር ቅጽ ይከፍታል። LangQuest ቋንቋውን ወዲያውኑ በዝርዝሩ ላይ ይጨምራል፤ በመጠባበቅ ላይ የሚል ምልክት አለው። ከዚያ LangQuest ይፈትሸዋል።",
+      "relinked": "LangQuest {{name}}ን በዝርዝሩ ውስጥ እንደ {{linked}} አገኘው። አሁን ከ{{linked}} ጋር ተያይዟል።",
+      "unlinked": "LangQuest {{linked}}ን ወደ ዝርዝሩ አልጨመረም። {{name}} አሁን አልተያያዘም።"
+    },
+    "pending": "በመጠባበቅ ላይ"
   },
   "recording": {
     "parts": {
@@ -7538,8 +7547,6 @@
     "chipHelp": "የመጽሐፍ ቅዱሶቻቸውና የጥናት መመሪያዎቻቸው ቋንቋ። ለመቀየር ይንኩ።",
     "change": "ቀይር",
     "rowHelp": "ይህን ቋንቋ ለቡድኑ መጽሐፍ ቅዱሶችና መመሪያዎች ያክላል ወይም ያስወግዳል። መስመሩ ያለውን ይናገራል።",
-    "listed": "መጽሐፍ ቅዱስ ወይም የጥናት መመሪያ ያላቸው ቋንቋዎች ብቻ ይታያሉ።",
-    "noMatch": "በዚህ ስም የሚጠራ ቋንቋ እስካሁን መጽሐፍ ቅዱስ ወይም የጥናት መመሪያ የለውም።",
     "setWords_one": "{{name}} ({{count, number}} ቃል)",
     "setWords_other": "{{name}} ({{count, number}} ቃላት)",
     "bookNames": "የመጻሕፍት ስሞች"
@@ -7798,6 +7805,7 @@
     },
     "lists": {
       "here": "እዚህ ያሉ ዋና ቃላት",
+      "added": "ቡድንዎ ያከላቸው",
       "from": "ከ{{name}} · {{language}}",
       "inPassage": "በዚህ ክፍል",
       "saidAs": "{{verses}} («{{form}}»)",
@@ -8113,6 +8121,8 @@
     "required": "እባክዎ መተግበሪያውን ያዘምኑ",
     "requiredSub": "ቅጂዎችዎና ለውጦችዎ አሁንም ወደ ቡድንዎ ይሄዳሉ። እስኪያዘምኑ ድረስ ከእነሱ አዲስ ነገር ወደዚህ ስልክ አይደርስም።",
     "requiredBar": "የቡድንዎን ሥራ ለማግኘት ያዘምኑ",
+    "due": "በ{{date}} ማዘመን ይጠበቅብዎታል",
+    "grace": "አሁን ማዘመን ይጠበቅብዎታል",
     "keepWorking": "መስራት ቀጥል",
     "keepWorkingHelp": "ይህን ለአሁን ይዘጋል። መቅዳትዎን መቀጠል ይችላሉ፤ ሥራዎ አሁንም ወደ ቡድንዎ ይሄዳል።"
   },
@@ -8182,6 +8192,7 @@
     "changesWaiting_one": "{{count, number}} ለውጥ በመጠበቅ ላይ",
     "changesWaiting_other": "{{count, number}} ለውጦች በመጠበቅ ላይ",
     "otherChanges": "ሌሎች ለውጦች",
+    "otherPeople": "በዚህ መሣሪያ ላይ ያለ የሌሎች ሰዎች ሥራ",
     "recordings_one": "{{count, number}} ቀረጻ",
     "recordings_other": "{{count, number}} ቀረጻዎች"
   },

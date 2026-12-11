@@ -1,13 +1,14 @@
 import { createHmac, hkdfSync } from 'node:crypto';
 import {
-  base64urlEncode, concatBytes, isCounted, issueInviteLink, joinPassBody, NEARBY_CERTIFICATE_MS, NEARBY_OPENING_BYTES, nearbyBytes, newcomerProfileId, openingMaskInput, revocationText, utf8Encode,
+  base64urlEncode, concatBytes, isCounted, issueInviteLink, joinPassBody, NEARBY_CERTIFICATE_MS, NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyBytes, newcomerProfileId, openingMaskInfo, openingTagInputI, revocationText, utf8Encode,
   withMyHolding, type HoldingEntry, type RevocationList, type WorkerLink
 } from '@langquest-next/core/nearby';
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
-import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf } from '../src/nearbyOpening';
+import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
+import type { NearbyCrypto } from '../src/nearbyLink';
 import { parseMessage, encodeMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryFiles, type MemoryNearbyPair } from '../src/testing/memoryNearbyLink';
@@ -182,10 +183,36 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       return { done: s.run(), closedAfter: () => closedAt - started };
     };
 
+    const offerOf = (crypto: NearbyCrypto, kSess = keys.kSess) => makeOpeningI(crypto, openingKeyOf(crypto, kSess), SALT).bytes;
+    const changed = (bytes: Uint8Array, at: number) => {
+      const out = bytes.slice();
+      out[at] = out[at]! ^ 0x01;
+      return out;
+    };
+    /** What a build before 2026-12-10 sends: 80 bytes, its X25519 key masked and tagged under `lq-nearby-open-v1`. */
+    const olderOpening = () => {
+      const kOpen = new Uint8Array(hkdfSync('sha256', keys.kSess, new Uint8Array(0), 'lq-nearby-open-v1', 32));
+      const hmac = (m: Uint8Array) => new Uint8Array(createHmac('sha256', kOpen).update(m).digest());
+      const nonce = fakeSigner('older').randomBytes(32);
+      const masked = fakeSigner('older').x25519Pair().public.map((x, k) => x ^ hmac(concatBytes(utf8Encode('eph-i'), SALT, nonce))[k]!);
+      return concatBytes(nonce, masked, hmac(openingTagInputI(SALT, nonce, masked)).slice(0, 16));
+    };
+
     const cases: [string, (pair: MemoryNearbyPair) => Promise<void>][] = [
-      ['a wrong key', async (pair) => { await pair.a.sendOpening(makeOpeningI(fakeSigner('x'), openingKeyOf(fakeSigner('x'), new Uint8Array(32).fill(9)), SALT).bytes); }],
-      ['random bytes', async (pair) => { await pair.a.sendOpening(fakeSigner('noise').randomBytes(NEARBY_OPENING_BYTES)); }],
-      ['bytes after the opening, a few at a time', async (pair) => { for (let i = 0; i < 5; i++) await pair.a.sendOpening(fakeSigner(`n${i}`).randomBytes(NEARBY_OPENING_BYTES)); }],
+      ['a wrong key', async (pair) => { await pair.a.sendOpening(offerOf(fakeSigner('x'), new Uint8Array(32).fill(9))); }],
+      ['random bytes', async (pair) => { await pair.a.sendOpening(fakeSigner('noise').randomBytes(NEARBY_OPENING_I_BYTES)); }],
+      ['bytes after the opening, a few at a time', async (pair) => { for (let i = 0; i < 5; i++) await pair.a.sendOpening(fakeSigner(`n${i}`).randomBytes(NEARBY_OPENING_I_BYTES)); }],
+      ['an opening with one byte of its ML-KEM key changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), 180)); }],
+      ['an opening with one byte of its X25519 key changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), NEARBY_OPENING_I_BYTES - 20)); }],
+      ['an opening with its tag changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), NEARBY_OPENING_I_BYTES - 1)); }],
+      ['the first 80 bytes of an opening, and no more', async (pair) => { await pair.a.sendOpening(offerOf(fakeSigner('x')).slice(0, 80)); }],
+      ['an opening whose rest comes after the deadline', async (pair) => {
+        const offer = offerOf(fakeSigner('x'));
+        await pair.a.sendOpening(offer.slice(0, 80));
+        void time.sleep(3_500).then(() => pair.a.sendOpening(offer.slice(80))).catch(() => undefined);
+      }],
+      // A build from before 2026-12-10 is a stranger to this one, and this one to it: neither reaches Hello.
+      ['an opening from a build before X25519MLKEM768', async (pair) => { await pair.a.sendOpening(olderOpening()); }],
       ['a silent connection', async () => undefined]
     ];
     it.each(cases)('%s draws zero bytes and the same close', async (_label, act) => {
@@ -207,7 +234,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const send = first.a.sendOpening.bind(first.a);
       first.a.sendOpening = async (bytes) => { recorded = bytes; return send(bytes); };
       await settled(time, sessionFor(a, 'i', first.a, time).run(), sessionFor(b, 'r', first.b, time, { opening: { kSess: keys.kSess, salt: SALT, kFind: keys.kFind, seen } }).run());
-      expect(first.sent.b.opening).toBe(NEARBY_OPENING_BYTES);
+      expect(first.sent.b.opening).toBe(NEARBY_OPENING_R_BYTES);
       const again = pairOf();
       const responder = await responderAlone(b, again.b, seen);
       await again.a.sendOpening(recorded!);
@@ -222,8 +249,20 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const pair = pairOf();
       const s = sessionFor(a, 'i', pair.a, time).run();
       await time.runFor(10);
-      const mine = await pair.b.receiveOpening(NEARBY_OPENING_BYTES, 1000);
+      const mine = await pair.b.receiveOpening(NEARBY_OPENING_I_BYTES, 1000);
       await pair.b.sendOpening(mine!);
+      const [report] = await settled(time, s);
+      expect(report.ended).toEqual({ how: 'silent' });
+      expect(pair.sent.a.frames).toEqual([]);
+    });
+
+    it('a reply that does not check is no session: the initiator says nothing and closes', async () => {
+      const [a] = await two();
+      const pair = pairOf();
+      const s = sessionFor(a, 'i', pair.a, time).run();
+      await time.runFor(10);
+      await pair.b.receiveOpening(NEARBY_OPENING_I_BYTES, 1000);
+      await pair.b.sendOpening(fakeSigner('noise').randomBytes(NEARBY_OPENING_R_BYTES));
       const [report] = await settled(time, s);
       expect(report.ended).toEqual({ how: 'silent' });
       expect(pair.sent.a.frames).toEqual([]);
@@ -237,8 +276,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     });
 
     it('no byte of an opening stays the same across sessions', async () => {
-      const openings = Array.from({ length: 8 }, (_v, i) => makeOpeningI(fakeSigner(`o${i}`), openingKeyOf(fakeSigner('k'), keys.kSess), SALT).bytes);
-      for (let at = 0; at < NEARBY_OPENING_BYTES; at++) expect(new Set(openings.map((o) => o[at])).size).toBeGreaterThan(1);
+      const openings = Array.from({ length: 8 }, (_v, i) => offerOf(fakeSigner(`o${i}`)));
+      for (let at = 0; at < NEARBY_OPENING_I_BYTES; at++) expect(new Set(openings.map((o) => o[at])).size).toBeGreaterThan(1);
     });
   });
 
@@ -378,7 +417,7 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const [ra, rb] = await run(a, b, pair, {}, { onOpened: () => false });
       expect(rb.ended).toEqual({ how: 'said', reason: 'busy' });
       expect(ra.ended).toEqual({ how: 'heard', reason: 'busy' });
-      expect(pair.sent.b.opening).toBe(NEARBY_OPENING_BYTES);
+      expect([pair.sent.a.opening, pair.sent.b.opening]).toEqual([NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES]);
     });
   });
 
@@ -1094,23 +1133,32 @@ describe('the opening', () => {
   const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 
   it('golden vectors for both sides', () => {
-    const { kOpen, salt, nonceI, ephI, nonceR, ephR, i, r } = v.OPENING;
+    const { kOpen, salt, nonceI, ek, ephI, nonceR, cipherText, ephR } = v.OPENING;
     const unused = new Uint8Array(32);
-    const made = makeOpeningI(crypto, fromHex(kOpen), fromHex(salt), { nonce: fromHex(nonceI), eph: { secret: unused, public: fromHex(ephI) } });
-    expect(hex(made.bytes)).toBe(i);
-    expect(checkOpeningI(crypto, fromHex(kOpen), fromHex(salt), made.bytes)).toEqual({ nonce: fromHex(nonceI), eph: fromHex(ephI) });
-    const reply = makeOpeningR(crypto, fromHex(kOpen), fromHex(salt), made.bytes, { nonce: fromHex(nonceR), eph: { secret: unused, public: fromHex(ephR) } });
-    expect(hex(reply.bytes)).toBe(r);
-    expect(checkOpeningR(crypto, fromHex(kOpen), fromHex(salt), made.bytes, reply.bytes)).toEqual({ nonce: fromHex(nonceR), eph: fromHex(ephR) });
+    // A crypto that draws the vector's values, so the bytes are the layout's alone. ML-KEM itself is proved in nearbyMlkem.test.ts.
+    const drawing = (draws: Uint8Array[]): NearbyCrypto => ({
+      ...crypto,
+      randomBytes: () => draws.shift()!,
+      x25519Pair: () => ({ secret: unused, public: fromHex(ephI) }),
+      mlkem768: { ...crypto.mlkem768, pair: () => ({ secret: unused, public: fromHex(ek) }), encapsulate: () => ({ cipherText: fromHex(cipherText), sharedSecret: unused }) }
+    });
+    const made = makeOpeningI(drawing([fromHex(nonceI)]), fromHex(kOpen), fromHex(salt));
+    expect([hex(fakeSha256(made.bytes)), hex(made.bytes.slice(-48))]).toEqual([v.OPENING.iSha256, v.OPENING.iTail]);
+    expect(checkOpeningI(crypto, fromHex(kOpen), fromHex(salt), made.bytes)).toEqual({ nonce: fromHex(nonceI), eph: fromHex(ephI), ek: fromHex(ek), share: concatBytes(fromHex(ek), fromHex(ephI)) });
+    // `r` with the key and nonce a QR code drew: only the coins are drawn.
+    const reply = makeOpeningR(drawing([unused]), fromHex(kOpen), fromHex(salt), made.bytes, fromHex(ek), { nonce: fromHex(nonceR), eph: { secret: unused, public: fromHex(ephR) } });
+    expect([hex(fakeSha256(reply.bytes)), hex(reply.bytes.slice(-48))]).toEqual([v.OPENING.rSha256, v.OPENING.rTail]);
+    expect(checkOpeningR(crypto, fromHex(kOpen), fromHex(salt), made.bytes, reply.bytes)).toEqual({ nonce: fromHex(nonceR), eph: fromHex(ephR), cipherText: fromHex(cipherText), share: concatBytes(fromHex(cipherText), fromHex(ephR)) });
     // Bound to the salt, and to `i`'s whole opening.
     expect(checkOpeningI(crypto, fromHex(kOpen), new Uint8Array(6), made.bytes)).toBeNull();
     expect(checkOpeningR(crypto, fromHex(kOpen), fromHex(salt), reply.bytes, reply.bytes)).toBeNull();
-    // `kOpen` from `kSess`, by Node's own HKDF.
+    // `kOpen` from `kSess`, by Node's own HKDF and by the vector.
     const kSess = new Uint8Array(32).fill(3);
-    expect(hex(openingKeyOf(crypto, kSess))).toBe(Buffer.from(hkdfSync('sha256', kSess, new Uint8Array(0), 'lq-nearby-open-v1', 32)).toString('hex'));
+    expect(hex(openingKeyOf(crypto, kSess))).toBe(Buffer.from(hkdfSync('sha256', kSess, new Uint8Array(0), 'lq-nearby-open-x25519mlkem768-v1', 32)).toString('hex'));
+    expect(hex(openingKeyOf(crypto, kSess))).toBe(v.OPENING.kOpenOf03);
     // The mask is what the contract says, worked out by Node.
-    const mask = createHmac('sha256', fromHex(kOpen)).update(openingMaskInput('i', fromHex(salt), fromHex(nonceI))).digest();
-    expect(hex(made.bytes.slice(32, 64))).toBe(hex(fromHex(ephI).map((x, k) => x ^ mask[k]!)));
+    const mask = new Uint8Array(hkdfSync('sha256', fromHex(kOpen), new Uint8Array(0), openingMaskInfo('i', fromHex(salt), fromHex(nonceI)), 1216));
+    expect(hex(made.bytes.slice(32, 32 + 1216))).toBe(hex(concatBytes(fromHex(ek), fromHex(ephI)).map((x, k) => x ^ mask[k]!)));
   });
 
   it('both sides derive the same keys, from Node\'s own X25519 and HKDF', () => {
@@ -1120,18 +1168,21 @@ describe('the opening', () => {
     const kOpen = openingKeyOf(iSide, kSess);
     const oi = makeOpeningI(iSide, kOpen, SALT);
     const seenI = checkOpeningI(rSide, kOpen, SALT, oi.bytes)!;
-    const or = makeOpeningR(rSide, kOpen, SALT, oi.bytes);
+    const or = makeOpeningR(rSide, kOpen, SALT, oi.bytes, seenI.ek);
     const seenR = checkOpeningR(iSide, kOpen, SALT, oi.bytes, or.bytes)!;
-    const t = { ephI: oi.eph, ephR: or.eph, nonceI: oi.nonce, nonceR: or.nonce };
-    const ki = sessionKeysOf(iSide, kSess, oi, seenR, t)!;
-    const kr = sessionKeysOf(rSide, kSess, or, seenI, t)!;
+    const ki = sessionKeysOfI(iSide, kSess, oi, seenR)!;
+    const kr = sessionKeysOfR(rSide, kSess, or, seenI)!;
     expect(ki).toEqual(kr);
-    const ss = iSide.x25519(oi.secret, or.eph);
-    const th = iSide.sha256(concatBytes(utf8Encode('lq-nearby-th-v1\n'), oi.eph, or.eph, oi.nonce, or.nonce));
-    const okm = new Uint8Array(hkdfSync('sha256', concatBytes(ss, kSess), th, 'lq-nearby-keys-v1', 128));
+    const ss = concatBytes(or.kemShared, iSide.x25519(oi.secret, or.eph));
+    const th = iSide.sha256(concatBytes(utf8Encode('lq-nearby-th-x25519mlkem768-v1\n'), oi.share, or.share, oi.nonce, or.nonce));
+    const okm = new Uint8Array(hkdfSync('sha256', concatBytes(ss, kSess), th, 'lq-nearby-keys-x25519mlkem768-v1', 128));
     expect(ki.th).toBe(hex(th));
     expect(ki.first.iToR).toEqual(okm.slice(0, 32));
     expect(ki.wifi.rToI).toEqual(okm.slice(96, 128));
+    // A responder whose ML-KEM-768 refuses the key makes no reply at all.
+    const bad = seenI.ek.slice();
+    bad.fill(0xff, 0, 2);
+    expect(() => makeOpeningR(rSide, kOpen, SALT, oi.bytes, bad)).toThrow();
   });
 
   it('each Wi-Fi attempt has keys of its own, the golden vector\'s', () => {
@@ -1153,9 +1204,16 @@ describe('the opening', () => {
     expect(seen.size).toBe(8 * 2 + 2);
   });
 
-  it('refuses an all-zero shared secret', () => {
-    const c = fakeSigner('z');
-    expect(sessionKeysOf(c, new Uint8Array(32), { secret: new Uint8Array(32).fill(1) }, { eph: new Uint8Array(32) }, { ephI: new Uint8Array(32), ephR: new Uint8Array(32), nonceI: new Uint8Array(32), nonceR: new Uint8Array(32) })).toBeNull();
+  it('refuses an all-zero X25519 shared secret, whatever ML-KEM gave', () => {
+    const iSide = fakeSigner('z-i');
+    const rSide = fakeSigner('z-r');
+    const kOpen = openingKeyOf(iSide, keys.kSess);
+    const oi = makeOpeningI(iSide, kOpen, SALT);
+    const seenI = checkOpeningI(rSide, kOpen, SALT, oi.bytes)!;
+    const or = makeOpeningR(rSide, kOpen, SALT, oi.bytes, seenI.ek);
+    expect(sessionKeysOfR(rSide, keys.kSess, or, seenI)).not.toBeNull();
+    expect(sessionKeysOfR(rSide, keys.kSess, or, { ...seenI, eph: new Uint8Array(32) })).toBeNull();
+    expect(sessionKeysOfR({ ...rSide, x25519: () => new Uint8Array(32) }, keys.kSess, or, seenI)).toBeNull();
   });
 });
 

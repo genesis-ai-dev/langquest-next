@@ -3569,24 +3569,14 @@
       "refused": "The server refused this account for this organization.",
       "tooOld": "Update the app to sync.",
       "tooOldSends": "This app is too old to receive your team’s changes. Your own work still goes out.",
-      "waitingUpload": "waiting to upload",
-      "refusedByServer": "refused by the server",
-      "latestConfirmed": "latest confirmed",
-      "localCheckpoint": "local checkpoint",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Audio uploading",
-      "audioDown": "Audio downloading",
-      "transferIdle": "{{label}}: nothing",
-      "transferBusy": "{{label}}: {{done, number}} of {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} left · {{speed}}",
-      "left_other": "{{count, number}} left · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Waiting · {{n, number}}",
       "refusedCount": "Refused · {{n, number}}",
-      "events_one": "{{count, number}} event on this device",
-      "events_other": "{{count, number}} events on this device",
+      "refusedWhy": {
+        "role": "Not allowed for this role",
+        "other": "The server could not use it"
+      },
       "standing": {
         "live": "Live",
         "checking": "Connected",
@@ -3600,13 +3590,9 @@
         "checking": "Connected, but the live channel is down, so this device checks for changes every few minutes. Sync now checks at once.",
         "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
-        "tooOld": "This app is too old to receive your team’s changes. Update it from the store.",
-        "toReceive": "Files this device is still downloading for its passages: recordings, study guides and reference audio.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Details",
       "syncNowHelp": "Sends what is waiting and gets what is new, right away.",
-      "detailsHelp": "Each change waiting or refused, and audio transfers: for someone fixing a problem.",
       "eventHelp": "Opens the passage this change is about.",
       "title": "Sync and offline",
       "rowHelp": "Opens what this device sends and receives, and what it keeps for working without a connection.",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "Changes the server would not accept, each with its reason. They stay on this device.",
         "uploads": "Uploads",
         "uploadsHelp": "What waits on this device to upload, by passage, and what went up.",
-        "downloads": "Downloads",
         "readyHelp": "Whether this phone has what you need before you go offline."
       },
       "down": {
         "count_one": "{{count, number}} recording to receive",
         "count_other": "{{count, number}} recordings to receive",
         "files_one": "1 file to receive",
-        "files_other": "{{count, number}} files to receive",
-        "offline": "Checks for new work when back online"
+        "files_other": "{{count, number}} files to receive"
       }
     },
     "lock": {
@@ -3988,6 +3972,7 @@
       "studyDone": "{{name}} · done",
       "studySteps_one": "{{name}} · {{done}} of {{count, number}} step",
       "studySteps_other": "{{name}} · {{done}} of {{count, number}} steps",
+      "connectForGuides": "Connect to load the study guides.",
       "record": "Record",
       "yourParts": "Your parts are recorded, not published yet.",
       "someParts": "Some parts are recorded, not published yet.",
@@ -5078,7 +5063,31 @@
       "closest_other": "These are the closest {{count, number}}. Type more of its name to narrow them.",
       "pickHelp": "Picks this one from the language list.",
       "changeHelp": "Unpicks it, to choose another from the list."
-    }
+    },
+    "request": {
+      "title": "Ask LangQuest to add it",
+      "itsName": "Its name",
+      "otherNames": "Other names",
+      "otherNamesPlaceholder": "One name on each line",
+      "place": "Where people speak it",
+      "placePlaceholder": "Village, district or country",
+      "send": "Send to LangQuest",
+      "sendHelp": "Sends this to LangQuest. The language goes into the list at once, marked pending.",
+      "notSent": "Not sent",
+      "refused": {
+        "tooMany": "You sent many requests today. Try again tomorrow.",
+        "badName": "Give its name.",
+        "offline": "Connect to the internet, then try again."
+      },
+      "itsNameHelp": "The language's own name, as its speakers say it.",
+      "otherNamesHelp": "Other names people use for it, one on each line. LangQuest searches the list for each.",
+      "placeHelp": "Where people speak it: a village, a district or a country.",
+      "row": "Not found? Ask to add \"{{name}}\"",
+      "rowHelp": "Opens a short form. LangQuest adds the language to the list at once, marked pending. Then LangQuest checks it.",
+      "relinked": "LangQuest found {{name}} in the list as {{linked}}. It is linked to {{linked}} now.",
+      "unlinked": "LangQuest did not add {{linked}} to the list. {{name}} is not linked now."
+    },
+    "pending": "Pending"
   },
   "recording": {
     "parts": {
@@ -7538,8 +7547,6 @@
     "chipHelp": "The language of their Bibles and study guides. Tap to change it.",
     "change": "Change",
     "rowHelp": "Adds this language for the team’s Bibles and guides, or takes it away. The line says what it has.",
-    "listed": "Only languages with Bibles or study guides are listed.",
-    "noMatch": "No language by that name has Bibles or study guides yet.",
     "setWords_one": "{{name}} ({{count, number}} word)",
     "setWords_other": "{{name}} ({{count, number}} words)",
     "bookNames": "Book names"
@@ -7798,6 +7805,7 @@
     },
     "lists": {
       "here": "Key words here",
+      "added": "Added by your team",
       "from": "From {{name}} · {{language}}",
       "words_one": "{{count, number}} word",
       "words_other": "{{count, number}} words",
@@ -8113,6 +8121,8 @@
     "required": "Please update the app",
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
+      "due": "You will be required to update on {{date}}",
+      "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },
@@ -8182,6 +8192,7 @@
     "changesWaiting_one": "{{count, number}} change waiting",
     "changesWaiting_other": "{{count, number}} changes waiting",
     "otherChanges": "Other changes",
+    "otherPeople": "Other people's work on this device",
     "recordings_one": "{{count, number}} recording",
     "recordings_other": "{{count, number}} recordings"
   },

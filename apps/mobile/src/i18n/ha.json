@@ -3363,7 +3363,7 @@
         "block": "Toshewa",
         "unblock": "Cire toshewa",
         "onboarding": "Shigar da sabon memba",
-        "feedback": "Ra'ayi"
+        "feedback": "Sharhi"
       },
       "failedSub": "{{reason}} · Taɓa don sake gwadawa",
       "waiting": "Yana jiran a aika",
@@ -3569,24 +3569,14 @@
       "refused": "Sabar ta ƙi wannan asusu don wannan ƙungiya.",
       "tooOld": "Ku sabunta manhajar don daidaitawa.",
       "tooOldSends": "Wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Aikinka har yanzu yana tafiya.",
-      "waitingUpload": "yana jiran ɗorawa",
-      "refusedByServer": "sabar ta ƙi",
-      "latestConfirmed": "na ƙarshe da aka tabbatar",
-      "localCheckpoint": "matsayin na'ura",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Ana ɗora sauti",
-      "audioDown": "Ana sauke sauti",
-      "transferIdle": "{{label}}: babu komai",
-      "transferBusy": "{{label}}: {{done, number}} cikin {{total, number}}, {{speed}}",
-      "left_one": "saura {{count, number}} · {{speed}}",
-      "left_other": "saura {{count, number}} · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Ana jira · {{n, number}}",
       "refusedCount": "An ƙi · {{n, number}}",
-      "events_one": "Abu {{count, number}} a wannan na'ura",
-      "events_other": "Abubuwa {{count, number}} a wannan na'ura",
+      "refusedWhy": {
+        "role": "Ba a yarda da shi ga wannan matsayi ba",
+        "other": "Sabar ta kasa amfani da shi"
+      },
       "standing": {
         "live": "Kai tsaye",
         "checking": "An haɗa",
@@ -3600,13 +3590,9 @@
         "checking": "An haɗa, amma hanyar kai tsaye ba ta aiki, don haka wannan na'ura tana duba canje-canje bayan 'yan mintuna. Daidaita yanzu yana dubawa nan take.",
         "offline": "Babu haɗi. Duk abin da kake yi ana ajiye shi a wannan na'ura kuma zai tafi da kansa idan ka dawo kan intanet.",
         "refused": "Sabar ba ta karɓar canje-canje daga wannan na'ura. Aikinka yana nan a ajiye.",
-        "tooOld": "Wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Sabunta ta daga shago.",
-        "toReceive": "Fayilolin da wannan na'ura har yanzu take saukewa don nassoshinta: rikodi, jagororin nazari da sautin bayani.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Cikakkun bayanai",
       "syncNowHelp": "Yana aika abin da ke jira, ya samo abin da yake sabo, nan take.",
-      "detailsHelp": "Kowane canji da ke jira ko aka ƙi, da tura sauti: don wanda ke gyara matsala.",
       "eventHelp": "Yana buɗe nassin da wannan canji ya shafa.",
       "title": "Daidaitawa da amfani ba intanet",
       "rowHelp": "Yana buɗe abin da wannan na'ura take aikawa da karɓa, da abin da take riƙewa don aiki ba tare da intanet ba.",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "Canje-canjen da sabar ta ƙi karɓa, kowanne da dalilinsa. Suna nan a wannan na'ura.",
         "uploads": "Ɗorawa",
         "uploadsHelp": "Abin da ke jiran ɗorawa a wannan na'ura, bisa nassi, da abin da aka ɗora.",
-        "downloads": "Saukewa",
         "readyHelp": "Ko wannan waya tana da abin da kuke buƙata kafin ku rasa intanet."
       },
       "down": {
         "count_one": "Naɗi {{count, number}} don karɓa",
         "count_other": "Naɗe-naɗe {{count, number}} don karɓa",
         "files_one": "Fayiloli {{count, number}} don karɓa",
-        "files_other": "Fayiloli {{count, number}} don karɓa",
-        "offline": "Za a duba sabon aiki idan kun dawo kan intanet"
+        "files_other": "Fayiloli {{count, number}} don karɓa"
       }
     },
     "lock": {
@@ -3988,6 +3972,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "connectForGuides": "Ku haɗa intanet don loda jagororin nazari.",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
       "someParts": "An naɗa wasu sassa, ba a wallafa ba tukuna.",
@@ -5078,7 +5063,31 @@
       "closest_other": "Ga mafi kusa guda {{count, number}}. Ku ƙara rubuta sunansa don a rage su.",
       "pickHelp": "Yana zaɓar wannan daga jerin harsuna.",
       "changeHelp": "Yana cire zaɓinsa, don zaɓar wani daga jerin."
-    }
+    },
+    "request": {
+      "title": "Roƙi LangQuest ya ƙara shi",
+      "itsName": "Sunansa",
+      "otherNames": "Wasu sunaye",
+      "otherNamesPlaceholder": "Suna ɗaya a kowane layi",
+      "place": "Inda mutane ke magana da shi",
+      "placePlaceholder": "Ƙauye, gunduma ko ƙasa",
+      "send": "Aika wa LangQuest",
+      "sendHelp": "Yana aika wannan zuwa LangQuest. Harshen yana shiga jerin nan take, da alamar ana jira.",
+      "notSent": "Ba a aika ba",
+      "refused": {
+        "tooMany": "Kun aika buƙatu da yawa yau. Ku sake gwadawa gobe.",
+        "badName": "Rubuta sunansa.",
+        "offline": "Haɗa da intanet, sannan ka sake gwadawa."
+      },
+      "itsNameHelp": "Sunan harshen, kamar yadda masu magana da shi ke faɗa.",
+      "otherNamesHelp": "Wasu sunayen da mutane ke amfani da su, suna ɗaya a kowane layi. LangQuest yana neman kowanne a cikin jerin.",
+      "placeHelp": "Inda mutane ke magana da shi: ƙauye, gunduma ko ƙasa.",
+      "row": "Ba a samu ba? Nemi a ƙara \"{{name}}\"",
+      "rowHelp": "Yana buɗe gajeren fom. LangQuest tana ƙara harshen cikin jerin nan take, da alamar ana jira. Sannan LangQuest ta duba shi.",
+      "relinked": "LangQuest ta samo {{name}} a cikin jerin a matsayin {{linked}}. Yanzu an haɗa shi da {{linked}}.",
+      "unlinked": "LangQuest ba ta ƙara {{linked}} cikin jerin ba. Yanzu ba a haɗa {{name}} ba."
+    },
+    "pending": "Ana jira"
   },
   "recording": {
     "parts": {
@@ -6522,7 +6531,7 @@
       "howManyHelp": "Ku faɗi yawan waɗanda suka saurara. Ba dole ba.",
       "doneRecordedHelp": "Yana sa {{what}} a tarihin nassin.",
       "looksGoodOffline": "Yana da kyau. {{name}} zai samu idan wannan na'ura ta samu intanet.",
-      "feedbackOffline": "An adana ra'ayin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
+      "feedbackOffline": "An adana sharhin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
       "helpWordsHelp": "Yana buɗe muhimman kalmomin wannan nassi, tare da kalmar tawagar ga kowacce da kuma ko wannan siga ta yi amfani da ita.",
       "addedAtCheckpoint": "An ƙara {{kind}} cikin rikodin. Wurin dubawar har yanzu yana jiran dubawar da aka yi a cikin manhajar.",
       "keptNotSent": "An ajiye bitarka a wannan wayar. Ba a aika ta ba tukuna.",
@@ -6710,7 +6719,7 @@
       "openStep": "Buɗe matakin"
     },
     "feedback": {
-      "title": "Ra’ayoyi",
+      "title": "Sharhi",
       "toggleHelp": "Yana nuna ko ɓoye dukan bayanan da kuka yi a wannan bitar. Suna tafiya tare da bitarku.",
       "recording": "Rikodi",
       "study": "Nazari",
@@ -7538,8 +7547,6 @@
     "chipHelp": "Harshen Littafi Mai Tsarki da jagororin nazarinsu. Taɓa don canja shi.",
     "change": "Canja",
     "rowHelp": "Yana ƙara wannan harshe ga Littattafai Masu Tsarki da jagororin ƙungiyar, ko ya cire shi. Layin yana faɗin abin da ke ciki.",
-    "listed": "Harsunan da ke da Littafi Mai Tsarki ko jagororin nazari kaɗai ake nunawa.",
-    "noMatch": "Babu harshe mai wannan suna da ke da Littafi Mai Tsarki ko jagororin nazari tukuna.",
     "setWords_one": "{{name}} (kalma {{count, number}})",
     "setWords_other": "{{name}} (kalmomi {{count, number}})",
     "bookNames": "Sunayen littattafai"
@@ -7694,7 +7701,7 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "earlierFrom": "Sigogi da sharhi daga",
       "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
@@ -7798,6 +7805,7 @@
     },
     "lists": {
       "here": "Muhimman kalmomi a nan",
+      "added": "Ƙungiyarku ta ƙara",
       "from": "Daga {{name}} · {{language}}",
       "inPassage": "A wannan nassi",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -8113,6 +8121,8 @@
     "required": "Da fatan za a sabunta manhajar",
     "requiredSub": "Rikodinka da canje-canjenka suna zuwa ga ƙungiyarka har yanzu. Babu sabon abu daga gare su da zai iso wannan waya har sai ka sabunta.",
     "requiredBar": "Sabunta don samun aikin ƙungiyarka",
+    "due": "Za a buƙace ka ka sabunta a ranar {{date}}",
+    "grace": "Ana buƙatar ka sabunta yanzu",
     "keepWorking": "Ci gaba da aiki",
     "keepWorkingHelp": "Yana rufe wannan yanzu. Kana iya ci gaba da rikodi; aikinka yana zuwa ga ƙungiyarka har yanzu."
   },
@@ -8182,6 +8192,7 @@
     "changesWaiting_one": "Canji {{count, number}} yana jira",
     "changesWaiting_other": "Canje-canje {{count, number}} suna jira",
     "otherChanges": "Wasu canje-canje",
+    "otherPeople": "Aikin wasu mutane a wannan na'ura",
     "recordings_one": "Naɗi {{count, number}}",
     "recordings_other": "Naɗe-naɗe {{count, number}}"
   },

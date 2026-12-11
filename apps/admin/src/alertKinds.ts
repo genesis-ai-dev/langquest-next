@@ -94,6 +94,8 @@ export const KINDS = {
   // ---- Builds in the field and stuck phones (counted every 10 minutes) ----
   'update-crashes': { part: 'fleet', title: 'An update crashes often', recheck: { ...COUNTED, phones: true } },
   'old-reducer': { part: 'fleet', title: 'Phones need a store update', recheck: { ...COUNTED, ...WEEK_PHONES }, person: true },
+  'version-floor-held': { part: 'fleet', title: 'The lowest version that may sync waits for a person', recheck: COUNTED },
+  'version-floor-soon': { part: 'fleet', title: 'Phones fall below the lowest version that may sync this week', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'stuck-lost-recordings': { part: 'fleet', title: 'Stuck phones lost recordings', recheck: { ...COUNTED, ...WEEK_PHONES } },
   'phones-quiet': { part: 'fleet', title: 'Phones went quiet', recheck: { ...COUNTED, windowH: 72, phones: true } },
   'first-download-slow': { part: 'fleet', title: 'A language\'s first download was slow', recheck: { ...COUNTED, windowH: 48 } },
@@ -162,6 +164,7 @@ export const KINDS = {
   // ---- People, support, access ----
   'join-requests-waiting': { part: 'people', title: 'Join requests wait', recheck: LIVE, person: true },
   'blue-check-waiting': { part: 'support', title: 'Organizations wait for a blue check', recheck: LIVE, person: true },
+  'language-request-waiting': { part: 'support', title: 'Languages wait to be added to the language list', recheck: LIVE, person: true },
   'content-report-due': { part: 'support', title: 'A content report waits', recheck: LIVE, person: true },
   'staff-only-reports': { part: 'support', title: 'Reports only staff can act on', recheck: LIVE, person: true },
   'device-code-limit': { part: 'security', title: 'The device-code limit refused many requests', recheck: DAY },

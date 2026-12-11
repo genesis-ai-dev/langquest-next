@@ -3997,32 +3997,14 @@
       "refused": "رفض الخادم هذا الحساب لهذه المنظمة.",
       "tooOld": "حدّث التطبيق لتتم المزامنة.",
       "tooOldSends": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. عملك أنت ما زال يُرسل.",
-      "waitingUpload": "بانتظار الرفع",
-      "refusedByServer": "رفضه الخادم",
-      "latestConfirmed": "آخر ما تم تأكيده",
-      "localCheckpoint": "نقطة الحفظ المحلية",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "رفع الصوت",
-      "audioDown": "تنزيل الصوت",
-      "transferIdle": "{{label}}: لا شيء",
-      "transferBusy": "{{label}}: {{done, number}} من {{total, number}}، {{speed}}",
-      "left_zero": "بقي {{count, number}} · {{speed}}",
-      "left_one": "بقي {{count, number}} · {{speed}}",
-      "left_two": "بقي {{count, number}} · {{speed}}",
-      "left_few": "بقي {{count, number}} · {{speed}}",
-      "left_many": "بقي {{count, number}} · {{speed}}",
-      "left_other": "بقي {{count, number}} · {{speed}}",
       "speedB": "{{value}} بايت/ث",
       "speedKB": "{{value}} كيلوبايت/ث",
       "speedMB": "{{value}} ميغابايت/ث",
-      "waitingCount": "بالانتظار · {{n, number}}",
       "refusedCount": "مرفوض · {{n, number}}",
-      "events_zero": "{{count, number}} حدث على هذا الجهاز",
-      "events_one": "حدث واحد على هذا الجهاز",
-      "events_two": "حدثان على هذا الجهاز",
-      "events_few": "{{count, number}} أحداث على هذا الجهاز",
-      "events_many": "{{count, number}} حدثًا على هذا الجهاز",
-      "events_other": "{{count, number}} حدث على هذا الجهاز",
+      "refusedWhy": {
+        "role": "غير مسموح به لهذا الدور",
+        "other": "لم يتمكن الخادم من استخدامه"
+      },
       "standing": {
         "live": "مباشر",
         "checking": "متصل",
@@ -4036,13 +4018,9 @@
         "checking": "متصل، لكن القناة المباشرة متوقفة، لذا يتحقق هذا الجهاز من التغييرات كل بضع دقائق. «زامن الآن» يتحقق فورًا.",
         "offline": "لا يوجد اتصال. كل ما تفعله محفوظ على هذا الجهاز ويُرسل تلقائيًا عند عودتك إلى الاتصال.",
         "refused": "الخادم لا يقبل التغييرات من هذا الجهاز. عملك ما زال محفوظًا هنا.",
-        "tooOld": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. حدّثه من المتجر.",
-        "toReceive": "ملفات ما زال هذا الجهاز ينزّلها لمقاطعه: تسجيلات وأدلة دراسة وصوت مرجعي.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "التفاصيل",
       "syncNowHelp": "يرسل ما ينتظر ويجلب ما هو جديد، فورًا.",
-      "detailsHelp": "كل تغيير منتظر أو مرفوض، ونقل الصوت: لمن يصلح مشكلة.",
       "eventHelp": "يفتح المقطع الذي يتعلق به هذا التغيير.",
       "title": "المزامنة والعمل بدون اتصال",
       "rowHelp": "يفتح ما يرسله هذا الجهاز ويستلمه، وما يحفظه للعمل بدون اتصال.",
@@ -4059,7 +4037,6 @@
         "refusedHelp": "تغييرات لم يقبلها الخادم، مع سبب كل منها. تبقى على هذا الجهاز.",
         "uploads": "الرفع",
         "uploadsHelp": "ما ينتظر الرفع على هذا الجهاز، حسب المقطع، وما رُفع.",
-        "downloads": "التنزيل",
         "readyHelp": "ما إذا كان لدى هذا الهاتف ما تحتاجه قبل أن تصبح بلا اتصال."
       },
       "down": {
@@ -4074,8 +4051,7 @@
         "files_two": "{{count, number}} ملف للاستلام",
         "files_few": "{{count, number}} ملفات للاستلام",
         "files_many": "{{count, number}} ملفًا للاستلام",
-        "files_other": "{{count, number}} ملف للاستلام",
-        "offline": "يبحث عن عمل جديد عند عودتك إلى الاتصال"
+        "files_other": "{{count, number}} ملف للاستلام"
       }
     },
     "lock": {
@@ -4508,6 +4484,7 @@
       "studySteps_few": "{{name}} · {{done}} من {{count, number}} خطوات",
       "studySteps_many": "{{name}} · {{done}} من {{count, number}} خطوة",
       "studySteps_other": "{{name}} · {{done}} من {{count, number}} خطوة",
+      "connectForGuides": "اتصل لتحميل أدلة الدراسة.",
       "record": "سجّل",
       "yourParts": "أجزاؤك مُسجَّلة، ولم تُنشر بعد.",
       "someParts": "بعض الأجزاء مُسجَّلة، ولم تُنشر بعد.",
@@ -5758,7 +5735,31 @@
       "closest_other": "هذه أقرب {{count, number}} نتيجة. اكتب المزيد من اسمها لتضييقها.",
       "pickHelp": "يختار هذه من قائمة اللغات.",
       "changeHelp": "يلغي اختيارها، لتختار غيرها من القائمة."
-    }
+    },
+    "request": {
+      "title": "اطلب من LangQuest إضافتها",
+      "itsName": "اسمها",
+      "otherNames": "أسماء أخرى",
+      "otherNamesPlaceholder": "اسم واحد في كل سطر",
+      "place": "أين يتحدثها الناس",
+      "placePlaceholder": "قرية أو منطقة أو بلد",
+      "send": "أرسل إلى LangQuest",
+      "sendHelp": "يرسل هذا إلى LangQuest. تدخل اللغة القائمة فورًا، مع علامة قيد الانتظار.",
+      "notSent": "لم تُرسل",
+      "refused": {
+        "tooMany": "أرسلت طلبات كثيرة اليوم. حاول مرة أخرى غدًا.",
+        "badName": "اكتب اسمها.",
+        "offline": "اتصل بالإنترنت، ثم حاول مرة أخرى."
+      },
+      "itsNameHelp": "اسم اللغة كما يقوله المتحدثون بها.",
+      "otherNamesHelp": "أسماء أخرى يستخدمها الناس لها، اسم في كل سطر. تبحث LangQuest عن كل منها في القائمة.",
+      "placeHelp": "أين يتحدثها الناس: قرية أو منطقة أو بلد.",
+      "row": "غير موجودة؟ اطلب إضافة \"{{name}}\"",
+      "rowHelp": "يفتح نموذجًا قصيرًا. تضيف LangQuest اللغة إلى القائمة فورًا، مع علامة قيد الانتظار. ثم تراجعها LangQuest.",
+      "relinked": "وجدت LangQuest {{name}} في القائمة باسم {{linked}}. هي مرتبطة بـ {{linked}} الآن.",
+      "unlinked": "لم تضف LangQuest {{linked}} إلى القائمة. {{name}} غير مرتبطة الآن."
+    },
+    "pending": "قيد الانتظار"
   },
   "recording": {
     "parts": {
@@ -8862,8 +8863,6 @@
     "chipHelp": "لغة كتبهم المقدسة وأدلة الدراسة. انقر لتغييرها.",
     "change": "تغيير",
     "rowHelp": "يضيف هذه اللغة لأناجيل الفريق وأدلته، أو يزيلها. يقول السطر ما فيها.",
-    "listed": "تظهر فقط اللغات التي لها كتب مقدسة أو أدلة دراسة.",
-    "noMatch": "لا توجد بعد لغة بهذا الاسم لها كتب مقدسة أو أدلة دراسة.",
     "setWords_zero": "{{name}} ({{count, number}} كلمة)",
     "setWords_one": "{{name}} (كلمة واحدة)",
     "setWords_two": "{{name}} (كلمتان)",
@@ -9158,6 +9157,7 @@
     },
     "lists": {
       "here": "الكلمات الرئيسية هنا",
+      "added": "أضافها فريقك",
       "from": "من {{name}} · {{language}}",
       "inPassage": "في هذا المقطع",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -9549,6 +9549,8 @@
     "required": "يُرجى تحديث التطبيق",
     "requiredSub": "تسجيلاتك وتغييراتك ما زالت تصل إلى فريقك. لن يصل شيء جديد منهم إلى هذا الهاتف حتى تُحدِّث التطبيق.",
     "requiredBar": "حدِّث التطبيق لتصلك أعمال فريقك",
+    "due": "سيلزمك تحديث التطبيق في {{date}}",
+    "grace": "يلزمك تحديث التطبيق الآن",
     "keepWorking": "متابعة العمل",
     "keepWorkingHelp": "يغلق هذا الآن. يمكنك متابعة التسجيل، وما زال عملك يصل إلى فريقك."
   },
@@ -9642,6 +9644,7 @@
     "changesWaiting_many": "{{count, number}} تغييرًا ينتظر",
     "changesWaiting_other": "{{count, number}} تغيير ينتظر",
     "otherChanges": "تغييرات أخرى",
+    "otherPeople": "عمل أشخاص آخرين على هذا الجهاز",
     "recordings_zero": "{{count, number}} تسجيل",
     "recordings_one": "تسجيل واحد",
     "recordings_two": "تسجيلان",
