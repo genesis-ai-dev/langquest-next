@@ -146,6 +146,16 @@ describe('the lead\'s report', () => {
     expect(out.dropped).toEqual([`items[${TEAM_LIMITS.items - 1}]: more than ${TEAM_LIMITS.items} items`, `items[${TEAM_LIMITS.items + 1}]: more than ${TEAM_LIMITS.items} items`]);
   });
 
+  it('lets the topics take turns past the limit, so the last topic keeps its items', () => {
+    const many = [
+      ...Array.from({ length: TEAM_LIMITS.items }, (_, n) => item({ tag: `speed-${n}`, beat: 'speed', decision: 'watch' })),
+      item({ tag: 'cleanup-1', beat: 'cleanup', decision: 'watch' }),
+      item({ tag: 'cleanup-2', beat: 'cleanup', decision: 'watch' })
+    ];
+    const out = checkTeamReport(report({ items: many }), { beats: ['speed', 'cleanup'], isFile })!;
+    expect(out.items.filter((i) => i.beat === 'cleanup').map((i) => i.tag)).toEqual(['cleanup-1', 'cleanup-2']);
+  });
+
   it('keeps the Linear issue of an item an earlier run filed', () => {
     const known = new Map([['hono-cookie-hole', { tag: 'hono-cookie-hole', issue: 'LAN-77' }]]);
     expect(checkTeamReport(report(), { beats: ['security'], isFile, known })!.items[0]?.issue).toBe('LAN-77');
