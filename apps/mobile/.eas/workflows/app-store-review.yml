@@ -32,7 +32,7 @@ concurrency:
 
 defaults:
   tools:
-    node: '24.23.0'
+    node: '24.24.0'
 
 jobs:
   # `action` says what the run did (wait, submit, none, held, no-key, ...):
