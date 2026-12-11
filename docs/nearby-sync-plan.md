@@ -1461,6 +1461,17 @@ GATT chunks carry only sealed bytes, in order. A failed tag closes the link. Nat
 sees a key but `kFind` and the link's two frame keys, and never logs them. Native error
 codes are an enumerated list, because the diagnostics allowlist holds them.
 
+How a pipe sends is JavaScript's to say (`configureLinks`, from the first store build after
+2026-12-11; docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md), in `NEARBY_PIPE`
+(`apps/mobile/src/nearby/nearbyLink.native.ts`). `pipeLowLatency`, on, asks for the short
+connection interval while a pipe is open: the connecting Android by its connection's priority,
+the advertising iPhone by its connection's latency, so each value waits less for its turn on the
+air. `pipeAckBytes`, 0 and so off until two real phones have tried it, lets the connecting phone
+write without an acknowledgement but for one each that many bytes (`AckPace`), where today it
+waits for one after every value of at most 512 bytes; the other phone's notifications never wait
+for one. Only a phone on that store build takes such writes, which its GATT characteristic says,
+and a lost one fails its frame's tag and so ends the link.
+
 **A session, in order.** Both sides send at once wherever the table says "each". Both
 directions stream at the same time, so nothing waits for an acknowledgement. A message a
 phone does not know is ignored. A malformed one ends the session with `bye`. Before `secure`

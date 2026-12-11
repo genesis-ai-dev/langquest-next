@@ -169,7 +169,7 @@ class RadioKit(
     val key = onRadio<ByteArray?> { f -> f.complete(find.keyAt(scan)) } ?: throw NearbyException(NearbyCode.FIND_NOT_RUNNING, "no such key")
     val saltBytes = Bytes.unb64url(salt)?.takeIf { it.size == FindCodec.SALT_BYTES } ?: throw NearbyException(NearbyCode.BAD_ARGUMENT, "a salt is 6 bytes")
     try {
-      val client = GattClientPipe(context, peer, key, saltBytes, tune().pipeBytes)
+      val client = GattClientPipe(context, peer, key, saltBytes, tune())
       val transport = client.open(t.connectRetries, t.connectTimeoutMs)
       return registry.adopt(transport, "bluetooth")
     } finally {
