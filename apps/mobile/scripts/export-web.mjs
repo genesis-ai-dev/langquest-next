@@ -1113,7 +1113,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 599 * 1024;
 // Raised by 3 KB with headings that stay in view and a part for each language on New language's Reference material
 // (Caleb Koster, 2026-12-10, decision 146 amended 2026-12-10): 2 KB past it in production. The kit's Disclosure,
 // which every screen draws, and Screen carry the sticky heading (ui/useStickyHead.ts, ui/useStickyScroll.ts).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 356 * 1024;
+// Raised by 10 KB for the copy of main's changes onto this branch (release copy, 2026-12-11): 9 KB past it in the release
+// export. Each of main's raises was measured on main's code, and this branch's code carries the same changes in a different
+// sum (a sync screen that says each thing once, a version floor, the nearby ML-KEM opening, the team languages search).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 366 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
