@@ -3,7 +3,7 @@ import {
   type AnyEvent, type EventPayloads, type EventSpec, type EventType, type PartMark
 } from '@langquest-next/core';
 import {
-  backTranslationDraftKey, canPublish, cardDurations, doneShows, draftToOpen, emptyDraftParams, markTerms, mmss, parseBackTranslationDraft, partMaker, removeCardSpecs,
+  backTranslationDraftKey, canPublish, cardDurations, clearListSpecs, doneShows, draftToOpen, emptyDraftParams, markTerms, mmss, parseBackTranslationDraft, partMaker, removeCardSpecs,
   termsInText, tiedTermIds, tieTermsSpecs, unsavedParts, withoutPart, withPart, workingCards, slotRows, targetNumber,
   changedParts, cleanUpNoteOf, helpBinRow, historyFits, marksForSaid, marksKeepingLabels, marksOf, movedList, opensAbove, parsePartsHistory, publishSpecs, restoreSpecs,
   type PartsSnap
@@ -124,6 +124,74 @@ describe('deleting a take', () => {
     h.run(r.specs);
     expect(r.cleared).toBe(false);
     expect(passage(h.state()).drafting).toBe(false);
+  });
+});
+
+describe('deleting every part at once (LAN-83, LAN-413)', () => {
+  function keptDraftAndUnsavedPart() {
+    const h = history();
+    h.record('a');
+    h.run(h.cmd().publishVersion({ commandId: 'v1', unitId: 'passage', cardHashes: ['a'] }));
+    h.record('b');
+    h.run(h.cmd().keepTake({ commandId: 'k1', unitId: 'passage', cardHashes: ['a', 'b'], actorId: 'me' }));
+    h.record('c');
+    return h;
+  }
+
+  it('sets the draft aside, discards only the unsaved part, and leaves the version as it was', () => {
+    const h = keptDraftAndUnsavedPart();
+    const s = h.state();
+    const p = passage(s);
+    const version = p.latest!;
+    expect(p.drafting).toBe(true);
+    expect(pendingPassageCards(s, 'passage', 'me').map((c) => c.hash)).toEqual(['c']);
+    const specs = clearListSpecs(s, buildIndexes(s), {
+      commandId: 'all1', unitId: 'passage', list: ['a', 'b', 'c'], draftTakeId: p.draftTakeId!, pending: new Set(['c'])
+    });
+    // The discard holds the unsaved part and nothing that a version or the draft holds.
+    const discarded = specs.filter((x) => x.type === 'v1.TakeComposed').map((x) => (x.payload as { cardHashes: string[] }).cardHashes);
+    expect(discarded).toEqual([['c']]);
+    const archived = specs.filter((x) => x.type === 'v1.TakeArchived').map((x) => (x.payload as { takeId: string }).takeId);
+    expect(archived).toContain(p.draftTakeId!);
+    expect(archived).not.toContain(version.takeId);
+    h.run(specs);
+    const after = h.state();
+    const q = passage(after);
+    expect(q.drafting).toBe(false);
+    expect(q.drafts).toEqual([]);
+    // No deleted part comes back on the next visit.
+    expect(pendingPassageCards(after, 'passage', 'me')).toEqual([]);
+    // The saved version keeps its part, and its recording stays.
+    expect(q.latest!.takeId).toBe(version.takeId);
+    expect(q.latest!.cardHashes).toEqual(['a']);
+    expect(cardDurations(after, 'passage').get('a')).toBe(7200);
+  });
+
+  it('discards nothing when every part on the list is saved', () => {
+    const h = keptDraftAndUnsavedPart();
+    const s = h.state();
+    const p = passage(s);
+    const specs = clearListSpecs(s, buildIndexes(s), {
+      commandId: 'all1', unitId: 'passage', list: ['a', 'b'], draftTakeId: p.draftTakeId!, pending: new Set(['c'])
+    });
+    expect(specs).toEqual([{ id: 'all1:archive', type: 'v1.TakeArchived', payload: { takeId: p.draftTakeId! } }]);
+  });
+
+  it('with no draft, discards the unsaved parts and keeps the version', () => {
+    const h = history();
+    h.record('a');
+    h.run(h.cmd().publishVersion({ commandId: 'v1', unitId: 'passage', cardHashes: ['a'] }));
+    h.record('b');
+    const s = h.state();
+    const version = passage(s).latest!;
+    const specs = clearListSpecs(s, buildIndexes(s), { commandId: 'all1', unitId: 'passage', list: ['a', 'b'], pending: new Set(['b']) });
+    expect(specs.filter((x) => x.type === 'v1.TakeArchived').map((x) => (x.payload as { takeId: string }).takeId)).not.toContain(version.takeId);
+    h.run(specs);
+    const q = passage(h.state());
+    expect(pendingPassageCards(h.state(), 'passage', 'me')).toEqual([]);
+    expect(q.drafting).toBe(false);
+    expect(q.latest!.takeId).toBe(version.takeId);
+    expect(q.latest!.cardHashes).toEqual(['a']);
   });
 });
 
