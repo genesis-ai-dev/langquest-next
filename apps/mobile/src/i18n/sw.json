@@ -3569,24 +3569,14 @@
       "refused": "Seva imekataa akaunti hii kwa shirika hili.",
       "tooOld": "Sasisha programu ili kusawazisha.",
       "tooOldSends": "Programu hii ni ya zamani mno kupokea mabadiliko ya timu yako. Kazi yako mwenyewe bado inatumwa.",
-      "waitingUpload": "zinasubiri kupakiwa",
-      "refusedByServer": "zimekataliwa na seva",
-      "latestConfirmed": "ya mwisho iliyothibitishwa",
-      "localCheckpoint": "kituo cha ndani",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Sauti inapakiwa",
-      "audioDown": "Sauti inapakuliwa",
-      "transferIdle": "{{label}}: hakuna",
-      "transferBusy": "{{label}}: {{done, number}} kati ya {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} imebaki · {{speed}}",
-      "left_other": "{{count, number}} zimebaki · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Zinasubiri · {{n, number}}",
       "refusedCount": "Zimekataliwa · {{n, number}}",
-      "events_one": "Tukio {{count, number}} kwenye kifaa hiki",
-      "events_other": "Matukio {{count, number}} kwenye kifaa hiki",
+      "refusedWhy": {
+        "role": "Hairuhusiwi kwa jukumu hili",
+        "other": "Seva haikuweza kuitumia"
+      },
       "standing": {
         "live": "Moja kwa moja",
         "checking": "Imeunganishwa",
@@ -3600,13 +3590,9 @@
         "checking": "Imeunganishwa, lakini njia ya moja kwa moja haifanyi kazi, kwa hiyo kifaa hiki kinaangalia mabadiliko kila baada ya dakika chache. Sawazisha sasa huangalia mara moja.",
         "offline": "Hakuna mtandao. Kila unachofanya kinahifadhiwa kwenye kifaa hiki na kinatumwa chenyewe ukirudi mtandaoni.",
         "refused": "Seva haikubali mabadiliko kutoka kifaa hiki. Kazi yako bado imehifadhiwa hapa.",
-        "tooOld": "Programu hii ni ya zamani mno kupokea mabadiliko ya timu yako. Isasishe kutoka dukani.",
-        "toReceive": "Faili ambazo kifaa hiki bado kinapakua kwa vifungu vyake: rekodi, miongozo ya kujifunza na sauti ya marejeo.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Maelezo",
       "syncNowHelp": "Hutuma kinachosubiri na kupata kilicho kipya, mara moja.",
-      "detailsHelp": "Kila badiliko linalosubiri au lililokataliwa, na uhamishaji wa sauti: kwa mtu anayerekebisha tatizo.",
       "eventHelp": "Hufungua kifungu ambacho badiliko hili linahusu.",
       "title": "Usawazishaji na matumizi nje ya mtandao",
       "rowHelp": "Hufungua kile kifaa hiki kinatuma na kupokea, na kile kinahifadhi kwa ajili ya kufanya kazi bila mtandao.",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "Mabadiliko ambayo seva haikukubali, kila moja na sababu yake. Yanabaki kwenye kifaa hiki.",
         "uploads": "Upakiaji",
         "uploadsHelp": "Kinachosubiri kupakiwa kwenye kifaa hiki, kwa kila kifungu, na kilichopakiwa.",
-        "downloads": "Upakuaji",
         "readyHelp": "Kama simu hii ina unachohitaji kabla hujakosa mtandao."
       },
       "down": {
         "count_one": "Rekodi {{count, number}} ya kupokea",
         "count_other": "Rekodi {{count, number}} za kupokea",
         "files_one": "Faili {{count, number}} za kupokea",
-        "files_other": "Faili {{count, number}} za kupokea",
-        "offline": "Hukagua kazi mpya ukirudi mtandaoni"
+        "files_other": "Faili {{count, number}} za kupokea"
       }
     },
     "lock": {
@@ -8208,6 +8192,7 @@
     "changesWaiting_one": "Badiliko {{count, number}} linasubiri",
     "changesWaiting_other": "Mabadiliko {{count, number}} yanasubiri",
     "otherChanges": "Mabadiliko mengine",
+    "otherPeople": "Kazi ya watu wengine kwenye kifaa hiki",
     "recordings_one": "Rekodi {{count, number}}",
     "recordings_other": "Rekodi {{count, number}}"
   },

@@ -227,8 +227,8 @@ framework.
 ## 5. The design
 
 One word says how a copy got here and others say why a file is kept, because one copy can
-serve both purposes in section 1. These are working terms; people see "Holding N for
-teammates". "Peer" is avoided throughout, because Peer Review is a real review kind
+serve both purposes in section 1. These are working terms; people see "Holding for
+teammates: N". "Peer" is avoided throughout, because Peer Review is a real review kind
 (`kindId: 'peer'`).
 
 | Word | Means |
@@ -308,7 +308,8 @@ need their own rule:
   (`apps/mobile/src/account/useUnsent.ts`, `languageSession.ts`), and wait for the next
   session on the phone.
 - **Refusals are counted per stream, not per person.** A teammate's refused copy is listed
-  on the Sync screen but does not drive the indicator (`syncStanding.ts`).
+  under the Sync screen's Refused by the server but does not drive the indicator
+  (`syncStanding.ts`).
 - **`count` now includes nearby rows.** `SyncInspection` gains a nearby count, and the
   fleet's `caughtUp` requires it to be zero.
 
@@ -1022,9 +1023,10 @@ protocol version.
   line naming the author (section 5.4). With "Hold teammates' recordings" off it says "This
   phone can carry the team's work, but not all of their recordings", with the row one tap
   away, so one person on a team where everyone wears a disguise can still carry.
-- The Sync screen gains "Holding N for teammates", counting recordings, shown whenever the
-  phone holds some, even after the organization turns it off. A teammate's refused copy is
-  listed there too, with Try again, but does not drive the indicator (section 5.2). The
+- Share nearby's Ready to carry says "Holding for teammates: N", counting recordings (the Sync
+  screen said it too until 2026-12-10). A teammate's refused copy is named under the Sync
+  screen's Refused by the server, with why in plain words, but does not drive the indicator
+  (section 5.2; docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
   sync icon's number keeps its meaning (decision 165), but it does count a teammate's
   recordings waiting to upload, which is true of this phone. So do decision 166's upload
   bar and Waiting list: a phone holding backups shows the amber bar while offline, and
@@ -5631,9 +5633,10 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
   Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
 - **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
-- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
-  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
-  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Work** has no Share nearby card. **Sync and offline** has one row, Share nearby, whose line is
+  the switch's (`switchWords`). Until 2026-12-10 it had a second, Give LangQuest to a new person,
+  which is Share nearby's alone now (`joinRows`;
+  docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
@@ -5677,7 +5680,7 @@ rows. Carl asked for one view on Share nearby, and for the fold to go
   row. Offline, where the phone shares while LangQuest is open, a line says until when
   (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
 - **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
-- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+- **Sync and offline** keeps Share nearby's row.
   `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
   does "Teammates nearby", from all 16 catalogs. No new words.
 - **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single

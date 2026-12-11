@@ -36,14 +36,14 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 76 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
 | 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
-| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 35 |
+| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 34 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
-| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 28 |
+| 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 27 |
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
 | 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
 
-**729 tests in all.**
+**727 tests in all.**
 
 ## How a test is written
 
@@ -171,9 +171,9 @@ These hold for every test unless the test says otherwise.
 These are the invariants a screen can break:
 1. No crash screen ("This screen could not open") and no red developer
    error banner.
-2. Sync shows "refused by the server" at 0, unless the test expects a
-   refusal (PLAN.md invariant 1: nothing is dropped silently).
-3. Within 30 seconds online, "waiting to upload" returns to 0.
+2. Sync and offline shows no "Refused by the server", unless the test
+   expects a refusal (PLAN.md invariant 1: nothing is dropped silently).
+3. Within 30 seconds online, its "Uploads" says "All uploaded".
 4. Every write the test made can be seen on a second device signed in as
    another member, after Sync now.
 5. No toast offers Undo (decision 134): a toast only says what happened,
@@ -440,7 +440,7 @@ P0-translator-publish: the simulator and emulator heard silence on this
 host, which has no loopback input), and NOORG-010 on iOS, which is
 Android-only by design. Name the simulator with `--device` when an emulator
 is also running (the runner otherwise takes the one booted simulator). SYNC-027 needs `pfctl` to
-cut the network on iOS, and SYNC-026's "N of M" line passes too fast on a
+cut the network on iOS, and SYNC-026's line passes too fast on a
 local stack to catch; both stay manual there.
 
 **Phone results (2026-11-10, Android, the nearby-sync branch with main
@@ -516,9 +516,8 @@ the world under the tests after it: the world is kept for the whole run
   `else-<option>[-<kindId>]` on the Something else? options (`else-note`,
   `else-reference` for its tiles); `person-<profileId>` on a member's row;
   `toggle-must-pass`, `toggle-same-time` and `toggle-required` on the checks
-  setup switches; `sync-tile-<waiting|refused|confirmed|checkpoint>` on the
-  Sync screen's tiles and `sync-<refused|uploads|downloads|ready|details>`
-  on its folds; `invite-role-<title>` on a role's card in Invite
+  setup switches; `sync-<refused|uploads|ready>` on the Sync screen's
+  folds; `invite-role-<title>` on a role's card in Invite
   someone and `invite-role-<title>-invite` on its Invite (phone
   accessibility trees list the button beside the card, so Maestro's
   `childOf` cannot find it).
