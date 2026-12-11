@@ -202,11 +202,13 @@ weeks ago, so a wait counted from the recording was over before it began.
 ## 5. Keeping up with v2
 
 - **Which projects to read.** Each pass asks v2 which confirmed projects
-  have rows inserted or changed since the last pass started, minus a day
-  (v2's `uploaded_at` is the server's clock but only set on insert;
-  `last_updated` is the phone's), or audio that arrived. Those projects are
-  read whole and reconciled. Once a night every confirmed project is read
-  whole anyway: that catches server-side changes that leave no timestamp
+  have rows inserted or changed since the last pass started, or audio that
+  arrived, looking back an hour before that, and a day on the first pass of
+  each hour (v2's `uploaded_at` is the server's clock but only set on insert;
+  `last_updated` is the phone's, so a change sent late carries an old time).
+  Those projects are read whole and reconciled. Until 2026-12-11 every pass
+  looked back a day, so a project changed once was read whole on every pass
+  for a day. Once a night every confirmed project is read whole anyway: that catches server-side changes that leave no timestamp
   and rows that were deleted outright.
 - **Deletes.** Nothing v2 deletes or turns off is taken back here (Caleb,
   2026-10-14: "the point of an event log is that nothing disappears"). A
