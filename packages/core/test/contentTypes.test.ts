@@ -20,7 +20,7 @@ describe('the table of types', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const t of CONTENT_TYPES) {
       expect(contentTypeIdReads(t.id)).toBe(true);
-      expect(t.nameKey).toMatch(/^content\.type\.[A-Za-z]+$/);
+      expect(t.nameKey).toMatch(/^contentTypes\.name\.[A-Za-z]+$/);
       expect(contentType(t.id)).toBe(t);
     }
   });
