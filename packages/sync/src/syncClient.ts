@@ -58,6 +58,11 @@ const SNAPSHOT_PIECES_IN_FLIGHT = 3;
  * first sync ends, as before the cut (decisions.md 147).
  */
 const FILL_AT_ONCE_ROWS = 2_000;
+/**
+ * The most one append call sends, as JSON, beyond a first event of any size. 200 events of feedback or key terms are
+ * some hundreds of kilobytes, which a slow link cannot send before the call's time is up: it sent them again for ever.
+ */
+export const PUSH_BATCH_BYTES = 64 * 1024;
 /** How long after a change the passages' lines are worked out: once for a burst of events (a pull's pages), not per page. */
 const LINES_AFTER_MS = 150;
 /** What a sync that moved nothing reports. */
@@ -156,7 +161,7 @@ export class SyncClient<S = LanguageState> {
     this.opts = {
       ...opts,
       transport: withCallClock(
-        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where)),
+        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where), opts.heardAt),
         this.calls, callKind
       )
     };
@@ -890,6 +895,10 @@ export class SyncClient<S = LanguageState> {
       const split = await this.kept.split(state as unknown as LanguageState, { tailOnly: true });
       const chars = await this.saveSnapshot({ ...base, serverSeq: cursor, state: split.lite }, { kept: { ...this.stream(), upsert: split.rows }, meta: this.lines.owed(), own: true });
       this.kept.stored(split.placed);
+      // What was pulled is on disk now, though work is still to send: without this, a phone that cannot send holds all it pulls.
+      const live = this.state;
+      const now = this.revision;
+      if (await this.shedAroundUnsent()) await this.compactGuard(live as unknown as LanguageState, now);
       return { chars, path: 'slow' };
     }
     return { chars: await this.saveSnapshot({ ...base, serverSeq: cursor, state: state as unknown as LanguageState }, { own: true }), path: 'slow' };
@@ -904,6 +913,23 @@ export class SyncClient<S = LanguageState> {
   private claimablePrune(): { claimable?: NearbyClaimableBound } {
     const bound = this.nearbyPart?.claimable;
     return bound ? { claimable: bound } : {};
+  }
+
+  /**
+   * Memory lets go of passages not open while work is still to send: all
+   * but what the local log holds is on disk with the last checkpoint
+   * (`KeptLanguage.shedAround`). False when it let go of nothing, because
+   * something was being written or folded; the next time does it. The
+   * caller holds the stream's turn.
+   */
+  private async shedAroundUnsent(): Promise<boolean> {
+    const base = await this.checkpoints.localSnapshot();
+    // An event folded but not in the log yet would be taken for one on disk.
+    if (!this.kept || !base || this.foldOwed || this.writer.size !== 0) return false;
+    const live = this.state;
+    const revision = this.revision;
+    const { state: log } = await this.foldLog(base.state as unknown as S, { after: base.serverSeq });
+    return this.kept.shedAround(live as unknown as LanguageState, log as unknown as LanguageState, () => revision === this.revision && this.state === live);
   }
 
   /**
@@ -945,15 +971,16 @@ export class SyncClient<S = LanguageState> {
       this.revision += 1;
       this.publish();
     }
-    // Memory lets go of passages only at a checkpoint, and one reading passage after passage may pull nothing to
-    // take one: a checkpoint when memory has taken in many, on the fast path only (nothing unconfirmed), which sheds.
-    // A nearby row sends a checkpoint down the slow path too, so it counts here, or each passage opened would run one for nothing.
+    // A pull lets go of passages at its checkpoint, and one reading passage after passage may pull nothing to take one:
+    // a checkpoint when memory has taken in many, which sheds. With anything unconfirmed (a nearby row too) there is
+    // nothing new to write, so memory lets go of what the last one wrote: someone offline with work to send reads on.
     if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.copyMark.holdsStartingCopy())) {
       const { store, orgId, streamId } = this.opts;
       const started = this.elapsed();
       await this.exclusive(async () => {
-        if (!this.kept?.holdsTooMany() || (await store.unconfirmedCount(orgId, streamId)) > 0) return;
-        await this.checkpoint(await store.cursor(orgId, streamId));
+        if (!this.kept?.holdsTooMany()) return;
+        if ((await store.unconfirmedCount(orgId, streamId)) > 0) await this.shedAroundUnsent();
+        else await this.checkpoint(await store.cursor(orgId, streamId));
       }).catch((err: unknown) => this.recordStepFailure(started, err, 'checkpoint')); // a disk error: the next pull's checkpoint lets go instead
     }
     // A passage whose rows are still on the server is filled in now, if the server can be reached (decisions.md 147).
@@ -1169,6 +1196,11 @@ export class SyncClient<S = LanguageState> {
         // An undo of a teammate's unsent set-aside waits for delivery (docs/nearby-sync-plan.md section 6).
         if (this.nearbyPart) batch = await this.nearbyPart.holdBack(batch);
         if (batch.length === 0) continue;
+        const fits = fitting(batch);
+        if (fits < batch.length) {
+          batch = batch.slice(0, fits);
+          afterHlc = batch[fits - 1]!.event.hlc;
+        }
         if (batches >= this.pushBatchesPerRun) {
           more = true;
           break;
@@ -1908,11 +1940,25 @@ export class SyncClient<S = LanguageState> {
     return this.opts.store.pendingCountBy(this.opts.orgId, this.opts.streamId, this.opts.actorId);
   }
 
-  /** The same events themselves: what the person's waiting work is made of (waitingWork.ts). */
+  /**
+   * The same events themselves: what the person's waiting work is made of (waitingWork.ts).
+   * Asked after every change, so each is read from the log and parsed once and then kept by its
+   * id while it waits: someone weeks offline has thousands, and each recording read them all.
+   */
   async ownPending(): Promise<AnyEvent[]> {
     const { store, orgId, streamId, actorId } = this.opts;
-    return (await store.pending(orgId, streamId)).filter((l) => l.event.actorId === actorId).map((l) => l.event);
+    const ids = await store.pendingIdsBy(orgId, streamId, actorId);
+    const unread = ids.filter((id) => !this.ownUnsent.has(id));
+    const read = new Map(unread.length ? (await store.getMany(unread)).map((l) => [l.event.id, l.event]) : []);
+    const now = new Map<string, AnyEvent>();
+    for (const id of ids) {
+      const event = this.ownUnsent.get(id) ?? read.get(id);
+      if (event) now.set(id, event);
+    }
+    this.ownUnsent = now;
+    return [...now.values()];
   }
+  private ownUnsent: ReadonlyMap<string, AnyEvent> = new Map();
 
   /** Events of this stream the server refused, kept in the log (invariant 1): what the person must be told about. */
   async refusedCount(): Promise<number> {
@@ -1984,4 +2030,14 @@ export class SyncClient<S = LanguageState> {
       pushNow: () => this.pushNow()
     };
   }
+}
+
+/** How many of these events, from the first, one append call sends: all that PUSH_BATCH_BYTES holds, and at least one. */
+function fitting(batch: readonly LocalEvent[]): number {
+  let bytes = 0;
+  for (let i = 0; i < batch.length; i++) {
+    bytes += JSON.stringify(batch[i]!.event).length;
+    if (bytes > PUSH_BATCH_BYTES) return Math.max(1, i);
+  }
+  return batch.length;
 }

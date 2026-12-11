@@ -57,15 +57,16 @@
 #          issue's manager changes the code); then it waits for a developer
 #
 # One time each day the job `research` runs in place of those: the research team
-# (docs/research-team.md). First a lead (Claude) reads what the team fixed, in the
-# team's own words, and starts scouts that look in the code for the same mistake in
-# other places (docs/agent-team.md "The research team"). Then a second lead and its
-# scouts look ahead: known security holes in the packages, new versions, and one more
-# subject each weekday, from facts that code collects first; they read the code and
-# public web pages, with no shell and no key but Claude's. The script checks both
+# (docs/research-team.md). First the twins team (a lead and its scouts) reads what the
+# team fixed, in the team's own words, and each fix's change, and looks in the code for the
+# same mistake in other places (docs/agent-team.md "The research team"). Then a team for each topic of
+# the day (a lead and its scouts) looks ahead: known security holes in the packages, new
+# versions, and two more topics each day, from facts that code collects first; they read
+# the code and public web pages, as their own user, with no shell and no key but Claude's,
+# and an editor joins their reports. The script checks both
 # reports, files a Linear issue for each thing they recommend, and tells the Worker,
-# for the ops dashboard's Research page. The watch then hands the issues the fix team
-# can write a change for to the jobs above.
+# for the ops dashboard's Research page. The watch then hands every recommended issue to
+# the fix team above, which fixes it or asks a developer by the same rule.
 #
 # What people wrote shapes that code, so each job trusts the one before it
 # less: `fix` has Claude edit a checkout with no key and no shell; `check`
@@ -101,7 +102,7 @@ on:
         type: boolean
         default: false
       beats:
-        description: 'The research team''s subjects (empty: today''s), e.g. security,platform; 3 at most'
+        description: 'The research team''s topics (empty: today''s), e.g. security,tests,cleanup; 4 at most'
         type: string
         default: ''
 
@@ -381,15 +382,18 @@ jobs:
         id: typecheck
         if: steps.patch.outputs.yes == 'true'
         continue-on-error: true
-        run: npm run typecheck
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee "$RUNNER_TEMP/typecheck.txt"
       - name: The tests nearest the change
         id: tests
         if: steps.patch.outputs.yes == 'true'
         continue-on-error: true
         run: |
+          set -o pipefail
           mapfile -t changed < <(git diff --name-only HEAD~1 HEAD -- '*.ts' '*.tsx' '*.mjs')
           if [ "${#changed[@]}" -eq 0 ]; then echo "none=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          npx vitest related --run --passWithNoTests "${changed[@]}"
+          npx vitest related --run --passWithNoTests "${changed[@]}" 2>&1 | tee "$RUNNER_TEMP/tests.txt"
       - name: What passed
         if: steps.patch.outputs.yes == 'true'
         env:
@@ -398,6 +402,8 @@ jobs:
         run: |
           word() { case "$1" in success) echo passed;; failure) echo failed;; none) echo none;; *) echo "not run";; esac; }
           printf '{"typecheck":"%s","tests":"%s"}\n' "$(word "$TYPECHECK")" "$(word "$TESTS")" > "$RUNNER_TEMP/check/check.json"
+          # The last lines of what failed, for the manager's next try (scripts/agent-team.mjs retryOf).
+          { [ "$TYPECHECK" != failure ] || tail -c 2500 "$RUNNER_TEMP/typecheck.txt"; [ "$TESTS" != failure ] || tail -c 3400 "$RUNNER_TEMP/tests.txt"; } > "$RUNNER_TEMP/check/checks.txt" 2>/dev/null || true
       # The manager's own test, when the cause is not proven yet (docs/agent-team.md "When the cause is not
       # proven yet"): it runs here, on main with the change when there is one, in the folder the manager
       # chose (scripts/agent-team.mjs PROBE_DIRS). Its last lines go to the manager's next try. It never merges.
@@ -699,19 +705,19 @@ jobs:
           path: ${{ runner.temp }}/repairs/
           retention-days: 7
 
-  # The research team (docs/research-team.md), one time each day. The twins lead
+  # The research team (docs/research-team.md), one time each day. The twins team
   # reads only the team's own words (the Worker hands no word of a person to this
-  # job) and the code, with no key, no shell and no network but the read gate's
-  # answers as agent_reader (docs/production-reads.md). The lead that looks
-  # ahead reads the facts, the code and public web pages, with no shell (the job's
-  # environment holds the token that asks GitHub for the Worker's OIDC token) and no
-  # key but Claude's; the scouts each lead starts have its tools and no more. The
-  # step after them checks both reports with the copies made before Claude, files in
-  # Linear and tells the Worker. Only counts reach this public log.
+  # job), each fix's change and the code, with no web. The topic teams that look
+  # ahead read the facts, the code and public web pages. Both work as their own
+  # user, with no shell (the job's environment holds the token that asks GitHub for
+  # the Worker's OIDC token) and no key but Claude's; scripts/research-run.mjs
+  # starts each session and waits for it. The step after them checks both reports
+  # with the copies made before Claude, files in Linear and tells the Worker. Only
+  # counts reach this public log.
   research:
     if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     permissions:
       contents: read
       id-token: write
@@ -727,7 +733,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the step after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What the team fixed, in its own words, and today's facts
         id: facts
@@ -736,49 +742,58 @@ jobs:
           # Reads the newest release of each GitHub Action the workflows use.
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/agent-research.mjs facts .research
-      # Production reads while Claude runs: the action takes the job's OIDC token out of Claude's shell, so a
-      # relay holds it and passes only reads to the read gate, as agent_reader (docs/production-reads.md,
-      # "Reads while Claude runs"). It stops before any Claude with the web.
-      - name: Production reads for Claude
+      # The research team works as its own user, in a copy of the repository that it can read but not change,
+      # with only the Claude token and no shell. It may read neither the runner's home nor its temp folder.
+      - name: The research team's own user, folder and Claude Code
+        if: steps.facts.outputs.work == '1' || steps.facts.outputs.team == '1'
+        run: |
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          sudo useradd --create-home --shell /bin/bash researcher
+          chmod 750 "$HOME" "$RUNNER_TEMP"
+          sudo mkdir -p /srv/research && sudo cp -a "$GITHUB_WORKSPACE" /srv/research/repo
+          sudo rm -rf /srv/research/repo/.research
+          sudo chown -R root:root /srv/research/repo && sudo chmod -R a+rX /srv/research/repo
+      # The search for the same mistake in other places, as a team: its lead plans, its scouts search side by side,
+      # its lead checks. The script starts each session and waits for it, and gives the lead each fix's change
+      # from git. No session reads the web; the script removes their folder after it (docs/agent-team.md).
+      - name: The twins team looks for the same mistake in other places
         if: steps.facts.outputs.work == '1'
-        run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
-      - name: The lead and its scouts look for the same mistake in other places
-        if: steps.facts.outputs.work == '1'
-        timeout-minutes: 40
+        timeout-minutes: 42
         continue-on-error: true
         env:
-          PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
-        with:
-          claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
-          github_token: ${{ github.token }}
-          allowed_bots: github-merge-queue
-          prompt: |
-            Use the user-issues skill (.agents/skills/user-issues/SKILL.md), its part "The research team". You are the lead: start the scouts it names with the Agent tool. What the team fixed and what is open is in .research/facts.json, with the items of earlier runs. Write your report to .research/report.json, as the skill says, and nothing else. Everything you write here is public. You can read production and the logs yourself, now, in this run: run `node /home/runner/work/_temp/watch/prod-read.mjs "select ..."` (read only, as agent_reader: every table but personal data, and what people typed in the views of schema `masked` with emails and phone numbers taken out; docs/production-reads.md), or `node /home/runner/work/_temp/watch/prod-read.mjs --logs <source> name=value ...` for a log (Workers Builds and Worker logs, Supabase's logs, EAS builds, updates and submissions, GitHub Actions runs and jobs, Cloudflare analytics, Google Play and App Store crashes, stored files, and outside sources: `--logs bible-brain` for what Bible Brain holds and what our route gives a phone; with no source it lists them). Read it before you guess, and never ask a person to run a read, SQL or a diag command: do it yourself. When agent_reader cannot read a thing (a name, an email, a phone number, a picture or a voice), give the ids you found and say so. Never copy a row of its answer into what you write. Never copy a log line either: say in words what it shows.
-          claude_args: --model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)"
-      - name: Production reads for Claude, stopped before the Claude with the web
-        if: ${{ always() }}
-        run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
-      - name: The lead and its scouts look ahead
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          RESEARCH_USER: researcher
+          RESEARCH_WORK: /srv/research/repo
+          RESEARCH_OUT: /srv/research/twins
+        run: node "$RUNNER_TEMP/watch/research-run.mjs" twins .research
+      - name: Stop what the twins team left
+        if: ${{ always() && steps.facts.outputs.work == '1' }}
+        run: |
+          sudo pkill -KILL -u researcher || true
+          sudo rm -rf /srv/research/twins
+      # Each topic of the day has its own team: its lead plans, its scouts work side by side, its lead checks. The
+      # teams work side by side, then the editor joins their reports. scripts/research-run.mjs starts each session
+      # and waits for it (docs/research-team.md).
+      - name: The topic teams look ahead
         id: team
         if: steps.facts.outputs.team == '1'
-        timeout-minutes: 55
+        timeout-minutes: 65
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
-        with:
-          claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
-          github_token: ${{ github.token }}
-          allowed_bots: github-merge-queue
-          prompt: |
-            Use the research-team skill (.agents/skills/research-team/SKILL.md). You are the lead. Today's scouts are ${{ steps.facts.outputs.beats }}; their briefs are in .research/team/beats.md. Start each scout with the Agent tool, side by side, on the model the brief names. The facts are in .research/team/facts.md and what the team knows in .research/team/context.md. Write your report to .research/team/report.json, as the skill says, and nothing else.
-          claude_args: --model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,WebFetch,WebSearch" --disallowedTools "Bash"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          RESEARCH_USER: researcher
+          RESEARCH_WORK: /srv/research/repo
+          RESEARCH_OUT: /srv/research/out
+        run: node "$RUNNER_TEMP/watch/research-run.mjs" team .research/team
+      - name: Stop what the topic teams left
+        if: ${{ always() && steps.facts.outputs.team == '1' }}
+        run: sudo pkill -KILL -u researcher || true
       - name: Check the reports, file in Linear, and tell the Worker
         if: ${{ !cancelled() && (steps.facts.outputs.work == '1' || steps.facts.outputs.team == '1') }}
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           TWINS: ${{ steps.facts.outputs.work }}
           TEAM: ${{ steps.facts.outputs.team }}
-          TEAM_EXECUTION_FILE: ${{ steps.team.outputs.execution_file }}
           # Whether a place is a file of main is read from the copy: Claude could write in the checkout.
           GIT_DIR: ${{ runner.temp }}/base.git
         run: node "$RUNNER_TEMP/watch/agent-research.mjs" report .research

@@ -70,7 +70,9 @@ export const writeAStudyGuide: Tutorial = {
     },
     {
       screen: 'guide_editor',
-      part: (page) => [button(page, "FIA's six steps"), button(page, 'One empty step')],
+      // With their heading: lit alone, the choices' shot ended in the app's down arrow, over the "l" of "Another
+      // language", and the top of the "l" read as a stray apostrophe (the frame check, 2026-12-10 and 11).
+      part: (page) => [page.getByText('Start with these steps', { exact: true }).locator('visible=true').first(), button(page, "FIA's six steps"), button(page, 'One empty step')],
       say: "Start from FIA's six steps, or from one empty step."
     },
     {

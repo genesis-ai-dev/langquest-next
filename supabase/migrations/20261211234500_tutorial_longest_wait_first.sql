@@ -7,7 +7,7 @@
 -- went up, and the Spanish videos that waited showed the app of three weeks
 -- before (LAN-295).
 --
--- A video waits from the first choice of a version made after the one up on
+-- A video waits from the first choice of a version made since the one up on
 -- YouTube (or of any version, while none is up), not from its newest version's
 -- choice: the nightly film makes a new version of a changed video each night,
 -- and only the newest goes up (migration *_tutorial_newest_due.sql), so the
@@ -25,7 +25,7 @@ language sql stable security definer set search_path = '' as $$
       (select min(w.chosen_at) from ops.tutorial_videos w
        where w.tutorial = v.tutorial and w.language = v.language and w.youtube_id is null
          and w.chosen_at >= ops.tutorial_ticks_from()
-         and (up.made_at is null or w.made_at > up.made_at)) as waiting_since
+         and (up.made_at is null or w.made_at >= up.made_at)) as waiting_since
     from ops.tutorial_videos v
     join ops.youtube_channels c on c.language = v.language
     left join lateral (
@@ -40,3 +40,5 @@ language sql stable security definer set search_path = '' as $$
     limit greatest(1, least(coalesce(p_limit, 100), 500))
   ) d
 $$;
+revoke all on function public.ops_tutorials_due from public, anon, authenticated;
+grant execute on function public.ops_tutorials_due to service_role;

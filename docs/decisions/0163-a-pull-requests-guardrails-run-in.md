@@ -39,3 +39,26 @@ Reverse if: `unit` and `coverage` together take longer than the old
 report covers less than one run of the whole suite does; the early export
 is built again often (the CLI's local keys changed, so update
 `.env.development`); or the smoke tests fail two at a time and not alone.
+
+Amended (2026-12-11, Carl Sauder): three more waits, and the caches' space.
+- **The job container's image.** Playwright waited 51 seconds for `wrangler
+  dev` in every `ui-web` shard (the median of 60), most of it the image's
+  system packages. Each shard now builds those layers in the background beside
+  the stack (`scripts/ci-docker-images.sh layers`), where `wrangler dev` finds
+  them.
+- **The iPhone app.** `ios-native` took 17 minutes and decided how long a
+  third of the green runs took, 8 of them Xcode compiling much the same code
+  each time. Xcode now keeps what it compiles by what went into it
+  (`--compile-cache`, `scripts/maestro-build.mjs`): 82 seconds on a Mac here
+  became 35. The nightly run on main fills it, about 0.7 GB. It is still the
+  Release build: a Debug one took 68 seconds, not enough to stop compiling
+  what ships. The Swift package's tests run while the pods download.
+- **Space.** A repository's caches may take 10 GB and held 10.6, half of them
+  saved by pull requests and the merge queue, which no other run can read, so
+  main's own were dropped. The images, the browsers and what Gradle and Xcode keep are now
+  saved on main only. `android-native` reads the Gradle cache of the nightly
+  phone tests.
+None of it has run on GitHub yet, so the minutes saved there are to be
+measured. Reverse if: the layers built ahead slow the stack's start by more
+than they save (compare "Wait for the local stack" in a few runs), or the
+iPhone app compiles from the cache and then fails to in a store build.

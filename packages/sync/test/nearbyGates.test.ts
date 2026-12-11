@@ -133,9 +133,9 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
   });
 
   describe('reading passage after passage on a language kept on disk', () => {
-    it('with a nearby row, takes no checkpoint at all, and memory waits', async () => {
-      // Why: `loadUnits` asks for a checkpoint only to shed, and only the fast path sheds. A slow one sheds nothing,
-      // so memory stays too full and every later passage opened would run another whole fold of the tail.
+    it('with a nearby row, lets go of passages with no checkpoint at all, and keeps the row', async () => {
+      // Why: a checkpoint around a nearby row writes nothing new, as nothing was pulled, and a phone out of reach of
+      // the server holds nearby rows for weeks: memory lets go of what is on disk without one, and not of the row.
       const server = new FakeServer();
       await language(server, 80);
       server.makeSnapshot('org1', 'p1');
@@ -150,10 +150,11 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
       expect((await checkpoints()).length - before).toBe(0);
       expect(await store.meta('snapshot:org1/p1')).toBe(saved);
       expect(await statusOf(store, 'near-1')).toBe('nearby');
-      expect(Object.keys(client.getState().recordings).length).toBeGreaterThan(12 * 4 + 1);
+      expect(client.getState().recordings['near']).toBeDefined();
+      expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 2);
     });
 
-    it('sheds again as soon as the nearby rows are settled', async () => {
+    it('takes a checkpoint to let go again once the nearby rows are settled', async () => {
       const server = new FakeServer();
       await language(server, 80);
       server.makeSnapshot('org1', 'p1');
@@ -166,7 +167,7 @@ describe.each([['memory', () => new MemoryStore() as EventStore], ['SQLite', sql
       await store.commit({ dropNearby: { orgId: 'org1', streamId: 'p1', ids: ['near-1'] } });
       await client.load();
       const before = (await checkpoints()).length;
-      await client.loadUnits(['u71']);
+      for (let i = 0; i < 40; i++) await client.loadUnits([`u${i}`]);
       expect((await checkpoints()).slice(before).map((r) => r.t.path)).toEqual(['fast']);
       expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 1);
     });

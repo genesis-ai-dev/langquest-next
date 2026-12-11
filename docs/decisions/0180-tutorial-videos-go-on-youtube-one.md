@@ -80,7 +80,7 @@ set. Once every video was up, the nightly films (183) made more new English
 and French versions each night than YouTube's day lets the project put up
 (about 23 a morning, `quotaExceeded`), so from 2026-12-08 no Spanish video
 went up, and half of the Spanish videos that waited showed the app of three
-weeks before. A video waits from the first choice of a version made after
+weeks before. A video waits from the first choice of a version made since
 the one on YouTube, not from its newest film's, since a video that changes
 each night has a new newest film each night. Considered: English and French
 first with a few uploads kept for each other language each morning, which

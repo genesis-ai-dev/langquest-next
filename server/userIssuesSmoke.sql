@@ -498,6 +498,11 @@ begin
   -- Handed to the fix team one time; found again without its issue, it keeps the issue.
   assert public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-310', 'LAN-999'))) = jsonb_build_object('research', 0, 'handed', 1, 'report', 0), 'handed';
   assert public.ops_research_waiting() = '[]'::jsonb, 'not handed twice';
+  -- An item whose repair needs a choice goes to the fix team too: it fixes it or asks a developer.
+  perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'needs-a-choice', 'action', 'ask', 'issue', 'LAN-311', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-311/x'))));
+  assert public.ops_research_waiting() = '["LAN-311"]'::jsonb, 'the recommended ask waits for the fix team';
+  perform public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-311')));
+  delete from ops.research_items where tag = 'needs-a-choice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
   v := (select x from jsonb_array_elements(diag.ops_research()->'items') x where x->>'tag' = 'fixed-width-label');
   assert v->>'issue' = 'LAN-310' and v->>'title' = 'Words are cut off' and v->>'handedAt' is not null and v->'places'->>0 = 'apps/mobile/src/screens/invite.tsx:142'
@@ -534,7 +539,7 @@ begin
     and jsonb_array_length(v->'ask'->'choices') = 2 and v->'links'->>0 = 'https://github.com/advisories/GHSA-aaaa', 'the item keeps what the team found';
   assert public.ops_research_context()->'last'->>'headline' = 'Replaced.', 'the leads read the last headline';
   begin
-    perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'odd-beat', 'beat', 'gossip'))));
+    perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'odd-beat', 'beat', 'Gossip Beat'))));
     assert false, 'an odd beat was kept';
   exception when check_violation then null;
   end;

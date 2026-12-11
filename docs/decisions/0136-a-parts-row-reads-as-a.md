@@ -82,3 +82,12 @@ Amended (2026-11-02, Caleb Koster): the grip is six dots, not three lines
 (LAN-132, decision 199). Carl found people read three lines as a menu and
 tapped them; a tap on the grip now bounces its arrows to show it drags up
 and down, and nothing moves.
+
+Amended (2026-12-11, Carl Sauder): on a phone the bars, and a part's
+loudness (181), are kept in a table of the file ledger's database
+(`audio/soundKept.native.ts`), not among the saved keys. One is kept for
+every recording ever shown and none is removed, and the saved keys' store,
+which the drafts are in too, holds 6 MB on Android. What a phone kept there
+before is moved over in the background, not worked out again, as a phone
+cannot read a part's bars from its AAC file. A browser still keeps them
+among its saved keys, and lets go of them past 4,000.

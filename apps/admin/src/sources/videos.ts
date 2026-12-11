@@ -755,7 +755,8 @@ async function statusFile(env: GitHubEnv, language: string, fetcher: typeof fetc
   return body && Array.isArray(body.videos) ? body : null;
 }
 
-export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch): Promise<Section> {
+/** `fixes` is the page's own read of the pull requests (index.ts), so one load asks GitHub for them once. */
+export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch, fixes: () => Promise<Section> = () => fixesSection(env, fetcher)): Promise<Section> {
   const gh = githubApi(env, fetcher);
   const db = (async () => {
     try {
@@ -778,7 +779,7 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   const filming = filmingSection(env, fetcher).then((s) => (s.state === 'ok' ? s.data as Filming : null)).catch(() => null);
   const statuses = Promise.all(Object.keys(CHANNELS).map(async (l) => [l, await statusFile(env, l, fetcher)] as const));
   // Where each fix in the app is on GitHub (Fix it): without it a card still shows what the agent team recorded.
-  const prs = fixesSection(env, fetcher).then((s) => (s.state === 'ok' ? (s.data as { prs: FixPr[] }).prs : null)).catch(() => null);
+  const prs = fixes().then((s) => (s.state === 'ok' ? (s.data as { prs: FixPr[] }).prs : null)).catch(() => null);
   const [d, nightly, run, files, named] = await Promise.all([db, workflow, filming, statuses, prs]);
   if (!d.films && !d.feedback && !d.tutorials && !run) return failed('Could not read the database or GitHub for the tutorial videos.');
   const status: Partial<Record<string, StatusFile>> = {};

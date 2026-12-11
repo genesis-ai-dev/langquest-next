@@ -1613,3 +1613,23 @@ Expected:
 Added (2026-12-02): docs/decisions/2026-12-02-ask-for-review-on-any-version.md.
 
 Resets: none (a spare passage).
+
+### PASS-071 A new version can go to a check an earlier version passed
+Roles: TRANS, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. TRANS publishes Version 1 of a spare passage. REV says its Peer check
+   looks good.
+2. As TRANS, open its Versions page. Tap "Edit", record one part, tap Done.
+3. Tap "Peer check". Say what changed. Tap the main button.
+
+Expected:
+- Step 2: "Next check" lists "Peer check" (with "checked version 1: looks
+  good") and "Back translation". Back translation, the check the passage
+  waits for, is picked: edits after review never force re-review.
+- Step 3: the main button says "Ask the Peer check team again", and sending
+  asks the Peer check. The passage has Versions 1 and 2.
+
+Added (2026-12-11): docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md.
+
+Resets: none (a spare passage).

@@ -59,13 +59,17 @@ data class FindTunables(
     fun links(map: Map<String, Any?>): LinkTunables {
       val d = LinkTunables()
       fun n(name: String, fallback: Long) = (map[name] as? Number)?.toLong() ?: fallback
+      val pipeBytes = n("pipeBytes", d.pipeBytes.toLong()).toInt().coerceIn(64 * 1024, 16 * 1024 * 1024)
       return LinkTunables(
         queueMessages = n("queueMessages", d.queueMessages.toLong()).toInt().coerceIn(1, 256),
         fileChunk = n("fileChunk", d.fileChunk.toLong()).toInt().coerceIn(1024, 512 * 1024),
         fileWaitMs = n("fileWaitMs", d.fileWaitMs).coerceIn(0, 120_000),
-        pipeBytes = n("pipeBytes", d.pipeBytes.toLong()).toInt().coerceIn(64 * 1024, 16 * 1024 * 1024),
+        pipeBytes = pipeBytes,
         byeWaitMs = n("byeWaitMs", d.byeWaitMs).coerceIn(0, 10_000),
         byeDrainMs = n("byeDrainMs", d.byeDrainMs).coerceIn(0, 10_000),
+        pipeLowLatency = map["pipeLowLatency"] == true,
+        // Well inside the half of its room a server fills before it holds an answer back.
+        pipeAckBytes = n("pipeAckBytes", d.pipeAckBytes.toLong()).coerceIn(0, pipeBytes / 4L).toInt(),
       )
     }
 

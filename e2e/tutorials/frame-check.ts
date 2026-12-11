@@ -34,10 +34,15 @@ export const CHECK_MODEL = process.env['TUTORIAL_CHECK_MODEL'] ?? 'sonnet';
 const EFFORT = process.env['TUTORIAL_CHECK_EFFORT'] ?? 'high';
 const USAGE = process.env['TUTORIAL_GEMINI_USAGE'] ?? path.join('e2e', 'results', 'tutorials', 'gemini-usage.jsonl');
 
-/** A moment to look at, in seconds into the video, and the line said then ('' for none). */
-export interface Still { t: number; says: string }
+/**
+ * A moment to look at, in seconds into the video, and the line said then ('' for none); and the part the film lit
+ * then, by the app's words for it ('' for a part with none), when it was sure that it was lit (film.ts, litWords).
+ */
+export interface Still { t: number; says: string; lit?: string }
 /** Where a problem is in its still: [left, top, width, height] as parts of the still's width and height (0 to 1). */
 export type Box = [number, number, number, number];
+/** A line of a film (film.ts's film.json): when it starts, how long it is, its words, and what was lit while it was said. */
+interface Said { t: number; seconds: number; words?: string; lit?: string }
 /** A still with what is wrong in it, and for each problem the box round it (null when Claude gave none). */
 export interface Checked extends Still { file: string; problems: string[]; boxes?: (Box | null)[] }
 /** One look: Claude Code given the message (a line of stream-json), and what it printed (stream-json lines). */
@@ -49,10 +54,14 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
  * Where to pause a film (film.ts's film.json): the title at the start, the middle of each line (the part lit,
  * the camera arrived), and the end, which compose.ts makes a second longer than the film.
  */
-export function stillsOf(film: { end: number; said: { t: number; seconds: number; words?: string }[] }): Still[] {
-  const all = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: s.t + s.seconds / 2, says: s.words ?? '' })), { t: film.end + 0.8, says: '' }];
-  return all.filter((s, i) => i === 0 || s.t - all[i - 1]!.t >= 0.3).map((s) => ({ t: Math.round(s.t * 100) / 100, says: s.says }));
+export function stillsOf(film: { end: number; said: Said[] }): Still[] {
+  const all: Still[] = [{ t: 0.5, says: '' }, ...film.said.map((s) => ({ t: s.t + s.seconds / 2, says: s.words ?? '', lit: s.lit })), { t: film.end + 0.8, says: '' }];
+  return all.filter((s, i) => i === 0 || s.t - all[i - 1]!.t >= 0.3).map((s) => ({ t: Math.round(s.t * 100) / 100, says: s.says, ...(s.lit === undefined ? {} : { lit: s.lit }) }));
 }
+
+/** A still as Claude is told of it: its time, the line said, and what is lit. */
+const told = (s: Still, n: number) =>
+  `Still ${n}, at ${clock(s.t)}.${s.says ? ` The voice says: "${s.says}"` : ''}${s.lit === undefined ? '' : ` Lit: ${s.lit ? `"${s.lit}"` : 'a part with no words'}.`}`;
 
 /** What Claude is asked, before the stills: the video's title, and its app language by code (fr). */
 export function promptOf(title: string, code: string): string {
@@ -60,9 +69,10 @@ export function promptOf(title: string, code: string): string {
   return [
     `These are stills from a LangQuest tutorial video, "${title}", with the app in ${language}, at the moments a viewer might pause it.`,
     'Each shows the app on a phone (or in a browser window) on a pale page, with the title beside it at the start and the end; in between the camera is zoomed in, so the page, the title and the phone are cut off at the picture\'s edges on purpose.',
-    // Held wrongly on 2026-12-10: "Another language" at the foot of the picture, read as "Another 'language" (en).
-    'So are the app\'s own rows, buttons and words: the picture\'s edge may show only the top or the foot of a line of words (the top of an "l" can look like an apostrophe there).',
     'While the voice talks about a part of the screen, the rest of the screen is dimmed on purpose and that part stays bright: the bright area is the part\'s own button or card, or a little round words or an icon. Words, a number or a bar that the voice names inside a card or a button light that whole card or button, also when the still before lit only a small part of another card. A white ring opening out is a finger\'s tap; a round white dot is a finger held down. The people, teams and languages have made-up names, and Bible text may be in English in every language, as may the names of books and passages taken from it.',
+    // Nine holds from 2026-12-07 to 2026-12-11 said "nothing is lit". In each still looked at, a Start, Record, Add a
+    // note, Review it now, play or pause button was: solid purple to its edge, with nothing white round it.
+    'After "Lit:" is the part that is bright in a still, by the app\'s own words for it. The film has made sure that it is lit and that nothing is over it, so do not say that nothing is bright there, or that it is dimmed. A solid purple button that is lit shows no white but its words: it is bright purple to its edge, where a dimmed one is dark purple. Do say when the part lit is not what the voice talks about, or its edge cuts through something.',
     'What the team wrote or named in the app is theirs, not the app\'s, and may be in English in every language: role names (Organization Admin, Translator, Coordinator), the names of review steps, templates and reference material, and people\'s questions, notes, reasons and study guides. A template\'s own word for its parts (passage, chapter, story) and the name of its verse numbering are the team\'s too, shown as the template writes them, so not made plural and not translated ("613 passage" before the app\'s own word for recorded, "Versification English"). So may words a language commonly takes from English (Offline, Online, OK, WhatsApp).',
     'When the voice says to open something, the bright part may be the first thing to tap on the way to it (a tab at the bottom).',
     'The app\'s language list names each language in its own script, and a name in a right-to-left script (Arabic, Hebrew, Persian, Urdu) starts at the right of its row while the rows around it start at the left. That is how the script is written, not a misaligned row, so say nothing about it.',
@@ -226,14 +236,14 @@ export async function checkFilm(
   language: string,
   { look = claudeLooks as Look, grab = grabStill, usage = USAGE, wait = 7_500 }: { look?: Look; grab?: (mp4: string, t: number, file: string) => void; usage?: string; wait?: number } = {}
 ): Promise<Checked[]> {
-  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: { t: number; seconds: number; words?: string }[] };
+  const film = JSON.parse(readFileSync(path.join(folder, 'film.json'), 'utf8')) as { title: string; end: number; said: Said[] };
   const dir = path.join(folder, 'check');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const stills = stillsOf(film).map((s, i) => ({ ...s, file: path.join(dir, `${String(i + 1).padStart(2, '0')}.jpg`) }));
   for (const s of stills) grab(mp4, s.t, s.file);
   const content = [{ type: 'text', text: promptOf(film.title, language) }, ...stills.flatMap((s, i) => [
-    { type: 'text', text: `Still ${i + 1}, at ${clock(s.t)}.${s.says ? ` The voice says: "${s.says}"` : ''}` },
+    { type: 'text', text: told(s, i + 1) },
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: readFileSync(s.file).toString('base64') } }
   ])];
   const result = await answerOf(look, `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`, wait);

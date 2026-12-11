@@ -45,7 +45,10 @@ on:
         required: false
         default: ''
   # A change to the phone tests themselves runs the smoke flows on both phones.
+  # Not a copy onto a release branch (decisions.md 155): that branch ships none
+  # of these files, and 22 of the 34 such runs in a week of 2026-12 were copies.
   pull_request:
+    branches-ignore: ['release/**']
     paths:
       - .github/workflows/phone-tests.yml
       - scripts/phone-tests.mjs

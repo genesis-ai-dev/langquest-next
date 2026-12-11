@@ -37,7 +37,7 @@ export const LIVE_BARS = 128;
 /** Pinching shows between about 2 s and 30 s; the bars only grow or shrink. */
 export const MIN_LIVE_FRAMES = 43;
 export const MAX_LIVE_FRAMES = 646;
-/** At most this many bars are drawn: zoomed out, each bar is the loudest of the frames it covers. */
+/** About this many bars are drawn at most: zoomed out, each bar is the loudest of the frames it covers. */
 export const LIVE_COLUMNS = 128;
 /** The waveform is told about frames at most this often (about ten a second, for microphone frames about 46 ms apart). */
 export const FRAME_PUBLISH_MS = 90;
@@ -128,7 +128,8 @@ interface LiveSilence {
   open: boolean;
 }
 
-export type LiveBar = { db: number; quiet: number | null; kind: 'kept' | 'open' | 'room' | 'heard' | 'lost' };
+/** One bar, and the first frame of the session it covers (below 0 before the session began). */
+export type LiveBar = { from: number; db: number; quiet: number | null; kind: 'kept' | 'open' | 'room' | 'heard' | 'lost' };
 /** A box on the waveform: a part's (`index` is the part), or with `silence` the silence after part `index`. */
 export interface LiveBox { index: number; n: number; from: number; to: number; open: boolean; silence?: boolean }
 /** Room kept in a written chunk that no box covers (LAN-199): where a + adds a box, in frames of the session. */
@@ -456,18 +457,26 @@ export function clampFrames(frames: number): number {
   return Math.round(Math.max(MIN_LIVE_FRAMES, Math.min(MAX_LIVE_FRAMES, frames)));
 }
 
+/** How many frames one bar covers when `frames` are shown. */
+export function framesPerBar(frames: number): number {
+  return Math.max(1, Math.ceil(frames / LIVE_COLUMNS));
+}
+
 const RANK: Record<LiveBar['kind'], number> = { room: 0, heard: 1, lost: 2, kept: 3, open: 4 };
 
 /**
  * The `frames` frames before `end` (now, unless looking back) as bars, oldest
  * first, padded with silence before the session started. Zoomed out past
  * LIVE_COLUMNS frames, a bar covers several frames: the loudest of them, and
- * the strongest kind (a part wins over the room). While recording, sound
- * newer than a head can reach is heard, not yet lost.
+ * the strongest kind (a part wins over the room). Those start at a multiple
+ * of how many they cover, so a bar keeps its frames as the window moves on
+ * and is not drawn again. While recording, sound newer than a head can reach
+ * is heard, not yet lost.
  */
 export function liveBars(s: LiveState, frames = LIVE_BARS, end = s.count, recording = true): LiveBar[] {
   const now = s.count;
-  const first = end - frames;
+  const per = framesPerBar(frames);
+  const first = Math.floor((end - frames) / per) * per;
   const claimFrames = recording ? Math.ceil(CLAIM_MS / s.frameMs) : 0;
   // Which part holds each frame of the window (the earliest said wins), found once for the window, not once per bar.
   const owner: (LivePart | undefined)[] = new Array(Math.max(0, end - first));
@@ -482,22 +491,21 @@ export function liveBars(s: LiveState, frames = LIVE_BARS, end = s.count, record
     for (let f = Math.max(q.from, first); f < Math.min(q.to, end); f++) silent[f - first] = true;
   }
   const one = (f: number): LiveBar => {
-    if (f < 0 || f >= now) return { db: -60, quiet: null, kind: 'room' };
+    if (f < 0 || f >= now) return { from: f, db: -60, quiet: null, kind: 'room' };
     const db = s.db[f]!, quiet = s.quiet[f] ?? null;
     const part = owner[f - first];
     let kind: LiveBar['kind'];
     if (part) kind = part.to === null ? 'open' : 'kept';
     else if (quiet === null || db <= quiet + OUT_OF_ROOM_DB) kind = 'room';
     else kind = now - f > claimFrames && !silent[f - first] ? 'lost' : 'heard';
-    return { db, quiet, kind };
+    return { from: f, db, quiet, kind };
   };
-  const per = Math.max(1, Math.ceil(frames / LIVE_COLUMNS));
   const bars: LiveBar[] = [];
   for (let f = first; f < end; f += per) {
     let bar = one(f);
     for (let k = 1; k < per && f + k < end; k++) {
       const b = one(f + k);
-      bar = { db: Math.max(bar.db, b.db), quiet: bar.quiet === null ? b.quiet : b.quiet === null ? bar.quiet : Math.min(bar.quiet, b.quiet), kind: RANK[b.kind] > RANK[bar.kind] ? b.kind : bar.kind };
+      bar = { from: f, db: Math.max(bar.db, b.db), quiet: bar.quiet === null ? b.quiet : b.quiet === null ? bar.quiet : Math.min(bar.quiet, b.quiet), kind: RANK[b.kind] > RANK[bar.kind] ? b.kind : bar.kind };
     }
     bars.push(bar);
   }

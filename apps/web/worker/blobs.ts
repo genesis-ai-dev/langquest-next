@@ -7,14 +7,14 @@
  *
  *   PUT    /api/blobs/:key                 upload; Bearer access token or service key; x-named-by: <event id>
  *                                          lets someone who only views upload a file that accepted event names
- *   GET    /api/blob-urls/:key             a link (a path) to read it for ten minutes; Bearer access token
+ *   GET    /api/blob-urls/:key             a link (a path) to read it for ten minutes, for a player; Bearer access token
  *   GET    /api/blobs/:key?expires&sig     read through that link, Range supported
- *   GET    /api/blobs/:key                 read; Bearer service key
+ *   GET    /api/blobs/:key                 read; Bearer access token (the app's downloads) or service key
  *   DELETE /api/blobs/:key                 remove; Bearer service key (the reconciler)
  *   GET    /api/blobs?prefix=&cursor=      list; Bearer service key
  *
  * A person reading a guide file (`<org>/_org/…`) that is not stored there is
- * given LangQuest's copy, when they may read that too (`whereKept`).
+ * given LangQuest's copy, when they may read that too (`readableAt`).
  *
  * An upload is confirmed by appending v1.BlobStored before it answers 200,
  * so a phone learns of it through the pull it already does (decision 14).
@@ -253,20 +253,26 @@ async function allowed(who: Who, key: string, write: boolean, deps: BlobDeps): P
 const LIBRARY_ORG = 'langquest';
 
 /**
- * Where to read a guide file a person may read: under the name asked for, or, when nothing is
- * stored there, LangQuest's copy (`langquest/_org/<hash>.<ext>`). A phone asks for a followed
+ * Where a person may read a file, or null when they may not: under the name asked for, or, for a
+ * guide file with nothing stored there, LangQuest's copy (`langquest/_org/<hash>.<ext>`). A phone asks for a followed
  * guide's file under its own organization (apps/mobile/src/study/guideFileFetch.ts), and R2 keeps
  * bytes only under their own hash, so the copy is the same file
  * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md). The copy is
  * allowed for its own name: being a member of the organization asked under never opens LangQuest's
  * files, only a document the person may read that names the hash does (_library_media_readable).
  * The service always gets the name it asked for, so the reconciler sees what is stored where.
+ *
+ * Each question is a trip to R2 or the database, so a guide file's go in pairs: two steps, not four.
  */
-async function whereKept(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey> {
-  if ('service' in who || b.streamId !== '_org' || b.orgId === LIBRARY_ORG) return b;
-  if (await deps.bucket.head(b.key)) return b;
+async function readableAt(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey | null> {
+  if ('service' in who) return b;
+  if (b.streamId !== '_org' || b.orgId === LIBRARY_ORG) return (await allowed(who, b.key, false, deps)) ? b : null;
+  const [may, stored] = await Promise.all([allowed(who, b.key, false, deps), deps.bucket.head(b.key)]);
+  if (!may) return null;
+  if (stored) return b;
   const copy: BlobKey = { key: `${LIBRARY_ORG}/_org/${b.hash}.${b.ext}`, orgId: LIBRARY_ORG, streamId: '_org', hash: b.hash, ext: b.ext };
-  return (await deps.bucket.head(copy.key)) && (await allowed(who, copy.key, false, deps)) ? copy : b;
+  const [copied, mayCopy] = await Promise.all([deps.bucket.head(copy.key), allowed(who, copy.key, false, deps)]);
+  return copied && mayCopy ? copy : b;
 }
 
 /** The event a PUT names with `x-named-by`, and whether it lets this person upload this file. R2 still checks the bytes against the name. */
@@ -295,8 +301,9 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     if (!b) return json(404, { error: 'Not a stored file name.' });
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
-    if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return json(200, await readPath((await whereKept(who, b, deps)).key, deps));
+    const at = await readableAt(who, b, deps);
+    if (!at) return json(403, { error: 'You may not open this file.' });
+    return json(200, await readPath(at.key, deps));
   }
 
   if (url.pathname === '/api/blobs' || url.pathname === '/api/blobs/') {
@@ -318,8 +325,12 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     }
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
-    if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return read(request, await whereKept(who, b, deps), deps);
+    const at = await readableAt(who, b, deps);
+    if (!at) return json(403, { error: 'You may not open this file.' });
+    const res = await read(request, at, deps);
+    // Who may read it was asked of this token: a browser another person uses next must not answer from what it kept.
+    res.headers.set('cache-control', NO_STORE['cache-control']);
+    return res;
   }
   if (method === 'PUT') {
     const who = await caller(request, deps);
