@@ -7481,6 +7481,7 @@
     },
     "lists": {
       "here": "Kata kunci di sini",
+      "added": "Ditambahkan oleh tim Anda",
       "from": "Dari {{name}} · {{language}}",
       "inPassage": "Dalam perikop ini",
       "saidAs": "{{verses}} (“{{form}}”)",
