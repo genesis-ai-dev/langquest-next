@@ -2215,6 +2215,33 @@ Expected:
   document is asked for twice.
 - Start opens "1 of 6 · Language".
 
+### SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+An open kind's heading stays at the top while its list scrolls, so one tap
+closes it again; a team that reads two languages sees each kind's rows in
+one part for each language, so one French Bible is not lost among many
+English ones (Caleb 2026-12-10, decision 146 amended 2026-12-10).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones. (Leave with ✕
+  at the end.)
+
+Steps:
+1. New language → "Start". Type "Mike {run}", tap "Continue", tick
+   "French" too and tap "Continue". Choose the Bible and FIA passages as in
+   SETUP-010.
+2. Open "Bibles".
+3. Open "English". Scroll down the page.
+4. Tap "Bibles" again.
+
+Expected:
+- Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
+  both closed.
+- Step 3: "Bibles" and, just under it, "English" stay at the top of the
+  page while the Bibles scroll under them.
+- Step 4: "Bibles" closes.
+
 ---
 
 ## The guide editor
