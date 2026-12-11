@@ -48,4 +48,7 @@ the same capitals to be fixed there. The small letters moved to
 `apps/mobile/src/i18n/ownWords.ts`, whose table has, for each app language
 that needs it, the words that come before a language's name; the
 post-processor is there as `fitNames`. "l’" stays French's alone, in
-`elision.ts`.
+`elision.ts`. Spanish "You" after a preposition is "ti", not "tú" ("se pidió
+a ti", "Grabado por ti"): its in-sentence word is "ti", which every caller
+asking for it puts after one, and the same table names the prepositions
+after which the post-processor writes "ti" for a "Tú" given alone.

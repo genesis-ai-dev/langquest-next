@@ -349,6 +349,18 @@ describe('the app\'s own words in small letters inside a sentence', () => {
     expect(lower('Pas de guide en Swahili. Il montre l’Anglais.', { wanted: 'Swahili', shown: 'Anglais' })).toBe('Pas de guide en swahili. Il montre l’anglais.');
   });
 
+  it('writes Spanish "ti" for "Tú" after a preposition', () => {
+    const es = { people: ['Tú', 'Alguien'], languages: [], beforeLanguage: /^$/, youAfter: { word: 'Tú', form: 'ti', before: /(^| )(a|por|de) $/i } };
+    expect(lowerOwnWords('se pidió a Tú', { who: 'Tú' }, es)).toBe('se pidió a ti');
+    expect(lowerOwnWords('Grabado por Tú · Ayer', { who: 'Tú' }, es)).toBe('Grabado por ti · Ayer');
+    // Not after one: small, and still "tú".
+    expect(lowerOwnWords('según Tú', { name: 'Tú' }, es)).toBe('según tú');
+    expect(lowerOwnWords('Tú · Ayer', { name: 'Tú' }, es)).toBe('Tú · Ayer');
+    // A person's name, and someone.
+    expect(lowerOwnWords('se pidió a Ruth', { who: 'Ruth' }, es)).toBe('se pidió a Ruth');
+    expect(lowerOwnWords('se pidió a Alguien', { who: 'Alguien' }, es)).toBe('se pidió a alguien');
+  });
+
   it('leaves a name standing alone, and one a team gave', () => {
     expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
     expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');
@@ -395,6 +407,10 @@ describe('the app\'s own words in small letters inside a sentence', () => {
       bibles: 'Biblias en inglés, Kabwa y francés', team: 'Biblias en Kabwa', asked: 'se pidió a alguien',
       alone: 'Tú / Inglés / Idioma: Inglés. Cambiarlo'
     });
+    // "You" after a preposition, as the app gives it alone or in a sentence.
+    expect(inLanguage('es', () => [t('common.you'), t('shell.youInSentence')].map((who) => t('passage.path.status.askedWho', { who })))).toEqual(['se pidió a ti', 'se pidió a ti']);
+    expect(inLanguage('es', () => t('passage.record.sub.recordedBy', { who: t('common.you') }))).toBe('Grabado por ti');
+    expect(inLanguage('es', () => t('passage.review.askedBy', { name: t('shell.youInSentence') }))).toBe('Pedido por ti');
   });
 
   it('is done in Portuguese', () => {
