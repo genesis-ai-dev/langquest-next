@@ -52,7 +52,7 @@ trouble, so add a new one to the rule or to `TROUBLE_OUTCOMES` in
 `scripts/diagSchema.test.ts`, which fails until it is in one.
 
 Every report line about a phone names its build the way support asks it
-(`buildLabel`, `scripts/diagSignals.ts`): `build 48 (2026.1030.1319) · OTA
+(`buildLabel`, `server/diagSignals.ts`): `build 48 (2026.1030.1319) · OTA
 update 01a1827 (production)`, or `no OTA update` when it runs the store
 build's own code. The update is cut to the seven characters the app shows
 under Sync, Details, so it matches what a person reads out. A phone from
@@ -272,9 +272,11 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   run's class is the email service's code or `http<status>`, `unreached`
   (a time limit or lost connection), `not_configured`, `pending` (a partial
   run: the service has the email under way), or `<call>:<SQLSTATE>` for a
-  database call (`supabase/functions/_shared/jobRun.ts`); the run is handed
-  to the runtime (`EdgeRuntime.waitUntil`) so the answer cannot end it
-  unwritten.
+  database call (`emailFailureClass`, `server/jobRuns.ts`). The email
+  functions write it as every other job does, with `server/jobRuns.ts`
+  bundled into them (`npm run build:edge`); their
+  `supabase/functions/_shared/jobRun.ts` hands the write to the runtime
+  (`EdgeRuntime.waitUntil`) so the answer cannot end it unwritten.
 - What a run says when it goes wrong. A run keeps at most 100 numbers, the
   `_5xx` and `_429` ones first (`diag.numbers`). An error's class
   (`errorClassOf`, `server/jobRuns.ts`) is what it was doing (a DbError's
@@ -370,7 +372,7 @@ the password.
 cannot read the event log, profiles, storage or anything else, and cannot
 delete.
 
-The report leads with **signals** (`scripts/diagSignals.ts`), ranked
+The report leads with **signals** (`server/diagSignals.ts`), ranked
 hypotheses drawn from the numbers:
 
 - **No snapshot for the current reducer**, or one far behind: every new
@@ -505,7 +507,7 @@ last 7 days into **kinds**, named by the records' code-like tags:
 | `audio` | `audio:saveFail`, `audio:playNotHere` | recording and playback failures; over 10 taps in an hour on a recording not yet on the phone |
 | `fill` | `fill:fallback:no_cut` | first downloads that fell back or started over |
 | `device` | `device:lostRecordings`, `device:uploadWaitingOverADay`, `device:diagDropped` | work lost or stuck on a phone; records a phone dropped past its 3000 |
-| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`scripts/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a first download over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
+| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`server/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a first download over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
 | `snapshot` | `snapshot:stale:redaction` | a server snapshot older than the phone needs |
 | `job` | `job:projection:failing` | a server job failing three times running, or stopped |
 | `worker` | `worker:blobs_get:5xx` | a Worker route answering 5xx at least 5 times in a day |
@@ -607,7 +609,7 @@ migration `20261118070000_user_issue_words.sql`). With a new issue Claude
 writes `context` (what the person was doing, and where), `problem` (what
 goes wrong) and `solution` (what fixes it, or what a person must decide),
 each at most 300 characters, in its own words: never what a person wrote,
-an id or an address (`linesOf` in `scripts/user-issues.mjs` cuts an address
+an id or an address (`linesOf` in `scripts/user-issues-text.mjs` cuts an address
 out, `parseLooked` refuses one). The database keeps them with the issue's
 kind, and the dashboard's card for the issue leads with them. A later look
 that sends none keeps them. An issue filed before this has none: its card
@@ -638,7 +640,7 @@ two more things and keeps them in `.user-issues/evidence` on the runner:
 | `GET /api/user-issues?phone=<install>&at=<time>` | `public.ops_user_issue_phone` | that phone's build, model and OS, and its records from three days before the time to an hour after, newest first, at most 400, without organization or stream ids |
 
 The phones are each problem's own and up to two of every other kind's, at
-most 12 a run (`scripts/user-issues.mjs` `evidencePlan`). Claude opens the
+most 12 a run (`scripts/user-issues-evidence.mjs` `evidencePlan`). Claude opens the
 pictures and the records before it judges, and says what they show. For a
 problem sent from help mode the script also writes that phone's half hour
 before the report into the issue, from the records alone (`phoneFacts`):
@@ -709,7 +711,7 @@ waits for a developer. The mode is `.github/agent-team.json` (`ask`, `on`,
   signs in on that phone (they then go at once). Accepting records with the
   public key before sign-in was turned down (decision 112).
 - **Native recorder codes**: the microphone module's errors are mapped to
-  codes from their text in JS (`recording/recorderFaultModel.ts`); a code
+  codes from their text in JS (`diagnostics/recorderFaultModel.ts`); a code
   sent by the module itself needs a native build.
 - **Request ids**: records carry times, not the gateway's request id, so
   matching a record to a server log line is by install and time window.

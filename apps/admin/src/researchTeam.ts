@@ -4,7 +4,7 @@
  * scripts/research-team.mjs BEATS is the source the workflow runs;
  * apps/admin/test/research.test.ts holds this list to it.
  */
-export interface ResearchBeat {
+interface ResearchBeat {
   id: string;
   title: string;
   /** 'day', a day of the week (mon to sun), or 'sat-even' / 'sat-odd': every two weeks. */

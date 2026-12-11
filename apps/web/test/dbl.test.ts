@@ -5,19 +5,19 @@
 import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash, createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it } from 'vitest';
 import { handleDbl, sheetList, type DblDoorDeps } from '../worker/dbl';
 import { lastVersesOfDoc, NUMBERINGS, type Numbering } from '../../../server/aquiferBibles';
 import { dblAuthorization, listEntries, type DblEntry, type DblKey } from '../../../server/dblApi';
 import { audioChapterOf, audioFiles, dblLanguage, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio } from '../../../server/dblBibles';
-import { checkImports, importStep, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import { checkImports, importStep, type CheckJob, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const KEY: DblKey = { token: 'A1B2C3D4E5F6A7B8', secret: 'SeCrEt0123456789' };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const lib = (n: string) => readFileSync(new URL(`../../../library/versifications/${n}`, import.meta.url), 'utf8');
+const lib = (n: string) => readBeside(`../../../library/versifications/${n}`, import.meta.url);
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(lib(`${n}.json`)) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;
 
 const USX3 = `<?xml version="1.0" encoding="utf-8"?>
@@ -299,7 +299,8 @@ describe('a DBL recording', () => {
     const net = fakeDbl();
     const db = fakeDb();
     const kept: { org: string; hash: string; format: string; bytes: number }[] = [];
-    const deps = { fetch: net.fetch, dblBase: 'https://dbl.test/v1', keepFile: async (org: string, hash: string, bytes: Uint8Array, format: string) => {
+    const deps = { fetch: net.fetch, dblBase: 'https://dbl.test/v1', keepFile: async (org: string, hash: string, bytes: Uint8Array | KeptStream, format: string) => {
+      if (!(bytes instanceof Uint8Array)) throw new Error('a DBL file is kept as bytes here');
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash);
       kept.push({ org, hash, format, bytes: bytes.length });
     } };

@@ -37,7 +37,7 @@ export async function setAccountEmail(actorId: string, address: string): Promise
 }
 
 /** Sign out of this device only (your other devices stay signed in, decision 87), and forget what this browser kept. */
-export async function signOutThisDevice(): Promise<void> {
+async function signOutThisDevice(): Promise<void> {
   await signOutAndForget(signOutHere);
 }
 

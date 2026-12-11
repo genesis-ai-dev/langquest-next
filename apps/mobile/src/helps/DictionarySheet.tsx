@@ -7,7 +7,7 @@
 // one of the team's, keeping its link to the article.
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { readableRef } from '../admin/adminModel';
+import { readableRef } from '../templates/contentTemplatesModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { useLibraryDocs } from '../library/useLibrary';

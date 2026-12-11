@@ -27,7 +27,7 @@ export const NIGHTLIES = [
 /** Each runs once a day: a latest run older than this means its schedule stopped. */
 export const STALE_H = 36;
 
-export interface SuiteNight {
+interface SuiteNight {
   suite: string;
   /** Counts, or null for a suite without them (fleet, mutation) or one that broke. */
   ran: number | null;
@@ -38,7 +38,7 @@ export interface SuiteNight {
   issues: { id: string; url: string | null }[];
 }
 
-export interface NightRun {
+interface NightRun {
   workflow: string;
   title: string;
   run: { number: number; url: string; at: string; sha: string; conclusion: string | null } | null;
@@ -47,7 +47,15 @@ export interface NightRun {
 
 export interface Nightly { repo: string; runs: NightRun[] }
 
-interface Runs { workflow_runs: { id: number; head_sha: string; created_at: string; html_url: string; run_number: number; conclusion: string | null }[] }
+interface Runs { workflow_runs: { id: number; head_sha: string; created_at: string; html_url: string; run_number: number; status: string; conclusion: string | null }[] }
+
+/**
+ * How many of the newest scheduled runs to read for the latest finished
+ * one. GitHub's `status=completed` filter can leave out a finished run for a
+ * day or more (LAN-402: the Phone tests' run of Dec 10 was missing from it a
+ * day later), so the page asks without it and skips the runs still going.
+ */
+const NEWEST = 5;
 interface Jobs { jobs: { id: number; name: string; conclusion: string | null; status: string }[] }
 interface Annotation { title: string | null; message: string }
 
@@ -112,7 +120,8 @@ export function nightlyAlerts(n: Nightly, now = Date.now()): Alert[] {
 export async function nightlySection(env: GitHubEnv, fetcher: typeof fetch = fetch, now = Date.now()): Promise<Section<Nightly>> {
   const gh = githubApi(env, fetcher);
   const runs = await Promise.all(NIGHTLIES.map(async (n): Promise<NightRun> => {
-    const latest = (await gh<Runs>(`/actions/workflows/${n.workflow}/runs?branch=main&event=schedule&status=completed&per_page=1`, 'GitHub nightly runs')).workflow_runs[0];
+    const latest = (await gh<Runs>(`/actions/workflows/${n.workflow}/runs?branch=main&event=schedule&per_page=${NEWEST}`, 'GitHub nightly runs')).workflow_runs
+      .find((r) => r.status === 'completed');
     if (!latest) return { workflow: n.workflow, title: n.title, run: null, suites: [] };
     const jobs = (await gh<Jobs>(`/actions/runs/${latest.id}/jobs?filter=latest&per_page=100`, 'GitHub jobs')).jobs;
     const suites = (await Promise.all(n.jobs.map(async (name): Promise<SuiteNight[]> => {

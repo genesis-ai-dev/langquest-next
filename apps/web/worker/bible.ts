@@ -230,7 +230,7 @@ export interface BibleReadAsk {
   query?: Record<string, string>;
 }
 
-export const BIBLE_RAW_PATH = /^\/(languages(\/[A-Za-z0-9_-]{1,40})?|countries|bibles(\/[A-Za-z0-9_-]{2,40}(\/book)?)?|bibles\/filesets\/[A-Za-z0-9_-]{2,40}\/[A-Z0-9]{3}\/\d{1,3})$/;
+const BIBLE_RAW_PATH = /^\/(languages(\/[A-Za-z0-9_-]{1,40})?|countries|bibles(\/[A-Za-z0-9_-]{2,40}(\/book)?)?|bibles\/filesets\/[A-Za-z0-9_-]{2,40}\/[A-Z0-9]{3}\/\d{1,3})$/;
 const QUERY_NAME = /^[a-z_]{1,30}$/;
 const QUERY_VALUE = /^[A-Za-z0-9_.,: -]{0,80}$/;
 
@@ -292,7 +292,7 @@ function json(status: number, body: unknown, maxAge = 0): Response {
  * ("hindi o.v.", "ENGKJV"), the id itself first. No call to Bible Brain: the
  * list is the survey's (bibleNumberings.ts).
  */
-export function numbered(query: string): NumberedBible[] {
+function numbered(query: string): NumberedBible[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || q.length > 60) throw new Answer(400, 'Search with at least two letters.');
   const words = q.split(/\s+/);

@@ -39,6 +39,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noDriver } from './maestro-plan.mjs';
+import { linearGql } from './linear-client.mjs';
 import { dryApi, flags, linearApi, nightNotice, plan, PREFIX } from './nightly-report.mjs';
 
 export const PLATFORMS = {
@@ -327,35 +328,25 @@ export function phoneOutcomes(summary) {
   return out;
 }
 
-async function gql(key, query, variables) {
-  const res = await fetch('https://api.linear.app/graphql', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: key },
-    body: JSON.stringify({ query, variables })
-  });
-  const json = await res.json();
-  if (!res.ok || json.errors) throw new Error(`Linear: ${JSON.stringify(json.errors ?? res.status)}`);
-  return json.data;
-}
-
 /** Linear as the reporter uses it, plus a parent for new issues and a picture upload. */
 export function phoneLinearApi(key) {
   const base = linearApi(key);
+  const gql = linearGql(key);
   let ids;
   return {
     issues: base.issues,
     comment: base.comment,
     urlOf: base.urlOf,
     async create(title, description) {
-      ids ??= await gql(key, `query($id: String!) { issue(id: $id) { id team { id } } }`, { id: PARENT }).then((d) => ({ parentId: d.issue.id, teamId: d.issue.team.id }));
-      const data = await gql(key, `mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { identifier } } }`,
+      ids ??= await gql(`query($id: String!) { issue(id: $id) { id team { id } } }`, { id: PARENT }).then((d) => ({ parentId: d.issue.id, teamId: d.issue.team.id }));
+      const data = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { identifier } } }`,
         { input: { teamId: ids.teamId, parentId: ids.parentId, title, description } });
       return data.issueCreate.issue.identifier;
     },
     /** Puts a picture in Linear's own storage and returns its address, so an issue keeps its picture after the run's artifacts expire. */
     async upload(file) {
       const bytes = readFileSync(file);
-      const data = await gql(key, `mutation($type: String!, $name: String!, $size: Int!) { fileUpload(contentType: $type, filename: $name, size: $size) { uploadFile { uploadUrl assetUrl headers { key value } } } }`,
+      const data = await gql(`mutation($type: String!, $name: String!, $size: Int!) { fileUpload(contentType: $type, filename: $name, size: $size) { uploadFile { uploadUrl assetUrl headers { key value } } } }`,
         { type: 'image/png', name: basename(file), size: bytes.length });
       const u = data.fileUpload.uploadFile;
       const res = await fetch(u.uploadUrl, { method: 'PUT', body: bytes, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000', ...Object.fromEntries(u.headers.map((h) => [h.key, h.value])) } });

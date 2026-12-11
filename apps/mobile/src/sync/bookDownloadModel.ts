@@ -12,7 +12,7 @@ import type { KeptOffline } from './offlineText';
 export const DOWNLOAD_SHOWN_MS = 10 * 60_000;
 
 /** A download from the server: `moving` while connected, `dropped` once the connection went, `done` once all that can come is here. */
-export type ServerDownloadPhase = 'moving' | 'dropped' | 'done';
+type ServerDownloadPhase = 'moving' | 'dropped' | 'done';
 
 export interface ServerDownload {
   orgId: string;
@@ -94,10 +94,10 @@ export function partsTotal(p: DownloadParts): { here: number; total: number } {
 export const partsComplete = (p: DownloadParts | 'checking'): boolean => p !== 'checking' && p.ready >= p.count;
 
 /** A download's phase, whatever its source: a teammate's (`NearbySavePhase`) or the server's, with `dropped` the server's own. */
-export type DownloadPhase = 'waiting' | 'moving' | 'done' | 'partial' | 'gone' | 'dropped' | 'noRoom';
+type DownloadPhase = 'waiting' | 'moving' | 'done' | 'partial' | 'gone' | 'dropped' | 'noRoom';
 
 /** The buttons a download's sheet offers, in order: under way it can be hidden or stopped; ended, closed, or continued where trying again can help. */
-export type DownloadButton = 'hide' | 'stop' | 'continue' | 'done';
+type DownloadButton = 'hide' | 'stop' | 'continue' | 'done';
 
 /** What a download's sheet says, by its phase: whether it is under way, its colour, and its buttons. The words are its source's. */
 export interface DownloadState {

@@ -1,4 +1,5 @@
 import type { ResponseCache } from './bible';
+import { serviceClient, type Env } from './env';
 
 /**
  * `GET /api/languoids`: every language and region, in the shape the
@@ -41,4 +42,17 @@ export async function handleLanguoids(request: Request, deps: LanguoidDeps): Pro
     else await put;
   }
   return json(200, body, `public, max-age=${HOUR / 4}`);
+}
+
+/** The explorer's tables with the service role, cached at the edge (index.ts). */
+export function languoidDeps(env: Env, ctx: ExecutionContext): LanguoidDeps {
+  return {
+    load: async () => {
+      const { data, error } = await serviceClient(env).rpc('languoid_explorer');
+      if (error) throw new Error(`languoid_explorer: ${error.message}`);
+      return data;
+    },
+    cache: caches.default,
+    waitUntil: (p) => ctx.waitUntil(p)
+  };
 }

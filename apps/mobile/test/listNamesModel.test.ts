@@ -3,7 +3,7 @@
 // really use the language names").
 import { describe, expect, it } from 'vitest';
 import { addListNames, forgetAsked, keptListName, listName, listNamesVersion, namesFromRows, subscribeListNames, takeWanted } from '../src/reference/listNamesModel';
-import { knownLanguageLabel, languageLabel } from '../src/admin/adminModel';
+import { knownLanguageLabel, languageLabel } from '../src/reference/languages';
 
 describe("the language list's names", () => {
   it("takes a language's name before a dialect's, never a family's", () => {

@@ -13,7 +13,7 @@ import { csvRows, ebibleCatalog, ebibleChunk, ebibleLicence, ebiblesIn, ebibleSo
 import { continueEbible, ebibleCovered, EBIBLE_NEXT_MS, forgetEbibleCatalog, type EbibleRun } from '../../../server/ebibleImport';
 import { checkImports, importStep, publishStaffImports, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
 import { zipEntries, zipFile } from '../../../server/zipRead';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -21,7 +21,7 @@ const lib = (n: string) => readFileSync(new URL(`../../../library/versifications
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(lib(`${n}.json`)) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;
 
 /** A zip archive as eBible packs one: each file deflated, or stored when `stored` names it. */
-function zip(files: Record<string, string>, stored: string[] = []): Uint8Array {
+function zip(files: Record<string, string>, stored: string[] = []): Uint8Array<ArrayBuffer> {
   const parts: Buffer[] = [];
   const dir: Buffer[] = [];
   let offset = 0;
@@ -205,7 +205,7 @@ function fakeEbible() {
     '"eng","engbsb","Berean Standard Bible","","","True","39","27","2026-01-01",""',
     '"aai","aai","Gone","","","True","0","27","2026-01-01",""'
   ].join('\n');
-  const files: Record<string, Uint8Array | string> = {
+  const files: Record<string, Uint8Array<ArrayBuffer> | string> = {
     'https://ebible.org/Scriptures/translations.csv': csv,
     'https://ebible.org/swhulb/copyright.htm': PD_PAGE,
     'https://ebible.org/Scriptures/swhulb_usfm.zip': zip({ '00-FRT.usfm': String.raw`\id FRT`, '08-RUT.usfm': RUTH, '42-MRK.usfm': MARK }),

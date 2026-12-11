@@ -31,15 +31,8 @@ export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { 
 }
 
 /**
- * Guides for many passages at once (the offline prefetch, decisions.md 61).
- * A passage missing from the map has no guide, or its documents have not loaded.
- */
-export function useStudyGuides(ctx: Ctx, unitIds: readonly string[]): Map<string, StudyGuide> {
-  return useStudyGuideSet(ctx, unitIds).guides;
-}
-
-/**
- * The same, with the passages whose guide has been looked up, found or not
+ * Guides for many passages at once (the offline prefetch, decisions.md 61),
+ * with the passages whose guide has been looked up, found or not
  * (`lookedUp`, study/prefetchModel.ts). A passage missing from `guides` and
  * not looked up may only not have loaded, and the prefetch must not count
  * its study files as here (decisions.md 166). A read that failed is asked

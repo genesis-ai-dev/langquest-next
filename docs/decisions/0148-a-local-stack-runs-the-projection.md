@@ -75,3 +75,10 @@ is driven from the people who have a push token (index
 someone without one. The schedule is now
 `20261026170400_push_delivery_when_waiting.sql`, which `npm run secrets`
 runs again. Audit: `docs/performance-audit-2026-10-26.md` item 11.
+
+Amended (2026-12-10, Carl Sauder): the `push-delivery` bundle no longer
+carries supabase-js: it imports `npm:@supabase/supabase-js` at the version
+`package-lock.json` installs, so the bundle is 295 lines, not 21,311. The
+build is `npm run build:edge` (was `build:push-delivery`), which also writes
+what the email functions take from `server/jobRuns.ts`
+(docs/decisions/2026-12-10-edge-functions-take-server-code-by-bundling.md).

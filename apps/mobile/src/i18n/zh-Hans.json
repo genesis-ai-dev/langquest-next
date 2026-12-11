@@ -1066,7 +1066,6 @@
       "ownList": "你自己的列表"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "同伴检查",
@@ -1376,7 +1375,6 @@
       "dictionaryChosen": "{{name}}现在使用{{language}}"
     },
     "page": {
-      "title": "帮助他们的资料",
       "addMore": "添加更多",
       "addToOffer": "添加更多资料来提供帮助",
       "bibles": "圣经",
@@ -1399,9 +1397,7 @@
       "guideSub": "使用别人分享的，或者自己编写",
       "note": "译者注释",
       "noteSub": "录音前需要知道的事",
-      "keyWordsSub": "每次都要用同样说法的词",
-      "library": "你的资料库中的所有内容",
-      "librarySub": "问题集、分享等"
+      "keyWordsSub": "每次都要用同样说法的词"
     },
     "checks": {
       "onlyChoosers": "只有负责选择检查人员的人可以更改这一项。",
@@ -2261,11 +2257,6 @@
         "label": "查看所有人的工作",
         "desc": "在其角色适用的范围内查看地图和段落记录，但不能更改"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "做工作",
-      "checkTheWork": "检查工作",
-      "runTheTeam": "管理团队"
     },
     "referenceKinds": {
       "tmf": {
@@ -3462,22 +3453,14 @@
       "refused": "服务器拒绝了这个账号访问这个机构。",
       "tooOld": "请更新应用后再同步。",
       "tooOldSends": "这个应用版本太旧，收不到团队的更改。你自己的工作仍会发送出去。",
-      "waitingUpload": "等待上传",
-      "refusedByServer": "被服务器拒绝",
-      "latestConfirmed": "最新确认",
-      "localCheckpoint": "本地同步点",
-      "statLabel": "{{label}}：{{value}}",
-      "audioUp": "正在上传音频",
-      "audioDown": "正在下载音频",
-      "transferIdle": "{{label}}：无",
-      "transferBusy": "{{label}}：{{done, number}}/{{total, number}}，{{speed}}",
-      "left_other": "还剩 {{count, number}} 个 · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "等待中 · {{n, number}}",
       "refusedCount": "被拒绝 · {{n, number}}",
-      "events_other": "本设备上有 {{count, number}} 个事件",
+      "refusedWhy": {
+        "role": "该角色无权这样做",
+        "other": "服务器无法使用"
+      },
       "standing": {
         "live": "实时",
         "checking": "已连接",
@@ -3491,13 +3474,9 @@
         "checking": "已连接，但实时通道中断，所以本设备每隔几分钟检查一次更改。“立即同步”会马上检查。",
         "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
-        "tooOld": "这个应用版本太旧，收不到团队的更改。请到应用商店更新。",
-        "toReceive": "本设备仍在为其经文段落下载的文件：录音、学习指南和参考音频。",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "详细信息",
       "syncNowHelp": "立即发送等待中的内容，并获取新内容。",
-      "detailsHelp": "每一项等待中或被拒绝的更改，以及音频传输：供排查问题的人查看。",
       "eventHelp": "打开这项更改所涉及的经段。",
       "title": "同步与离线",
       "rowHelp": "打开本设备发送和接收的内容，以及为离线工作保存的内容。",
@@ -3509,13 +3488,11 @@
         "refusedHelp": "服务器未接受的更改，每项都附有原因。它们留在本设备上。",
         "uploads": "上传",
         "uploadsHelp": "本设备上按经段列出的等待上传的内容，以及已上传的内容。",
-        "downloads": "下载",
         "readyHelp": "离线之前，这部手机上是否已有你需要的内容。"
       },
       "down": {
         "count_other": "{{count, number}} 段录音待接收",
-        "files_other": "{{count, number}} 个文件待接收",
-        "offline": "重新联网后会检查新工作"
+        "files_other": "{{count, number}} 个文件待接收"
       }
     },
     "lock": {
@@ -3697,7 +3674,6 @@
         "needsChanges": "需要修改"
       },
       "outcomeStart": {
-        "recorded": "已录音",
         "looksGood": "没问题",
         "needsChanges": "需要修改"
       },
@@ -3726,35 +3702,15 @@
         "voiceNote": "在语音备注中说明了。"
       },
       "waitingOn": "等待{{name}}",
-      "waiting": "等待中",
-      "hero": {
-        "done": "完成",
-        "recording": "正在录音",
-        "notStarted": "未开始",
-        "feedbackForYou": "有反馈等你回应",
-        "inReview": "审核中",
-        "yourTurn": "轮到你：{{kind}}",
-        "next": "下一步：{{kind}}"
-      },
       "sheet": {
         "waitsFor": "等待{{step}}检查点。",
         "done": "这一步已完成。",
         "movedPast": "已说明原因越过检查点——后面的步骤可以继续。可以在“历史记录”中撤销。",
         "checkpoint": "检查点——后面的步骤要等这一步。"
       },
-      "caption": {
-        "latestOf_other": "{{count, number}} 个中最新的",
-        "recorded": "已录音",
-        "older_other": "较早 · 有 {{count, number}} 个更新的"
-      },
       "startsAfter": "在{{step}}检查点之后开始",
       "startsAfterCheckpoint": "在检查点之后开始",
-      "kindSays": "{{kind}}：{{says}}",
-      "notReviewed": "未审核",
-      "notReviewedHere": "这个版本未审核",
       "setAsideBecause": "已搁置：{{reason}}",
-      "notYet": "尚未进行",
-      "whoOnVersion": "{{who}}，针对{{version}}",
       "actions": {
         "reviewNow": "现在审核",
         "sendTo": "发送给{{target}}",
@@ -3854,7 +3810,6 @@
       "guestMessageNoName": "你好——能请你听一下{{language}}的{{passage}}，告诉我们你听懂了什么吗？"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "学习",
       "studyDone": "{{name}} · 已完成",
       "studySteps_other": "{{name}} · {{done}}/{{count, number}} 步",
@@ -3924,54 +3879,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "已完成",
-        "answered": "已回应反馈",
-        "current": "下一步",
-        "todo": "待做",
-        "locked": "已锁定",
-        "attention": "需要处理",
-        "waiting": "等待中",
-        "checkpoint": "检查点",
-        "movedPast": "已越过"
-      },
-      "kindOnVersion": "针对{{version}}的{{kind}}",
-      "recording": "录音",
-      "partsNotPublished": "录音片段已录好，还没有发布",
-      "notRecorded": "还没有录音",
-      "backToLatest": "回到最新版本",
-      "pill": {
-        "checkpoint": "检查点",
-        "next": "下一步",
-        "feedback": "反馈"
-      },
-      "eitherOrder": "顺序不限",
-      "anyOrder": "顺序不限",
-      "allOptions": "{{step}}，所有选项",
-      "stepOptions": "这一步的选项",
-      "done": "完成",
-      "allStepsDone": "{{flow}}的所有步骤都已完成。",
-      "hintSteps": "点按一个步骤来打开。在它的选项中，你可以请人帮忙、说明已经做过了，或者把它搁置。",
-      "hintVersions": "左右滑动，或点按 ‹ ›，查看每个版本经历了什么。",
-      "earlier": "较早的版本",
-      "newer": "较新的版本",
-      "versions": "版本",
-      "playVersion": "播放{{version}}",
-      "parts_other": "{{count, number}} 段",
-      "openRecording": "打开录音",
-      "madeAfter": "之后录制",
-      "madeAfterShow": "在{{label}}之后录制。显示那个版本",
       "voiceFeedback": "语音反馈",
-      "playVoiceFeedback": "播放语音反馈",
-      "theMade": "{{what}}",
       "playMade": "播放{{what}}",
-      "captured": "记录下来的内容",
-      "playCaptured": "播放记录下来的内容",
-      "ledToShow": "产生了{{version}}。显示它",
-      "ledTo": "产生了{{version}}",
-      "labelled": "<b>{{label}}：</b>{{text}}",
-      "keptWithReason": "已说明原因保持原样",
-      "showVersionHelp": "显示那个版本，以及它经历了什么。"
+      "captured": "记录下来的内容"
     },
     "page": {
       "skipReasons": {
@@ -4951,8 +4861,6 @@
       "notOnDeviceYet": "音频还不在本设备上。",
       "notOnDevice": "音频还不在本设备上",
       "couldNotSeek": "音频无法跳转（代码 {{code}}）。",
-      "rewindSource": "源音频后退 10 秒",
-      "forwardSource": "源音频前进 10 秒",
       "playAudio": "播放音频",
       "back10Help": "再听一遍最后几秒。",
       "note": "备注",
@@ -5147,55 +5055,6 @@
       "doneAskNobodyHelp": "完成{{version}}，不请任何人。团队可以听到，任何审阅者都可以检查。",
       "nextCheck": "下一项检查",
       "checkNowHelp": "完成{{version}}，然后打开下一项检查，由你现在自己来做。"
-    },
-    "tray": {
-      "help": "帮助",
-      "helpHint": "这个经段的关键词、学习内容、备注和历史记录",
-      "helpSub": "团队对这个经段的了解。",
-      "keyTerms": "关键词",
-      "studyPill": "{{pattern}}学习 {{done}}/{{total}}",
-      "notes": "备注",
-      "history": "历史记录",
-      "tied": "已关联到你的草稿。",
-      "noTerms": "这段经文里没有关键词。",
-      "noRendering": "还没有说法",
-      "termLabel": "{{term}}。{{rendered}}",
-      "termLabelTied": "{{term}}。{{rendered}}。已关联到你的草稿",
-      "noLanguageRendering": "还没有{{language}}说法",
-      "tiedBadge": "已关联",
-      "tying": "正在关联……",
-      "tie": "关联到你的草稿",
-      "recordFirst": "请先录一个片段，然后才能把术语关联到你的草稿。",
-      "allTerms": "所有关键词 →",
-      "studyTitle": "{{pattern}}学习 · {{passage}}",
-      "openStudy": "打开学习 →",
-      "anchor": {
-        "passage": "整个经段",
-        "draft": "一份草稿",
-        "verse": "第 {{verse}} 节",
-        "term": "关键词",
-        "study": "学习"
-      },
-      "notesEmpty": "你在这里留下的备注会跟着经段——审核人和下一位译者都会看到。",
-      "noteAdded": "已添加备注。",
-      "noteSheetSub": "针对整个经段。它会跟着经段进入审核和以后的版本。",
-      "saveNote": "保存备注",
-      "firstVersion": "这将是第一个版本。",
-      "firstRecording": "第一次录音。",
-      "saidInVoiceNote": "在语音备注中说明了。",
-      "playWhatChanged": "播放{{version}}中改了什么",
-      "helpButtonHelp": "打开这个经段的关键词、学习内容、备注和历史记录。",
-      "termsTabHelp": "显示这个经段中的关键词，以及你的语言怎么说。",
-      "studyTabHelp": "显示学习的各个步骤。数字表示已完成的步骤数和总步骤数。",
-      "notesTabHelp": "显示团队对这个经段的备注。",
-      "historyTabHelp": "显示到目前为止录过的每个版本，以及改了什么。",
-      "termHelp": "打开这个关键词：它的意思，以及怎么说。",
-      "termTiedHelp": "已关联到你的草稿。打开这个关键词：它的意思，以及怎么说。",
-      "tieHelp": "把这个关键词标记为已在你的草稿中说出。关联后无法撤销。",
-      "allTermsHelp": "打开所有关键词，而不只是这个经段的。",
-      "studyBarHelp": "学习完成了多少。每一步都完成后会变成绿色。",
-      "openStudyHelp": "打开这个经段的完整学习内容。",
-      "addNoteHelp": "对这个经段留一条语音或文字备注。它会跟着这个经段。"
     },
     "vad": {
       "recordedFor": "已录 {{time}}",
@@ -6105,17 +5964,9 @@
     },
     "parts": {
       "yourAnswer": "你的回答",
-      "questions": "问题",
-      "requiredCount_other": "{{count, number}} 个必答",
       "leftUnanswered": "未回答：",
-      "answer": "回答",
-      "cantAnswer": "无法回答？",
       "listen": "听",
-      "firstRecording": "第一次录音。",
-      "playVersion": "播放第 {{n}} 版",
-      "whatChanged": "改了什么：",
       "playWhatChanged": "播放改了什么",
-      "publishedBy": "由{{name}}发布 · {{when}}",
       "asked": "{{name}}请求的",
       "playDirections": "播放他们的说明",
       "toCompare": "要对比的{{kind}}",
@@ -6129,38 +5980,14 @@
       "btNote": "回译人的备注",
       "theirNote": "他们的备注",
       "playTheirNote": "播放他们的备注",
-      "recordings_other": "{{count, number}} 段录音",
-      "review": "审核",
-      "playRecorded": "播放他们录的内容",
-      "revised": "已修改：",
-      "kept": "保持原样：",
-      "newVersionAnswered": "已用新版本回应。",
-      "keptAsIs": "保持原样。",
-      "nothingElse": "没有说别的。",
-      "earlierReviews": "之前的审核 · {{kinds}}",
-      "fromTranslator": "来自译者",
       "playNote": "播放备注",
-      "teamStudy": "团队的学习 · {{pattern}}",
-      "notStarted": "未开始",
-      "studyIntro": "{{summary}}。团队在起草前学习了什么，说了什么。点按一个步骤，就能在原处看到他们的回答和备注。",
       "openStudy": "打开学习",
-      "bg": {
-        "source": "源文本",
-        "terms_other": "{{count, number}} 个术语",
-        "notes_other": "{{count, number}} 条备注",
-        "study": "团队的学习",
-        "earlier_other": "{{count, number}} 次之前的审核"
-      },
       "background": "背景",
-      "stagesLabel": "审核阶段",
-      "backToStage": "返回{{stage}}",
-      "stageOf": "{{stage}}，第 {{index, number}} 阶段，共 {{total, number}} 个阶段",
       "oneFewer": "减少一人",
       "oneMore": "增加一人",
       "people_other": "{{count, number}} 人",
       "howManyListened": "有多少人听了？",
-      "counterHelp": "更改听的人数。它会和审核一起写进记录。",
-      "cantAnswerHelp": "不回答这个问题。你要说明原因。"
+      "counterHelp": "更改听的人数。它会和审核一起写进记录。"
     },
     "screen": {
       "notInLanguage": "这个经段不在这个语言中",
@@ -6188,7 +6015,6 @@
       "whoIsListening": "谁在听？",
       "addDetails": "添加详细信息",
       "where": "地点",
-      "versionLatest": "第 {{n}} 版（最新）",
       "retellingRecorded": "复述已录好",
       "retelling": "复述",
       "answerIt": "回答",
@@ -6373,7 +6199,6 @@
       "hideNotes_other": "隐藏第 {{verse}} 节的备注",
       "atTime": "在 {{time}} 处",
       "findUnderMore": "可以在“更多圣经”中找一本。",
-      "noteAdded": "已添加备注——它会跟着这个经段",
       "noteOnVerse": "第 {{verse}} 节的备注",
       "noteOnVerseAt": "第 {{verse}} 节的备注 · 在 {{time}} 处",
       "playYourNoteAt": "播放你在 {{time}} 处的备注",
@@ -7103,7 +6928,6 @@
       "noAudioForChapter": "这一章没有音频。",
       "noVerses": "这个经段没有标明经节，所以无法与任何圣经文字对齐。",
       "moreBibles": "更多圣经",
-      "moreBiblesLabel": "更多圣经：查找并添加另一本圣经",
       "playIn": "用{{abbr}}播放这个经段",
       "forwardTen": "前进 10 秒",
       "playingVerse": "正在播放{{verse}}",
@@ -7117,11 +6941,8 @@
       "noTimings": "这段录音还没有经节时间点，所以不会高亮显示经节。",
       "missingChapters_other": "{{abbr}}中第 {{chapters}} 章没有音频。",
       "noBible": "这个经段还没有圣经。",
-      "findMore": "可以在“更多圣经”中找一本。",
       "verseLabel": "第 {{verse}} 节。{{text}}",
       "playsFromVerse": "从这一节开始播放",
-      "keyTerm": "{{term}}，关键词",
-      "keyTermTied": "{{term}}，关键词，已关联到你的草稿",
       "builtIn": "内置文字，在你的机构推荐圣经之前作为备用。",
       "sharedBy": "由{{org}}分享。",
       "copyright": "{{abbr}}：{{line}}",
@@ -7130,15 +6951,9 @@
       "chipLibrary": "资料库",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "文字 {{text}} · 音频 {{audio}}",
-      "fromRecommended": "推荐",
-      "fromMine": "我的圣经",
-      "fromPassage": "用于这个经段",
       "forwardHelp": "跳过接下来的几秒。",
       "termsHelp": "打开 Faith Comes By Hearing 关于使用 Bible Brain 的条款。",
-      "verseHelpNote": "选择这一节，以便对它添加备注。",
-      "verseHelpPlays": "从这一节开始播放。",
-      "verseHelpPlaysNote": "从这一节开始播放并选择它，以便对它添加备注。",
-      "versionHelp": "用这本圣经阅读和播放这个经段。"
+      "verseHelpPlays": "从这一节开始播放。"
     },
     "text": {
       "noBibleBrain": "本设备上没有设置 Bible Brain。",
@@ -7481,6 +7296,7 @@
     },
     "lists": {
       "here": "这里的关键词",
+      "added": "你的团队添加的",
       "from": "来自{{name}} · {{language}}",
       "inPassage": "在这个经段中",
       "saidAs": "{{verses}}（“{{form}}”）",
@@ -7842,6 +7658,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
+    "otherPeople": "本设备上其他人的工作",
     "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {

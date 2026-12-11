@@ -1,9 +1,12 @@
-// Breaking up a book: the change being made and saving it (breakup/BreakUpBook.tsx).
-import { languageName, privilegesFor, withBookBrokenUp, type LibraryItemView, type TemplateDoc } from '@langquest-next/core';
+// Breaking up a book: the change being made and saving it, and what the
+// language calls the book (breakup/BreakUpBook.tsx).
+import { newCommandId, languageName, privilegesFor, withBookBrokenUp, type EventSpec, type LibraryItemView, type TemplateDoc } from '@langquest-next/core';
+import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { useLibrary } from '../library/useLibrary';
 import { failureMessage } from '../diagnostics/report';
+import { t } from '../i18n';
 import { useTemplateUsers } from './useBreakup';
 import { publishChange } from './breakupActions';
 import { templateUsersFor, type TemplateUser } from './model';
@@ -104,4 +107,24 @@ export function useBookChange(ctx: Ctx, c: { book: string; bookName: string; doc
       }
     } satisfies BookChangeSheet
   };
+}
+
+/**
+ * What `language` calls the book (`v1.BookNameSet`, decision 74): its sheet
+ * open, the name typed, and Save, which closes the sheet once it is saved.
+ */
+export function useBookName(ctx: Ctx, book: string, language: string) {
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  async function saveName() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      await ctx.act([{ id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), type: 'v1.BookNameSet', payload: { book, name: trimmed } } as EventSpec], t('breakup.book.namedToast', { language, name: trimmed }));
+      setNaming(false);
+    } catch (e) {
+      ctx.toast(failureMessage('book name', e), 'problem');
+    }
+  }
+  return { naming, setNaming, name, setName, saveName };
 }

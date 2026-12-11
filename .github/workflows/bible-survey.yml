@@ -26,6 +26,7 @@ on:
     paths:
       - scripts/bible-survey.ts
       - scripts/bibleSurvey.ts
+      - server/bibleNumberings.ts
       - scripts/bible-survey-full.txt
       - .github/workflows/bible-survey.yml
   workflow_dispatch:

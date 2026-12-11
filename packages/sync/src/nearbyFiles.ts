@@ -9,7 +9,7 @@ import type { LanguageSessionOptions } from './languageSession';
 import { nearbyKeepOf } from './nearbyKeep';
 import type { NearbyMarks } from './nearbyMarks';
 import { filesFingerprint } from './nearbyPartners';
-import type { NearbyFileMoves, NearbyFetchJob } from './nearbySession';
+import type { NearbyFileMoves, NearbyFetchJob } from './nearbySessionTypes';
 import type { SyncClient } from './syncClient';
 import { TransferWorker } from './transferWorker';
 import { OfflineError } from './types';

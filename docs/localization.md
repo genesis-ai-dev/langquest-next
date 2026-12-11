@@ -64,11 +64,16 @@ in their first lines (`DevMenu.tsx`, `dev.ts`, and the Bible text samples).
 
 ## Words from core and the server
 
-`packages/core` stays English and pure. `src/coreText.ts` says its words in
-the language showing: review states, the shipped kinds of review (unless an
-organization renamed them), a passage's one-line state, core's command
-errors, licenses and the books of the Bible. A server message (a Supabase
-error) is shown through a key for its code, or a general message.
+`packages/core` stays pure, and where it decides something a person reads
+it answers with a key, not English: a passage's one-line state
+(`passageSummary` returns which line it is and the ids it names) and a
+command's refusal (`CommandError.code`; its English message is for logs, the
+admin API and tests). `src/i18n/coreText.ts` says them in the language
+showing, with review states, the shipped kinds of review (unless an
+organization renamed them), licenses and the books of the Bible; it never
+matches core's English. A refusal whose code has no words in the catalog yet
+shows core's English. A server message (a Supabase error) is shown through a
+key for its code, or a general message.
 
 ## Right to left
 

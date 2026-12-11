@@ -24,7 +24,7 @@ export const STARTING_WORDS = {
   retrying: 'nearby.startingRetry'
 } as const satisfies Record<StartingLook, string>;
 
-export interface StartingFacts {
+interface StartingFacts {
   /** When the page began to say "Starting…"; null where it does not. */
   since: number | null;
   now: number;

@@ -4,12 +4,12 @@
 
 /** A verse's top and bottom in the scrolled words, and the part of them on screen. */
 export interface Box { top: number; bottom: number }
-export interface Shown { y: number; h: number }
+interface Shown { y: number; h: number }
 
 /** Room left above the verse scrolled to, so the one before it still shows. */
 export const ABOVE = 48;
 
-export function inView(b: Box | null, shown: Shown): boolean {
+function inView(b: Box | null, shown: Shown): boolean {
   return !!b && b.top >= shown.y && b.bottom <= shown.y + shown.h;
 }
 

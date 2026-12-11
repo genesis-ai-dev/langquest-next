@@ -146,7 +146,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/linear-sync.mjs scripts/tutorial-review.mjs scripts/card-words.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What is new
         id: watch
@@ -180,7 +180,7 @@ jobs:
         if: steps.watch.outputs.look != '0'
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -250,7 +250,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/linear-sync.mjs scripts/tutorial-review.mjs scripts/card-words.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       # Why a pull request of the team did not get into main, when `follow` handed this issue back.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -275,7 +275,7 @@ jobs:
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
       - name: The issue manager writes a fix
         id: manager
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
           # The manager's effort. A Claude Code that does not know the name runs at its own.
@@ -305,7 +305,7 @@ jobs:
         if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}
         # A resume that fails must not stop the patch step: the run then counts as ENDED, as before.
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: ${{ env.FIX_EFFORT }}
           PROD_READ_RELAY: http://127.0.0.1:47615
@@ -548,14 +548,14 @@ jobs:
       - name: Is a review needed
         id: need
         run: |
-          mkdir -p "$RUNNER_TEMP/vet" .user-issues-vet && cp scripts/agent-team.mjs scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/vet/"
+          mkdir -p "$RUNNER_TEMP/vet" .user-issues-vet && cp scripts/agent-team.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/vet/"
           node scripts/agent-team.mjs review-needed "$RUNNER_TEMP/team"
           if [ -f "$RUNNER_TEMP/team/fix/fix.patch" ]; then cp "$RUNNER_TEMP/team/fix/fix.patch" .user-issues-vet/fix.patch; fi
           if [ -f "$RUNNER_TEMP/team/fix/fix.json" ]; then cp "$RUNNER_TEMP/team/fix/fix.json" .user-issues-vet/fix.json; fi
           node scripts/agent-team.mjs pictures "$RUNNER_TEMP/team/picture" .user-issues-vet
       - name: The reviewer reads the change
         if: steps.need.outputs.yes == 'true'
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: high
         with:
@@ -727,7 +727,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the step after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/linear-sync.mjs scripts/tutorial-review.mjs scripts/card-words.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What the team fixed, in its own words, and today's facts
         id: facts
@@ -748,7 +748,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -764,7 +764,7 @@ jobs:
         if: steps.facts.outputs.team == '1'
         timeout-minutes: 55
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}

@@ -24,7 +24,7 @@ export const EVERY_LANGUAGE_ORG = 'org-v2-everylanguage';
 /** The board's column for projects that do not come over. */
 export const SKIP = 'skip';
 /** What an organization of several projects is called until its people name it. */
-export const TO_BE_NAMED = 'To be named';
+const TO_BE_NAMED = 'To be named';
 
 /** A name to show others, or null when it is an email address: v2 usernames and project names sometimes are. */
 export function shownName(name: string | null | undefined): string | null {
@@ -54,7 +54,7 @@ export interface BoardPerson {
   email: string | null;
 }
 
-export interface BoardOrg {
+interface BoardOrg {
   id: string;
   name: string;
   /** Made by the import, or an organization that already exists here (chosen on the board). */
@@ -63,7 +63,7 @@ export interface BoardOrg {
 
 export type Why = 'everylanguage' | 'owner' | 'test' | 'nobody';
 
-export interface Placement {
+interface Placement {
   projectId: string;
   /** An organization's id, or `SKIP`. */
   orgId: string;

@@ -56,7 +56,7 @@ export function articleIn(part: LibraryDoc | null | undefined, id: string): Dict
 }
 
 /** An article as a search result: its dictionary and its word. */
-export interface Found { itemId: string; name: string; word: DictionaryWord }
+interface Found { itemId: string; name: string; word: DictionaryWord }
 
 /** The words typed, in every dictionary: those that are exactly what was typed (as a word or its meaning) first, then each dictionary's best, then the next. */
 export function searchAll(dicts: readonly DictionaryHere[], typed: string, max = 40): Found[] {

@@ -7,7 +7,8 @@ import {
 import { FILE, PART_KINDS } from '../src/keptLanguage';
 import { admitDoc, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
-import { joinOnlyKeep, joinOnlyPort, JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbyJoinInviter, type NearbyJoinNewcomer, type NearbySessionReport } from '../src/nearbySession';
+import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
+import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { LanguageSession, type LocalFiles } from '../src/languageSession';
 import { nearbyClient } from '../src/nearbyClient';
 import { nearbyFiles, type NearbyFetchFile } from '../src/nearbyFiles';
@@ -20,7 +21,7 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 import { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyPair, type MemoryFiles, type MemoryNearbyPair } from '../src/testing/memoryNearbyLink';
-import { OfflineError, type EventStore, type Transport } from '../src/types';
+import { OfflineError, type Transport } from '../src/types';
 import { LANG, NOW, ORG, signerFor, STORES, teammate, worker, type Teammate } from './nearbyFixtures';
 import { certified, newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 

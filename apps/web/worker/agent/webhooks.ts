@@ -46,7 +46,7 @@ export const DELIVERIES_KEPT = 100;
 
 export const SECRET_PREFIX = 'whsec_';
 
-export interface WebhookInput {
+interface WebhookInput {
   url: string;
   events: WebhookEvent[];
   languageIds: string[] | null;
@@ -55,7 +55,7 @@ export interface WebhookInput {
 type Refused = { status: number; code: string; error: string };
 
 /** An https address with a name, not an address literal: a webhook must reach a server the app runs, not this network. */
-export function webhookUrlError(raw: unknown): string | null {
+function webhookUrlError(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 2000) return 'url must be an https address of at most 2000 characters.';
   let u: URL;
   try {
@@ -107,7 +107,7 @@ export async function signature(secret: string, unixSeconds: number, body: strin
 // ---- what a language shows, and how it changed --------------------------------------
 
 /** One passage as far as changes go: what the passage list shows of it, without counts and links. */
-export interface PassageMark {
+interface PassageMark {
   /** label, order, parentUnitId, kind and path: a change is unit.updated. */
   unit: [string, string, string | null, string, string];
   take: string | null;
@@ -173,7 +173,7 @@ function digestOfPassages(state: LanguageState, unitIds: readonly string[]): Dig
   return out;
 }
 
-export interface Change {
+interface Change {
   type: ChangeType;
   unitId: string;
 }

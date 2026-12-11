@@ -1,6 +1,6 @@
 import { Suspense, type ComponentType } from 'react';
 import { View } from 'react-native';
-import { readModule, registerLoader, type Loader } from './lazyModules';
+import { readModule, registerLoader, type Loader } from '../ui/lazyModules';
 import type { Ctx } from './ctx';
 import { C } from '../ui/theme';
 

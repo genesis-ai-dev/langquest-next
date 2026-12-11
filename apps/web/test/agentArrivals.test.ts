@@ -1,5 +1,6 @@
+import { describe, expect, it } from 'vitest';
 import { encodeHlc } from '@langquest-next/core';
-import { Arrivals, wantOrigin, wantV2Version, type VersionOrigin } from '../worker/agent/view';
+import { Arrivals, wantOrigin, wantV2Audio, wantV2Review, wantV2Version } from '../worker/agent/viewReads';
 
 /**
  * A page of the passage list is held whole until its one question about when
@@ -8,14 +9,18 @@ import { Arrivals, wantOrigin, wantV2Version, type VersionOrigin } from '../work
  * same recordings, and listing them with include=versions asked about each
  * recording once for every version that named it: about 2.5 million entries
  * held for one page, and the organization's Durable Object ran out of memory
- * on every try. What a page holds must grow with the recordings it names, not
- * with how often they are named.
+ * on every try. The audio lists (include=audio and approvedAudio) asked the
+ * same way, one use for each part. What a page holds must grow with the
+ * recordings it names and the lists it builds, not with how often a
+ * recording is named.
  */
 
+type Origin = 'app_recording' | 'web_upload' | 'mixed';
 const T0 = 1_790_000_000_000;
 const imported = (n: number) => encodeHlc(T0 + n, 0, 'v2import');
 const hashOf = (i: number) => i.toString(16).padStart(64, '0');
-const item = () => ({ v2UploadedAt: null as string | null, origin: 'app_recording' as VersionOrigin });
+const item = () => ({ v2UploadedAt: null as string | null, origin: 'app_recording' as Origin });
+const card = (hash: string) => ({ hash, v2UploadedAt: null as string | null, origin: 'app_recording' as 'app_recording' | 'web_upload' });
 
 describe('the times a page of passages asks for', () => {
   it('holds each recording once, however many versions name it', async () => {
@@ -25,7 +30,7 @@ describe('the times a page of passages asks for', () => {
     const arrivals = new Arrivals();
     const versions = Array.from({ length: VERSIONS }, (_, v) => {
       const out = item();
-      const ver = { hlc: imported(v), cardHashes: parts };
+      const ver = { hlc: imported(v), cardHashes: [...parts] };
       wantV2Version(arrivals, ver, out);
       wantOrigin(arrivals, ver, out);
       return out;
@@ -76,9 +81,55 @@ describe('the times a page of passages asks for', () => {
     expect(asked.filter((k) => k.endsWith(hashOf(4)))).toEqual([]);
   });
 
+  it('holds one use for each audio list, not two for each part', async () => {
+    const PASSAGES = 500;
+    const PARTS = 90;
+    const arrivals = new Arrivals();
+    // include=audio and include=approvedAudio on the same imported version: two lists of the same parts a passage.
+    const lists = Array.from({ length: PASSAGES }, (_, p) => {
+      const hashes = Array.from({ length: PARTS }, (_, i) => hashOf(p * PARTS + i));
+      const heard = hashes.map(card);
+      const approved = hashes.map(card);
+      wantV2Audio(arrivals, heard);
+      wantV2Audio(arrivals, approved);
+      return [heard, approved];
+    });
+    // Two keys a part (its file, its upload mark) and one use a list.
+    expect(arrivals.held).toBe(2 * PASSAGES * PARTS + 2 * PASSAGES);
+
+    const first = hashOf(0);
+    const second = hashOf(1);
+    await arrivals.stamp(async () => new Map([
+      [`v2:file:${first}`, '2025-03-01T00:00:00.000Z'],
+      [`v2:upload:${second}`, '2025-03-02T00:00:00.000Z']
+    ]));
+    for (const list of lists[0]!) {
+      expect(list[0]).toEqual({ hash: first, v2UploadedAt: '2025-03-01T00:00:00.000Z', origin: 'app_recording' });
+      expect(list[1]).toEqual({ hash: second, v2UploadedAt: null, origin: 'web_upload' });
+      expect(list[2]).toEqual(card(hashOf(2)));
+    }
+  });
+
+  it('stamps an imported review with v2 time, and asks nothing for a review made in Next', async () => {
+    const arrivals = new Arrivals();
+    const fromV2 = { v2UploadedAt: null as string | null };
+    const madeHere = { v2UploadedAt: null as string | null };
+    wantV2Review(arrivals, { id: 'r-v2', hlc: imported(0) }, fromV2);
+    wantV2Review(arrivals, { id: 'r-next', hlc: encodeHlc(T0, 0, 'phone-1') }, madeHere);
+    const asked: string[] = [];
+    await arrivals.stamp(async (keys) => {
+      asked.push(...keys);
+      return new Map([['v2:review:r-v2', '2025-04-01T00:00:00.000Z']]);
+    });
+    expect(asked).toEqual(['v2:review:r-v2']);
+    expect(fromV2.v2UploadedAt).toBe('2025-04-01T00:00:00.000Z');
+    expect(madeHere.v2UploadedAt).toBeNull();
+  });
+
   it('asks nothing when no item wants a time', async () => {
     let asked = 0;
     await new Arrivals().stamp(async () => { asked += 1; return new Map(); });
+    await (() => { const a = new Arrivals(); wantV2Audio(a, []); return a.stamp(async () => { asked += 1; return new Map(); }); })();
     expect(asked).toBe(0);
   });
 });

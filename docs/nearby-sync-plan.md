@@ -227,8 +227,8 @@ framework.
 ## 5. The design
 
 One word says how a copy got here and others say why a file is kept, because one copy can
-serve both purposes in section 1. These are working terms; people see "Holding N for
-teammates". "Peer" is avoided throughout, because Peer Review is a real review kind
+serve both purposes in section 1. These are working terms; people see "Holding for
+teammates: N". "Peer" is avoided throughout, because Peer Review is a real review kind
 (`kindId: 'peer'`).
 
 | Word | Means |
@@ -308,7 +308,8 @@ need their own rule:
   (`apps/mobile/src/account/useUnsent.ts`, `languageSession.ts`), and wait for the next
   session on the phone.
 - **Refusals are counted per stream, not per person.** A teammate's refused copy is listed
-  on the Sync screen but does not drive the indicator (`syncStanding.ts`).
+  under the Sync screen's Refused by the server but does not drive the indicator
+  (`syncStanding.ts`).
 - **`count` now includes nearby rows.** `SyncInspection` gains a nearby count, and the
   fleet's `caughtUp` requires it to be zero.
 
@@ -1022,9 +1023,10 @@ protocol version.
   line naming the author (section 5.4). With "Hold teammates' recordings" off it says "This
   phone can carry the team's work, but not all of their recordings", with the row one tap
   away, so one person on a team where everyone wears a disguise can still carry.
-- The Sync screen gains "Holding N for teammates", counting recordings, shown whenever the
-  phone holds some, even after the organization turns it off. A teammate's refused copy is
-  listed there too, with Try again, but does not drive the indicator (section 5.2). The
+- Share nearby's Ready to carry says "Holding for teammates: N", counting recordings (the Sync
+  screen said it too until 2026-12-10). A teammate's refused copy is named under the Sync
+  screen's Refused by the server, with why in plain words, but does not drive the indicator
+  (section 5.2; docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
   sync icon's number keeps its meaning (decision 165), but it does count a teammate's
   recordings waiting to upload, which is true of this phone. So do decision 166's upload
   bar and Waiting list: a phone holding backups shows the amber bar while offline, and
@@ -1353,18 +1355,18 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | core | `blobs.ts` | A third argument to `lostFilesOf`, and `forScope` exported. `nearbyEvictableOf`, `nearbyShedOf` and `backupsConfirmedOf` are in `nearbyHoldings.ts`, behind the nearby entry, since they take marks and no plan. In phase 4, `filesNamedBy`. |
 | sync | `nearbyLink.ts` | `NearbyLink`, `NearbyRadio`, `NEARBY_MESSAGE_MAX`. |
 | sync | `nearbyWire.ts` | The messages below, `encodeMessage`, `parseMessage`. |
-| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. |
-| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. |
+| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. Since 2026-12-10 its types and options are in `nearbySessionTypes.ts` and `nearbySessionOptions.ts`, Let someone in's ports in `nearbyJoinPorts.ts`, the radio plan and `bringUp` in `nearbyArrange.ts`, and the copy and files steps in `nearbyCopyStep.ts` and `nearbyFilesStep.ts`. |
+| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. The room's options and events are in `nearbyRoomOptions.ts`, its cadence's clock in `nearbyCadence.ts`. |
 | sync | `nearby.ts` | The barrel behind the `./nearby` entry in `packages/sync/package.json`. Absent from `index.ts`. |
 | sync | `nearbyClient.ts` | `nearbyClient(platform)`, `NearbyPort`: signing, receiving, the sender's reads, the door again, attesting, the sweep and settling batches, through a narrow port onto `SyncClient`'s private state. A client takes it as its `nearby` argument, which only the Android app passes. |
-| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. |
+| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. Its options, records and checkpoint rows are in `syncClientOptions.ts`, `syncRecords.ts` and `checkpoints.ts`. |
 | sync | `types.ts`, `sqliteStore.ts`, `memoryStore.ts` | The store below, on both stores. |
 | sync | `languageFiles.ts`, `languageSession.ts`, `nearbyMarks.ts`, `nearbyFiles.ts` | `holdChoice`, `mayUpload`, `fetchFile` and `nearbyFiles` on `LanguageSession`, own-file counts and `holding`, the multi-list `reclaim`. Behind the nearby entry: the marks (a `nearby_files` table in the ledger's database) and `nearbyFiles(platform)`, which holds the wanted list, serving, the third worker, level 2, shedding and a confirmed backup going. |
 | sync | `testing/memoryNearbyLink.ts`, `testing/fleet/nearby.ts` | `memoryNearbyPair`, `fakeSigner`, and the fleet's time and link for the room. |
 | app | `modules/nearby-link/` | Native (section 5.9). `src/wire.ts` and `test-vectors.json` hold the id, mask, frame and pipe formats, and both vitest and JUnit read them. |
 | app | `src/nearby/` | `nearbyLink.ts` and `nearbyLink.android.ts` (the binding, sign, verify, `@noble/curves`), `useNearby.ts`, `useNearbyIdentity.ts` and `.android`, `nearbyModel.ts`, `nearbyPermissionsModel.ts`, `NearbyRow.tsx` and `.android`, and in phase 6 `useFirstContact.ts`. `src/shell/useAppCovered.ts` and `.android`, `src/shell/NearbyCoverNotes.tsx` and `.android`, the disguised phone's words in `src/disguise/i18n`. |
 | app | `src/server/nearby.ts`, `src/server/nearbyKey.ts` | Certificate, attestation, relay and join calls, plain with no hooks; the install key in `secureStorage`. In phase 6, `src/server/localPerson.ts`. |
-| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen. Not split by platform: `screenContracts.test.ts` reads every file there. |
+| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen; their parts are `src/nearby/shareParts.tsx` and `src/nearby/letInParts.tsx`. Not split by platform: `screenContracts.test.ts` reads every file there. |
 | worker | `apps/web/worker/nearby.ts`, `relay.ts` | `POST /api/nearby/certificate`, `POST /api/nearby/attest`, `POST /api/nearby/join`, `POST /api/relay`, written as literals so `server-calls` sees them. In phase 6, `GET /apk/*`. |
 
 `@langquest-next/sync/nearby` needs an exception at `eslint.config.mjs:32`, which refuses
@@ -5609,7 +5611,7 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 
 - **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
   right, with the sync status (`SyncIndicator`), the Share nearby button
-  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  (`nearby/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
   phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
   else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
   Me), and the ?. Both open their screens
@@ -5631,9 +5633,10 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
   Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
 - **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
-- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
-  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
-  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Work** has no Share nearby card. **Sync and offline** has one row, Share nearby, whose line is
+  the switch's (`switchWords`). Until 2026-12-10 it had a second, Give LangQuest to a new person,
+  which is Share nearby's alone now (`joinRows`;
+  docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
@@ -5677,7 +5680,7 @@ rows. Carl asked for one view on Share nearby, and for the fold to go
   row. Offline, where the phone shares while LangQuest is open, a line says until when
   (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
 - **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
-- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+- **Sync and offline** keeps Share nearby's row.
   `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
   does "Teammates nearby", from all 16 catalogs. No new words.
 - **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
@@ -5858,7 +5861,7 @@ meeting, the page's own room after a press.
   `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
   phone with the organization's certificate but no key for the language says `no-key`, where the
   header's sheet said "not here yet".
-- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+- **The header's button** (`nearby/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
   (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
   Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
   the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom

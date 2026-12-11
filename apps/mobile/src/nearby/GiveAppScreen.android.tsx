@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import type { Ctx } from '../shell/ctx';
@@ -10,6 +10,7 @@ import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
 import { megabytes, pageAddress, quickShareSteps, sentShown, wifiCode, type GiveEnd, type GiveFail, type GiveWay, type QuickShareOn, type QuickShareStep } from './giveAppModel';
 import { LetInCode } from './LetInCode';
+import { Waiting } from './letInParts';
 import { NearbyIntro } from './NearbyIntro';
 import { useGiveApp } from './useGiveApp';
 import { useLetInOffered } from './useLetIn';
@@ -223,18 +224,3 @@ function QuickShareSteps(props: { letIn: boolean }) {
     </Card>
   );
 }
-
-function Waiting(props: { text: string }) {
-  return (
-    <Card>
-      <View style={styles.line}>
-        <ActivityIndicator color={C.primary} />
-        <Text style={[txt.body, { flex: 1 }]}>{props.text}</Text>
-      </View>
-    </Card>
-  );
-}
-
-const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.md }
-});

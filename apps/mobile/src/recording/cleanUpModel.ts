@@ -35,11 +35,6 @@ export function snapPlace(x: number): number {
   return p >= 1 - SNAP ? 1 : p <= SNAP ? 0 : p;
 }
 
-/** The slider's place for a limit (`limitAt` the other way). */
-export function placeOf(limitDb: number | null): number {
-  return limitDb === null ? 1 : Math.min(1, Math.max(0, Math.log(limitDb / 6) / Math.log(8)));
-}
-
 /**
  * How much of the part as recorded the sound keeps beside the cleaned one,
  * as deepFilter.ts mixGain: at most `limitDb` taken out, so the noise left

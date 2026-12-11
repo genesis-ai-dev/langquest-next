@@ -2,10 +2,9 @@
 // ONB-1, ONB-2, AUTH-3).
 import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
-import {
-  firstName, groupByRead, joinRequestIdOf, ownName, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
-  WELCOME_POINTS, withArticle
-} from '../src/account/accountText';
+import { groupByRead, ownName, updateText } from '../src/account/accountText';
+import { joinRequestIdOf } from '../src/notifications/notificationTarget';
+import { teamLabel, VISION_STEPS, welcomeRoleFor, WELCOME_POINTS } from '../src/auth/authText';
 
 const people: Record<string, string> = { sarah: 'Sarah Kim', ayen: 'Ayen Deng', me: 'You' };
 const words = {
@@ -53,11 +52,6 @@ describe('inbox words', () => {
     expect(joinRequestIdOf('plain-id')).toBeNull();
     expect(joinRequestIdOf(JSON.stringify(['org1', 'task', 'admin', 'x']))).toBeNull();
   });
-
-  it('uses first names', () => {
-    expect(firstName('Sarah Kim')).toBe('Sarah');
-    expect(firstName('You')).toBe('You');
-  });
 });
 
 describe('welcome', () => {
@@ -83,11 +77,6 @@ describe('welcome', () => {
     expect(teamLabel({ level: 'language', languageId: 'L9' }, names)).toBe('Wycliffe Associates');
     expect(teamLabel({ level: 'org' }, names)).toBe('Wycliffe Associates');
     expect(teamLabel(undefined, names)).toBe('Wycliffe Associates');
-  });
-
-  it('uses the right article', () => {
-    expect(withArticle('Translator')).toBe('a Translator');
-    expect(withArticle('Organization Admin')).toBe('an Organization Admin');
   });
 
   it("has three short Vision cards (ONB-2), in the demo's words", () => {

@@ -860,7 +860,7 @@ Expected:
 - "Earlier" lists Version 2 and Version 1, with "What changed in Version 2".
 - On a passage with nothing recorded (P-Q4 before REC-030), "Earlier" is not offered.
 
-Decided (2026-10-13), the docs were stale: decision 71's amendment of 2026-10-08 names the workspace's chips (Bible, Guide, Key words, Notes and Earlier) as the agreed design, so the chips are right and `docs/ux/screen-path.md`'s "Help (key terms, study, notes, history)" tray is out of date. `src/recording/WorkspaceTray.tsx` (the old Help tray) and its `recording.tray.*` words are used by no screen and can go. In the fixture world P-NEW has no FIA guide (no Study step), so "Guide" is not offered there; the web run then checks the other four and notes the precondition.
+Decided (2026-10-13), the docs were stale: decision 71's amendment of 2026-10-08 names the workspace's chips (Bible, Guide, Key words, Notes and Earlier) as the agreed design, so the chips are right and `docs/ux/screen-path.md`'s "Help (key terms, study, notes, history)" tray is out of date. The old Help tray (`src/recording/WorkspaceTray.tsx`) and its `recording.tray.*` words, which no screen used, are gone. In the fixture world P-NEW has no FIA guide (no Study step), so "Guide" is not offered there; the web run then checks the other four and notes the precondition.
 
 ### REC-039 Notes from the workspace
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -976,7 +976,7 @@ Expected:
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Auto
 
 Preconditions:
-- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, uses P-T after REC-023 and records up to five parts first.)
+- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, slides over P-DRAFT's two parts.)
 
 Steps:
 1. Press on Part 3's space and slide down to Part 5's space without lifting.
@@ -985,6 +985,8 @@ Expected:
 - No toast shows; one Undo takes back the whole slide.
 - Parts 3 to 5 take the next verses in order.
 - A space that cannot take a verse (every verse is used) shakes when tapped and changes nothing.
+
+Fixed (2026-12-10): on a phone the slide never started, because the app read where the finger went down before React Native had noted it. It reads the touch itself now, and the pane stays still under the finger, so the rows stay where they were measured (`verseParts.tsx`). The phone flow had needed a microphone signal, so no run had shown it.
 
 ### REC-044 A verse left for later, then tap its place and record
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

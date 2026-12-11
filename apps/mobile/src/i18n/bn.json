@@ -1091,7 +1091,6 @@
       "ownList": "আপনার নিজের তালিকা"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "সহকর্মী যাচাই",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "{{name}} এখন {{language}}-এ আছে"
     },
     "page": {
-      "title": "কী তাদের সাহায্য করে",
       "addMore": "আরও যোগ করুন",
       "addToOffer": "কিছু দিতে আরও যোগ করুন",
       "bibles": "বাইবেল",
@@ -1436,9 +1434,7 @@
       "guideSub": "অন্যদের ভাগ করা একটি অনুসরণ করুন, বা নিজেরটা লিখুন",
       "note": "অনুবাদকদের জন্য একটি নোট",
       "noteSub": "রেকর্ড করার আগে যা জানা দরকার",
-      "keyWordsSub": "যে শব্দগুলো প্রতিবার একইভাবে বলতে হয়",
-      "library": "আপনার লাইব্রেরির সবকিছু",
-      "librarySub": "প্রশ্নের সেট, ভাগ করা ও আরও অনেক কিছু"
+      "keyWordsSub": "যে শব্দগুলো প্রতিবার একইভাবে বলতে হয়"
     },
     "checks": {
       "onlyChoosers": "যারা ঠিক করেন কে যাচাই করবেন শুধু তারাই এটি বদলাতে পারেন।",
@@ -2345,11 +2341,6 @@
         "label": "সবার কাজ দেখা",
         "desc": "যেখানে তাদের ভূমিকা খাটে সেখানে মানচিত্র ও অনুচ্ছেদের রেকর্ড দেখা, না বদলে"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "কাজ করা",
-      "checkTheWork": "কাজ যাচাই করা",
-      "runTheTeam": "দল চালানো"
     },
     "referenceKinds": {
       "tmf": {
@@ -3569,24 +3560,14 @@
       "refused": "সার্ভার এই সংস্থার জন্য এই অ্যাকাউন্টকে অনুমতি দেয়নি।",
       "tooOld": "সিঙ্ক করতে অ্যাপটি আপডেট করুন।",
       "tooOldSends": "এই অ্যাপটি আপনার দলের পরিবর্তন পাওয়ার জন্য খুব পুরোনো। আপনার নিজের কাজ তবুও পাঠানো হয়।",
-      "waitingUpload": "আপলোডের অপেক্ষায়",
-      "refusedByServer": "সার্ভার ফিরিয়ে দিয়েছে",
-      "latestConfirmed": "সর্বশেষ নিশ্চিত",
-      "localCheckpoint": "ডিভাইসের চেকপয়েন্ট",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "অডিও আপলোড হচ্ছে",
-      "audioDown": "অডিও ডাউনলোড হচ্ছে",
-      "transferIdle": "{{label}}: কিছু নেই",
-      "transferBusy": "{{label}}: {{total, number}}টির মধ্যে {{done, number}}টি, {{speed}}",
-      "left_one": "{{count, number}}টি বাকি · {{speed}}",
-      "left_other": "{{count, number}}টি বাকি · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "অপেক্ষায় · {{n, number}}",
       "refusedCount": "ফিরিয়ে দেওয়া · {{n, number}}",
-      "events_one": "এই ডিভাইসে {{count, number}}টি ঘটনা",
-      "events_other": "এই ডিভাইসে {{count, number}}টি ঘটনা",
+      "refusedWhy": {
+        "role": "এই ভূমিকার জন্য অনুমতি নেই",
+        "other": "সার্ভার এটি ব্যবহার করতে পারেনি"
+      },
       "standing": {
         "live": "লাইভ",
         "checking": "সংযুক্ত",
@@ -3600,13 +3581,9 @@
         "checking": "সংযুক্ত, কিন্তু লাইভ চ্যানেল বন্ধ, তাই এই ডিভাইস কয়েক মিনিট পরপর পরিবর্তন খোঁজে। এখনই সিঙ্ক করুন সঙ্গে সঙ্গে খোঁজে।",
         "offline": "কোনো সংযোগ নেই। আপনি যা করেন সব এই ডিভাইসে রাখা থাকে, আবার অনলাইনে এলে নিজে থেকেই চলে যায়।",
         "refused": "সার্ভার এই ডিভাইস থেকে পরিবর্তন নিচ্ছে না। আপনার কাজ এখানে রাখা আছে।",
-        "tooOld": "এই অ্যাপটি আপনার দলের পরিবর্তন পাওয়ার জন্য খুব পুরোনো। স্টোর থেকে আপডেট করুন।",
-        "toReceive": "এই ডিভাইস তার অনুচ্ছেদগুলোর জন্য এখনো যে ফাইল ডাউনলোড করছে: রেকর্ডিং, অধ্যয়ন নির্দেশিকা ও রেফারেন্স অডিও।",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "বিস্তারিত",
       "syncNowHelp": "যা অপেক্ষায় আছে তা পাঠায় এবং যা নতুন তা আনে, এখনই।",
-      "detailsHelp": "অপেক্ষায় থাকা বা ফিরিয়ে দেওয়া প্রতিটি পরিবর্তন, আর অডিও আদান-প্রদান: যিনি সমস্যা ঠিক করছেন তার জন্য।",
       "eventHelp": "এই পরিবর্তনটি যে অংশ নিয়ে, সেটি খোলে।",
       "title": "সিঙ্ক ও অফলাইন",
       "rowHelp": "এই ডিভাইস কী পাঠায় ও পায়, আর সংযোগ ছাড়া কাজের জন্য কী রাখে তা খোলে।",
@@ -3619,15 +3596,13 @@
         "refusedHelp": "যে পরিবর্তনগুলো সার্ভার নেয়নি, প্রতিটির কারণসহ। এগুলো এই ডিভাইসে থাকে।",
         "uploads": "আপলোড",
         "uploadsHelp": "এই ডিভাইসে অংশ অনুযায়ী কী আপলোডের অপেক্ষায় আছে, আর কী আপলোড হয়েছে।",
-        "downloads": "ডাউনলোড",
         "readyHelp": "অফলাইনে যাওয়ার আগে আপনার যা লাগবে তা এই ফোনে আছে কি না।"
       },
       "down": {
         "count_one": "{{count, number}}টি রেকর্ডিং পেতে বাকি",
         "count_other": "{{count, number}}টি রেকর্ডিং পেতে বাকি",
         "files_one": "{{count, number}}টি ফাইল পেতে বাকি",
-        "files_other": "{{count, number}}টি ফাইল পেতে বাকি",
-        "offline": "আবার অনলাইনে এলে নতুন কাজ খোঁজে"
+        "files_other": "{{count, number}}টি ফাইল পেতে বাকি"
       }
     },
     "lock": {
@@ -3816,7 +3791,6 @@
         "needsChanges": "পরিবর্তন দরকার"
       },
       "outcomeStart": {
-        "recorded": "রেকর্ড হয়েছে",
         "looksGood": "ঠিক আছে",
         "needsChanges": "পরিবর্তন দরকার"
       },
@@ -3847,37 +3821,15 @@
         "voiceNote": "ভয়েস নোটে ব্যাখ্যা করা হয়েছে।"
       },
       "waitingOn": "{{name}}-এর অপেক্ষা",
-      "waiting": "অপেক্ষায়",
-      "hero": {
-        "done": "হয়ে গেছে",
-        "recording": "রেকর্ডিং চলছে",
-        "notStarted": "শুরু হয়নি",
-        "feedbackForYou": "আপনার উত্তর দেওয়ার মতো মতামত আছে",
-        "inReview": "পর্যালোচনা চলছে",
-        "yourTurn": "আপনার পালা: {{kind}}",
-        "next": "পরবর্তী: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "{{step}} চেকপয়েন্টের অপেক্ষায়।",
         "done": "এই ধাপ শেষ।",
         "movedPast": "কারণসহ চেকপয়েন্ট পার করা হয়েছে — পরের ধাপগুলো এগোতে পারে। ইতিহাস থেকে এটি আগের অবস্থায় ফেরান।",
         "checkpoint": "চেকপয়েন্ট — পরের ধাপগুলো এটির অপেক্ষা করে।"
       },
-      "caption": {
-        "latestOf_one": "{{count, number}}টির মধ্যে সর্বশেষ",
-        "latestOf_other": "{{count, number}}টির মধ্যে সর্বশেষ",
-        "recorded": "রেকর্ড হয়েছে",
-        "older_one": "পুরোনো · {{count, number}}টি নতুনতর",
-        "older_other": "পুরোনো · {{count, number}}টি নতুনতর"
-      },
       "startsAfter": "{{step}} চেকপয়েন্টের পরে শুরু হয়",
       "startsAfterCheckpoint": "চেকপয়েন্টের পরে শুরু হয়",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "পর্যালোচনা হয়নি",
-      "notReviewedHere": "এই সংস্করণে পর্যালোচনা হয়নি",
       "setAsideBecause": "আপাতত বাদ: {{reason}}",
-      "notYet": "এখনও হয়নি",
-      "whoOnVersion": "{{version}}-এ {{who}}",
       "actions": {
         "reviewNow": "এখনই পর্যালোচনা করুন",
         "sendTo": "{{target}}-এর কাছে পাঠান",
@@ -3983,7 +3935,6 @@
       "guestMessageNoName": "হ্যালো — আপনি কি {{language}}-এ {{passage}} শুনে আমাদের বলবেন আপনি কী বুঝলেন?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "অধ্যয়ন",
       "studyDone": "{{name}} · শেষ",
       "studySteps_one": "{{name}} · {{count, number}}টি ধাপের মধ্যে {{done}}টি",
@@ -4054,55 +4005,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "সম্পূর্ণ",
-        "answered": "মতামতের উত্তর দেওয়া হয়েছে",
-        "current": "পরবর্তী",
-        "todo": "করতে হবে",
-        "locked": "তালাবদ্ধ",
-        "attention": "মনোযোগ দরকার",
-        "waiting": "অপেক্ষায়",
-        "checkpoint": "চেকপয়েন্ট",
-        "movedPast": "পার করা হয়েছে"
-      },
-      "kindOnVersion": "{{version}}-এ {{kind}}",
-      "recording": "রেকর্ডিং",
-      "partsNotPublished": "ভাগ রেকর্ড হয়েছে, এখনও প্রকাশিত হয়নি",
-      "notRecorded": "এখনও রেকর্ড হয়নি",
-      "backToLatest": "সর্বশেষ সংস্করণে ফিরে যান",
-      "pill": {
-        "checkpoint": "চেকপয়েন্ট",
-        "next": "পরবর্তী",
-        "feedback": "মতামত"
-      },
-      "eitherOrder": "যেকোনো ক্রমে",
-      "anyOrder": "যেকোনো ক্রমে",
-      "allOptions": "{{step}}, সব বিকল্প",
-      "stepOptions": "এই ধাপের বিকল্প",
-      "done": "হয়ে গেছে",
-      "allStepsDone": "{{flow}}-এর সব ধাপ সম্পূর্ণ।",
-      "hintSteps": "একটি ধাপ খুলতে চাপ দিন। এর বিকল্প দিয়ে কাউকে বলতে, আগেই হয়ে গেছে বলতে, বা আপাতত বাদ রাখতে পারবেন।",
-      "hintVersions": "প্রতিটি সংস্করণে কী হয়েছে দেখতে সোয়াইপ করুন, অথবা ‹ › চাপুন।",
-      "earlier": "আগের সংস্করণ",
-      "newer": "নতুন সংস্করণ",
-      "versions": "সংস্করণ",
-      "playVersion": "{{version}} চালান",
-      "parts_one": "{{count, number}}টি ভাগ",
-      "parts_other": "{{count, number}}টি ভাগ",
-      "openRecording": "রেকর্ডিং খুলুন",
-      "madeAfter": "যার পরে বানানো",
-      "madeAfterShow": "{{label}}-এর পরে বানানো। সেই সংস্করণ দেখান",
       "voiceFeedback": "কণ্ঠে মতামত",
-      "playVoiceFeedback": "কণ্ঠে মতামত চালান",
-      "theMade": "{{what}}",
       "playMade": "{{what}} চালান",
-      "captured": "যা ধরে রাখা হয়েছে",
-      "playCaptured": "যা ধরে রাখা হয়েছে তা চালান",
-      "ledToShow": "এর ফলে {{version}} হয়েছে। দেখান",
-      "ledTo": "এর ফলে {{version}} হয়েছে",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "কারণসহ রাখা হয়েছে",
-      "showVersionHelp": "সেই সংস্করণ এবং তাতে কী হয়েছে তা দেখায়।"
+      "captured": "যা ধরে রাখা হয়েছে"
     },
     "page": {
       "skipReasons": {
@@ -5123,8 +5028,6 @@
       "notOnDeviceYet": "অডিও এখনও এই ডিভাইসে নেই।",
       "notOnDevice": "অডিও এখনও এই ডিভাইসে নেই",
       "couldNotSeek": "অডিওর নির্দিষ্ট জায়গায় যাওয়া যায়নি (কোড {{code}})।",
-      "rewindSource": "উৎস ১০ সেকেন্ড পেছনে নিন",
-      "forwardSource": "উৎস ১০ সেকেন্ড সামনে নিন",
       "playAudio": "অডিও চালান",
       "back10Help": "শেষের কয়েক সেকেন্ড আবার শুনুন।",
       "note": "নোট",
@@ -5327,55 +5230,6 @@
       "doneAskNobodyHelp": "কাউকে না বলে {{version}} শেষ করে। দল এটি শুনতে পারবে, আর যে কেউ পর্যালোচনা করেন তিনি এটি যাচাই করতে পারবেন।",
       "nextCheck": "পরের যাচাই",
       "checkNowHelp": "{{version}} শেষ করে, তারপর পরের যাচাই খোলে, যাতে আপনি এখনই নিজে করেন।"
-    },
-    "tray": {
-      "help": "সাহায্য",
-      "helpHint": "এই অংশের মূল শব্দ, অধ্যয়ন, নোট ও ইতিহাস",
-      "helpSub": "এই অংশ সম্পর্কে দল যা জানে।",
-      "keyTerms": "মূল শব্দ",
-      "studyPill": "{{pattern}} অধ্যয়ন {{done}}/{{total}}",
-      "notes": "নোট",
-      "history": "ইতিহাস",
-      "tied": "আপনার খসড়ার সাথে যুক্ত।",
-      "noTerms": "এই অংশে কোনো মূল শব্দ নেই।",
-      "noRendering": "এখনও কোনো শব্দ নেই",
-      "termLabel": "{{term}}। {{rendered}}",
-      "termLabelTied": "{{term}}। {{rendered}}। আপনার খসড়ার সাথে যুক্ত",
-      "noLanguageRendering": "এখনও কোনো {{language}} শব্দ নেই",
-      "tiedBadge": "যুক্ত",
-      "tying": "যুক্ত হচ্ছে…",
-      "tie": "আপনার খসড়ার সাথে যুক্ত করুন",
-      "recordFirst": "আগে একটি ভাগ রেকর্ড করুন; তারপর আপনার খসড়ার সাথে শব্দ যুক্ত করতে পারবেন।",
-      "allTerms": "সব মূল শব্দ →",
-      "studyTitle": "{{pattern}} অধ্যয়ন · {{passage}}",
-      "openStudy": "অধ্যয়ন খুলুন →",
-      "anchor": {
-        "passage": "পুরো অংশ",
-        "draft": "একটি খসড়া",
-        "verse": "পদ {{verse}}",
-        "term": "মূল শব্দ",
-        "study": "অধ্যয়ন"
-      },
-      "notesEmpty": "এখানে যে নোট রাখবেন তা অংশের সাথে থাকবে — পর্যালোচকরা ও পরের অনুবাদক সেগুলো দেখবেন।",
-      "noteAdded": "নোট যোগ হয়েছে।",
-      "noteSheetSub": "পুরো অংশের সাথে যুক্ত। এটি পর্যালোচনা ও পরের সংস্করণগুলোতে অংশের সাথে যায়।",
-      "saveNote": "নোট সংরক্ষণ করুন",
-      "firstVersion": "এটি হবে প্রথম সংস্করণ।",
-      "firstRecording": "প্রথম রেকর্ডিং।",
-      "saidInVoiceNote": "ভয়েস নোটে বলা হয়েছে।",
-      "playWhatChanged": "{{version}}-এ কী বদলেছে তা চালান",
-      "helpButtonHelp": "এই অংশের মূল শব্দ, অধ্যয়ন, নোট ও ইতিহাস খোলে।",
-      "termsTabHelp": "এই অংশের মূল শব্দগুলো এবং আপনার ভাষায় সেগুলো কীভাবে বলা হয় তা দেখায়।",
-      "studyTabHelp": "অধ্যয়নের ধাপগুলো দেখায়। সংখ্যাগুলো হলো মোট ধাপের মধ্যে কয়টি শেষ।",
-      "notesTabHelp": "এই অংশে দলের নোটগুলো দেখায়।",
-      "historyTabHelp": "এ পর্যন্ত রেকর্ড করা প্রতিটি সংস্করণ, আর কী বদলেছে তা দেখায়।",
-      "termHelp": "এই মূল শব্দটি খোলে: এর অর্থ কী এবং এটি কীভাবে বলা হয়।",
-      "termTiedHelp": "আপনার খসড়ার সাথে যুক্ত। এই মূল শব্দটি খোলে: এর অর্থ কী এবং এটি কীভাবে বলা হয়।",
-      "tieHelp": "এই মূল শব্দটি আপনার খসড়ায় বলা হয়েছে বলে চিহ্নিত করে। একবার যুক্ত করলে আর ফেরানো যায় না।",
-      "allTermsHelp": "প্রতিটি মূল শব্দ খোলে, শুধু এই অংশেরগুলো নয়।",
-      "studyBarHelp": "অধ্যয়নের কতটা শেষ হয়েছে। সব ধাপ শেষ হলে এটি সবুজ হয়।",
-      "openStudyHelp": "এই অংশের পুরো অধ্যয়ন খোলে।",
-      "addNoteHelp": "এই অংশে একটি নোট রাখুন, বলে বা লিখে। এটি অংশের সাথে থাকে।"
     },
     "vad": {
       "recordedFor": "{{time}} ধরে রেকর্ড হয়েছে",
@@ -6372,18 +6226,9 @@
     },
     "parts": {
       "yourAnswer": "আপনার উত্তর",
-      "questions": "প্রশ্ন",
-      "requiredCount_one": "{{count, number}}টি আবশ্যক",
-      "requiredCount_other": "{{count, number}}টি আবশ্যক",
       "leftUnanswered": "উত্তর দেওয়া হয়নি:",
-      "answer": "উত্তর",
-      "cantAnswer": "এর উত্তর দিতে পারছেন না?",
       "listen": "শুনুন",
-      "firstRecording": "প্রথম রেকর্ডিং।",
-      "playVersion": "সংস্করণ {{n}} চালান",
-      "whatChanged": "কী বদলেছে:",
       "playWhatChanged": "কী বদলেছে তা চালান",
-      "publishedBy": "{{name}} প্রকাশ করেছেন · {{when}}",
       "asked": "{{name}} বলেছেন",
       "playDirections": "তাদের নির্দেশনা চালান",
       "toCompare": "মিলিয়ে দেখার জন্য {{kind}}",
@@ -6397,43 +6242,15 @@
       "btNote": "বিপরীত অনুবাদকের নোট",
       "theirNote": "তাদের নোট",
       "playTheirNote": "তাদের নোট চালান",
-      "recordings_one": "{{count, number}}টি রেকর্ডিং",
-      "recordings_other": "{{count, number}}টি রেকর্ডিং",
-      "review": "পর্যালোচনা",
-      "playRecorded": "তারা যা রেকর্ড করেছেন তা চালান",
-      "revised": "সংশোধিত:",
-      "kept": "রাখা হয়েছে:",
-      "newVersionAnswered": "একটি নতুন সংস্করণ এর উত্তর দিয়েছে।",
-      "keptAsIs": "যেমন ছিল তেমন রাখা হয়েছে।",
-      "nothingElse": "আর কিছু বলা হয়নি।",
-      "earlierReviews": "আগের পর্যালোচনা · {{kinds}}",
-      "fromTranslator": "অনুবাদকের কাছ থেকে",
       "playNote": "নোট চালান",
-      "teamStudy": "দলের অধ্যয়ন · {{pattern}}",
-      "notStarted": "শুরু হয়নি",
-      "studyIntro": "{{summary}}। খসড়ার আগে দল যা পার করেছে, আর তারা যা বলেছে। তাদের উত্তর ও নোট নিজের জায়গায় দেখতে একটি ধাপে চাপ দিন।",
       "openStudy": "অধ্যয়ন খুলুন",
-      "bg": {
-        "source": "উৎস",
-        "terms_one": "{{count, number}}টি শব্দ",
-        "terms_other": "{{count, number}}টি শব্দ",
-        "notes_one": "{{count, number}}টি নোট",
-        "notes_other": "{{count, number}}টি নোট",
-        "study": "দলের অধ্যয়ন",
-        "earlier_one": "আগের {{count, number}}টি পর্যালোচনা",
-        "earlier_other": "আগের {{count, number}}টি পর্যালোচনা"
-      },
       "background": "পটভূমি",
-      "stagesLabel": "পর্যালোচনার পর্যায়",
-      "backToStage": "{{stage}}-এ ফিরে যান",
-      "stageOf": "{{stage}}, {{total, number}}টির মধ্যে পর্যায় {{index, number}}",
       "oneFewer": "একজন কম",
       "oneMore": "আরও একজন",
       "people_one": "{{count, number}} জন",
       "people_other": "{{count, number}} জন",
       "howManyListened": "কতজন শুনেছেন?",
-      "counterHelp": "কতজন শুনেছেন তা বদলায়। এটি পর্যালোচনার সাথে বিবরণে যায়।",
-      "cantAnswerHelp": "এই প্রশ্নের উত্তর না দিয়ে রাখুন। আপনি কারণ বলবেন।"
+      "counterHelp": "কতজন শুনেছেন তা বদলায়। এটি পর্যালোচনার সাথে বিবরণে যায়।"
     },
     "screen": {
       "notInLanguage": "এই অংশটি এই ভাষায় নেই",
@@ -6461,7 +6278,6 @@
       "whoIsListening": "কে শুনছেন?",
       "addDetails": "বিস্তারিত যোগ করুন",
       "where": "কোথায়",
-      "versionLatest": "সংস্করণ {{n}} (সর্বশেষ)",
       "retellingRecorded": "পুনরায় বলা রেকর্ড হয়েছে",
       "retelling": "পুনরায় বলা",
       "answerIt": "উত্তর দিন",
@@ -6649,7 +6465,6 @@
       "hideNotes_other": "পদ {{verse}}-এর নোটগুলো লুকান",
       "atTime": "{{time}}-এ",
       "findUnderMore": "আরও বাইবেল থেকে একটি খুঁজে নিন।",
-      "noteAdded": "নোট যোগ হয়েছে — এটি এই অংশের সাথে থাকবে",
       "noteOnVerse": "পদ {{verse}}-এ নোট",
       "noteOnVerseAt": "পদ {{verse}}-এ নোট · {{time}}-এ",
       "playYourNoteAt": "{{time}}-এ আপনার নোট চালান",
@@ -7429,7 +7244,6 @@
       "noAudioForChapter": "এই অধ্যায়ের অডিও নেই।",
       "noVerses": "এই অংশে পদগুলোর উল্লেখ নেই, তাই কোনো বাইবেলের লেখা এর সাথে মেলানো যায় না।",
       "moreBibles": "আরও বাইবেল",
-      "moreBiblesLabel": "আরও বাইবেল: আরেকটি বাইবেল খুঁজে যোগ করুন",
       "playIn": "{{abbr}}-এ অংশটি চালান",
       "forwardTen": "১০ সেকেন্ড সামনে",
       "playingVerse": "{{verse}} চলছে",
@@ -7444,11 +7258,8 @@
       "missingChapters_one": "{{abbr}}-এ অধ্যায় {{chapters}}-এর অডিও নেই।",
       "missingChapters_other": "{{abbr}}-এ অধ্যায় {{chapters}}-এর অডিও নেই।",
       "noBible": "এই অংশের জন্য এখনও কোনো বাইবেল নেই।",
-      "findMore": "আরও বাইবেল থেকে একটি খুঁজে নিন।",
       "verseLabel": "পদ {{verse}}। {{text}}",
       "playsFromVerse": "এই পদ থেকে চলে",
-      "keyTerm": "{{term}}, মূল শব্দ",
-      "keyTermTied": "{{term}}, মূল শব্দ, আপনার খসড়ার সাথে যুক্ত",
       "builtIn": "অ্যাপের নিজস্ব লেখা, আপনার সংস্থা বাইবেল প্রস্তাব না করা পর্যন্ত শেষ উপায়।",
       "sharedBy": "{{org}} ভাগ করেছে।",
       "copyright": "{{abbr}}: {{line}}",
@@ -7457,15 +7268,9 @@
       "chipLibrary": "লাইব্রেরি",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "লেখা {{text}} · অডিও {{audio}}",
-      "fromRecommended": "প্রস্তাবিত",
-      "fromMine": "আমার বাইবেল",
-      "fromPassage": "এই অংশের জন্য",
       "forwardHelp": "পরের কয়েক সেকেন্ড পেরিয়ে সামনে যায়।",
       "termsHelp": "Bible Brain ব্যবহারের জন্য Faith Comes By Hearing-এর শর্তাবলি খোলে।",
-      "verseHelpNote": "এই পদটি বেছে নেয়, এতে একটি নোট যোগ করতে।",
-      "verseHelpPlays": "এই পদ থেকে চালায়।",
-      "verseHelpPlaysNote": "এই পদ থেকে চালায় এবং এটি বেছে নেয়, এতে একটি নোট যোগ করতে।",
-      "versionHelp": "এই বাইবেলে অংশটি দেখায় ও চালায়।"
+      "verseHelpPlays": "এই পদ থেকে চালায়।"
     },
     "text": {
       "noBibleBrain": "এই ডিভাইসে Bible Brain সেট করা নেই।",
@@ -7821,6 +7626,7 @@
     },
     "lists": {
       "here": "এখানকার মূল শব্দ",
+      "added": "আপনার দলের যোগ করা",
       "from": "{{name}} থেকে · {{language}}",
       "inPassage": "এই অংশে",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -8207,6 +8013,7 @@
     "changesWaiting_one": "{{count, number}}টি পরিবর্তন অপেক্ষায়",
     "changesWaiting_other": "{{count, number}}টি পরিবর্তন অপেক্ষায়",
     "otherChanges": "অন্যান্য পরিবর্তন",
+    "otherPeople": "এই ডিভাইসে অন্যদের কাজ",
     "recordings_one": "{{count, number}}টি রেকর্ডিং",
     "recordings_other": "{{count, number}}টি রেকর্ডিং"
   },

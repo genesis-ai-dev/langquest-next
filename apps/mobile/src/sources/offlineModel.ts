@@ -11,7 +11,7 @@ import { chaptersOf, filesetsFor, unitCoordinates, type SourceOption } from './m
 export type AudioFormat = BlobFile['format'];
 
 /** A person's own pick of a Bible, as `my-bibles:` keeps it. */
-export interface MyPick {
+interface MyPick {
   itemId: string;
   kind: string;
   bibleId?: string;

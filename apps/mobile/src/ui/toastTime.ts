@@ -8,7 +8,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
  * toast host mounts (`readToastTime`), so a toast and the second Back that
  * leaves the app (backModel.ts `leavesNow`) last the same time.
  */
-export const TOAST_MS = 3500;
+const TOAST_MS = 3500;
 let base = TOAST_MS;
 
 export function toastTime(): number {

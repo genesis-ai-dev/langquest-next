@@ -5,7 +5,7 @@
 // parents last, so Android's own order would let a wizard's step answer
 // before the page open inside it.
 
-export interface BackTaker {
+interface BackTaker {
   /** Whether its screen is the one showing. */
   showing: () => boolean;
   run: () => void;

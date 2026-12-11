@@ -32,7 +32,7 @@ export const plainConnection = (url: string): boolean =>
 export const DIAG_CONNECTIONS = 6;
 
 /** Longest a page's database work may take before it says so, rather than hang until the browser gives up. */
-export const DIAG_TIMEOUT_MS = 25_000;
+const DIAG_TIMEOUT_MS = 25_000;
 
 /**
  * Opens up to DIAG_CONNECTIONS connections as diag_reader, which can read `diag` and call its

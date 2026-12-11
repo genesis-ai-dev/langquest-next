@@ -45,8 +45,8 @@ export interface HelpBookDoc {
   deps: string[];
 }
 
-export type HelpsKind = 'notes' | 'questions' | 'pictures';
-export const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
+type HelpsKind = 'notes' | 'questions' | 'pictures';
+const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
 
 /**
  * A set of notes, questions or pictures, book by book, placed in `versification`. Each
@@ -74,12 +74,10 @@ export interface HelpsDoc {
   deps: string[];
 }
 
-export type HelpDoc = HelpsDoc | HelpBookDoc;
-
 // ---- places -------------------------------------------------------------------------
 
 /** A row's place, read: a verse range, a whole chapter, or an introduction. */
-export type HelpPlace =
+type HelpPlace =
   | { kind: 'verses'; chapter: number; verse: number; endChapter: number; endVerse: number }
   | { kind: 'chapter'; chapter: number }
   | { kind: 'intro'; chapter: number | 'front' };

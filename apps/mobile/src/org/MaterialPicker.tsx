@@ -11,14 +11,15 @@ import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
-import { Disclosure, Group, Ico, SearchField, type IconName } from '../ui/kit';
+import { Disclosure, Group, Ico, SearchField, type IconName, CheckRow, Question } from '../ui/kit';
 import { CLIP } from '../ui/clip';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
-import { CheckRow, Question } from '../admin/admin';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { OrgLine } from '../verified/VerifiedSeal';
+import { joinAnd } from '../i18n/format';
+import { languageLabel } from '../reference/languages';
 import { ReferenceLanguageChip } from '../reference/ReferenceLanguagePage';
 import { a11yState } from '../ui/a11yModel';
 import { StickyOffsetContext } from '../ui/stickyScroll';
@@ -80,7 +81,7 @@ export function MaterialPicker(props: {
         const shown = alone ? [alone] : parts;
         const row = (x: MaterialChoice, last: boolean) => (
           <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
-            <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
+            <CheckRow label={x.label} sub={x.sub} drawSub={x.shared ? (style) => <OrgLine text={x.sub ?? ''} orgName={x.shared?.org_name} orgId={x.shared?.org_id} style={style} /> : undefined} checked={props.on(x.key)}
               last={last} highlight={query}
               detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
               onToggle={() => props.onToggle(x.key)} />

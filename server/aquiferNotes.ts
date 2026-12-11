@@ -30,7 +30,7 @@ export const AOSN_REPOS = {
 } as const;
 
 /** The work, the same in every language: its notes and its people are each one set chosen with a language (decision 84). */
-export const AOSN_PATTERN = 'AOSN';
+const AOSN_PATTERN = 'AOSN';
 
 /** The licence and holders, as Aquifer's notice gives them (resource_metadata.license_info and adaptation_notice). */
 export const AOSN_CREDIT = 'Aquifer Open Study Notes © 2026 Mission Mutual, CC BY-SA 4.0, adapted from Tyndale Open Study Notes © 2023 Tyndale House Publishers';

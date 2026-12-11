@@ -14,8 +14,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { readerFirst, readerLanguage, sameCodes, teamLanguages } from '../reference/languages';
-import { languageLabel } from '../admin/adminModel';
+import { readerFirst, readerLanguage, sameCodes, teamLanguages, languageLabel } from '../reference/languages';
 import { screenTitle } from '../shell/flow';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -27,7 +26,7 @@ import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
 import { contractsFor } from '../shell/screenContracts';
-import { bibleErrorText, type BibleDetail, type BibleLanguage, type BibleSummary } from '../sources/bibleBrain';
+import { bibleErrorText, type BibleDetail, type BibleSummary } from '../sources/bibleBrain';
 import { mediaLine, mergeBibles, offersFor, offlineAllowed, refText, unitCoordinates, type SourceOption } from '../sources/model';
 import { SourceView } from '../sources/SourceReader';
 import { bibleBrain, type MyBible } from '../sources/store';
@@ -343,7 +342,7 @@ function BibleDetailView(props: {
                   : <View />}
               </View>
             ) : null}
-            <SourceView ctx={ctx} unitId={props.unitId ?? ''} languageId={props.languageId ?? ''} passage={passage} option={option} chips={false} />
+            <SourceView ctx={ctx} languageId={props.languageId ?? ''} passage={passage} option={option} />
           </>
         )}
       </ScrollView>

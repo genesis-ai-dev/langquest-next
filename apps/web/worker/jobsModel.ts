@@ -8,7 +8,7 @@ import { CRASHED, CRASHED_RECORDED, errorClassOf, type JobName, type JobRun } fr
  */
 
 /** A job the image runs (decisions.md 141). */
-export interface JobSpec {
+interface JobSpec {
   /** Its name in `diag.job_schedule`. */
   job: JobName;
   /** The command: its bundle (scripts/build-jobs.mjs) and arguments. */
@@ -86,7 +86,7 @@ export function jobsDue(scheduledTime: number): { key: JobKey; all?: true }[] {
 
 /** The hour in California, where YouTube's day begins; its minutes are UTC's. */
 const PACIFIC = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' });
-export const pacificHour = (t: Date) => Number(PACIFIC.formatToParts(t).find((p) => p.type === 'hour')!.value);
+const pacificHour = (t: Date) => Number(PACIFIC.formatToParts(t).find((p) => p.type === 'hour')!.value);
 
 /**
  * The command for a run of the v2 import: `--all` when a whole read is
@@ -136,7 +136,7 @@ export function stillOwesWholeRead(mark: RunMark | undefined, exit: Exit): boole
 export const HEARTBEAT_MS = 60_000;
 
 /** What a heartbeat does for the run under way. */
-export type Beat =
+type Beat =
   | { do: 'none' }
   | { do: 'record' }
   | { do: 'renew'; keepAliveMs: number; next: number }
@@ -330,7 +330,7 @@ export function callFailure(error: unknown): { text: string; askAgain: boolean }
 }
 
 /** What the Worker hands a job's container: the database for every job, v2's keys and the Worker's address for the import, and the OAuth client for publishing. */
-export interface JobSettings {
+interface JobSettings {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   API_URL?: string | undefined;

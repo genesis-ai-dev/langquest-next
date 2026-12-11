@@ -3,7 +3,9 @@
 // pills, a book as one row with a bar and a count, a chapter tile in three
 // states marked as well as coloured, and the quiet "Filter" link that keeps
 // the filters and the full key one tap deeper. Every press goes through help
-// mode.
+// mode. Also a passage as a row with its disc and marks, and the filter
+// sheet and the filter showing above a list, which a language's map and a
+// book's both use (screens/map.tsx).
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../ui/text';
@@ -15,6 +17,18 @@ import { formatNumber } from '../i18n/format';
 import { Ico, type IconName } from '../ui/kit';
 import { C, onColor, pressedShade, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { a11yState } from '../ui/a11yModel';
+import { unitTitle, type KindDef, type LanguageState, type PassageGlance } from '@langquest-next/core';
+import type { Ctx } from '../shell/ctx';
+import { passageSummary } from '../i18n/coreText';
+import { MAP_FILTERS, type MapFilter } from '../reference/canon';
+import { keptOfflineMap, offlineWords } from '../sync/offlineText';
+import { Badge, Chip, IconBtn, Row, Sheet, StepMarks } from '../ui/kit';
+import { txt } from '../ui/textStyles';
+import { useOpenDetail } from '../ui/useLayout';
+import { ChangedMark } from '../breakup/earlier';
+import { KeyMark } from '../keyTerms/KeyMarks';
+import { filterLabel, sentences, type Entry } from './mapModel';
+import { PassageSaveButton } from './NearbySave';
 
 /** What the "Next" disc's icon says is to be done there, for help mode (rule 3). */
 function nextIconLine(icon: IconName): string | null {
@@ -255,7 +269,131 @@ export function QuietIconLink(props: { icon: IconName; label: string; onPress: (
   );
 }
 
+/** Where a passage stands as one glyph: not started, recording, in review (steps cleared), done. Never colour alone. */
+function PassageDisc(props: { s: PassageGlance }) {
+  const s = props.s;
+  if (s.done) return <View style={[styles.disc, { backgroundColor: onColor.green }]}><Ico name="check" size={22} color={C.white} /></View>;
+  if (!s.recorded) {
+    return (
+      <View style={[styles.disc, { borderWidth: 2, borderStyle: 'dashed', borderColor: s.drafting ? C.primary : C.border }]}>
+        <Ico name="mic" size={18} color={s.drafting ? C.primary : C.faint} />
+      </View>
+    );
+  }
+  const cleared = s.steps.filter((st) => st.complete).length;
+  const feedback = s.awaitingResponse.length > 0;
+  return (
+    <View style={[styles.disc, { borderWidth: 3, borderColor: feedback ? C.amber : C.primary, backgroundColor: feedback ? TINT.amber : C.light }]}>
+      {feedback ? <Ico name="chat" size={18} color={TINT.amberText} /> : <Text style={[txt.xsStrong, { color: C.dark }]}>{formatNumber(cleared)}/{formatNumber(s.steps.length)}</Text>}
+    </View>
+  );
+}
+
+/** What a passage's row says in help mode: it opens, and what each mark on it means (rule 3). */
+function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean; keyMark: boolean }): string {
+  const disc = s.done ? t('map.row.doneHelp')
+    : !s.recorded ? (s.drafting ? t('map.row.draftingHelp') : t('map.row.notRecordedHelp'))
+    : s.awaitingResponse.length > 0 ? t('map.row.feedbackHelp')
+    : t('map.row.stepsHelp', { cleared: formatNumber(s.steps.filter((st) => st.complete).length), steps: formatNumber(s.steps.length) });
+  return [
+    t('map.row.openHelp'), disc,
+    o.mine ? t('map.row.forYouHelp') : null,
+    o.changed ? t('map.marks.changedHelp') : null,
+    o.keyMark ? t('keyTerms.marks.rowHelp') : null,
+    s.recorded && s.steps.length > 0 ? t('map.marks.stepsHelp') : null
+  ].filter(Boolean).join(' ');
+}
+
+export function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; mine: boolean; last: boolean; onPress: () => void; changed?: boolean;
+  /** A key word here has a new word, said after its newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */
+  keyMark?: boolean }) {
+  const { e, ctx } = props;
+  const me = ctx.session.actorId;
+  const title = unitTitle(props.state, e.unitId);
+  const summary = passageSummary(e.s, props.kinds, me, (id) => ctx.name(id, true));
+  const beside = useOpenDetail();
+  const offline = keptOfflineMap(ctx).get(e.unitId);
+  const marks = e.s.recorded && e.s.steps.length > 0;
+  // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
+  const badgeBelow = !!props.mine && marks;
+  return (
+    <Row testID={`row-${e.unitId}`} label={title} sub={summary} last={props.last} onPress={props.onPress}
+      help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
+      {...(props.keyMark ? { afterLabel: <KeyMark size={24} inline /> } : {})}
+      current={beside?.screen === 'passage_record' && beside.params['unitId'] === e.unitId}
+      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offlineWords(offline)])}
+      {...(props.mine && !badgeBelow ? { badge: t('map.forYou'), badgeTone: 'amber' as const } : {})}
+      {...(badgeBelow ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}><Badge label={t('map.forYou')} tone="amber" /></View> } : {})}
+      leading={(
+        <View>
+          <PassageDisc s={e.s} />
+          {props.mine ? <View style={styles.discDot} /> : null}
+          {props.changed ? <ChangedMark /> : null}
+        </View>
+      )}
+      // Its download button at the end, beside the step marks (decisions.md 166).
+      right={marks && <StepMarks steps={e.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />}
+      // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
+      action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
+  );
+}
+
+/** What picking a filter shows, as help mode says it. */
+function filterHelp(f: MapFilter): string {
+  switch (f) {
+    case 'all': return t('map.filter.allHelp');
+    case 'feedback': return t('map.filter.feedbackHelp');
+    case 'waiting': return t('map.filter.waitingHelp');
+    case 'review': return t('map.filter.reviewHelp');
+    case 'done': return t('map.filter.doneHelp');
+    case 'todo': return t('map.filter.todoHelp');
+  }
+}
+
+/**
+ * The filters, one tap deeper (MAP-3; the simple Map, decision 71): a quiet
+ * "Filter" link opens this sheet with the status choices, each with its
+ * count, what the stat tiles used to say, and, on a book, the full key.
+ * Picking one folds the sheet away again.
+ */
+export function FilterSheet(props: {
+  visible: boolean; onClose: () => void; filter: MapFilter; counts: Record<MapFilter, number>; onFilter: (f: MapFilter) => void;
+  summary?: string[]; children?: ReactNode;
+}) {
+  return (
+    <Sheet visible={props.visible} title={t('map.filter.title')} sub={t('map.filter.sub')} onClose={props.onClose}>
+      {props.summary?.length ? <View style={{ gap: 2 }}>{props.summary.map((line) => <Text key={line} style={txt.smMuted}>{line}</Text>)}</View> : null}
+      <View style={styles.filterChoices}>
+        {/* help-each: each filter shows different passages */}
+        {MAP_FILTERS.filter((f) => f.id === 'all' || f.id === props.filter || props.counts[f.id] > 0).map((f) => (
+          <Chip key={f.id} label={filterLabel(f.id)} on={props.filter === f.id} onPress={() => { props.onFilter(f.id); props.onClose(); }}
+            help={f.id === 'all' ? filterHelp(f.id) : `${filterHelp(f.id)} ${t('map.filter.countHelp')}`}
+            {...(f.id === 'all' ? {} : { count: props.counts[f.id] })} {...(f.id === 'feedback' ? { icon: 'chat' as const } : {})} />
+        ))}
+      </View>
+      {props.children}
+    </Sheet>
+  );
+}
+
+/** With a filter set, it shows above the list by name and count, with ✕ to clear it. */
+export function ActiveFilter(props: { filter: MapFilter; counts: Record<MapFilter, number>; onOpen: () => void; onClear: () => void }) {
+  const active = props.filter !== 'all' ? MAP_FILTERS.find((f) => f.id === props.filter) : undefined;
+  if (!active) return null;
+  return (
+    <View style={styles.filterBar}>
+      <Chip icon="filter" label={filterLabel(active.id)} on count={props.counts[active.id]} onPress={props.onOpen}
+        accessibilityLabel={t('map.filter.active', { filter: filterLabel(active.id) })} help={t('map.filter.activeHelp')} />
+      <IconBtn name="close" label={t('map.filter.clear')} help={t('map.filter.clearHelp')} bg={C.card} onPress={props.onClear} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  filterBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  filterChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  disc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  discDot: { position: 'absolute', top: -2, right: -2, width: 14, height: 14, borderRadius: 7, backgroundColor: C.amber, borderWidth: 2, borderColor: C.white },
   waiting: { flex: 1, color: TINT.amberText, fontWeight: '700', fontSize: 14, textAlign: 'right' },
   pressed: { opacity: 0.7 },
   next: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.md, paddingVertical: space.md,

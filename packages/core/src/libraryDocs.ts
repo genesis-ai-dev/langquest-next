@@ -658,7 +658,7 @@ const linksOk = (links: unknown) => Array.isArray(links) &&
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A `LanguoidRef`: a languoid's id and its ISO 639-3 code or glottocode. */
-export const languoidOk = (v: unknown): v is LanguoidRef => isObj(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
+const languoidOk = (v: unknown): v is LanguoidRef => isObj(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
 
 /** Why a document is not a valid library document, or null. Checked before publishing and after fetching. */
 export function validateDoc(value: unknown): string | null {

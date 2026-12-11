@@ -1,7 +1,7 @@
 // The files that `npm run guardrails` last passed on, so that the pre-push
 // hook does not run the same checks on the same files again
 // (decisions.md 164, amended 2026-11-19). The hook's typecheck, lint, unit
-// tests and push delivery bundle are all in guardrails' `checks` level, and
+// tests and Edge Function build are all in guardrails' `checks` level, and
 // the same files give the same results, so a push of a commit whose tree
 // guardrails passed skips them. Anything else, and any error, runs them.
 //

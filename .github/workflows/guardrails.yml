@@ -183,15 +183,19 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npm run --silent server-calls
-      # Supabase deploys the committed push delivery bundle on merge (server/README.md,
-      # Deploying); refuse one that is behind its source. The pre-commit and
-      # post-merge hooks (.githooks, enabled by npm install) rebuild it, so
-      # this fails only for a commit made without them (or a rebase).
-      - name: Push delivery bundle matches its source
+      # Supabase deploys the committed Edge Functions on merge (server/README.md,
+      # Deploying); refuse what they take from server/ (the push delivery
+      # bundle, _shared/server) behind its source, or a function that imports
+      # supabase-js at another version than the lockfile's (scripts/build-edge.mjs).
+      # The pre-commit and post-merge hooks (.githooks, enabled by npm install)
+      # rebuild it, so this fails only for a commit made without them (or a
+      # rebase), or a lockfile that moved supabase-js.
+      - name: What the Edge Functions take from server/ matches its source
         run: |
-          npm run build:push-delivery
-          git diff --exit-code -- supabase/functions || {
-            echo "::error::The push delivery function's bundle (supabase/functions/push-delivery) is behind its source. Run npm run build:push-delivery and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
+          npm run build:edge
+          git diff --exit-code -- supabase/functions && [ -z "$(git status --porcelain -- supabase/functions)" ] || {
+            git status --short -- supabase/functions
+            echo "::error::What supabase/functions builds from server/ (push-delivery, _shared/server) is behind its source. Run npm run build:edge and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
             exit 1
           }
 

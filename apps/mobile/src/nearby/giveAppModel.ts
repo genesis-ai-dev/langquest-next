@@ -197,7 +197,7 @@ export function handsOver(o: { serving: boolean; hostable: boolean; letIn: LetIn
  * owns it then, it is never stopped from here: it only follows the status, and lets go (`let-go`,
  * shown as stopped, with nothing asked of native) once Let someone in has stopped it.
  */
-export type GiveTick = 'keep' | 'idle' | 'ended' | 'let-go';
+type GiveTick = 'keep' | 'idle' | 'ended' | 'let-go';
 
 export function giveTick(o: { serving: boolean; handed: boolean; idle: boolean }): GiveTick {
   if (!o.serving) return o.handed ? 'let-go' : 'ended';
@@ -219,7 +219,7 @@ export function sentShown(sent: number, total: number): number {
 }
 
 /** The words the page shows, in the carrier's app language. */
-export interface PageWords {
+interface PageWords {
   lang: string;
   dir: 'ltr' | 'rtl';
   title: string;

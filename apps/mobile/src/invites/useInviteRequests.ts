@@ -1,7 +1,7 @@
 // Requests to join, as screens follow them (invites/invites.ts makes the calls).
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
+import { NO_BADGE, RETRY_MS, type BadgeCount } from '../ui/badgeModel';
 import { noteExpected, retriedRead } from '../diagnostics/report';
 import { requestOutcome, type RequestOutcome } from './requestOutcome';
 import { myOrganizations } from '../server/account';
