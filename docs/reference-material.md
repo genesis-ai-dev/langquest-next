@@ -63,6 +63,18 @@ reference material review and design" (2026-10-05).
   says what each Bible holds by testament ("Audio only · Old Testament
   only"). In a passage's Bible list, a Bible with nothing for the passage's
   book says "nothing for this passage" (LAN-381).
+- **Every document and file has a type** (`packages/core/src/contentTypes.ts`,
+  `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`):
+  Bible text, Bible audio, Study guides, Notes and dictionaries, or Videos,
+  by what the material is for; a language's own setup (template, flow,
+  numbering, book names, labels) has none. `contentTypeOfFormat` gives a
+  document's, `contentFilesOf` every file a document names with its type
+  (films, files named only by address and a set's pictures included), and
+  `contentRightsOf` what a licence allows: Bible Brain is kept only where
+  FCBH allows and never passed on, and a DBL Bible stays in its
+  organization. The table is the one place a type is named, so a type is
+  added there. Nothing reads it yet: the download's list and the admins'
+  switches are `docs/offline-content-plan.md`'s later phases.
 - **Coordinates place material on passages.** A library passage's verse
   range comes from its unit id (`libraryUnitRange`), never its label; an
   older unit's, for its guides and text, from its label (`unitLabelVerses`),
@@ -341,6 +353,7 @@ material has. Web first; on a phone it edits text and records step audio.
 | Part | Where |
 | --- | --- |
 | Formats, events, derivations | `packages/core/src/libraryDocs.ts`, `references.ts` |
+| The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |
 | Reader, sources, explore, record of use | `apps/mobile/src/sources/` |

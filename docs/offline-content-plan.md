@@ -1,6 +1,6 @@
 # Plan: a person chooses what reference material downloads, by type, from the server or a teammate's phone
 
-Kind: plan · Status: draft (2026-12-11), with Carl's answers in section 10. Nothing in it is built. The decision is `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`.
+Kind: plan · Status: in progress, with Carl's answers in section 10 (2026-12-11). Phase 1 is built (`packages/core/src/contentTypes.ts`, how it works in `docs/reference-material.md`); nothing a person sees has changed yet. The decision is `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`.
 
 ## 1. Why
 

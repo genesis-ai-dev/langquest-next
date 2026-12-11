@@ -41,6 +41,7 @@ export * from './libraryApply';
 export * from './breakup';
 export * from './bibleBreaks';
 export * from './references';
+export * from './contentTypes';
 export * from './keyTermFields';
 export * from './sharedKeyTerms';
 export * from './keyTermChanges';
