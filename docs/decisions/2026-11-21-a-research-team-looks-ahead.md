@@ -1,6 +1,6 @@
 # A research team looks ahead each day
 
-Date: 2026-11-21 · By: Caleb Koster · Status: accepted
+Date: 2026-11-21 · By: Caleb Koster · Status: partly superseded by 2026-12-11-each-research-topic-has-its-own-team
 
 Reason: the agent team fixes what people already hit, and its research
 looks only for the same mistake in other places. Nothing looked ahead at

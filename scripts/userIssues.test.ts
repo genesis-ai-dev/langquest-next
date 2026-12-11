@@ -128,16 +128,23 @@ describe('user-issues.mjs', () => {
     expect(lead).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
     expect(lead).toContain('"The research team"');
     expect(read('.agents/skills/user-issues/SKILL.md')).toContain('## The research team');
-    // The look-ahead lead and its scouts read the web, so they get no shell at all: the job's environment holds the
-    // token that asks GitHub for the Worker's door. The facts come from code before it (docs/research-team.md).
-    const team = research.find((s) => s.includes('anthropics/claude-code-action') && s.includes('research-team'))!;
-    expect(team).toBeDefined();
-    expect(team).not.toBe(lead);
-    expect(team).toContain('--model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,WebFetch,WebSearch" --disallowedTools "Bash"');
-    expect(team).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report|Bash\(/);
+    // The topic teams that look ahead read the web, so they get no shell at all: the job's environment holds the
+    // token that asks GitHub for the Worker's door. A script runs each session as its own user, in a copy of the
+    // repository, and waits for it; the facts come from code before it (docs/research-team.md).
+    const user = research.find((s) => s.includes('useradd'))!;
+    expect(user).toContain('sudo useradd --create-home --shell /bin/bash researcher');
+    expect(user).toContain('chmod 750 "$HOME" "$RUNNER_TEMP"');
+    expect(user).toContain('sudo rm -rf /srv/research/repo/.research');
+    expect(user).toMatch(/@anthropic-ai\/claude-code@\d+\.\d+\.\d+/);
+    const team = research.find((s) => s.includes('research-run.mjs" team'))!;
+    expect(team).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(team).toContain('RESEARCH_USER: researcher');
+    expect(team).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN|PROD_READ/);
     expect(team).toContain('continue-on-error: true');
+    expect(research.indexOf(user)).toBeLessThan(research.indexOf(team));
+    expect(research.findIndex((s) => s.includes('prod-read-relay.mjs" stop'))).toBeLessThan(research.indexOf(team));
+    expect(read('scripts/research-run.mjs')).toContain("export const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'WebFetch', 'WebSearch'];");
     expect(read('.agents/skills/research-team/SKILL.md')).toContain('# The research team looks ahead');
-    expect(research.find((s) => s.includes('agent-research.mjs" report'))).toContain('TEAM_EXECUTION_FILE: ${{ steps.team.outputs.execution_file }}');
     expect(research.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(research.indexOf(lead));
     expect(research.find((s) => s.includes('agent-research.mjs" report'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     expect(jobs['research']!.match(/actions\/checkout@/g)?.length).toBe(jobs['research']!.match(/persist-credentials: false/g)?.length);

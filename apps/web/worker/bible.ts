@@ -78,8 +78,11 @@ export interface BibleDeps {
   cache?: ResponseCache | null;
   waitUntil?: (p: Promise<unknown>) => void;
   now?: () => number;
-  /** Called on each call to FCBH, so the request is timed as waiting on it (requestTally.ts `bibleRoute`, LAN-382). */
-  calledUpstream?: () => void;
+  /**
+   * Told before each call this request makes to Bible Brain (its API, or its audio host for a file), so the
+   * request tally can time an answer that waited on Bible Brain apart from one our cache gave (LAN-382).
+   */
+  calledBibleBrain?: () => void;
 }
 
 /** One fileset as FCBH lists it under a Bible. */
@@ -313,9 +316,9 @@ class BibleBrain {
   private readonly now: () => number;
 
   constructor(private readonly key: string, private readonly deps: BibleDeps) {
-    const fetchImpl: (url: string, init?: RequestInit) => Promise<Response> = deps.fetch ?? ((u, i) => fetch(u, i));
+    const fetchImpl = deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
     this.fetchImpl = (u, i) => {
-      deps.calledUpstream?.();
+      deps.calledBibleBrain?.();
       return fetchImpl(u, i);
     };
     this.now = deps.now ?? Date.now;

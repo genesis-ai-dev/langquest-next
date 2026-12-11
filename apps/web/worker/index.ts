@@ -9,7 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { RequestTally, bibleRoute, routeClass } from './requestTally';
+import { RequestTally, routeClass, timedRoute } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -117,8 +117,6 @@ async function sameSecret(given: string, expected: string): Promise<boolean> {
 
 /** This isolate's request counts (requestTally.ts), written as a job run at most once a minute. */
 const tally = new RequestTally();
-/** The requests that called FCBH (bible.ts `calledUpstream`): their time is FCBH's, counted as `bible_upstream`. */
-const calledBibleBrain = new WeakSet<Request>();
 
 /** Write the tally when a minute has passed, after the response, never holding it up. */
 function flushTally(env: Env, ctx: ExecutionContext): void {
@@ -139,18 +137,20 @@ let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
 /** The app's Worker: `/api/*` here, everything else is the built page. */
 export default {
   async fetch(request, env, ctx) {
-    const asked = routeClass(request.method, new URL(request.url).pathname);
+    const kind = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
     const began = Date.now();
+    // Whether this request asked Bible Brain itself, not only our cache (requestTally.ts `timedRoute`).
+    const asked = { bibleBrain: false };
     try {
-      response = await serve(request, env, ctx);
+      response = await serve(request, env, ctx, asked);
     } catch (e) {
-      const failed = bibleRoute(asked, calledBibleBrain.has(request));
-      if (failed) tally.add(failed, 500, Date.now() - began);
+      const route = timedRoute(kind, asked.bibleBrain);
+      if (route) tally.add(route, 500, Date.now() - began);
       flushTally(env, ctx);
       throw e;
     }
-    const route = bibleRoute(asked, calledBibleBrain.has(request));
+    const route = timedRoute(kind, asked.bibleBrain);
     if (route) tally.add(route, response.status, Date.now() - began);
     flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
@@ -234,7 +234,7 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /** Everything but the tally: `/api/*` here, everything else is the built page. */
-async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function serve(request: Request, env: Env, ctx: ExecutionContext, asked: { bibleBrain: boolean }): Promise<Response> {
   const url = new URL(request.url);
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
@@ -334,7 +334,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       });
       return globalViewerOnCached(who.profileId, who.aal);
     },
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p), calledUpstream: () => calledBibleBrain.add(request) },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p), calledBibleBrain: () => { asked.bibleBrain = true; } },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),

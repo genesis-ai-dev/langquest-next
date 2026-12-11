@@ -58,8 +58,8 @@ Expected:
   - Then "update {first 7 characters of the update id} · {date and
     time}", or "no update" when the phone runs the bundle it was built
     with, or "update unknown". The web shows only this line.
-  - It matches the build noted in the run sheet (G1). Sync and offline's
-    "Details" has no build line (SYNC-004).
+  - It matches the build noted in the run sheet (G1). Sync and offline has
+    no build line.
 - The tab bar shows, with "Me" lit.
 - Nothing on Me is about running the organization (no Members, no roles).
 
@@ -1225,7 +1225,7 @@ Steps:
    17:1-10, not started in the fixture, also adds "1 recording" to the
    list; ACCT-047 needs that version.)
 2. Open "Delete account".
-3. Go online and wait until the Sync screen shows "waiting to upload" at 0.
+3. Go online and wait until the Sync screen's "Uploads" says "All uploaded".
    Open "Delete account" again.
 
 Expected:

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { dayReport } from './agent-research.mjs';
 import {
-  actionsIn, askOf, BEAT_IDS, BEATS, beatsFor, checkTeamReport, contextMarkdown, counts, factsMarkdown, gatherFacts, isoWeek, MAX_SCOUTS,
-  ODD_LICENSE, PRIORITY, reportFromScouts, sessionOf, TEAM, TEAM_LIMITS, teamItem, teamItemDescription
+  actionsIn, askOf, BEAT_IDS, BEATS, beatsFor, beatsMarkdown, checkTeamReport, contextMarkdown, counts, EDITOR, factsMarkdown, gatherFacts, isoWeek, LEAD,
+  MAX_PARTS, MAX_SCOUTS, MAX_TEAMS, ODD_LICENSE, PRIORITY, reportFromScouts, sessionOf, TEAM, TEAM_LIMITS, TEAM_MINUTES, teamItem, teamItemDescription
 } from './research-team.mjs';
 import { parseLooked, RESEARCH_BEATS, RESEARCH_KINDS, RESEARCH_SEVERITIES } from '../server/userIssues';
 import { RESEARCH_TEAM } from '../apps/admin/src/researchTeam';
@@ -23,23 +23,54 @@ const report = (over: Record<string, unknown> = {}) => ({
   beats: [{ id: 'security', checked: '14 holes.', result: 'found', note: 'One reaches the Worker.' }], items: [item()], ...over
 });
 
-describe('when each scout runs', () => {
-  it('runs the daily ones every day, one more on each weekday, and the Saturday ones every two weeks', () => {
-    // 2026-11-23 is a Monday.
-    expect(beatsFor(new Date('2026-11-23T13:23:00Z'))).toEqual(['security', 'versions', 'packages']);
-    expect(beatsFor(new Date('2026-11-24T13:23:00Z'))).toEqual(['security', 'versions', 'offline']);
-    expect(beatsFor(new Date('2026-11-27T13:23:00Z'))).toEqual(['security', 'versions', 'platform']);
-    expect(beatsFor(new Date('2026-11-22T13:23:00Z'))).toEqual(['security', 'versions']);
+describe('when each topic team runs', () => {
+  it('runs the daily ones every day, two more on each day, and the every-two-weeks ones on even or odd weeks', () => {
+    // 2026-11-26 is a Thursday, 2026-11-22 a Sunday.
+    expect(beatsFor(new Date('2026-11-26T13:23:00Z'))).toEqual(['security', 'versions', 'speed', 'cleanup']);
+    expect(beatsFor(new Date('2026-11-24T13:23:00Z'))).toEqual(['security', 'versions', 'offline', 'pen-server']);
+    expect(beatsFor(new Date('2026-11-25T13:23:00Z'))).toEqual(['security', 'versions', 'code-security', 'tests']);
+    expect(beatsFor(new Date('2026-11-27T13:23:00Z'))).toEqual(['security', 'versions', 'platform', 'pen-web']);
+    expect(beatsFor(new Date('2026-11-22T13:23:00Z'))).toEqual(['security', 'versions', 'pen-auth', 'data-safety']);
     const sat = new Date('2026-11-21T13:23:00Z');
-    expect(beatsFor(sat)).toEqual(['security', 'versions', isoWeek(sat) % 2 === 0 ? 'alternatives' : 'supply-chain']);
+    const even = isoWeek(sat) % 2 === 0;
+    expect(beatsFor(sat)).toEqual(['security', 'versions', ...(even ? ['alternatives', 'privacy'] : ['privacy', 'plain-words'])]);
     const nextSat = new Date('2026-11-28T13:23:00Z');
-    expect(beatsFor(nextSat)[2]).not.toBe(beatsFor(sat)[2]);
+    expect(beatsFor(nextSat)).not.toEqual(beatsFor(sat));
+    const mon = new Date('2026-11-23T13:23:00Z');
+    expect(beatsFor(mon)).toEqual(['security', 'versions', ...(isoWeek(mon) % 2 === 0 ? ['packages'] : ['supply-chain']), 'react']);
   });
 
-  it('runs what a person asked for, the daily ones first, unknown names out, at most 3', () => {
+  it('runs at most 4 teams on any day of two weeks, and each topic at least once', () => {
+    const seen = new Set<string>();
+    for (let d = 0; d < 14; d += 1) {
+      const day = beatsFor(new Date(Date.UTC(2026, 10, 23 + d, 13, 23)));
+      expect(day.length).toBeLessThanOrEqual(MAX_TEAMS);
+      day.forEach((b) => seen.add(b));
+    }
+    expect([...seen].sort()).toEqual([...BEAT_IDS].sort());
+  });
+
+  it('runs what a person asked for, the daily ones first, unknown names out, at most 4', () => {
     expect(beatsFor(new Date('2026-11-23T00:00:00Z'), 'platform, security')).toEqual(['security', 'platform']);
     expect(beatsFor(new Date('2026-11-23T00:00:00Z'), 'nope;rm -rf')).toEqual([]);
-    expect(beatsFor(new Date(), BEAT_IDS.join(','))).toHaveLength(MAX_SCOUTS);
+    expect(beatsFor(new Date(), BEAT_IDS.join(','))).toHaveLength(MAX_TEAMS);
+    expect(MAX_SCOUTS).toBe(MAX_TEAMS);
+  });
+
+  it('gives each topic a question, a brief, 2 or 3 parts and a time', () => {
+    for (const b of BEAT_IDS) {
+      expect(BEATS[b].parts.length).toBeGreaterThanOrEqual(2);
+      expect(BEATS[b].parts.length).toBeLessThanOrEqual(MAX_PARTS);
+      expect(BEATS[b].brief.length).toBeGreaterThan(100);
+      expect(BEATS[b].minutes).toBeGreaterThanOrEqual(15);
+      expect(['low', 'medium', 'high']).toContain(BEATS[b].effort);
+    }
+    // The topics Caleb asked for on 2026-12-11.
+    expect(BEATS['speed'].title).toBe('Performance');
+    expect(BEATS['tests'].title).toBe('Test coverage');
+    expect(BEATS['cleanup'].title).toBe('Separation of concerns and dead code');
+    // The plan, the scouts, the check and the editor fit in the team's time.
+    expect(LEAD.plan.minutes + Math.max(...BEAT_IDS.map((b) => BEATS[b].minutes)) + LEAD.check.minutes + EDITOR.minutes).toBeLessThanOrEqual(TEAM_MINUTES);
   });
 
   it('is the same team in the script, the Worker and the Research page', () => {
@@ -107,11 +138,21 @@ describe('the lead\'s report', () => {
     expect(checkTeamReport(report(), { beats: ['security'], isFile, known })!.items[0]?.issue).toBe('LAN-77');
   });
 
-  it('takes the scouts\' notes when the lead gave none, and says so', () => {
-    const out = reportFromScouts([['security', { checked: '3 holes.', items: [item({ beat: 'versions' })] }], ['versions', null]], { isFile });
-    expect(out.headline).toMatch(/did not finish/);
+  it('takes the topic teams\' own reports when the editor gave none, and says so', () => {
+    const out = reportFromScouts([['security', { checked: '3 holes.', items: [item({ beat: 'versions' })], lead: 'ok' }], ['versions', null]], { isFile });
+    expect(out.headline).toMatch(/editor did not finish/);
     expect(out.items[0]?.beat).toBe('security');
     expect(out.beats.map((b) => b.result)).toEqual(['found', 'failed']);
+    // A topic whose lead did not check its scouts' notes says so; a lead's own result and note stay.
+    const two = reportFromScouts([['tests', { checked: 'x', items: [], lead: 'failed' }], ['cleanup', { checked: 'y', items: [], result: 'clear', note: 'Nothing dead.', lead: 'ok' }]], { isFile });
+    expect(two.beats.map((b) => [b.result, b.note])).toEqual([['clear', 'The topic lead did not check these notes.'], ['clear', 'Nothing dead.']]);
+  });
+
+  it('gives every agent the topic\'s question, parts and brief', () => {
+    const md = beatsMarkdown(['tests']);
+    expect(md).toContain('## tests: Test coverage');
+    expect(md).toContain(`1. ${BEATS['tests'].parts[0]}`);
+    expect(md).toContain(BEATS['tests'].brief);
   });
 
   it('writes the Linear issue from the item alone, with the choice', () => {

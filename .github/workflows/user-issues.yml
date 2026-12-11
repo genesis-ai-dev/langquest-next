@@ -59,10 +59,11 @@
 # One time each day the job `research` runs in place of those: the research team
 # (docs/research-team.md). First a lead (Claude) reads what the team fixed, in the
 # team's own words, and starts scouts that look in the code for the same mistake in
-# other places (docs/agent-team.md "The research team"). Then a second lead and its
-# scouts look ahead: known security holes in the packages, new versions, and one more
-# subject each weekday, from facts that code collects first; they read the code and
-# public web pages, with no shell and no key but Claude's. The script checks both
+# other places (docs/agent-team.md "The research team"). Then a team for each topic of
+# the day (a lead and its scouts) looks ahead: known security holes in the packages, new
+# versions, and two more topics each day, from facts that code collects first; they read
+# the code and public web pages, as their own user, with no shell and no key but Claude's,
+# and an editor joins their reports. The script checks both
 # reports, files a Linear issue for each thing they recommend, and tells the Worker,
 # for the ops dashboard's Research page. The watch then hands the issues the fix team
 # can write a change for to the jobs above.
@@ -101,7 +102,7 @@ on:
         type: boolean
         default: false
       beats:
-        description: 'The research team''s subjects (empty: today''s), e.g. security,platform; 3 at most'
+        description: 'The research team''s topics (empty: today''s), e.g. security,tests,cleanup; 4 at most'
         type: string
         default: ''
 
@@ -180,7 +181,7 @@ jobs:
         if: steps.watch.outputs.look != '0'
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -275,7 +276,7 @@ jobs:
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
       - name: The issue manager writes a fix
         id: manager
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
           # The manager's effort. A Claude Code that does not know the name runs at its own.
@@ -305,7 +306,7 @@ jobs:
         if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}
         # A resume that fails must not stop the patch step: the run then counts as ENDED, as before.
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: ${{ env.FIX_EFFORT }}
           PROD_READ_RELAY: http://127.0.0.1:47615
@@ -555,7 +556,7 @@ jobs:
           node scripts/agent-team.mjs pictures "$RUNNER_TEMP/team/picture" .user-issues-vet
       - name: The reviewer reads the change
         if: steps.need.outputs.yes == 'true'
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: high
         with:
@@ -702,16 +703,16 @@ jobs:
   # The research team (docs/research-team.md), one time each day. The twins lead
   # reads only the team's own words (the Worker hands no word of a person to this
   # job) and the code, with no key, no shell and no network but the read gate's
-  # answers as agent_reader (docs/production-reads.md). The lead that looks
-  # ahead reads the facts, the code and public web pages, with no shell (the job's
-  # environment holds the token that asks GitHub for the Worker's OIDC token) and no
-  # key but Claude's; the scouts each lead starts have its tools and no more. The
+  # answers as agent_reader (docs/production-reads.md). The topic teams that look
+  # ahead read the facts, the code and public web pages, as their own user, with no
+  # shell (the job's environment holds the token that asks GitHub for the Worker's
+  # OIDC token) and no key but Claude's. The
   # step after them checks both reports with the copies made before Claude, files in
   # Linear and tells the Worker. Only counts reach this public log.
   research:
     if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     permissions:
       contents: read
       id-token: write
@@ -727,7 +728,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the step after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What the team fixed, in its own words, and today's facts
         id: facts
@@ -748,7 +749,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -759,26 +760,40 @@ jobs:
       - name: Production reads for Claude, stopped before the Claude with the web
         if: ${{ always() }}
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
-      - name: The lead and its scouts look ahead
+      # The topic teams work as their own user, in a copy of the repository that they can read but not change,
+      # with only the Claude token and no shell. They may read neither the runner's home nor its temp folder.
+      - name: The topic teams' own user, folder and Claude Code
+        if: steps.facts.outputs.team == '1'
+        run: |
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          sudo useradd --create-home --shell /bin/bash researcher
+          chmod 750 "$HOME" "$RUNNER_TEMP"
+          sudo mkdir -p /srv/research && sudo cp -a "$GITHUB_WORKSPACE" /srv/research/repo
+          sudo rm -rf /srv/research/repo/.research
+          sudo chown -R root:root /srv/research/repo && sudo chmod -R a+rX /srv/research/repo
+      # Each topic of the day has its own team: its lead plans, its scouts work side by side, its lead checks. The
+      # teams work side by side, then the editor joins their reports. scripts/research-run.mjs starts each session
+      # and waits for it (docs/research-team.md).
+      - name: The topic teams look ahead
         id: team
         if: steps.facts.outputs.team == '1'
-        timeout-minutes: 55
+        timeout-minutes: 65
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
-        with:
-          claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
-          github_token: ${{ github.token }}
-          allowed_bots: github-merge-queue
-          prompt: |
-            Use the research-team skill (.agents/skills/research-team/SKILL.md). You are the lead. Today's scouts are ${{ steps.facts.outputs.beats }}; their briefs are in .research/team/beats.md. Start each scout with the Agent tool, side by side, on the model the brief names. The facts are in .research/team/facts.md and what the team knows in .research/team/context.md. Write your report to .research/team/report.json, as the skill says, and nothing else.
-          claude_args: --model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,WebFetch,WebSearch" --disallowedTools "Bash"
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          RESEARCH_USER: researcher
+          RESEARCH_WORK: /srv/research/repo
+          RESEARCH_OUT: /srv/research/out
+        run: node "$RUNNER_TEMP/watch/research-run.mjs" team .research/team
+      - name: Stop what the topic teams left
+        if: ${{ always() && steps.facts.outputs.team == '1' }}
+        run: sudo pkill -KILL -u researcher || true
       - name: Check the reports, file in Linear, and tell the Worker
         if: ${{ !cancelled() && (steps.facts.outputs.work == '1' || steps.facts.outputs.team == '1') }}
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           TWINS: ${{ steps.facts.outputs.work }}
           TEAM: ${{ steps.facts.outputs.team }}
-          TEAM_EXECUTION_FILE: ${{ steps.team.outputs.execution_file }}
           # Whether a place is a file of main is read from the copy: Claude could write in the checkout.
           GIT_DIR: ${{ runner.temp }}/base.git
         run: node "$RUNNER_TEMP/watch/agent-research.mjs" report .research

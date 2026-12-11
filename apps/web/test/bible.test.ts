@@ -126,14 +126,14 @@ class MemoryCache implements ResponseCache {
 /** Every body any test saw, to check none names the key. */
 const seen: string[] = [];
 
-function setup(opts: { key?: string | undefined; cache?: MemoryCache; calledUpstream?: () => void } = {}) {
+function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
   const up = bibleBrain();
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
     orgsOf: async () => [],
     reports: async () => null,
-    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW, ...(opts.calledUpstream ? { calledUpstream: opts.calledUpstream } : {}) }
+    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
   };
   const call = async (path: string, token: string | null = 'good', init: { origin?: string; method?: string } = {}) => {
     const headers: Record<string, string> = {};
@@ -183,17 +183,6 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/bibles?lang=eng', null)).status).toBe(401);
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'forged')).status).toBe(401);
     expect(up.calls).toEqual([]);
-  });
-
-  it('says when a request waited on Bible Brain, and not when the cache answered (LAN-382)', async () => {
-    let waited = 0;
-    const cache = new MemoryCache();
-    const { call } = setup({ cache, calledUpstream: () => waited++ });
-    expect((await call('/api/bible/bibles?lang=eng')).status).toBe(200);
-    expect(waited).toBeGreaterThan(0);
-    waited = 0;
-    expect((await call('/api/bible/bibles?lang=eng')).status).toBe(200);
-    expect(waited).toBe(0);
   });
 
   it('answers 503 with a plain error when the Worker has no key', async () => {
@@ -394,6 +383,31 @@ describe('the Bible routes', () => {
     await second.call('/api/bible/audio/ENGESVN1DA/MAT/2');
     // A known refusal skips /download and goes straight to the streaming link.
     expect(second.up.calls).toEqual(['/bibles/filesets/ENGESVN1DA/MAT/2']);
+  });
+
+  it('says when a request asked Bible Brain itself, and not when our cache answered it (LAN-382)', async () => {
+    const cache = new MemoryCache();
+    const up = bibleBrain();
+    let called = 0;
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, calledBibleBrain: () => { called++; } }
+    };
+    const ask = async (path: string) => {
+      called = 0;
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      return { status: res.status, called };
+    };
+    // Not in our cache yet: the Worker waits on Bible Brain, once per call it makes.
+    const miss = await ask('/api/bible/bibles?lang=eng');
+    expect(miss.status).toBe(200);
+    expect(miss.called).toBe(up.calls.length);
+    expect(miss.called).toBeGreaterThan(0);
+    // The same list again comes from our cache, with no call.
+    expect(await ask('/api/bible/bibles?lang=eng')).toEqual({ status: 200, called: 0 });
+    // A refusal before any call (a bad token) asks nothing either.
+    expect((await handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng'), deps)).status).toBe(401);
+    expect(called).toBe(0);
   });
 
   it('lets a local development origin call it, and nobody else', async () => {

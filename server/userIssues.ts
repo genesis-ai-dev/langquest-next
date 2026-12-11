@@ -311,7 +311,11 @@ export const RESEARCH_TEXT = { title: 200, found: 600, why: 600, places: 8, link
  * The research team that looks ahead (docs/research-team.md, scripts/research-team.mjs BEATS): the subject of
  * each scout, what kind of thing it found and how bad. scripts/agentResearch.test.ts holds these to the script's.
  */
-export const RESEARCH_BEATS = ['security', 'versions', 'packages', 'offline', 'code-security', 'speed', 'platform', 'alternatives', 'supply-chain'] as const;
+/** The research team's topics (scripts/research-topics.mjs; the database checks only a name's shape). */
+export const RESEARCH_BEATS = [
+  'security', 'versions', 'packages', 'offline', 'code-security', 'speed', 'platform', 'alternatives', 'supply-chain',
+  'tests', 'cleanup', 'react', 'pen-auth', 'pen-server', 'pen-web', 'data-safety', 'privacy', 'plain-words'
+] as const;
 export const RESEARCH_KINDS = ['vulnerability', 'upgrade', 'replace', 'bug', 'risk', 'cost', 'deadline', 'other'] as const;
 export const RESEARCH_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 export const RESEARCH_RESULTS = ['clear', 'found', 'failed', 'skipped'] as const;

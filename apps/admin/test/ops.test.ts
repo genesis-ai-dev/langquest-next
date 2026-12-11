@@ -163,10 +163,10 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
-    // A Bible request that waited on Faith Comes By Hearing takes its time; one that fails still warns (LAN-382).
-    expect(routeRows({ bible_upstream_2xx: 100 }).map((r) => r.route)).toEqual(['bible_upstream']);
-    expect(workerAlerts(routeRows({ bible_upstream_2xx: 100, bible_upstream_lt1s: 20, bible_upstream_lt10s: 80 }))).toEqual([]);
-    expect(workerAlerts(routeRows({ bible_upstream_2xx: 90, bible_upstream_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // A Bible request that had to ask Bible Brain waits on Bible Brain, not on us: its time does not warn, its failures do (LAN-382).
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 100, bible_brain_lt1s: 50, bible_brain_lt10s: 45, bible_brain_over10s: 5 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => [a.level, a.subject])).toEqual([['problem', 'bible_brain']]);
+    expect(routeRows({ bible_2xx: 60, bible_lt100ms: 60, bible_brain_2xx: 40, bible_brain_lt10s: 40 }).map((r) => [r.route, r.requests])).toEqual([['bible', 60], ['bible_brain', 40]]);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });

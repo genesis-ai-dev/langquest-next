@@ -399,7 +399,7 @@ interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_upstream', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'ops', 'other'] as const;
 
 interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -421,10 +421,11 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * 2 to 19 s a page in the nightly bulk read of 2026-11-17 (making it faster: LAN-292).
  * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
  * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
- * `bible_upstream`, a Bible request that waited on Faith Comes By Hearing: 0.6 to 2 s a call on 2026-12-11, and
- * a language's list not yet cached 1.5 to 4.5 s; from our own cache, `bible`, 0.1 to 0.2 s (LAN-382).
+ * `bible_brain`, a Bible request whose answer was not in our cache yet, so the Worker asked Bible Brain: its time
+ * is Bible Brain's (one language's list took 4 s on a miss, and well under a second from our cache, 2026-12-11; LAN-382). A Bible
+ * request our cache answered stays `bible` and still warns when slow.
  */
-const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_upstream']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];

@@ -221,7 +221,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
         bible={bible.option?.abbreviation} busy={publishing} answers={answers} tied={canTie ? tied.size : 0}
         {...(revising ? { revisingKind: checkName(revising.kindId, v.kinds) } : {})}
         draftKey={draftKey('publish', me, languageId, unitId, rootRef.current ?? 'new')}
-        next={nextUp ? { kinds: nextUp.kinds, targets, selfCheck } : null}
+        next={nextUp ? { kinds: nextUp.kinds, ...(nextUp.pick ? { pick: nextUp.pick } : {}), targets, selfCheck } : null}
         onClose={() => (publishParam ? ctx.back() : setConfirming(false))} onDone={publish} />
     );
   }

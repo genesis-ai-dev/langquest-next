@@ -1,7 +1,7 @@
 import { CRASHED, CRASHED_RECORDED, errorClassOf, jobRunSink, postJobRun, type JobRun } from '../../../server/jobRuns';
 import { recordCrashes, type CrashDeps } from '../../../server/jobCrash';
 import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS } from '../../../supabase/functions/_shared/jobRun';
-import { RequestTally, bibleRoute, routeClass } from '../worker/requestTally';
+import { RequestTally, routeClass, timedRoute } from '../worker/requestTally';
 
 const run: JobRun = { job: 'push_delivery', startedAt: Date.parse('2026-10-15T12:00:00Z'), ms: 1234.6, outcome: 'partial', n: { sent: 3, failed: 1 } };
 
@@ -243,12 +243,12 @@ describe('the Worker request tally', () => {
     expect(routeClass('GET', '/api/bible/x')).toBe('bible');
     expect(routeClass('GET', '/api/bible/audio/ENGESVO1DA/EXO/1')).toBe('bible');
     expect(routeClass('GET', '/api/bible/languages/all')).toBe('bible');
-    // One that waited on FCBH is timed apart, so `bible` times our own work (LAN-382).
-    expect(bibleRoute('bible', true)).toBe('bible_upstream');
-    expect(bibleRoute('bible', false)).toBe('bible');
-    expect(bibleRoute('other', true)).toBe('other');
-    expect(bibleRoute(null, true)).toBeNull();
     expect(routeClass('GET', '/api/bible-x')).toBe('other');
+    // Timed apart once answered: a Bible request that asked Bible Brain itself, from one our cache answered (LAN-382).
+    expect(timedRoute('bible', true)).toBe('bible_brain');
+    expect(timedRoute('bible', false)).toBe('bible');
+    expect(timedRoute('other', true)).toBe('other');
+    expect(timedRoute(null, true)).toBeNull();
     expect(routeClass('GET', '/api/help-audio/en/index.json')).toBe('other');
     expect(routeClass('GET', '/index.html')).toBeNull();
   });

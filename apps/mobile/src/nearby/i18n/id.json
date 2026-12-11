@@ -11,9 +11,6 @@
     "rowSubJoin": "Bagikan pekerjaan dengan rekan tim, atau izinkan orang baru masuk, tanpa internet",
     "rowHelp": "Membuka Berbagi di sekitar, tempat ponsel yang berdekatan saling berbagi pekerjaan tanpa internet.",
     "rowHelpJoin": "Membuka Berbagi di sekitar, tempat ponsel yang berdekatan saling berbagi pekerjaan tanpa internet, dan tempat Anda memberikan aplikasi kepada orang baru serta mengizinkan mereka bergabung dengan tim.",
-    "giveRow": "Berikan LangQuest kepada orang baru",
-    "giveRowSub": "Pasang LangQuest di ponsel mereka, lalu izinkan mereka masuk, tanpa internet",
-    "giveRowHelp": "Membuka Berikan aplikasi, yang mengirim LangQuest ke ponsel orang baru lewat Wi-Fi ponsel ini sendiri, lalu mengizinkan mereka bergabung dengan tim Anda.",
     "why": {
       "loading": "Memeriksa ponsel ini…",
       "notInBuild": "Versi aplikasi ini tidak bisa berbagi di sekitar. Perbarui dari toko aplikasi.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Datang dari ponsel rekan tim"
     },
     "sync": {
-      "holding": "Disimpan untuk rekan tim",
-      "holdingHelp": "Rekaman rekan tim di ponsel ini yang belum ada di server. Rekaman ini diunggah saat ponsel ini online.",
       "deliveryRefused": "Server tidak menerima pekerjaan {{name}} dari ponsel ini: {{reason}}. Pekerjaan itu tetap di sini dan dikirim lagi setiap kali disinkronkan."
     },
     "letIn": {
