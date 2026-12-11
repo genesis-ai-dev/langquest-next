@@ -196,6 +196,27 @@ begin
   end if;
 end $$;
 
+-- An install a newer install replaced runs nothing any more (LAN-422, migration
+-- *_fleet_replaced_installs.sql, the rule of LAN-315): account 4 reinstalled its tablet with the new
+-- build two days ago, so the old install's reducer 8 and build are no phone's. Account 5's phone
+-- still runs them: its other install is on another model, and replaces nothing.
+insert into diag.installs (install_id, profile_id, context, first_seen, last_seen) values
+  ('oc-r-old', 'oc-profile-4', '{"os":"android","model":"OcTab","channel":"production","appVersion":"2026.1110.1 (50)","reducerVersion":"8"}', now() - interval '5 days', now() - interval '2 days'),
+  ('oc-r-new', 'oc-profile-4', '{"os":"android","model":"OcTab","channel":"production","appVersion":"2026.1117.1 (60)","reducerVersion":"9"}', now() - interval '2 days', now() - interval '1 hour'),
+  ('oc-r-kept', 'oc-profile-5', '{"os":"android","model":"OcPhone","channel":"production","appVersion":"2026.1110.1 (50)","reducerVersion":"8"}', now() - interval '6 days', now() - interval '1 day'),
+  ('oc-r-other', 'oc-profile-5', '{"os":"android","model":"OcPad","channel":"production","appVersion":"2026.1117.1 (60)","reducerVersion":"9"}', now() - interval '1 day', now() - interval '1 hour');
+do $$
+declare f jsonb := diag.ops_fleet();
+begin
+  if (select sum((v->>'installs')::int) from jsonb_array_elements(f->'versions') v where v->>'reducer' = '8') is distinct from 1 then
+    raise exception 'versions counts a replaced install on reducer 8: %', f->'versions';
+  end if;
+  if (select sum((b->>'week')::int) from jsonb_array_elements(f->'builds') b where b->>'version' = '2026.1110.1 (50)') is distinct from 1 then
+    raise exception 'builds counts a replaced install on 2026.1110.1 (50): %', f->'builds';
+  end if;
+end $$;
+delete from diag.installs where install_id like 'oc-r-%';
+
 -- An open is a language's first download only when the phone had no rows of that language
 -- (migration *_first_download_wait.sql): not an open of rows it has, of the organization's
 -- stream or of a person's, and not one that does not say. Each of these took 18 minutes.
