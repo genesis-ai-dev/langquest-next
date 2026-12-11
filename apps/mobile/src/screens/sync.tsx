@@ -8,7 +8,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { joinAnd } from '../i18n/format';
+import { joinAnd } from '../admin/adminModel';
 import { refusedHere, speed } from '../account/model';
 import { useSyncInspection } from '../account/useSyncInspection';
 import { HelpRow } from '../helpMode/helpBadge';
