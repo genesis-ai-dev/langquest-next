@@ -24,7 +24,7 @@ import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
 import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
 import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
-import { useReferenceRevision } from './useOfflineSummary';
+import { useReferenceOf } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
 import { useLayout } from '../ui/useLayout';
@@ -51,7 +51,7 @@ import { useRoom } from './useRoom';
 function useOffline(ctx: Ctx, unitId: string): KeptOffline | 'checking' {
   const counted = keptOfflineMap(ctx);
   const { keptOffline, keptUnits } = ctx.language.blobs;
-  useReferenceRevision();
+  useReferenceOf(unitId);
   if (!keptOffline) return 'checking';
   const u = counted.get(unitId);
   if (u) return u;
@@ -122,7 +122,7 @@ export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: strin
   const u = useOffline(ctx, unitId);
   const offline = isOffline(ctx.language.online);
   const nearby = useNearbyCanRun();
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby });
+  const look = offlineLook(u, { offline, downloading: useComing([unitId]), nearby });
   const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   return (
@@ -152,7 +152,7 @@ export function PassageOfflineBar(props: { ctx: Ctx; unitId: string }) {
   const nearby = useNearbyCanRun();
   // Offline, why it still waits, as the book's line says it (docs/book-download-plan.md).
   const wait = usePassageWait(ctx, unitId);
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby, wait });
+  const look = offlineLook(u, { offline, downloading: useComing([unitId]), nearby, wait });
   const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   const tone = toneOf(look.kind);

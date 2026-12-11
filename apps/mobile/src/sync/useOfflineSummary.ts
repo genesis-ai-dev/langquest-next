@@ -1,7 +1,7 @@
 // What is kept on this phone, for screens to follow (sync/offline.tsx).
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
-import { keptOfflineMap, type OfflineOverview } from './offlineText';
+import { keptOfflineMap, referenceStanding, type OfflineOverview } from './offlineText';
 import { onStudyFiles, studyRevision } from '../study/studyFiles';
 import { onReferenceFiles, referenceRevision } from './referenceCounts';
 
@@ -29,4 +29,15 @@ export function useOfflineSummary(ctx: Ctx): OfflineOverview | null {
 export function useReferenceRevision(): number {
   const study = useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   return study * 1_000_000 + useSyncExternalStore(onReferenceFiles, referenceRevision, referenceRevision);
+}
+
+const onReference = (heard: () => void): (() => void) => {
+  const stops = [onStudyFiles(heard), onReferenceFiles(heard)];
+  return () => { for (const stop of stops) stop(); };
+};
+
+/** Re-render when one passage's reference material changes, for a button on each row of a list. */
+export function useReferenceOf(unitId: string): void {
+  const get = () => referenceStanding(unitId);
+  useSyncExternalStore(onReference, get, get);
 }

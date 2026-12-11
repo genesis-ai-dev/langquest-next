@@ -1908,11 +1908,25 @@ export class SyncClient<S = LanguageState> {
     return this.opts.store.pendingCountBy(this.opts.orgId, this.opts.streamId, this.opts.actorId);
   }
 
-  /** The same events themselves: what the person's waiting work is made of (waitingWork.ts). */
+  /**
+   * The same events themselves: what the person's waiting work is made of (waitingWork.ts).
+   * Asked after every change, so each is read from the log and parsed once and then kept by its
+   * id while it waits: someone weeks offline has thousands, and each recording read them all.
+   */
   async ownPending(): Promise<AnyEvent[]> {
     const { store, orgId, streamId, actorId } = this.opts;
-    return (await store.pending(orgId, streamId)).filter((l) => l.event.actorId === actorId).map((l) => l.event);
+    const ids = await store.pendingIdsBy(orgId, streamId, actorId);
+    const unread = ids.filter((id) => !this.ownUnsent.has(id));
+    const read = new Map(unread.length ? (await store.getMany(unread)).map((l) => [l.event.id, l.event]) : []);
+    const now = new Map<string, AnyEvent>();
+    for (const id of ids) {
+      const event = this.ownUnsent.get(id) ?? read.get(id);
+      if (event) now.set(id, event);
+    }
+    this.ownUnsent = now;
+    return [...now.values()];
   }
+  private ownUnsent: ReadonlyMap<string, AnyEvent> = new Map();
 
   /** Events of this stream the server refused, kept in the log (invariant 1): what the person must be told about. */
   async refusedCount(): Promise<number> {

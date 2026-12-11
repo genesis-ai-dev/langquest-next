@@ -36,6 +36,30 @@ describe('SyncClient', () => {
     expect(await client.pendingCount()).toBe(1);
   });
 
+  it('reads each unsent event from the log once, however often they are asked for', async () => {
+    // Why: they are counted after every change, so someone weeks offline read and parsed every one again for each recording.
+    const server = new FakeServer();
+    const { client, store } = device(server, 'dA', 'lead', { t: 0 });
+    const read: string[][] = [];
+    const getMany = store.getMany.bind(store);
+    store.getMany = async (ids) => { read.push([...ids].sort()); return getMany(ids); };
+    await client.load();
+    const labels = async () => (await client.ownPending()).map((e) => (e.payload as { label: string }).label).sort();
+    await client.append('v1.UnitAdded', unit(1));
+    await client.append('v1.UnitAdded', unit(2));
+    expect(await labels()).toEqual(['P1', 'P2']);
+    expect(await labels()).toEqual(['P1', 'P2']);
+    await client.append('v1.UnitAdded', unit(3));
+    expect(await labels()).toEqual(['P1', 'P2', 'P3']);
+    expect(read.map((ids) => ids.length)).toEqual([2, 1]);
+    // Sent: no longer waiting. A new one is read alone.
+    await client.sync();
+    expect(await labels()).toEqual([]);
+    await client.append('v1.UnitAdded', unit(4));
+    expect(await labels()).toEqual(['P4']);
+    expect(read.map((ids) => ids.length)).toEqual([2, 1, 1]);
+  });
+
   it('refuses an event bigger than the server takes before recording it', async () => {
     // Why: the server refuses a payload over 64 KB (decisions.md 115); kept,
     // it would sit rejected in the log, a write the person thinks was saved.

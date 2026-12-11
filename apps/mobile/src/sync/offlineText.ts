@@ -63,6 +63,17 @@ export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
 
 let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
 
+/**
+ * Where one passage's reference material stands, as a value that changes only
+ * when it does: its button follows this (`useReferenceOf`), not every file that
+ * arrives for any passage.
+ */
+export function referenceStanding(unitId: string): string {
+  const study = studyCounts(unitId);
+  const ref = referenceCounts(unitId);
+  return [study.here, study.total, study.refused, studyKnown(unitId), ref.here, ref.total, ref.full, ref.unavailable, referenceKnown(unitId)].join(' ');
+}
+
 /** The whole scope: audio from core, with passages counted ready only once their study files are here too. */
 export type OfflineOverview = OfflineSummary & { studyToFetch: number };
 

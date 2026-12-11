@@ -14,7 +14,9 @@ import { noteExpected, reportError } from '../diagnostics/report';
  * Content-addressed local blob store (PLAN.md section 14, rules 9 and 11).
  * The on-disk path is a pure function of the hash; no table maps names to
  * paths. The index is built from one directory listing at startup and kept
- * current additively by every writer.
+ * current additively by every writer. On a phone that listing is names alone;
+ * each file's size is read a moment later, or when it is asked for, and
+ * nothing is freed until all are known.
  *
  * A file at its final name is trusted because only two writers create one,
  * and both hash first: `ingest` hashes before naming, and downloads land in
@@ -73,6 +75,10 @@ const nameOf = (ref: StoredFile) => {
 const RECHECK_MS = 10 * 60 * 1000;
 /** New files are written down together, this long after the first of them. */
 const KEEP_DELAY_MS = 1000;
+/** A phone's files are sized this long after startup, so the first language opens first, then a few at a time with a rest between, so taps and drawing go ahead of it however many files there are. */
+const SIZES_AFTER_MS = 1500;
+const SIZES_AT_ONCE = 32;
+const SIZES_REST_MS = 25;
 /** Missing files checked one by one before a listing is believed: a listing that is wrong about one of these is not trusted. */
 const SPOT_CHECKS = 100;
 
@@ -102,6 +108,8 @@ export class BlobStore {
   /** Bumped whenever a file joins or leaves `present`, so a reader can tell a copy is still current. */
   private versionNow = 0;
   private readonly sizeByHash = new Map<string, number>();
+  /** Files the listing at startup found whose size has not been read yet, and the name of each. A phone's only: a size is a call to the disk for each file. */
+  private readonly unsized = new Map<string, string>();
   /** The format each present file was stored as: its name's extension. */
   private readonly formatByHash = new Map<string, StoredFormat>();
   private listeners = new Set<() => void>();
@@ -130,6 +138,7 @@ export class BlobStore {
   /** One listing at startup. Additive after that, apart from the checks for lost files. */
   async init(): Promise<void> {
     await this.listAll();
+    if (this.unsized.size > 0) setTimeout(() => { void this.readSizes(); }, SIZES_AFTER_MS);
     this.lastCheck = Date.now();
     this.enqueue(() => this.compareWithLedger());
   }
@@ -153,21 +162,43 @@ export class BlobStore {
     }
     if (!this.dir) return;
     if (!this.dir.exists) this.dir.create({ intermediates: true, idempotent: true });
-    for (const entry of this.dir.list()) {
-      if (entry instanceof File) {
-        if (entry.name.endsWith(STAGING_SUFFIX)) {
-          // An unfinished download from before the last exit. Never trusted.
-          try { entry.delete(); } catch { /* retried next launch */ }
-          continue;
-        }
-        const [hash, ext] = entry.name.split('.');
-        if (hash && HASH_NAME.test(hash)) {
-          this.present.add(hash);
-          if (entry.size !== null) this.sizeByHash.set(hash, entry.size);
-          if (isStoredFormat(ext)) this.formatByHash.set(hash, ext);
-        }
+    // Names alone: a native object and a size for each file held up every launch, longer the more files are kept.
+    for (const name of await this.listNames()) {
+      if (name.endsWith(STAGING_SUFFIX)) {
+        // An unfinished download from before the last exit. Never trusted.
+        try { new File(this.dir, name).delete(); } catch { /* retried next launch */ }
+        continue;
+      }
+      const [hash, ext] = name.split('.');
+      if (hash && HASH_NAME.test(hash)) {
+        this.present.add(hash);
+        this.unsized.set(hash, name);
+        if (isStoredFormat(ext)) this.formatByHash.set(hash, ext);
       }
     }
+  }
+
+  private async readSizes(): Promise<void> {
+    while (this.unsized.size > 0) {
+      let n = 0;
+      for (const hash of this.unsized.keys()) {
+        this.readSize(hash);
+        if (++n === SIZES_AT_ONCE) break;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, SIZES_REST_MS));
+    }
+    // What waited for them: uploads whose size differs from the server's, and room to free.
+    for (const l of this.listeners) l();
+  }
+
+  private readSize(hash: string): void {
+    const name = this.unsized.get(hash);
+    this.unsized.delete(hash);
+    if (name === undefined || !this.dir) return;
+    try {
+      const { size } = new File(this.dir, name);
+      if (size !== null) this.sizeByHash.set(hash, size);
+    } catch { /* gone since the listing: no size, as a file that was never here */ }
   }
 
   /**
@@ -175,12 +206,15 @@ export class BlobStore {
    * the live map, read at once and never kept or changed. The work lists and
    * reclaim ask after every file that lands, and a copy of 61,000 entries each
    * time made a download quadratic (performance-audit-2026-10-26.md item 3).
+   * For a moment after a phone starts it lacks some (`readSizes`), and a
+   * file with none is not yet checked.
    */
   sizes(): ReadonlyMap<string, number> {
     return this.sizeByHash;
   }
 
   sizeOf(hash: string): number | undefined {
+    if (this.unsized.has(hash)) this.readSize(hash);
     return this.sizeByHash.get(hash);
   }
 
@@ -197,6 +231,11 @@ export class BlobStore {
   private here(ref: StoredFile): StoredFile {
     const format = this.formatByHash.get(ref.hash);
     return format && format !== ref.format ? { hash: ref.hash, format } : ref;
+  }
+
+  /** Is the size of every file here known? Not for a moment after a phone starts, when a total would be short. */
+  get sized(): boolean {
+    return this.unsized.size === 0;
   }
 
   /** Bytes on disk across every present file, less any in `uncapped` (teammates' files, which the cap leaves alone). */
@@ -319,10 +358,21 @@ export class BlobStore {
    * (`discard`), so a second call would still see the disk short.
    */
   reclaim(lists: readonly (readonly StoredFile[])[], opts: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): string[] {
+    return this.discard(toFreeOf(lists, { ...this.needs(opts), present: this.present, sizes: this.sizeByHash }));
+  }
+
+  /** Would `reclaim` look for anything to free? Teammates' files count in the total here, so it says yes a little sooner. */
+  short(opts: { minFreeBytes: number; maxTotalBytes: number }): boolean {
+    const { short, over } = this.needs(opts);
+    return short > 0 || over > 0;
+  }
+
+  /** How many bytes the volume lacks, and how many the store holds past its cap; nothing to do when neither is above 0. */
+  private needs(opts: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): { short: number; over: number } {
+    // A size not read yet would count as nothing freed, and more files would go than need to: none go until all are known.
+    if (!this.sized) return { short: 0, over: 0 };
     // The browser reports no free space synchronously; on the web the total alone is bounded.
-    const short = this.dir ? opts.minFreeBytes - Paths.availableDiskSpace : 0;
-    const over = this.totalBytes(opts.uncapped) - opts.maxTotalBytes;
-    return this.discard(toFreeOf(lists, { short, over, present: this.present, sizes: this.sizeByHash }));
+    return { short: this.dir ? opts.minFreeBytes - Paths.availableDiskSpace : 0, over: this.totalBytes(opts.uncapped) - opts.maxTotalBytes };
   }
 
   /**
@@ -370,6 +420,7 @@ export class BlobStore {
   private unindex(hash: string): void {
     this.present.delete(hash);
     this.versionNow++;
+    this.unsized.delete(hash);
     this.sizeByHash.delete(hash);
     this.formatByHash.delete(hash);
     const url = this.urls.get(hash);
@@ -616,7 +667,10 @@ export class BlobStore {
   /** Called by the downloader once a file is on disk and verified. */
   markPresent(hash: string, size?: number, format?: StoredFormat): void {
     if (!HASH_NAME.test(hash)) return;
-    if (size !== undefined) this.sizeByHash.set(hash, size);
+    if (size !== undefined) {
+      this.sizeByHash.set(hash, size);
+      this.unsized.delete(hash);
+    }
     if (this.present.has(hash)) return;
     if (format) this.formatByHash.set(hash, format);
     this.present.add(hash);

@@ -26,7 +26,7 @@ export interface LocalFiles {
   presentView?(): ReadonlySet<string>;
   /** Changes whenever the set of files does: lets a copy be skipped when nothing changed. */
   readonly version?: number;
-  /** Sizes of the files here, possibly the live map: read at once, never kept or changed. */
+  /** Sizes of the files here, possibly the live map: read at once, never kept or changed. One may be missing for a moment after the app starts; `sizeOf` always has it. */
   sizes(): ReadonlyMap<string, number>;
   sizeOf(hash: string): number | undefined;
   /** The format a file was stored in, which can differ from the one asked for (WAV on a browser without MP4). */
@@ -39,6 +39,8 @@ export interface LocalFiles {
    * hashes it freed, where the store can say.
    */
   reclaim(lists: readonly (readonly { hash: string; format: string }[])[], limits: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): unknown;
+  /** Would `reclaim` free anything now? Asked first, so a phone with room to spare works out no list. Left out: always ask. */
+  short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
   onChange(listener: () => void): () => void;
 }
 
@@ -213,6 +215,8 @@ const sentKey = (orgId: string, languageId: string) => `sent:${orgId}/${language
 export const filesWaitingKey = (orgId: string, languageId: string) => `files-waiting:${orgId}/${languageId}`;
 /** How long what went up gathers before the log is written to the store. */
 const SENT_SAVE_MS = 1000;
+/** How long after a passage's last file it is said to have stopped moving. */
+const MOVING_STOPPED_MS = 300;
 
 /**
  * One language's stream on this device, kept and moved (decisions.md 37,
@@ -742,6 +746,8 @@ export class LanguageSession {
     const files = this.o.files;
     this.lastReclaim = Date.now();
     try {
+      // With room to spare there is nothing to free, and the list costs a plan of every file here, twice a second while files come down.
+      if (files.short?.(this.o.limits) === false) return;
       const level1 = await this.level1(await this.scope());
       // The plan was read from the phone's table; a session closed meanwhile frees nothing.
       if (this.closed) return;
@@ -865,15 +871,24 @@ export class LanguageSession {
     const counts = this.inFlight[way];
     const unit = ref.unitId || '';
     counts.set(unit, (counts.get(unit) ?? 0) + 1);
-    this.set({ [way]: new Set(counts.keys()) } as Partial<LanguageStatus>);
+    this.tellMoving(way);
     try {
       await transfer();
     } finally {
       const left = (counts.get(unit) ?? 1) - 1;
       if (left > 0) counts.set(unit, left);
       else counts.delete(unit);
-      this.set({ [way]: new Set(counts.keys()) } as Partial<LanguageStatus>);
+      // A passage's next file is usually right behind: it has stopped only once none came.
+      if (left <= 0) setTimeout(() => this.tellMoving(way), MOVING_STOPPED_MS);
     }
+  }
+
+  /** Say which passages have a file moving, only when that changed: each telling redraws what shows transfers. */
+  private tellMoving(way: 'uploading' | 'downloading'): void {
+    const now = new Set(this.inFlight[way].keys());
+    const told = this.current[way];
+    if (now.size === told.size && [...now].every((unit) => told.has(unit))) return;
+    this.set({ [way]: now } as Partial<LanguageStatus>);
   }
 
   /** Recordings waiting by passage, from the last upload list less what went up since (decisions.md 166). */

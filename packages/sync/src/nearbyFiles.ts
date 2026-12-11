@@ -587,10 +587,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private async librarySpareLeft(): Promise<number | null> {
     if (this.spareLeft === undefined) {
       if (!this.platform.libraryFilesKept?.()) this.spareLeft = null;
-      else {
-        const sizes = this.files.sizes();
-        this.spareLeft = LIBRARY_SPARE_BYTES - (await this.librarySpare()).reduce((n, f) => n + (sizes.get(f.hash) ?? 0), 0);
-      }
+      // Each by `sizeOf`: just after a phone starts, `sizes` lacks some, and this is worked out once a session.
+      else this.spareLeft = LIBRARY_SPARE_BYTES - (await this.librarySpare()).reduce((n, f) => n + (this.files.sizeOf(f.hash) ?? 0), 0);
     }
     return this.spareLeft;
   }

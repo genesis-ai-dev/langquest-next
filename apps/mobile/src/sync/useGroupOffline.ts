@@ -3,16 +3,16 @@
  * passage's files are coming down: the hooks the download buttons share
  * (sync/offline.tsx), and the book screen's header and line (screens/map.tsx).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
-import { studyComing } from '../study/studyFiles';
-import { referenceComing } from './referenceCounts';
+import { onStudyFiles, studyComing } from '../study/studyFiles';
+import { onReferenceFiles, referenceComing } from './referenceCounts';
 import { useSlowly } from '../ui/useSlowly';
 import { keptOfflineMap } from './offlineText';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
-import { useSyncStatus } from './useSyncStatus';
+import { useSyncAnswer } from './useSyncStatus';
 import { isOffline } from './uploadsModel';
 import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { useTeammateMoving } from '../nearby/useTeammateMoving';
@@ -20,15 +20,19 @@ import { eventualAdd, mayStartDownload, serverDownloadStart } from './bookDownlo
 import type { WaitReason } from './bookDownloadModel';
 
 /**
- * Is a file of a passage coming down now: one of its recordings (the
- * session's transfers), its study guide's files (study/studyFiles.ts) or its
- * reference audio (referenceCounts.ts)? Its button says
- * "Downloading" only then (decisions.md 166).
+ * Is a file of any of these passages coming down now: one of its recordings
+ * (the session's transfers), its study guide's files (study/studyFiles.ts) or
+ * its reference audio (referenceCounts.ts)? Its button says "Downloading" only
+ * then (decisions.md 166). Its reader redraws when the answer changes, not with
+ * every file: a list shows a button for each passage.
  */
-export function useComing(): (unitId: string) => boolean {
-  const downloading = useSyncStatus().downloading;
-  useReferenceRevision();
-  return (unitId) => downloading.has(unitId) || studyComing(unitId) || referenceComing(unitId);
+export function useComing(unitIds: readonly string[]): boolean {
+  const recording = useSyncAnswer((s) => unitIds.some((id) => s.downloading.has(id)));
+  const studyNow = () => unitIds.some(studyComing);
+  const study = useSyncExternalStore(onStudyFiles, studyNow, studyNow);
+  const referenceNow = () => unitIds.some(referenceComing);
+  const reference = useSyncExternalStore(onReferenceFiles, referenceNow, referenceNow);
+  return recording || study || reference;
 }
 
 /**
@@ -112,7 +116,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   const { keptOffline, keptUnits, keepOffline } = ctx.language.blobs;
   useReferenceRevision();
   const offline = isOffline(ctx.language.online);
-  const coming = useComing();
+  const coming = useComing(unitIds);
   const g = useMemo(() => groupOffline(unitIds, keptOffline ? counted : null, keptUnits), [unitIds, keptOffline, counted, keptUnits]);
   // While a first download fills the language in (decisions.md 147) the device does not know every
   // passage's files, so it could not tell whether they fit: no group is offered until it ends.
@@ -128,7 +132,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   const { answer, ask } = useGroupCost(ctx, g.toKeep, sized && offering);
   const cost = answer && answer.bytes !== null && answer.files !== null ? { bytes: answer.bytes, files: answer.files, here: answer.here ?? 0 } : null;
   const look = groupLook(g, {
-    offline, filling, downloading: unitIds.some(coming), cost, room: answer?.room ?? null, sizing: sized && offering && !answer, nearby, teammateMoving,
+    offline, filling, downloading: coming, cost, room: answer?.room ?? null, sizing: sized && offering && !answer, nearby, teammateMoving,
     ...(wait !== undefined ? { wait } : {})
   });
   // Asked again at the tap: a section's button says no size, and room changes. Null, and said, when it would not fit.
