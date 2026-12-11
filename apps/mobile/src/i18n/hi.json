@@ -3569,24 +3569,14 @@
       "refused": "सर्वर ने इस संगठन के लिए यह खाता मना कर दिया।",
       "tooOld": "सिंक करने के लिए ऐप अपडेट करें।",
       "tooOldSends": "यह ऐप आपकी टीम के बदलाव पाने के लिए बहुत पुराना है। आपका अपना काम फिर भी भेजा जाता है।",
-      "waitingUpload": "अपलोड का इंतज़ार",
-      "refusedByServer": "सर्वर ने मना किया",
-      "latestConfirmed": "आखिरी पक्का",
-      "localCheckpoint": "इस डिवाइस का पड़ाव",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "ऑडियो अपलोड हो रहा है",
-      "audioDown": "ऑडियो डाउनलोड हो रहा है",
-      "transferIdle": "{{label}}: कुछ नहीं",
-      "transferBusy": "{{label}}: {{total, number}} में से {{done, number}}, {{speed}}",
-      "left_one": "{{count, number}} बाकी · {{speed}}",
-      "left_other": "{{count, number}} बाकी · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "इंतज़ार · {{n, number}}",
       "refusedCount": "मना हुए · {{n, number}}",
-      "events_one": "इस डिवाइस पर {{count, number}} घटना",
-      "events_other": "इस डिवाइस पर {{count, number}} घटनाएँ",
+      "refusedWhy": {
+        "role": "इस भूमिका के लिए अनुमति नहीं है",
+        "other": "सर्वर इसका इस्तेमाल नहीं कर सका"
+      },
       "standing": {
         "live": "लाइव",
         "checking": "कनेक्टेड",
@@ -3600,13 +3590,9 @@
         "checking": "कनेक्टेड है, पर लाइव चैनल बंद है, इसलिए यह डिवाइस हर कुछ मिनट में बदलाव देखता है। अभी सिंक करें तुरंत देखता है।",
         "offline": "कोई कनेक्शन नहीं। आप जो भी करते हैं वह इस डिवाइस पर रहता है और फिर से ऑनलाइन होने पर अपने-आप भेजा जाता है।",
         "refused": "सर्वर इस डिवाइस से बदलाव नहीं ले रहा। आपका काम यहाँ सुरक्षित है।",
-        "tooOld": "यह ऐप आपकी टीम के बदलाव पाने के लिए बहुत पुराना है। स्टोर से इसे अपडेट करें।",
-        "toReceive": "फ़ाइलें जो यह डिवाइस अपने अंशों के लिए अभी डाउनलोड कर रहा है: रिकॉर्डिंग, अध्ययन गाइड और संदर्भ ऑडियो।",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "विवरण",
       "syncNowHelp": "जो इंतज़ार में है उसे भेजता है और जो नया है उसे लाता है, अभी तुरंत।",
-      "detailsHelp": "इंतज़ार में या मना हुआ हर बदलाव, और ऑडियो का आना-जाना: किसी समस्या को ठीक करने वाले के लिए।",
       "eventHelp": "वह अंश खोलता है जिसके बारे में यह बदलाव है।",
       "title": "सिंक और ऑफ़लाइन",
       "rowHelp": "खोलता है कि यह डिवाइस क्या भेजता और पाता है, और बिना इंटरनेट के काम करने के लिए क्या रखता है।",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "वे बदलाव जो सर्वर ने नहीं लिए, हर एक के कारण के साथ। ये इस डिवाइस पर रहते हैं।",
         "uploads": "अपलोड",
         "uploadsHelp": "इस डिवाइस पर अंश के हिसाब से क्या अपलोड का इंतज़ार कर रहा है, और क्या अपलोड हो चुका है।",
-        "downloads": "डाउनलोड",
         "readyHelp": "ऑफ़लाइन होने से पहले आपकी ज़रूरत की चीज़ें इस फ़ोन पर हैं या नहीं।"
       },
       "down": {
         "count_one": "{{count, number}} रिकॉर्डिंग पानी है",
         "count_other": "{{count, number}} रिकॉर्डिंग पानी हैं",
         "files_one": "{{count, number}} फ़ाइलें पानी हैं",
-        "files_other": "{{count, number}} फ़ाइलें पानी हैं",
-        "offline": "फिर से ऑनलाइन होने पर नया काम देखता है"
+        "files_other": "{{count, number}} फ़ाइलें पानी हैं"
       }
     },
     "lock": {
@@ -7821,6 +7805,7 @@
     },
     "lists": {
       "here": "यहाँ के मुख्य शब्द",
+      "added": "आपकी टीम ने जोड़े",
       "from": "{{name}} से · {{language}}",
       "inPassage": "इस अंश में",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -8207,6 +8192,7 @@
     "changesWaiting_one": "{{count, number}} बदलाव इंतज़ार में",
     "changesWaiting_other": "{{count, number}} बदलाव इंतज़ार में",
     "otherChanges": "दूसरे बदलाव",
+    "otherPeople": "इस डिवाइस पर दूसरे लोगों का काम",
     "recordings_one": "{{count, number}} रिकॉर्डिंग",
     "recordings_other": "{{count, number}} रिकॉर्डिंग"
   },

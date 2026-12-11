@@ -3676,26 +3676,14 @@
       "refused": "Le serveur a refusé ce compte pour cette organisation.",
       "tooOld": "Mettez à jour l’application pour synchroniser.",
       "tooOldSends": "Cette application est trop ancienne pour recevoir les changements de votre équipe. Votre propre travail part toujours.",
-      "waitingUpload": "en attente d’envoi",
-      "refusedByServer": "refusé par le serveur",
-      "latestConfirmed": "dernier confirmé",
-      "localCheckpoint": "point de sauvegarde local",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Envoi de l’audio",
-      "audioDown": "Téléchargement de l’audio",
-      "transferIdle": "{{label}} : rien",
-      "transferBusy": "{{label}} : {{done, number}} sur {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} restant · {{speed}}",
-      "left_many": "{{count, number}} restants · {{speed}}",
-      "left_other": "{{count, number}} restants · {{speed}}",
       "speedB": "{{value}} o/s",
       "speedKB": "{{value}} Ko/s",
       "speedMB": "{{value}} Mo/s",
-      "waitingCount": "En attente · {{n, number}}",
       "refusedCount": "Refusés · {{n, number}}",
-      "events_one": "{{count, number}} événement sur cet appareil",
-      "events_many": "{{count, number}} événements sur cet appareil",
-      "events_other": "{{count, number}} événements sur cet appareil",
+      "refusedWhy": {
+        "role": "Non autorisé pour ce rôle",
+        "other": "Le serveur n’a pas pu l’utiliser"
+      },
       "standing": {
         "live": "En direct",
         "checking": "Connecté",
@@ -3709,13 +3697,9 @@
         "checking": "Connecté, mais le canal en direct est coupé : cet appareil vérifie les modifications toutes les quelques minutes. Synchroniser maintenant vérifie tout de suite.",
         "offline": "Pas de connexion. Tout ce que vous faites est gardé sur cet appareil et part tout seul quand vous êtes de nouveau en ligne.",
         "refused": "Le serveur n’accepte pas les modifications de cet appareil. Votre travail reste gardé ici.",
-        "tooOld": "Cette application est trop ancienne pour recevoir les changements de votre équipe. Mettez-la à jour depuis le store.",
-        "toReceive": "Fichiers que cet appareil télécharge encore pour ses passages : enregistrements, guides d’étude et audio de référence.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Détails",
       "syncNowHelp": "Envoie ce qui attend et reçoit ce qui est nouveau, tout de suite.",
-      "detailsHelp": "Chaque modification en attente ou refusée, et les transferts audio : pour quelqu’un qui résout un problème.",
       "eventHelp": "Ouvre le passage concerné par cette modification.",
       "title": "Synchronisation et hors-ligne",
       "rowHelp": "Ouvre ce que cet appareil envoie et reçoit, et ce qu’il garde pour travailler sans connexion.",
@@ -3729,7 +3713,6 @@
         "refusedHelp": "Les modifications que le serveur n’a pas acceptées, chacune avec sa raison. Elles restent sur cet appareil.",
         "uploads": "Envois",
         "uploadsHelp": "Ce qui attend d’être envoyé sur cet appareil, par passage, et ce qui est déjà parti.",
-        "downloads": "Téléchargements",
         "readyHelp": "Si ce téléphone a ce qu’il vous faut avant de passer hors ligne."
       },
       "down": {
@@ -3738,8 +3721,7 @@
         "count_other": "{{count, number}} enregistrements à recevoir",
         "files_one": "1 fichier à recevoir",
         "files_many": "{{count, number}} fichiers à recevoir",
-        "files_other": "{{count, number}} fichiers à recevoir",
-        "offline": "Cherche du nouveau travail quand vous êtes de nouveau en ligne"
+        "files_other": "{{count, number}} fichiers à recevoir"
       }
     },
     "lock": {
@@ -8161,6 +8143,7 @@
     },
     "lists": {
       "here": "Mots clés ici",
+      "added": "Ajoutés par votre équipe",
       "from": "De {{name}} · {{language}}",
       "inPassage": "Dans ce passage",
       "saidAs": "{{verses}} (« {{form}} »)",
@@ -8572,6 +8555,7 @@
     "changesWaiting_many": "{{count, number}} modifications en attente",
     "changesWaiting_other": "{{count, number}} modifications en attente",
     "otherChanges": "Autres modifications",
+    "otherPeople": "Travail d’autres personnes sur cet appareil",
     "recordings_one": "{{count, number}} enregistrement",
     "recordings_many": "{{count, number}} enregistrements",
     "recordings_other": "{{count, number}} enregistrements"

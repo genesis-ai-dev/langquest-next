@@ -31,7 +31,7 @@ import {
 import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
-import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
+import { caughtUp, keepOnDevice } from './sync-helpers';
 import { en, say as words } from './account-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
@@ -625,9 +625,8 @@ test('REV-023 A review the server refuses is not lost silently', async ({ page, 
     await toTabs(page);
     await tab(page, 'me').click();
     await button(page, /^Sync and offline/).first().click();
-    await openSyncDetails(page);
-    // The screen polls the log once a second.
-    await expect.poll(() => screenText(page), { timeout: 15_000 }).toMatch(/Refused · [1-9]|[1-9]\d* refused by the server/);
+    // The screen reads the log every few seconds.
+    await expect(button(page, /^Refused by the server\. [1-9]\d* changes?$/)).toBeVisible({ timeout: 15_000 });
   } finally {
     await org.appendMany([{ id: randomUUID(), type: 'v1.MemberAdded', payload: { profileId: w.accounts.REV.id, roleId: 'reviewer', scope } }] as never);
     await send(org as never, 'COORD gives REV back the Reviewer role');

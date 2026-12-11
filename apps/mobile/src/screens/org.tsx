@@ -1961,7 +1961,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
           <>
             {mayGroup ? <Question>{t('org.newLanguage.called')}</Question> : null}
             <Field label={t('org.itsName')} value={name} onChangeText={setName} placeholder={t('org.newLanguage.namePlaceholder')} autoCapitalize="words"
-              help={t('org.newLanguage.nameHelp')} />
+              help={t('org.newLanguage.nameHelp')} testID="new-language-name" />
             <LanguoidPicker search={search} picked={picked}
               // Picking fills the name only while it is empty, the last pick's, or typed to find it: a name of the person's own stays (LAN-141).
               onPick={(h) => { setPicked(h); if (h) { const next = nameAfterPick(name, filled, h); setName(next); setFilled(next === h.name ? h.name : filled ?? h.name); } }}

@@ -76,17 +76,18 @@ describe('the Share nearby row on Sync', () => {
     });
   });
 
-  // 2026-11-30: the switch moved to every header, and Sync's two rows are Share nearby, saying what the switch is doing,
-  // and Give LangQuest to a new person. 2026-12-04: the header's button opens Share nearby itself, with no sheet.
+  // 2026-11-30: the switch moved to every header, and Sync's Share nearby row says what the switch is doing.
+  // 2026-12-04: the header's button opens Share nearby itself, with no sheet.
   // 2026-12-08: one switch, Share nearby, and cards, in place of Automatically and Meeting.
-  it('the header\'s button, Share nearby\'s switch and cards and Sync\'s rows have their words, and the sheet\'s and the two switches\' are gone', () => {
+  // 2026-12-10: giving LangQuest to a new person is on Share nearby alone, with no row on Sync.
+  it('the header\'s button and Share nearby\'s switch and cards have their words, and the sheet\'s, the two switches\' and the row Sync had for a new person are gone', () => {
     const cards = ['recordings', 'recordingsHere', 'recordingsThere', 'recordingsSettings', 'shareRecordings', 'shareRecordingsHelp', 'settingsHelp', 'keep', 'keepHelp', 'all', 'allLine', 'keepAll', 'keepAllHelp'];
-    for (const k of ['giveRow', 'giveRowSub', 'giveRowHelp', 'button.help', 'button.inShare', 'switch.row', 'switch.sub', 'switch.help', ...cards.map((c) => `cards.${c}`),
+    for (const k of ['button.help', 'button.inShare', 'switch.row', 'switch.sub', 'switch.help', ...cards.map((c) => `cards.${c}`),
       'share.title', 'share.titleAll', 'share.line', 'share.stop', 'share.stopHelp']) {
       expect(has(en, `nearby.${k}`), k).toBe(true);
     }
     for (const k of ['screenRow', 'screenRowSub', 'screenRowSubJoin', 'hold', 'button.openHelp', 'switch.turnOn', 'switchNeed.allow', 'switchNeed.joined', 'why.notHereYet',
-      'auto', 'meeting', 'button.inMeeting']) {
+      'auto', 'meeting', 'button.inMeeting', 'giveRow', 'giveRowSub', 'giveRowHelp']) {
       expect(has(en, `nearby.${k}`), k).toBe(false);
     }
   });

@@ -3569,24 +3569,14 @@
       "refused": "Tinanggihan ng server ang account na ito para sa organisasyong ito.",
       "tooOld": "I-update ang app para makapag-sync.",
       "tooOldSends": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. Naipapadala pa rin ang sarili mong gawain.",
-      "waitingUpload": "naghihintay na ma-upload",
-      "refusedByServer": "tinanggihan ng server",
-      "latestConfirmed": "pinakahuling nakumpirma",
-      "localCheckpoint": "lokal na checkpoint",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Ina-upload ang audio",
-      "audioDown": "Dina-download ang audio",
-      "transferIdle": "{{label}}: wala",
-      "transferBusy": "{{label}}: {{done, number}} sa {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} pa · {{speed}}",
-      "left_other": "{{count, number}} pa · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Naghihintay · {{n, number}}",
       "refusedCount": "Tinanggihan · {{n, number}}",
-      "events_one": "{{count, number}} event sa device na ito",
-      "events_other": "{{count, number}} event sa device na ito",
+      "refusedWhy": {
+        "role": "Hindi pinapayagan para sa tungkuling ito",
+        "other": "Hindi ito nagamit ng server"
+      },
       "standing": {
         "live": "Live",
         "checking": "Nakakonekta",
@@ -3600,13 +3590,9 @@
         "checking": "Nakakonekta, pero hindi gumagana ang live na channel, kaya tumitingin ang device na ito ng mga pagbabago bawat ilang minuto. Agad na tumitingin ang I-sync ngayon.",
         "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maipapadala kapag online ka na muli.",
         "refused": "Hindi tumatanggap ang server ng mga pagbabago mula sa device na ito. Itinatago pa rin dito ang iyong gawain.",
-        "tooOld": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-update ito mula sa store.",
-        "toReceive": "Mga file na dina-download pa ng device na ito para sa mga talata nito: mga rekording, gabay sa pag-aaral, at audio na sanggunian.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Mga Detalye",
       "syncNowHelp": "Ipinapadala ang naghihintay at kinukuha ang bago, ngayon din.",
-      "detailsHelp": "Bawat pagbabagong naghihintay o tinanggihan, at mga paglilipat ng audio: para sa taong nag-aayos ng problema.",
       "eventHelp": "Binubuksan ang siping tinutukoy ng pagbabagong ito.",
       "title": "Pag-sync at offline",
       "rowHelp": "Binubuksan kung ano ang ipinapadala at tinatanggap ng device na ito, at kung ano ang itinatago nito para makapagtrabaho nang walang koneksiyon.",
@@ -3619,15 +3605,13 @@
         "refusedHelp": "Mga pagbabagong hindi tinanggap ng server, bawat isa ay may dahilan. Nananatili ang mga ito sa device na ito.",
         "uploads": "Mga upload",
         "uploadsHelp": "Ang naghihintay na ma-upload sa device na ito, ayon sa sipi, at ang na-upload na.",
-        "downloads": "Mga download",
         "readyHelp": "Kung nasa teleponong ito na ang kailangan mo bago ka mag-offline."
       },
       "down": {
         "count_one": "{{count, number}} rekording na tatanggapin",
         "count_other": "{{count, number}} rekording na tatanggapin",
         "files_one": "{{count, number}} file na tatanggapin",
-        "files_other": "{{count, number}} file na tatanggapin",
-        "offline": "Titingnan kung may bagong gawain kapag online ka na muli"
+        "files_other": "{{count, number}} file na tatanggapin"
       }
     },
     "lock": {
@@ -7821,6 +7805,7 @@
     },
     "lists": {
       "here": "Mahahalagang salita rito",
+      "added": "Idinagdag ng iyong team",
       "from": "Mula sa {{name}} · {{language}}",
       "words_one": "{{count, number}} salita",
       "words_other": "{{count, number}} salita",
@@ -8207,6 +8192,7 @@
     "changesWaiting_one": "{{count, number}} pagbabago ang naghihintay",
     "changesWaiting_other": "{{count, number}} pagbabago ang naghihintay",
     "otherChanges": "Iba pang pagbabago",
+    "otherPeople": "Gawa ng ibang tao sa device na ito",
     "recordings_one": "{{count, number}} rekording",
     "recordings_other": "{{count, number}} rekording"
   },

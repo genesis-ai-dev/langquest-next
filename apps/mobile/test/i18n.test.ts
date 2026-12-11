@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
 import { elide } from '../src/i18n/elision';
 import { formatClock, formatDay, formatNumber } from '../src/i18n/format';
+import { joinAnd } from '../src/admin/adminModel';
+import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
 import { appFiles, findModuleScopeT, findUiText, keysNamed } from './uiText';
@@ -320,5 +322,109 @@ describe('French elision before a name put into a sentence', () => {
       showLanguage('en');
     }
     expect(t('passage.page.main.doCheck', { check: 'approval' })).toBe('Do the approval');
+  });
+});
+
+describe('the app\'s own words in small letters inside a sentence', () => {
+  const own = { people: ['Vous', 'Quelqu’un'], languages: ['Anglais', 'Français', 'Swahili', 'Chinois (simplifié)'], beforeLanguage: /(^| )((en|vers|le) |l’)$/i };
+  const lower = (text: string, given: Record<string, unknown>) => lowerOwnWords(text, given, own);
+
+  it('writes "Vous" small once the sentence has begun', () => {
+    expect(lower('demandé à Vous', { who: 'Vous' })).toBe('demandé à vous');
+    expect(lower('En attente de Vous · relecture', { name: 'Vous' })).toBe('En attente de vous · relecture');
+    expect(lower('par Quelqu’un', { name: 'Quelqu’un' })).toBe('par quelqu’un');
+    // It starts the line, or a part of one.
+    expect(lower('Vous · Hier', { name: 'Vous' })).toBe('Vous · Hier');
+    expect(lower('Demandé · Vous', { name: 'Vous' })).toBe('Demandé · Vous');
+    // The catalog's own word, and a person's name.
+    expect(lower('Pour Vous', {})).toBe('Pour Vous');
+    expect(lower('demandé à Ruth', { who: 'Ruth' })).toBe('demandé à Ruth');
+  });
+
+  it('writes a language the app names small after "en", "vers" and "le"', () => {
+    expect(lower('Une personne bilingue l’enregistre en Anglais', { language: 'Anglais' })).toBe('Une personne bilingue l’enregistre en anglais');
+    expect(lower('En Anglais', { language: 'Anglais' })).toBe('En anglais');
+    expect(lower('Enregistrer la rétrotraduction de Kabwa vers Anglais', { from: 'Kabwa', into: 'Anglais' })).toBe('Enregistrer la rétrotraduction de Kabwa vers anglais');
+    expect(lower('Bibles en Chinois (simplifié)', { language: 'Chinois (simplifié)' })).toBe('Bibles en chinois (simplifié)');
+    expect(lower('Guides FIA en Anglais, Kabwa et Français', { languages: 'Anglais, Kabwa et Français' })).toBe('Guides FIA en anglais, Kabwa et français');
+    expect(lower('Pas de guide en Swahili. Il montre l’Anglais.', { wanted: 'Swahili', shown: 'Anglais' })).toBe('Pas de guide en swahili. Il montre l’anglais.');
+  });
+
+  it('writes Spanish "ti" for "Tú" after a preposition', () => {
+    const es = { people: ['Tú', 'Alguien'], languages: [], beforeLanguage: /^$/, youAfter: { word: 'Tú', form: 'ti', before: /(^| )(a|por|de) $/i } };
+    expect(lowerOwnWords('se pidió a Tú', { who: 'Tú' }, es)).toBe('se pidió a ti');
+    expect(lowerOwnWords('Grabado por Tú · Ayer', { who: 'Tú' }, es)).toBe('Grabado por ti · Ayer');
+    // Not after one: small, and still "tú".
+    expect(lowerOwnWords('según Tú', { name: 'Tú' }, es)).toBe('según tú');
+    expect(lowerOwnWords('Tú · Ayer', { name: 'Tú' }, es)).toBe('Tú · Ayer');
+    // A person's name, and someone.
+    expect(lowerOwnWords('se pidió a Ruth', { who: 'Ruth' }, es)).toBe('se pidió a Ruth');
+    expect(lowerOwnWords('se pidió a Alguien', { who: 'Alguien' }, es)).toBe('se pidió a alguien');
+  });
+
+  it('leaves a name standing alone, and one a team gave', () => {
+    expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
+    expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');
+    expect(lower('Mots en LSF', { language: 'LSF' })).toBe('Mots en LSF');
+    expect(lower('L’équipe de Swahili l’aura', { language: 'Swahili' })).toBe('L’équipe de Swahili l’aura');
+    // A group called Swahili.
+    expect(lower('Renommé en Swahili.', { name: 'Swahili' })).toBe('Renommé en Swahili.');
+  });
+
+  /** What `t` returns with the app in a language. */
+  const inLanguage = <T>(code: 'fr' | 'es' | 'pt' | 'sw', read: () => T): T => {
+    addCatalog(code, catalog(code));
+    showLanguage(code);
+    try { return read(); } finally { showLanguage('en'); }
+  };
+  const english = () => t('uiLanguage.names.en');
+  const lines = () => ({
+    records: t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() }),
+    make: t('passage.path.makeIt', { what: 'x', from: 'Kabwa', into: english() }),
+    guide: t('study.guide.notInYours', { wanted: t('uiLanguage.names.fr'), shown: english() }),
+    played: t('review.parts.playMadeFrom', { language: english() }),
+    use: t('reference.setLanguage.use', { language: english() }),
+    bibles: t('sources.explore.biblesIn', { language: joinAnd([english(), 'Kabwa', t('uiLanguage.names.fr')]) }),
+    team: t('sources.explore.biblesIn', { language: 'Kabwa' }),
+    asked: t('passage.path.status.askedWho', { who: t('common.someone') }),
+    alone: [t('common.you'), english(), t('uiLanguage.chipLabel', { language: english() })].join(' / ')
+  });
+
+  it('is done in French, on what t() returns', () => {
+    expect(inLanguage('fr', lines)).toMatchObject({
+      records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
+      make: 'Enregistrer x de Kabwa vers anglais',
+      guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
+      bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
+      alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
+    });
+    expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+  });
+
+  it('is done in Spanish', () => {
+    expect(inLanguage('es', lines)).toEqual({
+      records: 'Ruth lo graba en inglés: contenido nuevo, no un veredicto', make: 'Grabar x de Kabwa a inglés',
+      guide: 'No hay guía en francés para este pasaje. Muestra inglés.', played: 'Reproducir el inglés del que se hizo', use: 'Usar inglés',
+      bibles: 'Biblias en inglés, Kabwa y francés', team: 'Biblias en Kabwa', asked: 'se pidió a alguien',
+      alone: 'Tú / Inglés / Idioma: Inglés. Cambiarlo'
+    });
+    // "You" after a preposition, as the app gives it alone or in a sentence.
+    expect(inLanguage('es', () => [t('common.you'), t('shell.youInSentence')].map((who) => t('passage.path.status.askedWho', { who })))).toEqual(['se pidió a ti', 'se pidió a ti']);
+    expect(inLanguage('es', () => t('passage.record.sub.recordedBy', { who: t('common.you') }))).toBe('Grabado por ti');
+    expect(inLanguage('es', () => t('passage.review.askedBy', { name: t('shell.youInSentence') }))).toBe('Pedido por ti');
+  });
+
+  it('is done in Portuguese', () => {
+    expect(inLanguage('pt', lines)).toEqual({
+      records: 'Ruth grava em inglês: conteúdo novo, não uma avaliação', make: 'Gravar x de Kabwa para inglês',
+      guide: 'Sem guia em francês para esta passagem. Mostra inglês.', played: 'Tocar o inglês de onde veio', use: 'Usar inglês',
+      bibles: 'Bíblias em inglês, Kabwa e francês', team: 'Bíblias em Kabwa', asked: 'pedida a alguém',
+      alone: expect.stringMatching(/^Você \/ Inglês \/ Idioma: Inglês\. /) as string
+    });
+  });
+
+  it('is not done in a language that writes them with a capital', () => {
+    expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() })).toMatch(/^Ruth records it in English/);
+    expect(inLanguage('sw', lines).records).toContain('kwa Kiingereza');
   });
 });

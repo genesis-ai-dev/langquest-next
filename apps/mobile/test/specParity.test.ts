@@ -107,7 +107,6 @@ const APP_ONLY: Record<string, string> = {
   'new_password->terms_privacy': 'choosing a new password signs in, which accepts the terms, as Sign In does (AUTH-1)',
   'new_password->sign_in': 'opened from a link with nothing under it, Back leads to Sign In, as on Scan a code',
   'new_password->home_hub': 'opened from a link while signed in, Back and Done lead home, as on Scan a code',
-  'sync_status->give_app': 'Give LangQuest to a new person from Sync and offline, beside Share nearby; the demo has no such flow (docs/decisions/2026-11-30-share-nearby-in-every-header.md)',
   'settings_home->inbox_home': 'The bell on Me as on My Work, for someone with a My Work, whose Inbox has no tab (docs/decisions/2026-11-30-share-nearby-in-every-header.md)',
   'sync_status->share_nearby': 'Share nearby: phones near each other bring each other up to date with no internet; the demo has no such flow (docs/nearby-sync-plan.md 5.8)',
   'share_nearby->let_someone_in': 'Let someone in: a new phone with no internet joins the team from a teammate\'s; the demo has no such flow (docs/nearby-sync-plan.md 14.1)',
