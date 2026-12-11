@@ -14,6 +14,3 @@ export function wordName(text: string, recording?: Pick<SharedKeyTermRecording, 
 
 /** A shared word's name. */
 export const sharedWordName = (w: Pick<SharedKeyTerm, 'term' | 'recording'>): string => wordName(w.term, w.recording);
-
-/** A shared word's name, or nothing when there is no such word. */
-export const nameOrNone = (w: Pick<SharedKeyTerm, 'term' | 'recording'> | null | undefined): string => (w ? sharedWordName(w) : '');

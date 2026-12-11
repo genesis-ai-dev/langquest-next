@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterWait, FIRST_LAUNCH_WAIT_MS, waitsForUpdate } from '../src/shell/firstLaunchModel';
+import { afterWait, FIRST_LAUNCH_WAIT_MS, waitsForUpdate } from '../src/appVersion/firstLaunchModel';
 
 // The first launch after install waits a few seconds for the latest OTA
 // update, and no other launch waits (firstLaunchModel.ts, decisions.md 153).

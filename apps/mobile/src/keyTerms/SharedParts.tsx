@@ -16,7 +16,7 @@
 // toast, or "Not saved" and why.
 import { randomUUID } from 'expo-crypto';
 import {
-  commands, keyTermFieldShown, keyTermFieldsFor, newCommandId, rowNotesOf,
+  archiveSharedKeyTerm, commands, keyTermFieldShown, keyTermFieldsFor, newCommandId, rowNotesOf,
   sharedKeyTerm, type KeyTermView, type OrgState, type SharedKeyTerm
 } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -24,7 +24,7 @@ import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { AudioClip } from '../audio/audioClip';
 import { sharedWordName, wordName } from './sharedName';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { when } from '../passage/passageView';
@@ -39,7 +39,9 @@ import { useKeyWordRows, type KeyWordRows } from './useKeyWordRows';
 import { SharedWordClip } from './SharedWordPlay';
 import { SharedWordSheet } from './SharedWordSheet';
 import { sharedLanguageLabel } from './sharedLanguageNames';
-import { inLanguage, inOrg, mayEditShared, newRowId, setInRow, type RowWord } from './sharedWrites';
+import { inLanguage, inOrg } from './keyMarkWrites';
+import { mayEditShared, newRowId, setInRow, type RowWord } from './sharedWrites';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { RowTable } from './RowTable';
 
 // The list in columns loads with these parts, in the same chunk (lazyShared.tsx).
@@ -132,7 +134,7 @@ export function SharedWordPage(props: { ctx: Ctx }) {
       {canLinkOwn && rows.terms.length ? <GhostBtn label={t('sharedWords.word.linkOwn', { language: rows.team })} icon="link" help={t('sharedWords.word.linkOwnHelp', { language: rows.team })} onPress={() => setPicking('own')} /> : null}
 
       {editing ? <SharedWordSheet ctx={ctx} word={word} words={rows.words} onClose={() => setEditing(false)} putAway={async () => {
-        const done = await inOrg(ctx, 'put away shared key word', () => ctx.org.append('v1.OrgKeyTermArchived', { termId: word.termId, archived: true }), // i18n-ignore: log label
+        const done = await inOrg(ctx, 'put away shared key word', () => appendOrgSpecs(ctx.org, archiveSharedKeyTerm(ctx.org.state, word.termId, true)), // i18n-ignore: log label
           t('sharedWords.toast.putAway', { word: sharedWordName(word) }));
         if (done) ctx.back();
         return done;

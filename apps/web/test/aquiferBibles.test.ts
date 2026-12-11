@@ -5,7 +5,7 @@ import {
   bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, isOpenLicence, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
   NUMBERINGS, type BibleEdition, type Numbering
 } from '../../../server/aquiferBibles';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { BOOKS } from '../../../server/fiaAquifer';
 
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(readFileSync(new URL(`../../../library/versifications/${n}.json`, import.meta.url), 'utf8')) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;
@@ -87,7 +87,7 @@ describe('Aquifer\'s Bibles: their numbering', () => {
     expect(numberingOf(wholeBible(systems.eng, (b, c, l) => (b === 'JOB' && c === 40 ? l + NEAR_VERSES + 1 : l)), systems)).toBeNull();
     // A Gospel of 16 chapters may part at two.
     const mark = wholeBible(systems.eng).filter((b) => b.book === 'MRK');
-    const markPlus = (at: number[]) => mark.map((b) => ({ ...b, chapters: b.chapters.map((c) => (at.includes(c.chapter) ? { ...c, verses: [...c.verses, [c.verses.length + 1, c.verses.length + 1, 'w'] as [number, number, string]] } : c)) }));
+    const markPlus = (at: number[]) => mark.map((b) => ({ ...b, chapters: b.chapters.map((c) => (at.includes(c.chapter) && c.verses ? { ...c, verses: [...c.verses, [c.verses.length + 1, c.verses.length + 1, 'w'] as [number, number, string]] } : c)) }));
     expect(numberingOf(markPlus([9, 10]), systems)).toBe('eng');
     expect(numberingOf(markPlus([4, 9, 10]), systems)).toBeNull();
   });

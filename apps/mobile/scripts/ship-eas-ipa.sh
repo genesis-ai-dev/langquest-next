@@ -4,9 +4,8 @@
 # skipping the `eas submit` queue (which is a separate, slower queue from the
 # build queue -- a finished build can sit in it for half an hour).
 #
-# This is the counterpart to testflight.sh: that one builds locally and needs
-# a distribution cert in this machine's keychain, which this Mac does not have.
-# Here EAS does the signing and this only does the upload.
+# EAS does the signing, and makes store builds only from main (decisions.md
+# 156, which removed the local build-and-upload script); this only uploads.
 #
 # Usage:
 #   ./scripts/ship-eas-ipa.sh              # cancel pending submit, download, upload
@@ -14,7 +13,7 @@
 #   ./scripts/ship-eas-ipa.sh --no-cancel  # leave queued EAS submissions alone
 #   ./scripts/ship-eas-ipa.sh --id <uuid>  # a specific build instead of the latest
 #
-# Credentials come from the environment, same as testflight.sh:
+# Credentials come from the environment:
 #   ALTOOL_APPLEID_EMAIL           Apple ID that has access to the app
 #   ALTOOL_APP_SPECIFIC_PASSWORD   app-specific password (appleid.apple.com)
 # They live in ~/.bash_profile, which zsh does not read, so this sources it

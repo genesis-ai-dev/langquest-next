@@ -9,10 +9,9 @@
 // and a list of Bibles in place of languages.
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { CheckRow } from '../admin/admin';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Banner, EmptyState, Field, Group, LinkBtn, PrimaryBtn, SearchField, SectionLabel, Sheet, ShowMore } from '../ui/kit';
+import { Banner, EmptyState, Field, Group, LinkBtn, PrimaryBtn, SearchField, SectionLabel, Sheet, ShowMore, CheckRow } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
@@ -22,7 +21,7 @@ import { isOpen, type Importer, type ImportRun } from './model';
 import { RunBuilding, RunReady } from './RunParts';
 import type { PublishAnswer, StartAnswer } from './useImports';
 
-export interface DblActions {
+interface DblActions {
   start: (entries: string[]) => Promise<StartAnswer>;
   stop: (runId: string) => Promise<boolean>;
   publish: (run: ImportRun, share: boolean) => Promise<PublishAnswer>;

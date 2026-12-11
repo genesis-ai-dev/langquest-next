@@ -7,13 +7,12 @@
 import type { LanguageState, LibraryDoc, LibraryItemView, OrgState, SourceDoc } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { BibleSummary } from '../sources/bibleBrain';
-import { providerName } from './biblesModel';
-import { languageLabel } from '../admin/adminModel';
+import { bibleBrainIdsOf, providerName } from './biblesModel';
 import { sourceLine, type SharedItem } from '../library/model';
-import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
+import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember, guideShortName } from './guideSets';
 import { memberIn } from './languageChoices';
-import { docInLanguages, docLanguage, sameLanguage } from './languages';
-import { refKindLabel, refKindOf, type RecState, type RefKind } from './model';
+import { docInLanguages, docLanguage, sameLanguage, languageLabel } from './languages';
+import { refKindLabel, refKindOf, type RecAction, type RecState, type RefKind } from './model';
 
 export interface HelpItem {
   key: string;
@@ -63,18 +62,13 @@ export interface HelpItemsInput {
 }
 
 /** A Bible Brain Bible as its listing: what it is called and has, before it is in the library. No books, so it is never read as one. */
-export function bibleBrainListing(b: BibleSummary): SourceDoc {
+function bibleBrainListing(b: BibleSummary): SourceDoc {
   const only = (x: { OT?: string; NT?: string }) => ({ ...(x.OT ? { OT: x.OT } : {}), ...(x.NT ? { NT: x.NT } : {}) });
   return {
     format: 'source@1', name: b.name, abbreviation: b.abbreviation || b.bibleId, language: b.language, versification: '',
     provider: { kind: 'biblebrain', bibleId: b.bibleId, text: only(b.text), audio: only(b.audio) },
     offline: 'stream', copyright: {}, books: [], deps: []
   };
-}
-
-/** The Bible Brain editions these documents are, by id. */
-function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
-  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**
@@ -238,7 +232,7 @@ export function searchHelps(items: readonly HelpItem[], query: string, family: s
   return (family ? familyItems(family, items) : items).filter((x) => matchesHelpItem(x, query));
 }
 
-export interface HelpSections {
+interface HelpSections {
   bibles: HelpItem[];
   guides: HelpItem[];
   words: HelpItem[];
@@ -312,4 +306,47 @@ export function turnOnWith(h: HelpItem, items: readonly HelpItem[], language: st
 export function turnOnSay(itemId: string, kind: RefKind, r: RecState, doc?: LibraryDoc | null): ReferenceSay {
   const chosenOnly = reachesWhenChosen(kind, doc);
   return { itemId, state: r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommended' };
+}
+
+/**
+ * What a help's switch does for a language's team. Off: a Bible, key-word
+ * list or set of notes stops being recommended here (hidden when the
+ * organization recommends it), and a guide or note is hidden here. On: what
+ * was hidden follows the organization again, else it is recommended here.
+ */
+export function switchAction(h: Pick<HelpItem, 'on' | 'kind' | 'doc'>, r: RecState): RecAction {
+  const chosenOnly = reachesWhenChosen(h.kind, h.doc);
+  return h.on
+    ? (chosenOnly && !r.org ? 'inherit' : 'hide')
+    : (r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommend');
+}
+
+/**
+ * The guide sets that follow the team's main reference language when it
+ * changes from `before` to `main`, each with its member in `main`: a set the
+ * team has in one other language. One the team does not have stays off, and
+ * one the admin offers in several languages keeps them all (Caleb, 2026-12-08).
+ */
+export function setsFollowing(
+  sets: readonly GuideSet[], recommendations: OrgState['recommendations'] | undefined, state: LanguageState | null, main: string, before: string | undefined
+): { set: GuideSet; member: SetMember }[] {
+  if (sameLanguage(main, before)) return [];
+  const out: { set: GuideSet; member: SetMember }[] = [];
+  for (const set of sets) {
+    const reach = setReach(set, recommendations, state);
+    const member = memberIn(set, main);
+    if (!member || reach.length !== 1 || sameLanguage(reach[0]!.language, main)) continue;
+    out.push({ set, member });
+  }
+  return out;
+}
+
+/** "FIA study guides (English)" for a team that reads English: "FIA study guides". */
+export function plainName(name: string, reads: string): string {
+  return name.replace(new RegExp(`\\s*\\(${reads}\\)\\s*$`), '').trim() || name;
+}
+
+/** A help's name as its row shows it, for a toast: "FIA study guides", "FIA key words", without the team's language. */
+export function helpName(x: HelpItem, reads: string): string {
+  return x.kind === 'guide' ? t('getReady.helps.namedGuides', { name: guideShortName(x.name) }) : plainName(x.name, reads);
 }

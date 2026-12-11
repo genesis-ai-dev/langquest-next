@@ -81,24 +81,12 @@ export function UserChip(props: { id: string }) {
   );
 }
 
-/** "submitted by <chip>": prose around a person, for Row and Header subs. */
-export function Byline(props: { before?: string; id: string; after?: string }) {
-  return (
-    <View style={styles.byline}>
-      {props.before ? <Text style={txt.xs}>{props.before}</Text> : null}
-      <UserChip id={props.id} />
-      {props.after ? <Text style={txt.xs}>{props.after}</Text> : null}
-    </View>
-  );
-}
-
 const TIP_WIDTH = 260;
 const TIP_HEIGHT = 110;
 const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', maxWidth: 200,
     paddingLeft: 3, paddingRight: space.sm, paddingVertical: 2, borderRadius: radius.full },
   chipName: { color: C.dark, flexShrink: 1 },
-  byline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
   tip: { position: 'absolute', width: TIP_WIDTH, gap: space.xs, padding: space.md, borderRadius: radius.md,
     backgroundColor: C.card, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border,
     ...lift({ opacity: 0.12, radius: 12, y: 4, elevation: 6 }) },

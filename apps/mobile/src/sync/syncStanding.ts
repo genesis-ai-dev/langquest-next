@@ -40,7 +40,7 @@ export let previewCount: number | null = null;
 
 export const previewListeners = new Set<(n: number | null) => void>();
 
-export function setPreview(n: number | null) {
+function setPreview(n: number | null) {
   previewCount = n;
   previewListeners.forEach((l) => l(n));
 }
@@ -75,7 +75,7 @@ export function iconCounts(s: { work: WaitingWork; orgWork: number; pendingDown:
  * What comes down to this device now, counted as a book's download counts its files
  * (offlineModel.ts `groupProgress`): the language's recordings the transfer worker still has to
  * fetch (`pendingDown`), and the kept passages' study files and chapters of reference audio coming
- * down now (study/studyFiles.ts, sources/referenceCounts.ts). A passage kept by being asked to
+ * down now (study/studyFiles.ts, referenceCounts.ts). A passage kept by being asked to
  * record it brings all three, and the screen showed only the first: its recordings came in a few
  * seconds, and the Downloads line said "Up to date" while its book counted the rest coming
  * (Caleb, 2026-12-03). `moving`: a file is being fetched now, so the scene's packages come down.

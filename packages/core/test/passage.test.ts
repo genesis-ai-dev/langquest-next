@@ -3,15 +3,22 @@ import { HlcClock } from '../src/hlc';
 import { commands } from '../src/commands';
 import { applyLanguageEvent, foldLanguage as fold } from '../src/reducer';
 import { referencedBlobs } from '../src/blobs';
+import { buildIndexes } from '../src/indexes';
 import { emptyLanguageState as emptyState, type LanguageState } from '../src/state';
-import {
-  deriveFlow, deriveKinds, derivePassage, formatQuestionField, helpNotesFor, notePart, partNotesFor, passageSummary, questionsForKind, recordTimeline, repliesTo, replyOf,
-  reviewGrid, reviewNotesFor, studyMarksFor, termNotesFor, unitPlace, updatesFor
-} from '../src/passage';
-import { highlightsFor, languageProgress, unitsAskedOf, upNext, waitingOn } from '../src/passageLines';
+import { derivePassage, formatQuestionField, questionsForKind, recordTimeline, reviewGrid, studyMarksFor } from '../src/passage';
+import { deriveFlow, deriveKinds, stepName } from '../src/passageFlow';
+import { helpNotesFor, notePart, partNotesFor, repliesTo, replyOf, reviewNotesFor, termNotesFor } from '../src/passageNotes';
+import { unitPlace } from '../src/unitPlace';
+import { updatesFor } from '../src/inboxUpdates';
+import { passageSummary } from '../src/passageSummary';
+import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { flowTemplate, instantiateFlow } from '../src/record';
 import { validateEvent } from '../src/validate';
 import { buildFixture, buildRecordFixture, buildStep11Fixture } from './fixtures';
+
+// What a person waits on and what comes next, read from the language's lines as My Work reads them.
+const waitingOn = (s: LanguageState, actorId: string) => waitingOf(languageLines(s), s, actorId);
+const upNext = (s: LanguageState, opts: { canRecord: boolean; canReview: boolean }) => upNextOf(languageLines(s), buildIndexes(s).passages, opts);
 
 /**
  * The passage record, read against the language's flow (UX demo record.ts). The
@@ -85,7 +92,8 @@ describe('passage record', () => {
     const s = derivePassage(p.state(), 'john3');
     expect(s.versions.map((v) => v.n)).toEqual([1]);
     expect(s.next?.step.kindIds).toEqual(['peer', 'bt']);
-    expect(passageSummary(s, deriveKinds(p.state()), 'akol', (id) => id)).toBe('Next: Peer Review + Back Translation');
+    const next = passageSummary(s, 'akol');
+    expect(next.key === 'next' && stepName(deriveKinds(p.state()), next.step)).toBe('Peer Review + Back Translation');
   });
 
   it('a version exists only when content changes, and later versions say what changed', () => {
@@ -143,8 +151,8 @@ describe('passage record', () => {
     let s = derivePassage(p.state(), 'john3');
     expect(s.awaitingResponse).toHaveLength(1);
     expect(s.steps[0]!.kinds[0]!.state).toBe('suggestions');
-    expect(passageSummary(s, deriveKinds(p.state()), 'akol', (id) => id)).toBe('Feedback for you to answer');
-    expect(passageSummary(s, deriveKinds(p.state()), 'ayen', (id) => id)).toBe('Waiting on akol to answer feedback');
+    expect(passageSummary(s, 'akol')).toEqual({ key: 'feedbackForYou' });
+    expect(passageSummary(s, 'ayen')).toEqual({ key: 'waitingOnFeedback', profileId: 'akol' });
     expect(highlightsFor(p.state(), 'akol', { canRecord: true, canReview: false }).map((h) => h.kind)).toEqual(['respond']);
 
     record(p, ['c1b'], 'Slowed down verse 5.');
@@ -218,7 +226,7 @@ describe('passage record', () => {
     expect(s.steps[0]!.kinds[0]!.state).toBe('asked');
     expect(highlightsFor(p.state(), 'ayen', { canRecord: false, canReview: true }).map((h) => [h.kind, h.request?.id])).toEqual([['review', 'req:ask']]);
     expect(waitingOn(p.state(), 'akol').map((w) => w.request.id)).toEqual(['req:ask']);
-    expect(passageSummary(s, deriveKinds(p.state()), 'ayen', (id) => id)).toBe('Your turn: Peer Review');
+    expect(passageSummary(s, 'ayen')).toEqual({ key: 'yourTurn', kindId: 'peer' });
 
     const v1 = s.latest!.takeId;
     p.run('ayen', (c) => c.recordReview({ commandId: 'peer', takeIds: [v1], kindId: 'peer', outcome: 'looks_good', via: 'app', requestId: 'req:ask' }));
@@ -417,7 +425,7 @@ describe('passage record', () => {
     expect(deriveFlow(unflowed)).toEqual({ flowId: null, itemId: null, docHash: null, name: 'No review flow', steps: [] });
     const s = derivePassage(unflowed, 'luke1');
     expect([s.recorded, s.done, s.next]).toEqual([true, true, undefined]);
-    expect(passageSummary(s, deriveKinds(unflowed), 't1', (id) => id)).toBe('Recorded · done');
+    expect(passageSummary(s, 't1')).toEqual({ key: 'recordedDone' });
     expect(upNext(unflowed, { canRecord: false, canReview: true })).toBeNull();
   });
 });

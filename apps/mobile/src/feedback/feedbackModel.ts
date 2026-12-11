@@ -10,10 +10,10 @@ export type FeedbackKind = 'bug' | 'idea';
 export const FEEDBACK_KINDS: readonly FeedbackKind[] = ['bug', 'idea'];
 
 /** What the server takes (public.feedback_submit). */
-export const MAX_FEEDBACK_CHARS = 4000;
+const MAX_FEEDBACK_CHARS = 4000;
 
 /** Screenshot width in pixels: the screen's words still read, and months of waiting reports stay small. */
-export const SHOT_WIDTH = 720;
+const SHOT_WIDTH = 720;
 export const SHOT_QUALITY = 0.6;
 
 /** A screenshot: a JPEG as base64, with its size (capture.ts, capture.web.ts). */
@@ -24,7 +24,7 @@ export interface Shot { base64: string; width: number; height: number }
  * on either side and no bigger than PICTURE_BYTES, inside what the server
  * takes (1 MiB). The words of a screenshot of another app still read.
  */
-export const PICTURE_SIDE = 1600;
+const PICTURE_SIDE = 1600;
 export const PICTURE_BYTES = 1_000_000;
 /** Tried in turn until the picture is small enough. */
 export const PICTURE_QUALITIES: readonly number[] = [0.7, 0.5, 0.35];
@@ -36,7 +36,7 @@ export const CAPTURE_MS = 4000;
 export interface VoiceRef { hash: string; format: 'wav' | 'm4a'; durationMs: number }
 
 /** The longest voice note a report carries: a phone's AAC, or the web's 16 kHz WAV, fits what the server takes. */
-export const MAX_VOICE_MS = 2 * 60_000;
+const MAX_VOICE_MS = 2 * 60_000;
 
 /** What a report says about itself, as queued in the account outbox. Never a name or an email: the server reads those, if shared. */
 export interface FeedbackPayload {
@@ -66,7 +66,7 @@ export function voiceTooLong(voice: VoiceRef | null): boolean {
 }
 
 /** Room kept between Send feedback and the edges of the area it is dragged in. */
-export const PILL_MARGIN = 8;
+const PILL_MARGIN = 8;
 
 /**
  * Where Send feedback is drawn: centred, `bottom` above the area's foot,
@@ -99,7 +99,7 @@ export function pictureSize(natural: { width: number; height: number }, maxSide 
 }
 
 /** How many bytes some base64 holds. */
-export function base64Bytes(base64: string): number {
+function base64Bytes(base64: string): number {
   const pad = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
   return Math.floor((base64.length * 3) / 4) - pad;
 }
@@ -117,14 +117,14 @@ export function previewSize(picture: { width: number; height: number }, width: n
 }
 
 /** A report written before anyone signed in on this phone: sent as whoever signs in next. */
-export interface WaitingFeedback {
+interface WaitingFeedback {
   id: string;
   payload: FeedbackPayload;
   queuedAt: number;
 }
 
 /** Reports kept from before sign-in. A phone left signed out keeps the newest few. */
-export const GUEST_LIMIT = 10;
+const GUEST_LIMIT = 10;
 
 export function withWaiting(list: readonly WaitingFeedback[], next: WaitingFeedback): { kept: WaitingFeedback[]; dropped: WaitingFeedback[] } {
   const all = [...list.filter((w) => w.id !== next.id), next];

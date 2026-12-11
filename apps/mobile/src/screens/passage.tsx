@@ -3,7 +3,7 @@
 // VersionDetailScreen (version_detail), ReviewDetailScreen (review_detail)
 // and AskSomeoneScreen (ask_someone).
 // Requirements CORE-1..11, REC-1..10, ASK-1..5; ADR-005, 007, 012, 013, 014,
-// 015, 016, 020, 021, 029, 030 (the path top to bottom: passage/journey.tsx).
+// 015, 016, 020, 021, 029, 030 (the path top to bottom: passage/path.tsx).
 // Everything shown is derived from the event log
 // (core derivePassage and friends); every change is a core command through
 // ctx.act, with Undo where the demo offers it.
@@ -12,42 +12,36 @@
 // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md).
 import { EarlierNote, EarlierSections } from '../breakup/earlier';
 import { isEarlierSection } from '../breakup/earlierSections';
-import { Faces, PeopleLine } from '../checks/parts';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { Faces } from '../checks/parts';
+import { checkName, stepTitle } from '../flows/kindsModel';
 import {
-  newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, languageName, questionsForKind, recordTimeline,
-  type Commands, type EventSpec, type FlowStepStatus, type KindState, type KindStatus, type PassageNote, type QuestionSpec, type ReviewView
+  newCommandId, canDeleteVersion, checkPeople, draftsBy, languageName, recordTimeline, type FlowStepStatus, type KindStatus,
+  type PassageNote, type QuestionSpec
 } from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { useLasting } from '../ui/useLasting';
 import { Text } from '../ui/text';
-import { AudioClip } from '../audio/audioClip';
-import { commandErrorText, stateLabel } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, screenTitle, type ScreenId } from '../shell/flow';
-import { t, Trans } from '../i18n';
-import { indexesFor } from '../sync/indexes';
-import { Badge, Banner, Card, Chip, ChipWrap, Disclosure, EmptyState, Field, GhostBtn, Group, Header, HelpInfo, Ico, IconBtn, KindIcon, LinkBtn, NoteCard, PrimaryBtn, QuietLinks, ReasonSheet, Row, Screen, SectionLabel, Sheet, ShowMore, SmallBtn, StateMark, type IconName } from '../ui/kit';
-import { kindIcon } from '../ui/kindIcon';
+import type { ScreenId } from '../shell/flow';
+import { t } from '../i18n';
+import {
+  Banner, Card, Chip, ChipWrap, Disclosure, Field, GhostBtn, Group, Header, Ico, IconBtn, KindIcon, NoteCard, PrimaryBtn, QuietLinks,
+  ReasonSheet, Row, Screen, SectionLabel, Sheet, ShowMore, SmallBtn, StateMark, type IconName
+} from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { shareText } from '../ui/share';
-import { anchorLabel, askCandidates, channelLabel, currentStepId, describeEntry, gridKindIds, guestMessage, historySummary, listenersOf, nextQuestionType, nobodyElseReviews, questionTypeLabel, reviewMark, reviewsSummary, sendTargetLabel, versionReviewsSummary, type EntryText, type RowAction } from '../passage/recordTextModel';
+import {
+  anchorLabel, askCandidates, channelLabel, describeEntry, gridKindIds, guestMessage, nobodyElseReviews, reviewMark, sendTargetLabel,
+  versionReviewsSummary, type RowAction
+} from '../passage/recordTextModel';
 import { PassagePath } from '../passage/path';
 import { parseReportLink } from '../passage/reportLinkModel';
-import { AskCheckCard, TheyAnswer } from '../passage/askParts';
+import { TheyAnswer } from '../passage/askParts';
 import { askInput, askDoneText, askModel, TEAM, type AskPicks } from '../passage/askModel';
-import {
-  answersSummary, changeNoteText, feedbackIsEmpty, feedbackSounds, gridCell, gridCellLabel, gridColumnNames, gridModel, hasFeedback, keepWaits, notesSummary, responseLine,
-  revisedVersion, reviewDetailModel, reviewFor, skippedQuestionText, termLabel, termsTiedSummary, versionDetailModel, versionFor, versionName,
-  type OutcomeTone
-} from '../passage/reviewModel';
-import {
-  hasWords, keepInput, keepPageInput, noteInput, overrideInput, skipInput, undoneText
-} from '../passage/recordInputsModel';
-import { VersionsPage } from '../passage/versions';
+import { changeNoteText, notesSummary, termLabel, termsTiedSummary, versionDetailModel, versionFor } from '../passage/reviewModel';
+import { overrideInput, skipInput, undoneText } from '../passage/recordInputsModel';
 import { AskVersionPage } from '../passage/askVersion';
 import { deleteVersion } from '../passage/deleteVersion';
 import { deletesAny } from '../passage/versionsModel';
@@ -55,166 +49,52 @@ import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { cardDurations } from '../recording/workspaceModel';
 import { mmss, totalMs } from '../recording/model';
 import { VersionRecording } from '../passage/versionParts';
-import { CheckNotes } from '../passage/checkNotes';
 import { useVersesHeld } from '../passage/useVerses';
 import { pathSteps, teamSteps, type PathStep, type TeamStep } from '../passage/pathModel';
 import {
-  askButtonLabel, askForLabel, currentCheck, lastCheckLine, elseMove, elseOptions, heldAtCheckpoint, historyAction, historyHelp, historyMove, listenerLabel, listenersLine, mainMove,
-  nothingToAsk, passageNoteFor, recordCan, recordModel, recordPathInput, rowBar, rowButtons, rowMove, sentText,
-  stepMove, stepSheet, studyLine, studyPathInfo, teamStepsOpen, usualTargets, waitingOnAnswer,
-  type ElseOption, type RecordMain, type RecordMove, type SheetRow
+  heldAtCheckpoint, mainMove, passageNoteFor, recordCan, recordModel, recordPathInput, rowMove, sentText, stepMove, stepSheet, studyPathInfo,
+  teamStepsOpen, usualTargets, waitingOnAnswer, type RecordMove
 } from '../passage/recordModel';
-import { clipSeconds, clock as clockOf } from '../audio/clipTime';
+import { clipSeconds } from '../audio/clipTime';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { requestIsMine, sendToInput, teamNameIn } from '../passage/sendTarget';
-import { feedbackSource, isJustNow, kindInSentence, outcomeText, passageCrumbs, versionTitle, viaText, when, type PassageView } from '../passage/passageView';
+import { feedbackSource, kindInSentence, outcomeText, passageCrumbs, versionTitle, viaText, when } from '../passage/passageView';
 import { usePassage } from '../passage/usePassage';
 import { PassageOfflineBar } from '../sync/offline';
 import { PassageKeyMarks } from '../keyTerms/KeyMarks';
-import { noteExpected, reportError } from '../diagnostics/report';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
 import { useReviewDrafts } from '../reviewing/useReviewDrafts';
-import { namedRecording, typedWords } from '../reviewing/capture';
 import { UsedLine } from '../sources/used';
 import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
 import { useNearbyHistory } from '../nearby/useNearbyHistory';
-import { edgeAllowed } from '../shell/session';
 import { usePassageGuide, useStudyGuide } from '../study/useStudyGuides';
-import { studyProgress, type StudyProgress } from '../study/progress';
-import { StepMark } from '../study/ui';
-import { stepLine } from '../study/studyText';
-import { flat } from '../ui/shadow';
+import { studyProgress } from '../study/progress';
 import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
-import { BigVoice } from '../recording/bigVoice';
 import { ClipPlayer } from '../audio/clipPlayer';
-import { unheardOf } from '../audio/clipReachModel';
-import { useClipsReach } from '../audio/useClipsReach';
-import { VoiceNote } from '../audio/voiceNote';
-import { useDraft } from '../drafts/useDraft';
-import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
-import { SavedMark } from '../ui/SavedMark';
+import { VoiceNote } from '../recording/voiceNote';
+import { newId, perform } from '../passage/passageCommands';
+import { mainHelp, overrideReasons, skipReasons, voiceFor } from '../passage/recordHelp';
+import { AddNoteSheet, FeedbackPill, KindActionRow, Label, Missing, NotePill, PlayRow } from '../passage/recordParts';
+import { HISTORY_STEP, RecordVersionsPage } from '../passage/RecordVersionsPage';
+import { RecordElsePage } from '../passage/RecordElsePage';
+import { RecordAskPage } from '../passage/RecordAskPage';
+import { ReviewDetailPage } from '../passage/ReviewDetailPage';
 
 // ---- shared plumbing -----------------------------------------------------------------
 
-/** Quick reasons for setting a step aside; the one picked is the person's reason, in their language. */
-function skipReasons(): string[] {
-  return [t('passage.page.skipReasons.nobody'), t('passage.page.skipReasons.covered'), t('passage.page.skipReasons.notNeeded')];
-}
+// The record's commands, help lines and small parts are in passage/ (passageCommands.ts, recordHelp.tsx,
+// recordParts.tsx); its pages other than the path are passage/Record*Page.tsx, its grid passage/ReviewGrid.tsx.
 
-function overrideReasons(): string[] {
-  return [t('passage.page.overrideReasons.visitFar'), t('passage.page.overrideReasons.informal')];
-}
-const HISTORY_STEP = 20;
-const GRID_STEP = 10;
-/** A grid column is never narrower than its 48 pt mark plus a little air. */
-const GRID_COL_MIN = 56;
 const PEOPLE_STEP = 25;
 /** iOS will not present a sheet while another is still sliding away. */
 const SHEET_GAP_MS = 400;
 /** How long a passage's guide is waited for before the path says so: one on this device comes sooner. */
 const GUIDE_WAIT_SHOWN_MS = 800;
-
-const newId = () => Crypto.randomUUID();
-
-/** May this session take the edge from one of these screens to `to` (flow.ts gate)? */
-function canGo(ctx: Ctx, from: ScreenId, to: ScreenId): boolean {
-  const edge = edgeFor(from, to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
-
-/**
- * Build a command's events against the fold and apply them. A command the
- * fold refuses says why in a toast instead of throwing; anything else is a
- * fault, reported with an id the person can read out. A failed write was
- * already shown by ctx.act. The toast offers no Undo (decision 134): what is
- * done here is taken back from the record's History (Undo, Withdraw).
- */
-async function perform(ctx: Ctx, build: (c: Commands) => EventSpec[], message: string): Promise<boolean> {
-  const state = ctx.language.state;
-  if (!state) return false;
-  let specs: EventSpec[];
-  try {
-    specs = build(commands(state, indexesFor(state)));
-  } catch (e) {
-    if (e instanceof CommandError) ctx.toast(commandErrorText(e), 'problem');
-    else ctx.toast(t('common.somethingWentWrong', { code: reportError('passage: build command', e) }), 'problem');
-    return false;
-  }
-  try {
-    await ctx.act(specs, message);
-    return true;
-  } catch (e) {
-    // ctx.act already said "Not saved"; only the caller's busy state is left to reset.
-    noteExpected('passage: write', e);
-    return false;
-  }
-}
-
-function Missing(props: { ctx: Ctx; id: ScreenId; crumbsOf?: PassageView; text?: string }) {
-  const { ctx } = props;
-  return (
-    <Screen header={<Header title={screenTitle(props.id)} onBack={ctx.back} {...(props.crumbsOf ? { crumbs: passageCrumbs(ctx, props.crumbsOf, screenTitle(props.id)) } : {})} />}>
-      <EmptyState icon="book" title={props.text ?? (ctx.language.state ? t('passage.page.notInLanguage') : t('passage.page.loadingLanguage'))} />
-    </Screen>
-  );
-}
-
-function PlayRow(props: { ctx: Ctx; hashes: string[]; label: string; sub?: string }) {
-  return (
-    <View style={styles.playRow}>
-      <AudioClip language={props.ctx.language} hashes={props.hashes} label={props.label} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[txt.sm, { fontWeight: '600' }]}>{props.label}</Text>
-        {props.sub ? <Text style={txt.xs}>{props.sub}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-function Label(props: { text: string; color?: string }) {
-  return <Text style={[txt.label, props.color ? { color: props.color } : null]}>{props.text}</Text>;
-}
-
-/** What the record's main button does, as help mode says it. */
-function mainHelp(m: RecordMain): string {
-  switch (m.id) {
-    case 'hearFeedback': return t('passage.page.mainHelp.hearFeedback');
-    case 'check': return m.produces ? t('passage.page.mainHelp.backTranslate') : t('passage.page.mainHelp.check');
-    case 'study': return t('passage.page.mainHelp.study');
-    case 'record': return t('passage.page.mainHelp.record');
-    case 'ask': return t('passage.page.mainHelp.ask');
-  }
-}
-
-/** What a check's round mark means (its colour and icon), as help mode says it. */
-function markHelp(state: KindState): string {
-  switch (state) {
-    case 'approved': return t('passage.page.marks.approved');
-    case 'addressed': return t('passage.page.marks.addressed');
-    case 'suggestions': return t('passage.page.marks.suggestions');
-    case 'asked': return t('passage.page.marks.asked');
-    case 'skipped': return t('passage.page.marks.skipped');
-    case 'locked': return t('passage.page.marks.locked');
-    case 'todo': return t('passage.page.marks.todo');
-  }
-}
-
-/** What a step's action button does in the step sheet (recordModel's row actions), as help mode says it. */
-function actionHelp(id: RowAction['id']): string {
-  switch (id) {
-    case 'do': return t('passage.page.actionHelp.do');
-    case 'send': return t('passage.page.actionHelp.send');
-    case 'ask': return t('passage.page.actionHelp.ask');
-    case 'log': return t('passage.page.actionHelp.log');
-    case 'skip': return t('passage.page.actionHelp.skip');
-    case 'undo': return t('passage.page.actionHelp.undo');
-  }
-}
 
 // ---- passage_record ------------------------------------------------------------------
 
@@ -456,33 +336,9 @@ export function PassageRecord(ctx: Ctx) {
 
   // ---- Something else? (demo a-else) ----
   if (page === 'else') {
-    const options = elseOptions({ p, kinds, can, current: currentCheck(p, currentStepId(p)), answersMine, myDraft, isAuthor, alone });
-    const onOption = (o: ElseOption) => {
-      const mv = elseMove(o);
-      if (mv.id === 'skip') return setSkipping({ kindId: mv.kindId, stepId: mv.stepId });
-      if (mv.id === 'override') return setOverriding(mv.stepId);
-      return doMove(mv);
-    };
-    return (
-      <Screen page={page} header={<Header title={t('passage.else.title')} sub={[v.title, lit?.title ?? ''].filter(Boolean).join(' · ')} onBack={() => setPage('path')} close />}
-        footer={can.note ? (
-          <View style={{ gap: 2 }}>
-            <PrimaryBtn label={t('passage.else.sayInstead')} icon="mic" help={t('passage.else.sayInsteadHelp')} onPress={() => setNoting('say')} />
-            <Text style={[txt.xs, { textAlign: 'center' }]}>{t('passage.else.sayInsteadSub')}</Text>
-          </View>
-        ) : undefined}>
-        <View style={{ gap: space.md }}>
-          {/* help-each: each option does something different */}
-          {options.map((o) => <BigOption key={o.id} testID={`else-${o.id}${o.kindId ? `-${o.kindId}` : ''}`} icon={o.icon} label={o.label} sub={o.sub} onPress={() => onOption(o)} />)}
-          <View style={styles.tiles}>
-            {can.note ? <SmallOption testID="else-note" icon="note" label={t('common.addNote')} help={t('passage.else.addNoteHelp')} onPress={() => setNoting('note')} /> : null}
-            <SmallOption testID="else-reference" icon="book" label={t('passage.else.whatHelps')} help={t('passage.else.whatHelpsHelp')} onPress={() => go('passage_reference')} />
-          </View>
-          {canAct ? <Text style={txt.xs}>{t('passage.else.teamOptions', { section: t('passage.path.thenTheTeam') })}</Text> : null}
-        </View>
-        {sheets}
-      </Screen>
-    );
+    return <RecordElsePage v={v} page={page} setPage={setPage} p={p} kinds={kinds} can={can} answersMine={answersMine} myDraft={myDraft}
+      isAuthor={isAuthor} alone={alone} canAct={canAct} setSkipping={setSkipping} setOverriding={setOverriding} setNoting={setNoting}
+      doMove={doMove} go={go} sheets={sheets} lit={lit} />;
   }
 
   // ---- Ask for review on one version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md) ----
@@ -501,122 +357,17 @@ export function PassageRecord(ctx: Ctx) {
 
   // ---- Ask for a check (demo a-ask; decision 91: each check with its people). Done asks in its own tap (decision 127). ----
   if (page === 'ask') {
-    const close = () => setPage('path');
-    return (
-      <Screen page={page} header={<Header title={t('passage.published.askTitle')} sub={v.title} onBack={close} close />}
-        footer={nextKind && can.ask ? (
-          <View style={{ gap: space.xs }}>
-            <PrimaryBtn label={askButtonLabel({ target: nextTarget, kindId: nextKind.kindId, kinds, name: ctx.name, p })} icon="send"
-              help={nextTarget ? t('passage.ask.sendHelp') : t('passage.page.mainHelp.ask')}
-              onPress={() => { close(); sendTo(nextKind.kindId, askQuestions); setAskQuestions([]); }} />
-            <QuietLinks items={[
-              { label: t('passage.published.someoneElse'), icon: 'people', help: t('passage.published.someoneElseHelp'), onPress: () => { close(); go('ask_someone', { what: 'review', kindId: nextKind.kindId }); } },
-              { label: t('common.notNow'), icon: 'clock', help: t('passage.published.notNowHelp'), onPress: close }
-            ]} />
-          </View>
-        ) : <PrimaryBtn label={t('common.done')} icon="check" help={t('passage.published.doneHelp')} onPress={close} />}>
-        {nextKind && can.ask ? (
-          <View style={{ gap: space.sm }}>
-            <Text style={txt.label}>{t('passage.published.nextAsk')}</Text>
-            {nextKinds.map((k) => (
-              <HelpRow key={k.kindId} of="ask.check">
-                <AskCheckCard ctx={ctx} kindId={k.kindId} name={checkName(k.kindId, kinds)} on={k.kindId === nextKind.kindId} radio={nextKinds.length > 1}
-                  people={checkPeople(v.state, k.kindId).filter((id) => id !== me)} last={lastCheckLine(p, k.kindId, ctx.name)} onPress={() => setAskKindId(k.kindId)} />
-              </HelpRow>
-            ))}
-            {/* With someone to send it to, the questions they'll answer, and more to add. With nobody yet, the button opens Someone else, which has them. */}
-            {can.ask && targets[nextKind.kindId] ? <TheyAnswer asked={questionsForKind(v.state, nextKind.kindId)} questions={askQuestions} setQuestions={setAskQuestions}
-              {...(ctx.session.can('manage_flows') ? { check: { name: checkName(nextKind.kindId, kinds), open: () => ctx.go('check_editor', { languageId: v.languageId, kindId: nextKind.kindId, part: 'questions' }) } } : {})} /> : null}
-          </View>
-        ) : can.ask ? (
-          <Text style={[txt.smMuted, { textAlign: 'center', marginTop: space.lg }]}>
-            {nothingToAsk(p)}
-          </Text>
-        ) : null}
-        {sheets}
-      </Screen>
-    );
+    return <RecordAskPage ctx={ctx} v={v} page={page} setPage={setPage} p={p} kinds={kinds} can={can} nextKind={nextKind}
+      nextKinds={nextKinds} go={go} sheets={sheets} nextTarget={nextTarget} sendTo={sendTo} askQuestions={askQuestions}
+      setAskQuestions={setAskQuestions} me={me} setAskKindId={setAskKindId} targets={targets} />;
   }
 
   // ---- every version (decisions.md 83): drafts, published versions, then the history ----
-  const { live, feedback: listened } = listenersOf(v.state, p);
-  const history = (
-    <>
-      {study ? (
-        <Disclosure icon="sparkle" title={t('passage.page.study', { pattern: study.guide.pattern })}
-          summary={studyLine(study)}
-          {...ctx.details(`passage:${unitId}:${languageId}:study`)}>
-          <StudyRows ctx={ctx} study={study} onOpen={(stepId) => go('study_step', { stepId })} />
-          <Row icon="sparkle" label={t('passage.page.openStudy')} help={t('passage.page.openStudyHelp')} onPress={() => go('study_guide')} last />
-        </Disclosure>
-      ) : null}
-      {p.versions.length > 0 && gridIds.length > 0 ? (
-        <Disclosure icon="chat" title={t('passage.page.reviewsByVersion')} summary={reviewsSummary(p)} {...ctx.details(`passage:${unitId}:${languageId}:reviews`)}>
-          <ReviewGrid ctx={ctx} v={v} kindIds={gridIds}
-            onVersion={(takeId) => go('version_detail', { takeId })} onReview={(reviewId) => go('review_detail', { reviewId })} />
-        </Disclosure>
-      ) : null}
-      {listened.length > 0 || live.length > 0 ? (
-        <Disclosure icon="listen" title={t('passage.page.listeners')}
-          summary={listenersLine(live, listened)}
-          {...ctx.details(`passage:${unitId}:${languageId}:listeners`)}>
-          {live.map((r) => (
-            <HelpRow key={r.channel} of="passage.live">
-              <Row icon="check" iconColor={TINT.greenText} label={t('passage.page.liveIn', { channel: r.channel, version: versionTitle(r.versionN) })}
-                sub={when(r.hlc)} onPress={() => go('version_detail', { takeId: r.takeId })} last={listened.length === 0 && r === live[live.length - 1]} />
-            </HelpRow>
-          ))}
-          {listened.map((r, i) => (
-            <HelpRow key={r.id} of="passage.listener">
-              <Row icon={r.outcome === 'needs_changes' ? 'chat' : 'check'}
-                label={listenerLabel(r)}
-                sub={[feedbackSource(r, ctx.name), versionTitle(r.versionN), when(r.hlc)].join(' · ')}
-                onPress={() => go('review_detail', { reviewId: r.id })} last={i === listened.length - 1} />
-            </HelpRow>
-          ))}
-        </Disclosure>
-      ) : null}
-      {timeline.length > 0 ? (
-        <Disclosure icon="history" title={t('passage.page.historyTitle')} summary={historySummary(timeline)} {...ctx.details(`passage:${unitId}:${languageId}:history`)}>
-          {timeline.slice(0, historyShown).map((e, i) => {
-            const entry = describe(e);
-            const mv = historyMove(e);
-            const onPress = mv ? () => doMove(mv) : undefined;
-            const help = historyHelp(e);
-            // A note on the whole passage shows only here, so it is reported from here (decisions.md 48);
-            // so is someone else's request with words of its own (recordModel.ts `historyAction`).
-            const act = historyAction(e, { can, me, assigns: s.can('assign_work') });
-            let trailing: ReactNode = null;
-            // A worded button goes under the entry, so a long word for it never squeezes the entry to a sliver.
-            let below: ReactNode = null;
-            if (act?.id === 'undo') below = <SmallBtn label={t('passage.page.undo')} icon="undo" help={t('help.details.undo')} onPress={() => undoFromHistory(act.departureId, act.type)} />;
-            if (act?.id === 'withdraw') below = <SmallBtn label={t('passage.page.withdraw')} help={t('passage.page.withdrawHelp')} onPress={() => withdraw(act.requestId)} />;
-            if (act?.id === 'undoReview') below = <SmallBtn label={t('passage.page.undo')} icon="undo" help={t('passage.page.actionHelp.undo')} onPress={() => takeBackReview(act.reviewId)} />;
-            if (act?.id === 'undoNote') below = <SmallBtn label={t('passage.page.undo')} icon="undo" help={t('passage.page.undoNoteHelp')} onPress={() => takeBackNote(act.noteId)} />;
-            if (act?.id === 'reportNote') trailing = <ReportFlag ctx={ctx} target={recordTarget(ctx, 'note', act.noteId, act.by, unitId)} size={36} />;
-            if (act?.id === 'reportRequest') trailing = <ReportFlag ctx={ctx} target={recordTarget(ctx, 'request', act.requestId, act.by, unitId)} size={36} />;
-            return (
-              <HelpRow key={`${e.type}-${e.hlc}-${i}`} of="passage.history">
-                <HistoryRow text={entry} when={when(e.hlc)} came={came(e.by, e.hlc)} last={i === Math.min(historyShown, timeline.length) - 1} trailing={trailing} below={below} {...(onPress ? { onPress } : {})} {...(help ? { help } : {})} />
-              </HelpRow>
-            );
-          })}
-          <View style={{ paddingHorizontal: space.md, paddingBottom: historyShown < timeline.length ? space.md : 0 }}>
-            <ShowMore remaining={timeline.length - historyShown} step={HISTORY_STEP} onMore={() => setHistoryShown((n) => n + HISTORY_STEP)} />
-          </View>
-        </Disclosure>
-      ) : null}
-    </>
-  );
   if (page === 'versions') {
-    return (
-      <>
-        <VersionsPage ctx={ctx} v={v} canRecord={can.record} go={go} onBack={() => setPage('path')} history={history} pick={picking}
-          {...(can.ask && p.flow.steps.length > 0 ? { onAsk: (takeId: string) => { setAskTakeId(takeId); setPage('ask'); } } : {})}
-          mayAsk={(by) => by === me || asker} />
-        {sheets}
-      </>
-    );
+    return <RecordVersionsPage ctx={ctx} v={v} setPage={setPage} p={p} can={can} asker={asker} picking={picking} doMove={doMove} go={go}
+      sheets={sheets} me={me} study={study} unitId={unitId} languageId={languageId} gridIds={gridIds} timeline={timeline}
+      historyShown={historyShown} setHistoryShown={setHistoryShown} describe={describe} s={s} undoFromHistory={undoFromHistory}
+      withdraw={withdraw} takeBackReview={takeBackReview} takeBackNote={takeBackNote} came={came} setAskTakeId={setAskTakeId} />;
   }
 
   // ---- the path ----
@@ -658,305 +409,6 @@ export function PassageRecord(ctx: Ctx) {
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
     </Screen>
-  );
-}
-
-/** One of the ways forward on "Something else?": a big card row. */
-function BigOption(props: { icon: IconName; label: string; sub: string; onPress: () => void; testID?: string }) {
-  return (
-    <Group>
-      <Row {...(props.testID ? { testID: props.testID } : {})} icon={props.icon} label={props.label} sub={props.sub} onPress={props.onPress} last />
-    </Group>
-  );
-}
-
-function SmallOption(props: { icon: IconName; label: string; onPress: () => void; testID?: string; help?: string }) {
-  const spot = useHelpSpot(props.label, props.help, props.onPress);
-  return (
-    <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]}>
-      <Ico name={props.icon} size={20} color={props.icon === 'chat' ? TINT.amberText : C.primary} />
-      <Text style={[txt.sm, { fontWeight: '700', flex: 1 }]}>{props.label}</Text>
-      <HelpBadge spot={spot} />
-    </Pressable>
-  );
-}
-
-/** A teammate's note on the passage, in the lit Record step: hear it (or read it) in place. */
-function NotePill(props: { ctx: Ctx; note: PassageNote }) {
-  const { ctx, note } = props;
-  const who = ctx.name(note.by);
-  const secs = note.blobHash ? clipSeconds(ctx.language.state, [note.blobHash]) : 0;
-  return (
-    <View style={styles.notePill}>
-      {note.blobHash ? <AudioClip language={ctx.language} hashes={[note.blobHash]} label={t('passage.page.playNote', { name: who })} /> : <Ico name="chat" size={18} color={TINT.amberText} />}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[txt.sm, { fontWeight: '800', color: TINT.amberText }]}>{[t('passage.page.whoseNote', { name: who }), secs > 0 ? clockOf(secs) : ''].filter(Boolean).join(' · ')}</Text>
-        {note.text ? <Text style={[txt.sm, { color: TINT.amberText }]} numberOfLines={3}>{authoredText(ctx, note.by, note.text)}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/** The feedback in the lit "Hear the feedback" step: who, how long, the words. */
-function FeedbackPill(props: { ctx: Ctx; review: ReviewView }) {
-  const { ctx, review } = props;
-  const who = feedbackSource(review, ctx.name);
-  const secs = review.commentBlobHash ? clipSeconds(ctx.language.state, [review.commentBlobHash]) : 0;
-  return (
-    <View style={styles.notePill}>
-      {review.commentBlobHash ? (
-        <AudioClip language={ctx.language} hashes={[review.commentBlobHash]}
-          label={who === ctx.name(ctx.session.actorId) ? t('passage.page.playYourFeedback') : t('passage.page.playFeedback', { name: who })} />
-      ) : <Ico name="chat" size={18} color={TINT.amberText} />}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[txt.sm, { fontWeight: '800', color: C.dark }]}>{who}{secs > 0 ? ` · ${clockOf(secs)}` : ''}</Text>
-        {review.comment ? <Text style={[txt.sm, { color: C.dark }]} numberOfLines={3}>{t('passage.quote', { text: authoredText(ctx, review.by, review.comment) })}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-/** Keep a version despite feedback, with a reason (REC-5, CORE-2). Undo puts the feedback back. */
-function KeepSheet(props: { ctx: Ctx; v: PassageView; reviewId: string; onClose: () => void }) {
-  const { ctx, v } = props;
-  return (
-    <ReasonSheet visible title={t('passage.keep.title')} tone="amber"
-      sub={t('passage.keep.sheetSub')}
-      // Voice first, in the person's own words; no preset reasons (demo SIMPLE-9).
-      quickReasons={[]} confirmLabel={t('passage.keep.confirm')} voice={voiceFor(ctx)} onClose={props.onClose}
-      onConfirm={(r) => {
-        props.onClose();
-        void perform(ctx, (c) => c.depart(keepInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, reviewId: props.reviewId, reason: r })),
-          t('passage.keep.done'));
-      }} />
-  );
-}
-
-function AddNoteSheet(props: { ctx: Ctx; v: PassageView; onClose: () => void; say?: boolean }) {
-  const { ctx, v } = props;
-  // Kept as it is said or typed, only for whoever is writing it, until it is added (decision 127).
-  const draft = useDraft(draftKey('note', ctx.session.actorId, v.languageId, v.unitId, 'passage'), EMPTY_NOTE, isNoteDraft);
-  const { text, hash } = draft.value;
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    const ok = await perform(ctx, (c) => c.addNote(noteInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, text, hash })), t('passage.addNote.done'));
-    setBusy(false);
-    if (ok) { await draft.clear(); props.onClose(); }
-  };
-  return (
-    <Sheet visible title={props.say ? t('passage.else.sayInstead') : t('common.addNote')}
-      sub={props.say ? t('passage.addNote.saySub') : t('passage.addNote.sub')} onClose={props.onClose}
-      action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
-      footer={<PrimaryBtn label={t('passage.addNote.save')} disabled={!hasWords(text, hash)} busy={busy} onPress={() => void save()} />}>
-      <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
-      <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} multiline />
-    </Sheet>
-  );
-}
-
-/**
- * One kind of review on a step: its state, who, and its actions (REC-3), as
- * recordModel.ts `stepSheet` gives them. In the step sheet every action
- * shows; on the path (`compact`) only the main button, and More opens the
- * step sheet with the rest (ADR-029).
- */
-function KindActionRow(props: {
-  row: SheetRow;
-  step: FlowStepStatus;
-  first: boolean;
-  compact: boolean;
-  onAction: (a: RowAction, k: KindStatus, step: FlowStepStatus, askedMe: boolean) => void;
-  onMore: () => void;
-}) {
-  const { row, step } = props;
-  const { status, acts } = row;
-  const btn = (a: RowAction, tone: 'primary' | 'plain') => (
-    <SmallBtn label={a.label} tone={tone} help={actionHelp(a.id)} onPress={() => props.onAction(a, status, step, acts.askedMe)} />
-  );
-  const { others, compactButtons } = rowBar(acts, props.compact);
-  return (
-    <View style={[styles.kindRow, !props.first && styles.topBorder]}>
-      <View style={styles.rowCenter}>
-        <KindIcon kindId={status.kindId} size={40} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[txt.sm, { fontWeight: '700' }]}>{row.name}</Text>
-          {row.sub ? <Text style={[txt.xs, { marginTop: 2 }]}>{row.sub}</Text> : null}
-        </View>
-        <HelpInfo label={stateLabel(status.state)} detail={markHelp(status.state)}>
-          <View accessibilityLabel={stateLabel(status.state)}><StateMark state={status.state} size={22} /></View>
-        </HelpInfo>
-      </View>
-      {compactButtons ? (
-        <View style={styles.btnWrap}>
-          {acts.primary ? <View style={styles.btnCell}>{btn(acts.primary, row.waits ? 'plain' : 'primary')}</View> : null}
-          {others > 0 ? (
-            <View style={acts.primary ? styles.btnSide : styles.btnCell}>
-              <SmallBtn label={acts.primary ? t('passage.page.more') : t('passage.page.options')} help={t('passage.page.moreHelp')} onPress={props.onMore} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {!props.compact && acts.undo ? (
-        <View style={styles.btnRow}>
-          <SmallBtn label={acts.undo.label} icon="undo" help={actionHelp('undo')} onPress={() => props.onAction(acts.undo!, status, step, acts.askedMe)} />
-        </View>
-      ) : null}
-      {!props.compact && rowButtons(acts).length ? (
-        // Two to a line while their words fit; a longer one takes the line (decisions.md 139).
-        <View style={styles.btnWrap}>
-          {acts.primary ? <View style={styles.btnCell}>{btn(acts.primary, row.waits ? 'plain' : 'primary')}</View> : null}
-          {acts.second ? <View style={styles.btnCell}>{btn(acts.second, 'plain')}</View> : null}
-          {/* help-each: each button does something different */}
-          {acts.rest.map((a) => <View key={a.id} style={styles.btnCell}>{btn(a, 'plain')}</View>)}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-// ---- details (REC-8) ---------------------------------------------------------------
-
-function StudyRows(props: { ctx: Ctx; study: StudyProgress; onOpen: (stepId: string) => void }) {
-  return (
-    <>
-      {props.study.steps.map((st) => (
-        <HelpRow key={st.step.id} of="passage.studyStep">
-          <Row leading={<StepMark status={st} />} label={st.step.title} sub={stepLine(props.ctx, st)} help={t('passage.page.openStudyStepHelp')} onPress={() => props.onOpen(st.step.id)} />
-        </HelpRow>
-      ))}
-    </>
-  );
-}
-
-/** Versions (rows, newest first) against kinds (columns): which versions have had which reviews. */
-function ReviewGrid(props: { ctx: Ctx; v: PassageView; kindIds: string[]; onVersion: (takeId: string) => void; onReview: (reviewId: string) => void }) {
-  const { v, kindIds } = props;
-  const [shown, setShown] = useState(GRID_STEP);
-  const grid = gridModel(v.p, kindIds, v.kind);
-  const { rows, producing } = grid;
-  // Every column is as wide as the longest word in any head, so no check's name is cut off
-  // (a head breaks only between words); a language whose words run long scrolls the grid sideways.
-  const heads = gridColumnNames(kindIds.map((id) => v.kind(id)));
-  const words = [...new Set(heads.flatMap((h) => h.split(' ')))];
-  const [wordWidths, setWordWidths] = useState<Record<string, number>>({});
-  const colWidth = Math.max(GRID_COL_MIN, ...words.map((w) => Math.ceil(wordWidths[w] ?? 0) + space.sm));
-  const col = { flexGrow: 1, flexBasis: colWidth, minWidth: colWidth };
-  return (
-    <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ flexGrow: 1 }}>
-          {/* The heads' words at their own width, unseen: what sizes the columns. */}
-          <View style={styles.gridMeasure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-            {words.map((word) => (
-              <Text key={word} style={styles.gridHead} onLayout={(e) => { const w = e.nativeEvent.layout.width; setWordWidths((m) => (m[word] === w ? m : { ...m, [word]: w })); }}>{word}</Text>
-            ))}
-          </View>
-          {/* The column heads: which check each column is. In help mode they say how the grid reads. */}
-          <HelpInfo label={t('passage.page.reviewsByVersion')} detail={t('passage.grid.gridHelp')}>
-            <View style={[styles.gridRow, { paddingTop: space.md, paddingBottom: space.sm }]}>
-              <View style={{ width: 76 }} />
-              {kindIds.map((id, i) => (
-                <View key={id} style={[styles.gridCol, col]}>
-                  <Ico name={kindIcon(id)} size={16} color={C.muted} />
-                  <Text style={styles.gridHead}>{heads[i]}</Text>
-                </View>
-              ))}
-            </View>
-          </HelpInfo>
-          {rows.slice(0, shown).map((row, ri) => (
-            <HelpRow key={row.version.takeId} of="grid.version">
-              <View style={[styles.gridRow, styles.topBorder]}>
-                <GridVersion n={row.version.n} hlc={row.version.hlc} onPress={() => props.onVersion(row.version.takeId)} />
-                {row.cells.map((cell) => {
-                  const kind = { ...v.kind(cell.kindId), name: checkName(cell.kindId, v.kinds) };
-                  const shown = gridCell(cell, { newest: ri === 0, grid, produces: !!kind.produces });
-                  return (
-                    <HelpRow key={cell.kindId} of={`grid.${shown.id}`}>
-                      <View style={[styles.gridCol, col]}>
-                        {shown.id === 'review' ? (
-                          <GridCell label={gridCellLabel(kind.name, shown.review, shown.count, props.ctx.name)}
-                            help={shown.produced ? t('passage.grid.madeHelp', { kind: kindInSentence(kind.name) }) : t('passage.grid.cellHelp', { mark: markHelp(reviewMark(shown.review)) })}
-                            onPress={() => props.onReview(shown.review.id)}>
-                            {shown.produced
-                              // Made content, not a verdict: its own mark, never a "looks good" tick.
-                              ? <View style={[styles.producedMark]}><Ico name={kindIcon(cell.kindId)} size={14} color={C.primary} /></View>
-                              : <StateMark state={reviewMark(shown.review)} size={24} />}
-                            {shown.count > 1 ? <View style={styles.countBadge}><Text style={[txt.xsStrong, { color: C.white }]}>{shown.count}</Text></View> : null}
-                          </GridCell>
-                        ) : shown.id === 'skipped' ? <HelpInfo label={stateLabel('skipped')} detail={markHelp('skipped')}><StateMark state="skipped" size={24} /></HelpInfo>
-                          : shown.id === 'asked' ? <HelpInfo label={stateLabel('asked')} detail={markHelp('asked')}><StateMark state="asked" size={24} /></HelpInfo>
-                          : <View style={styles.gridEmpty} />}
-                      </View>
-                    </HelpRow>
-                  );
-                })}
-              </View>
-            </HelpRow>
-          ))}
-        </View>
-      </ScrollView>
-      {rows.length > shown ? (
-        <View style={{ padding: space.md }}>
-          <ShowMore remaining={rows.length - shown} step={GRID_STEP} onMore={() => setShown((n) => n + GRID_STEP)} />
-        </View>
-      ) : null}
-      <View style={styles.legend}>
-        {(['approved', 'suggestions', 'addressed', 'asked', 'skipped'] as KindState[]).map((st) => (
-          <View key={st} style={[styles.rowCenter, { gap: 4 }]}>
-            <StateMark state={st} size={14} />
-            <Text style={txt.xs}>{stateLabel(st)}</Text>
-          </View>
-        ))}
-        {producing.map((k) => (
-          <View key={k.id} style={[styles.rowCenter, { gap: 4 }]}>
-            <Ico name={kindIcon(k.id)} size={14} color={C.primary} />
-            <Text style={txt.xs}>{t('passage.grid.kindRecorded', { kind: checkName(k.id, v.kinds) })}</Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** A version's row head in the grid: opens the version. */
-function GridVersion(props: { n: number; hlc: string; onPress: () => void }) {
-  const label = t('passage.page.openVersion', { version: versionTitle(props.n) });
-  const spot = useHelpSpot(label, t('passage.page.openVersionHelp'), props.onPress);
-  return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [styles.gridVersion, pressed && { opacity: 0.6 }]}>
-      <Text style={[txt.sm, { fontWeight: '700', color: C.primary }]}>{t('passage.grid.versionShort', { n: props.n })}</Text>
-      <Text style={txt.xs}>{when(props.hlc)}</Text>
-      <HelpBadge spot={spot} />
-    </Pressable>
-  );
-}
-
-/** A review's mark in the grid: opens the review; in help mode, says what its mark means. */
-function GridCell(props: { label: string; help: string; onPress: () => void; children: ReactNode }) {
-  const spot = useHelpSpot(props.label, props.help, props.onPress);
-  return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.label}
-      style={({ pressed }) => [styles.gridCell, pressed && { opacity: 0.6 }]}>
-      {props.children}
-      <HelpBadge spot={spot} />
-    </Pressable>
-  );
-}
-
-/** One entry of the passage's history: who and when first, so a long reason never hides them. */
-function HistoryRow(props: { text: EntryText; when: string; last: boolean; trailing: ReactNode; below?: ReactNode; onPress?: () => void; help?: string;
-  /** "Came from Sam's phone, not on the server yet", for a row still nearby here (docs/nearby-sync-plan.md 5.8). */ came?: string | null }) {
-  const { text } = props;
-  return (
-    <Row label={text.title} sub={`${text.who} · ${props.when}${text.sub ? ` — ${text.sub}` : ''}${props.came ? `\n${props.came}` : ''}`} last={props.last} {...(text.struck ? { struck: true } : {})}
-      leading={(
-        <View style={[styles.historyIcon, { backgroundColor: withAlpha(text.color, 0.1) }]}>
-          <Ico name={text.icon} size={16} color={text.color} />
-        </View>
-      )}
-      {...(props.trailing ? { right: props.trailing } : {})} {...(props.below ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>{props.below}</View> } : {})} {...(props.onPress ? { onPress: props.onPress } : {})} {...(props.help ? { help: props.help } : {})} />
   );
 }
 
@@ -1089,229 +541,12 @@ function InResponseLink(props: { label: string; onPress: () => void }) {
 
 // ---- review_detail (REC-10) --------------------------------------------------------------
 
-/** One review: outcome and source, feedback, answers, what it captured, and the response. The author can answer it here. */
-/** "Keep it as it is?" (demo a-keepWhy): the reason by voice first, typing under it. Undo puts the feedback back. */
-function KeepPage(props: { ctx: Ctx; v: PassageView; review: ReviewView; source: string; onBack: () => void }) {
-  const { ctx, v, review } = props;
-  const [hash, setHash] = useState<string | null>(null);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const keep = async () => {
-    setBusy(true);
-    const ok = await perform(ctx, (c) => c.depart(keepPageInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, reviewId: review.id, text, hash })),
-      t('passage.keep.done'));
-    setBusy(false);
-    if (ok) ctx.back();
-  };
-  return (
-    <Screen header={<Header title={v.title} sub={t('passage.keep.sayWhyTitle')} onBack={props.onBack} />}
-      footer={<PrimaryBtn label={t('passage.keep.keepIt')} icon="check" help={t('passage.keep.keepItHelp')} busy={busy} disabled={!hasWords(text, hash)} onPress={() => void keep()} />}>
-      <View style={{ alignItems: 'center', gap: space.xs, paddingTop: space.lg }}>
-        <Text style={[txt.h2, { fontWeight: '800', fontSize: 26 }]} accessibilityRole="header">{t('passage.keep.title')}</Text>
-        <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('passage.keep.sayWhy', { who: props.source })}</Text>
-      </View>
-      <View style={{ paddingVertical: space.xxl }}>
-        <BigVoice ctx={ctx} label={t('passage.keep.tapAndSay')} hash={hash} onChange={(h) => setHash(h)} />
-      </View>
-      <Field value={text} onChangeText={setText} placeholder={t('common.orTypeIt')} multiline />
-    </Screen>
-  );
-}
-
 /**
- * Feedback to answer: Record a fix, or keep the version as it is. Keeping
- * waits while feedback said only aloud cannot be heard on this device, and
- * says why (LAN-317): it is heard before it is set aside.
+ * One review: outcome and source, feedback, answers, what it captured, and
+ * the response; the author can answer it (passage/ReviewDetailPage.tsx).
  */
-function AnswerFooter(props: { ctx: Ctx; review: ReviewView; onFix: () => void; onKeep: () => void }) {
-  const waits = keepWaits(props.review, unheardOf(useClipsReach(props.ctx.language, feedbackSounds(props.review))));
-  return (
-    <View style={{ gap: space.sm }}>
-      <PrimaryBtn label={t('passage.review.recordFix')} icon="mic" help={t('passage.review.recordFixHelp')} onPress={props.onFix} />
-      {waits ? <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t(waits === 'offline' ? 'passage.keep.waitsOffline' : 'passage.keep.waitsNotUploaded')}</Text> : null}
-      <GhostBtn label={t('passage.keep.sayWhyTitle')} help={t('passage.keep.sayWhyHelp')} disabled={!!waits} onPress={props.onKeep} />
-    </View>
-  );
-}
-
 export function ReviewDetail(ctx: Ctx) {
-  const v = usePassage(ctx);
-  const [keeping, setKeeping] = useState(false);
-  // Feedback to answer opens as Ryder's "Feedback came back" (demo r-Feedback), with "Keep it, say why" as its own page.
-  const [keepPage, setKeepPage] = useState(false);
-  const look = usePerson();
-  useHardwareBack(keepPage, () => setKeepPage(false));
-  if (!v) return <Missing ctx={ctx} id="review_detail" />;
-  const { p, unitId, languageId } = v;
-  const review = reviewFor(p, ctx.params['reviewId']);
-  if (!review) return <Missing ctx={ctx} id="review_detail" crumbsOf={v} text={t('passage.review.noReviews')} />;
-  const me = ctx.session.actorId;
-  const params = { unitId, languageId };
-  const { kind, makes, checkedBy, good, request, questions, answers, skipped, source, version, tone, answerable, outcome } = reviewDetailModel({
-    v, review, me, name: ctx.name, mayAnswer: ctx.session.can('translate') && canGo(ctx, 'review_detail', 'workspace')
-  });
-  const tint = OUTCOME_TINT[tone];
-  const artifacts = review.artifacts && review.artifacts.length > 0 ? (
-    <Card>
-      <Text style={[txt.sm, { fontWeight: '700' }]}>{makes ? t('passage.review.madeInto', { what: makes.what, into: makes.into }) : t('passage.journey.captured')}</Text>
-      <PlayRow ctx={ctx} hashes={review.artifacts.map((c) => c.hash)} label={makes ? t('passage.journey.playMade', { what: makes.what }) : t('passage.review.playRecording')}
-        sub={t('passage.review.parts', { count: review.artifacts.length })} />
-    </Card>
-  ) : null;
-
-  // "Who is listening?" said aloud: one of the review's recordings, which where names (LAN-374).
-  const placeText = typedWords(review.place);
-  const whoClip = review.artifacts?.[(namedRecording(review.place) ?? 0) - 1];
-
-  if (answerable && keepPage) {
-    return <KeepPage ctx={ctx} v={v} review={review} source={source} onBack={() => setKeepPage(false)} />;
-  }
-  if (answerable) {
-    return (
-      <Screen header={<Header title={v.title} onBack={ctx.back} close
-        action={<ReportFlag ctx={ctx} target={recordTarget(ctx, 'review', review.id, review.by, unitId)} />} />}
-        footer={<AnswerFooter ctx={ctx} review={review} onFix={() => ctx.go('workspace', { ...params, reviewId: review.id })} onKeep={() => setKeepPage(true)} />}>
-        <View style={{ alignItems: 'center', gap: space.sm, paddingTop: space.xl }}>
-          <View style={styles.amberPill}>
-            <Ico name="chat" size={16} color={TINT.amberText} />
-            <Text style={[txt.sm, { fontWeight: '800', color: TINT.amberText, flexShrink: 1, textAlign: 'center' }]}>{t('passage.path.feedbackSub', { kind: checkName(review.kindId, v.kinds) })}</Text>
-          </View>
-          <View style={{ marginTop: space.md }}><PersonAvatar look={look(review.by)} size={72} /></View>
-          <Text style={[txt.h2, { fontWeight: '800' }]}>{source}</Text>
-          <Text style={txt.smMuted}>{[when(review.hlc), version ? versionName(p, version) : ''].filter(Boolean).join(' · ')}</Text>
-        </View>
-        <Authored ctx={ctx} by={review.by}>
-          <View style={styles.feedbackCard}>
-            {review.commentBlobHash ? (
-              <ClipPlayer language={ctx.language} hashes={[review.commentBlobHash]} title={t('passage.review.whoseFeedback', { name: source })} tone="amber" bare />
-            ) : null}
-            {!makes && review.artifacts?.length ? (
-              <ClipPlayer language={ctx.language} hashes={review.artifacts.map((c) => c.hash)} title={t('passage.review.whoseFeedback', { name: source })} tone="amber" bare />
-            ) : null}
-            {review.comment ? <Text style={[txt.body, { fontSize: 18, lineHeight: 26 }]}>{t('passage.quote', { text: review.comment })}</Text> : null}
-            {feedbackIsEmpty(review) ? <Text style={txt.smMuted}>{t('passage.review.noWords')}</Text> : null}
-          </View>
-        </Authored>
-        {/* Which part, help or verse it was about (decisions.md 149). */}
-        <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} onRecordPart={(part) => ctx.go('workspace', { ...params, reviewId: review.id, part })} />
-        {answers.length > 0 ? (
-          <Disclosure icon="help" title={t('passage.review.theirAnswers')} summary={t('passage.review.answers', { count: answers.length })}
-            {...ctx.details(`review:${unitId}:${languageId}:${review.id}:questions`)}>
-            {answers.map((a, i) => (
-              <View key={a.id} style={[styles.answer, i > 0 && styles.topBorder]}>
-                <Text style={txt.xs}>{a.label}</Text>
-                <Text style={[txt.body, { fontWeight: '700' }]}>{a.answer}</Text>
-              </View>
-            ))}
-          </Disclosure>
-        ) : null}
-        {version ? (
-          <LinkBtn label={t('passage.review.hearVersion', { version: versionTitle(version.n) })} help={t('passage.page.openVersionHelp')} onPress={() => ctx.go('version_detail', { ...params, takeId: version.takeId })}
-            style={{ alignSelf: 'center' }} />
-        ) : null}
-      </Screen>
-    );
-  }
-
-  // Your own review, taken back from here too (decisions.md 111); one taken back reads crossed out, grey.
-  const mine = review.by === me && !review.withdrawn;
-  const undone = review.withdrawn ? (isJustNow(review.withdrawn.hlc) ? t('passage.record.entry.undoneJustNow') : t('passage.record.entry.undone', { when: when(review.withdrawn.hlc) })) : '';
-  const fg = review.withdrawn ? C.muted : tint.fg;
-  return (
-    <Screen header={<Header title={kind.name} crumbs={passageCrumbs(ctx, v, kind.name)} sub={when(review.hlc)} onBack={ctx.back}
-      action={<ReportFlag ctx={ctx} target={recordTarget(ctx, 'review', review.id, review.by, unitId)} />} />}
-      footer={answerable ? (
-        <View style={styles.btnRow}>
-          <View style={{ width: '44%' }}><GhostBtn label={t('passage.keep.keepIt')} help={t('passage.keep.sayWhyHelp')} onPress={() => setKeeping(true)} /></View>
-          <View style={{ flex: 1 }}><PrimaryBtn label={t('passage.review.recordFix')} icon="mic" help={t('passage.review.recordFixHelp')} onPress={() => ctx.go('workspace', { ...params, reviewId: review.id })} /></View>
-        </View>
-      ) : mine ? (
-        <GhostBtn label={t('passage.page.undo')} icon="undo" help={t('passage.page.actionHelp.undo')}
-          onPress={() => void perform(ctx, (c) => c.withdrawReviews({ commandId: newCommandId(ctx.session.actorId, newId()), reviewIds: [review.id] }), t('common.undone'))} />
-      ) : undefined}>
-      <View style={[styles.outcome, { backgroundColor: review.withdrawn ? C.bg : tint.bg }]}>
-        <View style={[styles.roundTile, { backgroundColor: C.card, width: 44, height: 44, borderRadius: 22 }]}>
-          <Ico name={review.withdrawn ? 'undo' : makes ? kindIcon(review.kindId) : good ? 'check' : 'chat'} size={22} color={fg} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[txt.body, { fontWeight: '700', color: fg }, review.withdrawn && { textDecorationLine: 'line-through' }]}>{outcome}</Text>
-          <Text style={[txt.xs, { color: fg, marginTop: 2 }]}>{[source, viaText(review, ctx.name), undone].filter(Boolean).join(' · ')}</Text>
-        </View>
-      </View>
-      {makes ? (
-        <Text style={[txt.xs, { paddingHorizontal: space.xs }]}>
-          {[t('passage.review.newContent'), checkedBy ? t('passage.review.comparedBy', { kind: checkedBy }) : ''].filter(Boolean).join(' ')}
-        </Text>
-      ) : null}
-      {makes && artifacts ? <Authored ctx={ctx} by={review.by}>{artifacts}</Authored> : null}
-      {review.people || placeText || request ? (
-        <View style={styles.badges}>
-          {review.people ? <Badge label={t('passage.review.people', { count: review.people })} /> : null}
-          {placeText ? <Badge label={placeText} /> : null}
-          {request ? <Badge tone="brand" label={t('passage.review.askedBy', { name: request.by ? ctx.name(request.by, true) : t('passage.path.someoneInSentence') })} /> : null}
-        </View>
-      ) : null}
-      {whoClip ? <Authored ctx={ctx} by={review.by}><PlayRow ctx={ctx} hashes={[whoClip.hash]} label={t('passage.review.playWho')} /></Authored> : null}
-      {version ? (
-        <Group>
-          <Row icon="mic" label={makes ? t('passage.review.madeFrom', { version: versionTitle(version.n) }) : t('passage.review.reviewed', { version: versionTitle(version.n) })}
-            sub={`${ctx.name(version.by)} · ${when(version.hlc)}`} help={t('passage.page.openVersionHelp')}
-            onPress={() => ctx.go('version_detail', { ...params, takeId: version.takeId })} last />
-        </Group>
-      ) : null}
-      <UsedLine ctx={ctx} state={v.state} subject={{ reviewId: review.id }} detailsKey={`review:${unitId}:${languageId}:${review.id}:used`} />
-      {hasFeedback(review) ? (
-        <Card>
-          <Label text={makes ? t('passage.review.noteFromBt') : t('passage.review.feedback')} />
-          <Authored ctx={ctx} by={review.by}>
-            {review.commentBlobHash ? <PlayRow ctx={ctx} hashes={[review.commentBlobHash]} label={t('passage.journey.voiceFeedback')} /> : null}
-            {review.comment ? <Text style={txt.body}>{review.comment}</Text> : null}
-          </Authored>
-        </Card>
-      ) : null}
-      {!makes && artifacts ? <Authored ctx={ctx} by={review.by}>{artifacts}</Authored> : null}
-      <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} />
-      {answers.length > 0 || skipped.length > 0 ? (
-        <Disclosure icon="help" title={t('passage.review.answersTitle')}
-          summary={answersSummary(answers.length, skipped.length)}
-          {...ctx.details(`review:${unitId}:${languageId}:${review.id}:questions`)}>
-          <Authored ctx={ctx} by={review.by}>
-            {answers.map((a, i) => (
-              <View key={a.id} style={[styles.answer, i > 0 && styles.topBorder]}>
-                {a.source ? <Label text={a.source} /> : null}
-                <Text style={txt.xs}>{a.label}</Text>
-                <Text style={[txt.body, { fontWeight: '700' }]}>{a.answer}</Text>
-              </View>
-            ))}
-            {skipped.map(([qid, reason], i) => (
-              <View key={qid} style={[styles.answer, (answers.length > 0 || i > 0) && styles.topBorder]}>
-                <Text style={txt.xs}>{skippedQuestionText(questions, qid)}</Text>
-                <Text style={txt.sm}>
-                  <Trans i18nKey="passage.review.unansweredBecause" values={{ reason }} components={{ b: <Text style={{ fontWeight: '700', color: C.muted }} /> }} />
-                </Text>
-              </View>
-            ))}
-          </Authored>
-        </Disclosure>
-      ) : null}
-      {review.response ? (
-        <Card style={{ backgroundColor: C.light, borderColor: C.light }}>
-          <Label color={C.primary} text={responseLine(review.response, ctx.name, when(review.response.hlc))} />
-          <Authored ctx={ctx} by={review.response.by}>
-            {review.response.note ? <Text style={txt.body}>{review.response.note}</Text> : null}
-            {review.response.blobHash ? <PlayRow ctx={ctx} hashes={[review.response.blobHash]} label={t('passage.review.answerAloud')} /> : null}
-          </Authored>
-          {review.response.revisedTakeId ? (() => {
-            const revised = revisedVersion(p, review.response);
-            return revised ? (
-              <LinkBtn label={t('passage.page.openVersion', { version: versionTitle(revised.n) })} help={t('passage.page.openVersionHelp')} onPress={() => ctx.go('version_detail', { ...params, takeId: revised.takeId })} />
-            ) : null;
-          })() : null}
-        </Card>
-      ) : null}
-      {keeping ? <KeepSheet ctx={ctx} v={v} reviewId={review.id} onClose={() => setKeeping(false)} /> : null}
-    </Screen>
-  );
+  return <ReviewDetailPage ctx={ctx} />;
 }
 
 // ---- ask_someone (ASK-1..5) --------------------------------------------------------------
@@ -1447,53 +682,13 @@ export function AskSomeone(ctx: Ctx) {
   );
 }
 
-/** How the review's outcome card is coloured (reviewModel.ts `OutcomeTone`). */
-const OUTCOME_TINT: Record<OutcomeTone, { bg: string; fg: string }> = {
-  made: { bg: C.light, fg: C.primary },
-  good: { bg: TINT.green, fg: TINT.greenText },
-  amber: { bg: TINT.amber, fg: TINT.amberText }
-};
-
 const styles = StyleSheet.create({
   versionFooter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  amberPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.full, backgroundColor: TINT.amber, maxWidth: '100%' },
-  feedbackCard: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: 1, borderColor: TINT.noteBorder, padding: space.lg, gap: space.md },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  tile: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingHorizontal: space.md,
-    borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.card },
   guideWait: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  notePill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg, backgroundColor: TINT.amber },
-  rowCenter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btnRow: { flexDirection: 'row', gap: space.sm },
-  btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  btnCell: { flexGrow: 1, flexBasis: 'auto', maxWidth: '100%' },
-  btnSide: { flexGrow: 0, maxWidth: '100%' },
-  toneDot: { width: 10, height: 10, borderRadius: 5 },
-  body: { padding: space.lg, paddingBottom: space.xxl },
-  headerMore: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.full, backgroundColor: C.bg },
-  inlineNext: { marginHorizontal: -space.lg, marginBottom: -space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden' },
-  amberCard: { backgroundColor: TINT.amber, borderColor: TINT.amber },
-  dashedCard: { borderStyle: 'dashed', borderWidth: 1.5, ...flat },
-  innerCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: C.card, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.md, minHeight: 48 },
-  kindRow: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md, backgroundColor: C.card },
   topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   roundTile: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  gridRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm },
-  gridCol: { alignItems: 'center', justifyContent: 'center', gap: 2 },
-  gridHead: { fontSize: txt.xs.fontSize, lineHeight: txt.xs.lineHeight, color: C.muted, fontWeight: '600', textAlign: 'center' },
-  gridMeasure: { position: 'absolute', top: 0, left: 0, flexDirection: 'row', opacity: 0, pointerEvents: 'none' },
-  gridVersion: { width: 76, minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
-  gridCell: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  gridEmpty: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.border },
-  producedMark: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
-  countBadge: { position: 'absolute', top: 2, right: 0, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 10, backgroundColor: C.dark, alignItems: 'center', justifyContent: 'center' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: 6, padding: space.md, backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  historyIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  playRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   inlineLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
-  outcome: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.xl },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  answer: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: 2 },
   groupHead: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xs },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   preview: { backgroundColor: TINT.green, borderRadius: radius.lg, padding: space.md, gap: 6, borderWidth: 1, borderColor: withAlpha(C.green, 0.2) }
@@ -1501,9 +696,3 @@ const styles = StyleSheet.create({
 
 export const contracts = contractsFor('passage_record', 'version_detail', 'review_detail', 'ask_someone');
 
-/** The `voice` slot of ReasonSheet. */
-function voiceFor(ctx: Ctx, label?: string) {
-  return ({ hash, onChange }: { hash: string | null; onChange: (h: string | null) => void }) => (
-    <VoiceNote ctx={ctx} label={label ?? t('recording.voiceNote.sayWhyInstead')} hash={hash} onChange={onChange} />
-  );
-}

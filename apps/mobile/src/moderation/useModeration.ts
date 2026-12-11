@@ -1,5 +1,5 @@
 // Who this person has blocked, and reports waiting, as screens follow them (moderation/moderationData.ts).
-import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
+import { NO_BADGE, RETRY_MS, type BadgeCount } from '../ui/badgeModel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';

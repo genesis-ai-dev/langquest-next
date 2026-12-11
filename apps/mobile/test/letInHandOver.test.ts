@@ -118,7 +118,7 @@ vi.mock('react', () => ({
 }));
 vi.mock('react-native', () => ({ AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) } }));
 vi.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: async () => undefined, deactivateKeepAwake: async () => undefined }));
-vi.mock('../src/account/chainNames', () => ({ noteChainNames: async () => undefined, readChainNames: async () => ({}) }));
+vi.mock('../src/nearby/chainNames', () => ({ noteChainNames: async () => undefined, readChainNames: async () => ({}) }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, e: unknown) => { fake.noted.push(`${where}: ${e instanceof Error ? e.message : String(e)}`); } }));
 vi.mock('../src/shell/useAppCovered', () => ({ useAppCovered: () => ({ covered: false, worn: false }) }));
 vi.mock('../src/nearby/useNearby.native', () => ({ useFocus: () => fake.focused }));

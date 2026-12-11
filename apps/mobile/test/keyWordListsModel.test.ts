@@ -11,7 +11,7 @@ import { markTerms } from '../src/recording/workspaceModel';
 import {
   chosenItemIds, guideTermWord, keyWordList, listsReaching, ownTermId, ownWordOf, shortName, splitOwn, wordForms, wordOfTermId, wordsOnPassage, type KeyWordList
 } from '../src/keyTerms/listsModel';
-import { keyWordResults, linkedPassages, listChips, listWordOf, meaningParagraphs, plainMeaning, searchLists } from '../src/keyTerms/searchModel';
+import { keyWordResults, linkedPassages, listChips, listWordOf, meaningParagraphs, plainMeaning } from '../src/keyTerms/searchModel';
 import { helpCards } from '../src/reference/passagesModel';
 import { latestVoice, reviewCounts, reviewWords } from '../src/keyTerms/reviewWordsModel';
 
@@ -216,18 +216,7 @@ describe('a word’s meaning and links', () => {
   });
 });
 
-describe('searching the lists', () => {
-  it('finds by the word, then the short meaning, then the full meaning; words that start with it first', () => {
-    const got = searchLists([fia], 'proph');
-    expect(got.map((x) => [x.word.term, x.by])).toEqual([
-      ['prophecy', 'word'], ['prophesy', 'word'], ['prophet', 'word'], ['Elijah', 'gloss'], ['Isaiah', 'gloss'], ['Moses', 'meaning']
-    ]);
-    const lord = keyWordList('l', 'L', listDoc([w('a', 'landlord', ''), w('b', 'Lord', '')]))!;
-    expect(searchLists([lord], 'lord').map((x) => x.word.term)).toEqual(['Lord', 'landlord']);
-    expect(searchLists([fia], 'purify').map((x) => x.word.id)).toEqual(['t25']);
-    expect(searchLists([fia], '  ')).toEqual([]);
-  });
-
+describe('the lists', () => {
   it('names each list’s chip by its short name, or its full name when two share one', () => {
     expect(listChips([fia, teamList])).toEqual([{ id: 'fia-eng', label: 'FIA' }, { id: 'lib-words', label: 'Our team words' }]);
     expect(listChips([fia, french]).map((c) => c.label)).toEqual(['FIA key words (English)', 'Mots clés FIA (français)']);

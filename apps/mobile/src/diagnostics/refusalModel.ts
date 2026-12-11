@@ -14,7 +14,7 @@ import { SERVER_CODE, statusOf } from '../session/authOutcome';
  * - `server`: the server was in trouble, not saying no (5xx, SQLSTATE 53/57/58/XX, PGRST00x).
  * - `other`: it answered with something else.
  */
-export type RefusalKind = 'not_allowed' | 'invalid' | 'conflict' | 'offline' | 'server' | 'other';
+type RefusalKind = 'not_allowed' | 'invalid' | 'conflict' | 'offline' | 'server' | 'other';
 
 /** The code on a supabase-js / PostgREST error, if it has one. */
 export function refusalCode(error: unknown): string | undefined {

@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';
@@ -27,7 +27,7 @@ Deno.serve(async (request) => {
   const started = Date.now();
   let orgId: string | null = null;
   const record = (outcome: EmailRun['outcome'], n: Record<string, number>, errorClass: string | null = null) =>
-    recordEmailRun(service, { job: 'invite_email', startedAt: started, outcome, n, errorClass, orgId, profileId: auth.user.id });
+    recordEmailRun({ job: 'invite_email', startedAt: started, outcome, n, errorClass, orgId, profileId: auth.user.id });
   if (!relayUrl || !relaySecret) {
     await record('error', { failed: 1 }, 'not_configured');
     return reply({ error: 'Email delivery is not configured. Share the QR or invite link instead.' }, 503);

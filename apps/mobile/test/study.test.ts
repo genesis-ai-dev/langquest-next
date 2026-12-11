@@ -49,6 +49,10 @@ describe('verse ranges', () => {
     expect(parseRange('luk', '14-16')).toEqual({ book: 'luk', start: { chapter: 14, verse: 1 }, end: { chapter: 16, verse: null } });
     expect(parseRange('luk', 'intro')).toBeNull();
     expect(parseRange('luk', '15:32-11')).toBeNull();
+    // Read by core's parseVerseSpan since 2026-12-10: a part letter, a chapter start into the next chapter, other scripts' digits.
+    expect(parseRange('luk', '12:9b-20')).toEqual({ book: 'luk', start: { chapter: 12, verse: 9 }, end: { chapter: 12, verse: 20 } });
+    expect(parseRange('gen', '1-2:3')).toEqual({ book: 'gen', start: { chapter: 1, verse: 1 }, end: { chapter: 2, verse: 3 } });
+    expect(parseRange('luk', '١٥:١١-٣٢')).toEqual(parseRange('luk', '15:11-32'));
   });
 
   it('measures overlap and lists verses', () => {

@@ -152,7 +152,7 @@ Expected:
 - Step 9: "Ready · 4 translators".
 
 Fixed (2026-10-13): "Other roles · 4", not 3. Since decision 91 gave
-Translator Review, `plainRoleChoices` (simple/adminModel.ts) picks
+Translator Review, `plainRoleChoices` (src/roles/model.ts) picks
 Translator for "Back-translate" as well as "Translate" (the fewest-privilege
 role with Translate and Review), so Translator-Reviewer falls to Other roles.
 

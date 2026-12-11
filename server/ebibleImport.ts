@@ -17,13 +17,13 @@ import {
 import { docFits, keepVersification, libraryVersification, rpc, RunDocs, SourceBusy } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
-import type { LastVerses } from '../scripts/bibleSurvey';
+import type { LastVerses } from './bibleNumberings';
 import { zipEntries, zipFile } from './zipRead';
 
 /** How long a step keeps eBible's list of Bibles (0.7 MB) before reading it again. */
-export const EBIBLE_CATALOG_MS = 10 * 60 * 1000;
+const EBIBLE_CATALOG_MS = 10 * 60 * 1000;
 /** A Bible's zip larger than this is left out: eBible's biggest, with every word's Strong's number, are under 10 MB. */
-export const EBIBLE_MAX_ZIP_BYTES = 40_000_000;
+const EBIBLE_MAX_ZIP_BYTES = 40_000_000;
 
 let catalogKept: { at: number; rows: EbibleRow[] } | null = null;
 
@@ -31,7 +31,7 @@ let catalogKept: { at: number; rows: EbibleRow[] } | null = null;
 export function forgetEbibleCatalog(): void { catalogKept = null; }
 
 /** A file from eBible, with the importer's name on the request; null when eBible has none. */
-async function ebibleGet(deps: ImportDeps, url: string): Promise<Uint8Array | null> {
+async function ebibleGet(deps: ImportDeps, url: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const res = await deps.fetch(url, { headers: { 'user-agent': EBIBLE_AGENT } });
   if (res.status === 404) return null;
   if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
@@ -45,7 +45,7 @@ async function ebibleGet(deps: ImportDeps, url: string): Promise<Uint8Array | nu
 }
 
 /** eBible's list of Bibles, read again once it is older than EBIBLE_CATALOG_MS. */
-export async function ebibleRows(deps: ImportDeps): Promise<EbibleRow[]> {
+async function ebibleRows(deps: ImportDeps): Promise<EbibleRow[]> {
   const now = (deps.now ?? Date.now)();
   if (catalogKept && now - catalogKept.at < EBIBLE_CATALOG_MS) return catalogKept.rows;
   const bytes = await ebibleGet(deps, EBIBLE_CATALOG);

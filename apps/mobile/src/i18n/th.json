@@ -1066,7 +1066,6 @@
       "ownList": "รายการของคุณเอง"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "ตรวจโดยเพื่อนผู้แปล",
@@ -1376,7 +1375,6 @@
       "dictionaryChosen": "{{name}} ตอนนี้เป็น{{language}}แล้ว"
     },
     "page": {
-      "title": "สิ่งที่ช่วยพวกเขา",
       "addMore": "เพิ่มอีก",
       "addToOffer": "เพิ่มเพื่อให้มีบางอย่าง",
       "bibles": "พระคัมภีร์",
@@ -1399,9 +1397,7 @@
       "guideSub": "ติดตามคู่มือที่คนอื่นแบ่งปัน หรือเขียนเอง",
       "note": "หมายเหตุสำหรับผู้แปล",
       "noteSub": "สิ่งที่ควรรู้ก่อนอัดเสียง",
-      "keyWordsSub": "คำที่ต้องพูดแบบเดียวกันทุกครั้ง",
-      "library": "ทุกอย่างในคลังของคุณ",
-      "librarySub": "ชุดคำถาม การแบ่งปัน และอื่นๆ"
+      "keyWordsSub": "คำที่ต้องพูดแบบเดียวกันทุกครั้ง"
     },
     "checks": {
       "onlyChoosers": "เฉพาะคนที่เลือกผู้ตรวจได้เท่านั้นที่เปลี่ยนสิ่งนี้ได้",
@@ -2261,11 +2257,6 @@
         "label": "ดูงานของทุกคน",
         "desc": "ดูแผนที่และบันทึกของตอนต่าง ๆ โดยไม่เปลี่ยน ในที่ที่บทบาทของเขาใช้ได้"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "ทำงาน",
-      "checkTheWork": "ตรวจงาน",
-      "runTheTeam": "ดูแลทีม"
     },
     "referenceKinds": {
       "tmf": {
@@ -3697,7 +3688,6 @@
         "needsChanges": "ต้องแก้ไข"
       },
       "outcomeStart": {
-        "recorded": "อัดแล้ว",
         "looksGood": "ดีแล้ว",
         "needsChanges": "ต้องแก้ไข"
       },
@@ -3726,35 +3716,15 @@
         "voiceNote": "อธิบายไว้ในโน้ตเสียง"
       },
       "waitingOn": "รอ {{name}}",
-      "waiting": "รอ",
-      "hero": {
-        "done": "เสร็จแล้ว",
-        "recording": "กำลังอัดเสียง",
-        "notStarted": "ยังไม่เริ่ม",
-        "feedbackForYou": "มีความคิดเห็นรอคุณตอบ",
-        "inReview": "กำลังตรวจ",
-        "yourTurn": "ถึงตาคุณ: {{kind}}",
-        "next": "ถัดไป: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "รอจุดตรวจ {{step}}",
         "done": "ขั้นตอนนี้เสร็จแล้ว",
         "movedPast": "ผ่านจุดตรวจไปแล้วโดยมีเหตุผล ขั้นตอนถัดไปทำต่อได้ เลิกทำได้จากประวัติ",
         "checkpoint": "จุดตรวจ: ขั้นตอนถัดไปต้องรอขั้นนี้"
       },
-      "caption": {
-        "latestOf_other": "ล่าสุดจาก {{count, number}} รายการ",
-        "recorded": "อัดแล้ว",
-        "older_other": "เก่ากว่า · มีฉบับใหม่กว่า {{count, number}} ฉบับ"
-      },
       "startsAfter": "เริ่มหลังจุดตรวจ {{step}}",
       "startsAfterCheckpoint": "เริ่มหลังจุดตรวจ",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "ยังไม่ได้ตรวจ",
-      "notReviewedHere": "ยังไม่ได้ตรวจในฉบับนี้",
       "setAsideBecause": "พักไว้: {{reason}}",
-      "notYet": "ยังไม่ได้ทำ",
-      "whoOnVersion": "{{who}} ใน{{version}}",
       "actions": {
         "reviewNow": "ตรวจเลย",
         "sendTo": "ส่งให้ {{target}}",
@@ -3854,7 +3824,6 @@
       "guestMessageNoName": "สวัสดี ช่วยฟัง {{passage}} ในภาษา {{language}} แล้วบอกเราว่าคุณเข้าใจอะไรได้ไหม?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "การศึกษา",
       "studyDone": "{{name}} · เสร็จแล้ว",
       "studySteps_other": "{{name}} · {{done}} จาก {{count, number}} ขั้นตอน",
@@ -3924,54 +3893,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "เสร็จแล้ว",
-        "answered": "ตอบความคิดเห็นแล้ว",
-        "current": "ถัดไป",
-        "todo": "ต้องทำ",
-        "locked": "ล็อกอยู่",
-        "attention": "ต้องดูแล",
-        "waiting": "รออยู่",
-        "checkpoint": "จุดตรวจ",
-        "movedPast": "ผ่านไปแล้ว"
-      },
-      "kindOnVersion": "{{kind}} ใน{{version}}",
-      "recording": "กำลังอัดเสียง",
-      "partsNotPublished": "อัดช่วงต่างๆ แล้ว แต่ยังไม่ได้เผยแพร่",
-      "notRecorded": "ยังไม่ได้อัด",
-      "backToLatest": "กลับไปที่ฉบับล่าสุด",
-      "pill": {
-        "checkpoint": "จุดตรวจ",
-        "next": "ถัดไป",
-        "feedback": "ความคิดเห็น"
-      },
-      "eitherOrder": "ลำดับไหนก็ได้",
-      "anyOrder": "ลำดับไหนก็ได้",
-      "allOptions": "{{step}} ตัวเลือกทั้งหมด",
-      "stepOptions": "ตัวเลือกสำหรับขั้นตอนนี้",
-      "done": "เสร็จแล้ว",
-      "allStepsDone": "ทุกขั้นตอนของ {{flow}} เสร็จแล้ว",
-      "hintSteps": "แตะขั้นตอนเพื่อเปิด ตัวเลือกของขั้นตอนให้คุณขอให้ใครสักคนทำ บอกว่าทำไปแล้ว หรือพักไว้",
-      "hintVersions": "ปัด หรือแตะ ‹ › เพื่อดูว่าเกิดอะไรขึ้นกับแต่ละฉบับ",
-      "earlier": "ฉบับก่อนหน้า",
-      "newer": "ฉบับที่ใหม่กว่า",
-      "versions": "ฉบับต่างๆ",
-      "playVersion": "เล่น{{version}}",
-      "parts_other": "{{count, number}} ช่วง",
-      "openRecording": "เปิดเสียงที่อัด",
-      "madeAfter": "ทำหลังจาก",
-      "madeAfterShow": "ทำหลังจาก {{label}} แสดงฉบับนั้น",
       "voiceFeedback": "ความคิดเห็นแบบเสียง",
-      "playVoiceFeedback": "เล่นความคิดเห็นแบบเสียง",
-      "theMade": "{{what}}",
       "playMade": "เล่น{{what}}",
-      "captured": "สิ่งที่บันทึกไว้",
-      "playCaptured": "เล่นสิ่งที่บันทึกไว้",
-      "ledToShow": "นำไปสู่{{version}} แสดงฉบับนั้น",
-      "ledTo": "นำไปสู่{{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "คงไว้ โดยมีเหตุผล",
-      "showVersionHelp": "แสดงฉบับนั้นและสิ่งที่เกิดขึ้นกับฉบับนั้น"
+      "captured": "สิ่งที่บันทึกไว้"
     },
     "page": {
       "skipReasons": {
@@ -4951,8 +4875,6 @@
       "notOnDeviceYet": "เสียงยังไม่อยู่ในเครื่องนี้",
       "notOnDevice": "เสียงยังไม่อยู่ในเครื่องนี้",
       "couldNotSeek": "เลื่อนตำแหน่งเสียงไม่ได้ (รหัส {{code}})",
-      "rewindSource": "ย้อนต้นฉบับ 10 วินาที",
-      "forwardSource": "เลื่อนต้นฉบับไปข้างหน้า 10 วินาที",
       "playAudio": "เล่นเสียง",
       "back10Help": "ฟังไม่กี่วินาทีที่ผ่านมาอีกครั้ง",
       "note": "โน้ต",
@@ -5147,55 +5069,6 @@
       "doneAskNobodyHelp": "ทำ{{version}}ให้เสร็จโดยไม่ขอใคร ทีมจะฟังได้ และผู้ตรวจทานคนใดก็ตรวจได้",
       "nextCheck": "การตรวจขั้นถัดไป",
       "checkNowHelp": "ทำ{{version}}ให้เสร็จ แล้วเปิดการตรวจขั้นถัดไปให้คุณทำเองตอนนี้"
-    },
-    "tray": {
-      "help": "ตัวช่วย",
-      "helpHint": "คำสำคัญ การศึกษา โน้ต และประวัติของตอนพระคัมภีร์นี้",
-      "helpSub": "สิ่งที่ทีมรู้เกี่ยวกับตอนพระคัมภีร์นี้",
-      "keyTerms": "คำสำคัญ",
-      "studyPill": "การศึกษา {{pattern}} {{done}}/{{total}}",
-      "notes": "โน้ต",
-      "history": "ประวัติ",
-      "tied": "ผูกกับฉบับร่างของคุณแล้ว",
-      "noTerms": "ไม่มีคำสำคัญในข้อพระคัมภีร์ตอนนี้",
-      "noRendering": "ยังไม่มีคำ",
-      "termLabel": "{{term}} {{rendered}}",
-      "termLabelTied": "{{term}} {{rendered}} ผูกกับฉบับร่างของคุณ",
-      "noLanguageRendering": "ยังไม่มีคำภาษา {{language}}",
-      "tiedBadge": "ผูกแล้ว",
-      "tying": "กำลังผูก…",
-      "tie": "ผูกกับฉบับร่างของคุณ",
-      "recordFirst": "อัดหนึ่งช่วงก่อน แล้วจึงผูกคำกับฉบับร่างได้",
-      "allTerms": "คำสำคัญทั้งหมด →",
-      "studyTitle": "การศึกษา {{pattern}} · {{passage}}",
-      "openStudy": "เปิดการศึกษา →",
-      "anchor": {
-        "passage": "ทั้งตอน",
-        "draft": "ฉบับร่าง",
-        "verse": "ข้อ {{verse}}",
-        "term": "คำสำคัญ",
-        "study": "การศึกษา"
-      },
-      "notesEmpty": "โน้ตที่คุณเขียนไว้ที่นี่จะอยู่กับตอนพระคัมภีร์นี้ ผู้ตรวจและผู้แปลคนถัดไปจะเห็น",
-      "noteAdded": "เพิ่มโน้ตแล้ว",
-      "noteSheetSub": "ผูกกับทั้งตอน โน้ตจะติดไปกับตอนพระคัมภีร์นี้ในการตรวจและฉบับต่อๆ ไป",
-      "saveNote": "บันทึกโน้ต",
-      "firstVersion": "นี่จะเป็นฉบับแรก",
-      "firstRecording": "การอัดเสียงครั้งแรก",
-      "saidInVoiceNote": "พูดไว้ในโน้ตเสียง",
-      "playWhatChanged": "เล่นสิ่งที่เปลี่ยนใน{{version}}",
-      "helpButtonHelp": "เปิดคำสำคัญ การศึกษา โน้ต และประวัติของตอนพระคัมภีร์นี้",
-      "termsTabHelp": "แสดงคำสำคัญในตอนพระคัมภีร์นี้ และวิธีที่ภาษาของคุณพูด",
-      "studyTabHelp": "แสดงขั้นตอนของการศึกษา ตัวเลขคือขั้นที่เสร็จแล้วจากทั้งหมด",
-      "notesTabHelp": "แสดงโน้ตของทีมเกี่ยวกับตอนพระคัมภีร์นี้",
-      "historyTabHelp": "แสดงแต่ละฉบับที่อัดมาจนถึงตอนนี้ และสิ่งที่เปลี่ยนไป",
-      "termHelp": "เปิดคำสำคัญนี้: ความหมาย และวิธีพูด",
-      "termTiedHelp": "ผูกกับฉบับร่างของคุณแล้ว เปิดคำสำคัญนี้: ความหมาย และวิธีพูด",
-      "tieHelp": "ระบุว่าคำสำคัญนี้พูดไว้ในฉบับร่างของคุณ การผูกเลิกทำไม่ได้",
-      "allTermsHelp": "เปิดคำสำคัญทั้งหมด ไม่ใช่แค่ของตอนนี้",
-      "studyBarHelp": "การศึกษาเสร็จไปแค่ไหน จะเป็นสีเขียวเมื่อทุกขั้นตอนเสร็จ",
-      "openStudyHelp": "เปิดการศึกษาทั้งหมดของตอนพระคัมภีร์นี้",
-      "addNoteHelp": "เขียนโน้ตที่ตอนพระคัมภีร์นี้ ด้วยเสียงหรือข้อความ โน้ตจะอยู่กับตอนนี้"
     },
     "vad": {
       "recordedFor": "อัดไปแล้ว {{time}}",
@@ -6105,17 +5978,9 @@
     },
     "parts": {
       "yourAnswer": "คำตอบของคุณ",
-      "questions": "คำถาม",
-      "requiredCount_other": "จำเป็น {{count, number}} ข้อ",
       "leftUnanswered": "ยังไม่ได้ตอบ:",
-      "answer": "ตอบ",
-      "cantAnswer": "ตอบข้อนี้ไม่ได้ใช่ไหม?",
       "listen": "ฟัง",
-      "firstRecording": "การอัดเสียงครั้งแรก",
-      "playVersion": "เล่นฉบับที่ {{n}}",
-      "whatChanged": "สิ่งที่เปลี่ยนไป:",
       "playWhatChanged": "เล่นสิ่งที่เปลี่ยนไป",
-      "publishedBy": "เผยแพร่โดย {{name}} · {{when}}",
       "asked": "{{name}} ขอ",
       "playDirections": "เล่นคำแนะนำของเขา",
       "toCompare": "{{kind}} สำหรับเทียบ",
@@ -6129,38 +5994,14 @@
       "btNote": "โน้ตของผู้แปลย้อนกลับ",
       "theirNote": "โน้ตของเขา",
       "playTheirNote": "เล่นโน้ตของเขา",
-      "recordings_other": "เสียงที่อัด {{count, number}} รายการ",
-      "review": "การตรวจ",
-      "playRecorded": "เล่นสิ่งที่เขาอัด",
-      "revised": "แก้ไขแล้ว:",
-      "kept": "คงไว้:",
-      "newVersionAnswered": "มีฉบับใหม่ตอบแล้ว",
-      "keptAsIs": "คงไว้ตามเดิม",
-      "nothingElse": "ไม่ได้พูดอะไรอีก",
-      "earlierReviews": "การตรวจก่อนหน้า · {{kinds}}",
-      "fromTranslator": "จากผู้แปล",
       "playNote": "เล่นโน้ต",
-      "teamStudy": "การศึกษาของทีม · {{pattern}}",
-      "notStarted": "ยังไม่เริ่ม",
-      "studyIntro": "{{summary}} สิ่งที่ทีมทำไปก่อนทำฉบับร่าง และสิ่งที่พวกเขาพูด แตะขั้นตอนเพื่อดูคำตอบและโน้ตในตำแหน่งนั้น",
       "openStudy": "เปิดการศึกษา",
-      "bg": {
-        "source": "ต้นฉบับ",
-        "terms_other": "{{count, number}} คำ",
-        "notes_other": "โน้ต {{count, number}} รายการ",
-        "study": "การศึกษาของทีม",
-        "earlier_other": "การตรวจก่อนหน้า {{count, number}} รายการ"
-      },
       "background": "ข้อมูลประกอบ",
-      "stagesLabel": "ขั้นตอนการตรวจ",
-      "backToStage": "กลับไปที่ {{stage}}",
-      "stageOf": "{{stage}} ขั้นที่ {{index, number}} จาก {{total, number}}",
       "oneFewer": "ลดหนึ่งคน",
       "oneMore": "เพิ่มหนึ่งคน",
       "people_other": "{{count, number}} คน",
       "howManyListened": "มีคนฟังกี่คน?",
-      "counterHelp": "เปลี่ยนจำนวนคนที่ฟัง จะลงในประวัติพร้อมการตรวจ",
-      "cantAnswerHelp": "ไม่ตอบคำถามนี้ คุณบอกเหตุผล"
+      "counterHelp": "เปลี่ยนจำนวนคนที่ฟัง จะลงในประวัติพร้อมการตรวจ"
     },
     "screen": {
       "notInLanguage": "ตอนพระคัมภีร์นี้ไม่อยู่ในภาษานี้",
@@ -6188,7 +6029,6 @@
       "whoIsListening": "ใครกำลังฟัง?",
       "addDetails": "เพิ่มรายละเอียด",
       "where": "ที่ไหน",
-      "versionLatest": "ฉบับที่ {{n}} (ล่าสุด)",
       "retellingRecorded": "อัดการเล่าซ้ำแล้ว",
       "retelling": "การเล่าซ้ำ",
       "answerIt": "ตอบ",
@@ -6373,7 +6213,6 @@
       "hideNotes_other": "ซ่อนโน้ตที่ข้อ {{verse}}",
       "atTime": "ที่ {{time}}",
       "findUnderMore": "หาได้ที่ พระคัมภีร์อื่นๆ",
-      "noteAdded": "เพิ่มโน้ตแล้ว โน้ตจะอยู่กับตอนพระคัมภีร์นี้",
       "noteOnVerse": "โน้ตที่ข้อ {{verse}}",
       "noteOnVerseAt": "โน้ตที่ข้อ {{verse}} · ที่ {{time}}",
       "playYourNoteAt": "เล่นโน้ตของคุณที่ {{time}}",
@@ -7103,7 +6942,6 @@
       "noAudioForChapter": "ไม่มีเสียงสำหรับบทนี้",
       "noVerses": "ตอนพระคัมภีร์นี้ไม่ได้ระบุข้อ จึงจัดข้อความพระคัมภีร์ให้ตรงกันไม่ได้",
       "moreBibles": "พระคัมภีร์อื่นๆ",
-      "moreBiblesLabel": "พระคัมภีร์อื่นๆ: หาและเพิ่มพระคัมภีร์ฉบับอื่น",
       "playIn": "เล่นตอนพระคัมภีร์นี้ใน {{abbr}}",
       "forwardTen": "ไปข้างหน้า 10 วินาที",
       "playingVerse": "กำลังเล่น {{verse}}",
@@ -7117,11 +6955,8 @@
       "noTimings": "เสียงนี้ยังไม่มีเวลาของแต่ละข้อ จึงไม่ได้ไฮไลต์ข้อ",
       "missingChapters_other": "ไม่มีเสียงสำหรับบทที่ {{chapters}} ใน {{abbr}}",
       "noBible": "ยังไม่มีพระคัมภีร์สำหรับตอนพระคัมภีร์นี้",
-      "findMore": "หาได้ที่ พระคัมภีร์อื่นๆ",
       "verseLabel": "ข้อ {{verse}} {{text}}",
       "playsFromVerse": "เล่นตั้งแต่ข้อนี้",
-      "keyTerm": "{{term}} คำสำคัญ",
-      "keyTermTied": "{{term}} คำสำคัญ ผูกกับฉบับร่างของคุณ",
       "builtIn": "ข้อความที่มีในแอป ใช้ชั่วคราวจนกว่าองค์กรของคุณจะแนะนำพระคัมภีร์",
       "sharedBy": "แบ่งปันโดย {{org}}",
       "copyright": "{{abbr}}: {{line}}",
@@ -7130,15 +6965,9 @@
       "chipLibrary": "คลัง",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "ข้อความ {{text}} · เสียง {{audio}}",
-      "fromRecommended": "แนะนำ",
-      "fromMine": "พระคัมภีร์ของฉัน",
-      "fromPassage": "สำหรับตอนพระคัมภีร์นี้",
       "forwardHelp": "ข้ามไปข้างหน้าสองสามวินาที",
       "termsHelp": "เปิดข้อกำหนดของ Faith Comes By Hearing สำหรับการใช้ Bible Brain",
-      "verseHelpNote": "เลือกข้อนี้ เพื่อเพิ่มโน้ต",
-      "verseHelpPlays": "เล่นตั้งแต่ข้อนี้",
-      "verseHelpPlaysNote": "เล่นตั้งแต่ข้อนี้และเลือกข้อนี้ เพื่อเพิ่มโน้ต",
-      "versionHelp": "อ่านและเล่นตอนนี้ในพระคัมภีร์ฉบับนี้"
+      "verseHelpPlays": "เล่นตั้งแต่ข้อนี้"
     },
     "text": {
       "noBibleBrain": "ยังไม่ได้ตั้งค่า Bible Brain ในเครื่องนี้",

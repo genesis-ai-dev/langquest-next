@@ -12,7 +12,7 @@ import { formatNumber } from '../i18n/format';
 import { HelpInfo, Ico, PrimaryBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, onColor, radius, space, target, type as T } from '../ui/theme';
-import { badgeShape } from '../shell/badgeModel';
+import { badgeShape } from '../ui/badgeModel';
 import { touches } from '../ui/touches';
 
 /**

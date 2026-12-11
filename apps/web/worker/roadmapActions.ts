@@ -5,12 +5,12 @@
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
-export const ROADMAP_STATES = ['progress', 'planned', 'considering', 'done', 'hidden'] as const;
-export type RoadmapItemState = (typeof ROADMAP_STATES)[number];
-export const TITLE_MAX = 120;
-export const BODY_MAX = 2000;
+const ROADMAP_STATES = ['progress', 'planned', 'considering', 'done', 'hidden'] as const;
+type RoadmapItemState = (typeof ROADMAP_STATES)[number];
+const TITLE_MAX = 120;
+const BODY_MAX = 2000;
 /** A picture as the dashboard made it: a data URL that fits in one action (youtube.ts ACTION_BYTES). */
-export const PICTURE_MAX = 200_000;
+const PICTURE_MAX = 200_000;
 const PICTURE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
 
 export type RoadmapAction =

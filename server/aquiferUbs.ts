@@ -171,6 +171,9 @@ export const UBS_PICTURES = {
   credit: 'UBS Images © United Bible Societies, Public Domain CC0 or CC BY-SA 4.0, adapted by Mission Mutual, CC BY-SA 4.0'
 } as const;
 
+/** UBS's repositories, in the order a language builds them: the lexicons, then the pictures. */
+export const UBS_REPOS: readonly string[] = [...(Object.keys(UBS_LEXICONS) as UbsLexicon[]).map((k) => UBS_LEXICONS[k].repo), UBS_PICTURES.repo];
+
 /** One picture: Aquifer's number for it, the same in every language (`reference_id`); its address; its English title; the verses it shows. */
 export interface UbsPicture { id: string; url: string; title: string; links: { ref: string }[] }
 
@@ -253,6 +256,3 @@ export function ubsPicturesSet(lang: string, versification: string, books: reado
   });
   return { itemId: `${UBS_PICTURES.prefix}.${lang}`, name, description, doc };
 }
-
-/** How many pictures books show: their rows' pictures, each once. */
-export const picturesIn = (books: readonly HelpBookDoc[]): number => new Set(books.flatMap((b) => b.rows.map(pictureOfRow))).size;

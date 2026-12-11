@@ -18,7 +18,7 @@ supabase/.branches/
 supabase/.temp/
 
 # .easignore replaces .gitignore for uploads, so secrets are listed again.
-# Builds get their variables from EAS environments (npm run env:push:eas),
+# Builds get their variables from EAS environments (npm run env:eas -- push <env>),
 # not from these files; Expo would otherwise read the encrypted values.
 .env*
 !.env.example

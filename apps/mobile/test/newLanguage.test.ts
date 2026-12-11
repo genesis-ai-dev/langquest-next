@@ -3,7 +3,7 @@ import {
   type EventSpec, type LanguageState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { createLanguage, createLanguages, newLanguageParts, offerSpecs, type Making, type NewLanguageDeps, type Offer } from '../src/org/newLanguage';
+import { createLanguages, newLanguageParts, offerSpecs, type Making, type NewLanguageDeps, type Offer } from '../src/org/newLanguage';
 import { ORG } from './sessions';
 
 const HASH = 'a'.repeat(64);
@@ -47,6 +47,12 @@ function app(over: Partial<NewLanguageDeps> = {}) {
     ...over
   };
   return { deps, parts, org, language };
+}
+
+/** One language, as `createLanguages` adds several. */
+async function createLanguage(input: Omit<Parameters<typeof createLanguages>[0], 'languages'> & { name: string; code: string; languoidId: string | null }, deps: NewLanguageDeps): Promise<{ languageId: string; name: string; notOffered: string[] }> {
+  const made = await createLanguages({ ...input, languages: [{ key: 'one', name: input.name, code: input.code, languoidId: input.languoidId }] }, deps);
+  return { ...made.languages[0]!, notOffered: made.notOffered };
 }
 
 const input = (over: Partial<Parameters<typeof createLanguage>[0]> = {}): Parameters<typeof createLanguage>[0] => ({

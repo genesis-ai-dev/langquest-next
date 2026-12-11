@@ -1,7 +1,7 @@
 import { isSignInName, signInAddress } from './accounts';
 
 /** Supabase Auth's refusal, as `authErrorText` reads it. */
-export interface AuthRefusal { code?: string; name?: string; message?: string }
+interface AuthRefusal { code?: string; name?: string; message?: string }
 
 type Answer = { data: { user: { id: string } | null }; error: AuthRefusal | null };
 
@@ -19,7 +19,7 @@ export interface SignInDeps {
 }
 
 /** Signed in (the terms go to `userId`, AUTH-1), or refused with the reason to say and where, for diagnostics. */
-export type SignInOutcome =
+type SignInOutcome =
   | { kind: 'signed-in'; userId: string | null }
   | { kind: 'refused'; where: string; reason: AuthRefusal; raw: unknown };
 

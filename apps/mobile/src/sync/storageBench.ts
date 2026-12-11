@@ -13,7 +13,7 @@ import type { AnyEvent } from '@langquest-next/core';
 import * as SQLite from 'expo-sqlite';
 import { exclusiveTransactionDriver, openWriter, writeConnectionDriver } from '../storage/store';
 
-export interface StorageBenchResult {
+interface StorageBenchResult {
   driver: 'connection per commit' | 'one write connection';
   appendMsEach: number;
   pageMsEach: number;

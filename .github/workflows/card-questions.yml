@@ -67,7 +67,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts as checked out, for the steps after Claude
         if: env.HAS_TEAM_TOKEN == 'true'
-        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs "$RUNNER_TEMP/ask/"
+        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"
       - name: The questions that wait
         id: fetch
         if: env.HAS_TEAM_TOKEN == 'true'

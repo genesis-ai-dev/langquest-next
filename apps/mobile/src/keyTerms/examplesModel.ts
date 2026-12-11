@@ -6,7 +6,7 @@
 // still offered, so it can be recorded.
 import type { KeyTermView } from '@langquest-next/core';
 
-export interface ExampleWay {
+interface ExampleWay {
   wayId: string;
   /** The written rendering's text, or '' when the way has no written form. */
   rendering: string;
