@@ -8,7 +8,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
 
 import {
-  askToFree, contentChoices, forgetChoiceFor, forgetContentChoices, freeIsAsked, keepChoiceFor, onContentChoice, readContentChoices, rememberChoice, takeFreeAsked, unitChoice
+  askToFree, contentChoices, forgetChoiceFor, forgetContentChoices, hasChosen, freeIsAsked, keepChoiceFor, onContentChoice, readContentChoices, rememberChoice, takeFreeAsked, unitChoice
 } from '../src/sync/contentChoice';
 
 // What a person includes in a download, kept on the phone for each language (docs/offline-content-plan.md section 2).
@@ -88,5 +88,25 @@ describe('asking for what is no longer wanted to be freed', () => {
     expect(freeIsAsked('org', 'luk')).toBe(true);
     expect(takeFreeAsked('org', 'luk')).toBe(true);
     expect(takeFreeAsked('org', 'luk')).toBe(false);
+  });
+});
+
+// docs/offline-content-plan.md section 7: until a newcomer chooses on their list, a join brings no Bible audio.
+describe('whether a choice was made', () => {
+  it('is no until a list is answered, and yes after, even when the answer is every type\'s start', async () => {
+    await readContentChoices('org', 'luk');
+    expect(hasChosen('org', 'luk')).toBe(false);
+    // Keeping passages with a choice is no answer on a list for the language's own work.
+    keepChoiceFor('org', 'luk', ['u1'], NO_CHOICE);
+    expect(hasChosen('org', 'luk')).toBe(false);
+    rememberChoice('org', 'luk', NO_CHOICE);
+    expect(hasChosen('org', 'luk')).toBe(true);
+    expect(hasChosen('org', 'act')).toBe(false);
+    await flush();
+    // Saved, so a later visit knows too.
+    forgetContentChoices();
+    expect(hasChosen('org', 'luk')).toBe(false);
+    await readContentChoices('org', 'luk');
+    expect(hasChosen('org', 'luk')).toBe(true);
   });
 });

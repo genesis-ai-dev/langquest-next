@@ -105,6 +105,13 @@ export interface NearbyFilesPlatform {
    */
   sourceAudioWanted?(): ReadonlySet<string>;
   /**
+   * On a newcomer's join, the kinds of library file the person chose to bring (docs/offline-content-plan.md section 7):
+   * `guides` (a guide's pictures and recordings, by hash or by address), `bible-audio` (a source's chapters) and
+   * `helps` (a key-word list's audio). A kind it says no to waits for the person's download list. Absent, the join
+   * takes every file of the work it was given, as before 2026-12-11.
+   */
+  joinIncludes?(): (type: 'guides' | 'bible-audio' | 'helps') => boolean;
+  /**
    * The team guide files this phone's kept passages need, by hash (the app's guide files ahead):
    * asked for before other library files, and the only ones a phone under a cover takes
    * (2026-11-24 review, item 20). Absent, none is known by passage.
@@ -667,7 +674,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private linksOf(links: NearbyStudyLinks): NonNullable<NonNullable<NearbyFileMoves['reference']>['links']> {
     return {
       held: async (urls) => links.held(urls),
-      lacking: async (urls, o) => links.lacking(urls, o),
+      // On a join, a guide's files by address come only when the person chose guides (`joinIncludes`).
+      lacking: async (urls, o) => (o?.join && this.platform.joinIncludes && !this.platform.joinIncludes()('guides') ? [] : links.lacking(urls, o)),
       serve: async (url) => links.serve(url),
       ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
       ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
@@ -819,10 +827,14 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const guides = this.platform.guideFilesWanted?.() ?? new Set<string>();
           // A new session works out the spare room again.
           this.spareLeft = undefined;
-          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it, and the
-          // work's files as its kept passages' (no spare room), since the app has not yet worked out what they need.
+          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it the person
+          // chose, and the work's files as its kept passages' (no spare room), since the app has not yet worked out what
+          // they need.
           if (o?.join) {
-            const missing = wanted.filter((f) => !present.has(f.hash));
+            // Only the kinds the person chose to bring (2026-12-11): the rest wait for their download's list.
+            const includes = this.platform.joinIncludes?.();
+            const typeOf = (f: LibraryFile) => (f.kind === 'source' ? 'bible-audio' : f.kind === 'words' ? 'helps' : 'guides');
+            const missing = wanted.filter((f) => !present.has(f.hash) && (!includes || includes(typeOf(f))));
             this.joinWork = new Set(missing.filter((f) => f.kind !== 'words').map((f) => f.hash));
             return missing;
           }

@@ -313,6 +313,29 @@ two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
 
+### After a join offline
+
+A person let in offline chooses on their own phone
+(`docs/offline-content-plan.md`, section 7). The join brings what they need
+to begin: the language, the team's names, the part of the organization the
+language needs with the types the admins offer (`newcomerOrgState`), every
+document the language uses, the recordings of the passages they were given,
+and those passages' guide files and key words' audio. A Bible's recorded
+chapters, the largest part, wait (`joinIncludes`,
+`apps/mobile/src/nearby/nearbyPhone.native.ts`; a phone whose person has
+answered a list before takes what that choice includes).
+
+The join notes the passages given (`join-list:<org>/<language>`,
+`apps/mobile/src/nearby/joinList.ts`). When the newcomer's Map opens while a
+teammate's phone in range holds files those passages lack, it shows the
+list for the book most of them are in (`joinListBook`,
+`apps/mobile/src/map/JoinList.native.tsx`), from that teammate's phone as
+above. Download keeps the choice with the passages and brings what was
+included while the two are together. Closed, nothing is recorded: the
+passages keep the remembered choice, what the join left comes with a later
+sharing or a connection, and the book's line still offers "Download from
+Sam's phone". The list is shown by itself once.
+
 Share nearby while LangQuest is open follows the same choices with no
 sheet: it asks a teammate for the files the kept passages' choices want
 (`nearbyLibraryNeeds.native.ts` reads the same want lists the fetchers
@@ -494,6 +517,7 @@ material has. Web first; on a phone it edits text and records step audio.
 | The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
 | A person's choice, the list a download shows, and what fetches by it | `packages/core/src/contentChoice.ts`, `apps/mobile/src/sync/contentChoice.ts`, `apps/mobile/src/study/contentListModel.ts`, `contentList.ts`, `useContentList.ts`, `ContentRows.tsx`, `apps/mobile/src/helps/helpsAhead.ts` |
 | The list from a teammate's phone, and the sizes phones tell each other | `apps/mobile/src/map/TeammateListSheet.native.tsx`, `useBookTeammate.native.ts`, `apps/mobile/src/nearby/teammateList.native.ts`, `nearbySizes.native.ts`, `nearbySizesModel.ts`, `packages/sync/src/nearbyCopyDocs.ts` (`takeDocSizes`, `docSizesText`), `packages/core/src/libraryInUse.ts` (`docsChoiceLeavesOut`) |
+| The list after a join offline | `apps/mobile/src/map/JoinList.native.tsx`, `mapModel.ts` (`joinListBook`), `apps/mobile/src/nearby/joinList.ts`, `nearbyPhone.native.ts` (`joinIncludes`), `packages/core/src/nearbyJoin.ts` (`newcomerOrgState`) |
 | A document's size by type, and the pass that keeps it | `packages/core/src/contentSizes.ts`, `server/librarySizes.ts`, `supabase/migrations/20261211190000_library_document_sizes.sql` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |

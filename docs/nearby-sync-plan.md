@@ -2760,7 +2760,13 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   On a join, when both Hellos name `join-work-set`, the inviter's `lib-held` names only the
   library files of the passages it gave the newcomer (`keptLibrary`, `libraryKeysOf`) and key
   words' audio, and the newcomer, whose app has not yet worked out what its passages need, takes
-  all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Its book's
+  all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Since
+  2026-12-11 (`docs/offline-content-plan.md` section 7) it takes only the kinds its person chose
+  to bring (`joinIncludes`: a guide's files, by hash or by address; a source's chapters; key
+  words' audio): what they answered on a download's list on this phone, and until they have
+  answered one, every kind but a source's chapters, the largest, which wait for the list the
+  newcomer's Map shows after the join (`apps/mobile/src/map/JoinList.native.tsx`,
+  `docs/reference-material.md`, After a join offline). Its book's
   chapters come before backups there, and its report says when backups begin
   (`files.backupsBegan`), which is when its screen offers Start now.
 - **Serving.** A `file-ask` the language's recordings do not name falls through to a library
@@ -4001,8 +4007,9 @@ it does today (decision 54).
      that ended the session. The
      organization part is `newcomerOrgState(state, languageId)`, a pure function in core
      that starts empty and copies an allowlist: the organization, `roles`, `license`,
-     `library`, `recommendations`, this language, and live members at organization scope
-     or at this language. `invites`, `joinDecisions`, `clusters`, redactions and other
+     `library`, `recommendations`, the content types it offers (`contentTypes`, 2026-12-11,
+     so the newcomer's download list shows only what the admins offer), this language, and
+     live members at organization scope or at this language. `invites`, `joinDecisions`, `clusters`, redactions and other
      languages stay out, and so does any field added later. It costs nothing later,
      because the first pull from 0 replaces it. It is idempotent, since a teammate who is
      still local may pass on a copy they were given.

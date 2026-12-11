@@ -60,6 +60,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',
   // What each teammate's phone said of the documents this phone lacks (nearby/nearbySizes.native.ts): each phone asks for its own.
   'nearbySizes:': 'own',
+  // The passages a join gave, until the newcomer's download list for them was shown (nearby/joinList.ts): the join writes it.
+  'join-list:': 'join',
   'app-versions:below-days': 'own', 'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',

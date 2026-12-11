@@ -21,6 +21,8 @@ const OLD_VIDEOS = 'videos-download:';
 interface Known { choice: ContentChoice; kept: KeptChoices }
 const known = new Map<string, Known | null>();
 const reading = new Map<string, Promise<Known>>();
+/** Languages whose person has made a choice on a list, as far as they are read: a saved choice is on the phone. */
+const chosen = new Set<string>();
 const listeners = new Set<() => void>();
 
 const keyOf = (orgId: string, languageId: string) => `${orgId}/${languageId}`;
@@ -44,6 +46,7 @@ export function readContentChoices(orgId: string, languageId: string): Promise<K
   if (!wait) {
     wait = (async (): Promise<Known> => {
       const [choice, kept, videos] = await Promise.all([CHOICE, KEPT, OLD_VIDEOS].map((p) => AsyncStorage.getItem(p + k).catch((e: unknown) => { noteExpected('content choice: read', e); return null; })));
+      if (choice) chosen.add(k);
       let read = readChoice(parse(choice ?? null));
       if ((videos === '1' || videos === '0') && read.types?.videos === undefined) read = withChoice(read, 'videos', undefined, videos === '1');
       // Set while it was being read: what the person just chose wins over what was saved.
@@ -84,7 +87,19 @@ function change(orgId: string, languageId: string, next: (now: Known) => Known):
 
 /** The choice the next download starts from, and a person's own work follows. */
 export function rememberChoice(orgId: string, languageId: string, choice: ContentChoice): void {
+  const k = keyOf(orgId, languageId);
+  // The first choice is saved even when it is every type's start, so the phone knows one was made (`hasChosen`).
+  if (!chosen.has(k)) save(CHOICE, k, readChoice(choice));
+  chosen.add(k);
   change(orgId, languageId, (now) => ({ ...now, choice: readChoice(choice) }));
+}
+
+/**
+ * Has this person made a choice on a download's list for the language, as far as the phone's choices are read? Until
+ * they have, a join offline brings no Bible audio (docs/offline-content-plan.md section 7): it waits for their list.
+ */
+export function hasChosen(orgId: string, languageId: string): boolean {
+  return chosen.has(keyOf(orgId, languageId));
 }
 
 /** These passages are kept with this choice: a download's, or a kept book's changed. */
@@ -130,6 +145,7 @@ export function freeIsAsked(orgId: string, languageId: string): boolean {
 /** For tests: forget what was read. */
 export function forgetContentChoices(): void {
   freeAsked.clear();
+  chosen.clear();
   known.clear();
   reading.clear();
 }
