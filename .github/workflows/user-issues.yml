@@ -180,7 +180,7 @@ jobs:
         if: steps.watch.outputs.look != '0'
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -275,7 +275,7 @@ jobs:
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
       - name: The issue manager writes a fix
         id: manager
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
           # The manager's effort. A Claude Code that does not know the name runs at its own.
@@ -305,7 +305,7 @@ jobs:
         if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}
         # A resume that fails must not stop the patch step: the run then counts as ENDED, as before.
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: ${{ env.FIX_EFFORT }}
           PROD_READ_RELAY: http://127.0.0.1:47615
@@ -555,7 +555,7 @@ jobs:
           node scripts/agent-team.mjs pictures "$RUNNER_TEMP/team/picture" .user-issues-vet
       - name: The reviewer reads the change
         if: steps.need.outputs.yes == 'true'
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           CLAUDE_CODE_EFFORT_LEVEL: high
         with:
@@ -748,7 +748,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -764,7 +764,7 @@ jobs:
         if: steps.facts.outputs.team == '1'
         timeout-minutes: 55
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
