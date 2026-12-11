@@ -40,3 +40,14 @@ Reverse if: translators who record read the Bible's text with the chips and
 find them noisy (the switch then stays off by default, as it is), or a tile's
 sheet is too heavy to open while recording on a low-end phone (it reads the
 word's passages; then it would load them only on asking).
+
+Amended (2026-12-11, Caleb Koster): the words the team made itself (not an
+FIA word, not a word taken from a key-word list; `addedByTeam` in
+`keyTerms/model.ts`) come first, newest first, in their own group "Added by
+your team", on the Key words chip. The
+group holds every such word of the passage's book, also when the Bible's text
+does not have it: Caleb added a word and found it only under "All key words",
+at the bottom of what can be a long chip, then in a long list there. The chip
+shows 8 of them at a time; the other team words the text has stay under "Key
+words here". (The Key Words screen's part of this change is not in the public
+Android build, which has no such screen.)
