@@ -13,7 +13,8 @@
 -- and only the newest goes up (migration *_tutorial_newest_due.sql), so the
 -- newest's own choice would start the wait again each night. A tick from
 -- before the wide films counts as no choice, as before (*_tutorial_old_ticks.sql).
--- Then the plan's order, as before.
+-- Then the plan's order, as before. Nothing else changes: which versions are
+-- due and the version each replaces are as in *_tutorial_old_ticks.sql.
 create or replace function public.ops_tutorials_due(p_limit int default 100) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('tutorial', d.tutorial, 'language', d.language, 'sha256', d.sha256, 'title', d.title,
