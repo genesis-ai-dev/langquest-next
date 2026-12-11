@@ -88,10 +88,12 @@ export interface StoreLane {
 }
 
 /**
- * One finished run of the hourly App Store step's iPhone job
- * (apps/mobile/.eas/workflows/app-store-review.yml): when it ended, whether it
- * passed, and the word it gave as its output `action` (scripts/app-store-review.mjs,
- * stepOutput): null from a run made before the step gave one.
+ * One finished run of a job of the hourly store step
+ * (apps/mobile/.eas/workflows/app-store-review.yml): review_ios for the
+ * iPhone, review_android for Android. When it ended, whether it passed, and
+ * the word it gave as its output `action` (stepOutput in
+ * scripts/app-store-review.mjs and scripts/play-review.mjs): null from a run
+ * made before the step gave one.
  */
 export interface StepRun { at: string; ok: boolean; action: string | null }
 
@@ -120,6 +122,8 @@ export interface PipelineInputs {
   notes: { ios: string[]; android: string[] };
   /** The newest finished run of the hourly App Store step; null or absent when EAS did not say. */
   iosStep?: StepRun | null;
+  /** The newest finished run of the hourly Play step; null or absent when EAS did not say. */
+  androidStep?: StepRun | null;
 }
 
 // ---- the stages ------------------------------------------------------------------------
@@ -304,7 +308,7 @@ export function androidLane(i: PipelineInputs): StoreLane {
   }
   // The internal track keeps one release; the newest waits, with nothing between it and review.
   stage(stages, 'waiting').cards.sort((a, b) => num(b.build) - num(a.build));
-  return { id: 'android', title: 'Android store builds', stages, notes };
+  return { id: 'android', title: 'Android store builds', stages, notes, ...(i.androidStep ? { step: i.androidStep } : {}) };
 }
 
 /** What an update's message says it carries. */
@@ -440,14 +444,20 @@ const STUCK_HOURS = 3;
 /** How long the hourly step's last run counts: it runs at 7 past each hour, so an older one means the schedule missed a run. */
 const STEP_FRESH_MIN = 90;
 
-/** What a run of the step did when the review ahead was still on its way, or when it sent a build itself. */
-const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace']);
+/**
+ * What a run of the step did when the review ahead was still on its way, or
+ * when it sent a build itself: wait, submit, cancel or replace from the App
+ * Store step, wait or promote from the Play step.
+ */
+const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace', 'promote']);
 
 /**
  * Whether the step's last run holds back the line about a build that waits
- * with nothing in review (LAN-356). Apple gives no time at which the review
- * ahead ended, so a build that waited behind it showed as stuck from that
- * moment until the next hourly run sent it. A recent run that passed and
+ * with nothing in review (LAN-356 for the iPhone, LAN-421 for Android).
+ * Neither store gives a time at which the review ahead ended, and an
+ * Android card's time is when EAS built it, so a build that waited behind
+ * the review showed as stuck from that moment until the next hourly run sent
+ * it. A recent run that passed and
  * waited for that review, or sent a build, says the next run sends it. A
  * run that failed, said there was nothing to send, waits for a person, has
  * no key, gave no word, or is too old does not hold the line back.
@@ -603,7 +613,7 @@ interface StepAnswer {
   errors?: { message: string }[];
 }
 
-/** The newest finished run of the iPhone job of the hourly App Store step, or null when EAS lists none. */
+/** The newest finished run of one job of the hourly store step (review_ios, or review_android), or null when EAS lists none. */
 export function stepRunFrom(answer: StepAnswer, file = 'app-store-review.yml', job = 'review_ios'): StepRun | null {
   const runs = answer.data?.app?.byId?.workflows?.find((w) => w.fileName === file)?.runsPaginated?.edges ?? [];
   const finished = runs.map((e) => ({ at: e.node?.createdAt ?? '', job: e.node?.jobs?.find((j) => j.key === job) }))
@@ -719,7 +729,7 @@ export async function pipelineSection(
     headers: { authorization: `Bearer ${env.ADMIN_EXPO_TOKEN}`, 'content-type': 'application/json' },
     body: JSON.stringify({ query, variables: { id: env.EXPO_PROJECT_ID } })
   }, what);
-  const [answer, apple, play, playLive, installs, iosStep] = await Promise.all([
+  const [answer, apple, play, playLive, installs, steps] = await Promise.all([
     expo<ExpoAnswer>(PIPELINE_QUERY, 'Expo'),
     appleRead(),
     playRead(),
@@ -731,11 +741,11 @@ export async function pipelineSection(
       })
       : Promise.resolve(null),
     expo<StepAnswer>(STEP_QUERY, 'Expo workflows')
-      .then((a) => (a.errors?.length ? null : stepRunFrom(a)))
+      .then((a) => (a.errors?.length ? null : { iosStep: stepRunFrom(a), androidStep: stepRunFrom(a, 'app-store-review.yml', 'review_android') }))
       .catch(() => null)
   ]);
   if (answer.errors?.length) throw new Error(`Expo: ${answer.errors[0]!.message.slice(0, 200)}`);
-  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes, iosStep };
+  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes, ...steps };
   const p = pipelineFrom(inputs, env.GITHUB_REPO);
   // An update whose message does not name its pull request: GitHub's pull request for its merge commit, a few at most.
   const commitOf = new Map(inputs.updates.filter((u) => u.commit).map((u) => [u.id, u.commit!]));

@@ -358,6 +358,40 @@ describe('a build that waits with nothing ahead of it', () => {
     ]) expect(iphone(reviewEnded(step))).toEqual(stuck);
   });
 
+  /** Google approved build 50 (Play's page shows it), so build 52 has waited in internal testing since EAS built it 4 h ago. */
+  const playReviewEnded = (androidStep: StepRun | null = null) => world({ playLive: '2026.1103.2251', androidStep });
+  const android = (w: PipelineInputs) => pipelineAlerts(pipelineFrom(w), NOW).filter((a) => a.text.startsWith('Android')).map((a) => a.text);
+  const androidStuck = ['Android build 52 has waited in internal testing for 4 h with nothing in review. Check the Play step (play-review.mjs) on EAS: without PLAY_REVIEW_KEY, promote it in Play Console (docs/environments.md, The Play key).'];
+
+  it('is not called stuck while the hourly Play step\'s last run waited for the review that just ended (LAN-421)', () => {
+    expect(android(playReviewEnded())).toEqual(androidStuck);
+    expect(stage(androidLane(playReviewEnded()), 'waiting').cards[0]!.at).toBe(hAgo(4.5));
+    // The run at 7 past saw build 50 still in review; the next run promotes build 52.
+    expect(android(playReviewEnded({ at: hAgo(0.5), ok: true, action: 'wait' }))).toEqual([]);
+    expect(androidLane(playReviewEnded({ at: hAgo(0.5), ok: true, action: 'wait' })).step).toEqual({ at: hAgo(0.5), ok: true, action: 'wait' });
+    // The run promoted a build, and Play's tracks do not show it yet.
+    expect(android(playReviewEnded({ at: hAgo(0.2), ok: true, action: 'promote' }))).toEqual([]);
+  });
+
+  it('is called stuck once the Play step\'s last run did not send it, failed, had no key, or is over an hour and a half old', () => {
+    for (const step of [
+      { at: hAgo(0.5), ok: true, action: 'none' },
+      { at: hAgo(0.5), ok: true, action: 'no-key' },
+      { at: hAgo(0.5), ok: false, action: 'failed' },
+      { at: hAgo(0.5), ok: false, action: 'wait' },
+      { at: hAgo(0.5), ok: true, action: null },
+      { at: hAgo(2), ok: true, action: 'wait' }
+    ]) expect(android(playReviewEnded(step))).toEqual(androidStuck);
+  });
+
+  it('holds each platform\'s line back only by its own step', () => {
+    const both = world({ playLive: '2026.1103.2251', iosStep: { at: hAgo(0.5), ok: true, action: 'wait' }, androidStep: null });
+    expect(android(both)).toEqual(androidStuck);
+    const iphoneEnded = reviewEnded();
+    iphoneEnded.androidStep = { at: hAgo(0.5), ok: true, action: 'wait' };
+    expect(iphone(iphoneEnded)).toHaveLength(1);
+  });
+
   it('is never called stuck behind a review that cannot be seen', () => {
     // Without App Store Connect, build 52 has sat in TestFlight for hours, but build 50's review may be open.
     const blind = world({ apple: null });
@@ -411,6 +445,15 @@ describe('reading the sources', () => {
     expect(STEP_QUERY).toContain('workflows { fileName runsPaginated(first: 3)');
   });
 
+  it('reads the newest finished run of the hourly step\'s Android job, with the word it gave (LAN-421)', () => {
+    const answer = { data: { app: { byId: { workflows: [{ fileName: 'app-store-review.yml', runsPaginated: { edges: [
+      { node: { createdAt: hAgo(0.05), jobs: [{ key: 'review_ios', status: 'SUCCESS', outputs: { action: 'submit' }, updatedAt: hAgo(0.04) }, { key: 'review_android', status: 'IN_PROGRESS', outputs: {}, updatedAt: hAgo(0.04) }] } },
+      { node: { createdAt: hAgo(1), jobs: [{ key: 'review_ios', status: 'SUCCESS', outputs: { action: 'wait' }, updatedAt: hAgo(0.98) }, { key: 'review_android', status: 'SUCCESS', outputs: { action: 'promote' }, updatedAt: hAgo(0.97) }] } }
+    ] } }] } } } };
+    expect(stepRunFrom(answer, 'app-store-review.yml', 'review_android')).toEqual({ at: hAgo(0.97), ok: true, action: 'promote' });
+    expect(stepRunFrom(answer)).toEqual({ at: hAgo(0.04), ok: true, action: 'submit' });
+  });
+
   it('reads Play\'s tracks in an edit it deletes, never commits, and keeps going when a store does not answer', async () => {
     const asked: string[] = [];
     const fetcher = (async (url: string, init?: RequestInit) => {
@@ -419,7 +462,7 @@ describe('reading the sources', () => {
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
       if (url === 'https://api.expo.dev/graphql' && JSON.parse(String(init?.body)).query === STEP_QUERY) {
         return json({ data: { app: { byId: { workflows: [{ fileName: 'app-store-review.yml', runsPaginated: { edges: [
-          { node: { createdAt: hAgo(0.5), jobs: [{ key: 'review_ios', status: 'SUCCESS', outputs: { action: 'wait' }, updatedAt: hAgo(0.49) }] } }
+          { node: { createdAt: hAgo(0.5), jobs: [{ key: 'review_ios', status: 'SUCCESS', outputs: { action: 'wait' }, updatedAt: hAgo(0.49) }, { key: 'review_android', status: 'SUCCESS', outputs: { action: 'wait' }, updatedAt: hAgo(0.48) }] } }
         ] } }] } } } });
       }
       if (url === 'https://api.expo.dev/graphql') {
@@ -455,6 +498,8 @@ describe('reading the sources', () => {
     expect(d.lanes[0]!.notes[0]).toMatch(/^App Store Connect could not be read \(App Store versions: HTTP 401/);
     // App Store Connect did not answer, but EAS still says what the hourly step's last run did.
     expect(d.lanes[0]!.step).toEqual({ at: hAgo(0.49), ok: true, action: 'wait' });
+    // The same answer gives the Android lane its own job's run (LAN-421).
+    expect(d.lanes[1]!.step).toEqual({ at: hAgo(0.48), ok: true, action: 'wait' });
     expect(asked).toContain('DELETE https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.frontierrnd.langquestnext/edits/e1');
     expect(asked.some((a) => a.includes(':commit') || a.startsWith('PUT') || a.startsWith('PATCH'))).toBe(false);
     // The update's message names no pull request, so GitHub's answer for its merge commit does.
