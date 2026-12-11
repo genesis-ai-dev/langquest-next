@@ -41,3 +41,11 @@ it. Not after "de", where the name is a team's ("l’équipe de Swahili").
 Rejected: a second key for each language's name, which about 40 sentences
 would each have to choose. Spanish and Portuguese write a language's name
 small too, and are not touched yet.
+
+Amended (2026-12-11, Carl Sauder): Spanish and Portuguese too. They write
+"en inglés" and "em inglês" as French writes "en anglais", and Carl asked for
+the same capitals to be fixed there. The small letters moved to
+`apps/mobile/src/i18n/ownWords.ts`, whose table has, for each app language
+that needs it, the words that come before a language's name; the
+post-processor is there as `fitNames`. "l’" stays French's alone, in
+`elision.ts`.

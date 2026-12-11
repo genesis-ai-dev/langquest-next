@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
-import { elide, lowerOwnWords } from '../src/i18n/elision';
-import { formatClock, formatDay, formatNumber } from '../src/i18n/format';
+import { elide } from '../src/i18n/elision';
+import { formatClock, formatDay, formatNumber, joinAnd } from '../src/i18n/format';
+import { lowerOwnWords } from '../src/i18n/ownWords';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
 import { appFiles, findModuleScopeT, findUiText, keysNamed } from './uiText';
@@ -323,8 +324,9 @@ describe('French elision before a name put into a sentence', () => {
   });
 });
 
-describe('French small letters for the app\'s own words inside a sentence', () => {
-  const lower = (text: string, given: Record<string, unknown>) => lowerOwnWords(text, given, ['Vous', 'Quelqu’un'], ['Anglais', 'Français', 'Swahili', 'Chinois (simplifié)']);
+describe('the app\'s own words in small letters inside a sentence', () => {
+  const own = { people: ['Vous', 'Quelqu’un'], languages: ['Anglais', 'Français', 'Swahili', 'Chinois (simplifié)'], beforeLanguage: /(^| )((en|vers|le) |l’)$/i };
+  const lower = (text: string, given: Record<string, unknown>) => lowerOwnWords(text, given, own);
 
   it('writes "Vous" small once the sentence has begun', () => {
     expect(lower('demandé à Vous', { who: 'Vous' })).toBe('demandé à vous');
@@ -356,17 +358,56 @@ describe('French small letters for the app\'s own words inside a sentence', () =
     expect(lower('Renommé en Swahili.', { name: 'Swahili' })).toBe('Renommé en Swahili.');
   });
 
-  it('is done in French only, on what t() returns', () => {
-    addCatalog('fr', catalog('fr'));
-    showLanguage('fr');
-    try {
-      expect(t('passage.path.status.askedWho', { who: t('common.you') })).toBe('demandé à vous');
-      expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: t('uiLanguage.names.en') })).toMatch(/^Ruth l’enregistre en anglais —/);
-      expect(t('uiLanguage.names.en')).toBe('Anglais');
-      expect(t('common.you')).toBe('Vous');
-    } finally {
-      showLanguage('en');
-    }
-    expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: t('uiLanguage.names.en') })).toMatch(/^Ruth records it in English/);
+  /** What `t` returns with the app in a language. */
+  const inLanguage = <T>(code: 'fr' | 'es' | 'pt' | 'sw', read: () => T): T => {
+    addCatalog(code, catalog(code));
+    showLanguage(code);
+    try { return read(); } finally { showLanguage('en'); }
+  };
+  const english = () => t('uiLanguage.names.en');
+  const lines = () => ({
+    records: t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() }),
+    make: t('passage.path.makeIt', { what: 'x', from: 'Kabwa', into: english() }),
+    guide: t('study.guide.notInYours', { wanted: t('uiLanguage.names.fr'), shown: english() }),
+    played: t('review.parts.playMadeFrom', { language: english() }),
+    use: t('reference.setLanguage.use', { language: english() }),
+    bibles: t('sources.explore.biblesIn', { language: joinAnd([english(), 'Kabwa', t('uiLanguage.names.fr')]) }),
+    team: t('sources.explore.biblesIn', { language: 'Kabwa' }),
+    asked: t('passage.path.status.askedWho', { who: t('common.someone') }),
+    alone: [t('common.you'), english(), t('uiLanguage.chipLabel', { language: english() })].join(' / ')
+  });
+
+  it('is done in French, on what t() returns', () => {
+    expect(inLanguage('fr', lines)).toMatchObject({
+      records: expect.stringMatching(/^Ruth l’enregistre en anglais —/) as string,
+      make: 'Enregistrer x de Kabwa vers anglais',
+      guide: 'Pas de guide en français pour ce passage. Il montre l’anglais.',
+      bibles: 'Bibles en anglais, Kabwa et français', team: 'Bibles en Kabwa', asked: 'demandé à quelqu’un',
+      alone: expect.stringMatching(/^Vous \/ Anglais \/ Langue\s: Anglais\. /) as string
+    });
+    expect(inLanguage('fr', () => t('passage.path.status.askedWho', { who: t('common.you') }))).toBe('demandé à vous');
+  });
+
+  it('is done in Spanish', () => {
+    expect(inLanguage('es', lines)).toEqual({
+      records: 'Ruth lo graba en inglés: contenido nuevo, no un veredicto', make: 'Grabar x de Kabwa a inglés',
+      guide: 'No hay guía en francés para este pasaje. Muestra inglés.', played: 'Reproducir el inglés del que se hizo', use: 'Usar inglés',
+      bibles: 'Biblias en inglés, Kabwa y francés', team: 'Biblias en Kabwa', asked: 'se pidió a alguien',
+      alone: 'Tú / Inglés / Idioma: Inglés. Cambiarlo'
+    });
+  });
+
+  it('is done in Portuguese', () => {
+    expect(inLanguage('pt', lines)).toEqual({
+      records: 'Ruth grava em inglês: conteúdo novo, não uma avaliação', make: 'Gravar x de Kabwa para inglês',
+      guide: 'Sem guia em francês para esta passagem. Mostra inglês.', played: 'Tocar o inglês de onde veio', use: 'Usar inglês',
+      bibles: 'Bíblias em inglês, Kabwa e francês', team: 'Bíblias em Kabwa', asked: 'pedida a alguém',
+      alone: expect.stringMatching(/^Você \/ Inglês \/ Idioma: Inglês\. /) as string
+    });
+  });
+
+  it('is not done in a language that writes them with a capital', () => {
+    expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: english() })).toMatch(/^Ruth records it in English/);
+    expect(inLanguage('sw', lines).records).toContain('kwa Kiingereza');
   });
 });
