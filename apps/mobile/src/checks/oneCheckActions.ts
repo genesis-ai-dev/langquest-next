@@ -88,7 +88,8 @@ export function oneCheckActions(ctx: Ctx, one: OneCheck) {
     const by = kindOf(s, kind.produces!.checkedBy);
     const was = reviewLabel(made(known, kindId, language));
     const now = reviewLabel(made(known.map((k) => (k.id === kindId ? { ...k, produces } : k)), kindId, language));
-    if (by.name !== was || now === was) return [];
+    // Capitals aside: French names kept before its languages lost theirs ("… vers Anglais") are still the app's.
+    if (by.name.toLowerCase() !== was.toLowerCase() || now === was) return [];
     return commands(s, indexesFor(s)).defineKind({
       commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: by.id, name: now, description: by.description, usualReviewer: by.usualReviewer,
       ...(by.withholdsContext ? { withholdsContext: true } : {}), ...(by.produces ? { produces: by.produces } : {})

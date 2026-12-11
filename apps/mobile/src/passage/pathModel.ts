@@ -66,7 +66,7 @@ export interface PathInput {
   latestSeconds?: number;
   /** The verses the latest version holds ("Verses 1–4"), when its parts have any. */
   latestVerses?: string | null;
-  /** Who a request went to, as people say it ("the Community team", "Mary"). */
+  /** Who a request went to, as a sentence says it ("the Community team", "Mary", "you"). */
   askedName?: (kindId: string) => string | undefined;
   /** The language's name, what the version is in: a step that makes something names it ("Record Kabwa to Swahili back translation"). */
   language?: string;
@@ -124,7 +124,7 @@ export function pathSteps(input: PathInput): PathStep[] {
     sub: p.recorded && latest
       ? [
         publishedLine(input.when(latest.hlc)),
-        asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
+        asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId, true) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
       ].filter(Boolean).join(' · ')
       : firstName ? t('passage.path.thenAskFor', { check: kindInSentence(firstName) }) : t('passage.path.teamHears'),
     state: p.recorded ? 'done' : 'todo'
@@ -202,7 +202,7 @@ export function teamSteps(input: PathInput): TeamStep[] {
         state = 'locked'; status = after(s.lockedBy);
       } else if (k.state === 'asked') {
         state = 'waiting';
-        const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
+        const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId, true) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
         status = who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked');
         // Asked about one version, not the latest: the row says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
         if (k.request?.versionN !== undefined) status = [versionTitle(k.request.versionN), status].join(' · ');
