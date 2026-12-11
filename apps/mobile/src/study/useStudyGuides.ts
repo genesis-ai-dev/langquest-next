@@ -11,38 +11,47 @@ import { uniqueCodes } from '../reference/knownModel';
 import { guideOffer, type Offered } from '../reference/offered';
 import { bestGuide, guideFromDoc, passageVerses, type GuideSource } from './guideMatch';
 import type { StudyGuide } from './guides';
-import { lookedUp } from './prefetchModel';
+import { guideWait, lookedUp, type GuideWait } from './prefetchModel';
 
 /** The guide for a passage, or null while its documents load or when none covers it. */
 export function useStudyGuide(ctx: Ctx, unitId: string | null | undefined): StudyGuide | null {
-  const ids = useMemo(() => (unitId ? [unitId] : []), [unitId]);
-  return useStudyGuides(ctx, ids).get(unitId ?? '') ?? null;
+  return usePassageGuide(ctx, unitId).guide;
 }
 
 /**
- * Guides for many passages at once (the offline prefetch, decisions.md 61).
- * A passage missing from the map has no guide, or its documents have not loaded.
+ * The same, with what it waits for (`guideWait`), so a screen can say a guide
+ * may still come. The passage is open, so its guide is read before what is
+ * read in the background: every kept passage's guides, every Bible others share.
  */
-function useStudyGuides(ctx: Ctx, unitIds: readonly string[]): Map<string, StudyGuide> {
-  return useStudyGuideSet(ctx, unitIds).guides;
+export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { guide: StudyGuide | null; wait: GuideWait } {
+  const ids = useMemo(() => (unitId ? [unitId] : []), [unitId]);
+  const set = useStudyGuideSet(ctx, ids, { first: true });
+  const guide = set.guides.get(unitId ?? '') ?? null;
+  return { guide, wait: unitId ? guideWait({ lookedUp: set.lookedUp.has(unitId), failed: set.failed }) : null };
 }
 
 /**
- * The same, with the passages whose guide has been looked up, found or not
+ * Guides for many passages at once (the offline prefetch, decisions.md 61),
+ * with the passages whose guide has been looked up, found or not
  * (`lookedUp`, study/prefetchModel.ts). A passage missing from `guides` and
  * not looked up may only not have loaded, and the prefetch must not count
  * its study files as here (decisions.md 166). A read that failed is asked
  * again when the device comes back online.
  *
- * `follows`: the language state to look up in, when it is not the one on
+ * `failed`: the last read of what the passages are offered, or of a guide
+ * chosen, did not reach the server.
+ *
+ * `state`: the language state to look up in, when it is not the one on
  * screen: the prefetch follows the language a few seconds behind
  * (StudyPrefetch.tsx), since it looks up every passage a person keeps and a
- * sync changes the language many times a second.
+ * sync changes the language many times a second. `first`: these passages are
+ * on screen, so their documents wait behind no longer read (`loadDocs`).
  */
 export function useStudyGuideSet(
-  ctx: Ctx, unitIds: readonly string[], follows?: { state: LanguageState | null }
-): { guides: Map<string, StudyGuide>; lookedUp: Set<string> } {
-  const state = follows ? follows.state : ctx.language.state;
+  ctx: Ctx, unitIds: readonly string[], how: { state?: LanguageState | null; first?: boolean } = {}
+): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; failed: boolean } {
+  const state = how.state === undefined ? ctx.language.state : how.state;
+  const first = how.first ?? false;
   const orgId = ctx.language.orgId;
   // What each passage is offered: recommended or linked to it first, then the organization's own (reference/offered.ts).
   // The library is read once for them all, and passages offered the same share one answer (`guideOffer`).
@@ -74,7 +83,7 @@ export function useStudyGuideSet(
   const hashes = useMemo(() => [...new Set([...offered.values()].flatMap((o) => [...o.recommended, ...o.own].map((s) => s.hash)))], [offered]);
   // Nothing to match, nothing to load: the prefetch on the web, or a screen with no passage yet.
   const online = ctx.language.online !== false;
-  const offeredDocs = useLibraryDocs(orgId, unitIds.length ? [...hashes, sel?.docHash] : [], { again: online });
+  const offeredDocs = useLibraryDocs(orgId, unitIds.length ? [...hashes, sel?.docHash] : [], { again: online, first });
   const { get } = offeredDocs;
 
   const choices = useMemo(() => {
@@ -96,7 +105,7 @@ export function useStudyGuideSet(
   }, [state, unitIds, offered, get, reads]);
 
   // The chosen guides' own documents (a collection's entries) load on demand.
-  const entry = useLibraryDocs(orgId, [...choices.values()].map((c) => c.hash), { again: online });
+  const entry = useLibraryDocs(orgId, [...choices.values()].map((c) => c.hash), { again: online, first });
   const entryGet = entry.get;
   const guides = useMemo(() => {
     const out = new Map<string, StudyGuide>();
@@ -117,5 +126,6 @@ export function useStudyGuideSet(
     offered: new Map([...offered].map(([unitId, o]) => [unitId, [...o.recommended, ...o.own].map((s) => s.hash)])),
     chosen: new Map([...choices].map(([unitId, c]) => [unitId, c.hash]))
   }), [unitIds, guides, sel?.docHash, offeredRead, entryRead, offered, choices]);
-  return useMemo(() => ({ guides, lookedUp: known }), [guides, known]);
+  const failed = !!offeredDocs.error || !!entry.error;
+  return useMemo(() => ({ guides, lookedUp: known, failed }), [guides, known, failed]);
 }

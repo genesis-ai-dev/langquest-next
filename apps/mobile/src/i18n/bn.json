@@ -3955,6 +3955,7 @@
       "studyDone": "{{name}} · শেষ",
       "studySteps_one": "{{name}} · {{count, number}}টি ধাপের মধ্যে {{done}}টি",
       "studySteps_other": "{{name}} · {{count, number}}টি ধাপের মধ্যে {{done}}টি",
+      "connectForGuides": "অধ্যয়ন নির্দেশিকাগুলো লোড করতে সংযোগ দিন।",
       "record": "রেকর্ড করুন",
       "yourParts": "আপনার ভাগগুলো রেকর্ড হয়েছে, এখনও প্রকাশিত হয়নি।",
       "someParts": "কিছু ভাগ রেকর্ড হয়েছে, এখনও প্রকাশিত হয়নি।",

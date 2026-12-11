@@ -21,6 +21,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useHardwareBack } from '../ui/useHardwareBack';
+import { useLasting } from '../ui/useLasting';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import type { ScreenId } from '../shell/flow';
@@ -69,7 +70,7 @@ import { UsedLine } from '../sources/used';
 import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
 import { useNearbyHistory } from '../nearby/useNearbyHistory';
-import { useStudyGuide } from '../study/useStudyGuides';
+import { usePassageGuide, useStudyGuide } from '../study/useStudyGuides';
 import { studyProgress } from '../study/progress';
 import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
@@ -92,6 +93,8 @@ import { ReviewDetailPage } from '../passage/ReviewDetailPage';
 const PEOPLE_STEP = 25;
 /** iOS will not present a sheet while another is still sliding away. */
 const SHEET_GAP_MS = 400;
+/** How long a passage's guide is waited for before the path says so: one on this device comes sooner. */
+const GUIDE_WAIT_SHOWN_MS = 800;
 
 // ---- passage_record ------------------------------------------------------------------
 
@@ -163,7 +166,8 @@ export function PassageRecord(ctx: Ctx) {
     const words = originWords(o);
     return words ? t(words, { name: o?.from ? ctx.name(o.from) : '' }) : null;
   };
-  const guide = useStudyGuide(ctx, v?.unitId);
+  const { guide, wait: guideWait } = usePassageGuide(ctx, v?.unitId);
+  const saysGuideWait = useLasting(guideWait !== null, GUIDE_WAIT_SHOWN_MS);
   const study = useMemo(() => (vState && vp && guide ? studyProgress(vState, vp, guide) : null), [vState, vp, guide]);
   const versesHeld = useVersesHeld(ctx, v?.state, v?.unitId);
   const me = ctx.session.actorId;
@@ -394,6 +398,13 @@ export function PassageRecord(ctx: Ctx) {
         </View>
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
+      {/* A guide that has not come yet, where its steps will be: without this the passage looks as if it had none. */}
+      {saysGuideWait ? (
+        <View testID="path-guide-wait" style={styles.guideWait}>
+          <Ico name="star" size={18} color={C.muted} />
+          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{guideWait === 'connection' ? t('passage.path.connectForGuides') : t('getReady.helps.lookingForGuides')}</Text>
+        </View>
+      ) : null}
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
@@ -671,10 +682,9 @@ export function AskSomeone(ctx: Ctx) {
   );
 }
 
-/** How the review's outcome card is coloured (reviewModel.ts `OutcomeTone`). */
-
 const styles = StyleSheet.create({
   versionFooter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  guideWait: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btnRow: { flexDirection: 'row', gap: space.sm },
   topBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   roundTile: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

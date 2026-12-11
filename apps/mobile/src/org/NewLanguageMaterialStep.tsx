@@ -21,7 +21,8 @@ export function NewLanguageMaterialStep(props: {
   const { refs, readsAll, reader, title, back, doc, material, isOn } = props;
   const { setStep, materialPage, setMaterialPage, setTicked, setReadsPicked } = props.w;
   return (
-    <Screen header={header()} bodyStyle={bodyStyle} page={page}
+    // An open kind's heading stays at the top while its list scrolls (MaterialPicker).
+    <Screen header={header()} bodyStyle={bodyStyle} page={page} sticky
       footer={<>
         <PrimaryBtn label={t('org.continue')} icon="right" disabled={materialPage === 'languages' && refs.loading} help={t('org.newLanguage.continueHelp')}
           // Someone who may not choose reference material is not asked what the team will have.

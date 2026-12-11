@@ -84,10 +84,23 @@ describe('what can help a language\'s team', () => {
     expect(out.find((h) => h.name === 'Examples of notes')!.on).toBe(true);
   });
 
-  it('holds the FIA set back while shared documents are still arriving, and its members with it', () => {
-    const out = helpItems(input({ guidesIncoming: true }));
-    expect(out.map((h) => h.name)).toEqual(['Aardvark notes', 'Examples of notes']);
-    expect(out.some((h) => h.set)).toBe(false);
+  // FIA was missing from Reference material for minutes while a thousand shared Bibles came (Carl, 2026-12-10).
+  it('shows the FIA the library has while shared documents are still arriving, to be changed once they are in', () => {
+    const set = helpItems(input({ guidesIncoming: true })).find((h) => h.set)!;
+    expect(set).toMatchObject({ name: 'FIA study guides', on: true, waits: true });
+    // One language of it alone is not a set yet: its own row, waiting all the same, or a tap would turn it off without asking which language.
+    const { view } = world();
+    const one = helpItems(input({ items: ['aa', 'sub.langquest.fia.eng'].map(view), guidesIncoming: true }));
+    expect(one.map((h) => [h.name, h.on, !!h.waits])).toEqual([['Aardvark notes', true, false], ['FIA study guides (English)', true, true]]);
+    expect(helpItems(input()).some((h) => h.waits)).toBe(false);
+  });
+
+  it('holds back a set only others share until every language of it is in', () => {
+    const others = [shared('fia.eng', 'FIA study guides (English)', H('1')), shared('fia.hin', 'FIA study guides (Hindi)', H('5'))];
+    const { view } = world();
+    const items = ['ex', 'aa'].map(view);
+    expect(helpItems(input({ items, others, guidesIncoming: true })).map((h) => h.name)).toEqual(['Aardvark notes', 'Examples of notes']);
+    expect(helpItems(input({ items, others })).some((h) => h.set)).toBe(true);
   });
 
   it('offers another organization\'s guide only in the team\'s language or the reader\'s, and never turned on', () => {

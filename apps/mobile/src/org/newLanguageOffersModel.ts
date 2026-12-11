@@ -10,7 +10,7 @@ import { bibleBrainIdsOf, providerName } from '../reference/biblesModel';
 import { refKindOf } from '../reference/model';
 import { isWordSet, setName, type GuideSet, guideShortName } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
-import { docInLanguages, docLanguage, languagesLine, sameLanguage, languageLabel } from '../reference/languages';
+import { docCodes, docInLanguages, docLanguage, languagesLine, sameLanguage, languageLabel } from '../reference/languages';
 import type { MaterialChoice } from './newLanguage';
 
 /** An item of this organization's own library, as the offers read it. */
@@ -72,7 +72,7 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
     // A method's key words are a set of their own (decision 172), offered under Key words.
     const words = isWordSet(set);
     return member ? [{
-      key: `set:${set.key}`, kind: words ? 'words' as const : 'guide' as const, itemId: member.itemId, shared: member.shared, name: member.name, set, member,
+      key: `set:${set.key}`, kind: words ? 'words' as const : 'guide' as const, itemId: member.itemId, shared: member.shared, name: member.name, set, member, languages: [member.language],
       label: words
         ? t('org.offers.wordsIn', { name: setName(set.name), language: languageLabel(member.language) })
         : t('org.offers.guidesIn', { name: guideShortName(set.name), language: languageLabel(member.language) }),
@@ -82,7 +82,7 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
     }] : [];
   });
   const row = (key: string, itemId: string | null, s: SharedItem | null, name: string, doc: LibraryDoc | null, kind: MaterialChoice['kind'], owner: string): MaterialChoice => ({
-    key, kind, itemId, shared: s, name,
+    key, kind, itemId, shared: s, name, languages: docCodes(doc),
     label: kind === 'source' ? bibleOffer((doc as SourceDoc | null)?.name || name) : kind === 'guide' ? guidesOffer(name, doc) : name,
     sub: [languagesLine([docLanguage(doc)]), owner].filter(Boolean).join(' · ')
   });
@@ -100,7 +100,7 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
   const brainRows: MaterialChoice[] = (input.bibleBrain ?? [])
     .filter((b, i, all) => !held.has(b.bibleId) && all.findIndex((x) => x.bibleId === b.bibleId) === i)
     .map((b) => ({
-      key: `biblebrain:${b.bibleId}`, kind: 'source' as const, itemId: null, shared: null, bibleBrain: { bibleId: b.bibleId }, name: b.name,
+      key: `biblebrain:${b.bibleId}`, kind: 'source' as const, itemId: null, shared: null, bibleBrain: { bibleId: b.bibleId }, name: b.name, languages: [b.language],
       label: bibleOffer(b.name), sub: [languagesLine([b.language]), providerName('biblebrain'), mediaLine(b)].join(' · ')
     }));
   const items = [...ownRows.filter((x) => x.kind === 'source'), ...sharedRows.filter((x) => x.kind === 'source'), ...brainRows, ...setRows,

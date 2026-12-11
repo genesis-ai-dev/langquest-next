@@ -16,6 +16,10 @@ import { useKeyboardCover } from './useKeyboardCover';
 import { txt } from './textStyles';
 import { HeaderExtraContext } from './headerExtra';
 import { ScrollHoldContext } from './scrollHoldContext';
+import { StickyOffsetContext, StickyScrollContext } from './stickyScroll';
+import { useStickyHead } from './useStickyHead';
+import { CLIP } from './clip';
+import { useStickyScroll } from './useStickyScroll';
 import { a11yState } from './a11yModel';
 import { touches } from './touches';
 import { Ico, type IconName } from './kitIcons';
@@ -43,6 +47,11 @@ export function Screen(props: {
    * new page opens at its top, not scrolled as far down as the page before.
    */
   page?: string;
+  /**
+   * Headings that stay in view while their part scrolls (`useStickyHead`):
+   * on a phone the scroll view tells them how far it is scrolled.
+   */
+  sticky?: boolean;
 }) {
   // A wide window keeps the phone's reading width: the body sits in a
   // centred column and the footer's actions stop stretching (decisions.md 55).
@@ -65,6 +74,8 @@ export function Screen(props: {
   }, [page]);
   // A page longer than the screen shows a down arrow at its foot until the person scrolls (MoreBelow.tsx).
   const more = useMoreBelow(body);
+  const sticky = useStickyScroll(!!props.sticky, body, more.scrollProps);
+  const Scroller = sticky.native ? Animated.ScrollView : ScrollView;
   return (
     <KeyboardSafe style={[styles.screen, helpOn && { paddingBottom: HELP_FOOT_ROOM }]}>
       {props.header}
@@ -72,10 +83,12 @@ export function Screen(props: {
         {props.fixed ? (
           <View style={[{ flex: 1 }, column, props.bodyStyle]}>{props.children}</View>
         ) : (
-          <ScrollView ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
-            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...more.scrollProps}>
-            <ScrollHoldContext.Provider value={setHeld}>{props.children}</ScrollHoldContext.Provider>
-          </ScrollView>
+          <Scroller ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
+            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...sticky.scrollProps}>
+            <ScrollHoldContext.Provider value={setHeld}>
+              <StickyScrollContext.Provider value={sticky.value}>{props.children}</StickyScrollContext.Provider>
+            </ScrollHoldContext.Provider>
+          </Scroller>
         )}
         {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
       </HelpClip>
@@ -490,9 +503,11 @@ type DisclosureTone = 'amber' | 'red';
  */
 export function Disclosure(props: { icon: IconName; title: string; summary: string; open?: boolean; onToggle?: () => void; children?: ReactNode; testID?: string;
   tone?: DisclosureTone;
-  /** What help mode says is inside, where the title alone does not. */ help?: string }) {
+  /** What help mode says is inside, where the title alone does not. */ help?: string;
+  /** Open, its heading stays at the top while what is inside scrolls under it (`useStickyHead`; the Screen needs `sticky`). */ sticky?: boolean }) {
   const folds = props.children !== undefined && props.onToggle !== undefined;
   const open = folds && !!props.open;
+  const stick = useStickyHead(open && !!props.sticky);
   const spot = useHelpSpot(props.title, props.help ?? (open ? t('help.details.disclosureOpen') : t('help.details.disclosure')), folds ? props.onToggle : undefined);
   const tint = props.tone === 'red' ? TINT.redText : props.tone === 'amber' ? TINT.amberText : null;
   const head = (
@@ -515,16 +530,28 @@ export function Disclosure(props: { icon: IconName; title: string; summary: stri
       </View>
     );
   }
+  const toggle = (
+    <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ expanded: open }, 'button')}
+      accessibilityLabel={label} accessibilityHint={open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
+      style={({ pressed }) => [styles.disclosureHead, pressed && styles.pressed]}>
+      {head}
+      <Text style={txt.link}>{open ? t('shell.kit.hide') : t('shell.kit.show')}</Text>
+      <Ico name={open ? 'up' : 'down'} size={20} color={C.primary} />
+      <HelpBadge spot={spot} inset />
+    </Pressable>
+  );
+  if (stick.active) {
+    // The heading's line under it moves with it, so what scrolls under it stays apart from it.
+    return (
+      <View ref={stick.box} onLayout={stick.onBoxLayout} style={[styles.disclosure, CLIP]}>
+        <Animated.View onLayout={stick.onHeadLayout} style={[styles.stickyHead, stick.headStyle]}>{toggle}</Animated.View>
+        <StickyOffsetContext.Provider value={stick.below}>{props.children}</StickyOffsetContext.Provider>
+      </View>
+    );
+  }
   return (
     <View style={styles.disclosure}>
-      <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ expanded: open }, 'button')}
-        accessibilityLabel={label} accessibilityHint={open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
-        style={({ pressed }) => [styles.disclosureHead, pressed && styles.pressed]}>
-        {head}
-        <Text style={txt.link}>{open ? t('shell.kit.hide') : t('shell.kit.show')}</Text>
-        <Ico name={open ? 'up' : 'down'} size={20} color={C.primary} />
-        <HelpBadge spot={spot} inset />
-      </Pressable>
+      {toggle}
       {open ? <View style={styles.disclosureBody}>{props.children}</View> : null}
     </View>
   );
@@ -570,6 +597,7 @@ const styles = StyleSheet.create({
   disclosure: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden', ...shadow },
   disclosureHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.lg, paddingVertical: space.md },
   disclosureBody: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  stickyHead: { backgroundColor: C.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   helpTop: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.lg, paddingTop: space.sm },
   helpTopShared: { justifyContent: 'space-between', alignItems: 'center' },
   helpBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.border, backgroundColor: C.card },

@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useRef, useState } from 'react';
+import { type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { moreBelow, nextStop, type ScrollMeasure } from './moreBelowModel';
 import { useReduceMotion } from './useReduceMotion';
@@ -29,5 +29,6 @@ export function useMoreBelow(scroller: RefObject<Scrollable | null>) {
     if (s?.scrollToOffset) s.scrollToOffset({ offset: y, animated: !still });
     else s?.scrollTo?.({ y, animated: !still });
   }, [scroller, still]);
-  return { show, scrollDown, scrollProps: { onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 32 } };
+  const scrollProps = useMemo(() => ({ onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 32 }), [onLayout, onContentSizeChange, onScroll]);
+  return { show, scrollDown, scrollProps };
 }

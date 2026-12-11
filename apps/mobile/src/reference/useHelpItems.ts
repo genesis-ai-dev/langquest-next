@@ -35,7 +35,9 @@ export function useHelpItems(ctx: Ctx) {
   const shared = useSharedItems('material', lib.orgId);
   const items = lib.items('material').filter((it) => it.current && !it.archived);
   const others = shared.rows.filter((s) => s.latest_hash && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
-  const docs = useLibraryDocs(lib.orgId, [...items.map((it) => it.current), ...others.map((s) => s.latest_hash)], { deps: false });
+  // The library's own first, apart: what others share is over a thousand documents, and these were not shown until the last of them.
+  const own = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false, first: true });
+  const docs = useLibraryDocs(lib.orgId, others.map((s) => s.latest_hash), { deps: false });
   const rec = useRecommend(ctx);
   const [busy, setBusy] = useState(false);
   const offered = recommendedFor(org?.recommendations, state);
@@ -43,8 +45,8 @@ export function useHelpItems(ctx: Ctx) {
   const languages = teamLanguages(org, state, languageId);
   const reader = readerLanguage();
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
-  const docsPending = others.some((s) => !!s.latest_hash && !docs.get(s.latest_hash));
-  const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!docs.error);
+  const docsPending = items.some((it) => !docs.get(it.current) && !own.read(it.current)) || others.some((s) => !docs.get(s.latest_hash) && !docs.read(s.latest_hash));
+  const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!own.error || !!docs.error);
   // Bible Brain's Bibles in the team's languages, after the library's: the same Bibles New language offered (LAN-194).
   const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
   const versifications = useSharedItems('versification', lib.orgId);
