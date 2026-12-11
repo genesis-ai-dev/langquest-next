@@ -192,6 +192,22 @@ describe('blob reads', () => {
     expect(past.status).toBe(416);
   });
 
+  it('a reader gets the file itself with their own token, in one request, which no browser keeps', async () => {
+    const w = world();
+    await put(w.deps, key, audio, 'tok-lead');
+    const get = (token?: string, range?: string) => handleBlobs(new Request(`${ORIGIN}/api/blobs/${key}`, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(range ? { range } : {}) } }), w.deps);
+    const whole = await get('tok-viewer');
+    expect(whole.status).toBe(200);
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(audio);
+    // Kept by the browser under its address, it would answer whoever signs in there next, without asking.
+    expect(whole.headers.get('cache-control')).toBe('private, no-store');
+    expect((await get('tok-viewer', 'bytes=0-3')).status).toBe(206);
+    expect((await get()).status).toBe(401);
+    expect((await get('tok-stranger')).status).toBe(401);
+    w.deps.mayUse = async () => false;
+    expect((await get('tok-viewer')).status).toBe(403);
+  });
+
   it('a link expires, and cannot be moved to another file', async () => {
     let now = 1_800_000_000_000;
     const { deps } = world({ now: () => now });

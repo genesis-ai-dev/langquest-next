@@ -10,6 +10,7 @@ import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { isRecording } from '../recording/recorderState';
 import { getStore } from '../storage/store';
 import { nearbyFilesFor, nearbyMakerFor } from '../nearby/nearbyPhone';
+import { lastHeardAt } from '../server/sessionSafeFetch';
 import { serverTransport } from './serverTransport';
 import { trackSync } from './syncActivity';
 import type { LanguagePlatform } from './openLanguage';
@@ -40,7 +41,8 @@ export async function appLanguagePlatform(): Promise<LanguagePlatform> {
       newId: () => Crypto.randomUUID(),
       // A long catch-up shares the thread with taps and the meter.
       yieldBetweenPages: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
-      diag: diagnostics
+      diag: diagnostics,
+      heardAt: lastHeardAt
     },
     aroundSync: trackSync,
     build: DEV_LAUNCH,

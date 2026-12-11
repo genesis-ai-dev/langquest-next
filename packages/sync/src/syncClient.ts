@@ -58,6 +58,11 @@ const SNAPSHOT_PIECES_IN_FLIGHT = 3;
  * first sync ends, as before the cut (decisions.md 147).
  */
 const FILL_AT_ONCE_ROWS = 2_000;
+/**
+ * The most one append call sends, as JSON, beyond a first event of any size. 200 events of feedback or key terms are
+ * some hundreds of kilobytes, which a slow link cannot send before the call's time is up: it sent them again for ever.
+ */
+export const PUSH_BATCH_BYTES = 64 * 1024;
 /** How long after a change the passages' lines are worked out: once for a burst of events (a pull's pages), not per page. */
 const LINES_AFTER_MS = 150;
 /** What a sync that moved nothing reports. */
@@ -156,7 +161,7 @@ export class SyncClient<S = LanguageState> {
     this.opts = {
       ...opts,
       transport: withCallClock(
-        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where)),
+        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where), opts.heardAt),
         this.calls, callKind
       )
     };
@@ -1169,6 +1174,11 @@ export class SyncClient<S = LanguageState> {
         // An undo of a teammate's unsent set-aside waits for delivery (docs/nearby-sync-plan.md section 6).
         if (this.nearbyPart) batch = await this.nearbyPart.holdBack(batch);
         if (batch.length === 0) continue;
+        const fits = fitting(batch);
+        if (fits < batch.length) {
+          batch = batch.slice(0, fits);
+          afterHlc = batch[fits - 1]!.event.hlc;
+        }
         if (batches >= this.pushBatchesPerRun) {
           more = true;
           break;
@@ -1998,4 +2008,14 @@ export class SyncClient<S = LanguageState> {
       pushNow: () => this.pushNow()
     };
   }
+}
+
+/** How many of these events, from the first, one append call sends: all that PUSH_BATCH_BYTES holds, and at least one. */
+function fitting(batch: readonly LocalEvent[]): number {
+  let bytes = 0;
+  for (let i = 0; i < batch.length; i++) {
+    bytes += JSON.stringify(batch[i]!.event).length;
+    if (bytes > PUSH_BATCH_BYTES) return Math.max(1, i);
+  }
+  return batch.length;
 }

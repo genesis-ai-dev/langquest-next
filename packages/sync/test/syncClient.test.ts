@@ -1,7 +1,7 @@
 import { HlcClock, isHlc, ORG_STREAM, REDUCER_VERSION, derivePassage, emptyLanguageState, foldLanguage, type LanguageState, type OrgState } from '@langquest-next/core';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
 import { MemoryStore } from '../src/memoryStore';
-import { LANGUAGE_MATERIALIZER, SyncClient, type Materializer } from '../src/syncClient';
+import { LANGUAGE_MATERIALIZER, PUSH_BATCH_BYTES, SyncClient, type Materializer } from '../src/syncClient';
 import { ORG_MATERIALIZER } from '../src/orgSession';
 import { FakeServer } from '../src/testing/fakeServer';
 import { EventTooLargeError, rejectCodeOf, type Transport, type WriteBatch } from '../src/types';
@@ -277,6 +277,30 @@ describe('SyncClient push batching (PLAN.md section 2: small deltas succeed)', (
     expect(server.log.length).toBe(450);
     expect(server.appendCalls).toBe(3);
     expect(await client.pendingCount()).toBe(0);
+  });
+
+  it('big events go up in batches a slow link can send, in order, and none is left out', async () => {
+    // Why: 200 events of long feedback are some hundreds of kilobytes, more than a slow link sends before the call's
+    // time is up, so the same batch was sent again for ever.
+    const server = new FakeServer();
+    const { client } = await backlog(server, 3, 200);
+    for (let i = 0; i < 12; i++) await client.append('v1.UnitAdded', { ...unit(100 + i), label: 'x'.repeat(20_000) });
+    // One too big to share a batch goes alone.
+    await client.append('v1.UnitAdded', { ...unit(200), label: 'x'.repeat(60_000) });
+    const sizes: number[] = [];
+    const append = server.transportFor().append;
+    const sent: string[] = [];
+    (client as unknown as { opts: { transport: { append: typeof append } } }).opts.transport.append = async (events) => {
+      sizes.push(JSON.stringify(events).length);
+      sent.push(...events.map((e) => e.id));
+      return append(events);
+    };
+    while ((await client.push()).more) { /* the next slice */ }
+    expect(await client.pendingCount()).toBe(0);
+    expect(sent).toHaveLength(16);
+    expect(new Set(sent).size).toBe(16);
+    expect(Math.max(...sizes)).toBeLessThan(PUSH_BATCH_BYTES + 1000);
+    expect(sizes.length).toBeGreaterThan(4);
   });
 
   it('one sync pushes a bounded number of batches, reports more, and still pulls', async () => {

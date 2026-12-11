@@ -7,9 +7,9 @@
  *
  *   PUT    /api/blobs/:key                 upload; Bearer access token or service key; x-named-by: <event id>
  *                                          lets someone who only views upload a file that accepted event names
- *   GET    /api/blob-urls/:key             a link (a path) to read it for ten minutes; Bearer access token
+ *   GET    /api/blob-urls/:key             a link (a path) to read it for ten minutes, for a player; Bearer access token
  *   GET    /api/blobs/:key?expires&sig     read through that link, Range supported
- *   GET    /api/blobs/:key                 read; Bearer service key
+ *   GET    /api/blobs/:key                 read; Bearer access token (the app's downloads) or service key
  *   DELETE /api/blobs/:key                 remove; Bearer service key (the reconciler)
  *   GET    /api/blobs?prefix=&cursor=      list; Bearer service key
  *
@@ -319,7 +319,10 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
     if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return read(request, await whereKept(who, b, deps), deps);
+    const res = await read(request, await whereKept(who, b, deps), deps);
+    // Who may read it was asked of this token: a browser another person uses next must not answer from what it kept.
+    res.headers.set('cache-control', NO_STORE['cache-control']);
+    return res;
   }
   if (method === 'PUT') {
     const who = await caller(request, deps);

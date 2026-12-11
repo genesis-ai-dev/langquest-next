@@ -78,7 +78,7 @@ export interface SyncClientOptions<S = LanguageState> {
   now?: () => number;
   newId?: () => string;
   pullPageSize?: number;
-  /** Pending events per append call. Small so a weak link makes progress. */
+  /** Pending events per append call, at most: no more than PUSH_BATCH_BYTES of them. Small so a weak link makes progress. */
   pushBatchSize?: number;
   /** Push batches per `sync()` before turning to pull, so an offline backlog cannot starve incoming work. */
   pushBatchesPerRun?: number;
@@ -109,6 +109,8 @@ export interface SyncClientOptions<S = LanguageState> {
    * (`withRequestLimit`). REQUEST_LIMIT_MS when left out; short in tests.
    */
   requestLimitMs?: number;
+  /** When anything last came from the server (ms): a call waits on past its limit while a long answer is coming. */
+  heardAt?: () => number;
   /**
    * Nearby sharing, from `nearbyClient(platform)` in `@langquest-next/sync/nearby`: only the
    * Android app passes it, so the web app does not carry that code. Without it the client
