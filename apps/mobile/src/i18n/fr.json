@@ -7956,6 +7956,7 @@
     },
     "lists": {
       "here": "Mots clés ici",
+      "added": "Ajoutés par votre équipe",
       "from": "De {{name}} · {{language}}",
       "inPassage": "Dans ce passage",
       "saidAs": "{{verses}} (« {{form}} »)",

@@ -15,22 +15,27 @@ import { SavedMark } from '../ui/SavedMark';
 import { ListWordSheet, type WordPlace } from '../helps/reference';
 import { useKeyWordLists } from './useKeyWordLists';
 import { KeyWordChips, KeyWordFinder } from './KeyWordFinder';
-import type { KeyWordList } from './listsModel';
+import { wordOfTermId, type KeyWordList } from './listsModel';
 import type { KeyWordFilter } from './searchModel';
-import { EMPTY_TERM_DRAFT, groupTerms, termDraftReady, type TermDraft, isFiaTerm, termsInPassage } from './model';
+import { addedByTeam, EMPTY_TERM_DRAFT, groupTerms, ourWord, termDraftReady, type TermDraft, isFiaTerm, termsInPassage } from './model';
+import { OurWordPill } from './KeyTermTiles';
 import { defineKeyTermEvents } from './termCommands';
 import { actCommand, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 
-function TermRow(props: { term: KeyTermView; language: string; onPress: () => void; last: boolean }) {
+/** A key word's row: its word, the team's words (or that it was only said, with a pill that plays it, Caleb 2026-12-11), or none yet in amber. */
+function TermRow(props: { ctx: Ctx; term: KeyTermView; language: string; onPress: () => void; last: boolean }) {
   const { term } = props;
-  const has = term.renderings.length > 0;
+  const word = ourWord(term);
+  const has = word.kind !== 'none';
+  const written = term.renderings.map((r) => r.rendering.trim()).filter(Boolean);
   const beside = useOpenDetail();
   return (
     <Row icon="book" iconColor={has ? C.primary : TINT.amberText} iconBg={has ? undefined : TINT.amber}
       label={term.term} badge={isFiaTerm(term) ? 'FIA' : undefined}
-      sub={has ? term.renderings.map((r) => r.rendering).join(' · ') : t('config.keyTerms.noLanguageRendering', { language: props.language })}
+      sub={word.kind === 'text' ? written.join(' · ') : word.kind === 'voice' ? t('keyTerms.tiles.recorded') : t('config.keyTerms.noLanguageRendering', { language: props.language })}
       help={isFiaTerm(term) ? t('config.keyTerms.openFiaTermHelp') : t('config.keyTerms.openTermHelp')}
+      {...(word.kind === 'voice' ? { action: <OurWordPill ctx={props.ctx} term={term} hash={word.voice} /> } : {})}
       onPress={props.onPress} last={props.last} current={beside?.screen === 'key_term_detail' && beside.params['termId'] === term.termId} />
   );
 }
@@ -59,7 +64,10 @@ export function KeyTermsPage({ ctx }: { ctx: Ctx }) {
     return <Screen header={<Header title={t('config.keyTerms.title')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('config.keyTerms.chooseLanguage') : t('common.loading')} /></Screen>;
   }
   const language = languageName(ctx.org.state, languageId);
-  const { inPassage, rest } = groupTerms(terms, here, q);
+  // The words the team made itself come first, newest first, in their own group (Caleb, 2026-12-11).
+  const added = addedByTeam(terms, (id) => !!wordOfTermId(lists, id));
+  const addedIds = new Set(added.map((x) => x.termId));
+  const { inPassage, rest } = groupTerms(terms.filter((x) => !addedIds.has(x.termId)), here, q);
   const open = (term: KeyTermView) => ctx.go('key_term_detail', { termId: term.termId, languageId, ...(unitId ? { unitId } : {}), ...(takeId ? { takeId } : {}) });
   // The team's words grouped as before, unless a search is typed or one list is chosen.
   const grouped = !q.trim() && (filter === 'all' || filter === 'ours');
@@ -91,14 +99,24 @@ export function KeyTermsPage({ ctx }: { ctx: Ctx }) {
         filter === 'all' && lists.length ? null : <EmptyState icon="book" title={t('config.keyTerms.empty')} sub={canAdd ? t('config.keyTerms.emptySubCanAdd') : t('config.keyTerms.emptySub')} />
       ) : (
         <>
+          {added.length > 0 ? (
+            <>
+              <SectionLabel label={withCount(t('keyTerms.lists.added'), added.length)} />
+              <Capped items={added} render={(term, last) => <TermRow key={term.termId} ctx={ctx} term={term} language={language} onPress={() => open(term)} last={last} />} />
+            </>
+          ) : null}
           {inPassage.length > 0 ? (
             <>
               <SectionLabel label={withCount(t('config.keyTerms.inPassage'), inPassage.length)} />
-              <Capped items={inPassage} render={(term, last) => <TermRow key={term.termId} term={term} language={language} onPress={() => open(term)} last={last} />} />
+              <Capped items={inPassage} render={(term, last) => <TermRow key={term.termId} ctx={ctx} term={term} language={language} onPress={() => open(term)} last={last} />} />
             </>
           ) : null}
-          <SectionLabel label={withCount(inPassage.length ? t('config.keyTerms.otherTerms') : t('config.keyTerms.allTerms'), rest.length)} />
-          <Capped items={rest} empty={q ? t('common.nothingMatches', { query: q }) : t('config.keyTerms.noOther')} render={(term, last) => <TermRow key={term.termId} term={term} language={language} onPress={() => open(term)} last={last} />} />
+          {added.length && !inPassage.length && !rest.length ? null : (
+            <>
+              <SectionLabel label={withCount(inPassage.length || added.length ? t('config.keyTerms.otherTerms') : t('config.keyTerms.allTerms'), rest.length)} />
+              <Capped items={rest} empty={q ? t('common.nothingMatches', { query: q }) : t('config.keyTerms.noOther')} render={(term, last) => <TermRow key={term.termId} ctx={ctx} term={term} language={language} onPress={() => open(term)} last={last} />} />
+            </>
+          )}
         </>
       )}
       <KeyWordFinder ctx={ctx} terms={terms} lists={lists} query={q} filter={filter} language={language} onOpenOwn={open}

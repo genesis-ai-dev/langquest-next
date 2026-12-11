@@ -7626,6 +7626,7 @@
     },
     "lists": {
       "here": "እዚህ ያሉ ዋና ቃላት",
+      "added": "ቡድንዎ ያከላቸው",
       "from": "ከ{{name}} · {{language}}",
       "inPassage": "በዚህ ክፍል",
       "saidAs": "{{verses}} («{{form}}»)",

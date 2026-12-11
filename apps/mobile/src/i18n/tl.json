@@ -7626,6 +7626,7 @@
     },
     "lists": {
       "here": "Mahahalagang salita rito",
+      "added": "Idinagdag ng iyong team",
       "from": "Mula sa {{name}} · {{language}}",
       "words_one": "{{count, number}} salita",
       "words_other": "{{count, number}} salita",
