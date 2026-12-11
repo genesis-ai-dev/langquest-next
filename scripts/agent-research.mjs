@@ -203,8 +203,12 @@ async function report(dir) {
     const beats = Array.isArray(run?.beats) ? run.beats.filter((b) => Object.hasOwn(BEATS, b)) : [];
     const checked = checkTeamReport(readJson(join(dir, 'team', 'report.json')), { beats, isFile, known });
     const notes = beats.map((b) => [b, readJson(join(dir, 'team', 'scouts', `${b}.json`))]);
-    if (checked) team = { ...checked, lead: 'ok', run };
-    else if (notes.some(([, n]) => n)) {
+    if (checked) {
+      // A topic the editor wrote no line for takes the line of its own team's report.
+      const own = new Map(reportFromScouts(notes, { isFile, known }).beats.map((b) => [b.id, b]));
+      checked.beats = checked.beats.map((b) => (b.result === 'skipped' && own.has(b.id) && notes.some(([id, n]) => id === b.id && n) ? own.get(b.id) : b));
+      team = { ...checked, lead: 'ok', run };
+    } else if (notes.some(([, n]) => n)) {
       console.log('::warning::the editor gave no report: the topic teams\' own reports are the report');
       team = { ...reportFromScouts(notes, { isFile, known }), lead: 'failed', run };
     } else console.log('::warning::the research team left no report and no notes; the dashboard keeps the last report');
