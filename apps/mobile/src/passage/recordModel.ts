@@ -119,7 +119,7 @@ export interface RecordModel {
   feedbackReview: ReviewView | undefined;
   /** This person keeps a draft here. */
   myDraft: boolean;
-  /** The checks that happen next, for asking; empty unless this person asks. */
+  /** The checks that happen next, for asking, and those only an earlier version passed; empty unless this person asks. */
   nextKinds: KindStatus[];
   nextKind: KindStatus | undefined;
   main: RecordMain | null;
@@ -152,8 +152,14 @@ export function recordModel(o: {
   const feedbackReview = o.steps.find((st) => st.kind === 'feedback')?.review;
   const nextStep = p.next;
   // Not a check whose feedback waits for its answer: that one goes back to its reviewer once answered.
-  const nextKinds = o.asker && can.ask && nextStep ? nextStep.kinds.filter((k) => !kindCleared(k, nextStep) && !k.request && k.state !== 'suggestions') : [];
-  const nextKind = nextKinds.find((k) => k.kindId === o.askKindId) ?? nextKinds[0];
+  const suggested = o.asker && can.ask && nextStep ? nextStep.kinds.filter((k) => !kindCleared(k, nextStep) && !k.request && k.state !== 'suggestions') : [];
+  // And, never picked for the person, a check only an earlier version passed (edits never force re-review):
+  // the latest may go to it again (docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md).
+  const again = (k: KindStatus, s: FlowStepStatus) => kindCleared(k, s) && !k.request && !!p.latest && (!k.review || k.review.versionN < p.latest.n);
+  const nextKinds = o.asker && can.ask && nextStep
+    ? p.steps.filter((s) => s.index <= nextStep.index && !s.override).flatMap((s) => s.kinds.filter((k) => suggested.includes(k) || again(k, s)))
+    : [];
+  const nextKind = nextKinds.find((k) => k.kindId === o.askKindId) ?? suggested[0];
   // A check someone asked of this person.
   const myCheck = p.steps.flatMap((st) => st.kinds.map((k) => ({ k, st })))
     .find(({ k }) => k.request && k.request.status === 'open' && !isCompleteState(k.state) && o.mine(k.request));
@@ -442,9 +448,17 @@ export function studyLine(study: StudyProgress): string {
  * check reads as addressed, as derivePassage will say once it is
  * published); a check that makes content (a back translation) is recorded,
  * so it is approved. Then, as on the record, the first step still open and
- * not locked behind a checkpoint, and of it the checks nobody is asked for yet.
+ * not locked behind a checkpoint, and of it the checks nobody is asked for
+ * yet: the first of them is `pick`.
+ *
+ * Publishing a new version also offers again every check an earlier version
+ * passed, up to that step, or all of them once every step is done: edits
+ * after review never force re-review, so none is picked, but the person may
+ * send the new version to any of them (docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md).
  */
-export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: boolean; recordedKindId?: string }): { step: FlowStepStatus; kinds: KindStatus[] } | undefined {
+export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: boolean; recordedKindId?: string }): { kinds: KindStatus[]; pick?: string } | undefined {
+  const offered: KindStatus[] = [];
+  let pick: string | undefined;
   for (const s of p.steps) {
     if (s.override) continue;
     const kinds: KindStatus[] = s.kinds.map((k) => {
@@ -452,11 +466,17 @@ export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: 
       return { ...k, state: o.publishing && state === 'suggestions' ? 'addressed' : state };
     });
     const cleared = (k: KindStatus) => k.kindId === o.recordedKindId || kindCleared(k, s);
-    if (kinds.every(cleared)) continue;
-    const open = kinds.filter((k) => !cleared(k) && !k.request && k.state !== 'suggestions');
-    return open.length ? { step: { ...s, kinds, complete: false }, kinds: open } : undefined;
+    // Not a check already asked for, nor one whose feedback waits for its answer.
+    const askable = (k: KindStatus) => !k.request && k.state !== 'suggestions';
+    if (kinds.every(cleared)) {
+      if (o.publishing) offered.push(...kinds.filter(askable));
+      continue;
+    }
+    offered.push(...kinds.filter((k) => askable(k) && (o.publishing || !cleared(k))));
+    pick = kinds.find((k) => askable(k) && !cleared(k))?.kindId;
+    break;
   }
-  return undefined;
+  return offered.length ? { kinds: offered, ...(pick ? { pick } : {}) } : undefined;
 }
 
 /**

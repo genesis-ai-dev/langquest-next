@@ -41,8 +41,12 @@ import { styles as ps } from './blockStyles';
  */
 export type DoneAsk = { kindId: string; questions: QuestionSpec[] } | { someoneElse: string } | { checkNow: string } | null;
 
-/** The checks a finished version can go to next, with whoever usually does each, and whether its maker does them (nobody else could). */
-export interface DoneNext { kinds: KindStatus[]; targets: Record<string, UsualTarget | undefined>; selfCheck?: boolean }
+/**
+ * The checks a finished version can go to next, the one picked first (none when every check it
+ * could go to was passed before), with whoever usually does each, and whether its maker does them
+ * (nobody else could).
+ */
+export interface DoneNext { kinds: KindStatus[]; pick?: string; targets: Record<string, UsualTarget | undefined>; selfCheck?: boolean }
 
 export function PublishScreen(props: {
   ctx: Ctx; v: PassageView; n: number; first: boolean; cards: string[]; totalMs: number | undefined; bible: string | undefined;
@@ -64,11 +68,12 @@ export function PublishScreen(props: {
   const setText = (f: (prev: string) => string) => draft.set((d) => ({ ...d, text: f(d.text) }));
   const [saying, setSaying] = useState(false);
   const needsNote = !props.first;
-  // Which of the checks next it goes to: the first, unless another is picked (decision 91).
+  // Which of the checks next it goes to: the step's first, unless another is picked (decision 91). A check an
+  // earlier version passed is offered again and never picked for the person (edits never force re-review).
   const [kindId, setKindId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<QuestionSpec[]>([]);
   const kinds = props.next?.kinds ?? [];
-  const next = kinds.find((k) => k.kindId === kindId) ?? kinds[0];
+  const next = kinds.find((k) => k.kindId === kindId) ?? kinds.find((k) => k.kindId === props.next?.pick);
   const nextTarget = next ? props.next?.targets[next.kindId] : undefined;
   // A screen inside the workspace: Back returns to it, never past it.
   useHardwareBack(true, props.onClose);
@@ -127,16 +132,16 @@ export function PublishScreen(props: {
           ) : null}
         </View>
       ) : null}
-      {next ? (
+      {kinds.length ? (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
           <SectionLabel label={t('recording.publish.nextCheck')} />
           {kinds.map((k) => (
             <HelpRow key={k.kindId} of="ask.check">
-              <AskCheckCard ctx={ctx} kindId={k.kindId} name={checkName(k.kindId, v.kinds)} on={k.kindId === next.kindId} radio={kinds.length > 1}
+              <AskCheckCard ctx={ctx} kindId={k.kindId} name={checkName(k.kindId, v.kinds)} on={k.kindId === next?.kindId} radio={kinds.length > 1 || !next}
                 people={checkPeople(v.state, k.kindId).filter((id) => id !== ctx.session.actorId)} last={lastCheckLine(v.p, k.kindId, ctx.name)} onPress={() => setKindId(k.kindId)} />
             </HelpRow>
           ))}
-          {nextTarget ? <TheyAnswer asked={questionsForKind(v.state, next.kindId)} questions={questions} setQuestions={setQuestions} /> : null}
+          {next && nextTarget ? <TheyAnswer asked={questionsForKind(v.state, next.kindId)} questions={questions} setQuestions={setQuestions} /> : null}
         </View>
       ) : null}
       {saying ? (
