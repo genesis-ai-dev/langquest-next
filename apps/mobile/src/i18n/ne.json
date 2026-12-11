@@ -7821,6 +7821,7 @@
     },
     "lists": {
       "here": "यहाँका मुख्य शब्द",
+      "added": "तपाईंको टोलीले थपेका",
       "from": "{{name}}बाट · {{language}}",
       "inPassage": "यो खण्डमा",
       "saidAs": "{{verses}} (“{{form}}”)",

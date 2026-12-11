@@ -40,3 +40,16 @@ Reverse if: translators who record read the Bible's text with the chips and
 find them noisy (the switch then stays off by default, as it is), or a tile's
 sheet is too heavy to open while recording on a low-end phone (it reads the
 word's passages; then it would load them only on asking).
+
+Amended (2026-12-11, Caleb Koster): the words the team made itself (not an
+FIA word, not a word taken from a key-word list; `addedByTeam` in
+`keyTerms/model.ts`) come first, newest first, in their own group "Added by
+your team", on the Key words chip (the release branch has the chip only; the
+Key Words screen's group and the "Recorded word" pill are on main). On the chip the
+group holds every such word of the passage's book, also when the Bible's text
+does not have it: Caleb added a word and found it only under "All key words",
+at the bottom of what can be a long chip, then in a long list there. The chip
+shows 8 of them at a time; the other team words the text has stay under "Key
+words here". On the Key Words screen a word that was only said reads "Recorded
+word" with a waveform pill that plays it (`OurWordPill`, the look of a shared
+word's pill), never "No {language} word yet".
