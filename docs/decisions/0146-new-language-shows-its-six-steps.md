@@ -135,8 +135,11 @@ under it, so one tap on it closes the kind again from anywhere in its
 list. When a kind's rows are in two or more of the team's languages, its
 list is one part for each language, in the order the team's languages are
 listed, each closed at first with its own count ("English · 0 of 18",
-"French · 0 of 2"); a search inside the kind opens every part it finds
-something in, and an open part's heading stays just under the kind's. A
+"French · 0 of 2"). One part opens at a time, and while it is open the
+kind's other languages hide, so seven languages do not push its list down;
+a tap on its heading closes it and brings them back. A search inside the
+kind shows and opens every part it finds something in. An open part's
+heading stays just under the kind's. A
 row with no language counts as English when the team reads English. Caleb
 asked for both (2026-12-10): with a long list open, the kind's heading
 scrolled away, and one Korean Bible could hide among hundreds of English
