@@ -107,9 +107,9 @@
     "supabase": "^3.5.0",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
-    "typescript-eslint": "8.74.0",
+    "typescript-eslint": "8.75.0",
     "vitest": "^5.1.0",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.1"
   },
   "overrides": {
     "eas-cli": {
