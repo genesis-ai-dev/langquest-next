@@ -93,7 +93,7 @@ export function recordPathInput(o: {
       if (!r) return undefined;
       // A check's team reads as one (decision 91): "asked the Peer check team".
       if (r.teamId) { const team = o.teamName(r.teamId) ?? r.team?.name; return team ? t('passage.record.theTeam', { team }) : undefined; }
-      return r.profileId ? o.name(r.profileId) : r.guest?.name;
+      return r.profileId ? o.name(r.profileId, true) : r.guest?.name;
     }
   };
 }
