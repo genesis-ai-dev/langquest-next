@@ -540,6 +540,12 @@ export interface DocHead {
   refs: readonly string[] | null;
   /** The guide set it is one language of (`guideSetOf`), when it is one: a walk leaves out the set's other languages (review P13). */
   set?: string;
+  /**
+   * Of `refs`, what comes whatever a person leaves out of a download (docs/offline-content-plan.md section 6): the
+   * numbering of a guide collection, a Bible, study notes or a dictionary, and a dictionary's index of each book.
+   * With these a phone can say which of an item's documents some passages need, before it holds any of them.
+   */
+  always?: readonly string[];
   /** The files it names that may go between teammates' phones: only a phone's walk reads them (`nearbyDocHeadOf`). */
   files?: readonly LibraryFile[];
   /** The web addresses of files it names that a phone keeps by address (`libraryLinksOf`), as a phone's walk reads them. */
@@ -559,7 +565,22 @@ export function docHeadOf(doc: LibraryDoc): DocHead {
   } catch {
     set = null;
   }
-  return { format: doc.format, refs, ...(set ? { set } : {}) };
+  let always: string[];
+  try {
+    always = alwaysBelow(doc);
+  } catch {
+    always = [];
+  }
+  return { format: doc.format, refs, ...(set ? { set } : {}), ...(always.length > 0 ? { always } : {}) };
+}
+
+/** `DocHead.always` for a document: sorted, each once. */
+function alwaysBelow(doc: LibraryDoc): string[] {
+  switch (doc.format) {
+    case 'collection@1': case 'source@1': case 'helps@1': return [doc.versification].filter(isHash);
+    case 'dictionary@1': return [...new Set([doc.versification, ...doc.books.map((b) => b.doc)].filter(isHash))].sort();
+    default: return [];
+  }
 }
 
 /**

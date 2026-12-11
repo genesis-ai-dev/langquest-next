@@ -2,7 +2,7 @@ import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { HlcClock } from '../src/hlc';
 import type { DocHead, LibraryDoc } from '../src/libraryDocs';
 import { docHeadOf, mediaFileOf } from '../src/libraryDocs';
-import { docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
+import { docsChoiceLeavesOut, docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
 import { foldOrg } from '../src/org';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 
@@ -443,5 +443,77 @@ describe('older versions a phone serves a teammate whose organization data is be
     expect(olderVersionsOf(many, [h('7')], 1)).toEqual([h('6')]);
     // A followed item records only its newest pin.
     expect(olderVersionsOf(library, [h('e')])).toEqual([]);
+  });
+});
+
+// A person's choice of what downloads (docs/offline-content-plan.md section 6): a teammate's phone is not asked for
+// the text of an item the choice leaves out, only for its head, so the download's list can still name it.
+describe('docsChoiceLeavesOut', () => {
+  const numbering = h('f1');
+  const otherNumbering = h('f2');
+  const bible = h('b1');
+  const notes = h('b2');
+  const guides = h('b3');
+  const words = h('b4');
+  const secondBible = h('b5');
+  const lib = org((emit) => {
+    item(emit, 'tpl', 'template', h('1'));
+    item(emit, 'bsb', 'material', bible);
+    item(emit, 'ulb', 'material', secondBible);
+    item(emit, 'notes', 'material', notes);
+    item(emit, 'fia', 'material', guides);
+    item(emit, 'words', 'material', words);
+    for (const itemId of ['bsb', 'ulb', 'notes', 'fia', 'words']) emit('v1.ReferenceRecommended', { itemId, recommended: true });
+  });
+  const heads = new Map<string, DocHead>([
+    [h('1'), { format: 'template@2', refs: [numbering] }],
+    [numbering, { format: 'versification@1', refs: [] }],
+    [otherNumbering, { format: 'versification@1', refs: [] }],
+    [bible, { format: 'source@1', refs: [numbering, h('c1'), h('c2')] }],
+    [h('c1'), { format: 'sourceBook@1', refs: [h('c3')] }],
+    [h('c3'), { format: 'timing@1', refs: [numbering] }],
+    // The second Bible has its own numbering, and shares a book with the first.
+    [secondBible, { format: 'source@1', refs: [otherNumbering, h('c1'), h('c4')], always: [otherNumbering] }],
+    [notes, { format: 'helps@1', refs: [numbering, h('d1')] }],
+    [guides, { format: 'collection@1', refs: [numbering, h('e1'), h('e2')] }],
+    [h('e1'), { format: 'study@2', refs: [numbering] }],
+    [words, { format: 'material@1', refs: [] }]
+  ]);
+  const get = (x: string) => heads.get(x) ?? null;
+  const state = () => {
+    const s = emptyLanguageState();
+    s.template = reg({ itemId: 'tpl', docHash: h('1'), unitPrefix: 'x' });
+    return s;
+  };
+  const list = () => docsThisLanguageUses(lib, state(), get);
+  const leftOut = (includes: Parameters<typeof docsChoiceLeavesOut>[4]) => [...docsChoiceLeavesOut(lib, state(), list(), get, includes)].sort();
+
+  it('leaves nothing out of the first choice, where everything with text is on', () => {
+    expect(leftOut(() => true)).toEqual([]);
+  });
+
+  it('leaves out what lies below an excluded item, held or not, and never its head or the language\'s own numbering', () => {
+    const out = leftOut((type) => type !== 'guides');
+    // Both guides, the one this phone holds and the one it does not.
+    expect(out).toEqual([h('e1'), h('e2')].sort());
+    expect(out).not.toContain(guides);
+    expect(out).not.toContain(numbering);
+  });
+
+  it('asks about each item by its id: one Bible is left out and another stays, with a book they share', () => {
+    const asked: [string, string | undefined][] = [];
+    const out = leftOut((type, itemId) => { asked.push([type, itemId]); return itemId !== 'ulb'; });
+    // The second Bible's own book goes. Its numbering comes whatever is left out, so the list can still say which of
+    // its books some passages need; the book the first Bible names too stays, with its timing.
+    expect(out).toEqual([h('c4')]);
+    expect(asked).toContainEqual(['bible-text', 'bsb']);
+    expect(asked).toContainEqual(['helps', 'notes']);
+    expect(asked).toContainEqual(['guides', 'fia']);
+    // A list of key words is one document: nothing lies below it to ask about.
+    expect(asked.map(([, itemId]) => itemId)).not.toContain('words');
+  });
+
+  it('leaves out everything below when every type is off', () => {
+    expect(leftOut(() => false)).toEqual([h('c1'), h('c2'), h('c3'), h('c4'), h('d1'), h('e1'), h('e2')].sort());
   });
 });

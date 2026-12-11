@@ -16,12 +16,18 @@ import { hasStudyFile } from './studyFiles';
 import { useStudyGuideSet } from './useStudyGuides';
 import { t } from '../i18n';
 import { requestParts } from './contentList';
-import { guideItemName, type ChosenGuide, type ListedBible, type ListPart } from './contentListModel';
+import { guideItemName, type ChosenGuide, type ListAsk, type ListedBible, type ListPart } from './contentListModel';
 
 const NO_UNITS: readonly string[] = [];
 
+/**
+ * Another way to work the parts out than asking the server: a teammate's phone, from what this phone keeps of it
+ * (nearby/teammateList.native.ts). `key` names it, so the list is worked out again when it changes.
+ */
+export interface ListVia { key: string; parts: (ask: Omit<ListAsk, 'get'>) => Promise<ListPart[]> }
+
 /** The list's parts for these passages: null while they are worked out, and while not `shown`. */
-export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: boolean): ListPart[] | null {
+export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: boolean, via?: ListVia): ListPart[] | null {
   const { orgId, languageId, state } = ctx.language;
   const org = ctx.org.state;
   const online = ctx.language.online !== false;
@@ -31,7 +37,8 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
   const { chosen } = useStudyGuideSet(ctx, asked, { entries: false });
   const mine = useMyBibles(ctx.session.actorId, orgId, languageId).list;
   const [parts, setParts] = useState<{ key: string; parts: ListPart[] } | null>(null);
-  const key = asked.join('\n');
+  const units = asked.join('\n');
+  const key = `${via?.key ?? ''}\n${units}`;
 
   const guides = useMemo(() => {
     const out = new Map<string, ChosenGuide>();
@@ -40,7 +47,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
   }, [chosen, org?.library]);
 
   useEffect(() => {
-    if (!shown || !state || !key) return;
+    if (!shown || !state || !units) return;
     let live = true;
     const run = async () => {
       const library = org?.library ?? {};
@@ -57,8 +64,10 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
         bibles.push({ itemId: m.itemId, name: m.name, biblebrain: true, keep: !!bible?.offline.audio });
       }
       // A browser keeps no study files (study/studyFiles.ts), so there every file is still to fetch.
-      const have = (f: ContentFile) => (f.hash ? !!store?.has(f.hash) : !!f.url && Platform.OS !== 'web' && hasStudyFile(f.url));
-      const found = await requestParts({ org, state, unitIds: key.split('\n'), bibles, guides }, { orgId, online, have, sizes: documentSizes });
+      // LangQuest's copy of a publisher's file is named by hash and by address: a phone may hold it under either.
+      const have = (f: ContentFile) => (!!f.hash && !!store?.has(f.hash)) || (!!f.url && Platform.OS !== 'web' && hasStudyFile(f.url));
+      const ask = { org, state, unitIds: units.split('\n'), bibles, guides };
+      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes });
       if (live) setParts({ key, parts: found });
     };
     run().catch((e: unknown) => { noteExpected('content list', e); if (live) setParts({ key, parts: [] }); });
@@ -66,7 +75,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
     // The language's state changes many times a second while it syncs: the list is worked out for the passages
     // asked, and again when what they are offered could have changed (the organization, the picks, the guides).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names the passages, and the state is read when the list is worked out
-  }, [shown, key, orgId, online, org, mine, guides, store, !!state]);
+  }, [shown, key, via, orgId, online, org, mine, guides, store, !!state]);
 
   return shown && parts && parts.key === key ? parts.parts : null;
 }

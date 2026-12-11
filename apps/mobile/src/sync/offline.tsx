@@ -12,7 +12,7 @@
 import { unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { Card, GhostBtn, Header, HelpInfo, Ico, MovingBar, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, type IconName } from '../ui/kit';
@@ -36,15 +36,15 @@ import { DownloadSheet } from './DownloadSheet';
 import { useServerDownload } from './useBookDownload';
 import type { ServerDownloadView } from './useBookDownload.native';
 import type { WaitReason } from './bookDownloadModel';
-import { choiceOfUnit, NO_CHOICE, withChoice, type ContentChoice, type ContentTypeId } from '@langquest-next/core';
+import { choiceOfUnit, NO_CHOICE, type ContentTypeId } from '@langquest-next/core';
 import { formatBytes, formatPercent } from '../i18n/format';
 import { shareOfRoom } from '../study/keptVideosModel';
 import { useRoom } from './useRoom';
 import { ContentRows } from '../study/ContentRows';
-import { listRows, listTotal, type ListPart, type ListRow } from '../study/contentListModel';
+import { listTotal, type ListRow } from '../study/contentListModel';
 import { askToFree, contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice';
 import { useContentChoice } from './useContentChoice';
-import { useContentList } from '../study/useContentList';
+import { useListChoice } from './useListChoice';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
@@ -285,23 +285,6 @@ function ChangeSheet(props: {
       <ContentRows testID="keep-change-list" rows={props.rows} onToggle={props.onToggle} />
     </Sheet>
   );
-}
-
-/**
- * A list for some passages, with the choice a person is making in it: the parts worked out (study/useContentList.ts),
- * the rows they come to under the choice so far, and the switch. `start`: the choice the list opens with. A browser
- * keeps no study files (study/studyFiles.ts), so there the list has no guides' files and no videos to offer.
- */
-function useListChoice(ctx: Ctx, unitIds: readonly string[], shown: boolean, start: ContentChoice): {
-  rows: ListRow[] | null; choice: ContentChoice; toggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void; reset: () => void;
-} {
-  const content = useContentChoice(ctx);
-  const [mine, setMine] = useState<ContentChoice | null>(null);
-  const choice = mine ?? start;
-  const found = useContentList(ctx, unitIds, shown);
-  const parts: ListPart[] | null = found && Platform.OS === 'web' ? found.filter((p) => p.type !== 'videos' && p.type !== 'guides') : found;
-  const rows = parts ? listRows(parts, choice, content.offered) : null;
-  return { rows, choice, toggle: (type, itemId, on) => setMine(withChoice(choice, type, itemId, on)), reset: () => setMine(null) };
 }
 
 /** This device's free room and the part of it the download takes, as words and a bar; nothing where the room is not known. */

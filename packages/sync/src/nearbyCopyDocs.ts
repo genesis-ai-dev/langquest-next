@@ -1,5 +1,5 @@
-import { canonicalJson, docHeadOf, isHash, validateDoc, type DocHead, type LanguageState, type LibraryDoc, type LibraryFile, type OrgState } from '@langquest-next/core';
-import { bytesToHex, docsThisLanguageSetsUp, docsThisLanguageUses, formatMayGoInStartingCopy, labelKeysOf, mayGoInStartingCopy, olderVersionsOf, utf8Encode, type Sha256 } from '@langquest-next/core/nearby';
+import { canonicalJson, contentTypeOfFormat, docHeadOf, documentSizeOf, isDocumentSize, isHash, validateDoc, type ContentFile, type ContentTypeId, type DocumentSize, type SizePart, type DocHead, type LanguageState, type LibraryDoc, type LibraryFile, type OrgState } from '@langquest-next/core';
+import { bytesToHex, docsChoiceLeavesOut, docsThisLanguageSetsUp, isItemHeadFormat, docsThisLanguageUses, formatMayGoInStartingCopy, labelKeysOf, mayGoInStartingCopy, olderVersionsOf, utf8Encode, type Sha256 } from '@langquest-next/core/nearby';
 import { labelsText, type NearbyLabels } from './nearbyCopyLabels';
 import { askText, CopyRefused, isNo, partOf, type CopyAsk, type CopyAsker, type CopyNo, type CopyNoReason, type CopyPart } from './nearbyCopyPaging';
 import { sharedHashesOf, sharedText, type NearbyShared } from './nearbyCopyShared';
@@ -82,7 +82,136 @@ export interface NearbyLibrary {
   labels?: NearbyLabels;
   /** The Bibles other organizations share that the team reads (`copy-shared`, review item 9): on the list, served and asked of a teammate. */
   shared?: NearbyShared;
+  /**
+   * What this phone's person includes in a download (docs/offline-content-plan.md section 6): whether a type of
+   * reference material, for one item, is offered by the admins and included by the choice this phone remembers or by
+   * that of any passage it keeps. A document below an item that is not is not asked of a teammate
+   * (`docsChoiceLeavesOut`); its head still is. Absent, or answering null, every document is asked for, as before.
+   */
+  includes?(): Promise<ContentIncludes | null>;
+  /** Sizes between phones (`doc-sizes`): served to a teammate and asked of one. Absent, neither. */
+  sizes?: NearbySizes;
 }
+
+/**
+ * What one document brings, as a teammate's phone says it (`copy-ask` `sizes`): its size by type, and of the files it
+ * names those the teammate holds, by type and chapter as a size's own files are.
+ */
+export interface DocOffer {
+  hash: string;
+  size: DocumentSize;
+  here: SizePart[];
+}
+
+/**
+ * Sizes between phones (`doc-sizes`, docs/offline-content-plan.md section 6). A phone that serves them says whether it
+ * holds a file a document names; one that asks keeps a teammate's answer for the download's list.
+ */
+export interface NearbySizes {
+  /** Is this file a document names on this phone: by hash in its file store, or by address in its study folder? */
+  holds(file: ContentFile): boolean;
+  /**
+   * Of these items' heads, each with documents below it that this phone lacks, those whose sizes it would ask this
+   * teammate for now: none it asked the same teammate about a short while ago. Absent, this phone asks for none.
+   */
+  wanted?(installKey: string, heads: readonly string[]): Promise<readonly string[]>;
+  /** Keep a teammate's answer for one item, in place of its answer before. */
+  note?(installKey: string, head: string, docs: readonly DocOffer[]): Promise<void>;
+}
+
+/** The most documents one `sizes` answer names, and the most characters it may be: FIA's English guides are about 1,500. */
+export const COPY_SIZES_MAX_COUNT = 5_000;
+export const COPY_SIZES_MAX_CHARS = 4 * 1024 * 1024;
+
+/**
+ * One item's `sizes` answer: every document below `head` that this phone holds and may serve, each with its size
+ * (`documentSizeOf`, its text counted in bytes) and what this phone holds of the files it names. Documents are read one
+ * at a time; one that cannot be read is left out.
+ */
+export async function docSizesText(docs: NearbyDocs, head: string, holds: (file: ContentFile) => boolean, servable: (hash: string) => boolean): Promise<string> {
+  const top = await docs.head(head);
+  const out: [string, DocumentSize, SizePart[]][] = [];
+  const seen = new Set<string>([head]);
+  const queue = (top?.refs ?? []).filter(isHash);
+  while (queue.length > 0 && out.length < COPY_SIZES_MAX_COUNT) {
+    const hash = queue.pop()!;
+    if (seen.has(hash)) continue;
+    seen.add(hash);
+    if (!servable(hash)) continue;
+    const at = await docs.head(hash).catch(() => null);
+    if (!at) continue;
+    for (const r of at.refs ?? []) if (isHash(r) && !seen.has(r)) queue.push(r);
+    // What the language is set up with (a numbering) always comes, and is not a download's to count.
+    const type = contentTypeOfFormat(at.format);
+    if (type === null || type === 'setup') continue;
+    const text = await docs.text(hash).catch(() => null);
+    if (text === null) continue;
+    let doc: LibraryDoc;
+    try { doc = JSON.parse(text) as LibraryDoc; } catch { continue; }
+    if (validateDoc(doc) !== null) continue;
+    out.push([hash, documentSizeOf(doc, utf8Encode(text).length), documentSizeOf(doc, 0, undefined, (file) => !holds(file)).files]);
+  }
+  return JSON.stringify(out.sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+}
+
+const isSizePart = (p: unknown): p is SizePart => isDocumentSize({ v: 1, type: 'setup', text: 0, files: [p] });
+
+/** A teammate's `sizes` answer as offers: null unless it is a list of documents, each a hash with a size this build reads, no more than the bound. */
+export function parseDocSizes(text: string): DocOffer[] | null {
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return null; }
+  if (!Array.isArray(raw) || raw.length > COPY_SIZES_MAX_COUNT) return null;
+  const out: DocOffer[] = [];
+  const seen = new Set<string>();
+  for (const row of raw) {
+    if (!Array.isArray(row) || row.length !== 3) return null;
+    const [hash, size, here] = row as unknown[];
+    if (!isHash(hash) || seen.has(hash) || !isDocumentSize(size) || !Array.isArray(here) || !here.every(isSizePart)) return null;
+    seen.add(hash);
+    out.push({ hash, size, here: here as SizePart[] });
+  }
+  return out;
+}
+
+/**
+ * The sizes a phone lacks for its download's list, asked of one teammate that names `doc-sizes`
+ * (docs/offline-content-plan.md section 6): for each item's head on this phone's list with a document below it that
+ * is not here, left out by the person's choice or not held by anyone met yet, one `sizes` ask, kept as it comes
+ * (`NearbySizes.note`). A teammate that will not answer one costs that item, never the session; a dropped link throws.
+ * How many items were answered.
+ */
+export async function takeDocSizes(asker: CopyAsker, library: NearbyLibrary, installKey: string, local: <T>(work: () => Promise<T>) => Promise<T> = (work) => work()): Promise<number> {
+  const sizes = library.sizes;
+  if (!sizes?.wanted || !sizes.note) return 0;
+  const heads = await local(async () => {
+    const walk = await docsWalkOf(library);
+    const lackingBelow = walk.list.filter((h) => {
+      const head = walk.heads.get(h);
+      return !!head && isItemHeadFormat(head.format) && (head.refs ?? []).some((r) => isHash(r) && !walk.heads.get(r));
+    });
+    return lackingBelow.length > 0 ? [...(await sizes.wanted!(installKey, lackingBelow))].filter((h) => lackingBelow.includes(h)) : [];
+  });
+  let answered = 0;
+  for (const head of heads) {
+    let text: string;
+    try {
+      text = await askText(asker, { part: 'sizes', hash: head }, COPY_SIZES_MAX_CHARS);
+    } catch (err) {
+      if (err instanceof OfflineError) throw err;
+      // Past its bound: this teammate is asked nothing more. Any other refusal costs this item only.
+      if (err instanceof CopyRefused && err.reason === 'malformed') break;
+      continue;
+    }
+    const docs = parseDocSizes(text);
+    if (!docs) break;
+    await local(async () => { await sizes.note!(installKey, head, docs).catch(() => undefined); });
+    answered += 1;
+  }
+  return answered;
+}
+
+/** Does a person's choice include this type of reference material for this item (none: a Bible that is no item here)? */
+export type ContentIncludes = (type: ContentTypeId, itemId: string | undefined) => boolean;
 
 /**
  * The documents a language's list once named on this phone (`NearbyKeep.listedDocs`, 2026-11-24, review item 17): a
@@ -124,7 +253,8 @@ export class LibraryDocsSender {
     private readonly scope: () => Promise<{ org: Pick<OrgState, 'library' | 'recommendations'>; state: LanguageState } | null>,
     private readonly labels?: NearbyLabels,
     private readonly before?: NearbyListedDocs,
-    private readonly shared?: NearbyShared
+    private readonly shared?: NearbyShared,
+    private readonly sizes?: NearbySizes
   ) {}
 
   /** A teammate's own library: its state as it stands. */
@@ -132,7 +262,7 @@ export class LibraryDocsSender {
     return new LibraryDocsSender(library.docs, async () => {
       const org = library.org();
       return org ? { org, state: withKeptLinks(library.language(), await library.keptPassageLinks?.()) } : null;
-    }, library.labels, before, library.shared);
+    }, library.labels, before, library.shared, library.sizes);
   }
 
   /**
@@ -232,6 +362,30 @@ export class LibraryDocsSender {
       const part = partOf(got, ask.after);
       return part ? { part: 'held', ...part } : 'not-allowed';
     }
+    if (ask.part === 'sizes') {
+      const sizes = this.sizes;
+      const head = ask.hash;
+      if (!sizes || !docs || !head) return 'not-allowed';
+      const key = `sizes:${head}`;
+      let text = this.texts.get(key);
+      if (!text) {
+        // One item's sizes at a time, as one language's names are: each is worked out again if asked again.
+        for (const k of [...this.texts.keys()]) if (k.startsWith('sizes:')) this.texts.delete(k);
+        text = this.list().then((l): Promise<string | CopyNoReason> => (
+          l.servable.has(head) ? docSizesText(docs, head, (file) => sizes.holds(file), (h) => l.servable.has(h)) : Promise.resolve<CopyNoReason>('not-allowed')
+        )).catch((): CopyNoReason => 'not-here');
+        this.texts.set(key, text);
+      }
+      const got = await text;
+      if (isNo(got)) {
+        this.texts.delete(key);
+        return got;
+      }
+      const part = partOf(got, ask.after);
+      if (!part) return 'not-allowed';
+      if (part.next === null) this.texts.delete(key);
+      return { part: 'sizes', ...part };
+    }
     if (ask.part !== 'doc') return 'not-allowed';
     const hash = ask.hash;
     if (!hash || !docs || !(await this.list()).servable.has(hash)) return 'not-allowed';
@@ -291,7 +445,17 @@ async function docsWalkOf(library: NearbyLibrary): Promise<{ list: string[]; hea
 export async function docsLackingOf(library: NearbyLibrary): Promise<string[]> {
   const { list, heads } = await docsWalkOf(library);
   const unreadable = await library.docs.unreadable?.().catch(() => null) ?? new Set<string>();
-  return list.filter((h) => heads.get(h) === null && !unreadable.has(h));
+  const leftOut = await docsLeftOutOf(library, list, heads);
+  return list.filter((h) => heads.get(h) === null && !unreadable.has(h) && !leftOut.has(h));
+}
+
+/** Of a phone's list, the documents its person's choice leaves out (`NearbyLibrary.includes`): none where it has no say. */
+export async function docsLeftOutOf(library: NearbyLibrary, list: readonly string[], heads: ReadonlyMap<string, DocHead | null>): Promise<ReadonlySet<string>> {
+  const org = library.org();
+  const includes = org ? (await library.includes?.().catch(() => null)) ?? null : null;
+  if (!org || !includes) return new Set();
+  const state = withKeptLinks(library.language(), await library.keptPassageLinks?.());
+  return docsChoiceLeavesOut(org, state, list, (h) => heads.get(h) ?? null, includes);
 }
 
 /**
@@ -401,6 +565,8 @@ export async function takeLibraryDocs(
   const offered = library.worn?.() !== true;
   const links = await library.keptPassageLinks?.();
   const shared = await local(() => sharedHashesOf(library.shared));
+  // What the person's choice leaves out is not asked for (docs/offline-content-plan.md section 6).
+  const includes = await local(async () => (await library.includes?.().catch(() => null)) ?? null);
   // The list and what this phone holds of it, read until the list stops growing.
   const lacking = () => local(async () => {
     for (;;) {
@@ -413,7 +579,8 @@ export async function takeLibraryDocs(
         for (const h of fresh) here.set(h, await library.docs.head(h).catch(() => null));
         continue;
       }
-      const wanted = list.filter((h) => here.get(h) === null && !asked.has(h) && !skipped.has(h) && !unreadable.has(h));
+      const leftOut = includes ? docsChoiceLeavesOut(org, state, list, get, includes) : null;
+      const wanted = list.filter((h) => here.get(h) === null && !asked.has(h) && !skipped.has(h) && !unreadable.has(h) && !leftOut?.has(h));
       if (!how.part) return wanted;
       // What the language is set up with first (2026-12-07): alone right after the events, ahead of the rest after the files.
       const setsUp = new Set(docsThisLanguageSetsUp(org, state, get));

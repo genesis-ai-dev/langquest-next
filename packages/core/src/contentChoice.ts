@@ -183,3 +183,15 @@ export function unitsByChoice(unitIds: Iterable<string>, choiceOf: (unitId: stri
   }
   return [...groups.values()];
 }
+
+/**
+ * Does anything on this device include a type for an item: the remembered choice, or the choice kept with any passage?
+ * What a phone asks a teammate for (docs/offline-content-plan.md section 6): the text of an item nobody here chose is
+ * not asked for, and a book downloaded with its guides still gets them after the remembered choice changed.
+ */
+export function includedAnywhere(choice: ContentChoice | null | undefined, kept: KeptChoices | null | undefined, type: string, itemId?: string): boolean {
+  if (choiceIncludes(choice, type, itemId)) return true;
+  if (!kept) return false;
+  const used = new Set(Object.values(kept.units));
+  return [...used].some((i) => kept.sets[i] !== undefined && choiceIncludes(kept.sets[i], type, itemId));
+}

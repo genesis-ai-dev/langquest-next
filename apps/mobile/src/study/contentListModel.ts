@@ -146,7 +146,26 @@ export function askedDocs(items: readonly AskedItem[]): string[] {
 }
 
 /** One item's share of one type. `size` null: not known (a document's size could not be had, or Bible Brain's recordings). */
-export interface ListPart { type: ContentTypeId; itemId: string; name: string; size: TypeSize | null; fixed?: 'onlineOnly' }
+export interface ListPart {
+  type: ContentTypeId; itemId: string; name: string; size: TypeSize | null; fixed?: 'onlineOnly';
+  /** In a list from a teammate's phone (`fromTeammate`): the bytes of `size` that phone holds; null when it never said. */
+  there?: number | null;
+}
+
+/**
+ * A list from a teammate's phone (docs/offline-content-plan.md section 6): each part of what is still to fetch, with
+ * what of it that phone holds. `there` is the same items summed over only what the teammate's phone has (`listParts`
+ * with those sizes); a part it has nothing of holds 0. A part whose size nothing here can say (a document this phone
+ * lacks that the teammate's phone was never asked about, over Bluetooth alone) holds null: it keeps its switch, and
+ * the session brings what that phone has.
+ */
+export function fromTeammate(need: readonly ListPart[], there: readonly ListPart[]): ListPart[] {
+  const held = new Map(there.map((p) => [`${p.type}/${p.itemId}`, p.size ? p.size.bytes : null]));
+  return need.map((p) => {
+    const theirs = held.get(`${p.type}/${p.itemId}`);
+    return { ...p, there: !p.size || theirs === null ? null : Math.min(theirs ?? 0, p.size.bytes) };
+  });
+}
 
 const TYPES_OF: Record<AskedItem['kind'], readonly ContentTypeId[]> = { source: ['bible-text', 'bible-audio'], guide: ['guides', 'videos'], helps: ['helps', 'videos'] };
 
@@ -206,9 +225,12 @@ export interface ListRow {
   atLeast: boolean;
   unknown: boolean;
   on: boolean;
-  fixed?: 'onlineOnly';
+  /** No switch: a licence keeps it online, or (from a teammate's phone) that phone has none of it. */
+  fixed?: 'onlineOnly' | 'notThere';
   /** Nothing of it is left to fetch: it is on this phone already. */
   here: boolean;
+  /** In a list from a teammate's phone: the bytes of `bytes` that phone holds, which is what the download brings. */
+  there?: number;
 }
 
 /**
@@ -219,31 +241,41 @@ export interface ListRow {
  */
 export function listRows(parts: readonly ListPart[], choice: ContentChoice | null | undefined, offered: (type: ContentTypeId) => boolean): ListRow[] {
   const rows: ListRow[] = [];
+  const teammate = parts.some((p) => p.there !== undefined);
+  const hereAlready = (p: ListPart) => !!p.size && p.size.bytes === 0 && p.size.unsized === 0;
+  // Why a part has no switch: a licence, or a teammate's phone with none of what this phone still lacks.
+  const fixedOf = (p: ListPart): ListRow['fixed'] => p.fixed ?? (teammate && !hereAlready(p) && p.there === 0 ? 'notThere' : undefined);
   const sum = (ps: readonly ListPart[]) => {
     const sized = ps.filter((p) => p.size);
     return {
       bytes: sized.reduce((n, p) => n + p.size!.bytes, 0),
       atLeast: sized.some((p) => p.size!.unsized > 0) || (sized.length > 0 && sized.length < ps.length),
       unknown: sized.length === 0,
-      here: ps.length > 0 && sized.length === ps.length && sized.every((p) => p.size!.bytes === 0 && p.size!.unsized === 0)
+      here: ps.length > 0 && sized.length === ps.length && sized.every(hereAlready),
+      ...(teammate ? { there: ps.reduce((n, p) => n + (p.there ?? 0), 0) } : {})
     };
   };
   for (const t of CONTENT_TYPES) {
     if (!offered(t.id)) continue;
     const mine = parts.filter((p) => p.type === t.id);
     if (mine.length === 0) continue;
-    const open = mine.filter((p) => !p.fixed);
-    const one = (p: ListPart, key: string, withName: boolean): ListRow => ({
-      key, type: t.id, ...(withName ? { itemId: p.itemId, name: p.name } : { sub: p.name }), ...sum([p]),
-      on: !p.fixed && choiceIncludes(choice, t.id, p.itemId), ...(p.fixed ? { fixed: p.fixed } : {})
-    });
+    const open = mine.filter((p) => !fixedOf(p));
+    const one = (p: ListPart, key: string, withName: boolean): ListRow => {
+      const fixed = fixedOf(p);
+      return {
+        key, type: t.id, ...(withName ? { itemId: p.itemId, name: p.name } : { sub: p.name }), ...sum([p]),
+        on: !fixed && choiceIncludes(choice, t.id, p.itemId), ...(fixed ? { fixed } : {})
+      };
+    };
     if (t.id === 'videos') {
-      rows.push({ key: t.id, type: t.id, ...sum(open), on: choiceIncludes(choice, t.id) });
+      // From a teammate's phone with none of them, the row says so and has no switch.
+      const none = teammate && open.length === 0;
+      rows.push({ key: t.id, type: t.id, ...sum(none ? mine : open), on: !none && choiceIncludes(choice, t.id), ...(none ? { fixed: 'notThere' as const } : {}) });
     } else if (mine.length === 1) {
       rows.push(one(mine[0]!, t.id, false));
     } else {
       // The type's own row is on while any of its items is: its switch turns them all.
-      rows.push({ key: t.id, type: t.id, ...sum(open.filter((p) => choiceIncludes(choice, t.id, p.itemId))), on: open.some((p) => choiceIncludes(choice, t.id, p.itemId)), ...(open.length ? {} : { fixed: 'onlineOnly' as const }) });
+      rows.push({ key: t.id, type: t.id, ...sum(open.filter((p) => choiceIncludes(choice, t.id, p.itemId))), on: open.some((p) => choiceIncludes(choice, t.id, p.itemId)), ...(open.length ? {} : { fixed: mine.every((p) => fixedOf(p) === 'notThere') ? 'notThere' as const : 'onlineOnly' as const }) });
       for (const p of mine) rows.push(one(p, `${t.id}/${p.itemId}`, true));
     }
   }
@@ -257,8 +289,9 @@ export function listTotal(rows: readonly ListRow[]): { bytes: number; atLeast: b
   let atLeast = false;
   for (const r of rows) {
     if (!r.on || r.fixed || (r.itemId === undefined && withItems.has(r.type))) continue;
-    bytes += r.bytes;
-    atLeast ||= r.atLeast || r.unknown;
+    // From a teammate's phone, what that phone holds is what comes.
+    bytes += r.there ?? r.bytes;
+    atLeast ||= r.unknown || (r.there === undefined && r.atLeast);
   }
   return { bytes, atLeast };
 }
@@ -268,10 +301,18 @@ export function guideItemName(library: OrgState['library'] | undefined, key: str
   return libraryItemView(library ?? {}, key)?.name || fallback;
 }
 
-/** What a row says of its size: what is still to fetch, that it is here, or why no size can be said. */
-export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed'>): string {
-  if (row.fixed) return t('contentList.onlineOnly');
+/**
+ * What a row says of its size: what is still to fetch, that it is here, or why no size can be said. In a list from a
+ * teammate's phone (`teammate`, their name): what that phone has of it, in part or not at all, and that a licence
+ * needs a connection.
+ */
+export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there'>, teammate?: string): string {
+  if (row.fixed === 'notThere') return t('contentList.notThere', { name: teammate ?? '' });
+  if (row.fixed) return teammate === undefined ? t('contentList.onlineOnly') : t('contentList.needsConnection');
   if (row.here) return t('contentList.here');
   if (row.unknown) return t('contentList.unknown');
+  if (row.there !== undefined) {
+    return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: formatBytes(row.there), size: formatBytes(row.bytes) }) : formatBytes(row.bytes);
+  }
   return row.atLeast ? t('contentList.atLeast', { size: formatBytes(row.bytes) }) : formatBytes(row.bytes);
 }

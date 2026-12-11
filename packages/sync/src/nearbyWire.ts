@@ -134,8 +134,12 @@ export type Message =
    * `shared`, also from 2026-11-24 and only to a phone whose Hello names `copy-shared` (review item 9): the rows of
    * what other organizations share that the sender keeps for the Bibles this language reads (`library-shared:material`,
    * other organizations' shared sources in the team's languages), as a JSON list.
+   *
+   * `sizes`, from 2026-12-11 and only to a phone whose Hello names `doc-sizes` (docs/offline-content-plan.md section 6):
+   * for the item whose head is `hash`, each document below it that the sender holds, with its size by type and what the
+   * sender holds of its files, as a JSON list (`docSizesText`). What a download's list from a teammate's phone says.
    */
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string }
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared' | 'sizes'; stream?: string; after?: string; hash?: string; lang?: string }
   /**
    * `seq`, from 2026-11-24 and only on a `rows` part: the seq of the sender's checkpoint those rows belong to, so a
    * newcomer resumes a fill only from a teammate whose checkpoint its copy came from (review item 4). An older phone
@@ -322,7 +326,7 @@ function read(t: string, o: Raw): Message | null | undefined {
     }
     case 'copy-ask': {
       const { part, stream, after, hash, lang } = o;
-      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
+      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared', 'sizes'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
       if (!optionalIs(lang, isLang)) return null;
       return {
         t, part, ...optional('stream', stream as string | undefined), ...optional('after', after as string | undefined), ...optional('hash', hash as string | undefined),

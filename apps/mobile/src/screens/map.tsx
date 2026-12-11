@@ -42,6 +42,7 @@ import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { useEarlierSections } from '../breakup/useEarlierSections';
 import { ActiveFilter, BookBar, BookColumn, ChapterTileView, FilterSheet, FullKey, NextLink, PassageRow, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
 import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
+import { TeammateListSheet } from '../map/TeammateListSheet';
 import { useBookTeammate } from '../map/useBookTeammate';
 import { HelpRow } from '../helpMode/helpBadge';
 import { chapterColumns } from '../ui/layout';
@@ -334,8 +335,11 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
 function SectionDownload(props: { ctx: Ctx; languageId: string; unitIds: readonly string[]; name: string; testID: string }) {
   const teammate = useBookTeammate(props.ctx, props.languageId, props.unitIds, props.name);
   return (
-    <GroupDownloadButton ctx={props.ctx} unitIds={props.unitIds} name={props.name} testID={props.testID}
-      teammate={teammate.offer} openDownload={teammate.openDownload} wait={teammate.wait} />
+    <>
+      <GroupDownloadButton ctx={props.ctx} unitIds={props.unitIds} name={props.name} testID={props.testID}
+        teammate={teammate.offer} openDownload={teammate.openDownload} wait={teammate.wait} />
+      <TeammateListSheet ctx={props.ctx} list={teammate.list} />
+    </>
   );
 }
 
@@ -669,6 +673,7 @@ export function BookMap(ctx: Ctx) {
   const bookOffline = (
     <>
       <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} openDownload={teammate.openDownload} testID="book-offline" />
+      <TeammateListSheet ctx={ctx} list={teammate.list} />
       {languageId ? <NearbySaveBar ctx={ctx} languageId={languageId} unitIds={unitIds} what={title} /> : null}
     </>
   );

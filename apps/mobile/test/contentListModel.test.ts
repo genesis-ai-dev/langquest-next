@@ -3,7 +3,7 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
-import { askedDocs, askedItems, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart } from '../src/study/contentListModel';
+import { askedDocs, askedItems, fromTeammate, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart } from '../src/study/contentListModel';
 import { keysToFree } from '../src/sources/offlineModel';
 
 // A download's list (docs/offline-content-plan.md section 2): the items the passages have, under the
@@ -168,6 +168,58 @@ describe('the rows of the list', () => {
     expect(rowSizeWords(row(part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' })))).toBe('Plays online only');
     // An unknown size makes the total "at least".
     expect(listTotal(listRows([part('helps', 'n', 0, { size: null })], NO_CHOICE, all))).toEqual({ bytes: 0, atLeast: true });
+  });
+});
+
+describe("the list from a teammate's phone", () => {
+  const MB = 1024 * 1024;
+  const part = (type: ListPart['type'], itemId: string, bytes: number, more: Partial<ListPart> = {}): ListPart => ({ type, itemId, name: itemId.toUpperCase(), size: { bytes, files: 1, unsized: 0 }, ...more });
+  const all = () => true;
+  const need = [part('bible-text', 'bsb', 2 * MB), part('bible-audio', 'bsb', 85 * MB), part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' }),
+    part('guides', 'fia', 35 * MB), part('helps', 'notes', 0, { size: { bytes: 0, files: 0, unsized: 0 } }), part('videos', 'fia', 300 * MB)];
+  const theirs = [part('bible-text', 'bsb', 2 * MB), part('bible-audio', 'bsb', 60 * MB), part('guides', 'fia', 0), part('videos', 'fia', 0)];
+
+  it('says what the phone has of each part, never more than this phone lacks', () => {
+    const parts = fromTeammate(need, theirs);
+    expect(parts.map((p) => [p.type, p.itemId, p.there])).toEqual([
+      ['bible-text', 'bsb', 2 * MB], ['bible-audio', 'bsb', 60 * MB], ['bible-audio', 'bb', null], ['guides', 'fia', 0], ['helps', 'notes', 0], ['videos', 'fia', 0]
+    ]);
+    expect(fromTeammate([part('guides', 'fia', MB)], [part('guides', 'fia', 5 * MB)])[0]!.there).toBe(MB);
+  });
+
+  it('gives a switch only to what that phone can bring, and says why the others have none', () => {
+    const rows = listRows(fromTeammate(need, theirs), withChoice(NO_CHOICE, 'videos', undefined, true), all);
+    const words = Object.fromEntries(rows.map((r) => [r.key, rowSizeWords(r, 'Sam')]));
+    expect(words).toEqual({
+      'bible-text': '2 MB',
+      'bible-audio': "Sam's phone has 60 MB of 85 MB", 'bible-audio/bsb': "Sam's phone has 60 MB of 85 MB", 'bible-audio/bb': 'Needs a connection',
+      guides: "Not on Sam's phone", helps: 'On this device', videos: "Not on Sam's phone"
+    });
+    expect(rows.filter((r) => r.fixed).map((r) => [r.key, r.fixed, r.on])).toEqual([['bible-audio/bb', 'onlineOnly', false], ['guides', 'notThere', false], ['videos', 'notThere', false]]);
+    // The download is what that phone holds of what is switched on.
+    expect(listTotal(rows)).toEqual({ bytes: 62 * MB, atLeast: false });
+  });
+
+  it('counts videos the phone has some of, and a type none of whose items it has says so', () => {
+    const rows = listRows(fromTeammate([part('videos', 'fia', 300 * MB), part('videos', 'dict', 10 * MB), part('helps', 'a', MB), part('helps', 'b', MB)], [part('videos', 'dict', 10 * MB)]),
+      withChoice(NO_CHOICE, 'videos', undefined, true), all);
+    expect(rows.find((r) => r.key === 'videos')).toMatchObject({ on: true, bytes: 10 * MB, there: 10 * MB });
+    expect(rows.find((r) => r.key === 'helps')).toMatchObject({ on: false, fixed: 'notThere' });
+    expect(listTotal(rows).bytes).toBe(10 * MB);
+  });
+
+  it('keeps the switch on a part nothing here can size, and says the total is at least what is known', () => {
+    const rows = listRows(fromTeammate([part('guides', 'fia', 0, { size: null }), part('helps', 'n', MB)], [part('guides', 'fia', 0, { size: null }), part('helps', 'n', MB)]), NO_CHOICE, all);
+    expect(rows.find((r) => r.key === 'guides')).toMatchObject({ on: true, unknown: true });
+    expect(rows.find((r) => r.key === 'guides')!.fixed).toBeUndefined();
+    expect(rowSizeWords(rows.find((r) => r.key === 'guides')!, 'Sam')).toBe('Size not known yet');
+    expect(listTotal(rows)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  it('leaves a list from the server as it was', () => {
+    const rows = listRows(need, NO_CHOICE, all);
+    expect(rows.every((r) => r.there === undefined)).toBe(true);
+    expect(rowSizeWords(rows.find((r) => r.key === 'bible-audio/bb')!)).toBe('Plays online only');
   });
 });
 

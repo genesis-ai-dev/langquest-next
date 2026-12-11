@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  choiceByType, choiceIncludes, choiceOfUnit, choiceText, forgetUnits, itemKey, keepUnitsWith, NO_CHOICE, readChoice, readKeptChoices, unitsIncluding, withChoice
+  choiceByType, choiceIncludes, choiceOfUnit, choiceText, forgetUnits, includedAnywhere, itemKey, keepUnitsWith, NO_CHOICE, NO_KEPT_CHOICES, readChoice, readKeptChoices, unitsIncluding, withChoice
 } from '../src/contentChoice';
 
 describe('what a person includes in a download', () => {
@@ -92,5 +92,24 @@ describe('the choice kept with each downloaded passage', () => {
     expect(unitsIncluding(kept, NO_CHOICE, all, 'bible-audio', 'bsb')).toEqual(['LUK.1', 'ACT.1']);
     expect(unitsIncluding(kept, NO_CHOICE, all, 'bible-audio', 'ulb')).toEqual(['ACT.1']);
     expect(unitsIncluding(kept, videosOn, all, 'videos')).toEqual(['ACT.1']);
+  });
+});
+
+describe('what anything on a device includes', () => {
+  it('counts the remembered choice and the choice of any kept passage', () => {
+    const noGuides = withChoice(NO_CHOICE, 'guides', undefined, false);
+    const kept = keepUnitsWith(keepUnitsWith(NO_KEPT_CHOICES, ['u1'], withChoice(noGuides, 'videos', undefined, true)), ['u2'], withChoice(NO_CHOICE, 'bible-text', 'ulb', false));
+    expect(includedAnywhere(noGuides, NO_KEPT_CHOICES, 'guides', 'fia')).toBe(false);
+    // u2 was downloaded with its guides, so they are still wanted after the remembered choice dropped them.
+    expect(includedAnywhere(noGuides, kept, 'guides', 'fia')).toBe(true);
+    expect(includedAnywhere(noGuides, kept, 'videos')).toBe(true);
+    expect(includedAnywhere(withChoice(NO_CHOICE, 'bible-text', 'ulb', false), keepUnitsWith(NO_KEPT_CHOICES, ['u2'], withChoice(NO_CHOICE, 'bible-text', 'ulb', false)), 'bible-text', 'ulb')).toBe(false);
+    expect(includedAnywhere(null, null, 'videos')).toBe(false);
+    expect(includedAnywhere(null, null, 'helps', 'notes')).toBe(true);
+  });
+
+  it('forgets the choice of a passage no longer kept', () => {
+    const kept = forgetUnits(keepUnitsWith(NO_KEPT_CHOICES, ['u1'], withChoice(NO_CHOICE, 'videos', undefined, true)), ['u1']);
+    expect(includedAnywhere(NO_CHOICE, kept, 'videos')).toBe(false);
   });
 });

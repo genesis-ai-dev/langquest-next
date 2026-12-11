@@ -287,6 +287,38 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
 - **A browser** keeps no guide files and plays no kept videos, so its list
   has neither row.
 
+### From a teammate's phone
+
+Offline, "Download from Sam's phone" on a book or a section opens the same
+list (`apps/mobile/src/map/TeammateListSheet.native.tsx`), and the download
+starts from it: the choice is kept with the book's passages and remembered,
+as a download from the server's is (`useNearbySaveStart`). Nothing is asked
+of Sam's phone when the sheet opens. `teammateListParts`
+(`apps/mobile/src/nearby/teammateList.native.ts`) works the same items out
+twice, once for what this phone lacks and once for what of that Sam's phone
+holds, and `fromTeammate` joins them:
+
+- A document this phone holds names its files. Those not here are still to
+  fetch, and Sam's phone has the ones its last `lib-held` named
+  (`nearbyLibHeld`, `docs/nearby-sync-plan.md` 5.12).
+- A document this phone lacks, because its person left the item out, is
+  known by what Sam's phone said of it in an earlier session (`doc-sizes`,
+  `docs/nearby-sync-plan.md`, What a person left out).
+
+A row then says its size when Sam's phone has all of it, "Sam's phone has
+60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
+it has none, and "Needs a connection" for what a licence keeps from passing
+between phones (Bible Brain's recordings). A part nothing here can size (the
+two phones met only over Bluetooth) keeps its switch and says "Size not
+known yet". The button's size is what Sam's phone will bring. A chapter's
+or a passage's own mark still saves at one tap, with the remembered choice.
+
+Share nearby while LangQuest is open follows the same choices with no
+sheet: it asks a teammate for the files the kept passages' choices want
+(`nearbyLibraryNeeds.native.ts` reads the same want lists the fetchers
+write), and not for the documents below an item nobody on the phone
+included.
+
 Not in the list yet: an item an admin linked to single passages without
 recommending it to the language, which comes when its passage opens, as
 before.
@@ -461,6 +493,7 @@ material has. Web first; on a phone it edits text and records step audio.
 | Formats, events, derivations | `packages/core/src/libraryDocs.ts`, `references.ts` |
 | The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
 | A person's choice, the list a download shows, and what fetches by it | `packages/core/src/contentChoice.ts`, `apps/mobile/src/sync/contentChoice.ts`, `apps/mobile/src/study/contentListModel.ts`, `contentList.ts`, `useContentList.ts`, `ContentRows.tsx`, `apps/mobile/src/helps/helpsAhead.ts` |
+| The list from a teammate's phone, and the sizes phones tell each other | `apps/mobile/src/map/TeammateListSheet.native.tsx`, `useBookTeammate.native.ts`, `apps/mobile/src/nearby/teammateList.native.ts`, `nearbySizes.native.ts`, `nearbySizesModel.ts`, `packages/sync/src/nearbyCopyDocs.ts` (`takeDocSizes`, `docSizesText`), `packages/core/src/libraryInUse.ts` (`docsChoiceLeavesOut`) |
 | A document's size by type, and the pass that keeps it | `packages/core/src/contentSizes.ts`, `server/librarySizes.ts`, `supabase/migrations/20261211190000_library_document_sizes.sql` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |

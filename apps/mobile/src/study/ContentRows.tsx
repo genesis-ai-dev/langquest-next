@@ -22,6 +22,8 @@ export function ContentRows(props: {
   onToggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void;
   /** No sizes: the remembered choice is for no passages in particular. */
   plain?: boolean;
+  /** A list from a teammate's phone: their name, for the rows that say what that phone has. */
+  teammate?: string;
   testID?: string;
 }) {
   const id = props.testID ?? 'content-list';
@@ -31,7 +33,7 @@ export function ContentRows(props: {
     <View testID={id} style={styles.list}>
       {props.rows.map((row) => {
         const name = row.name ?? contentTypeName(row.type);
-        const size = props.plain ? '' : rowSizeWords(row);
+        const size = props.plain ? '' : rowSizeWords(row, props.teammate);
         // A type's row says what it holds, or which item it is; an item's row is named by the item.
         const sub = row.itemId !== undefined ? null : row.sub ?? contentTypeHolds(row.type);
         return (

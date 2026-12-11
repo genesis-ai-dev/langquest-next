@@ -1521,7 +1521,7 @@ type Message =
   // Phase 6, with the abilities let-in and starting-copy (section 14.1):
   | { t: 'join-ask'; installKey: string; idSalt: string; profileId: string; deviceId: string; name: string; proof: string } // the newcomer, first
   | { t: 'join-grant'; chain: ChainLink[]; proof: string; discoveryKey: string; gen: number; floor: number; features?: string[]; revoked?: { text: string; kid: string; sig: string }; kept?: string[] } // the inviter, after one tap; the pass is inside the chain; `revoked` as a `revoked` message carries it (2026-11-24); `kept`, the passages the newcomer will work on (2026-11-25)
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string } // 'held' only to a phone that says copy-library; 'labels', with `lang`, only to one that says copy-labels; 'shared' only to one that says copy-shared (2026-11-24)
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared' | 'sizes'; stream?: string; after?: string; hash?: string; lang?: string } // 'held' only to a phone that says copy-library; 'labels', with `lang`, only to one that says copy-labels; 'shared' only to one that says copy-shared (2026-11-24); 'sizes', with `hash` (an item's head), only to one that says doc-sizes (2026-12-11)
   | { t: 'copy-part'; part: string; stream?: string; next: string | null; body: string; seq?: number } // body at most 900 KiB; `seq` on a `rows` part, the sender's checkpoint (2026-11-24)
   | { t: 'copy-no'; reason: 'versions' | 'not-filled' | 'not-allowed' | 'not-here' };
 ```
@@ -1558,7 +1558,10 @@ and takes library files in step 7 (Library files, below); both must say it. `joi
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
 it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
 whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
-it, and a phone that says it keeps an empty list for one that does not. `packed` (2026-12-11) says
+it, and a phone that says it keeps an empty list for one that does not. `doc-sizes` (2026-12-11,
+`docs/offline-content-plan.md` section 6) says a phone answers `copy-ask` `sizes` (What a person
+left out, below); both must say it, a join never does, and it is asked only over a link that moves
+files, never the Bluetooth pipe. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
 the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
@@ -2525,6 +2528,25 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   `nearbyListed:<org>/<language>` (at most 2,000, newest first, noted from every walk), since a
   followed item records only its newest pin. So a teammate whose organization data is behind
   still gets the version of a guide its own data names. Both are this language's own.
+- **What a person left out** (2026-12-11, `docs/offline-content-plan.md` section 6). A phone does
+  not ask for the documents below an item its person left out of their downloads
+  (`docsChoiceLeavesOut`, `packages/core/src/libraryInUse.ts`): a guide collection's guides, a
+  Bible's books, a book of notes, a dictionary's articles. It still takes the item's head, so the
+  download's list can name it, and what a head marks `always` (`DocHead.always`: its numbering, and
+  a dictionary's index of each book, which the list is worked out from). A document the language is
+  set up with (`docsThisLanguageSetsUp`), or one an included item also names, always comes. The
+  app says what is included (`NearbyLibrary.includes`, `phoneIncludes` in
+  `apps/mobile/src/nearby/nearbyLibrary.native.ts`): the admins offer the type, and the choice the
+  phone remembers or the choice kept with any passage includes it (`includedAnywhere`). The sender
+  does not change: it serves what the language uses, to whoever asks. For the documents it left
+  out, a phone asks sizes instead, when both say `doc-sizes` (`takeDocSizes`): for each item head
+  with a lacking document below, `copy-ask` `sizes` with the head's `hash`, answered with a JSON
+  list of `[hash, DocumentSize, here]` for the content documents below that head which the sender
+  holds, `here` being the files of each it holds (`docSizesText`; at most `COPY_SIZES_MAX_COUNT`
+  documents and `COPY_SIZES_MAX_CHARS` an answer). The asker keeps them for that teammate
+  (`nearbySizes:<org>/<language>` and one entry a teammate, the latest four teammates, each head
+  asked again after six hours; `apps/mobile/src/nearby/nearbySizes.native.ts`), for the list on
+  "Download from Sam's phone". It goes at any sign-out with `nearbyLibHeld`.
 - **The taker's check** (`takeLibraryDocs`). It works out the same list from its own state (a
   newcomer's from the adopted copy), and asks nothing when it lacks nothing. Of a phone that says
   `copy-library` it asks `held` once (at most `COPY_HELD_MAX_CHARS`) and then only for those;

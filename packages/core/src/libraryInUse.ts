@@ -1,3 +1,4 @@
+import type { ContentTypeId } from './contentTypes';
 import { libraryItems, libraryItemView, type LibraryItemView } from './library';
 import { docHeadOf, isHash, mediaFileOf, type DocHead, type LibraryDoc, type LibraryFile } from './libraryDocs';
 import type { OrgState } from './org';
@@ -135,8 +136,9 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
  * The shape of `nearbyDocHeadOf`'s heads, which a phone keeps on disk (review P6): raised whenever
  * what it or `docHeadOf` puts in a head changes, so heads kept by an older build are read again.
  * 2: a guide set's `set` (review P13). 3: a key-word list's audio says `kind: 'words'` (2026-12-09).
+ * 4: `always`, what comes whatever a person leaves out of a download (2026-12-11).
  */
-export const NEARBY_HEAD_VERSION = 3;
+export const NEARBY_HEAD_VERSION = 4;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];
@@ -323,6 +325,55 @@ export function docsThisLanguageSetsUp(org: OrgLibrary, state: LanguageState, ge
     for (const r of head.refs) if (isHash(r) && !seen.has(r)) queue.push(r);
   }
   return [...out].sort();
+}
+
+/** The type of what lies below a head read a passage at a time: what a person's choice is asked about. */
+const BELOW_TYPE: Readonly<Record<string, ContentTypeId>> = { 'collection@1': 'guides', 'source@1': 'bible-text', 'helps@1': 'helps', 'dictionary@1': 'helps' };
+
+/** Is this the format of an item's head, with its documents below it read a passage at a time (a Bible, a guide collection, study notes, a dictionary)? */
+export function isItemHeadFormat(format: unknown): boolean {
+  return typeof format === 'string' && Object.prototype.hasOwnProperty.call(BELOW_TYPE, format);
+}
+
+/**
+ * The documents of a language's list (`docsThisLanguageUses`) that a person's choice leaves out
+ * (docs/offline-content-plan.md section 6): what lies below a guide collection, a Bible, study
+ * notes or a dictionary (`READ_A_PASSAGE_AT_A_TIME`) whose item the choice does not include for
+ * its type. A phone does not ask a teammate for these. The head itself always comes, so the
+ * download's list can name the item, with its numbering and a dictionary's indexes
+ * (`DocHead.always`), so the list can say which of its documents some passages need; and so
+ * does an item that is one document (a single guide, a list of key words). A document the language is set up with (`docsThisLanguageSetsUp`: its
+ * template's numbering, say), or one an included item also names, stays. `includes` is asked
+ * with the item's id, or none for a Bible another organization shares that is no item here.
+ */
+export function docsChoiceLeavesOut(
+  org: OrgLibrary, state: LanguageState, list: readonly string[], get: (hash: string) => DocHead | null | undefined,
+  includes: (type: ContentTypeId, itemId: string | undefined) => boolean
+): Set<string> {
+  const itemOf = new Map<string, string>();
+  for (const view of libraryItems(org.library)) if (view.current && !itemOf.has(view.current)) itemOf.set(view.current, view.itemId);
+  const out = new Set<string>();
+  const kept = new Set<string>();
+  for (const root of list) {
+    const head = get(root);
+    const type = head ? BELOW_TYPE[head.format] : undefined;
+    if (!head || !type || !head.refs) continue;
+    const to = includes(type, itemOf.get(root)) ? kept : out;
+    // Everything below it: a Bible's books and their timings, a collection's guides.
+    const seen = new Set<string>([root, ...(head.always ?? [])]);
+    const queue = head.refs.filter((r) => isHash(r) && !seen.has(r));
+    while (queue.length > 0) {
+      const hash = queue.pop()!;
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      to.add(hash);
+      for (const r of get(hash)?.refs ?? []) if (isHash(r) && !seen.has(r)) queue.push(r);
+    }
+  }
+  if (out.size === 0) return out;
+  for (const hash of docsThisLanguageSetsUp(org, state, get)) out.delete(hash);
+  for (const hash of kept) out.delete(hash);
+  return out;
 }
 
 /**
