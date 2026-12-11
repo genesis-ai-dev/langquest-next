@@ -10,7 +10,7 @@ import { lookForUpdate } from './updatesHeld';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { flushDrafts } from '../drafts/flushDrafts';
-import { keepPageForRestart } from '../shell/reopen';
+import { keepOpenPage } from '../shell/reopen';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
@@ -71,7 +71,7 @@ export function UpdateBanner() {
     if (status?.action !== 'restart' || isRecording()) return;
     void (async () => {
       await flushDrafts();
-      await keepPageForRestart();
+      await keepOpenPage();
       await Updates.reloadAsync();
     })().catch((e: unknown) => noteExpected('update reload', e));
   }, [status?.action]);
