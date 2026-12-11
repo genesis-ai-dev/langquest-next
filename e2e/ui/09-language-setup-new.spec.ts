@@ -643,6 +643,8 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   await expectNotOnScreen(page, 'English Bible 1');
   await byId(page, 'material-source-eng').click();
   await expectOnScreen(page, 'English Bible 1', 'English Bible 18');
+  // One language open shows alone: the other hides until it closes.
+  await expect(page.getByTestId('material-source-fra').locator('visible=true')).toHaveCount(0);
   // Scrolled far down, the kind's heading stays at the top and the language's just under it.
   const kind = byId(page, 'material-source');
   const top = (await kind.boundingBox())!.y;
@@ -654,7 +656,13 @@ test('SETUP-087 Reference material: an open kind keeps its heading in view, and 
   expect(head.y).toBeLessThan(top);
   expect(Math.abs(lang.y - (head.y + head.height))).toBeLessThan(4);
   await expect(page.getByText('English Bible 1', { exact: true }).locator('visible=true').first()).not.toBeInViewport();
-  // One tap on it closes the kind.
+  // A tap on the language's heading closes it, and the other language shows again.
+  await byId(page, 'material-source-eng').click();
+  await expect(byId(page, 'material-source-fra')).toBeVisible();
+  await expectNotOnScreen(page, 'English Bible 18');
+  // One tap on the kind's heading closes the kind.
+  await byId(page, 'material-source-eng').click();
+  await page.mouse.wheel(0, 1200);
   await kind.click();
   await expectNotOnScreen(page, 'English Bible 18');
   await byId(page, 'header-close').click();

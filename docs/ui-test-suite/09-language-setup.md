@@ -2233,14 +2233,17 @@ Steps:
    SETUP-010.
 2. Open "Bibles".
 3. Open "English". Scroll down the page.
-4. Tap "Bibles" again.
+4. Tap "English" again.
+5. Tap "Bibles" again.
 
 Expected:
 - Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
   both closed.
-- Step 3: "Bibles" and, just under it, "English" stay at the top of the
-  page while the Bibles scroll under them.
-- Step 4: "Bibles" closes.
+- Step 3: "French" hides while "English" is open. "Bibles" and, just under
+  it, "English" stay at the top of the page while the Bibles scroll under
+  them.
+- Step 4: "English" closes and "French" shows again.
+- Step 5: "Bibles" closes.
 
 ---
 
