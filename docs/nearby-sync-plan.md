@@ -1546,7 +1546,13 @@ and takes library files in step 7 (Library files, below); both must say it. `joi
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
 it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
 whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
-it, and a phone that says it keeps an empty list for one that does not. `wallMs` lets each side warn about a clock over 5 minutes
+it, and a phone that says it keeps an empty list for one that does not. `packed` (2026-12-11) says
+a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
+size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
+the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
+`copy-part` of 1 KB or more, none of which carries a key, because how small a sealed message packs
+says a little about what is in it. A packed message is at most 1 MiB unpacked, as any message is,
+and one that does not come out at the size it says is malformed. `wallMs` lets each side warn about a clock over 5 minutes
 off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
 steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
