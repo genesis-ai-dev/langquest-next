@@ -976,7 +976,7 @@ Expected:
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Auto
 
 Preconditions:
-- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, uses P-T after REC-023 and records up to five parts first.)
+- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, slides over P-DRAFT's two parts.)
 
 Steps:
 1. Press on Part 3's space and slide down to Part 5's space without lifting.
@@ -985,6 +985,8 @@ Expected:
 - No toast shows; one Undo takes back the whole slide.
 - Parts 3 to 5 take the next verses in order.
 - A space that cannot take a verse (every verse is used) shakes when tapped and changes nothing.
+
+Fixed (2026-12-10): on a phone the slide never started, because the app read where the finger went down before React Native had noted it. It reads the touch itself now, and the pane stays still under the finger, so the rows stay where they were measured (`verseParts.tsx`). The phone flow had needed a microphone signal, so no run had shown it.
 
 ### REC-044 A verse left for later, then tap its place and record
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

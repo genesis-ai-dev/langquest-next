@@ -11,7 +11,7 @@
 // length, and the grip at the right end. Parts are not
 // grouped by verse (Caleb, 2026-10-10): one list, as before. The numbering
 // is core's (verses.ts); this file only draws it and passes on what was tapped.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Text } from '../ui/text';
 import {
@@ -43,7 +43,7 @@ import { PlayingFill } from './playingFill';
 import { inVerseGutter, partIs, spanName, spanShort, VERSE_GUTTER } from './verseModel';
 import { helpBinRow, opensAbove, rowKeys, type RecordTarget, type SlotRow } from './workspaceModel';
 import { partIndexAfter } from '../ui/dragModel';
-import { useDragRows } from '../ui/useDragRows';
+import { DragScrollContext, useDragRows } from '../ui/useDragRows';
 import { lift } from '../ui/shadow';
 import { a11yState } from '../ui/a11yModel';
 import { touches } from '../ui/touches';
@@ -109,6 +109,8 @@ export function VerseParts(props: {
   // up or down starts it, numbering each empty part the finger passes. On a
   // phone the responder system carries it; on the web, pointer events do,
   // since a Pressable keeps mouse presses from the responder system there.
+  // A phone's pane would scroll under the finger and carry the rows off where
+  // they were measured, so it stays still while a finger on the spaces is down.
   const box = useRef<ViewInstance>(null);
   const boxSpan = useRef({ left: 0, width: 0 });
   const rects = useRef<Map<number, { y: number; h: number }>>(new Map());
@@ -117,8 +119,10 @@ export function VerseParts(props: {
     { armed: false, startY: 0, last: -1, marks: null, base: [], endedAt: 0 });
   // While help is on, a slide numbers nothing: the spaces explain themselves instead.
   const helpOn = useHelpOn();
-  const latest = useRef({ marks, count, disabled, helpOn, save: (_m: PartMark[], _t: string) => {} });
-  latest.current = { marks, count, disabled, helpOn, save };
+  const pane = useContext(DragScrollContext);
+  const latest = useRef({ marks, count, disabled, helpOn, pane, save: (_m: PartMark[], _t: string) => {} });
+  latest.current = { marks, count, disabled, helpOn, pane, save };
+  useEffect(() => () => pane?.hold(false), [pane]);
   const measure = () => {
     box.current?.measureInWindow((x, _y, w) => { boxSpan.current = { left: x, width: w }; });
     for (const [i, view] of refs.current) view.measureInWindow((_x, y, _w, h) => rects.current.set(i, { y, h }));
@@ -162,7 +166,12 @@ export function VerseParts(props: {
     if (n > 0) latest.current.save(m, t('recording.verses.numbered', { count: n }));
   };
   const responder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponderCapture: (_e, g) => { arm(g.x0, g.y0); return false; },
+    // The touch's own place: the gesture's x0 and y0 are still 0 here.
+    onStartShouldSetPanResponderCapture: (e) => {
+      arm(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      if (slide.current.armed) latest.current.pane?.hold(true);
+      return false;
+    },
     onMoveShouldSetPanResponderCapture: (_e, g) => slide.current.armed && Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => begin(),
@@ -232,7 +241,8 @@ export function VerseParts(props: {
   const binRow = helpBinRow(rows);
 
   return (
-    <View ref={box} style={styles.list} onLayout={() => box.current?.measureInWindow((x, _y, w) => { boxSpan.current = { left: x, width: w }; })} {...(Platform.OS === 'web' ? {} : responder.panHandlers)}>
+    <View ref={box} style={styles.list} onLayout={() => box.current?.measureInWindow((x, _y, w) => { boxSpan.current = { left: x, width: w }; })} {...(Platform.OS === 'web' ? {} : responder.panHandlers)}
+      onTouchEnd={(e) => { if (e.nativeEvent.touches.length === 0) pane?.hold(false); }} onTouchCancel={() => pane?.hold(false)}>
       {rows.map((r, k) => {
         const key = keys[k]!;
         const moved = drag.offset(key);

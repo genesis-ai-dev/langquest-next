@@ -41,10 +41,10 @@ describe('flowTags', () => {
 describe('skipReport', () => {
   it('names the flows each rule skips and says nothing for a rule that skips none', () => {
     const lines = skipReport(plannedSkips({ platform: 'ios' }), [
-      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-043', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
+      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-027', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
     ]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-043\): they need a microphone signal/);
+    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-027\): they need a microphone signal/);
   });
 });
 
