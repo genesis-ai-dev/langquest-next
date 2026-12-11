@@ -1,7 +1,7 @@
 import { handleApi } from './api';
 import { agentDeps } from './agent/deps';
 import { supabaseAgentStore } from './agent/store';
-import { sha256Hex } from './agent/tokens';
+import { handlePoke } from './poke';
 import { ORG_STREAM } from '@langquest-next/core';
 import { blobDeps, blobRecorder, r2Bucket } from './r2';
 import { exportDeps } from './orgExports';
@@ -106,14 +106,6 @@ async function importTurn(env: Env): Promise<JobRun | null> {
     outcome: errors.length === 0 ? 'ok' : n.importSteps || n.importsPublished ? 'partial' : 'error',
     ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
   };
-}
-
-/** Compared by digest, so the time taken says nothing about the secret. */
-async function sameSecret(given: string, expected: string): Promise<boolean> {
-  const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 /** This isolate's request counts (requestTally.ts), written as a job run at most once a minute. */
@@ -301,11 +293,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
   // The database says an organization's log moved (decisions.md 101); its object looks a few seconds later.
   if (url.pathname === '/api/internal/poke' && request.method === 'POST') {
-    if (!env.WEBHOOK_POKE_SECRET || !(await sameSecret(request.headers.get('x-poke-secret') ?? '', env.WEBHOOK_POKE_SECRET))) return new Response(null, { status: 401 });
-    const orgId = ((await request.json().catch(() => null)) as { orgId?: unknown } | null)?.orgId;
-    if (typeof orgId !== 'string' || !orgId) return new Response(null, { status: 400 });
-    ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId));
-    return new Response(null, { status: 202 });
+    return handlePoke(request, {
+      secret: env.WEBHOOK_POKE_SECRET,
+      wake: (orgId) => ctx.waitUntil(env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId)).webhookPoke(orgId))
+    });
   }
   // Verified here against the project's signing keys when it has
   // asymmetric ones (the keys are fetched once and cached); otherwise
