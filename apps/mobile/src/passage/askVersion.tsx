@@ -14,7 +14,7 @@ import { t } from '../i18n';
 import { Header, PrimaryBtn, QuietLinks, Screen, SectionLabel } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { space } from '../ui/theme';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { AskCheckCard, TheyAnswer } from './askParts';
 import { ItemCard } from './versions';
 import { askButtonLabel, lastCheckLine } from './recordModel';

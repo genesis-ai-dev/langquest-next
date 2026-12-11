@@ -3,7 +3,7 @@
 // starts the draft with, which page Back goes to, and what the toast says.
 import { commands, emptyLanguageState, type EventSpec, type KindDef } from '@langquest-next/core';
 import { draftChanged, type LanguageDraft } from '../checks/languageDraftModel';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 
 /** "I'll choose the checks": the language's own checks, starting from none. */
 export const CHOOSE_STEPS = 'choose';

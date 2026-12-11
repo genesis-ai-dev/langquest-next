@@ -3,8 +3,12 @@ import {
   attestationText, base64urlEncode, certRequestText, eventDigest, isBase64url, joinPassBody, linkText, nearbyBytes, NEARBY_BATCH_MAX_EVENTS, NEARBY_CERTIFICATE_MS,
   passRoles, passWindowTimes, revocationText, signedBy, signJoinPass, type Attestation, type ChainOrg, type JoinPass, type RevokedKey, type Sha256, type Verify, type WorkerLink
 } from '@langquest-next/core/nearby';
-import { NotAuthorizedError } from '@langquest-next/sync';
-import { hexBytes, type NearbySigner } from './nearbyKeys';
+import { NotAuthorizedError, SupabaseTransport } from '@langquest-next/sync';
+import { createClient } from '@supabase/supabase-js';
+import { serviceClient, type Env } from './env';
+import { claimsVerifier, sessionLiveCheck } from './identity';
+import { cachedIdentityOf, type Identity } from './isolateCache';
+import { hexBytes, nearbySigner, subtleSha256, subtleVerify, type NearbySigner } from './nearbyKeys';
 
 /**
  * Nearby sync's two Worker routes (docs/nearby-sync-plan.md 5.5, 5.10, 5.12
@@ -297,4 +301,39 @@ async function attest(request: Request, deps: NearbyDeps): Promise<Response> {
   }
   const text = attestationText({ v: 1, kid: signer.kid, orgId, streamId, rows });
   return json(200, { text, kid: signer.kid, sig: await signer.sign(nearbyBytes('attest', text)) });
+}
+
+/** Nearby sync's key, imported once per isolate (nearbyKeys.ts), and its callers' identity with the session asked every time. */
+let signerCached: Promise<NearbySigner | null> | null = null;
+let callerCached: ((token: string) => Promise<Identity | null>) | null = null;
+
+/** The routes' calls with the service role, the caller's own token for a pull, and the Worker's key (index.ts). */
+export function nearbyDeps(env: Env, profileOf: NearbyDeps['profileOf']): NearbyDeps {
+  return {
+    signer: () => (signerCached ??= nearbySigner(env.NEARBY_SIGNING_KEY, env.NEARBY_CERT_KEYS)),
+    // Not liveSessions: its 30-second cache would let a phone whose sessions were just ended make a new key, and it
+    // takes a database it cannot reach as a yes. sessionLiveCheck asks every time and throws then.
+    certificateCaller: async (token) => {
+      callerCached ??= cachedIdentityOf(claimsVerifier(serviceClient(env)), Date.now, sessionLiveCheck(serviceClient(env)));
+      return (await callerCached(token))?.profileId ?? null;
+    },
+    profileOf,
+    allowed: async (profileId) => !env.NEARBY_RATE_LIMIT || (await env.NEARBY_RATE_LIMIT.limit({ key: profileId })).success,
+    facts: async (profileId, deviceId, publicKey, languages) => await serviceClient(env).rpc('nearby_certificate_facts', {
+      p_profile: profileId, p_install: deviceId, p_key: publicKey, p_languages: languages
+    }),
+    nearbyOn: async (orgId) => await serviceClient(env).rpc('_org_feature_on', { p_org: orgId, p_feature: 'nearby' }),
+    // The caller's own token, so pull_events' can_read_stream decides; mapped as every phone maps a pull.
+    pullAs: (token, orgId, streamId, afterSeq, limit) => {
+      if (!env.SUPABASE_ANON_KEY) throw new Error('SUPABASE_ANON_KEY is not set');
+      const asCaller = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+        global: { headers: { authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+      return new SupabaseTransport(asCaller).pull(orgId, streamId, afterSeq, limit);
+    },
+    now: () => Date.now(),
+    verify: subtleVerify,
+    sha256: subtleSha256
+  };
 }

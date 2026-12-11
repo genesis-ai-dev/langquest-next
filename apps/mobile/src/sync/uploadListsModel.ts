@@ -7,7 +7,7 @@ import { formatDayTime, formatTime } from '../i18n/format';
 import { waitingWords, workCount } from './uploadsModel';
 
 /** One passage on the Sync screen's "Waiting to upload", with its recordings and how many went up already; or the things done about no passage. */
-export interface WaitingRow {
+interface WaitingRow {
   /** Null for things done about no passage: the language's settings, the organization. */
   unitId: string | null;
   recordings: PassageUploads | null;
@@ -27,7 +27,7 @@ export function waitingRows(uploads: ReadonlyMap<string, PassageUploads>, units:
 }
 
 /** A day of the Sync screen's "Uploaded": its start (local midnight) and what went up that day, newest first. */
-export interface SentDay {
+interface SentDay {
   start: number;
   entries: SentEntry[];
 }

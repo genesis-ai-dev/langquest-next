@@ -28,7 +28,7 @@ import type { JournalTarget } from './recordingJournalModel';
 import { storableRecording } from '../web/webAudio';
 import { holdTab } from '../web/tabBusy';
 import { claimVad, MicrophoneRefused, recorderProblem, vadOwner, startActivity } from './recorderState';
-import { recorderFaultCode, type RecorderFailure, type RecorderStage } from './recorderFaultModel';
+import { recorderFaultCode, type RecorderFailure, type RecorderStage } from '../diagnostics/recorderFaultModel';
 import { countAudio, type AudioLanguage } from '../audio/audioTally';
 
 const WEB = Platform.OS === 'web';

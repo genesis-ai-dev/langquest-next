@@ -13,7 +13,7 @@ import { getJson, many, ok, off, type Alert, type Section } from '../section';
 export const CRASH_LINE = 0.0109;
 export const ANR_LINE = 0.0047;
 
-export interface Rate { userPerceived: number; rate: number; users: number }
+interface Rate { userPerceived: number; rate: number; users: number }
 export interface GooglePlay {
   package: string;
   /** The last 7 days Play has data for, weighted by each day's users. */

@@ -85,7 +85,7 @@ export const DICT_LANGUAGES: Readonly<Record<string, string>> = {
 const languageNameOf = (lang: string) => DICT_LANGUAGES[lang] ?? lang;
 
 /** About this many bytes of articles a part: a phone fetches the part an article is in, so parts stay small. */
-export const PART_BYTES = 300_000;
+const PART_BYTES = 300_000;
 
 /**
  * One article as a dictionary keeps it; null for one with no words. Its
@@ -110,7 +110,7 @@ export function dictEntry(key: AquiferDictionary, a: AquiferArticle): Dictionary
 }
 
 /** A film an article of the video dictionary shows: its address, how long it is, and its still picture's address. */
-export interface VideoSource { url: string; seconds?: number; still?: string }
+interface VideoSource { url: string; seconds?: number; still?: string }
 
 /**
  * The film of a video dictionary's article: the first link to an MP4 in it
@@ -268,7 +268,7 @@ export function alignedRows(json: unknown): Map<string, { ref: string; ids: stri
 }
 
 /** A lexicon's verse index, kept a book at a time: its books, their size, and in how many verses each article's word is. */
-export interface LexiconVerses { books: DictionaryDoc['books']; bytes: number; counts: Map<string, number> }
+interface LexiconVerses { books: DictionaryDoc['books']; bytes: number; counts: Map<string, number> }
 
 /**
  * A lexicon's verse index from its alignment files, each made into its
@@ -293,7 +293,7 @@ export async function lexiconVerses(files: AsyncIterable<unknown>, keep: (doc: D
 const bytesOf = (e: DictionaryEntry) => new TextEncoder().encode(JSON.stringify(e)).length;
 
 /** Articles in the order of their headwords, then their ids: the order of the dictionary's words and parts. */
-export function inOrder(entries: readonly DictionaryEntry[], lang: string): DictionaryEntry[] {
+function inOrder(entries: readonly DictionaryEntry[], lang: string): DictionaryEntry[] {
   const collator = new Intl.Collator(lang === 'eng' ? 'en' : undefined, { sensitivity: 'base', numeric: true });
   return [...entries].sort((x, y) => collator.compare(x.headword, y.headword) || x.id.localeCompare(y.id));
 }

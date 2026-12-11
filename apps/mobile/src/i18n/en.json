@@ -1091,7 +1091,6 @@
       "ownList": "Your own list"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Peer check",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "{{name}} is now in {{language}}"
     },
     "page": {
-      "title": "What helps them",
       "addMore": "Add more",
       "addToOffer": "Add more to offer some",
       "bibles": "Bibles",
@@ -1436,9 +1434,7 @@
       "guideSub": "Follow one others share, or write your own",
       "note": "A note for translators",
       "noteSub": "Something to know before recording",
-      "keyWordsSub": "Words to say the same way every time",
-      "library": "Everything in your library",
-      "librarySub": "Question sets, sharing and more"
+      "keyWordsSub": "Words to say the same way every time"
     },
     "checks": {
       "onlyChoosers": "Only people who choose who checks can change this.",
@@ -2345,11 +2341,6 @@
         "label": "See everyone’s work",
         "desc": "See the map and passage records, without changing them, where their role applies"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "Do the work",
-      "checkTheWork": "Check the work",
-      "runTheTeam": "Run the team"
     },
     "referenceKinds": {
       "tmf": {
@@ -3816,7 +3807,6 @@
         "needsChanges": "needs changes"
       },
       "outcomeStart": {
-        "recorded": "Recorded",
         "looksGood": "Looks good",
         "needsChanges": "Needs changes"
       },
@@ -3847,37 +3837,15 @@
         "voiceNote": "Explained in a voice note."
       },
       "waitingOn": "Waiting on {{name}}",
-      "waiting": "Waiting",
-      "hero": {
-        "done": "Done",
-        "recording": "Recording in progress",
-        "notStarted": "Not started",
-        "feedbackForYou": "Feedback for you to answer",
-        "inReview": "In review",
-        "yourTurn": "Your turn: {{kind}}",
-        "next": "Next: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Waits for the {{step}} checkpoint.",
         "done": "This step is done.",
         "movedPast": "Checkpoint moved past, with a reason — later steps can go ahead. Undo it from History.",
         "checkpoint": "Checkpoint — later steps wait for this one."
       },
-      "caption": {
-        "latestOf_one": "Latest of {{count, number}}",
-        "latestOf_other": "Latest of {{count, number}}",
-        "recorded": "Recorded",
-        "older_one": "Older · {{count, number}} newer",
-        "older_other": "Older · {{count, number}} newer"
-      },
       "startsAfter": "Starts after the {{step}} checkpoint",
       "startsAfterCheckpoint": "Starts after the checkpoint",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Not reviewed",
-      "notReviewedHere": "Not reviewed on this version",
       "setAsideBecause": "Set aside: {{reason}}",
-      "notYet": "Not yet",
-      "whoOnVersion": "{{who}} on {{version}}",
       "actions": {
         "reviewNow": "Review it now",
         "sendTo": "Send to {{target}}",
@@ -3983,11 +3951,11 @@
       "guestMessageNoName": "Hi there — could you listen to {{passage}} in {{language}} and tell us what you understood?"
     },
     "path": {
-      "theCheck": "the {{check}}",
       "study": "Study",
       "studyDone": "{{name}} · done",
       "studySteps_one": "{{name}} · {{done}} of {{count, number}} step",
       "studySteps_other": "{{name}} · {{done}} of {{count, number}} steps",
+      "connectForGuides": "Connect to load the study guides.",
       "record": "Record",
       "yourParts": "Your parts are recorded, not published yet.",
       "someParts": "Some parts are recorded, not published yet.",
@@ -4053,55 +4021,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "complete",
-        "answered": "feedback answered",
-        "current": "next",
-        "todo": "to do",
-        "locked": "locked",
-        "attention": "needs attention",
-        "waiting": "waiting",
-        "checkpoint": "checkpoint",
-        "movedPast": "moved past"
-      },
-      "kindOnVersion": "{{kind}} on {{version}}",
-      "recording": "Recording",
-      "partsNotPublished": "Parts recorded, not published yet",
-      "notRecorded": "Not recorded yet",
-      "backToLatest": "Back to the latest version",
-      "pill": {
-        "checkpoint": "Checkpoint",
-        "next": "Next",
-        "feedback": "Feedback"
-      },
-      "eitherOrder": "Either order",
-      "anyOrder": "Any order",
-      "allOptions": "{{step}}, all options",
-      "stepOptions": "Options for this step",
-      "done": "Done",
-      "allStepsDone": "Every step of {{flow}} is complete.",
-      "hintSteps": "Tap a step to open it. Its options let you ask someone, say it already happened, or set it aside.",
-      "hintVersions": "Swipe, or tap ‹ ›, to see what happened to each version.",
-      "earlier": "Earlier version",
-      "newer": "Newer version",
-      "versions": "Versions",
-      "playVersion": "Play {{version}}",
-      "parts_one": "{{count, number}} part",
-      "parts_other": "{{count, number}} parts",
-      "openRecording": "Open the recording",
-      "madeAfter": "Made after",
-      "madeAfterShow": "Made after {{label}}. Show that version",
       "voiceFeedback": "Voice feedback",
-      "playVoiceFeedback": "Play voice feedback",
-      "theMade": "The {{what}}",
       "playMade": "Play the {{what}}",
-      "captured": "What was captured",
-      "playCaptured": "Play what was captured",
-      "ledToShow": "Led to {{version}}. Show it",
-      "ledTo": "led to {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Kept, with a reason",
-      "showVersionHelp": "Shows that version and what happened to it."
+      "captured": "What was captured"
     },
     "page": {
       "skipReasons": {
@@ -5122,8 +5044,6 @@
       "notOnDeviceYet": "Audio is not on this device yet.",
       "notOnDevice": "Audio is not on this device yet",
       "couldNotSeek": "Audio could not seek (code {{code}}).",
-      "rewindSource": "Rewind source 10 seconds",
-      "forwardSource": "Forward source 10 seconds",
       "playAudio": "Play audio",
       "back10Help": "Hear the last few seconds again.",
       "note": "Note",
@@ -5326,55 +5246,6 @@
       "doneAskNobodyHelp": "Finishes {{version}} without asking anyone. The team can hear it, and anyone who reviews can check it.",
       "nextCheck": "Next check",
       "checkNowHelp": "Finishes {{version}}, then opens the next check for you to do now."
-    },
-    "tray": {
-      "help": "Help",
-      "helpHint": "Key words, the study, notes and history for this passage",
-      "helpSub": "What the team knows about this passage.",
-      "keyTerms": "Key words",
-      "studyPill": "{{pattern}} study {{done}}/{{total}}",
-      "notes": "Notes",
-      "history": "History",
-      "tied": "Tied to your draft.",
-      "noTerms": "No key words in this passage.",
-      "noRendering": "No word yet",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Tied to your draft",
-      "noLanguageRendering": "No {{language}} word yet",
-      "tiedBadge": "Tied",
-      "tying": "Tying…",
-      "tie": "Tie to your draft",
-      "recordFirst": "Record a part first; then you can tie terms to your draft.",
-      "allTerms": "All key words →",
-      "studyTitle": "{{pattern}} study · {{passage}}",
-      "openStudy": "Open the study →",
-      "anchor": {
-        "passage": "Whole passage",
-        "draft": "A draft",
-        "verse": "Verse {{verse}}",
-        "term": "Key word",
-        "study": "Study"
-      },
-      "notesEmpty": "Notes you leave here follow the passage — reviewers and the next translator will see them.",
-      "noteAdded": "Note added.",
-      "noteSheetSub": "Anchored to the whole passage. It follows the passage into reviews and later versions.",
-      "saveNote": "Save note",
-      "firstVersion": "This will be the first version.",
-      "firstRecording": "First recording.",
-      "saidInVoiceNote": "Said in a voice note.",
-      "playWhatChanged": "Play what changed in {{version}}",
-      "helpButtonHelp": "Opens key words, the study, notes and history for this passage.",
-      "termsTabHelp": "Shows the key words in this passage and how your language says them.",
-      "studyTabHelp": "Shows the study's steps. The numbers are steps done out of all.",
-      "notesTabHelp": "Shows the team's notes on this passage.",
-      "historyTabHelp": "Shows each version recorded so far, and what changed.",
-      "termHelp": "Opens this key word: what it means and how it is said.",
-      "termTiedHelp": "Tied to your draft. Opens this key word: what it means and how it is said.",
-      "tieHelp": "Marks this key word as said in your draft. A tie cannot be undone.",
-      "allTermsHelp": "Opens every key word, not only this passage's.",
-      "studyBarHelp": "How much of the study is done. It turns green when every step is.",
-      "openStudyHelp": "Opens the whole study for this passage.",
-      "addNoteHelp": "Leave a note on this passage, said or typed. It follows the passage."
     },
     "vad": {
       "recordedFor": "Recorded for {{time}}",
@@ -6371,18 +6242,9 @@
     },
     "parts": {
       "yourAnswer": "Your answer",
-      "questions": "Questions",
-      "requiredCount_one": "{{count, number}} required",
-      "requiredCount_other": "{{count, number}} required",
       "leftUnanswered": "Left unanswered:",
-      "answer": "Answer",
-      "cantAnswer": "Can't answer this?",
       "listen": "Listen",
-      "firstRecording": "First recording.",
-      "playVersion": "Play Version {{n}}",
-      "whatChanged": "What changed:",
       "playWhatChanged": "Play what changed",
-      "publishedBy": "Published by {{name}} · {{when}}",
       "asked": "{{name}} asked",
       "playDirections": "Play their directions",
       "toCompare": "{{kind}} to compare",
@@ -6396,43 +6258,15 @@
       "btNote": "Back translator's note",
       "theirNote": "Their note",
       "playTheirNote": "Play their note",
-      "recordings_one": "{{count, number}} recording",
-      "recordings_other": "{{count, number}} recordings",
-      "review": "Review",
-      "playRecorded": "Play what they recorded",
-      "revised": "Revised:",
-      "kept": "Kept:",
-      "newVersionAnswered": "A new version answered it.",
-      "keptAsIs": "Kept as it is.",
-      "nothingElse": "Nothing else was said.",
-      "earlierReviews": "Earlier reviews · {{kinds}}",
-      "fromTranslator": "From the translator",
       "playNote": "Play note",
-      "teamStudy": "The team's study · {{pattern}}",
-      "notStarted": "Not started",
-      "studyIntro": "{{summary}}. What the team worked through before drafting, and what they said. Tap a step to see their answers and notes in place.",
       "openStudy": "Open the study",
-      "bg": {
-        "source": "the source",
-        "terms_one": "{{count, number}} term",
-        "terms_other": "{{count, number}} terms",
-        "notes_one": "{{count, number}} note",
-        "notes_other": "{{count, number}} notes",
-        "study": "the team's study",
-        "earlier_one": "{{count, number}} earlier review",
-        "earlier_other": "{{count, number}} earlier reviews"
-      },
       "background": "Background",
-      "stagesLabel": "Review stages",
-      "backToStage": "Back to {{stage}}",
-      "stageOf": "{{stage}}, stage {{index, number}} of {{total, number}}",
       "oneFewer": "One fewer person",
       "oneMore": "One more person",
       "people_one": "{{count, number}} person",
       "people_other": "{{count, number}} people",
       "howManyListened": "How many listened?",
-      "counterHelp": "Changes how many listened. It goes on the record with the review.",
-      "cantAnswerHelp": "Leave this question unanswered. You say why."
+      "counterHelp": "Changes how many listened. It goes on the record with the review."
     },
     "screen": {
       "notInLanguage": "This passage isn't in this language",
@@ -6460,7 +6294,6 @@
       "whoIsListening": "Who is listening?",
       "addDetails": "Add details",
       "where": "Where",
-      "versionLatest": "Version {{n}} (latest)",
       "retellingRecorded": "Retelling recorded",
       "retelling": "Retelling",
       "answerIt": "Answer it",
@@ -6648,7 +6481,6 @@
       "hideNotes_other": "Hide the notes on verse {{verse}}",
       "atTime": "at {{time}}",
       "findUnderMore": "Find one under More Bibles.",
-      "noteAdded": "Note added — it follows this passage",
       "noteOnVerse": "Note on verse {{verse}}",
       "noteOnVerseAt": "Note on verse {{verse}} · at {{time}}",
       "playYourNoteAt": "Play your note at {{time}}",
@@ -7428,7 +7260,6 @@
       "noAudioForChapter": "No audio for this chapter.",
       "noVerses": "This passage doesn't name its verses, so no Bible text can be lined up with it.",
       "moreBibles": "More Bibles",
-      "moreBiblesLabel": "More Bibles: find and add another Bible",
       "playIn": "Play the passage in {{abbr}}",
       "forwardTen": "Forward 10 seconds",
       "playingVerse": "Playing {{verse}}",
@@ -7443,11 +7274,8 @@
       "missingChapters_one": "No audio for chapter {{chapters}} in {{abbr}}.",
       "missingChapters_other": "No audio for chapters {{chapters}} in {{abbr}}.",
       "noBible": "No Bible for this passage yet.",
-      "findMore": "Find one under More Bibles.",
       "verseLabel": "Verse {{verse}}. {{text}}",
       "playsFromVerse": "Plays from this verse",
-      "keyTerm": "{{term}}, key word",
-      "keyTermTied": "{{term}}, key word, tied to your draft",
       "builtIn": "Built-in text, a last resort until your organization recommends Bibles.",
       "sharedBy": "Shared by {{org}}.",
       "copyright": "{{abbr}}: {{line}}",
@@ -7456,15 +7284,9 @@
       "chipLibrary": "library",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "Text {{text}} · Audio {{audio}}",
-      "fromRecommended": "recommended",
-      "fromMine": "my Bible",
-      "fromPassage": "for this passage",
       "forwardHelp": "Skips past the next few seconds.",
       "termsHelp": "Opens Faith Comes By Hearing’s terms for using Bible Brain.",
-      "verseHelpNote": "Chooses this verse, to add a note on it.",
-      "verseHelpPlays": "Plays from this verse.",
-      "verseHelpPlaysNote": "Plays from this verse and chooses it, to add a note on it.",
-      "versionHelp": "Reads and plays the passage in this Bible."
+      "verseHelpPlays": "Plays from this verse."
     },
     "text": {
       "noBibleBrain": "Bible Brain isn't set up on this device.",
@@ -7820,6 +7642,7 @@
     },
     "lists": {
       "here": "Key words here",
+      "added": "Added by your team",
       "from": "From {{name}} · {{language}}",
       "words_one": "{{count, number}} word",
       "words_other": "{{count, number}} words",
@@ -8135,6 +7958,8 @@
     "required": "Please update the app",
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
+      "due": "You will be required to update on {{date}}",
+      "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },

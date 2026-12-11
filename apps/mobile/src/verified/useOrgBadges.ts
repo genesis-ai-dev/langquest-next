@@ -11,11 +11,3 @@ export function useOrgBadge(orgId: string | null | undefined): OrgBadge | null {
   useEffect(() => { refreshOrgBadges([orgId]); }, [orgId]);
   return orgBadgeOf(orgId);
 }
-
-/** The blue checks of several organizations, by id. */
-export function useOrgBadges(orgIds: readonly (string | null | undefined)[]): (orgId: string | null | undefined) => OrgBadge | null {
-  useSyncExternalStore(subscribeOrgBadges, orgBadgesVersion);
-  const key = orgIds.filter(Boolean).join('|');
-  useEffect(() => { refreshOrgBadges(key ? key.split('|') : []); }, [key]);
-  return orgBadgeOf;
-}

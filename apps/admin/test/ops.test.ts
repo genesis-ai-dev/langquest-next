@@ -8,7 +8,7 @@ import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
   tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
-  type Tutorials, type UserIssues
+  type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
 import { CHANNELS } from '../../../server/youtube';
@@ -64,6 +64,29 @@ describe('builds and stuck phones', () => {
     expect(alerts.find((a) => a.level === 'watch')!.text).toContain('4 installs');
   });
 
+  it('says where the lowest version that may sync waits for a person, and counts phones it leaves behind within a week', () => {
+    const floor = (over: Partial<VersionFloor> = {}): VersionFloor => ({
+      platform: 'ios', minVersion: '2026.1101.900', nextMinVersion: null, nextMinAt: null, heldBy: null, heldOs: null, floorOs: '16.4', ...over
+    });
+    const builds: Fleet['builds'] = [
+      { platform: 'ios', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 3, fortnight: 3 },
+      { platform: 'ios', version: '2026.1120.900 (52)', reducers: '22', day: 9, week: 30, fortnight: 30 },
+      { platform: 'android', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 5, fortnight: 5 }
+    ];
+    const keys = (f: Fleet) => fleetAlerts(f, 99, NOW).map((a) => `${a.key}:${a.subject}`);
+    // Held at a build that needs iOS 17: named, with what a person does.
+    const held = fleetAlerts(fleet({ floors: [floor({ heldBy: '2026.1201.900', heldOs: '17.0' })] }), 99, NOW);
+    expect(held).toEqual([expect.objectContaining({ key: 'version-floor-held', subject: 'ios', text: expect.stringContaining('build 2026.1201.900 needs iOS 17.0, and the builds below it 16.4') })]);
+    expect(held[0]!.text).toContain('server_config.min_version_ios');
+    // The next floor in 3 days: the 3 iPhones below it this week, not the 30 on it, nor Android's.
+    const soon = fleetAlerts(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-72) })] }), 99, NOW);
+    expect(soon).toEqual([expect.objectContaining({ key: 'version-floor-soon', subject: 'ios', text: expect.stringMatching(/^3 installs .* below 2026\.1120\.900, .* on 2026-10-25/) })]);
+    // Over a week away, nothing below it, or a database without the floors: no line.
+    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-8 * 24) })] }))).toEqual([]);
+    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1001.900', nextMinAt: hoursAgo(-72) })] }))).toEqual([]);
+    expect(keys(fleet({ builds, floors: null }))).toEqual([]);
+  });
+
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
     expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
@@ -73,7 +96,7 @@ describe('builds and stuck phones', () => {
 });
 
 describe('sync and data safety', () => {
-  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, ...over });
+  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, copies: null, ...over });
   const day = { day: '2026-10-22', rejected: 0, installs: 0, notMember: 0, notAllowed: 0, notListed: 0, invalid: 0, clockAhead: 0, other: 0 };
 
   it('calls work refused as invalid urgent, since it may never arrive', () => {
@@ -145,7 +168,7 @@ describe('the app Worker and support', () => {
   });
 
   it('warns before a content report passes the 24 hours the Terms promise', () => {
-    const s = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null } };
+    const s: Support = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [], verifications: null };
     expect(supportAlerts(s, NOW)[0]).toMatchObject({ level: 'problem' });
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2) } }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2), staffOnly: 1 } }, NOW)[0]).toMatchObject({ level: 'watch' });
@@ -319,8 +342,8 @@ describe('reading as diag_reader', () => {
     expect(s.fleet.state).toBe('ok');
     expect(s.safety.state).toBe('ok');
     // Before its migration the rest of the section still shows.
-    expect(s.safety.data!.copies).toBeNull();
-    expect(s.safety.data!.pipeline).toBeNull();
+    expect((s.safety.data as Safety).copies).toBeNull();
+    expect((s.safety.data as Safety).pipeline).toBeNull();
     expect(s.worker.state).toBe('ok');
     for (const id of ['people', 'cron', 'dbdetail', 'push', 'integrations', 'support', 'security'] as const) {
       expect(s[id]).toMatchObject({ state: 'off', setup: expect.stringContaining('20261023100000_ops_dashboard.sql') });
@@ -337,7 +360,7 @@ describe('reading as diag_reader', () => {
       ['rejNotMember', []], ['arrivalsSampled', []], ['fold_canary', []],
       ['ops_pipeline', { lagging: 2, lag: [{ ...row, languageId: 'a', passesSince: 12 }, { ...row, languageId: 'b', passesSince: 0 }], snapshots: { overdue: 0, oldReducer: 0, noCut: 0, worst: [] }, largest: [] }]
     ]));
-    expect(s.safety.data!.pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
+    expect((s.safety.data as Safety).pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
     expect(s.safety.alerts.map((a) => a.key)).toEqual(['projection-lag']);
   });
 

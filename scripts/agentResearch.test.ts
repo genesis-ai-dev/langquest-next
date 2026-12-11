@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, checkReport, DECISIONS, itemDescription, LIMITS, TITLE_PREFIX } from './agent-research.mjs';
 import { TEAM_LIMITS } from './research-team.mjs';
-import { DIAGRAM, FIX_MAX, researchToTake, stepsOf, untriedToTake } from './user-issues.mjs';
+import { FIX_MAX, researchToTake, stepsOf, untriedToTake } from './user-issues.mjs';
+import { DIAGRAM } from './watch-model.mjs';
 import { DIAGRAM as SERVER_DIAGRAM, parseLooked, RESEARCH_ACTIONS, RESEARCH_DECISIONS, RESEARCH_TEXT } from '../server/userIssues';
 
 /** The research team (docs/agent-team.md "The research team"): the lead's report is a claim the script checks. */
@@ -108,7 +109,7 @@ describe('an issue as a small diagram', () => {
     expect(stepsOf(steps.slice(0, 1))).toBeNull();
     expect(stepsOf([{ text: 'One.' }, { text: 'Two.' }])).toBeNull();
     expect(stepsOf('x')).toBeNull();
-    expect(DIAGRAM).toEqual({ ...SERVER_DIAGRAM });
+    expect(SERVER_DIAGRAM).toBe(DIAGRAM);
   });
 
   it('is what the Worker takes for a new issue', () => {

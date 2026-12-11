@@ -62,7 +62,7 @@ export function suggestedEmail(signInEmail: string | null | undefined, domain: s
 }
 
 /** Where a request stands, as the sheet shows it. */
-export type VerificationStage = 'verified' | 'ask' | 'code' | 'waiting' | 'declined';
+type VerificationStage = 'verified' | 'ask' | 'code' | 'waiting' | 'declined';
 
 export interface VerificationState {
   verified: { domain: string; grantedAt: string } | null;

@@ -7,7 +7,7 @@ import {
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
 import { kindInSentence, passageView } from '../src/passage/passageView';
-import { checkName } from '../src/admin/adminModel';
+import { checkName } from '../src/flows/kindsModel';
 import { t } from '../src/i18n';
 import { ID, labelOf, NAMES, passageWorld, unitOf, type WorldPassage, type WorldRole } from './passageWorld';
 

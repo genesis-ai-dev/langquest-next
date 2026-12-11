@@ -5,7 +5,7 @@
 // feedback comes back, Hear the feedback and Fix it join the path. The
 // language's flow follows under "Then the team". Pure, for tests.
 import { isCompleteState, type FlowStepStatus, type KindDef, type PassageState, type ReviewView } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { kindInSentence, versionTitle } from './passageView';
@@ -14,7 +14,7 @@ import { made, madeInSentence, makeLabel, reviewLabel } from '../checks/stepName
 
 export type PathStepKind = 'study' | 'record' | 'publish' | 'feedback' | 'fix';
 /** done: finished; current: the lit step; todo: still to come; passed: left behind (a study nobody finished before recording). */
-export type PathStepState = 'done' | 'current' | 'todo' | 'passed';
+type PathStepState = 'done' | 'current' | 'todo' | 'passed';
 
 export interface PathStep {
   kind: PathStepKind;
@@ -75,13 +75,8 @@ export interface PathInput {
 // A check's one name on every screen (decision 91).
 const kindName = (kinds: KindDef[], id: string) => checkName(id, kinds);
 
-/** "the community check" from "Community Check": how the path says a check in a sentence. */
-export function checkPhrase(name: string): string {
-  return t('passage.path.theCheck', { check: kindInSentence(name) });
-}
-
 /** The first check the flow asks for after a version, if any. */
-export function firstCheck(p: PassageState): { kindId: string; step: FlowStepStatus } | undefined {
+function firstCheck(p: PassageState): { kindId: string; step: FlowStepStatus } | undefined {
   for (const step of p.steps) {
     const k = step.kinds.find((x) => !isCompleteState(x.state)) ?? step.kinds[0];
     if (k) return { kindId: k.kindId, step };

@@ -10,7 +10,7 @@ import {
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import type { SharedItem } from '../library/model';
-import type { QuestionDraft } from '../config/model';
+import type { QuestionDraft } from './model';
 
 // ---- the organization's own material -----------------------------------------------
 
@@ -49,7 +49,7 @@ export function sortQuestionSets<T extends Pick<MaterialView, 'scope'>>(sets: T[
 }
 
 /** One field a save would write, with what it holds now (for Undo). */
-export interface FieldChange { fieldId: string; text: string; before: string }
+interface FieldChange { fieldId: string; text: string; before: string }
 
 /**
  * The sections of a material: its template's, the ones it has, one body for
@@ -101,11 +101,6 @@ export function materialReady(c: { isNew: boolean; title: string; isQuestions: b
 /** The fields a command writes. */
 export function fieldWrites(changes: FieldChange[]): { fieldId: string; text: string }[] {
   return changes.map((f) => ({ fieldId: f.fieldId, text: f.text }));
-}
-
-/** The fields an Undo writes: what each held before. */
-export function fieldRestores(changes: FieldChange[]): { fieldId: string; text: string }[] {
-  return changes.map((f) => ({ fieldId: f.fieldId, text: f.before }));
 }
 
 /** The input of `defineMaterial` for new material; a question set is scoped to the review kind it is for. */
@@ -160,7 +155,7 @@ export function templatePartChoices(state: LanguageState, q: string): { unitId: 
 }
 
 /** A template part a material links, as stored. */
-export interface PartLink { template: string; node: string }
+interface PartLink { template: string; node: string }
 
 /** The part a template unit id names (`template/node`). */
 export function partOfUnit(unitId: string): PartLink {

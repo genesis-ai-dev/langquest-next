@@ -149,7 +149,7 @@ function storeWaits(pipeline) {
  *   noanswer  a run handed it over more than CLAUDE_HOURS ago and no record came back
  *   person    a developer has it In Progress or In Review in Linear: Claude leaves it
  *   queued    Claude never tried it: a later run takes it, the oldest first
- *             (ops_user_issue_untried, scripts/user-issues.mjs untriedToTake)
+ *             (ops_user_issue_untried, scripts/user-issues-fix.mjs untriedToTake)
  */
 const CLAUDE_HOURS = 2;
 function claudeWork(userissues, now) {
@@ -188,9 +188,9 @@ const CLAUDE_WORK = {
 function claudeQueue(work) {
   return work.filter((i) => i.state === 'queued').sort((a, b) => String(a.firstAt || '').localeCompare(String(b.firstAt || '')) || String(a.issue).localeCompare(String(b.issue)));
 }
-/** Linear's priority numbers as Linear names them (scripts/user-issues.mjs PRIORITY_NAMES). 0 is none, which the order counts as Medium. */
+/** Linear's priority numbers as Linear names them (scripts/user-issues-fix.mjs PRIORITY_NAMES). 0 is none, which the order counts as Medium. */
 const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low'];
-/** Why an issue has its place in the order, in a few words (scripts/user-issues.mjs whyInOrder). */
+/** Why an issue has its place in the order, in a few words (scripts/user-issues-fix.mjs whyInOrder). */
 function whyInOrder(o) {
   const n = (v, one, many) => Number(v) > 0 ? Number(v) + ' ' + (Number(v) === 1 ? one : many) : '';
   return [o && o.sent ? 'A person sent it' : '', o && o.back ? 'The failure came back' : '', PRIORITY_NAMES[Number(o && o.priority)] || PRIORITY_NAMES[0], n(o && o.people, 'person', 'people'), n(o && o.kinds, 'kind', 'kinds'),
@@ -209,7 +209,7 @@ function claudeLine(userissues, work) {
   return order.filter((o) => o && o.issue && (!byIssue.has(o.issue) || ['queued', 'proving'].includes(byIssue.get(o.issue).state)))
     .map((o, n, all) => ({ ...(byIssue.get(o.issue) || { issue: o.issue }), from: o.from, place: n + 1, of: all.length, whyFirst: whyInOrder(o) }));
 }
-/** At most this many issues get a fix in one run (scripts/user-issues.mjs FIX_MAX). */
+/** At most this many issues get a fix in one run (scripts/user-issues-fix.mjs FIX_MAX). */
 const FIX_ROOM = 3;
 /** When the watch's schedule next starts it: every 15 minutes (.github/workflows/user-issues.yml). GitHub often starts it some minutes late. */
 function nextRunAt(now) { return Math.floor(now / 900e3) * 900e3 + 900e3; }

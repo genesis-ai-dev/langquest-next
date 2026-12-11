@@ -119,7 +119,7 @@ the page loads to exactly one section.
 
 | Part | From | Needs |
 | --- | --- | --- |
-| Server jobs | `diag.jobs()`: projections, push delivery, the v2 import, the app Worker's cron and request counts, webhooks, invite email (`docs/diagnostics.md`). Alerts are the CLI's own (`scripts/diagSignals.ts` `jobSignals`). | `DIAG_DATABASE_URL` |
+| Server jobs | `diag.jobs()`: projections, push delivery, the v2 import, the app Worker's cron and request counts, webhooks, invite email (`docs/diagnostics.md`). Alerts are the CLI's own (`server/diagSignals.ts` `jobSignals`). | `DIAG_DATABASE_URL` |
 | Phones and browsers | `diag.records` and `diag.installs`, every install together: installs heard from, sync outcomes and error codes, errors and crashes with the latest code a person would read out, transfers and their failures, recording, sign-in trouble, each phone's latest state, builds in the field | `DIAG_DATABASE_URL` |
 | Database | size, connections, cache hits and deadlocks (`pg_stat_database`), RPC timings (`diag.rpc_stats()`), each counted since its own last reset (`diag.ops_counts_since()`) | `DIAG_DATABASE_URL` |
 | v2 import | `diag.v2_import_status()` | `DIAG_DATABASE_URL` |
@@ -284,7 +284,7 @@ it shows the rest and says what it could not read.
 
 Each tap says it works ("Sending…"), then what happened, next to the button
 and at the top of the page, which stays in view (`perform` in
-`apps/admin/src/pageOps.ts`, `apps/admin/src/pageSends.ts`). A message to
+`apps/admin/src/pageOpsActions.ts`, `apps/admin/src/pageSends.ts`). A message to
 Claude shows on its card at once: sending, sent with the time of the run that
 reads it, or not sent with the reason and the words back in the box. A card
 that a tap takes off its tab leaves a short card in its place until another
@@ -420,7 +420,8 @@ In the Cloudflare console (the LangQuest account): Workers & Pages >
 - Build command: empty
 - Deploy command: `npm run admin:deploy`
 - Build variables and secrets: none
-- Build watch paths, include: `apps/admin/*`, `scripts/diagSignals.ts`,
+- Build watch paths, include: `apps/admin/*`, `server/diagSignals.ts`,
+  `scripts/card-words.mjs`,
   `packages/core/*` (the page checks phones and snapshots against core's
   `REDUCER_VERSION`), `package.json`, `package-lock.json`,
   `scripts/cloudflare-deploy.mjs`
@@ -685,9 +686,14 @@ schedule there (no job tick); Run now still starts one in Docker.
 A module in `apps/admin/src/sources` returns a `Section` (`src/section.ts`):
 its data, its alerts, `off(setup)` until its token is there. Keep the parts
 that decide alerts pure, test them with a fetch that answers by URL
-(`apps/admin/test/sources.test.ts`), add a renderer in `src/page.ts` (or `src/pageOps.ts`), a line for each new
+(`apps/admin/test/sources.test.ts`), add a renderer to `RENDER` in `src/pageRender.ts` (or `src/pageOpsRender.ts`), a line for each new
 label in `src/pageHelp.ts`, and
 add its token to `ADMIN_KEYS` in `scripts/secrets.mjs`.
+
+The page is one document (`src/page.ts`) with one style element and one
+script. A file of the page of its own (`src/page*.ts`, with its `_CSS`,
+`_LOGIC` and `_SCRIPT`) goes into `src/pageParts.ts`, where its order needs
+it: a later rule wins, and a part uses the names the parts before it declare.
 
 Not tried against the real services yet (no keys were at hand): Play's
 rates are read as fractions (0.0109 is 1.09%), and the first real answer

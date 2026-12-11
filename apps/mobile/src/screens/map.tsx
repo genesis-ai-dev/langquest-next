@@ -11,54 +11,47 @@
 // list: the map is books (grouped, with progress), then a chapter grid per
 // book, plus search and filters that narrow to counts first (ADR-009).
 // Progress is several counts, never one number (ADR-004).
-import { bookNameOf, languageName, languageRemoval, libraryItemView, percent, progressOf, unitTitle, usfmOf, type KindDef, type LanguageProgress, type PassageGlance, type LanguageState } from '@langquest-next/core';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { bookNameOf, languageName, languageRemoval, libraryItemView, percent, progressOf, unitTitle, usfmOf, type KindDef, type LanguageProgress, type LanguageState } from '@langquest-next/core';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { canonBook, chapterStage, countFilters, isMapFilter, MAP_FILTERS, type MapFilter, type Testament } from '../reference/canon';
-import { deriveKinds, passageSummary } from '../i18n/coreText';
+import { canonBook, chapterStage, countFilters, isMapFilter, type MapFilter, type Testament } from '../reference/canon';
+import { deriveKinds } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, type ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
 import { formatNumber, formatPercent } from '../i18n/format';
-import { DownloadButton, DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
+import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
 import { useBookOffline } from '../sync/useGroupOffline';
 
-import { keptOfflineMap, offlineWords, type KeptOffline } from '../sync/offlineText';
+import { keptOfflineMap, type KeptOffline } from '../sync/offlineText';
 import { indexesFor } from '../sync/indexes';
 import { useOrgSummary } from '../reports/useOrgSummary';
-import { Badge, Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, IconBtn, PrimaryBtn, Row, Screen, SearchField, SectionLabel, Sheet, ShowMore, StepMarks } from '../ui/kit';
+import { Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, PrimaryBtn, Screen, SearchField, SectionLabel, Sheet, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useLayout, useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { mayWriteLibrary } from '../library/model';
-import { agoWords, bookEntries, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, filterLabel, flowLabel, funnelLayers, funnelRows, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, outlineSections, PAGE, searchLanguages, sentences, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
+import { agoWords, bookEntries, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, outlineSections, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
 import { useForYou, useNextPassage } from '../map/useMapLanguage';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
 import { ChangedMark } from '../breakup/earlier';
-import { KeyMark } from '../keyTerms/KeyMarks';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { useEarlierSections } from '../breakup/useEarlierSections';
-import { BookBar, BookColumn, ChapterTileView, FullKey, NextLink, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
+import { ActiveFilter, BookBar, BookColumn, ChapterTileView, FilterSheet, FullKey, NextLink, PassageRow, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
 import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
 import { useBookTeammate } from '../map/useBookTeammate';
 import { HelpRow } from '../helpMode/helpBadge';
 import { chapterColumns } from '../ui/layout';
 import type { ClusterFilter } from '../clusters/model';
 import { contractsFor } from '../shell/screenContracts';
-import { edgeAllowed, mapScreenFor } from '../shell/session';
-import { C, onColor, radius, space, TINT, type as T } from '../ui/theme';
+import { canGo, mapScreenFor } from '../shell/session';
+import { C, radius, space, TINT, type as T } from '../ui/theme';
 
 const fmt = (n: number) => formatNumber(n);
 
-function canGo(ctx: Ctx, from: ScreenId, to: ScreenId): boolean {
-  const edge = edgeFor(from, to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
-
-// ---- small shared pieces ---------------------------------------------------------------
+// ---- small pieces (a passage's row and the filters are map/mapParts.tsx) -----------------------
 
 /** Done in green, recorded in brand, the rest empty: two counts on one bar. */
 function StackBar(props: { done: number; recorded: number; total: number; height?: number; recordedColor?: string }) {
@@ -78,126 +71,6 @@ function IconCount(props: { icon: 'chat' | 'clock'; n: number; tone: 'amber' | '
     <View style={[styles.iconCount, { backgroundColor: bg }]}>
       <Ico name={props.icon} size={14} color={fg} />
       <Text style={[txt.xsStrong, { color: fg }]}>{fmt(props.n)}</Text>
-    </View>
-  );
-}
-
-/** Where a passage stands as one glyph: not started, recording, in review (steps cleared), done. Never colour alone. */
-function PassageDisc(props: { s: PassageGlance }) {
-  const s = props.s;
-  if (s.done) return <View style={[styles.disc, { backgroundColor: onColor.green }]}><Ico name="check" size={22} color={C.white} /></View>;
-  if (!s.recorded) {
-    return (
-      <View style={[styles.disc, { borderWidth: 2, borderStyle: 'dashed', borderColor: s.drafting ? C.primary : C.border }]}>
-        <Ico name="mic" size={18} color={s.drafting ? C.primary : C.faint} />
-      </View>
-    );
-  }
-  const cleared = s.steps.filter((st) => st.complete).length;
-  const feedback = s.awaitingResponse.length > 0;
-  return (
-    <View style={[styles.disc, { borderWidth: 3, borderColor: feedback ? C.amber : C.primary, backgroundColor: feedback ? TINT.amber : C.light }]}>
-      {feedback ? <Ico name="chat" size={18} color={TINT.amberText} /> : <Text style={[txt.xsStrong, { color: C.dark }]}>{fmt(cleared)}/{fmt(s.steps.length)}</Text>}
-    </View>
-  );
-}
-
-/** What a passage's row says in help mode: it opens, and what each mark on it means (rule 3). */
-function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean; keyMark: boolean }): string {
-  const disc = s.done ? t('map.row.doneHelp')
-    : !s.recorded ? (s.drafting ? t('map.row.draftingHelp') : t('map.row.notRecordedHelp'))
-    : s.awaitingResponse.length > 0 ? t('map.row.feedbackHelp')
-    : t('map.row.stepsHelp', { cleared: fmt(s.steps.filter((st) => st.complete).length), steps: fmt(s.steps.length) });
-  return [
-    t('map.row.openHelp'), disc,
-    o.mine ? t('map.row.forYouHelp') : null,
-    o.changed ? t('map.marks.changedHelp') : null,
-    o.keyMark ? t('keyTerms.marks.rowHelp') : null,
-    s.recorded && s.steps.length > 0 ? t('map.marks.stepsHelp') : null
-  ].filter(Boolean).join(' ');
-}
-
-function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; mine: boolean; last: boolean; onPress: () => void; changed?: boolean;
-  /** A key word here has a new word, said after its newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */
-  keyMark?: boolean }) {
-  const { e, ctx } = props;
-  const me = ctx.session.actorId;
-  const title = unitTitle(props.state, e.unitId);
-  const summary = passageSummary(e.s, props.kinds, me, (id) => ctx.name(id, true));
-  const beside = useOpenDetail();
-  const offline = keptOfflineMap(ctx).get(e.unitId);
-  const marks = e.s.recorded && e.s.steps.length > 0;
-  // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
-  const badgeBelow = !!props.mine && marks;
-  return (
-    <Row testID={`row-${e.unitId}`} label={title} sub={summary} last={props.last} onPress={props.onPress}
-      help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
-      {...(props.keyMark ? { afterLabel: <KeyMark size={24} inline /> } : {})}
-      current={beside?.screen === 'passage_record' && beside.params['unitId'] === e.unitId}
-      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offlineWords(offline)])}
-      {...(props.mine && !badgeBelow ? { badge: t('map.forYou'), badgeTone: 'amber' as const } : {})}
-      {...(badgeBelow ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}><Badge label={t('map.forYou')} tone="amber" /></View> } : {})}
-      leading={(
-        <View>
-          <PassageDisc s={e.s} />
-          {props.mine ? <View style={styles.discDot} /> : null}
-          {props.changed ? <ChangedMark /> : null}
-        </View>
-      )}
-      // Its download button at the end, beside the step marks (decisions.md 166).
-      right={marks && <StepMarks steps={e.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />}
-      // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
-      action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
-  );
-}
-
-/** What picking a filter shows, as help mode says it. */
-function filterHelp(f: MapFilter): string {
-  switch (f) {
-    case 'all': return t('map.filter.allHelp');
-    case 'feedback': return t('map.filter.feedbackHelp');
-    case 'waiting': return t('map.filter.waitingHelp');
-    case 'review': return t('map.filter.reviewHelp');
-    case 'done': return t('map.filter.doneHelp');
-    case 'todo': return t('map.filter.todoHelp');
-  }
-}
-
-/**
- * The filters, one tap deeper (MAP-3; the simple Map, decision 71): a quiet
- * "Filter" link opens this sheet with the status choices, each with its
- * count, what the stat tiles used to say, and, on a book, the full key.
- * Picking one folds the sheet away again.
- */
-function FilterSheet(props: {
-  visible: boolean; onClose: () => void; filter: MapFilter; counts: Record<MapFilter, number>; onFilter: (f: MapFilter) => void;
-  summary?: string[]; children?: ReactNode;
-}) {
-  return (
-    <Sheet visible={props.visible} title={t('map.filter.title')} sub={t('map.filter.sub')} onClose={props.onClose}>
-      {props.summary?.length ? <View style={{ gap: 2 }}>{props.summary.map((line) => <Text key={line} style={txt.smMuted}>{line}</Text>)}</View> : null}
-      <View style={styles.filterChoices}>
-        {/* help-each: each filter shows different passages */}
-        {MAP_FILTERS.filter((f) => f.id === 'all' || f.id === props.filter || props.counts[f.id] > 0).map((f) => (
-          <Chip key={f.id} label={filterLabel(f.id)} on={props.filter === f.id} onPress={() => { props.onFilter(f.id); props.onClose(); }}
-            help={f.id === 'all' ? filterHelp(f.id) : `${filterHelp(f.id)} ${t('map.filter.countHelp')}`}
-            {...(f.id === 'all' ? {} : { count: props.counts[f.id] })} {...(f.id === 'feedback' ? { icon: 'chat' as const } : {})} />
-        ))}
-      </View>
-      {props.children}
-    </Sheet>
-  );
-}
-
-/** With a filter set, it shows above the list by name and count, with ✕ to clear it. */
-function ActiveFilter(props: { filter: MapFilter; counts: Record<MapFilter, number>; onOpen: () => void; onClear: () => void }) {
-  const active = props.filter !== 'all' ? MAP_FILTERS.find((f) => f.id === props.filter) : undefined;
-  if (!active) return null;
-  return (
-    <View style={styles.filterBar}>
-      <Chip icon="filter" label={filterLabel(active.id)} on count={props.counts[active.id]} onPress={props.onOpen}
-        accessibilityLabel={t('map.filter.active', { filter: filterLabel(active.id) })} help={t('map.filter.activeHelp')} />
-      <IconBtn name="close" label={t('map.filter.clear')} help={t('map.filter.clearHelp')} bg={C.card} onPress={props.onClear} />
     </View>
   );
 }
@@ -730,7 +603,7 @@ export function BookMap(ctx: Ctx) {
   const crumbs = [{ label: language || t('map.home.title'), onPress: () => ctx.go('map_home', languageId ? { languageId } : undefined) }, { label: title }];
   // Breaking up publishes the language's template in the organization's library, so the link shows only to
   // those who may do it there (decision 74; UI audit, finding 127).
-  const canEdit = !!book && canGo(ctx, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
+  const canEdit = !!book && canGo(ctx.session, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
   // On a phone the crumbs are hidden, so the sub-line names the language whose book this is (UI audit, finding 124).
   const inLanguage = (sub: string) => (layout.kind === 'phone' && language ? `${language} · ${sub}` : sub);
   // Filter where the map has it, in the header (UI audit, finding 123).
@@ -750,7 +623,7 @@ export function BookMap(ctx: Ctx) {
   if (book && entries.length === 0 && waitingBooks(state).includes(book.id)) {
     // Breaking a book up publishes the language's template in the organization's library, so it takes the
     // privilege at organization scope (decision 74, content.tsx `canBreak`): a language lead is told who does it.
-    const may = canGo(ctx, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
+    const may = canGo(ctx.session, 'book_map', 'book_structure') && mayWriteLibrary(ctx.org.state, ctx.session.actorId, 'template');
     return (
       <Screen header={<Header title={title} crumbs={crumbs} onBack={ctx.back} sub={inLanguage(t('map.waiting'))} />}
         footer={may ? <PrimaryBtn label={t('map.book.breakUp', { book: book.name })} icon="cut" onPress={() => ctx.go('book_structure', { languageId, bookId })} /> : undefined}>
@@ -891,11 +764,7 @@ export function BookMap(ctx: Ctx) {
 }
 
 const styles = StyleSheet.create({
-  filterBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   quietRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginLeft: -space.sm },
-  filterChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  disc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  discDot: { position: 'absolute', top: -2, right: -2, width: 14, height: 14, borderRadius: 7, backgroundColor: C.amber, borderWidth: 2, borderColor: C.white },
   iconCount: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.full, paddingHorizontal: 10, paddingVertical: 4 },
   bigNumber: { fontSize: T.display, fontWeight: '700' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: 4 },

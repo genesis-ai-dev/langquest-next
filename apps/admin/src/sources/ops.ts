@@ -72,6 +72,61 @@ export interface Fleet {
   quiet: QuietAccounts | null;
   /** When the database made this count (every 10 minutes); absent before migration 20261117200000. */
   countedAt?: string;
+  /** Each platform's lowest version that may still sync (diag.ops_version_floor); null where the database lacks it. */
+  floors?: VersionFloor[] | null;
+}
+
+/**
+ * One platform's floor (migration *_version_floor.sql): the lowest version that may still sync, the
+ * version that becomes it next and when, and the build it waits at because that build needs a newer
+ * OS (`heldOs`) than the floor's own (`floorOs`), until a person raises it past by hand.
+ */
+export interface VersionFloor {
+  platform: 'ios' | 'android';
+  minVersion: string;
+  nextMinVersion: string | null;
+  nextMinAt: string | null;
+  heldBy: string | null;
+  heldOs: string | null;
+  floorOs: string | null;
+}
+
+/** How long before the floor rises the dashboard counts the phones it leaves behind (the app's bar shows as long: appVersionModel.ts). */
+export const FLOOR_NOTICE_MS = 7 * 24 * 3_600_000;
+
+/** A store version as numbers ('2026.1121.2103 (79)' → [2026, 1121, 2103]); null for anything else. */
+function versionNumbers(v: string): number[] | null {
+  const m = /^(\d+(?:\.\d+){0,2})(?:\s|$)/.exec(v.trim());
+  return m ? m[1]!.split('.').map(Number) : null;
+}
+
+/** Whether version a is older than b, as numbers part by part. */
+function olderThan(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
+/** The fleet's lines about the floors: where one waits for a person, and phones it leaves behind within a week. */
+function floorAlerts(f: Fleet, now: number): Alert[] {
+  const out: Alert[] = [];
+  for (const floor of f.floors ?? []) {
+    const os = floor.platform === 'ios' ? 'iOS' : 'Android';
+    const phones = floor.platform === 'ios' ? 'iPhones' : 'Android phones';
+    if (floor.heldBy) {
+      out.push({ level: 'watch', key: 'version-floor-held', subject: floor.platform, text: `The lowest ${os} version that may still sync waits at ${floor.minVersion}: build ${floor.heldBy} needs ${os} ${floor.heldOs ?? '?'}, and the builds below it ${floor.floorOs ?? '?'}, so ${phones} on an older ${os} could not update. Once few of them are left, raise server_config.min_version_${floor.platform} to ${floor.heldBy} in a migration, and it rises by itself again from there.` });
+    }
+    const next = floor.nextMinVersion ? versionNumbers(floor.nextMinVersion) : null;
+    const at = floor.nextMinAt ? Date.parse(floor.nextMinAt) : NaN;
+    if (!next || !Number.isFinite(at) || at - now > FLOOR_NOTICE_MS) continue;
+    const behind = f.builds.filter((b) => b.platform === floor.platform).filter((b) => {
+      const v = versionNumbers(b.version);
+      return v !== null && olderThan(v, next);
+    }).reduce((s, b) => s + b.week, 0);
+    if (behind > 0) {
+      out.push({ level: 'watch', key: 'version-floor-soon', subject: floor.platform, text: `${plural(behind, 'install')} heard from this week run an ${os} version below ${floor.nextMinVersion}, which becomes the lowest that may still sync on ${new Date(at).toISOString().slice(0, 10)}: from their third day online after that, they receive nothing new from their team until they update.` });
+    }
+  }
+  return out;
 }
 
 /** diag.ops_quiet_accounts(): `count` and `accounts` leave out the accounts a person marked not an issue. */
@@ -81,7 +136,7 @@ export interface QuietAccounts {
   marked: { profile: string; quiet: number; by: string; at: string }[];
 }
 
-export const quietAccountsOf = (row: QuietAccounts): QuietAccounts => ({ ...row, count: num(row.count), markedCount: num(row.markedCount) });
+const quietAccountsOf = (row: QuietAccounts): QuietAccounts => ({ ...row, count: num(row.count), markedCount: num(row.markedCount) });
 
 /**
  * Counted by the database every 10 minutes (diag.ops_cache_fill, decisions.md
@@ -93,9 +148,9 @@ export const FLEET_SQL = `select diag.ops_cached('fleet') as v`;
 export const CRASH_ROLLBACK_SHARE = 0.02;
 
 /** A language's first download over this, without the wait for a connection, is slow (diag.ops_fleet counts them as `slow`). */
-export const FIRST_DOWNLOAD_SLOW_MS = 15 * 60_000;
+const FIRST_DOWNLOAD_SLOW_MS = 15 * 60_000;
 
-export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION): Alert[] {
+export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const [latest, before] = f.updates.filter((u) => u.channel !== 'web');
   const crashFree = (u: Fleet['updates'][number]) => (u.installs ? 1 - u.crashed / u.installs : 1);
@@ -114,6 +169,7 @@ export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION): Alert[] {
     const slow = Math.max(1, num(recent.slow));
     out.push({ level: 'watch', key: 'first-download-slow', text: `${slow} of ${recent.count} first downloads of a language took over ${FIRST_DOWNLOAD_SLOW_MS / 60_000} minutes on ${recent.day}, without the time a phone waited with no connection.` });
   }
+  out.push(...floorAlerts(f, now));
   return out;
 }
 
@@ -128,7 +184,7 @@ export interface Safety {
 }
 
 /** How many copies of each language's snapshot the server holds: `diag.ops_snapshot_copies` (decisions.md 88, 204). */
-export interface SnapshotCopies {
+interface SnapshotCopies {
   total: { snapshots: number; languages: number; versions: number; pieces: number; chars: number };
   byVersion: { reducer: number; languages: number; snapshots: number; pieces: number; chars: number; newestAt: string; oldestAt: string }[];
   languages: { orgId: string; languageId: string; name: string | null; versions: number; snapshots: number; chars: number; perVersion: { reducer: number; snapshots: number }[] }[];
@@ -154,10 +210,10 @@ export interface LagRow {
  * ended without it, left it behind. One alone can be a pass a deploy
  * stopped, or an append that committed as the pass began, so it takes two.
  */
-export const PASSES_LEFT_BEHIND = 2;
+const PASSES_LEFT_BEHIND = 2;
 
 /** Did the projection passes leave this language behind, rather than not reach it yet? */
-export const leftBehind = (l: LagRow): boolean => num(l.passesSince) >= PASSES_LEFT_BEHIND;
+const leftBehind = (l: LagRow): boolean => num(l.passesSince) >= PASSES_LEFT_BEHIND;
 
 export interface Pipeline {
   lagging: number;
@@ -166,7 +222,7 @@ export interface Pipeline {
   largest: { orgId: string; languageId: string; name: string | null; events: number; snapshotBytes: number | null }[];
 }
 
-export const REJECTED_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
+const REJECTED_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
   select to_char(date_trunc('day', received_at), 'YYYY-MM-DD') as day, sum((n->>'rejected')::numeric) as rejected,
          count(distinct install_id) as installs,
          coalesce(sum((n->>'rejNotMember')::numeric), 0) as "notMember", coalesce(sum((n->>'rejNotAllowed')::numeric), 0) as "notAllowed",
@@ -180,7 +236,7 @@ export const REJECTED_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.da
  * (server/arrivals.ts), by day. Only runs that took the sample count: a day
  * before it began is left out rather than shown as no events.
  */
-export const ARRIVALS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
+const ARRIVALS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
   select to_char(date_trunc('day', started_at), 'YYYY-MM-DD') as day,
          coalesce(sum((n->>'arrivalsSampled')::numeric), 0) as sampled, coalesce(sum((n->>'newEvents')::numeric), 0) as "newEvents",
          max((n->>'maxUploadDelayP50Ms')::numeric) as "p50Ms", max((n->>'maxUploadDelayP95Ms')::numeric) as "p95Ms",
@@ -188,7 +244,7 @@ export const ARRIVALS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.da
          coalesce(sum((n->>'futureStamped')::numeric), 0) as "futureStamped", coalesce(sum((n->>'futureStampedInstalls')::numeric), 0) as "futureInstalls"
   from diag.job_runs where job = 'projection' and n ? 'newEvents' and started_at > now() - interval '7 days' group by 1) x`;
 
-export const CANARY_SQL = `select coalesce(jsonb_agg(jsonb_build_object('at', started_at, 'outcome', outcome,
+const CANARY_SQL = `select coalesce(jsonb_agg(jsonb_build_object('at', started_at, 'outcome', outcome,
     'languages', coalesce((n->>'languages')::numeric, 0), 'mismatched', coalesce((n->>'mismatched')::numeric, 0),
     'errorClass', error_class, 'org', org_id, 'stream', stream_id) order by started_at desc), '[]'::jsonb) as v
   from (select * from diag.job_runs where job = 'fold_canary' order by started_at desc limit 14) c`;
@@ -231,7 +287,7 @@ export function safetyAlerts(s: Safety): Alert[] {
  * used and the seconds run by rooms on battery at both ends, and how many rooms were on battery or on power at either.
  * Absent from a database before the migration that sums them.
  */
-export interface NearbyBattery {
+interface NearbyBattery {
   batteryUsed: number; batterySec: number; onBattery: number; plugged: number;
 }
 
@@ -283,7 +339,7 @@ export function nearbyAlerts(d: Nearby): Alert[] {
 
 // ---- people and organizations -----------------------------------------------------------------
 
-export interface People {
+interface People {
   accounts: { total: number; suspended: number; managed: number; newByDay: { day: string; n: number }[] };
   activeProfiles: { day: number; week: number };
   orgs: { total: number; newByWeek: { week: string; n: number }[] | null };
@@ -292,13 +348,13 @@ export interface People {
   globalViewers: { active: number; revoked: number; signedInAal2: number };
 }
 
-export interface OrgRow { orgId: string; name: string | null; members: number; languages: number; events: number; lastProjectedAt: string | null; pendingRequests: number }
+interface OrgRow { orgId: string; name: string | null; members: number; languages: number; events: number; lastProjectedAt: string | null; pendingRequests: number }
 
-export const EVENTS_BY_DAY_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
+const EVENTS_BY_DAY_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
   select to_char(date_trunc('day', started_at), 'YYYY-MM-DD') as day, coalesce(sum((n->>'newEvents')::numeric), 0) as events
   from diag.job_runs where job = 'projection' and n ? 'newEvents' and started_at > now() - interval '14 days' group by 1) x`;
 
-export function peopleAlerts(p: People): Alert[] {
+function peopleAlerts(p: People): Alert[] {
   const out: Alert[] = [];
   const hours = p.joining.oldestRequestAt ? (Date.now() - Date.parse(p.joining.oldestRequestAt)) / 3_600_000 : 0;
   if (p.joining.pendingRequests > 0 && hours >= 72) out.push({ level: 'watch', key: 'join-requests-waiting', ...many(p.joining.pendingRequests), text: `${plural(p.joining.pendingRequests, 'join request')} waiting, the oldest for ${Math.round(hours / 24)} days.` });
@@ -307,9 +363,9 @@ export function peopleAlerts(p: People): Alert[] {
 
 // ---- the server: cron, database detail, push, the app Worker, integrations ---------------------
 
-export interface Cron { jobs: { jobname: string; schedule: string; active: boolean; runs24h: number; failures24h: number; lastRunAt: string | null; lastStatus: string | null }[] }
+interface Cron { jobs: { jobname: string; schedule: string; active: boolean; runs24h: number; failures24h: number; lastRunAt: string | null; lastStatus: string | null }[] }
 /** A query or transaction now: whose, never its text (migration 20261026160000_ops_database_who). */
-export interface Activity {
+interface Activity {
   seconds: number; role: string | null; client: string | null; kind: string;
   /** The query's wait (`Lock` is blocked by another), or the transaction's state (`idle in transaction`). */
   waitingOn?: string | null; state?: string | null;
@@ -323,7 +379,7 @@ export interface DbDetail {
   tables: { name: string; bytes: number; rows: number; deadRatio: number | null }[];
   indexes: { name: string; table: string; bytes: number }[];
 }
-export interface Push {
+interface Push {
   /** Waiting for a recipient with a push token: what push delivery should send. */
   pending: number; oldestPendingAt: string | null;
   /** Waiting for a recipient with no push token: never pushed, only in their Inbox (migration 20261023160000). Absent before it. */
@@ -331,7 +387,7 @@ export interface Push {
   errors24h: { code: string; n: number }[]; tokens: number; membersWithoutToken: number;
   runs: Record<string, number>;
 }
-export interface Integrations {
+interface Integrations {
   tokens: { total: number; createdWeek: number; byScope: { scope: string; n: number }[] };
   deviceGrants: { pending: number; createdWeek: number; approvedWeek: number };
   webhooks: { active: number; disabled: { reason: string | null; n: number }[] };
@@ -341,11 +397,11 @@ export interface Integrations {
 }
 
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
-export const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
+const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'ops', 'other'] as const;
 
-export interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
+interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
 /** The tally's flat keys (`reports_2xx`, `reports_lt1s`) as one row per route that saw requests. */
 export function routeRows(totals: Record<string, number>): RouteRow[] {
@@ -366,7 +422,7 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
  * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
  */
-export const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];
@@ -381,13 +437,13 @@ export function workerAlerts(rows: RouteRow[]): Alert[] {
   return out;
 }
 
-export function cronAlerts(c: Cron): Alert[] {
+function cronAlerts(c: Cron): Alert[] {
   return c.jobs.filter((j) => j.active && j.failures24h > 0)
     .map((j): Alert => ({ level: j.failures24h >= 3 ? 'problem' : 'watch', key: 'pg-cron-failed', subject: j.jobname, text: `pg_cron job ${j.jobname} failed ${plural(j.failures24h, 'time')} in the last day.` }));
 }
 
 /** Whose a query or transaction is, as the page says it: `authenticator (PostgREST 14.5)`. */
-export const whose = (a: Activity | null | undefined): string =>
+const whose = (a: Activity | null | undefined): string =>
   a ? `${a.role ?? 'an unknown role'}${a.client ? ` (${a.client})` : ''}` : '';
 
 /** A transaction open longer than this, or a query running longer, is a line; the Database pictures draw each against it (pageMeters.ts). */
@@ -406,7 +462,7 @@ export const DEAD_ROWS_MIN = 10_000;
  */
 export const QUEUE_TABLES: readonly string[] = ['public.snapshot_units_staged'];
 /** Whether a table's dead rows are a line (the Database pictures draw the same rule, pageMeters.ts). */
-export const deadRowsLine = (t: DbDetail['tables'][number]): boolean =>
+const deadRowsLine = (t: DbDetail['tables'][number]): boolean =>
   num(t.deadRatio) >= DEAD_ROWS_SHARE && t.rows >= DEAD_ROWS_MIN && !QUEUE_TABLES.includes(t.name);
 
 export function dbDetailAlerts(d: DbDetail): Alert[] {
@@ -423,7 +479,7 @@ export function dbDetailAlerts(d: DbDetail): Alert[] {
   return out;
 }
 
-export function pushAlerts(p: Push): Alert[] {
+function pushAlerts(p: Push): Alert[] {
   const out: Alert[] = [];
   const hours = p.oldestPendingAt ? (Date.now() - Date.parse(p.oldestPendingAt)) / 3_600_000 : 0;
   if (p.pending > 0 && hours >= 1) out.push({ level: 'problem', key: 'push-waiting', text: `${plural(p.pending, 'notification')} waiting to be pushed, the oldest for ${Math.round(hours)} h.` });
@@ -432,7 +488,7 @@ export function pushAlerts(p: Push): Alert[] {
   return out;
 }
 
-export function integrationAlerts(i: Integrations): Alert[] {
+function integrationAlerts(i: Integrations): Alert[] {
   const out: Alert[] = [];
   const disabled = i.webhooks.disabled.reduce((s, d) => s + d.n, 0);
   if (disabled > 0) out.push({ level: 'watch', key: 'webhooks-off', ...many(disabled), text: `${plural(disabled, 'webhook')} switched off (${i.webhooks.disabled.map((d) => `${d.reason ?? 'no reason'} ${d.n}`).join(', ')}).` });
@@ -463,12 +519,12 @@ export interface Support {
   languageRequests?: LanguageRequestRow[] | null;
 }
 
-export interface LanguageRequestRow {
+interface LanguageRequestRow {
   id: string; name: string; otherNames: string[]; place: string; country: string | null; links: number;
   status: 'waiting' | 'added' | 'found' | 'declined'; createdAt: string; decidedAt: string | null; languoidCode: string | null; foundCode: string | null;
 }
 
-export interface VerificationRow {
+interface VerificationRow {
   id: string; orgId: string; orgName: string | null; domain: string; emailDomain: string;
   status: 'waiting' | 'granted' | 'declined'; createdAt: string; confirmedAt: string | null; decidedAt: string | null; verified: boolean;
 }
@@ -506,12 +562,12 @@ export function securityAlerts(s: Security): Alert[] {
   return out;
 }
 
-export const DELETIONS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.week), '[]'::jsonb) as v from (
+const DELETIONS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.week), '[]'::jsonb) as v from (
   select to_char(date_trunc('week', started_at), 'YYYY-MM-DD') as week, count(*) as n
   from diag.job_runs where job = 'account_delete' and started_at > now() - interval '8 weeks' group by 1) x`;
 
 /** Feedback not done, and since when (migration 20261026120000_ops_feedback_and_since): diag_reader may not read diag.feedback itself. */
-export const FEEDBACK_OPEN_SQL = `select diag.ops_feedback_open() as v`;
+const FEEDBACK_OPEN_SQL = `select diag.ops_feedback_open() as v`;
 
 // ---- tutorial videos on YouTube (decisions.md 180) ---------------------------------------------
 
@@ -560,7 +616,7 @@ const RECONNECT = /^youtube_(invalid_grant|not_connected|unauthorized|forbidden)
  * in that time, is stuck. YouTube lets a channel put up only so many a day, so
  * a long queue that moves is not.
  */
-export const PUBLISH_DUE_HOURS = 30;
+const PUBLISH_DUE_HOURS = 30;
 
 export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
   const out: Alert[] = [];
@@ -617,7 +673,7 @@ const FEEDBACK_MIGRATION = 'Needs migration 20261029120000_tutorial_feedback.sql
 // ---- the watch for user issues (decisions.md 202) ------------------------------------------------
 
 /** One Linear issue the watch filed or commented on, or one kind it found already fixed (no issue). */
-export interface UserIssueRow {
+interface UserIssueRow {
   issue: string | null; issueUrl: string | null; title: string | null; verdict: 'filed' | 'known' | 'fixed';
   /** Its state in Linear as last read, and when it closed there. */
   state: string | null; closedAt: string | null;
@@ -638,7 +694,7 @@ export interface UserIssueRow {
  * What the watch decided about one kind a dashboard line names (an `ops:` line, a server job, a
  * Worker route): its Linear issue, or noise (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md).
  */
-export interface UserIssueLine {
+interface UserIssueLine {
   key: string; verdict: 'filed' | 'known' | 'fixed' | 'noise'; issue: string | null; issueUrl: string | null; title: string | null;
   state: string | null; closedAt: string | null; fixedBy: number | null; fixedAt: string | null; lookedAt: string;
 }
@@ -647,7 +703,7 @@ export interface UserIssueLine {
  * What an admin told Claude to do with an issue from its card, and Claude's answer
  * (docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md). Never who wrote it.
  */
-export interface UserIssueNote {
+interface UserIssueNote {
   at: string; text: string;
   /** waiting: no run took it yet; working: a run has it; answered; stopped: two runs took it and neither answered. */
   state: 'waiting' | 'working' | 'answered' | 'stopped';
@@ -665,9 +721,9 @@ export interface UserIssueNote {
  * 20261121235200_user_issue_plans.sql.
  */
 /** One issue in the order the fix team takes them (server/userIssues.ts OrderedIssue). */
-export interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
+interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
 
-export interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
+interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
 
 /**
  * Each issue's fix record only when it is about the issue as it is now: a record written before the issue last
@@ -681,11 +737,11 @@ export function currentFixes(fixes: Record<string, UserIssueFix>, steps: Record<
 }
 
 /** Each fix record with its issue's plan, when the record waits because the cause is not proven yet, or for the plan's timing. */
-export function withPlans(fixes: Record<string, UserIssueFix>, plans: Record<string, UserIssuePlan>): Record<string, UserIssueFix> {
+function withPlans(fixes: Record<string, UserIssueFix>, plans: Record<string, UserIssuePlan>): Record<string, UserIssueFix> {
   return Object.fromEntries(Object.entries(fixes).map(([issue, f]) => [issue, plans[issue] ? { ...f, plan: plans[issue] } : f]));
 }
 
-export interface UserIssueFix {
+interface UserIssueFix {
   decision: 'merge' | 'waits' | 'none'; reason: string | null; why: string | null; pr: number | null;
   verdict: string | null; model: string | null; effort: string | null;
   summary: string | null; cause: string | null; proof: string | null; review: string | null; twins: string | null;
@@ -717,14 +773,14 @@ export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueF
 }
 
 /** One step of an issue's diagram (server/userIssues.ts DiagramStep): where, what happens, and whether it goes wrong. */
-export interface DiagramStep { where: string | null; text: string; wrong: boolean }
+interface DiagramStep { where: string | null; text: string; wrong: boolean }
 
 /**
  * One thing the research team found (docs/research-team.md, server/userIssues.ts ResearchItem): the same
  * mistake as a fixed issue in another place (`like`), or what a scout of the day found looking ahead (`beat`,
  * `kind`, `severity` and the rest; absent before migration 20261121030000_research_team_reports.sql).
  */
-export interface ResearchItem {
+interface ResearchItem {
   tag: string; title: string; like: string | null; found: string; why: string; places: string[]; steps?: DiagramStep[] | null;
   decision: 'recommend' | 'watch' | 'reject'; action: 'fix' | 'ask' | 'none';
   issue: string | null; issueUrl: string | null; handedAt: string | null; firstAt: string; at: string; runUrl: string | null;
@@ -735,10 +791,10 @@ export interface ResearchItem {
 }
 
 /** One scout's line in a day's report: what it looked at and what came of it. */
-export interface ResearchBeatLine { id: string; title: string; model: string; checked: string; result: 'clear' | 'found' | 'failed' | 'skipped'; note: string | null }
+interface ResearchBeatLine { id: string; title: string; model: string; checked: string; result: 'clear' | 'found' | 'failed' | 'skipped'; note: string | null }
 
 /** The research team's report of one run (ops.research_reports). */
-export interface ResearchReport {
+interface ResearchReport {
   day: string; at: string; runUrl: string; headline: string; summary: string[]; beats: ResearchBeatLine[]; lead: 'ok' | 'failed';
   minutes: number | null; turns: number | null;
   counts: { found: number; recommended: number; rejected: number; watching: number; toFix: number; toAsk: number };
@@ -787,11 +843,11 @@ export interface CardRecord {
 }
 
 /** One step on a user issue (ops.user_issue_steps): its kind, the record's facts and Claude's words in detail, a pull request and the run. */
-export interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
+interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
 /** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
 /** One rule the issue manager learned from an admin's answer (diag.ops_agent_lessons). */
-export interface AgentLesson { id: string; at: string; issue: string | null; text: string }
+interface AgentLesson { id: string; at: string; issue: string | null; text: string }
 
 export interface UserIssues {
   issues: UserIssueRow[];
@@ -845,7 +901,7 @@ export function userIssueAlerts(u: UserIssues): Alert[] {
  * a problem or an idea, what it says and from which screen, what the watch decided about it, and the state of its Linear issue.
  * Never a name, an address, an install or an account.
  */
-export interface UserReport {
+interface UserReport {
   id: string; at: string; kind: 'bug' | 'idea'; says: string; screen: string | null; os: string | null;
   screenshot: boolean; picture: boolean; voiceMs: number | null;
   /** What the watch decided: filed (a new issue), known (added to an issue), fixed (already fixed), noise; null before it looked. */
@@ -875,7 +931,7 @@ export interface OpsSections {
 /** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests, floors] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -914,7 +970,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
     part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
-    part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`)
+    part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
+    part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`)
   ]);
 
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
@@ -924,7 +981,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
   const safetyParts = [rejected, arrivals, canary];
   return {
     fleet: build([fleet], 'Needs migration 20261117200000_ops_phone_counts.sql on this database.', () => {
-      const f: Fleet = { ...val(fleet), quiet: quiet.ok ? quietAccountsOf(quiet.value) : null };
+      const f: Fleet = { ...val(fleet), quiet: quiet.ok ? quietAccountsOf(quiet.value) : null, floors: floors.ok ? floors.value : null };
       return ok(f, fleetAlerts(f));
     }),
     safety: build(safetyParts, '', () => {
@@ -1001,7 +1058,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
 
 // ---- one organization -------------------------------------------------------------------------
 
-export const ORG_SYNC_ERRORS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.n desc), '[]'::jsonb) as v from (
+const ORG_SYNC_ERRORS_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.n desc), '[]'::jsonb) as v from (
   select install_id as install, count(*) as n, (array_agg(coalesce(t->>'phase', '?') || ':' || coalesce(t->>'code', t->>'error', '?') order by received_at desc))[1] as "lastCode",
          max(received_at) as "lastAt"
   from diag.records where org_id = $1 and kind = 'sync' and t->>'outcome' = 'error' and received_at > now() - interval '7 days'

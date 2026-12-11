@@ -13,7 +13,7 @@ import { workCount } from './uploadsModel';
 export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
 
 /** A fold's summary that needs attention: amber for something to do, red for something refused. */
-export type FoldTone = 'amber' | 'red' | null;
+type FoldTone = 'amber' | 'red' | null;
 
 /** The folds a person can open; Downloads has nothing more to show and never opens. */
 export type SyncFold = 'refused' | 'uploads' | 'ready' | 'details';

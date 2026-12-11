@@ -8,7 +8,7 @@
  */
 
 /** One file in an archive, as its directory names it. */
-export interface ZipEntry { name: string; method: number; compressed: number; size: number; offset: number }
+interface ZipEntry { name: string; method: number; compressed: number; size: number; offset: number }
 
 const u16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8);
 const u32 = (b: Uint8Array, at: number) => (b[at]! | (b[at + 1]! << 8) | (b[at + 2]! << 16)) + b[at + 3]! * 0x1000000;
@@ -38,7 +38,7 @@ export function zipEntries(bytes: Uint8Array): ZipEntry[] {
 }
 
 /** One file's bytes, inflated when it was deflated. Throws for a way of packing other than these two. */
-export async function zipFile(bytes: Uint8Array, e: ZipEntry): Promise<Uint8Array> {
+export async function zipFile(bytes: Uint8Array<ArrayBuffer>, e: ZipEntry): Promise<Uint8Array> {
   if (u32(bytes, e.offset) !== 0x04034b50) throw new Error(`${e.name}: no file where the directory says`);
   const start = e.offset + 30 + u16(bytes, e.offset + 26) + u16(bytes, e.offset + 28);
   const packed = bytes.subarray(start, start + e.compressed);

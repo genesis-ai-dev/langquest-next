@@ -538,7 +538,7 @@ watch for user issues does (`user-issues.yml`):
 3. `check` refuses a patch that changes any other file, or adds a line to a
    video's file that reads a file, the environment or the network, runs
    another program or code from text, or reaches into the page beyond
-   Playwright's own steps (`codeRefusal` in `scripts/tutorial-review.mjs`).
+   Playwright's own steps (`codeRefusal` in `scripts/tutorial-review-fix.mjs`).
    It applies the patch and runs the videos' typecheck and tests, with no
    key.
 4. `vet` has a second Claude read only the patch, never the comment or the

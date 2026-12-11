@@ -2,7 +2,7 @@ import {
   commands, deriveKinds, derivePassage, emptyLanguageState, flowTemplate, foldLanguage, HlcClock, instantiateFlow,
   type AnyEvent, type EventPayloads, type EventType
 } from '@langquest-next/core';
-import { checkPhrase, pathSteps, teamSteps, type PathInput } from '../src/passage/pathModel';
+import { pathSteps, teamSteps, type PathInput } from '../src/passage/pathModel';
 
 /**
  * The passage path (decision 71, demo ADR-033), read from a real event log:
@@ -165,9 +165,5 @@ describe('the passage path (decision 71)', () => {
     l.record('akol', 'h1');
     expect(pathSteps(l.input('akol', { when: () => 'Just now' }))[1]!.sub).toBe('Published just now');
     expect(pathSteps(l.input('akol'))[1]!.sub).toBe('Published Tuesday');
-  });
-
-  it('says a check in a sentence', () => {
-    expect(checkPhrase('Community Check')).toBe('the community check');
   });
 });

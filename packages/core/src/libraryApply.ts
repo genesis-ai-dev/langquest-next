@@ -1,11 +1,12 @@
 import type { EventPayloads } from './events';
 import type { EventSpec } from './commands';
 import { unitPrefixOf } from './indexes';
-import { templateBooks, type CollectionDoc, type FlowDoc, type MaterialDoc, type NamesDoc, type StudyDoc, type TemplateDoc } from './libraryDocs';
+import { templateBooks, type CollectionDoc, type FlowDoc, type LibraryDoc, type MaterialDoc, type NamesDoc, type TemplateDoc } from './libraryDocs';
+import { unitLabelVerses } from './unitPlace';
 import { flowStepPrefix } from './record';
 import type { LanguageState } from './state';
 import {
-  bookOrder, chaptersInBook, orgVerses, parseRef, refId, sharedVerses, versesInChapter, type VerseRange, type VersificationDoc
+  bookOrder, chaptersInBook, libraryUnitRange, orgVerses, parseRef, refId, usfmOf, versesInChapter, type VerseRange, type VersificationDoc
 } from './versification';
 
 /**
@@ -226,13 +227,20 @@ export function selectFlowSpecs(
 
 // ---- study material that lines up with a passage --------------------------------------------
 
-/** A passage's verse range, from its unit id (library units) or its label (older units). */
-export function unitVerseRange(state: LanguageState, unitId: string, versification?: VersificationDoc | null): VerseRange | null {
-  const node = unitId.slice(unitId.indexOf('/') + 1);
-  const versesIn = versification ? (b: string, c: number) => versesInChapter(versification, b, c) : undefined;
-  const fromId = /^[A-Z0-9]{3}(\.\d+)/.test(node) ? parseRef(node, versesIn) : null;
-  if (fromId) return fromId;
-  return null;
+/**
+ * A passage's verses and the numbering they are in: a library unit's from
+ * its id, in its template's `versification`; an older unit's from its
+ * label (`unitLabelVerses`), in no numbering, since it was typed before
+ * templates had one. Null for a whole book, an outline part, or a label
+ * that names no verses.
+ */
+export function passageVerseRange(state: LanguageState, unitId: string, versification: VersificationDoc | null): { range: VerseRange; versification: VersificationDoc | null } | null {
+  const fromId = libraryUnitRange(unitId, versification ? (b, c) => versesInChapter(versification, b, c) : undefined);
+  if (fromId) return { range: fromId, versification };
+  const old = unitLabelVerses(state, unitId);
+  if (!old) return null;
+  const { start, end } = old.span;
+  return { range: { book: usfmOf(old.bookId), start, end: { chapter: end.chapter, verse: end.verse ?? 999 } }, versification: null };
 }
 
 /**
@@ -248,7 +256,7 @@ export function studyEntriesFor(
   // The passage's verses, once, in the numbering both sides are read through.
   const verses = orgVerses(passage.versification, passage.range);
   // The passage's own book, and any a versification may move its verses into.
-  const near = [passage.range.book, ...BOOKS_ACROSS.filter(([x, y]) => x === passage.range.book || y === passage.range.book).map(([x, y]) => (x === passage.range.book ? y : x))];
+  const near = booksNear(passage.range.book);
   const shared = new Map<CollectionDoc['entries'][number], number>();
   for (const book of near) {
     const entries = byBook.get(book);
@@ -307,28 +315,155 @@ function versesOfEntries(list: BookEntries['list'], versification: Versification
   return byVerse;
 }
 
-/** Books whose verses a versification may move into each other (Daniel's additions, Esther's Greek parts). */
-const BOOKS_ACROSS: readonly (readonly [string, string])[] = [['DAN', 'DAG'], ['EST', 'ESG'], ['DAG', 'S3Y'], ['DAG', 'SUS'], ['DAG', 'BEL']];
+/**
+ * Books whose verses a numbering may move into each other: Daniel and its
+ * Greek parts, Esther's, the Prayer of Manasseh at the end of 2 Chronicles,
+ * the Letter of Jeremiah as Baruch 6, Psalm 151, and the Esdras books. Every
+ * cross-book line of the library's numberings is within one group
+ * (`libraryApplyLaws.test.ts` holds it); a check of verses looks only here.
+ */
+export const BOOKS_ACROSS: readonly (readonly string[])[] = [
+  ['DAN', 'DAG', 'SUS', 'BEL', 'S3Y'], ['EST', 'ESG'], ['2CH', 'MAN'], ['BAR', 'LJE'], ['PSA', 'PS2'], ['EZR', 'NEH'], ['2ES', 'EZA']
+];
 
-/** Does a single study guide or simple material apply to a passage? */
-export function materialApplies(
-  passage: { unitId: string; range: VerseRange | null; versification: VersificationDoc | null },
-  m: { doc: StudyDoc | MaterialDoc; versification: VersificationDoc | null }
-): boolean {
-  if (m.doc.format === 'study@1') {
-    if (!passage.range || !passage.versification || !m.versification) return false;
-    const r = parseRef(m.doc.ref);
-    return !!r && sharedVerses({ doc: passage.versification, range: passage.range }, { doc: m.versification, range: r }) > 0;
+/** A book and the books a numbering may move its verses into. */
+export function booksNear(book: string): readonly string[] {
+  const group = BOOKS_ACROSS.find((g) => g.includes(book));
+  return group ? [book, ...group.filter((b) => b !== book)] : [book];
+}
+
+/** May verses of these two books line up: the same book, or two a numbering moves verses between? */
+export function booksMeet(a: string, b: string): boolean {
+  return a === b || BOOKS_ACROSS.some((g) => g.includes(a) && g.includes(b));
+}
+
+const at = (p: { chapter: number; verse: number }) => p.chapter * 1000 + p.verse;
+
+/**
+ * Each numbering's org verse sets, by range: a coverage pass asks for the
+ * same passage once per item offered. Held for the last few thousand
+ * ranges of each numbering, so a long session does not keep every one.
+ */
+const ORG_SETS = new WeakMap<VersificationDoc, Map<string, Set<string>>>();
+const ORG_SETS_HELD = 4096;
+function orgSet(v11n: VersificationDoc, r: VerseRange): Set<string> {
+  let byRange = ORG_SETS.get(v11n);
+  if (!byRange) ORG_SETS.set(v11n, (byRange = new Map()));
+  const k = `${r.book} ${r.start.chapter}:${r.start.verse}-${r.end.chapter}:${r.end.verse}`;
+  let set = byRange.get(k);
+  if (!set) {
+    if (byRange.size >= ORG_SETS_HELD) byRange.clear();
+    byRange.set(k, (set = orgVerses(v11n, r)));
   }
-  for (const link of m.doc.links ?? []) {
-    if ('node' in link) {
-      if (passage.unitId === `${unitPrefixFor(link.template)}/${link.node}` || passage.unitId.startsWith(`${unitPrefixFor(link.template)}/${link.node}.`)) return true;
-      continue;
+  return set;
+}
+
+/**
+ * How a passage's verses meet a material's: the verses they share, each
+ * side read in its own numbering, or in the other's when it names none
+ * (docs/reference-material.md). When neither names one they meet by plain
+ * overlap, and share no verses that can be counted.
+ */
+export function versesMeet(
+  passage: { range: VerseRange; versification: VersificationDoc | null },
+  target: { range: VerseRange; versification: VersificationDoc | null }
+): { meets: boolean; shared: number } {
+  if (!booksMeet(passage.range.book, target.range.book)) return { meets: false, shared: 0 };
+  const pv = passage.versification ?? target.versification;
+  const tv = target.versification ?? passage.versification;
+  if (!pv || !tv) {
+    const a = passage.range, b = target.range;
+    return { meets: a.book === b.book && at(a.start) <= at(b.end) && at(b.start) <= at(a.end), shared: 0 };
+  }
+  const left = orgSet(pv, passage.range);
+  let shared = 0;
+  for (const k of orgSet(tv, target.range)) if (left.has(k)) shared++;
+  return { meets: shared > 0, shared };
+}
+
+/** Where a document of reference material applies: whole books, verse ranges (a collection's with its guides' titles), and template parts. */
+export interface MaterialPlacement {
+  books: ReadonlySet<string> | null;
+  ranges: { range: VerseRange; versification: VersificationDoc | null; title?: string }[];
+  nodes: { template: string; node: string }[];
+}
+
+type GetDoc = (hash: string | null | undefined) => LibraryDoc | null;
+
+/** Placements by document, with the numbering they were read in: a document never changes, its numbering may load later. */
+const PLACEMENTS = new WeakMap<LibraryDoc, { versification: VersificationDoc | null; placement: MaterialPlacement | null }>();
+
+/**
+ * Where a document applies, read once per document and numbering. Null for
+ * a document that is not placed on passages (a template, a flow).
+ */
+export function materialPlacement(doc: LibraryDoc, get: GetDoc): MaterialPlacement | null {
+  const hash = 'versification' in doc && typeof doc.versification === 'string' ? doc.versification : undefined;
+  const v11n = hash ? (get(hash) as VersificationDoc | null) : null;
+  const held = PLACEMENTS.get(doc);
+  if (held && held.versification === v11n) return held.placement;
+  const placement = placeOf(doc, v11n);
+  PLACEMENTS.set(doc, { versification: v11n, placement });
+  return placement;
+}
+
+function placeOf(doc: LibraryDoc, v11n: VersificationDoc | null): MaterialPlacement | null {
+  const p: MaterialPlacement = { books: null, ranges: [], nodes: [] };
+  const ref = (text: string, title?: string) => {
+    const range = parseRef(text, v11n ? (b, c) => versesInChapter(v11n, b, c) : undefined);
+    if (range) p.ranges.push(title !== undefined ? { range, versification: v11n, title } : { range, versification: v11n });
+  };
+  const links = (list: MaterialDoc['links']) => {
+    for (const l of list ?? []) {
+      if ('node' in l) p.nodes.push({ template: l.template, node: l.node });
+      else ref(l.ref);
     }
-    const r = parseRef(link.ref);
-    if (!r || !passage.range || !passage.versification) continue;
-    const v = m.versification ?? passage.versification;
-    if (sharedVerses({ doc: passage.versification, range: passage.range }, { doc: v, range: r }) > 0) return true;
+  };
+  switch (doc.format) {
+    // A source, a set of notes or a dictionary reaches every passage in a book it has.
+    case 'source@1': case 'helps@1': case 'dictionary@1': p.books = new Set(doc.books.map((b) => b.book)); break;
+    case 'study@1': ref(doc.ref); break;
+    case 'study@2': if (doc.ref) ref(doc.ref); links(doc.links); break;
+    case 'collection@1': for (const e of doc.entries) ref(e.ref, e.title); break;
+    case 'material@1': links(doc.links); break;
+    default: return null;
   }
-  return false;
+  return p;
+}
+
+/** A passage as material reaches it: its unit, the parts above it (a link to an outline folder reaches inside), its verses and their numbering. */
+export interface ReachPassage {
+  unitId?: string;
+  parts?: readonly string[];
+  range: VerseRange | null;
+  versification: VersificationDoc | null;
+}
+
+/**
+ * How one document of reference material reaches one passage: by a book it
+ * has (`book`), by verses they share (`verses`, with how many in `shared`;
+ * none counted when neither names a numbering), or by a template part one
+ * of its links names (`node`: that part or one inside it). The app's
+ * coverage, its choice of study guide and key-word lists rank by this; none
+ * of them reads a reference itself.
+ */
+export function materialReach(passage: ReachPassage, doc: LibraryDoc | null, get: GetDoc): { book: boolean; verses: boolean; shared: number; node: boolean } {
+  const out = { book: false, verses: false, shared: 0, node: false };
+  const p = doc ? materialPlacement(doc, get) : null;
+  if (!p) return out;
+  const range = passage.range;
+  if (range) {
+    out.book = !!p.books?.has(range.book);
+    for (const t of p.ranges) {
+      const met = versesMeet({ range, versification: passage.versification }, { range: t.range, versification: t.versification });
+      if (met.meets) out.verses = true;
+      out.shared = Math.max(out.shared, met.shared);
+    }
+  }
+  const parts = [...(passage.unitId ? [passage.unitId] : []), ...(passage.parts ?? [])];
+  out.node = p.nodes.some((n) => {
+    const node = `${unitPrefixFor(n.template)}/${n.node}`;
+    return parts.some((u) => u === node || u.startsWith(`${node}.`));
+  });
+  return out;
 }

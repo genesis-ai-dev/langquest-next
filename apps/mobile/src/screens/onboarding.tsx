@@ -11,16 +11,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { firstName, roleWords, teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../account/accountText';
+import { roleWords } from '../roles/model';
+import { teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../auth/authText';
 import type { Ctx } from '../shell/ctx';
 import { t, Trans } from '../i18n';
 import { Banner, Disclosure, GhostBtn, Group, HelpTop, Ico, LinkBtn, PrimaryBtn, Row, Screen } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { signInName } from '../auth/accounts';
-import { highlightsOf, languageInfo, unitTitle } from '@langquest-next/core';
+import { highlightsOf, languageInfo, membershipsOf, unitTitle } from '@langquest-next/core';
 
 import { PersonAvatar } from '../ui/UserChip';
-import { personLook } from '../ui/people';
+import { firstName, personLook } from '../ui/people';
 import { reportError } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { homeScreenFor } from '../shell/session';
@@ -38,7 +39,7 @@ export function Welcome(ctx: Ctx) {
   const nameOf = ctx.name;
   const who = useMemo(() => {
     // Your membership here: the role's name and the scope it covers.
-    const mine = Object.values(org?.members[me] ?? {}).filter((m) => !m.removed.value);
+    const mine = org ? membershipsOf(org, me) : [];
     const scoped = mine.find((m) => m.scope.level === 'language') ?? mine[0];
     const roleName = (scoped && org?.roles[scoped.roleId.value]?.name.value)
       ?? (sessionRole ? roleWords(sessionRole) : undefined) ?? t('entry.welcome.member');

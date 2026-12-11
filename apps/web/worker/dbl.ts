@@ -14,6 +14,7 @@
  */
 import { checkKey, DblBusy, DblRefused, listEntries, type DblDeps, type DblEntry, type DblKey } from '../../../server/dblApi';
 import { dblLanguage } from '../../../server/dblBibles';
+import { serviceClient, type Env } from './env';
 
 export interface DblDoorDeps {
   profileOf(token: string): Promise<string | null>;
@@ -26,7 +27,7 @@ export interface DblDoorDeps {
 }
 
 /** A Bible the key opens, as the import sheet lists it. */
-export interface DblBible {
+interface DblBible {
   uid: string;
   name: string;
   /** ISO 639-3, as the library keeps it. */
@@ -84,4 +85,28 @@ export async function handleDbl(request: Request, deps: DblDoorDeps): Promise<Re
     console.error('dbl door:', e instanceof Error ? e.message : e);
     return json(502, { error: 'unreachable' });
   }
+}
+
+/** The door's database calls with the service role: an organization's own key, kept in Vault (index.ts). */
+export function dblDeps(env: Env, profileOf: DblDoorDeps['profileOf']): DblDoorDeps {
+  return {
+    profileOf,
+    mayImport: async (orgId, profileId) => {
+      const { data, error } = await serviceClient(env).rpc('org_privileges', { p_org: orgId, p_profile: profileId, p_language: null });
+      if (error) throw new Error(`org_privileges: ${error.message}`);
+      return Array.isArray(data) && data.includes('manage_reference');
+    },
+    keyOf: async (orgId) => {
+      const { data, error } = await serviceClient(env).rpc('dbl_key_for', { p_org: orgId });
+      if (error) throw new Error(`dbl_key_for: ${error.message}`);
+      const key = data as { token?: unknown; secret?: unknown } | null;
+      return key && typeof key.token === 'string' && typeof key.secret === 'string' ? { token: key.token, secret: key.secret } : null;
+    },
+    saveKey: async (orgId, profileId, key) => {
+      const { data, error } = await serviceClient(env).rpc('dbl_key_put', { p_org: orgId, p_by: profileId, p_token: key.token, p_secret: key.secret });
+      if (error) throw new Error(`dbl_key_put: ${error.message}`);
+      return String((data as { keyEnd?: unknown } | null)?.keyEnd ?? '');
+    },
+    dbl: { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { base: env.DBL_API_URL } : {}) }
+  };
 }

@@ -4,16 +4,14 @@
 // optional row ("Who is listening? · optional"), and a speaker that reads a
 // question aloud where the device can speak. Recording goes through
 // useRecorder (the clip lands in the blob store and is named only by the
-// review that keeps it, decision 30); playback follows audioSession.ts, so
-// starting one stops every other player.
+// review that keeps it, decision 30); playback is useClip's (audio/useClip.ts),
+// so starting one stops every other player.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { countAudio, countLoadFail, noteRefused, type AudioLanguage } from '../audio/audioTally';
-import { PlayWait } from '../audio/playWait';
+import type { AudioLanguage } from '../audio/audioTally';
 import { Text } from '../ui/text';
-import { registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../audio/audioSession';
-import { playable, READY_MS } from '../audio/levelStore';
-import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer } from '../audio/recordingPlayer';
+import { stopAudioPlayback } from '../audio/audioSession';
+import { useClip } from '../audio/useClip';
 import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge } from '../helpMode/helpBadge';
@@ -21,7 +19,6 @@ import { t } from '../i18n';
 import { formatClock } from '../i18n/format';
 import { Ico, PlayGlyph, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { reportError } from '../diagnostics/report';
 import type { VoiceAnswer } from './capture';
 import { lift } from '../ui/shadow';
 import { C, onColor, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
@@ -105,75 +102,27 @@ export function BigMic(props: {
 
 /** "Their answer · 0:14" as a pill that plays: green for something said, amber for feedback. */
 export function PlayChip(props: { ctx: Ctx; clip: VoiceAnswer; label: string; tone?: 'green' | 'amber' | 'brand' }) {
-  const [playing, setPlaying] = useState(false);
-  /** Sound has come since the last tap; until then the chip spins. */
-  const [sounding, setSounding] = useState(false);
-  const [error, setError] = useState('');
-  const player = useRef<RecordingPlayer | null>(null);
-  /** The tap waiting for sound, and where its time goes (playWait.ts). */
-  const wait = useRef<PlayWait | null>(null);
-  // Bumped by every tap and stop, so a play still waiting for its file is let go.
-  const asked = useRef(0);
-  const stop = () => { asked.current++; wait.current?.end(); wait.current = null; player.current?.remove(); player.current = null; setPlaying(false); };
-  useEffect(() => registerPlayback(stop), []);
-  useEffect(() => () => { wait.current?.end(); wait.current = null; player.current?.remove(); player.current = null; }, [props.clip.hash]);
+  // Only the file on this device, at even loudness (levelStore.ts, decision 182); a pause lets it go, so Play starts it over.
+  const clip = useClip(props.ctx.language, [props.clip.hash], {
+    format: props.clip.format, hereOnly: true, letGo: true, rows: false, notHere: t('review.voice.notOnDevice'),
+    where: 'review clip', whereCreate: 'review clip play' // i18n-ignore: log labels
+  });
   const [bg, fill, fg] = props.tone === 'amber' ? [TINT.amber, onColor.amber, TINT.amberText]
     : props.tone === 'brand' ? [C.light, C.primary, C.primary] : [TINT.green, C.green, TINT.greenText];
-  async function toggle() {
-    if (playing) { stop(); return; }
-    stopAudioPlayback();
-    unlockRecordingPlayer();
-    setError('');
-    const language = props.ctx.language;
-    countAudio(language, 'plays');
-    const file = language.blobs.uriFor({ hash: props.clip.hash, format: props.clip.format });
-    if (!file) { setError(t('review.voice.notOnDevice')); countAudio(language, 'playNotHere'); return; }
-    const mine = ++asked.current;
-    wait.current?.end();
-    const waiting = new PlayWait();
-    wait.current = waiting;
-    setSounding(false);
-    setPlaying(true);
-    try {
-      // At even loudness (levelStore.ts, decision 182), or as recorded while its copy is still being made.
-      const uri = await waiting.copy(playable(props.clip.hash, file, READY_MS));
-      await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true });
-      if (asked.current !== mine) return;
-      const p = createRecordingPlayer(uri);
-      player.current = p;
-      p.addListener('playbackStatusUpdate', (st) => {
-        if (player.current !== p) return;
-        // It could not play: stop the spinner and say so, as the other players do.
-        if (st.error) { stop(); setError(t('common.audioCouldNotLoad')); countLoadFail(language, 'review clip load', st); return; } // i18n-ignore: log label
-        if (st.playing) {
-          setSounding(true);
-          if (wait.current === waiting) { waiting.heard(language); wait.current = null; }
-        }
-        if (st.refused) noteRefused('review clip refused'); // i18n-ignore: log label
-        if (st.didJustFinish || st.refused) stop();
-      });
-      waiting.played();
-      p.play();
-    } catch (e) {
-      stop();
-      countAudio(language, 'playFail');
-      setError(t('common.audioCouldNotPlay', { code: reportError('review clip play', e) }));
-    }
-  }
-  const spot = useHelpSpot(props.label, t('review.voice.playsRecorded'), () => void toggle());
+  const spot = useHelpSpot(props.label, t('review.voice.playsRecorded'), clip.toggle);
   const length = formatClock(props.clip.durationMs);
   return (
     <View style={{ alignItems: 'center', gap: space.xs, flexShrink: 1, maxWidth: '100%' }}>
       <Pressable onPress={spot.onPress} accessibilityRole="button"
-        accessibilityLabel={playing ? t('review.voice.pauseClip', { label: props.label, length }) : t('review.voice.playClip', { label: props.label, length })}
+        accessibilityLabel={clip.playing ? t('review.voice.pauseClip', { label: props.label, length }) : t('review.voice.playClip', { label: props.label, length })}
         style={({ pressed }) => [styles.chip, { backgroundColor: bg }, pressed && styles.pressed]}>
         <View style={[styles.chipPlay, { backgroundColor: fill }]}>
-          <PlayGlyph playing={playing} loading={playing && !sounding} size={22} color={C.white} />
+          <PlayGlyph playing={clip.playing} loading={clip.loading} size={22} color={C.white} />
         </View>
         <Text style={[styles.chipLabel, { color: fg }]}>{props.label} · {length}</Text>
         <HelpBadge spot={spot} />
       </Pressable>
-      {error ? <Text style={txt.error} accessibilityRole="alert">{error}</Text> : null}
+      {clip.error ? <Text style={txt.error} accessibilityRole="alert">{clip.error}</Text> : null}
     </View>
   );
 }

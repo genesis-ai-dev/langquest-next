@@ -142,7 +142,7 @@ describe('the hook and guardrails use it', () => {
     const recorded = guardrails.indexOf('guardrails-passed.mjs record "$before"');
     expect(state).toBeGreaterThan(0);
     expect(state).toBeLessThan(guardrails.indexOf('npm run --silent typecheck'));
-    for (const check of ['npm run --silent typecheck', 'npm run --silent lint', 'npm run --silent test:coverage', 'npm run --silent build:push-delivery'])
+    for (const check of ['npm run --silent typecheck', 'npm run --silent lint', 'npm run --silent test:coverage', 'npm run --silent build:edge'])
       expect(recorded, check).toBeGreaterThan(guardrails.indexOf(check));
     expect(recorded).toBeLessThan(guardrails.indexOf('[ "$level" = checks ]'));
   });

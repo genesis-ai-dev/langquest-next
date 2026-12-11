@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { KEY_TERM_EXAMPLES_WANTED, type KeyTermView } from '@langquest-next/core';
 import { AudioClip } from '../audio/audioClip';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { HelpRow } from '../helpMode/helpBadge';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';

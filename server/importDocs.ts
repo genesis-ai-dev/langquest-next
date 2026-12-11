@@ -1,12 +1,13 @@
 /**
- * What every publisher import's steps share (server/publisherImport.ts,
- * server/ebibleImport.ts): calling the database, keeping a run's documents
- * a batch at a time, and LangQuest's own versifications a Bible is numbered
- * by.
+ * What every publisher import's steps share (server/publisherImport.ts and
+ * each importer's *Import.ts): calling the database, keeping a run's
+ * documents a batch at a time and reading them back, and LangQuest's own
+ * versifications a Bible is numbered by.
  */
 import { canonicalJson, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DbError } from './dbError';
+import type { BookDoc, ImportDeps } from './publisherImport';
 
 /** A source answered in a way that will not change by trying again: the run fails with this, in words for the admin. */
 export class ImportProblem extends Error {}
@@ -74,3 +75,33 @@ export async function keepVersification(docs: RunDocs, v: { hash: string; body: 
   if (hash !== v.hash) throw new Error('a versification changed when copied');
   return hash;
 }
+
+/** The English versification FIA numbers its passages by: LangQuest's own document, which the run keeps a copy of. */
+export async function englishVersification(sb: SupabaseClient, docs: RunDocs): Promise<string> {
+  const current = await libraryVersification(sb, 'eng');
+  if (!current) throw new ImportProblem('LangQuest has no English versification to number FIA\'s passages by.');
+  return keepVersification(docs, current);
+}
+
+/** LangQuest's versification of the Greek and Hebrew texts (`org`), kept by the run: a lexicon's verse index is numbered by it. */
+export async function originalVersification(sb: SupabaseClient, docs: RunDocs): Promise<string> {
+  const current = await libraryVersification(sb, 'org');
+  if (!current) throw new ImportProblem('LangQuest has no versification of the original texts to number a lexicon\'s verses by.');
+  return keepVersification(docs, current);
+}
+
+/** Documents the run kept, by hash (`import_run_documents`, 200 a call), their JSON counted as the source's is. */
+export async function runDocs<T>(sb: SupabaseClient, deps: ImportDeps, run: string, hashes: readonly string[]): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  for (let i = 0; i < hashes.length; i += 200) {
+    const rows = await rpc<{ hash: string; body: string }[]>(sb, 'import_run_documents', { p_run: run, p_hashes: hashes.slice(i, i + 200) });
+    for (const r of rows ?? []) {
+      if (deps.meter) deps.meter.bytes += r.body.length;
+      out.set(r.hash, JSON.parse(r.body) as T);
+    }
+  }
+  return out;
+}
+
+/** A book's documents as the cursor keeps them, one or in parts. */
+export const docsOfBook = (v: BookDoc | BookDoc[] | null | undefined): BookDoc[] => (!v ? [] : Array.isArray(v) ? v : [v]);

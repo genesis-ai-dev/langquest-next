@@ -21,11 +21,11 @@ import { mapRange, parseRef, type VerseRange, type VersificationDoc } from './ve
 import type { LanguoidRef, MediaRef } from './libraryDocs';
 
 /** What a dictionary holds: articles on things and names, the original words, or videos. */
-export type DictionaryKind = 'articles' | 'lexicon' | 'videos';
-export const DICTIONARY_KINDS: readonly DictionaryKind[] = ['articles', 'lexicon', 'videos'];
+type DictionaryKind = 'articles' | 'lexicon' | 'videos';
+const DICTIONARY_KINDS: readonly DictionaryKind[] = ['articles', 'lexicon', 'videos'];
 
 /** A video an article shows: its file (or address), a still picture to show before it plays, and how long it is. */
-export interface DictionaryVideo extends MediaRef {
+interface DictionaryVideo extends MediaRef {
   /** The still picture's address (`https://`) or hash. */
   poster?: string;
   /** The size of the phone's copy (`lowHash`) in bytes: what a phone downloads to keep it, said before it does. */
@@ -112,8 +112,6 @@ export interface DictionaryDoc {
   bytes?: number;
   deps: string[];
 }
-
-export type DictDoc = DictionaryDoc | DictionaryPartDoc | DictionaryBookDoc;
 
 // ---- search ---------------------------------------------------------------------
 

@@ -113,8 +113,7 @@ describe('the Nightly tests part', () => {
     ]);
     const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
     const d = s.data as Nightly;
-    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule');
-    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).not.toContain('status=completed');
+    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule&');
     expect(d.runs.map((r) => [r.workflow, r.run?.number ?? null])).toEqual([['guardrails.yml', 9], ['phone-tests.yml', null]]);
     expect(d.runs[0]!.suites).toEqual([
       { suite: 'Web UI suite', ran: 682, passed: 680, failed: true, broke: null, issues: [{ id: 'LAN-260', url: null }] },
@@ -125,15 +124,24 @@ describe('the Nightly tests part', () => {
     expect(vi.mocked(fetcher).mock.calls.some(([u]) => String(u).includes('/check-runs/4/'))).toBe(false);
   });
 
-  it('reads the newest finished run, and skips one that is still running', async () => {
-    const run = (id: number, status: string, ago: number) => ({ id, head_sha: 'abcdef1234', created_at: hAgo(ago), html_url: `https://github.com/o/r/actions/runs/${id}`, run_number: id, status, conclusion: status === 'completed' ? 'success' : null });
-    const fetcher = routes([
-      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [run(12, 'in_progress', 1), run(11, 'completed', 12), run(10, 'completed', 36)] }],
-      ['/actions/workflows/phone-tests.yml/runs', { workflow_runs: [run(22, 'completed', 12), run(21, 'completed', 36)] }],
-      ['/jobs', { jobs: [] }]
-    ]);
+  it("takes the newest finished run, though GitHub's finished filter leaves it out", async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const runOf = (id: number, h: number, status: string, conclusion: string | null) =>
+      ({ id, head_sha: `${id}`.padEnd(10, '0'), created_at: hAgo(h), html_url: `https://github.com/o/r/actions/runs/${id}`, run_number: id, status, conclusion });
+    // Tonight's run still goes; last night's finished, and the filtered list skips it and starts at the night before.
+    const newest = [runOf(30, 1, 'in_progress', null), runOf(20, 25, 'completed', 'failure'), runOf(10, 49, 'completed', 'failure')];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/actions/workflows/')) {
+        return Response.json({ workflow_runs: url.includes('status=completed') ? newest.filter((r) => r.status === 'completed' && r.id !== 20) : newest });
+      }
+      if (url.includes('/jobs')) return Response.json({ jobs: [] });
+      return new Response('not found', { status: 404 });
+    }) as unknown as typeof fetch;
     const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
-    expect((s.data as Nightly).runs.map((r) => r.run?.number)).toEqual([11, 22]);
-    expect(s.alerts.some((a) => a.key === 'nightly-stopped')).toBe(false);
+    const d = s.data as Nightly;
+    expect(d.runs.map((r) => r.run?.number ?? null)).toEqual([20, 20]);
+    expect(s.alerts.filter((a) => a.key === 'nightly-stopped')).toEqual([]);
   });
 });

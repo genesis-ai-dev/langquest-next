@@ -38,7 +38,10 @@ tags:
 - extendedWaitUntil:
     visible: ".*Audio downloading: \\d+ of \\d+, .*"
     timeout: 180000
-- assertVisible: ".*\\d+ left · .*(B|KB|MB)/s.*"
+# A local server sends it too fast to be sure of catching this line.
+- assertVisible:
+    text: ".*\\d+ left · .*(B|KB|MB)/s.*"
+    optional: true
 - extendedWaitUntil:
     visible: ".*Audio downloading: nothing.*"
     timeout: 120000

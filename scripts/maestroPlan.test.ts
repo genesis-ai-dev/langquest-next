@@ -41,17 +41,17 @@ describe('flowTags', () => {
 describe('skipReport', () => {
   it('names the flows each rule skips and says nothing for a rule that skips none', () => {
     const lines = skipReport(plannedSkips({ platform: 'ios' }), [
-      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-043', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
+      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-027', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
     ]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-043\): they need a microphone signal/);
+    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-027\): they need a microphone signal/);
   });
 });
 
 describe('the flows carry the tags the rules need', () => {
   // A flow that waits for the recorder to hear voice (parts made, or
   // "Recording…" while the voice plays) cannot pass on a silent input.
-  const hearsVoice = (body: string) => /Parts 1–\d|"Recording…"/.test(body.split(/^---\s*$/m)[1] ?? '');
+  const hearsVoice = (body: string) => /Parts 1–\d|\d parts so far|"Recording…/.test(body.split(/^---\s*$/m)[1] ?? '');
   for (const f of flows) {
     it(`${f.name}: tagged voice if and only if it listens for voice`, () => {
       expect(flowTags(f.body).includes('voice')).toBe(hearsVoice(f.body));

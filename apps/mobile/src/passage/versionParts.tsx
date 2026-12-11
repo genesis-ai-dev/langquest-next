@@ -16,7 +16,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Ico, PlayGlyph } from '../ui/kit';
+import { PlayGlyph } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { cardDurations } from '../recording/workspaceModel';
 import { mmss, partLabel, totalMs } from '../recording/model';
@@ -37,7 +37,7 @@ import { usePartVerses } from './useVerses';
  * what a screen reader calls it, what help mode says the row does, how many notes are on each part, and whether
  * the first-time finger holds the first part (its line is above the list, so it covers nothing).
  */
-export interface PartsHold {
+interface PartsHold {
   label: string;
   help: string;
   onHold: (index: number) => void;

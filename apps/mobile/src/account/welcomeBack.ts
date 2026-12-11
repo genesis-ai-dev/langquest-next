@@ -8,7 +8,7 @@
  */
 
 /** One of their v2 projects, here now as a language they can open. */
-export interface ArrivedLanguage {
+interface ArrivedLanguage {
   languageId: string;
   orgId: string;
   orgName: string;

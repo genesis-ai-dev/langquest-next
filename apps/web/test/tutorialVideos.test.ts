@@ -25,8 +25,9 @@ function bucket(objects: Record<string, string>): BlobBucket {
 
 const deps = (objects: Record<string, string>): ApiDeps => ({
   profileOf: async () => null,
+  orgsOf: async () => [],
   reports: async () => null,
-  blobs: { bucket: bucket(objects), serviceKey: 'k', mayUse: async () => false, record: async () => {} } as unknown as ApiDeps['blobs']
+  blobs: { bucket: bucket(objects), serviceKey: 'k', mayUse: async () => false, record: async () => {} } as unknown as NonNullable<ApiDeps['blobs']>
 });
 
 describe('/api/tutorials', () => {
@@ -34,7 +35,7 @@ describe('/api/tutorials', () => {
     [`tutorials/zh-Hans/record-a-passage/${SHA}.mp4`]: '0123456789',
     'org-1/lang-1/secret.m4a': 'private recording'
   };
-  const get = (path: string, headers?: Record<string, string>) => handleApi(new Request(`https://x${path}`, { headers }), deps(objects));
+  const get = (path: string, headers?: Record<string, string>) => handleApi(new Request(`https://x${path}`, headers ? { headers } : {}), deps(objects));
 
   it('answers a video without sign-in, for good', async () => {
     const r = await get(`/api/tutorials/zh-Hans/record-a-passage/${SHA}.mp4`);

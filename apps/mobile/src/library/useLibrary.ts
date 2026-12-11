@@ -1,5 +1,5 @@
 import {
-  newCommandId, CommandError, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
+  archiveLibraryItem, newCommandId, CommandError, pinLibraryVersion, setLibrarySharing, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
   type FlowDoc, type LibraryDoc, type LibraryItemView, type LibraryKind, type LanguageState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -56,32 +56,29 @@ export function useLibrary(ctx: Ctx) {
   const publishHeld = useCallback(async (items: readonly { itemId: string; kind: LibraryKind; name: string; description: string; docHash: string; note?: string }[], share: boolean) => {
     for (const c of items) {
       await run(publishOps(library ?? {}, c));
-      const it = libraryItemView(library ?? {}, c.itemId);
-      if (share && !(it?.shared && it.subscribable)) {
-        await run([{ type: 'v1.LibrarySharingSet', payload: { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true } }]);
-      }
+      if (share) await run(setLibrarySharing({ library: library ?? {} }, { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true }));
     }
   }, [library, run]);
 
   const setSharing = useCallback((it: LibraryItemView, shared: boolean, subscribable: boolean) =>
-    run([{ type: 'v1.LibrarySharingSet', payload: { itemId: it.itemId, kind: it.kind, shared, subscribable: shared && subscribable } }]), [run]);
+    run(setLibrarySharing({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, shared, subscribable })), [library, run]);
 
   const archive = useCallback((it: LibraryItemView, archived: boolean) =>
-    run([{ type: 'v1.LibraryItemArchived', payload: { itemId: it.itemId, kind: it.kind, archived } }]), [run]);
+    run(archiveLibraryItem({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, archived })), [library, run]);
 
   /** Get access to a shared version (and what it depends on) before naming it here. A collection's guides stay on the server (`loadDocs`). */
-  const adopt = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
+  const access = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
     const { error } = await server.adopt(orgId, s.org_id, s.item_id, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
   }, [orgId]);
 
   const copy = useCallback(async (s: SharedItem) => {
-    await adopt(s);
+    await access(s);
     const itemId = newItemId(s.name, Crypto.randomUUID());
     await run(copyOps(s, itemId));
     return itemId;
-  }, [adopt, run]);
+  }, [access, run]);
 
   /** Make a followed item this organization's own, from the version it is at (readable here even if the owner stopped sharing). */
   const copyFollowed = useCallback(async (it: LibraryItemView) => {
@@ -96,11 +93,17 @@ export function useLibrary(ctx: Ctx) {
   }, [run]);
 
   const subscribe = useCallback(async (s: SharedItem, autoUpdate: boolean) => {
-    await adopt(s);
+    await access(s);
     const { itemId, ops } = subscribeOps(s, autoUpdate, library ?? {});
     await run(ops);
     return itemId;
-  }, [adopt, run, library]);
+  }, [access, run, library]);
+
+  /**
+   * Take another organization's item into this one: followed, with automatic
+   * updates, or copied when its owner does not allow following. Its item id here.
+   */
+  const adopt = useCallback((s: SharedItem) => (s.subscribable ? subscribe(s, true) : copy(s)), [subscribe, copy]);
 
   const follow = useCallback((itemId: string, change: { autoUpdate?: boolean; active?: boolean }) =>
     run(followOps(library ?? {}, itemId, change)), [library, run]);
@@ -112,8 +115,8 @@ export function useLibrary(ctx: Ctx) {
     const { error } = await server.adopt(orgId, sub.sourceOrgId, sub.sourceItemId, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
-    await run([{ type: 'v1.LibraryPinned', payload: { itemId: it.itemId, kind: it.kind, docHash: hash } }]);
-  }, [orgId, run]);
+    await run(pinLibraryVersion({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, docHash: hash }));
+  }, [orgId, library, run]);
 
   /**
    * The events that make a language use an item's current version (template or flow).
@@ -143,7 +146,7 @@ export function useLibrary(ctx: Ctx) {
   /** May this person write the organization's library for this kind (organization scope, `mayWriteLibrary`)? */
   const canWrite = useCallback((kind: LibraryKind) => mayWriteLibrary(orgState ?? null, ctx.session.actorId, kind), [orgState, ctx.session.actorId]);
 
-  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, follow, takeUpdate, applySpecs, canWrite };
+  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, adopt, follow, takeUpdate, applySpecs, canWrite };
 }
 
 /**
@@ -151,9 +154,10 @@ export function useLibrary(ctx: Ctx) {
  * `read(hash)`: a read of it here has finished, so if it is not in hand the server has none; a read
  * that failed (offline, with the document not on this device) is not an answer. `again`: when it
  * changes the read is asked again, as when the device comes back online after a read that failed.
+ * `first`: what the person is looking at, which waits behind no longer read (`loadDocs`).
  * Under `LibraryWaitContext` nothing is read (what is in memory is still given) and it is pending.
  */
-export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; again?: string | number | boolean } = {}) {
+export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; first?: boolean; again?: string | number | boolean } = {}) {
   const waiting = useContext(LibraryWaitContext);
   const key = [...new Set(hashes.filter(Boolean))].sort().join(',');
   const [revision, bump] = useState(0);
@@ -189,7 +193,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       // times: one failure left New language's review step at "No ways to check" (LAN-254).
       for (let i = 0; active; i++) {
         try {
-          await loadDocs(orgId, key.split(','), opts.deps === false ? { deps: false } : {});
+          await loadDocs(orgId, key.split(','), { ...(opts.deps === false ? { deps: false } : {}), ...(opts.first ? { first: true } : {}) });
           if (active) {
             setError('');
             for (const hash of key.split(',')) answered.current.add(hash);
@@ -209,7 +213,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       if (active) setPendingKey((k) => (k === key ? '' : k));
     })();
     return () => { active = false; };
-  }, [orgId, key, opts.deps, opts.again, waiting]);
+  }, [orgId, key, opts.deps, opts.first, opts.again, waiting]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `get` whenever documents arrive, so memos that read through it recompute
   const get = useCallback(<T extends LibraryDoc = LibraryDoc>(hash: string | null | undefined) => cachedDoc(hash) as T | null, [revision]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `read` whenever a read finishes, so memos that ask it recompute
