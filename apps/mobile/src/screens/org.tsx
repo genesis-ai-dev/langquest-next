@@ -1856,7 +1856,8 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
     return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
+      // An open kind's heading stays at the top while its list scrolls (MaterialPicker).
+      <Screen header={header()} bodyStyle={bodyStyle} page={page} sticky
         footer={<>
           <PrimaryBtn label={t('org.continue')} icon="right" disabled={materialPage === 'languages' && refs.loading} help={t('org.newLanguage.continueHelp')}
             // Someone who may not choose reference material is not asked what the team will have.

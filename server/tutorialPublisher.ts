@@ -1,13 +1,13 @@
 import {
   accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
-  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch, type HomeCounts
+  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
 /**
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
- * video a Publish chose goes up on its language's channel, in the plan's
- * order, and the database is told which YouTube video it became as soon as
+ * video a Publish chose goes up on its language's channel, the one that has
+ * waited longest first in every language (`ops_tutorials_due`, LAN-295), and the database is told which YouTube video it became as soon as
  * it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
@@ -103,8 +103,6 @@ export interface PublishReport {
   incomplete: number;
   /** Put right on the channels: a video put in its playlist, an old version's entry taken out or the old version unlisted. */
   tidied: number;
-  /** The channels' home pages: rows put or taken away, and why (youtube.ts `setHome`). */
-  home: HomeCounts;
   /** Out of the day's uploads or units: the rest wait for tomorrow. */
   outOfQuota: boolean;
   /** Channels that reached their own day's limit: their videos wait, the others went on. */
@@ -137,7 +135,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, report.home);
+      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -225,7 +223,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (report.outOfQuota) return;
     }
     try {
-      await setHome(deps.fetcher, token, channel.language, report.home);
+      await setHome(deps.fetcher, token, channel.language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
-import { brandOf, channelAbout, CHANNELS, noHomeCounts } from '../../../server/youtube';
+import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, home: noHomeCounts(), outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
 });
 
-type Section = { id: string; snippet: { type: string; position?: number; title?: string }; contentDetails: { channels?: string[]; playlists?: string[] } };
+type Section = { id: string; snippet: { type: string; position: number; title?: string }; contentDetails: { channels?: string[]; playlists?: string[] } };
 
 /**
  * `uploads`: how many the project may put up before YouTube's day is out; `perChannel`: how many each
@@ -232,7 +232,7 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, home: { rows: 3 } });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
       'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
@@ -255,24 +255,6 @@ describe('the publish job', () => {
     expect(again.calls).toEqual([
       'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
-  });
-
-  it('puts no home page row again when YouTube answers other numbers for the rows\' places (LAN-295)', async () => {
-    const rows: Section[] = [];
-    const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
-    await publishTutorials(deps([], youtube({ sections: rows }), undefined, [es]).deps, fresh());
-    expect(rows).toHaveLength(3);
-    // YouTube's list holds the rows in their order, but numbers their places from 1, or not at all.
-    for (const answer of [rows.map((r, i) => ({ ...r, snippet: { ...r.snippet, position: i + 1 } })), rows.map((r) => ({ ...r, snippet: { type: r.snippet.type, ...(r.snippet.title ? { title: r.snippet.title } : {}) } }))]) {
-      const again = youtube({ sections: answer });
-      const report = await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
-      expect(again.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toEqual([]);
-      expect(report.home).toEqual({ rows: 0, placeOnly: 3, kind: 0, title: 0, ids: 0 });
-    }
-    // A row whose channels differ is put again, and counted with why.
-    const changed = rows.map((r, i) => (i === 1 ? { ...r, contentDetails: { channels: ['UCother'] } } : r));
-    const report = await publishTutorials(deps([], youtube({ sections: changed }), undefined, [es]).deps, fresh());
-    expect(report.home).toEqual({ rows: 1, placeOnly: 0, kind: 0, title: 0, ids: 1 });
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

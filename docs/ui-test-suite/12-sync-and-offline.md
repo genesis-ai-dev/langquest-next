@@ -866,3 +866,38 @@ Expected:
   it is connected. The app asks the server itself after 20 seconds with no
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
+
+### SYNC-035 The day to update by, and the days before the minimum version stops downloads
+Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual
+
+Preconditions:
+- On the local stack, a store version above the phone's own is recorded as
+  live 2 days ago, so it becomes the lowest version that may sync in 19
+  days (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md):
+  `select record_app_release('<platform>', '2099.101.0', now() - interval '2 days', null)`
+  and `update server_config set min_version_days_from = now() - interval '30 days'`.
+
+Steps:
+1. Close the app and open it again.
+2. Record the version as live 15 days ago instead
+   (`update app_releases set live_since = now() - interval '15 days' where version = '2099.101.0'`),
+   then close the app and open it again.
+3. Tap "Update".
+4. Record the version as live 22 days ago instead, then close the app and
+   open it again.
+5. Set the phone's date one day ahead and open the app with a connection;
+   then do it once more.
+
+Expected:
+- Step 1: a bar says "You will be required to update on <the day 19 days
+  from now>", with "Update" and a close button.
+- Step 2: the bar says the day 6 days from now, and has no close button,
+  closed before or not. Sync carries on.
+- Step 3: the store page opens.
+- Step 4: a bar says "You are required to update now", with "Update" and
+  no close button, and Sync still downloads.
+- Step 5: after the second time, "Please update the app" covers the screen,
+  and below it the phone still sends its own work (SYNC-006).
+
+Resets: delete the row from app_releases, set min_version_days_from back to
+when the migration ran, and set the phone's date back.

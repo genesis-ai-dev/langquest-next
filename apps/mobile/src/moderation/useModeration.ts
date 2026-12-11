@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { accountOutbox, queueAccountAction } from '../account/accountData';
 import { blockedIds, groupReports } from './model';
-import { noteExpected } from '../diagnostics/report';
+import { noteExpected, retriedRead } from '../diagnostics/report';
 import * as server from '../server/moderation';
 import { RpcError } from '../session/authOutcome';
 import { openReports, reportListeners, type Blocks } from './moderationData';
@@ -63,9 +63,10 @@ export function useOpenReportCount(orgId: string, enabled: boolean): BadgeCount 
     if (!enabled) { setState(NO_BADGE); return; }
     let active = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    const note = retriedRead('open report count');
     const load = () => {
-      openReports(orgId).then((rows) => { if (active) { setState({ ids: groupReports(orgId, rows).map((g) => `report:${g.key}:${g.latest}`), stale: false }); clearTimeout(retry); } })
-        .catch((e: unknown) => { noteExpected('open report count', e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
+      openReports(orgId).then((rows) => { note.answered(); if (active) { setState({ ids: groupReports(orgId, rows).map((g) => `report:${g.key}:${g.latest}`), stale: false }); clearTimeout(retry); } })
+        .catch((e: unknown) => { note.failed(e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();
     reportListeners.add(load);

@@ -1,10 +1,11 @@
-// 08 · Study, a guide in each person's language (docs/ui-test-suite/08-study-and-reference.md, STUDY-090 to 091;
+// 08 · Study, a guide in each person's language (docs/ui-test-suite/08-study-and-reference.md, STUDY-090 to 093;
 // decision 84 amended 2026-12-08): an admin ticks two languages for a guide set, and a
 // reviewer who knows Swahili reads the Swahili guide; where a passage has none in
-// Swahili, the English one shows, marked. With SHOTS=<folder> it also saves a
+// Swahili, the English one shows, marked. Then what shows while guides have not
+// come yet, on a slow connection or none (Carl, 2026-12-10). With SHOTS=<folder> it also saves a
 // screenshot of each step, the parts that matter ringed.
-import type { Locator, Page } from '@playwright/test';
-import { canonicalJson, validateDoc, withDeps, type CollectionDoc, type LibraryDoc, type OrgState, type StudyDoc } from '@langquest-next/core';
+import type { Locator, Page, Route } from '@playwright/test';
+import { canonicalJson, libraryItemView, validateDoc, withDeps, type CollectionDoc, type LibraryDoc, type OrgState, type StudyDoc } from '@langquest-next/core';
 import type { SyncClient } from '@langquest-next/sync';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -149,4 +150,61 @@ test('STUDY-091 A reviewer who knows Swahili reads the Swahili guide, and the En
   await expect(mark).toBeVisible();
   await expect(text(page, 'Hear and Heart').first()).toBeVisible();
   await shot(page, 'trevor-2-english-marked', mark);
+});
+
+/** Library documents this page asks for, kept waiting as on a slow connection: all, or the requests `which` picks. Then refused, as with no connection, or given. */
+async function holdDocuments(page: Page, which: (hashes: string[]) => boolean = () => true): Promise<(then: 'refuse' | 'give') => Promise<void>> {
+  let how: 'hold' | 'refuse' | 'give' = 'hold';
+  const held: Route[] = [];
+  const answer = (route: Route) => (how === 'refuse' ? route.abort('connectionfailed') : route.continue());
+  await page.route('**/rest/v1/rpc/library_get_documents', async (route) => {
+    if (!which((route.request().postDataJSON() as { p_hashes: string[] }).p_hashes)) await route.continue();
+    else if (how === 'hold') held.push(route);
+    else await answer(route);
+  });
+  return async (then) => {
+    how = then;
+    await Promise.all(held.splice(0).map(answer));
+  };
+}
+
+test('STUDY-092 A passage whose guide has not come yet says so', async ({ page }) => {
+  const w = world();
+  const documents = await holdDocuments(page);
+  await open(page, w, 'TRANS');
+  await openRecord(page, w, 'P-SUBMITTED');
+  const wait = page.getByTestId('path-guide-wait');
+  await expect(wait).toHaveText('Looking for study guides…');
+  await expect(studyRow(page)).toHaveCount(0);
+  await shot(page, 'trans-1-looking', wait);
+  await documents('refuse');
+  await expect(wait).toHaveText('Connect to load the study guides.');
+  await shot(page, 'trans-2-connect', wait);
+  // It comes by itself once it can.
+  await documents('give');
+  await expect(studyRow(page)).toBeVisible();
+  await expect(wait).toHaveCount(0);
+});
+
+test('STUDY-093 The guides the organization has show in Reference material before what others share', async ({ page }) => {
+  const w = world();
+  const org = await clientAs(w, 'ADMIN', 'org') as SyncClient<OrgState>;
+  const ours = libraryItemView(org.getState().library, 'test-fia.eng')!.current!;
+  const documents = await holdDocuments(page, (hashes) => !hashes.includes(ours));
+  await open(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  const row = visible(page.getByRole('switch', { name: new RegExp(`^${SET}`) })).first();
+  const looking = text(page, 'Looking for study guides…');
+  await expect(row).toBeChecked();
+  await expect(looking).toBeVisible();
+  // Its languages are chosen once every one is known.
+  await expect(row).toBeDisabled();
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, 'admin-3-own-first', row, looking);
+  await documents('give');
+  await expect(looking).toHaveCount(0);
+  await expect(row).toBeEnabled();
+  await row.click();
+  await expect(text(page, /^Which languages should/)).toBeVisible();
 });

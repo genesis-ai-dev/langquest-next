@@ -4118,6 +4118,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} pasos",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} pasos",
+      "connectForGuides": "Conéctate para cargar las guías de estudio.",
       "record": "Grabar",
       "yourParts": "Tus partes están grabadas, pero todavía no se publicaron.",
       "someParts": "Algunas partes están grabadas, pero todavía no se publicaron.",
@@ -8494,6 +8495,8 @@
     "required": "Actualiza la app",
     "requiredSub": "Tus grabaciones y cambios siguen llegando a tu equipo. Nada nuevo de ellos llega a este teléfono hasta que actualices.",
     "requiredBar": "Actualiza para recibir el trabajo de tu equipo",
+    "due": "Será obligatorio actualizar el {{date}}",
+    "grace": "Es obligatorio actualizar ahora",
     "keepWorking": "Seguir trabajando",
     "keepWorkingHelp": "Cierra esto por ahora. Puedes seguir grabando; tu trabajo sigue llegando a tu equipo."
   },

@@ -3363,7 +3363,7 @@
         "block": "Toshewa",
         "unblock": "Cire toshewa",
         "onboarding": "Shigar da sabon memba",
-        "feedback": "Ra'ayi"
+        "feedback": "Sharhi"
       },
       "failedSub": "{{reason}} · Taɓa don sake gwadawa",
       "waiting": "Yana jiran a aika",
@@ -3988,6 +3988,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "connectForGuides": "Ku haɗa intanet don loda jagororin nazari.",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
       "someParts": "An naɗa wasu sassa, ba a wallafa ba tukuna.",
@@ -6546,7 +6547,7 @@
       "howManyHelp": "Ku faɗi yawan waɗanda suka saurara. Ba dole ba.",
       "doneRecordedHelp": "Yana sa {{what}} a tarihin nassin.",
       "looksGoodOffline": "Yana da kyau. {{name}} zai samu idan wannan na'ura ta samu intanet.",
-      "feedbackOffline": "An adana ra'ayin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
+      "feedbackOffline": "An adana sharhin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
       "helpWordsHelp": "Yana buɗe muhimman kalmomin wannan nassi, tare da kalmar tawagar ga kowacce da kuma ko wannan siga ta yi amfani da ita.",
       "addedAtCheckpoint": "An ƙara {{kind}} cikin rikodin. Wurin dubawar har yanzu yana jiran dubawar da aka yi a cikin manhajar.",
       "keptNotSent": "An ajiye bitarka a wannan wayar. Ba a aika ta ba tukuna.",
@@ -6734,7 +6735,7 @@
       "openStep": "Buɗe matakin"
     },
     "feedback": {
-      "title": "Ra’ayoyi",
+      "title": "Sharhi",
       "toggleHelp": "Yana nuna ko ɓoye dukan bayanan da kuka yi a wannan bitar. Suna tafiya tare da bitarku.",
       "recording": "Rikodi",
       "study": "Nazari",
@@ -7716,7 +7717,7 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "earlierFrom": "Sigogi da sharhi daga",
       "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
@@ -8135,6 +8136,8 @@
     "required": "Da fatan za a sabunta manhajar",
     "requiredSub": "Rikodinka da canje-canjenka suna zuwa ga ƙungiyarka har yanzu. Babu sabon abu daga gare su da zai iso wannan waya har sai ka sabunta.",
     "requiredBar": "Sabunta don samun aikin ƙungiyarka",
+    "due": "Za a buƙace ka ka sabunta a ranar {{date}}",
+    "grace": "Ana buƙatar ka sabunta yanzu",
     "keepWorking": "Ci gaba da aiki",
     "keepWorkingHelp": "Yana rufe wannan yanzu. Kana iya ci gaba da rikodi; aikinka yana zuwa ga ƙungiyarka har yanzu."
   },

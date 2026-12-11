@@ -408,8 +408,8 @@ describe('newcomerOrgState: what a starting copy holds of the organization', () 
 
 describe('the two pictures from th', () => {
   it('hold their golden vectors, worked out with Python', async () => {
-    expect([...sha256(nearbyBytes('pictures', v.OPENING.th))].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(v.PICTURES_HASH);
-    expect(await joinPictures(v.OPENING.th, sha256)).toEqual([...v.PICTURES]);
+    expect([...sha256(nearbyBytes('pictures', v.TH))].map((b) => b.toString(16).padStart(2, '0')).join('')).toBe(v.PICTURES_HASH);
+    expect(await joinPictures(v.TH, sha256)).toEqual([...v.PICTURES]);
     expect(await joinPictures(v.PICTURES_SAME_TH, sha256)).toEqual([...v.PICTURES_SAME]);
   });
 

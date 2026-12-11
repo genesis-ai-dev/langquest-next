@@ -265,18 +265,8 @@ export async function revoke(fetcher: Fetch, token: string): Promise<void> {
   });
 }
 
-interface Section { id: string; snippet: { type: string; title?: string; position?: number }; contentDetails?: { channels?: string[]; playlists?: string[] } }
+interface Section { id: string; snippet: { type: string; title?: string; position: number }; contentDetails?: { channels?: string[]; playlists?: string[] } }
 interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
-
-/**
- * What `setHome` did and saw, counted for the publish job's run
- * (`home_rows`, `home_place_only`, `home_kind`, `home_title`, `home_ids`):
- * `rows` put or taken away (50 units each), `placeOnly` rows kept though the
- * number YouTube answered as their place was not their place in its list,
- * and, for each row put again, which part of it differed.
- */
-export interface HomeCounts { rows: number; placeOnly: number; kind: number; title: number; ids: number }
-export const noHomeCounts = (): HomeCounts => ({ rows: 0, placeOnly: 0, kind: 0, title: 0, ids: 0 });
 
 /**
  * The most channels one row of the other channels holds. A channel's home page
@@ -298,22 +288,11 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * channel already laid out costs 2 units of the day's 10,000; each row put
  * or taken away costs 50. A playlist with no video yet has no row until it
  * has one. Rows people added by hand in Studio give way to these.
- *
- * A row is the same when its kind, title and channels or playlist are, at
- * the same place in YouTube's list. The number YouTube answers as its
- * `position` is not compared, and a row whose number alone differs is
- * counted (`placeOnly`): on 2026-11-12 and 11-16 a run that put up no video,
- * put no playlist right and changed no channel's look still used up the
- * day's 10,000 units with the run after it, the cost of putting all the
- * channels' rows again each run; from 2026-11-10 a day held about 23 new
- * versions where it had held 90 (LAN-295). The counts of each part that
- * differed (`kind`, `title`, `ids`) show it if another part is the cause.
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, counts: HomeCounts = noHomeCounts()): Promise<'made' | 'updated'> {
-  const place = (s: Section) => s.snippet.position ?? Number.MAX_SAFE_INTEGER;
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
-    .sort((a, b) => place(a) - place(b));
+    .sort((a, b) => a.snippet.position - b.snippet.position);
   const lists = await playlistsOf(fetcher, token);
   const want: Row[] = [
     ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
@@ -323,25 +302,16 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
+  const same = (row: Row, section: Section, position: number) =>
+    section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
+    JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section) {
-      const kind = section.snippet.type === row.type;
-      const title = row.title === undefined || section.snippet.title === row.title;
-      const ids = JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
-      if (kind && title && ids) {
-        if (section.snippet.position !== position) counts.placeOnly += 1;
-        continue;
-      }
-      if (!kind) counts.kind += 1;
-      if (!title) counts.title += 1;
-      if (!ids) counts.ids += 1;
-    }
+    if (row && section && same(row, section, position)) continue;
     if (!row) {
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
-      counts.rows += 1;
       continue;
     }
     const body = {
@@ -350,7 +320,6 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       contentDetails: row.type === 'multipleChannels' ? { channels: row.ids } : { playlists: row.ids }
     };
     await answer(await fetcher(`${API}/channelSections?part=snippet,contentDetails`, { method: section ? 'PUT' : 'POST', headers: json(token), body: JSON.stringify(body) }));
-    counts.rows += 1;
     made ||= !section;
   }
   return made ? 'made' : 'updated';

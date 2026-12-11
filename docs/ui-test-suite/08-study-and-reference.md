@@ -730,3 +730,37 @@ Steps:
 Expected:
 - Step 2: the Swahili guide shows ("Sikia kwa Moyo"), with no mark.
 - Step 3: the English guide shows ("Hear and Heart"), with a mark at the top: "Swahili" struck through, an arrow, "English" (read aloud as "No guide in Swahili for this passage. It shows English.").
+
+### STUDY-092 A passage whose guide has not come yet says so
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Reported 2026-12-10: on a slow tablet a passage showed Record alone while its FIA guide was still coming, as a passage with no guide does.
+
+Preconditions:
+- P-SUBMITTED has a guide. The device has not read the library's documents yet, and the server is slow to give them.
+
+Steps:
+1. TRANS: open P-SUBMITTED.
+2. Lose the connection to the server.
+3. Get it back.
+
+Expected:
+- Step 1: "Looking for study guides…" over the path, and no Study row.
+- Step 2: "Connect to load the study guides." in its place.
+- Step 3: the Study row shows by itself within 15 seconds, and the line goes.
+
+### STUDY-093 The guides the organization has show in Reference material before what others share
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Reported 2026-12-10: Reference material said "Looking for study guides…" for minutes over a guide the organization already had, until the last Bible other organizations share had come.
+
+Preconditions:
+- STUDY-090 ran. The server gives the organization's own library at once, and is slow with what others share.
+
+Steps:
+1. ADMIN: Alpha's page → "Reference material".
+2. Wait until what others share has come, and tap "Test FIA study guides".
+
+Expected:
+- Step 1: "Test FIA study guides" shows, on, and cannot be tapped; "Looking for study guides…" under it.
+- Step 2: the line goes, and the sheet asks which languages it should be in.
