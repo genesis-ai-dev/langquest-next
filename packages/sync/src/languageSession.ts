@@ -67,9 +67,6 @@ export interface LanguageStatus {
   pendingDown: number;
   /** Teammates' recordings here the server has not confirmed: "Holding N for teammates" (docs/nearby-sync-plan.md 5.8). */
   holding: number;
-  /** Highest pending count since the queue was last empty: a progress bar's denominator. */
-  peakUp: number;
-  peakDown: number;
   /** Hashes of the files on this device now. */
   present: ReadonlySet<string>;
   /**
@@ -299,7 +296,7 @@ export class LanguageSession {
     this.current = {
       revision: client.publishedRevision, pending: 0, refusedEvents: 0, lastSync: 'never',
       online: null, tooOld: false, refused: null, pulled: false, live: false,
-      pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0, present: o.files.snapshot(), keptUnits: kept,
+      pendingUp: 0, pendingDown: 0, holding: 0, present: o.files.snapshot(), keptUnits: kept,
       keptOffline: null, offlineSummary: null, scope: new Set(), lines: client.passageLines(), fill: client.fillProgress(),
       uploads: new Map(), sent, uploading: new Set(), downloading: new Set(), work: NO_WORK
     };
@@ -343,8 +340,7 @@ export class LanguageSession {
       },
       onChange: (n) => {
         // The sign-out check and a hand-over wait only for this person's own (5.2).
-        const own = this.near ? this.near.own(n, this.lastUnsent) : n;
-        this.set({ pendingUp: own, peakUp: own === 0 ? 0 : Math.max(this.current.peakUp, own) });
+        this.set({ pendingUp: this.near ? this.near.own(n, this.lastUnsent) : n });
       }
     });
     this.down = new TransferWorker({
@@ -354,7 +350,7 @@ export class LanguageSession {
       // own units plus what they explicitly chose to keep offline.
       work: async () => plan.download(this.here(), await this.scope()),
       transfer: (ref) => this.moving('downloading', ref, () => o.download(ref)),
-      onChange: (n) => this.set({ pendingDown: n, peakDown: n === 0 ? 0 : Math.max(this.current.peakDown, n) })
+      onChange: (n) => this.set({ pendingDown: n })
     });
     // Sync on a poke from the server, after a local append, and on a
     // fallback poll that backs off while offline.
