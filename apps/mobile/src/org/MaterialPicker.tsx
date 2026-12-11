@@ -5,8 +5,8 @@
 // 2026-11-30): a long list of Bibles no longer hides the study guides and key
 // words under it. An open kind's heading stays at the top while its list
 // scrolls, and when the team reads more than one language its list is one
-// part for each language, which opens on its own, its heading just under
-// the kind's (Caleb, 2026-12-10; decision 146 amended 2026-12-10).
+// part for each language. One opens at a time and shows alone, its heading
+// just under the kind's (Caleb, 2026-12-10; decision 146 amended 2026-12-10).
 import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -53,14 +53,11 @@ export function MaterialPicker(props: {
   // Every row starts closed, so every kind is in sight at once.
   const [open, setOpen] = useState<ReadonlySet<MaterialKind>>(() => new Set());
   const [queries, setQueries] = useState<Partial<Record<MaterialKind, string>>>({});
-  // A kind's language parts start closed too, so each language is in sight at once.
-  const [openParts, setOpenParts] = useState<ReadonlySet<string>>(() => new Set());
-  const togglePart = (key: string) => setOpenParts((cur) => {
-    const next = new Set(cur);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    return next;
-  });
+  // A kind's language parts start closed too, so each language is in sight at once. One opens at a time, and
+  // while it is open the kind's other languages hide (Caleb, 2026-12-10): its heading closes it and they come back.
+  const [openPart, setOpenPart] = useState<Partial<Record<MaterialKind, string>>>({});
+  const togglePart = (kind: MaterialKind, language: string) =>
+    setOpenPart((cur) => ({ ...cur, [kind]: cur[kind] === language ? undefined : language }));
   const toggle = (kind: MaterialKind) => setOpen((cur) => {
     const next = new Set(cur);
     if (next.has(kind)) next.delete(kind);
@@ -78,6 +75,9 @@ export function MaterialPicker(props: {
         const searching = !!query.trim();
         const rows = searching ? findRows(g.rows, query) : g.rows;
         const parts = languageParts(rows, props.languages, props.on);
+        // A search opens every language with something found; else an open language shows alone.
+        const alone = searching ? undefined : parts.find((p) => p.language === openPart[g.kind]);
+        const shown = alone ? [alone] : parts;
         const row = (x: MaterialChoice, last: boolean) => (
           <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
             <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
@@ -95,12 +95,11 @@ export function MaterialPicker(props: {
                   <SearchField value={query} onChangeText={(v) => setQueries((cur) => ({ ...cur, [g.kind]: v }))} placeholder={t('org.newLanguage.material.find')} />
                 ) : null}
                 {parts.length ? (
-                  // A search opens every language with something found.
                   <Group style={CLIP}>
-                    {parts.map((p, i) => (
+                    {shown.map((p, i) => (
                       <HelpRow key={p.language} of={`newLanguage.material.${g.kind}.languages`}>
-                        <LanguageRows kind={g.kind} part={p} last={i === parts.length - 1}
-                          open={searching || openParts.has(`${g.kind}:${p.language}`)} onToggle={() => togglePart(`${g.kind}:${p.language}`)}>
+                        <LanguageRows kind={g.kind} part={p} last={i === shown.length - 1}
+                          open={searching || p === alone} onToggle={() => togglePart(g.kind, p.language)}>
                           {p.rows.map((x, j) => row(x, j === p.rows.length - 1))}
                         </LanguageRows>
                       </HelpRow>
