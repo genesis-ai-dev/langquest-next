@@ -18,6 +18,7 @@
  * even with `--dry-run`, and publishes only from a checkout with main's seed (scripts/seed-guards.ts).
  */
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -205,8 +206,10 @@ const API_URL = 'https://api.fiaproject.org/graphql';
 
 /**
  * Every pericope's id, a page at a time. FIA's API answered one query for every media item with
- * their passages with "An internal error occurred" (2026-12-10), so the films are read a pericope
- * at a time, as FIA's own tool reads a pericope (genesis-ai-dev/fia get_pericope.py).
+ * their passages with "An internal error occurred" (2026-12-10), and this one too (2026-12-11), so
+ * the ids come from the names of a download's files (`--pericopes-from`) where one is given, and the
+ * films are read a pericope at a time, in the shape FIA's own tool asks for a pericope
+ * (genesis-ai-dev/fia get_pericope.py), which answers.
  */
 const PERICOPE_IDS = `query FiaPericopeIds($after: String) {
   pericopes(first: 100, after: $after) { pageInfo { hasNextPage endCursor } edges { node { id } } }
@@ -224,8 +227,8 @@ const PERICOPE_FILMS = `query FiaPericopeFilms($id: ID!) {
         id
         assetType { id }
         attachment {
-          ... on ImageAttachment { urlOriginal url500 }
-          ... on VideoAttachment { urlOriginal url720p url480p }
+          ... on ImageAttachment { urlOriginal sizeOriginal url500 size500 }
+          ... on VideoAttachment { urlOriginal sizeOriginal url720p size720p }
         }
         mediaAssetTranslations(first: 50) { edges { node { title description language { id } } } }
       } } }
@@ -262,6 +265,14 @@ export function fiaGraphql(key: string, get: typeof fetch = fetch): Gql {
     }
     return body.data;
   };
+}
+
+/** The pericope ids a download names in its files (`pericope_luk-p40.json`). */
+export function pericopeIdsIn(dir: string): string[] {
+  if (!existsSync(dir)) throw new Error(`no FIA directory at ${dir}; nothing was read`);
+  const ids = readdirSync(dir).flatMap((n) => /^pericope_(.+)\.json$/.exec(n)?.[1] ?? []).sort();
+  if (!ids.length) throw new Error(`${dir} has no pericope_*.json; nothing was read`);
+  return ids;
 }
 
 /** The pericope ids FIA has now. */
@@ -317,7 +328,7 @@ export async function fiaPericopeFilms(
 
 // ---- running it ---------------------------------------------------------------------------
 
-const WITH_VALUE = ['fia-dir', 'files', 'only'];
+const WITH_VALUE = ['fia-dir', 'pericopes-from', 'files', 'only'];
 const SWITCHES = ['dry-run', 'hosted'];
 
 /** What in the arguments this would not read; null when it reads all of them. */
@@ -366,8 +377,9 @@ async function main(argv: string[]) {
     const key = process.env['FIA_ACCESS_KEY'];
     if (!key) throw new Error('give FIA_ACCESS_KEY to read FIA\'s films from its API now, or --fia-dir with FIA\'s download; nothing was read');
     const gql = fiaGraphql(key);
-    const ids = await fiaPericopeIds(gql).catch((e: unknown) => {
-      throw new Error(`FIA's API did not list its pericopes (${e instanceof Error ? e.message : String(e)}); nothing was published`);
+    const from = values('pericopes-from')[0];
+    const ids = from ? pericopeIdsIn(from) : await fiaPericopeIds(gql).catch((e: unknown) => {
+      throw new Error(`FIA's API did not list its pericopes (${e instanceof Error ? e.message : String(e)}); give --pericopes-from with a folder of FIA's pericopes; nothing was published`);
     });
     console.log(`FIA: ${ids.length} pericopes`);
     const read = await fiaPericopeFilms(gql, ids, { log: (l) => console.log(l) });
