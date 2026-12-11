@@ -3363,7 +3363,7 @@
         "block": "Toshewa",
         "unblock": "Cire toshewa",
         "onboarding": "Shigar da sabon memba",
-        "feedback": "Ra'ayi"
+        "feedback": "Sharhi"
       },
       "failedSub": "{{reason}} · Taɓa don sake gwadawa",
       "waiting": "Yana jiran a aika",
@@ -3988,6 +3988,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "connectForGuides": "Ku haɗa intanet don loda jagororin nazari.",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
       "someParts": "An naɗa wasu sassa, ba a wallafa ba tukuna.",
@@ -5078,7 +5079,31 @@
       "closest_other": "Ga mafi kusa guda {{count, number}}. Ku ƙara rubuta sunansa don a rage su.",
       "pickHelp": "Yana zaɓar wannan daga jerin harsuna.",
       "changeHelp": "Yana cire zaɓinsa, don zaɓar wani daga jerin."
-    }
+    },
+    "request": {
+      "title": "Roƙi LangQuest ya ƙara shi",
+      "itsName": "Sunansa",
+      "otherNames": "Wasu sunaye",
+      "otherNamesPlaceholder": "Suna ɗaya a kowane layi",
+      "place": "Inda mutane ke magana da shi",
+      "placePlaceholder": "Ƙauye, gunduma ko ƙasa",
+      "send": "Aika wa LangQuest",
+      "sendHelp": "Yana aika wannan zuwa LangQuest. Harshen yana shiga jerin nan take, da alamar ana jira.",
+      "notSent": "Ba a aika ba",
+      "refused": {
+        "tooMany": "Kun aika buƙatu da yawa yau. Ku sake gwadawa gobe.",
+        "badName": "Rubuta sunansa.",
+        "offline": "Haɗa da intanet, sannan ka sake gwadawa."
+      },
+      "itsNameHelp": "Sunan harshen, kamar yadda masu magana da shi ke faɗa.",
+      "otherNamesHelp": "Wasu sunayen da mutane ke amfani da su, suna ɗaya a kowane layi. LangQuest yana neman kowanne a cikin jerin.",
+      "placeHelp": "Inda mutane ke magana da shi: ƙauye, gunduma ko ƙasa.",
+      "row": "Ba a samu ba? Nemi a ƙara \"{{name}}\"",
+      "rowHelp": "Yana buɗe gajeren fom. LangQuest tana ƙara harshen cikin jerin nan take, da alamar ana jira. Sannan LangQuest ta duba shi.",
+      "relinked": "LangQuest ta samo {{name}} a cikin jerin a matsayin {{linked}}. Yanzu an haɗa shi da {{linked}}.",
+      "unlinked": "LangQuest ba ta ƙara {{linked}} cikin jerin ba. Yanzu ba a haɗa {{name}} ba."
+    },
+    "pending": "Ana jira"
   },
   "recording": {
     "parts": {
@@ -6522,7 +6547,7 @@
       "howManyHelp": "Ku faɗi yawan waɗanda suka saurara. Ba dole ba.",
       "doneRecordedHelp": "Yana sa {{what}} a tarihin nassin.",
       "looksGoodOffline": "Yana da kyau. {{name}} zai samu idan wannan na'ura ta samu intanet.",
-      "feedbackOffline": "An adana ra'ayin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
+      "feedbackOffline": "An adana sharhin. {{name}} zai samu idan wannan na'ura ta samu intanet.",
       "helpWordsHelp": "Yana buɗe muhimman kalmomin wannan nassi, tare da kalmar tawagar ga kowacce da kuma ko wannan siga ta yi amfani da ita.",
       "addedAtCheckpoint": "An ƙara {{kind}} cikin rikodin. Wurin dubawar har yanzu yana jiran dubawar da aka yi a cikin manhajar.",
       "keptNotSent": "An ajiye bitarka a wannan wayar. Ba a aika ta ba tukuna.",
@@ -6710,7 +6735,7 @@
       "openStep": "Buɗe matakin"
     },
     "feedback": {
-      "title": "Ra’ayoyi",
+      "title": "Sharhi",
       "toggleHelp": "Yana nuna ko ɓoye dukan bayanan da kuka yi a wannan bitar. Suna tafiya tare da bitarku.",
       "recording": "Rikodi",
       "study": "Nazari",
@@ -7538,8 +7563,6 @@
     "chipHelp": "Harshen Littafi Mai Tsarki da jagororin nazarinsu. Taɓa don canja shi.",
     "change": "Canja",
     "rowHelp": "Yana ƙara wannan harshe ga Littattafai Masu Tsarki da jagororin ƙungiyar, ko ya cire shi. Layin yana faɗin abin da ke ciki.",
-    "listed": "Harsunan da ke da Littafi Mai Tsarki ko jagororin nazari kaɗai ake nunawa.",
-    "noMatch": "Babu harshe mai wannan suna da ke da Littafi Mai Tsarki ko jagororin nazari tukuna.",
     "setWords_one": "{{name}} (kalma {{count, number}})",
     "setWords_other": "{{name}} (kalmomi {{count, number}})",
     "bookNames": "Sunayen littattafai"
@@ -7694,7 +7717,7 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "earlierFrom": "Sigogi da sharhi daga",
       "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",

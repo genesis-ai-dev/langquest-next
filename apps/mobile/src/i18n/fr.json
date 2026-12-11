@@ -3069,7 +3069,7 @@
       "createdSub": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous. Vous pourrez créer une organisation, demander à en rejoindre une, ou scanner une invitation quand vous serez prêt.",
       "createdSubJoining": "Ouvrez le lien que nous avons envoyé à {{email}}, puis connectez-vous sur cet appareil. Votre invitation est gardée : vous rejoignez l’équipe dès que c’est fait.",
       "emailPlaceholder": "vous@exemple.com",
-      "passwordPlaceholder": "Choisissez un mot de passe (6 caractères ou plus)",
+      "passwordPlaceholder": "6 caractères ou plus",
       "confirmLabel": "Confirmer le mot de passe",
       "confirmPlaceholder": "Retapez le mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas.",
@@ -3465,7 +3465,7 @@
         "block": "Blocage",
         "unblock": "Déblocage",
         "onboarding": "Accueil",
-        "feedback": "Avis"
+        "feedback": "Remarques"
       },
       "failedSub": "{{reason}} · Touchez pour réessayer",
       "waiting": "En attente d’envoi",
@@ -4118,6 +4118,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
       "someParts": "Certaines parties sont enregistrées, pas encore publiées.",
@@ -5248,7 +5249,31 @@
       "closest_other": "Voici les {{count, number}} plus proches. Tapez une plus grande partie de son nom pour affiner.",
       "pickHelp": "Choisit celle-ci dans la liste des langues.",
       "changeHelp": "Annule ce choix, pour en choisir une autre dans la liste."
-    }
+    },
+    "request": {
+      "title": "Demander à LangQuest de l'ajouter",
+      "itsName": "Son nom",
+      "otherNames": "Autres noms",
+      "otherNamesPlaceholder": "Un nom par ligne",
+      "place": "Où on la parle",
+      "placePlaceholder": "Village, district ou pays",
+      "send": "Envoyer à LangQuest",
+      "sendHelp": "Envoie ceci à LangQuest. La langue entre dans la liste tout de suite, marquée en attente.",
+      "notSent": "Non envoyée",
+      "refused": {
+        "tooMany": "Vous avez envoyé beaucoup de demandes aujourd'hui. Réessayez demain.",
+        "badName": "Donnez son nom.",
+        "offline": "Connectez-vous à Internet, puis réessayez."
+      },
+      "itsNameHelp": "Le nom de la langue, comme ses locuteurs le disent.",
+      "otherNamesHelp": "Les autres noms qu'on lui donne, un par ligne. LangQuest cherche chacun dans la liste.",
+      "placeHelp": "Où on la parle : un village, un district ou un pays.",
+      "row": "Introuvable ? Demander d'ajouter « {{name}} »",
+      "rowHelp": "Ouvre un court formulaire. LangQuest ajoute la langue à la liste tout de suite, marquée en attente. Ensuite, LangQuest la vérifie.",
+      "relinked": "LangQuest a trouvé {{name}} dans la liste sous le nom {{linked}}. Elle est maintenant liée à {{linked}}.",
+      "unlinked": "LangQuest n'a pas ajouté {{linked}} à la liste. {{name}} n'est plus liée."
+    },
+    "pending": "En attente"
   },
   "recording": {
     "parts": {
@@ -6795,7 +6820,7 @@
       "howManyHelp": "Dites combien de personnes ont écouté. Facultatif.",
       "doneRecordedHelp": "Met la {{what}} dans l’historique du passage.",
       "looksGoodOffline": "C’est bon. {{name}} le reçoit quand cet appareil sera connecté.",
-      "feedbackOffline": "Retour enregistré. {{name}} le reçoit quand cet appareil sera connecté.",
+      "feedbackOffline": "Remarques enregistrées. {{name}} les reçoit quand cet appareil sera connecté.",
       "helpWordsHelp": "Ouvre les mots clés de ce passage, avec le mot de l’équipe pour chacun et si cette version l’a utilisé.",
       "addedAtCheckpoint": "{{kind}} : ajouté à l’historique. Le point de contrôle attend toujours une vérification faite dans l’app.",
       "keptNotSent": "Votre vérification est gardée sur ce téléphone. Elle n’est pas encore envoyée.",
@@ -6989,7 +7014,7 @@
       "openStep": "Ouvrir l’étape"
     },
     "feedback": {
-      "title": "Retours",
+      "title": "Remarques",
       "toggleHelp": "Affiche ou masque toutes les notes faites dans cette révision. Elles accompagnent votre révision.",
       "recording": "Enregistrement",
       "study": "Étude",
@@ -7869,8 +7894,6 @@
     "chipHelp": "La langue de leurs Bibles et guides d’étude. Touchez pour la changer.",
     "change": "Changer",
     "rowHelp": "Ajoute cette langue pour les Bibles et guides de l’équipe, ou la retire. La ligne dit ce qu’elle contient.",
-    "listed": "Seules les langues ayant des Bibles ou des guides d’étude sont listées.",
-    "noMatch": "Aucune langue de ce nom n’a encore de Bibles ni de guides d’étude.",
     "setWords_one": "{{name}} ({{count, number}} mot)",
     "setWords_many": "{{name}} ({{count, number}} mots)",
     "setWords_other": "{{name}} ({{count, number}} mots)",
@@ -8029,7 +8052,7 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de",
+      "earlierFrom": "Versions et remarques de",
       "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",

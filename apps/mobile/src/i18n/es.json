@@ -4118,6 +4118,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} pasos",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} pasos",
+      "connectForGuides": "Conéctate para cargar las guías de estudio.",
       "record": "Grabar",
       "yourParts": "Tus partes están grabadas, pero todavía no se publicaron.",
       "someParts": "Algunas partes están grabadas, pero todavía no se publicaron.",
@@ -5248,7 +5249,31 @@
       "closest_other": "Estos son los {{count, number}} más parecidos. Escribe más de su nombre para acotar.",
       "pickHelp": "Elige este de la lista de idiomas.",
       "changeHelp": "Quita la elección, para elegir otro de la lista."
-    }
+    },
+    "request": {
+      "title": "Pedir a LangQuest que lo agregue",
+      "itsName": "Su nombre",
+      "otherNames": "Otros nombres",
+      "otherNamesPlaceholder": "Un nombre en cada línea",
+      "place": "Dónde se habla",
+      "placePlaceholder": "Pueblo, distrito o país",
+      "send": "Enviar a LangQuest",
+      "sendHelp": "Envía esto a LangQuest. El idioma entra en la lista enseguida, marcado como pendiente.",
+      "notSent": "No enviado",
+      "refused": {
+        "tooMany": "Enviaste muchas solicitudes hoy. Inténtalo de nuevo mañana.",
+        "badName": "Escribe su nombre.",
+        "offline": "Conéctate a internet y vuelve a intentarlo."
+      },
+      "itsNameHelp": "El nombre del idioma, como lo dicen sus hablantes.",
+      "otherNamesHelp": "Otros nombres que la gente usa para él, uno en cada línea. LangQuest busca cada uno en la lista.",
+      "placeHelp": "Dónde se habla: un pueblo, un distrito o un país.",
+      "row": "¿No aparece? Pedir que se agregue «{{name}}»",
+      "rowHelp": "Abre un formulario corto. LangQuest agrega el idioma a la lista enseguida, marcado como pendiente. Luego LangQuest lo revisa.",
+      "relinked": "LangQuest encontró {{name}} en la lista como {{linked}}. Ahora está vinculado a {{linked}}.",
+      "unlinked": "LangQuest no agregó {{linked}} a la lista. {{name}} ya no está vinculado."
+    },
+    "pending": "Pendiente"
   },
   "recording": {
     "parts": {
@@ -7869,8 +7894,6 @@
     "chipHelp": "El idioma de sus Biblias y guías de estudio. Toque para cambiarlo.",
     "change": "Cambiar",
     "rowHelp": "Agrega este idioma para las Biblias y guías del equipo, o lo quita. La línea dice qué hay en él.",
-    "listed": "Solo aparecen los idiomas con Biblias o guías de estudio.",
-    "noMatch": "Ningún idioma con ese nombre tiene Biblias ni guías de estudio todavía.",
     "setWords_one": "{{name}} ({{count, number}} palabra)",
     "setWords_many": "{{name}} ({{count, number}} palabras)",
     "setWords_other": "{{name}} ({{count, number}} palabras)",

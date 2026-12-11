@@ -63,7 +63,10 @@ script puts your `git config user.name` on it.
 Any signed-in person may ask which organizations are verified
 (`org_badges`). The app asks for the organizations whose names it shows,
 keeps the answers on the phone so they show offline, and asks again after ten
-minutes (`apps/mobile/src/verified/orgBadges.ts`). The seal
+minutes (`apps/mobile/src/verified/orgBadges.ts`). Without a sign-in it asks
+nothing: a newcomer's card after scanning an invite takes the check from the
+invite's preview instead (`preview_invite`'s `verified`, which anyone holding
+the invite may read; decision 173 as amended 2026-12-10). The seal
 (`VerifiedSeal.tsx`: `OrgName`, `OrgLine`, `OrgSeal`) goes after the name in:
 
 - My Work's header;

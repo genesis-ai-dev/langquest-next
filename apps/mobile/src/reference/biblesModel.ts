@@ -9,7 +9,7 @@ import type { BibleLanguage, BibleSummary } from '../sources/bibleBrain';
 import type { SharedItem } from '../library/model';
 import { recState, type Level, type RefKind } from './model';
 import { namesOf, type OfferedLanguage } from './offeredLanguagesModel';
-import { languageLabel } from '../admin/adminModel';
+import { knownLanguageLabel, languageLabel } from '../admin/adminModel';
 import { sameLanguage } from './languageCodesModel';
 
 /** A list of short things ("GEN, EXO"), with the language's separator. */
@@ -77,7 +77,7 @@ export function findReady(ready: SharedItem[], docs: { get(hash: string): Librar
  */
 export function offeredBibleLanguages(languages: readonly BibleLanguage[]): OfferedLanguage[] {
   return languages.map((l) => {
-    const label = languageLabel(l.code);
+    const label = knownLanguageLabel(l.code);
     return { code: l.code, names: namesOf(label.toLowerCase() === l.code ? null : label, l.name, l.autonym) };
   });
 }

@@ -22,6 +22,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useHardwareBack } from '../ui/useHardwareBack';
+import { useLasting } from '../ui/useLasting';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
 import { commandErrorText, stateLabel } from '../i18n/coreText';
@@ -81,7 +82,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
 import { useNearbyHistory } from '../nearby/useNearbyHistory';
 import { edgeAllowed } from '../shell/session';
-import { useStudyGuide } from '../study/useStudyGuides';
+import { usePassageGuide, useStudyGuide } from '../study/useStudyGuides';
 import { studyProgress, type StudyProgress } from '../study/progress';
 import { StepMark } from '../study/ui';
 import { stepLine } from '../study/studyText';
@@ -115,6 +116,8 @@ const GRID_COL_MIN = 56;
 const PEOPLE_STEP = 25;
 /** iOS will not present a sheet while another is still sliding away. */
 const SHEET_GAP_MS = 400;
+/** How long a passage's guide is waited for before the path says so: one on this device comes sooner. */
+const GUIDE_WAIT_SHOWN_MS = 800;
 
 const newId = () => Crypto.randomUUID();
 
@@ -283,7 +286,8 @@ export function PassageRecord(ctx: Ctx) {
     const words = originWords(o);
     return words ? t(words, { name: o?.from ? ctx.name(o.from) : '' }) : null;
   };
-  const guide = useStudyGuide(ctx, v?.unitId);
+  const { guide, wait: guideWait } = usePassageGuide(ctx, v?.unitId);
+  const saysGuideWait = useLasting(guideWait !== null, GUIDE_WAIT_SHOWN_MS);
   const study = useMemo(() => (vState && vp && guide ? studyProgress(vState, vp, guide) : null), [vState, vp, guide]);
   const versesHeld = useVersesHeld(ctx, v?.state, v?.unitId);
   const me = ctx.session.actorId;
@@ -643,6 +647,13 @@ export function PassageRecord(ctx: Ctx) {
         </View>
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
+      {/* A guide that has not come yet, where its steps will be: without this the passage looks as if it had none. */}
+      {saysGuideWait ? (
+        <View testID="path-guide-wait" style={styles.guideWait}>
+          <Ico name="star" size={18} color={C.muted} />
+          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{guideWait === 'connection' ? t('passage.path.connectForGuides') : t('getReady.helps.lookingForGuides')}</Text>
+        </View>
+      ) : null}
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
@@ -1450,6 +1461,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingHorizontal: space.md,
     borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.card },
+  guideWait: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   notePill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg, backgroundColor: TINT.amber },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btnRow: { flexDirection: 'row', gap: space.sm },

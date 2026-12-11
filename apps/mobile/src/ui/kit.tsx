@@ -25,6 +25,7 @@ import { useHelpInfo, useHelpMode, useHelpOn, useHelpSpot } from '../helpMode/us
 import { isRtl, t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { HelpBadge, HelpClip, HelpHost, HelpLit, HelpRow } from '../helpMode/helpBadge';
+import { alwaysLtr } from './alwaysLtr';
 import { lift, shadow } from './shadow';
 import { markedParts } from './textMatch';
 import { C, measure, onColor, radius, space, target, TINT, type as T } from './theme';
@@ -33,6 +34,7 @@ import { useReduceMotion } from './useReduceMotion';
 import { MoreBelow } from './MoreBelow';
 import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
+import { sheetBack } from './keyboardBack';
 import { kindIcon } from './kindIcon';
 import { txt } from './textStyles';
 import { FooterHeightContext } from './useLayout';
@@ -40,6 +42,10 @@ import { useHelpHost } from '../helpMode/useHelpMode';
 import { HeaderExtraContext } from './headerExtra';
 import { ModalCover } from './ModalCover';
 import { ScrollHoldContext } from './scrollHoldContext';
+import { StickyOffsetContext, StickyScrollContext } from './stickyScroll';
+import { useStickyHead } from './useStickyHead';
+import { CLIP } from './clip';
+import { useStickyScroll } from './useStickyScroll';
 import { toastLook, type ToastSpec } from './toastModel';
 import { useSheetOnTop, useShownToast } from './useToastLayer';
 import { a11yState } from './a11yModel';
@@ -135,6 +141,11 @@ export function Screen(props: {
    * new page opens at its top, not scrolled as far down as the page before.
    */
   page?: string;
+  /**
+   * Headings that stay in view while their part scrolls (`useStickyHead`):
+   * on a phone the scroll view tells them how far it is scrolled.
+   */
+  sticky?: boolean;
 }) {
   // A wide window keeps the phone's reading width: the body sits in a
   // centred column and the footer's actions stop stretching (decisions.md 55).
@@ -157,6 +168,8 @@ export function Screen(props: {
   }, [page]);
   // A page longer than the screen shows a down arrow at its foot until the person scrolls (MoreBelow.tsx).
   const more = useMoreBelow(body);
+  const sticky = useStickyScroll(!!props.sticky, body, more.scrollProps);
+  const Scroller = sticky.native ? Animated.ScrollView : ScrollView;
   return (
     <KeyboardSafe style={[styles.screen, helpOn && { paddingBottom: HELP_FOOT_ROOM }]}>
       {props.header}
@@ -164,10 +177,12 @@ export function Screen(props: {
         {props.fixed ? (
           <View style={[{ flex: 1 }, column, props.bodyStyle]}>{props.children}</View>
         ) : (
-          <ScrollView ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
-            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...more.scrollProps}>
-            <ScrollHoldContext.Provider value={setHeld}>{props.children}</ScrollHoldContext.Provider>
-          </ScrollView>
+          <Scroller ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
+            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...sticky.scrollProps}>
+            <ScrollHoldContext.Provider value={setHeld}>
+              <StickyScrollContext.Provider value={sticky.value}>{props.children}</StickyScrollContext.Provider>
+            </ScrollHoldContext.Provider>
+          </Scroller>
         )}
         {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
       </HelpClip>
@@ -582,9 +597,11 @@ export type DisclosureTone = 'amber' | 'red';
  */
 export function Disclosure(props: { icon: IconName; title: string; summary: string; open?: boolean; onToggle?: () => void; children?: ReactNode; testID?: string;
   tone?: DisclosureTone;
-  /** What help mode says is inside, where the title alone does not. */ help?: string }) {
+  /** What help mode says is inside, where the title alone does not. */ help?: string;
+  /** Open, its heading stays at the top while what is inside scrolls under it (`useStickyHead`; the Screen needs `sticky`). */ sticky?: boolean }) {
   const folds = props.children !== undefined && props.onToggle !== undefined;
   const open = folds && !!props.open;
+  const stick = useStickyHead(open && !!props.sticky);
   const spot = useHelpSpot(props.title, props.help ?? (open ? t('help.details.disclosureOpen') : t('help.details.disclosure')), folds ? props.onToggle : undefined);
   const tint = props.tone === 'red' ? TINT.redText : props.tone === 'amber' ? TINT.amberText : null;
   const head = (
@@ -607,16 +624,28 @@ export function Disclosure(props: { icon: IconName; title: string; summary: stri
       </View>
     );
   }
+  const toggle = (
+    <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ expanded: open }, 'button')}
+      accessibilityLabel={label} accessibilityHint={open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
+      style={({ pressed }) => [styles.disclosureHead, pressed && styles.pressed]}>
+      {head}
+      <Text style={txt.link}>{open ? t('shell.kit.hide') : t('shell.kit.show')}</Text>
+      <Ico name={open ? 'up' : 'down'} size={20} color={C.primary} />
+      <HelpBadge spot={spot} inset />
+    </Pressable>
+  );
+  if (stick.active) {
+    // The heading's line under it moves with it, so what scrolls under it stays apart from it.
+    return (
+      <View ref={stick.box} onLayout={stick.onBoxLayout} style={[styles.disclosure, CLIP]}>
+        <Animated.View onLayout={stick.onHeadLayout} style={[styles.stickyHead, stick.headStyle]}>{toggle}</Animated.View>
+        <StickyOffsetContext.Provider value={stick.below}>{props.children}</StickyOffsetContext.Provider>
+      </View>
+    );
+  }
   return (
     <View style={styles.disclosure}>
-      <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" {...a11yState({ expanded: open }, 'button')}
-        accessibilityLabel={label} accessibilityHint={open ? t('shell.kit.hidesDetails') : t('shell.kit.showsDetails')}
-        style={({ pressed }) => [styles.disclosureHead, pressed && styles.pressed]}>
-        {head}
-        <Text style={txt.link}>{open ? t('shell.kit.hide') : t('shell.kit.show')}</Text>
-        <Ico name={open ? 'up' : 'down'} size={20} color={C.primary} />
-        <HelpBadge spot={spot} inset />
-      </Pressable>
+      {toggle}
       {open ? <View style={styles.disclosureBody}>{props.children}</View> : null}
     </View>
   );
@@ -807,6 +836,10 @@ export function Toggle(props: { on: boolean; onToggle: () => void; label: string
     <View>
       <Switch {...(props.testID ? { testID: props.testID } : {})} {...(drawnOnWeb ? { ref: input } : {})} value={props.on} onValueChange={props.onToggle} disabled={props.disabled || !!spot.id} accessibilityLabel={props.label}
         trackColor={{ true: C.primary, false: C.border }} thumbColor={C.white} ios_backgroundColor={C.border}
+        // Right to left on the web, react-native-web placed an on switch's knob past its track, over the row's words
+        // (the Arabic film of choose-the-app-language, 2026-12-09): the app sets only the page's dir there (start.ts).
+        // Drawn left to right and mirrored, the knob sits on the track's left when on, as a right-to-left phone has it.
+        style={Platform.OS === 'web' && isRtl() ? styles.mirroredSwitch : undefined}
         // On the web an on switch's thumb is react-native-web's teal unless it is given its own colour.
         {...(Platform.OS === 'web' ? ({ activeThumbColor: C.white } as object) : {})} />
       <HelpCover spot={spot} label={props.label} />
@@ -1121,7 +1154,7 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
   // The toast shows on the sheet on top, as the screen's would be hidden under it (toastLayer.ts).
   const onTop = useSheetOnTop(props.visible);
   return (
-    <Modal visible={props.visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={props.onBack ?? props.onClose}>
+    <Modal visible={props.visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={sheetBack(props.onBack ?? props.onClose)}>
       <HelpHost id={host}>
       <KeyboardSafe style={[{ flex: 1 }, wide && styles.dialogFrame]}>
         {/* help-ignore: the darkened backdrop; tapping outside the sheet closes it, as everywhere */}
@@ -1311,6 +1344,7 @@ const styles = StyleSheet.create({
   disclosure: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden', ...shadow },
   disclosureHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.lg, paddingVertical: space.md },
   disclosureBody: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  stickyHead: { backgroundColor: C.card, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   primary: { minHeight: target.primary, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.xs, flexShrink: 1, maxWidth: '100%' },
   // A label longer than its button wraps inside it, never past its edge (decisions.md 139).
   primaryLabel: { color: C.white, fontSize: T.base, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
@@ -1328,6 +1362,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: target.min, borderRadius: radius.full, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, flexShrink: 1 },
   chipLabel: { fontSize: T.sm, fontWeight: '700', flexShrink: 1 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  mirroredSwitch: { ...alwaysLtr, transform: [{ scaleX: -1 }] },
   field: { minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingHorizontal: space.lg, fontSize: T.base, color: C.dark },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: target.primary, borderRadius: radius.lg, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, paddingLeft: space.lg, paddingRight: space.xs },
   // A password field: the box is the row, so the eye sits inside it, after the text.

@@ -17,7 +17,7 @@ import {
   subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { Pressable, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -41,6 +41,7 @@ import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { edgeFor } from '../shell/flow';
 import { loadDocs } from '../library/docStore';
+import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
@@ -66,6 +67,8 @@ import { contractsFor } from '../shell/screenContracts';
 import { languageFigures } from '../org/orgFigures';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidName, useLanguoidSearch } from '../org/useLanguoids';
+import { useLanguoidStates, useRelinkLanguoids } from '../org/useLanguoidStates';
+import { mayBePending } from '../org/languoidRequestModel';
 import { languoidQuery, nameAfterPick, type LanguoidHit } from '../org/languoidModel';
 import { edgeAllowed } from '../shell/session';
 import { shareText } from '../ui/share';
@@ -389,6 +392,7 @@ export function OrgHome(ctx: Ctx) {
         onOpen={(languageId) => ctx.go('language_home', { languageId })} />
       <PeopleRows ctx={ctx} level="org" {...(firstLanguage && invite ? { invite } : {})} />
       <HomeSetup ctx={ctx} from="org_home" level="org" />
+      <RelinkLanguoids ctx={ctx} />
     </Screen>
   );
 }
@@ -645,6 +649,10 @@ function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code:
   const [open, setOpen] = useState<'menu' | 'link' | null>(null);
   const linked = !!props.languoidId;
   const linkedName = useLanguoidName(props.languoidId);
+  // Linked to a language someone asked LangQuest to add, not checked yet (docs/languoids.md): marked pending.
+  const asks = useMemo(() => (props.languoidId && mayBePending(props.code) ? [props.languoidId] : []), [props.languoidId, props.code]);
+  const states = useLanguoidStates(asks);
+  const pending = props.languoidId && states.get(props.languoidId)?.state === 'pending' ? { badge: t('languoid.pending'), badgeTone: 'amber' as const } : {};
   const understood = joinAnd(teamLanguages(ctx.org.state, ctx.language.state, languageId).map(languageLabel));
   const target = !linked ? t('org.link.notLinked')
     : linkedName ? t('org.link.linkedTo', { name: linkedName, code: props.code.toUpperCase() }) : t('org.link.linked', { code: props.code.toUpperCase() });
@@ -655,15 +663,26 @@ function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code:
         help={t('org.languages.rowHelp')} {...unlinked} onPress={() => setOpen('menu')} />
       <Sheet visible={open === 'menu'} title={t('org.languages.row')} sub={props.name} onClose={() => setOpen(null)}>
         <Group>
-          <Row icon="globe" label={t('org.languages.target')} sub={target} {...unlinked}
+          <Row icon="globe" label={t('org.languages.target')} sub={target} {...unlinked} {...pending}
             help={linked ? t('org.link.rowHelp') : t('org.link.rowLinkHelp')} {...(props.may ? { onPress: () => setOpen('link') } : {})} />
           <Row icon="book" label={t('org.languages.understood')} sub={understood} help={t('org.languages.understoodHelp')} last
             onPress={() => { setOpen(null); ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' }); }} />
         </Group>
       </Sheet>
       <LanguoidLinkSheet ctx={ctx} visible={open === 'link'} onClose={() => setOpen(null)} languageId={languageId} name={props.name} linked={linked} />
+      <RelinkLanguoids ctx={ctx} />
     </>
   );
+}
+
+/**
+ * Links each language linked to one LangQuest merged into another to that
+ * one, and unlinks each linked to one LangQuest declined, for whoever may
+ * link it (docs/languoids.md); draws nothing.
+ */
+function RelinkLanguoids(props: { ctx: Ctx }) {
+  useRelinkLanguoids(props.ctx.org, props.ctx.session.actorId, props.ctx.toast);
+  return null;
 }
 
 /**
@@ -1574,8 +1593,23 @@ export function InviteQr(ctx: Ctx) {
  *     that can put them on its checks
  * It is listed in the organization's stream first; its own stream then
  * starts with the template, its checks and what it is offered.
+ *
+ * The library reads the later steps need wait until the six steps are on
+ * screen, or a page past them is open (library/libraryWaitContext.ts):
+ * started with the overview, they held it 8 s on a slow Android tablet.
  */
 export function NewLanguage(ctx: Ctx) {
+  const [waiting, setWaiting] = useState(true);
+  const ready = useCallback(() => setWaiting(false), []);
+  return (
+    <LibraryWaitContext.Provider value={waiting}>
+      <NewLanguageSteps ctx={ctx} libraryReady={ready} />
+    </LibraryWaitContext.Provider>
+  );
+}
+
+/** New language's pages; `libraryReady` lets the library reads start. */
+function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () => void }) {
   const state = ctx.language.state;
   const lib = useLibrary(ctx);
   // A Bible Brain Bible ticked on Reference material is numbered in LangQuest's English versification when added.
@@ -1740,6 +1774,9 @@ export function NewLanguage(ctx: Ctx) {
     actorId: ctx.session.actorId, orgId: ctx.language.orgId, where: clusterFirst ? 'cluster' : fromCluster ?? 'one', w: wizard, entered,
     translate: tq, checks: snap?.draft ?? null
   });
+  // Past the overview (Start, or a set-up kept on this phone opening on a later page), the library reads start.
+  const pastOverview = kept.loaded && step > 0;
+  useEffect(() => { if (pastOverview) libraryReady(); }, [pastOverview, libraryReady]);
   // Leaving the invite page, the last step, finishes it: nothing is left to come back to.
   const finished = useRef(false);
   finished.current = !!created;
@@ -1793,7 +1830,7 @@ export function NewLanguage(ctx: Ctx) {
     return (
       <Screen header={<Header title={t('org.home.newLanguage')} sub={t('org.newLanguage.stagesCount', { count: 6 })} onBack={ctx.back} close />} bodyStyle={bodyStyle} page={page}
         footer={<PrimaryBtn label={t('org.newLanguage.start')} icon="right" help={t('org.newLanguage.startHelp')} onPress={() => setStep(1)} />}>
-        <StagesPath />
+        <StagesPath onShown={libraryReady} />
       </Screen>
     );
   }
@@ -1819,7 +1856,8 @@ export function NewLanguage(ctx: Ctx) {
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
     return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
+      // An open kind's heading stays at the top while its list scrolls (MaterialPicker).
+      <Screen header={header()} bodyStyle={bodyStyle} page={page} sticky
         footer={<>
           <PrimaryBtn label={t('org.continue')} icon="right" disabled={materialPage === 'languages' && refs.loading} help={t('org.newLanguage.continueHelp')}
             // Someone who may not choose reference material is not asked what the team will have.

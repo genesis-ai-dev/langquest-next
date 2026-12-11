@@ -3858,6 +3858,7 @@
       "study": "学习",
       "studyDone": "{{name}} · 已完成",
       "studySteps_other": "{{name}} · {{done}}/{{count, number}} 步",
+      "connectForGuides": "联网后可以加载学习指南。",
       "record": "录音",
       "yourParts": "你的录音片段已录好，还没有发布。",
       "someParts": "有些录音片段已录好，还没有发布。",
@@ -4908,7 +4909,31 @@
       "closest_other": "这是最接近的 {{count, number}} 个。多输入几个字来缩小范围。",
       "pickHelp": "从语言列表中选择这一个。",
       "changeHelp": "取消选择，以便从列表中另选一个。"
-    }
+    },
+    "request": {
+      "title": "请 LangQuest 添加",
+      "itsName": "它的名称",
+      "otherNames": "其他名称",
+      "otherNamesPlaceholder": "每行一个名称",
+      "place": "人们在哪里说这种语言",
+      "placePlaceholder": "村庄、地区或国家",
+      "send": "发送给 LangQuest",
+      "sendHelp": "把这些发送给 LangQuest。这个语言会立即进入列表，并标为待审核。",
+      "notSent": "未发送",
+      "refused": {
+        "tooMany": "你今天发送了很多请求。请明天再试。",
+        "badName": "请写出它的名称。",
+        "offline": "请连接互联网，然后再试。"
+      },
+      "itsNameHelp": "这种语言的名称，按说这种语言的人的叫法。",
+      "otherNamesHelp": "人们对它的其他叫法，每行一个。LangQuest 会在列表中逐个搜索。",
+      "placeHelp": "人们在哪里说这种语言：村庄、地区或国家。",
+      "row": "没找到？请求添加“{{name}}”",
+      "rowHelp": "打开一个简短的表单。LangQuest 会立即把这个语言加入列表，并标为待审核。然后 LangQuest 会审核它。",
+      "relinked": "LangQuest 在列表中找到了 {{name}}，名为 {{linked}}。现在它已关联到 {{linked}}。",
+      "unlinked": "LangQuest 没有把 {{linked}} 加入列表。{{name}} 现在没有关联。"
+    },
+    "pending": "待审核"
   },
   "recording": {
     "parts": {
@@ -7207,8 +7232,6 @@
     "chipHelp": "他们的圣经和学习指南所用的语言。点按即可更改。",
     "change": "更改",
     "rowHelp": "为团队的圣经和指南添加这种语言，或去掉它。这一行说明其中有什么。",
-    "listed": "只列出有圣经或学习指南的语言。",
-    "noMatch": "还没有这个名称的语言有圣经或学习指南。",
     "setWords_other": "{{name}}（{{count, number}} 个词）",
     "bookNames": "书卷名称"
   },

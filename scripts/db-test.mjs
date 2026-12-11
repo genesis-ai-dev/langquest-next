@@ -44,6 +44,7 @@ const SMOKES = [
   'server/grantsSmoke.sql',
   'server/globalViewerSmoke.sql',
   'server/orgVerificationSmoke.sql',
+  'server/languoidRequestsSmoke.sql',
   'server/publisherImportSmoke.sql',
   'server/libraryMoveSmoke.sql',
   'server/externalValuesSmoke.sql',
