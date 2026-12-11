@@ -227,8 +227,8 @@ framework.
 ## 5. The design
 
 One word says how a copy got here and others say why a file is kept, because one copy can
-serve both purposes in section 1. These are working terms; people see "Holding N for
-teammates". "Peer" is avoided throughout, because Peer Review is a real review kind
+serve both purposes in section 1. These are working terms; people see "Holding for
+teammates: N". "Peer" is avoided throughout, because Peer Review is a real review kind
 (`kindId: 'peer'`).
 
 | Word | Means |
@@ -308,7 +308,8 @@ need their own rule:
   (`apps/mobile/src/account/useUnsent.ts`, `languageSession.ts`), and wait for the next
   session on the phone.
 - **Refusals are counted per stream, not per person.** A teammate's refused copy is listed
-  on the Sync screen but does not drive the indicator (`syncStanding.ts`).
+  under the Sync screen's Refused by the server but does not drive the indicator
+  (`syncStanding.ts`).
 - **`count` now includes nearby rows.** `SyncInspection` gains a nearby count, and the
   fleet's `caughtUp` requires it to be zero.
 
@@ -1022,9 +1023,10 @@ protocol version.
   line naming the author (section 5.4). With "Hold teammates' recordings" off it says "This
   phone can carry the team's work, but not all of their recordings", with the row one tap
   away, so one person on a team where everyone wears a disguise can still carry.
-- The Sync screen gains "Holding N for teammates", counting recordings, shown whenever the
-  phone holds some, even after the organization turns it off. A teammate's refused copy is
-  listed there too, with Try again, but does not drive the indicator (section 5.2). The
+- Share nearby's Ready to carry says "Holding for teammates: N", counting recordings (the Sync
+  screen said it too until 2026-12-10). A teammate's refused copy is named under the Sync
+  screen's Refused by the server, with why in plain words, but does not drive the indicator
+  (section 5.2; docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
   sync icon's number keeps its meaning (decision 165), but it does count a teammate's
   recordings waiting to upload, which is true of this phone. So do decision 166's upload
   bar and Waiting list: a phone holding backups shows the amber bar while offline, and
@@ -1353,18 +1355,18 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | core | `blobs.ts` | A third argument to `lostFilesOf`, and `forScope` exported. `nearbyEvictableOf`, `nearbyShedOf` and `backupsConfirmedOf` are in `nearbyHoldings.ts`, behind the nearby entry, since they take marks and no plan. In phase 4, `filesNamedBy`. |
 | sync | `nearbyLink.ts` | `NearbyLink`, `NearbyRadio`, `NEARBY_MESSAGE_MAX`. |
 | sync | `nearbyWire.ts` | The messages below, `encodeMessage`, `parseMessage`. |
-| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. |
-| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. |
+| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. Since 2026-12-10 its types and options are in `nearbySessionTypes.ts` and `nearbySessionOptions.ts`, Let someone in's ports in `nearbyJoinPorts.ts`, the radio plan and `bringUp` in `nearbyArrange.ts`, and the copy and files steps in `nearbyCopyStep.ts` and `nearbyFilesStep.ts`. |
+| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. The room's options and events are in `nearbyRoomOptions.ts`, its cadence's clock in `nearbyCadence.ts`. |
 | sync | `nearby.ts` | The barrel behind the `./nearby` entry in `packages/sync/package.json`. Absent from `index.ts`. |
 | sync | `nearbyClient.ts` | `nearbyClient(platform)`, `NearbyPort`: signing, receiving, the sender's reads, the door again, attesting, the sweep and settling batches, through a narrow port onto `SyncClient`'s private state. A client takes it as its `nearby` argument, which only the Android app passes. |
-| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. |
+| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. Its options, records and checkpoint rows are in `syncClientOptions.ts`, `syncRecords.ts` and `checkpoints.ts`. |
 | sync | `types.ts`, `sqliteStore.ts`, `memoryStore.ts` | The store below, on both stores. |
 | sync | `languageFiles.ts`, `languageSession.ts`, `nearbyMarks.ts`, `nearbyFiles.ts` | `holdChoice`, `mayUpload`, `fetchFile` and `nearbyFiles` on `LanguageSession`, own-file counts and `holding`, the multi-list `reclaim`. Behind the nearby entry: the marks (a `nearby_files` table in the ledger's database) and `nearbyFiles(platform)`, which holds the wanted list, serving, the third worker, level 2, shedding and a confirmed backup going. |
 | sync | `testing/memoryNearbyLink.ts`, `testing/fleet/nearby.ts` | `memoryNearbyPair`, `fakeSigner`, and the fleet's time and link for the room. |
 | app | `modules/nearby-link/` | Native (section 5.9). `src/wire.ts` and `test-vectors.json` hold the id, mask, frame and pipe formats, and both vitest and JUnit read them. |
 | app | `src/nearby/` | `nearbyLink.ts` and `nearbyLink.android.ts` (the binding, sign, verify, `@noble/curves`), `useNearby.ts`, `useNearbyIdentity.ts` and `.android`, `nearbyModel.ts`, `nearbyPermissionsModel.ts`, `NearbyRow.tsx` and `.android`, and in phase 6 `useFirstContact.ts`. `src/shell/useAppCovered.ts` and `.android`, `src/shell/NearbyCoverNotes.tsx` and `.android`, the disguised phone's words in `src/disguise/i18n`. |
 | app | `src/server/nearby.ts`, `src/server/nearbyKey.ts` | Certificate, attestation, relay and join calls, plain with no hooks; the install key in `secureStorage`. In phase 6, `src/server/localPerson.ts`. |
-| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen. Not split by platform: `screenContracts.test.ts` reads every file there. |
+| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen; their parts are `src/nearby/shareParts.tsx` and `src/nearby/letInParts.tsx`. Not split by platform: `screenContracts.test.ts` reads every file there. |
 | worker | `apps/web/worker/nearby.ts`, `relay.ts` | `POST /api/nearby/certificate`, `POST /api/nearby/attest`, `POST /api/nearby/join`, `POST /api/relay`, written as literals so `server-calls` sees them. In phase 6, `GET /apk/*`. |
 
 `@langquest-next/sync/nearby` needs an exception at `eslint.config.mjs:32`, which refuses
@@ -2108,10 +2110,15 @@ A recording cannot answer a salt made after
 it. No clock is involved, so wrong dates do not matter. The gate is in `NearbyRoom`, in
 JavaScript, and a teammate shows on screen only once echoed. There is no timer that
 connects anyway, since a stranger would simply wait. After a while with no echo, the
-screen offers a tap (section 5.8). A phone that cannot advertise has no salt to echo, so
-it connects as it does today and keeps this risk, which an argument from JavaScript can
-change to a tap. A failed connect backs off, so a replay cannot hold off "Up to date". A
-live relay to a real team phone can still pass, and needs a teammate live at the far end.
+screen offers a tap (section 5.8): a minute from first hearing a phone that never echoed,
+and five minutes from the last echo for one that did (`tapAfterLapseMs`, 2026-12-10). A
+teammate that listens only in bursts at "Up to date", or is in a session with another
+phone, has forgotten the salt by the time this phone's turns, so it echoes the new one only
+when it next listens; until then it still shows, and nobody is asked to tap. A phone that
+cannot advertise has no salt to echo, so it connects as it does today and keeps this risk,
+which an argument from JavaScript can change to a tap. A failed connect backs off, so a
+replay cannot hold off "Up to date". A live relay to a real team phone can still pass, and
+needs a teammate live at the far end.
 
 **The phone's own names.** On API 34 and up, advertise with `setDiscoverable(false)`,
 which should stop unencrypted reads of the Device Name characteristic (0x2A00) on phones
@@ -2317,53 +2324,64 @@ JavaScript, then calls it again with connecting allowed. A phone that answers `b
 answer to an opening, is tried again later. The room says "Up to date" when this returns
 null.
 
-**Session keys.** Each side makes an X25519 key `eph` for this channel and a 32-byte
-`nonce`, with randomness from `expo-crypto`. Role `i` is the GATT client or the QR joiner,
-and role `r` the other. Nothing readable goes out until the other side proves it holds
+**Session keys.** The opening is X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem), on every link,
+a QR link's too (`docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md`). Role
+`i`, the GATT client or the QR joiner, makes an X25519 key `eph_i`, an ML-KEM-768 key pair
+(`ek`, 1184 bytes, and its decapsulation key) and a 32-byte `nonce_i`. Role `r`, the other,
+makes an X25519 key `eph_r` and a `nonce_r`, and encapsulates to `ek` (a 1088-byte
+ciphertext and a 32-byte shared secret). Randomness comes from `expo-crypto`, ML-KEM-768's
+seed and coins included. Nothing readable goes out until the other side proves it holds
 `kSess`, because anyone can connect to a pipe, and a readable first message in a public
 format would be a certain yes that a phone runs this app, with no key needed. So the
-opening is exactly 80 raw bytes, with no JSON, no type and no version:
+opening is raw bytes, with no JSON, no type and no version, 1264 bytes from `i` and 1168
+from `r`:
 
 ```
-kOpen = HKDF-SHA256(ikm = kSess, salt = '', info = 'lq-nearby-open-v1', 32 bytes)
+kOpen = HKDF-SHA256(ikm = kSess, salt = '', info = 'lq-nearby-open-x25519mlkem768-v1', 32 bytes)
+share_i = ek || eph_i                 share_r = ciphertext || eph_r
 i sends nonce_i || masked_i || HMAC-SHA256(kOpen, 'i' || salt || nonce_i || masked_i)[0..16]
-        masked_i = eph_i XOR HMAC-SHA256(kOpen, 'eph-i' || salt || nonce_i)
+        masked_i = share_i XOR HKDF-SHA256(kOpen, '', 'lq-nearby-eph-i-x25519mlkem768-v1\n' || hex(salt) || '\n' || hex(nonce_i), 1216 bytes)
 r sends nonce_r || masked_r || HMAC-SHA256(kOpen, 'r' || salt || i's whole opening || nonce_r || masked_r)[0..16]
-        masked_r = eph_r XOR HMAC-SHA256(kOpen, 'eph-r' || salt || nonce_i || nonce_r)
+        masked_r = share_r XOR HKDF-SHA256(kOpen, '', 'lq-nearby-eph-r-x25519mlkem768-v1\n' || hex(salt) || '\n' || hex(nonce_i) || '\n' || hex(nonce_r), 1120 bytes)
 ```
 
 `salt` is the responder's current advert salt, which the initiator has from `openPipe` and
 native hands up with `onPipe`, and on a QR link it is the fixed bytes `qr`. The salt stops
 a frame recorded from one phone opening on another, or after a rotation. The role labels
 stop reflection, and binding `i`'s opening stops reuse of a recorded reply. The mask makes
-a raw X25519 key, whose top bit is always clear, look random. A responder keeps each
-`nonce_i` seen under the current salt in memory and treats a repeat as a stranger. It
-checks the HMAC first, and runs X25519 only after that passes. JavaScript does all of this
-with `@noble/hashes` and `@noble/curves`, so native still never sees `kSess`, and the size
-is checked before anything is allocated. `memoryNearbyPair` mirrors the opening, so the
-fleet runs it too.
+the keys, whose bytes are not uniform (an X25519 key's top bit is always clear), look
+random. A responder keeps each `nonce_i` seen under the current salt in memory and treats
+a repeat as a stranger. It checks the HMAC first, and runs ML-KEM and X25519 only after that
+passes; an encapsulation key FIPS 203 refuses gets silence too. JavaScript does all of this
+with `@noble/hashes`, `@noble/curves` and `@noble/post-quantum` (ML-KEM-768, 0.7.1, pinned),
+so native still never sees `kSess`, and the size is checked before anything is allocated.
+`memoryNearbyPair` mirrors the opening, and `fakeSigner` runs Node's own ML-KEM-768, which
+makes the phone's keys from the same seeds, so the fleet runs it too.
 
-A stranger gets silence. Wrong bytes, a repeat and no bytes at all get the same thing:
-nothing, then a close at a short random deadline set from JavaScript. Such a connection
-holds nothing: it does not count as an open pipe, hold off rotation, stop scanning or make
-the phone busy. A busy phone replies with its opening and then sends `bye` `busy`, sealed.
-For the initiator, no reply by a deadline counts as `busy` in `NearbyRoom`, and the QR
-screen says to ask for a new code. Both sides count these locally in the diagnostics
-allowlist (open refused, no answer), because a phone silent to its peer must not be silent
-to `npm run diag`.
+A stranger gets silence. Wrong bytes, too few bytes, a repeat and no bytes at all get the
+same thing: nothing, then a close at a short random deadline set from JavaScript. Such a
+connection holds nothing: it does not count as an open pipe, hold off rotation, stop
+scanning or make the phone busy. A busy phone replies with its opening and then sends `bye`
+`busy`, sealed. For the initiator, no reply by a deadline counts as `busy` in `NearbyRoom`,
+and the QR screen says to ask for a new code. Both sides count these locally in the
+diagnostics allowlist (open refused, no answer), because a phone silent to its peer must not
+be silent to `npm run diag`.
 
 The opening's form is frozen for the life of the app, because a phone that cannot open it
-never reaches Hello's "get a newer app". A later form gets a new `info`, a responder tries
-every form it knows, and an initiator sends the oldest form any supported build speaks.
+never reaches Hello's "get a newer app". A build from before 2026-12-10, whose opening was 80
+bytes of X25519 alone under `lq-nearby-open-v1`, and a build since then are strangers to each
+other: each gets silence from the other. No organization but the test one had nearby sync on
+then, so no phone in the field was left behind. A later form would get a new `info`, and a
+responder would try every form it knows.
 Everything else is negotiated in Hello. Which discovery key to use follows from the
 advert, since each phone advertises under one key: the initiator uses the generation it
 matched and the responder its own newest. So neither the opening nor Hello carries a `gen`.
 Only `discovery-key`, `join-grant` and the certificate answer do, beside the key itself.
 
 ```
-th  = SHA-256(utf8('lq-nearby-th-v1\n') || eph_i || eph_r || nonce_i || nonce_r)
-ss  = X25519(my ephemeral private, their ephemeral public)    // refuse an all-zero result
-okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-v1', 128 bytes)
+th  = SHA-256(utf8('lq-nearby-th-x25519mlkem768-v1\n') || share_i || share_r || nonce_i || nonce_r)
+ss  = ML-KEM-768 shared secret || X25519(my ephemeral private, their ephemeral public)   // refuse an all-zero X25519 result
+okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-x25519mlkem768-v1', 128 bytes)
 
 first channel:  i to r = okm[0..32],  r to i = okm[32..64]
 Wi-Fi keys:     i to r = okm[64..96], r to i = okm[96..128]
@@ -2372,6 +2390,20 @@ Wi-Fi link of attempt n (its place in the arranged plan, from 0):
   ok  = HKDF-SHA256(ikm = Wi-Fi i to r || Wi-Fi r to i, salt = '', info = 'lq-nearby-attempt-v1\n' || decimal n, 64 bytes)
   i to r = ok[0..32], r to i = ok[32..64]
 ```
+
+Ed25519 is not part of this opening. `i` decapsulates `r`'s ciphertext; a ciphertext that
+was changed on the way gives a different shared secret, not an error (FIPS 203's implicit
+rejection), so the first sealed frame fails to open. The session keys mix all three secrets,
+so a recording of a session stays closed to someone who later breaks X25519 unless they also
+break ML-KEM-768, even if they hold `kSess`. That matters most for a join: its `kSess` comes
+from the code's secret, which a photo of the screen gives, or, after Give the app, a crack of
+the group's Wi-Fi password, and the join carries the language's discovery key.
+
+On a QR link the inviter is `r`. It draws `eph_r` and `nonce_r` before it shows the code
+(`drawOpening`), so the code can hold a pin on them, `SHA-256(eph_r || nonce_r)[0..16]`. Its
+ciphertext cannot be drawn ahead, since it is made to the newcomer's `ek`. The pin does not
+need it: a rogue group that learned the secret from a photo of the code can send the pinned
+`eph_r` and a ciphertext of its own, but cannot work out the X25519 secret, so it has no keys.
 
 Each attempt's link has keys of its own, because every link starts its nonces at counter 0:
 a link secured for an attempt that was then abandoned, and the goodbye it seals as it closes,
@@ -3247,7 +3279,8 @@ do decides the design:
   closes (answer 26). The while is a minute (`tapAfterMs`) where an echo may yet come, and 10
   seconds (`tapAfterAloneMs`) for an iPhone hearing another iPhone by its advert alone, from
   which none can: in the first real-phone test (2026-11-19) people left after 30 to 60 seconds
-  before Connect showed. Room records count those bare adverts (`alone`), which `heard` leaves
+  before Connect showed. A phone that echoed earlier in the run waits five minutes from its
+  last echo (`tapAfterLapseMs`, 2026-12-10). Room records count those bare adverts (`alone`), which `heard` leaves
   out, so a report tells an iPhone that heard another from one that heard nothing. Of two iPhones that both tapped, the lower salt connects at once and
   the other waits, as the lower tag does today. With no summary to compare, a phone heard
   only by its advert is tried once per salt: after a session with it the room waits for its
@@ -3294,7 +3327,7 @@ do decides the design:
    Play's, so this starts `docs/app-store-declarations.md`: App Privacy, the review notes
    with a video of two phones, and `nearby` on LangQuest Sample. `app.json` says
    `ITSAppUsesNonExemptEncryption: false`, and an iPhone will now carry its own encryption
-   between phones (AES-GCM, X25519, Ed25519), so that answer is checked before the build.
+   between phones (AES-GCM, X25519MLKEM768, Ed25519), so that answer is checked before the build.
    While either store build is in review, hold merges touching these files (decision 155).
 7. CI: `ios-native`, scoped as `android-native` is and in `gate.needs`, on a macOS runner,
    builds the module and runs its XCTest against `test-vectors.json`.
@@ -5578,7 +5611,7 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 
 - **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
   right, with the sync status (`SyncIndicator`), the Share nearby button
-  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  (`nearby/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
   phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
   else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
   Me), and the ?. Both open their screens
@@ -5600,9 +5633,10 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
   Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
 - **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
-- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
-  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
-  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Work** has no Share nearby card. **Sync and offline** has one row, Share nearby, whose line is
+  the switch's (`switchWords`). Until 2026-12-10 it had a second, Give LangQuest to a new person,
+  which is Share nearby's alone now (`joinRows`;
+  docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
@@ -5646,7 +5680,7 @@ rows. Carl asked for one view on Share nearby, and for the fold to go
   row. Offline, where the phone shares while LangQuest is open, a line says until when
   (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
 - **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
-- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+- **Sync and offline** keeps Share nearby's row.
   `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
   does "Teammates nearby", from all 16 catalogs. No new words.
 - **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
@@ -5827,7 +5861,7 @@ meeting, the page's own room after a press.
   `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
   phone with the organization's certificate but no key for the language says `no-key`, where the
   header's sheet said "not here yet".
-- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+- **The header's button** (`nearby/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
   (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
   Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
   the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom
@@ -5876,6 +5910,9 @@ was (decision 231): no switch, no card, the page's own room after a press.
     (`quietLineOf`), on their row under Teammates. Two or more: one card at the top, Keep sharing with
     everyone here.
   - *Connect*: a phone that never answered, on "A teammate may be nearby", once for all on an iPhone.
+    A teammate that answered earlier in the run gets it only after five minutes with no echo
+    (`tapAfterLapseMs`, 2026-12-10): its echo lapses each time this phone's salt turns, until it
+    next listens.
 
   None for a teammate a share under way was tapped for. The cards sit under the switch, where the
   header's button sends the person: it shows `needs` (attention's amber dot) for any card but one that

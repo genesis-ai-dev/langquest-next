@@ -2,7 +2,7 @@ import fc from 'fast-check';
 // @ts-expect-error CommonJS app config, read for its helper
 import appConfig from '../app.config.js';
 import { formatDayTime } from '../src/i18n/format';
-import { runningBuildLines, storeVersionTime, updateFailure, updateFailureNote, updateStatus, type UpdateSignals } from '../src/shell/updateStatus';
+import { runningBuildLines, storeVersionTime, updateFailureNote, updateStatus, type UpdateSignals } from '../src/appVersion/updateStatus';
 
 const idle: UpdateSignals = {
   isChecking: false,
@@ -36,7 +36,7 @@ describe('update banner wording', () => {
   // A failed check is almost always a phone offline, which Android words as
   // "Unable to resolve host u.expo.dev": nothing on screen for it, only
   // diagnostics (decisions.md 166).
-  it('shows no banner for a check or download that failed, and hands the reason to diagnostics', () => {
+  it('shows no banner for a check or download that failed', () => {
     for (const message of [
       'Failed to download remote update: Unable to resolve host "u.expo.dev": No address associated with hostname',
       'Network request failed',
@@ -44,10 +44,7 @@ describe('update banner wording', () => {
     ]) {
       expect(updateStatus({ ...idle, checkError: new Error(message) })).toBeNull();
       expect(updateStatus({ ...idle, downloadError: new Error(message) })).toBeNull();
-      expect(updateFailure({ ...idle, checkError: new Error(message) })?.message).toBe(message);
     }
-    expect(updateFailure(idle)).toBeNull();
-    expect(updateFailure({ ...idle, isUpdatePending: true, checkError: new Error('x') })).toBeNull();
   });
 
   // Why: expo-updates' errors are plain `{ message }` objects, so every failure was counted as an

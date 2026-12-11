@@ -1,8 +1,8 @@
 // Requests to join, as screens follow them (invites/invites.ts makes the calls).
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
-import { noteExpected } from '../diagnostics/report';
+import { NO_BADGE, RETRY_MS, type BadgeCount } from '../ui/badgeModel';
+import { noteExpected, retriedRead } from '../diagnostics/report';
 import { requestOutcome, type RequestOutcome } from './requestOutcome';
 import { myOrganizations } from '../server/account';
 import { RpcError } from '../session/authOutcome';
@@ -23,12 +23,14 @@ export function usePendingRequestCount(orgId: string, enabled: boolean): BadgeCo
     if (!enabled) { setState(NO_BADGE); return; }
     let active = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    const note = retriedRead('pending request count');
     const load = () => {
       void (async () => {
         const { data, error } = await server.joinRequestIds(orgId);
         if (error) throw new RpcError(error);
+        note.answered();
         if (active) { setState({ ids: (data ?? []).map((r) => `join:${r.id}`), stale: false }); clearTimeout(retry); }
-      })().catch((e: unknown) => { noteExpected('pending request count', e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
+      })().catch((e: unknown) => { note.failed(e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();
     requestListeners.add(load);

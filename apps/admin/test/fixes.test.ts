@@ -26,7 +26,7 @@ const logic = new Function(`${FIX_LOGIC}; return { lineId, watchKeyOf, nextCheck
   withLiveLines: (ud: unknown, lines: Line[], kinds: Record<string, AlertKind>, prs: unknown[], now: number) => { issues: Record<string, unknown>[]; fixes?: Record<string, { at: string }> };
 };
 
-const H = 3_600_000, M = 60_000;
+const M = 60_000;
 const NOW = Date.parse('2026-11-17T21:00:00Z');
 const at = (iso: string) => Date.parse(iso);
 const kinds = KINDS as Record<string, AlertKind>;
@@ -259,12 +259,12 @@ describe('the lines the watch hands to Claude', () => {
   });
 
   it('names the Linear issues the lines name themselves, each once, for an instruction on one', () => {
-    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')]))
+    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')] as { issues?: string[] }[]))
       .toEqual(['LAN-278', 'LAN-285']);
   });
 
   it('gives each kind a part the page shows', () => {
-    const parts = new Set(GROUPS.flatMap((g) => [...g.parts]));
+    const parts = new Set<string>(GROUPS.flatMap((g) => [...g.parts]));
     for (const [key, k] of Object.entries(kinds)) if (k.part) expect(parts.has(k.part), key).toBe(true);
   });
 });

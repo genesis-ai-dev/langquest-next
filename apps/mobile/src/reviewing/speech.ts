@@ -1,8 +1,7 @@
 // Whether this device can read text aloud (reviewing/reviewVoice.tsx).
 import { Platform } from 'react-native';
-import { t } from '../i18n';
 
-export type Synth = { cancel: () => void; speak: (u: unknown) => void };
+type Synth = { cancel: () => void; speak: (u: unknown) => void };
 
 export const synth = (): Synth | undefined => (Platform.OS === 'web' ? (globalThis as { speechSynthesis?: Synth }).speechSynthesis : undefined);
 

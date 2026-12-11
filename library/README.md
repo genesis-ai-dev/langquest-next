@@ -209,7 +209,8 @@ now, and changes nothing else in them (`scripts/fia-films-add.ts`). The
 guides published before 2026-12-08 have no film: the seed read only a
 picture's size. A full re-seed puts the films in, but it builds every
 guide again from a full download of FIA's material. This reads only FIA's
-media items now: from FIA's API with `FIA_ACCESS_KEY`, or from the
+media items now: from FIA's API with `FIA_ACCESS_KEY`, a pericope at a time (one query for
+every media item answered "An internal error occurred"), or from the
 pericopes in `--fia-dir`. It puts each film into each published guide for
 the film's passages, where FIA puts it among the pictures, with
 LangQuest's phone copy beside it. It puts the copies in R2 through the

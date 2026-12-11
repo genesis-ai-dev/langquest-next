@@ -32,7 +32,7 @@ export interface GrantStores {
   missed?(what: string): void;
 }
 
-export interface CheckedGrant {
+interface CheckedGrant {
   chain: unknown[];
   orgId: string;
   languageId: string;

@@ -639,7 +639,7 @@ Steps:
 1. Org home → "New language" → "Start". Type "Lima {run}" in "Its name"
    and tap "Continue".
 2. Read "Which languages do …".
-3. Tap "Another language" and search "French".
+3. Type "French" in "Search for a language" under the list.
 4. Tap "Continue". Choose the Bible and FIA passages as in SETUP-010.
 
 Expected:
@@ -651,6 +651,11 @@ Expected:
   · {n} Bibles · {n} other guides or notes · Book names".
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
+- At most the ten languages with the most to read are listed, with those
+  chosen. Each shows its name, never a bare code like "RMY" (Caleb
+  2026-12-09).
+- The search finds any language in the language list, each with what it
+  has, or "Nothing in this language yet".
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
   guides in English · Change". The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision
@@ -2146,7 +2151,7 @@ Expected:
 
 ---
 
-### SETUP-087 The app stops part way through New language and opens there again
+### SETUP-088 The app stops part way through New language and opens there again
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android · Run: Auto
 
 A phone keeps the open page on each move, so any restart opens it again: a
@@ -2235,6 +2240,36 @@ Expected:
   material, book names and numberings are asked for, each once, and no
   document is asked for twice.
 - Start opens "1 of 6 · Language".
+
+### SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+An open kind's heading stays at the top while its list scrolls, so one tap
+closes it again; a team that reads two languages sees each kind's rows in
+one part for each language, so one French Bible is not lost among many
+English ones (Caleb 2026-12-10, decision 146 amended 2026-12-10).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones. (Leave with ✕
+  at the end.)
+
+Steps:
+1. New language → "Start". Type "Mike {run}", tap "Continue", tick
+   "French" too and tap "Continue". Choose the Bible and FIA passages as in
+   SETUP-010.
+2. Open "Bibles".
+3. Open "English". Scroll down the page.
+4. Tap "English" again.
+5. Tap "Bibles" again.
+
+Expected:
+- Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
+  both closed.
+- Step 3: "French" hides while "English" is open. "Bibles" and, just under
+  it, "English" stay at the top of the page while the Bibles scroll under
+  them.
+- Step 4: "English" closes and "French" shows again.
+- Step 5: "Bibles" closes.
 
 ---
 

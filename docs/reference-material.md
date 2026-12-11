@@ -63,11 +63,16 @@ reference material review and design" (2026-10-05).
   says what each Bible holds by testament ("Audio only · Old Testament
   only"). In a passage's Bible list, a Bible with nothing for the passage's
   book says "nothing for this passage" (LAN-381).
-- **Coordinates place material on passages.** A passage's verse range comes
-  from its unit id (`libraryUnitRange`), never its label; material lines up
-  through the versification engine, or by template node for outline
-  templates. An admin can place an item on one passage by hand or hide a
-  match there (`v1.PassageReferenceLinked`).
+- **Coordinates place material on passages.** A library passage's verse
+  range comes from its unit id (`libraryUnitRange`), never its label; an
+  older unit's, for its guides and text, from its label (`unitLabelVerses`),
+  read like every reference by core's `parseVerseSpan`. Core's
+  `materialReach` says how one document reaches one passage: by a book it
+  has, by verses shared through the versification engine (each side in its
+  own numbering, `versesMeet`), or by template node for outline templates.
+  Coverage, the choice of study guide and key words on a passage rank by it.
+  An admin can place an item on one passage by hand or hide a match there
+  (`v1.PassageReferenceLinked`).
 - **One passage's helps are decided with its text open** (design principles
   13 and 14, demo ADR-042). What helps here opens the passage in a Bible the
   person chooses, with its key words and notes marked, and shows what each

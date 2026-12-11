@@ -13,7 +13,7 @@
  * split maps hold objects. Pieces may be cut anywhere, inside a string or
  * an escape included.
  */
-export interface StateSplitter {
+interface StateSplitter {
   /** Feed the next piece of text. */
   push(piece: string): void;
   /** The state without the split maps' entries (each map left as `{}`), once the text is complete. */

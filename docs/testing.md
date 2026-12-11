@@ -195,8 +195,10 @@ These keep the suite fast enough to run and stable enough to trust.
   (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
   row there lands on the arrow, which scrolls the page instead. Maestro taps
   an element's middle, so a flow brings up a row before tapping it
-  (`scrollUntilVisible` with `centerElement: true`, which accepts the last
-  row of a page that cannot scroll further). A tap aimed at a screen that
+  (`scrollUntilVisible` with `centerElement: true`). A page's last row can
+  never reach the middle, and a centring scroll gives up on it with the row
+  in plain view (Sign out on the iPhone, 2026-12-10), so for that row a flow
+  scrolls to what is under it instead (`running-build`). A tap aimed at a screen that
   is still coming in can be lost, so after opening a screen a flow waits
   (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
   not what shows for a moment: a tap can wait out a whole 9-second clip, so
@@ -209,9 +211,9 @@ These keep the suite fast enough to run and stable enough to trust.
 
 | When | What | Budget |
 | --- | --- | --- |
-| Pre-push hook | typecheck, lint, `npm test`, worker bundle parity; none of it when `npm run guardrails` passed on the commit's files (`scripts/guardrails-passed.mjs`) | about 3 min, or under a second after guardrails |
+| Pre-push hook | typecheck, lint, `npm test`, Edge Function bundle parity (`npm run build:edge`); none of it when `npm run guardrails` passed on the commit's files (`scripts/guardrails-passed.mjs`) | about 3 min, or under a second after guardrails |
 | `npm run guardrails` | the CI `checks` job here; `--web` adds the export and its budget, `--all` the server and `ui-web` jobs | |
-| PR (CI `checks`) | typecheck, lint, server calls, worker bundle parity | under 10 min |
+| PR (CI `checks`) | typecheck, lint, server calls, Edge Function bundle parity | under 10 min |
 | PR (CI `unit`, `coverage`) | `npm test` in three shards dealt by weight (`scripts/unit-shards.ts`), then the coverage thresholds on the merged report | under 10 min |
 | PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |

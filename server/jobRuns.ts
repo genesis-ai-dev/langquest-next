@@ -6,8 +6,11 @@
  * or GitHub logs that keep a few days and that diag_reader cannot read.
  *
  * Plain fetch to PostgREST, no supabase-js, so every runtime that runs a job
- * can use it: Node (GitHub Actions), Deno (the Edge Function's bundle) and
- * both Cloudflare Workers. A run is written with the service role.
+ * can use it: Node (the job container), Deno (the Edge Functions, which take
+ * it bundled by `npm run build:edge`: push delivery's bundle, and
+ * supabase/functions/_shared/server/jobRuns.js, which the email functions'
+ * _shared/jobRun.ts wraps) and both Cloudflare Workers. A run is written
+ * with the service role.
  *
  * Writing a run never fails or holds up the job: it gives up after a few
  * seconds and swallows every error. A run lost that way is a gap in the
@@ -34,6 +37,8 @@ export interface JobRun {
   errorClass?: string | null;
   orgId?: string | null;
   streamId?: string | null;
+  /** The account the run was for (an email function's caller); sent only when there is one. */
+  profileId?: string | null;
 }
 
 export type JobRunSink = (run: JobRun) => Promise<void>;
@@ -86,7 +91,8 @@ export async function postJobRun(url: string, serviceKey: string, run: JobRun, f
         p_n: numbersOnly(run.n ?? {}),
         p_error_class: run.errorClass ?? null,
         p_org: run.orgId ?? null,
-        p_stream: run.streamId ?? null
+        p_stream: run.streamId ?? null,
+        ...(run.profileId ? { p_profile: run.profileId } : {})
       })
     });
     await response.body?.cancel().catch(() => undefined);
@@ -127,6 +133,34 @@ export function errorClassOf(error: unknown): string {
   const status = code ? null : httpStatusOf(e, message);
   const parts = [op ?? name, code ?? (status ? `http${status}` : null)].filter((p): p is string => !!p);
   return parts.join(':').replace(/[^A-Za-z0-9_.:#/-]/g, '_').slice(0, 80) || 'unknown';
+}
+
+/**
+ * What a failure is called in an email function's run: `unreached` when the
+ * email service or v2 never answered (a time limit, a lost connection),
+ * `<where>:<code>` for a database call that failed
+ * (`password_reset_begin:57014`), else `<where>:<class name>`. Never the
+ * message.
+ */
+export function emailFailureClass(where: string, error: unknown): string {
+  const e = (error && typeof error === 'object' ? error : {}) as { name?: unknown; code?: unknown };
+  const name = typeof e.name === 'string' ? e.name : '';
+  if (name === 'TimeoutError' || name === 'AbortError' || (error instanceof TypeError && where === 'relay')) return 'unreached';
+  const code = typeof e.code === 'string' && CODE.test(e.code) ? e.code : null;
+  return `${where}:${code ?? (/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : 'unknown')}`.slice(0, 80);
+}
+
+/**
+ * What the email service answered instead of sending: its code (which the
+ * function checks against the refusals it tells the person about) and the
+ * run's class, that code or the status (`http502`).
+ */
+export async function relayRefusal(response: Response): Promise<{ code: string | null; errorClass: string }> {
+  const code = await response.json().then((b) => {
+    const given = (b as { code?: unknown } | null)?.code;
+    return typeof given === 'string' ? given : null;
+  }, () => null);
+  return { code, errorClass: code ?? `http${response.status}` };
 }
 
 /** A name that reads as a code (`tutorial_file_503`, `made_23505`), not a class (`TypeError`, `DbError`). */

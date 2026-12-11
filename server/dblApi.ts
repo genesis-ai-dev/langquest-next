@@ -18,7 +18,7 @@
  */
 
 /** DBL's public API, version 1. A test or the local stack points elsewhere (`DBL_API_URL`). */
-export const DBL_API = 'https://api.library.bible/v1';
+const DBL_API = 'https://api.library.bible/v1';
 
 /** An organization's key, as DBL's "Generate API key" gives it. */
 export interface DblKey { token: string; secret: string }

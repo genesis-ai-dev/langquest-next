@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type OrgStatusStore, type SyncStatus } from './syncStatusStore';
 
 /** The stores the open language and organization publish their changing status to; the shell provides them. */
-export interface SyncStatusSources {
+interface SyncStatusSources {
   language: LanguageStatusStore;
   org: OrgStatusStore;
 }

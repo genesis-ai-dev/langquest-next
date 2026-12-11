@@ -161,7 +161,6 @@ starts with it, names that contain it, and near spellings; languages come
 before dialects and families, and a languoid's own name before another's
 other name (`20261009210000_search_own_name_first.sql`). It can be narrowed
 to levels and to a nation or macroarea, and says which other name matched.
-`list_nations_with_languages` and `list_nation_names` are v2's.
 
 The app searches online, and phones keep no copy of these tables. Adding a
 language (New language, step 1) searches languages and dialects as its name
@@ -205,6 +204,13 @@ that one). `add` confirms it. `decline` retires it. The phones of people who
 may link a language read `languoid_states()` for languages linked to an
 `x-` code and write its `LanguageCodeSet`: to the one it was merged into, or
 unlinked, code kept, when declined (`useRelinkLanguoids`).
+
+A language's name on any screen is the app's own, else the platform's, else
+this list's (`apps/mobile/src/reference/listNamesModel.ts`): the app reads the
+names of the codes it cannot name from `languoid_source` (iso639-3 and glottolog, a
+language's name before a dialect's, never a family's) and keeps them on the
+phone, so the library's Bibles in some 1,000 languages show names, not codes
+(docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).
 
 ## Interface languages (proposed, not built)
 

@@ -1,4 +1,4 @@
-import { screenTitle, type ScreenId } from '../shell/flow';
+import type { ScreenId } from '../shell/flow';
 import type { Route } from '../shell/nav';
 
 /**
@@ -26,10 +26,6 @@ export function sectionOfPath(path: string): ScreenId | null {
   const clean = path.replace(/\/+$/, '') || '/';
   for (const [screen, p] of Object.entries(SECTION_PATHS) as [ScreenId, string][]) if (p === clean) return screen;
   return null;
-}
-
-export function titleFor(screen: ScreenId): string {
-  return `${screenTitle(screen)} · LangQuest`;
 }
 
 /**

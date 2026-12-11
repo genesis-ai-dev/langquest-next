@@ -75,7 +75,7 @@ export function sourceAudioFile(bible: SourceBible, item: SourceChapter): string
  * it, and only from these. Bible Aquifer's server holds the recordings of
  * its open Bibles (docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md).
  */
-export const SOURCE_AUDIO_HOSTS: readonly string[] = ['openbible.com', 'cdn.aquifer.bible'];
+const SOURCE_AUDIO_HOSTS: readonly string[] = ['openbible.com', 'cdn.aquifer.bible'];
 
 /** An https link on one of SOURCE_AUDIO_HOSTS, with no user name or password in it. */
 export function isSourceAudioUrl(url: string): boolean {

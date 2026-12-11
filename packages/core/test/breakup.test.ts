@@ -4,9 +4,9 @@ import { foldLanguage as fold } from '../src/reducer';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { asTemplateV2, templateBooks, validateDoc, withDeps, type NamesDoc, type TemplateDocV1, type TemplateDocV2 } from '../src/libraryDocs';
 import { selectBookNamesSpec, selectTemplateSpecs, templateUnits } from '../src/libraryApply';
-import { bookParts, emptyBooks, goesWith, partCount, sameParts, verseNumbering, wayCovers, withBookBrokenUp, withEmptyBooksFilled } from '../src/breakup';
-import { booksWaiting, buildIndexes, languagePassages } from '../src/indexes';
-import { bookNameOf, unitPlace, unitTitle } from '../src/passage';
+import { bookParts, emptyBooks, goesWith, partCount, sameParts, verseNumbering, wayCovers, withBookBrokenUp } from '../src/breakup';
+import { buildIndexes, languagePassages } from '../src/indexes';
+import { bookNameOf, unitPlace, unitTitle } from '../src/unitPlace';
 import type { VersificationDoc } from '../src/versification';
 import type { AnyEvent } from '../src/events';
 import type { EventSpec } from '../src/commands';
@@ -91,13 +91,7 @@ describe('a template that breaks up each book its own way (decision 74)', () => 
     expect(partCount(chapters, 'RUT', eng)).toBe(4);
     expect(sameParts(next, fia, 'RUT')).toBe(true);
     expect(sameParts(next, chapters, 'RUT')).toBe(false);
-  });
-
-  it("fills only the empty books from a second way (FIA's passages, then chapters)", () => {
-    const filled = withEmptyBooksFilled(fia, chapters);
-    expect(bookParts(filled, 'ROM')?.divide).toBe('chapters');
-    expect(sameParts(filled, fia, 'LUK')).toBe(true);
-    expect(goesWith(filled, 'FIA')).toBe(true);
+    expect(goesWith(fia, 'FIA')).toBe(true);
     expect(goesWith(chapters, 'FIA')).toBe(false);
   });
 });
@@ -107,7 +101,7 @@ describe('a language on a template broken up book by book', () => {
     let state = emptyLanguageState();
     state = apply(state, selectTemplateSpecs(state, { commandId: 'c1', itemId: 'bible', docHash: H('1'), doc: withBookBrokenUp(later, 'RUT', fia), versification: eng }), 10);
     const idx = buildIndexes(state);
-    expect(booksWaiting(state, idx)).toEqual(['bible/LUK', 'bible/ROM']);
+    expect(idx.waiting).toEqual(['bible/LUK', 'bible/ROM']);
     expect(languagePassages(state, idx)).toEqual(['bible/RUT.1.1-7', 'bible/RUT.1.8-19', 'bible/RUT.1.19-2.2', 'bible/RUT.2.3-4.22']);
   });
 
@@ -118,7 +112,7 @@ describe('a language on a template broken up book by book', () => {
     const two = withBookBrokenUp(one, 'LUK', fia);
     state = apply(state, selectTemplateSpecs(state, { commandId: 'c2', itemId: 'bible', docHash: H('2'), doc: two, versification: eng }), 100);
     expect(Object.values(state.hiddenUnits).filter((h) => h.value)).toEqual([]);
-    expect(booksWaiting(state)).toEqual(['bible/ROM']);
+    expect(buildIndexes(state).waiting).toEqual(['bible/ROM']);
     const three = withBookBrokenUp(two, 'RUT', fia);
     state = apply(state, selectTemplateSpecs(state, { commandId: 'c3', itemId: 'bible', docHash: H('3'), doc: three, versification: eng }), 200);
     expect(state.hiddenUnits['bible/RUT.1']?.value).toBe(true);
@@ -138,7 +132,7 @@ describe('a language on a template broken up book by book', () => {
     // Its next version keeps that prefix too.
     state = apply(state, selectTemplateSpecs(state, { commandId: 'c3', itemId: 'shared-hadiyya', docHash: H('3'), doc: withBookBrokenUp(copy, 'ROM', chapters), versification: eng }), 200);
     expect(state.template?.value.unitPrefix).toBe('shared');
-    expect(booksWaiting(state)).toEqual([]);
+    expect(buildIndexes(state).waiting).toEqual([]);
   });
 });
 

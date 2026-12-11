@@ -5,7 +5,7 @@
 import { madeFromStep, type KindDef } from '@langquest-next/core';
 import { t } from '../i18n';
 import { nameInSentence } from '../i18n/format';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 
 /** The language a step's output is in: a step that makes something says it in its own; the version is in the language's. */
 export function outputLanguage(kinds: readonly KindDef[], kindId: string | undefined, versionLanguage: string): string {

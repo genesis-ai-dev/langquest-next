@@ -7,13 +7,15 @@
  * the checks on what that look sends back. Pure: no database, no network.
  */
 
-export const INPUT_KINDS = ['comment', 'code', 'note'] as const;
-export type InputKind = (typeof INPUT_KINDS)[number];
+import { DISGUISE } from '../scripts/watch-model.mjs';
+
+const INPUT_KINDS = ['comment', 'code', 'note'] as const;
+type InputKind = (typeof INPUT_KINDS)[number];
 /** script: what is said; screen: what is shown or tapped; voice: how it is said; code: the app itself; new: a video not made yet. */
-export const SUGGESTION_KINDS = ['script', 'screen', 'voice', 'code', 'new'] as const;
-export type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
+const SUGGESTION_KINDS = ['script', 'screen', 'voice', 'code', 'new'] as const;
+type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
 /** What an admin told Claude to do with a video, from a card on the ops dashboard: accepted as it is written, never the look's. */
-export type StoredSuggestionKind = SuggestionKind | 'instruction';
+type StoredSuggestionKind = SuggestionKind | 'instruction';
 
 /** An input as `ops.tutorial_input_json` gives it. */
 export interface FeedbackInput {
@@ -105,8 +107,8 @@ export interface AppFix {
  * `caption` what to look at, and may ring that place: `ring` is x, y, width and height as parts of the picture,
  * from its top left. The file is kept by its bytes' hash (`picture`) and served at /api/tutorial-pictures/.
  */
-export const PICTURE_KINDS = ['step', 'still', 'stopped'] as const;
-export type PictureKind = (typeof PICTURE_KINDS)[number];
+const PICTURE_KINDS = ['step', 'still', 'stopped'] as const;
+type PictureKind = (typeof PICTURE_KINDS)[number];
 export interface Picture {
   picture: string;
   language: string;
@@ -123,8 +125,6 @@ export interface Picture {
 export const PICTURE_MAX = { pictures: 6, caption: 300, bytes: 3 * 1024 * 1024 } as const;
 /** A picture's name: its bytes' SHA-256 and its kind of file. */
 export const PICTURE_FILE = /^([0-9a-f]{64})\.(png|jpg)$/;
-/** Where a picture is served, to anyone: it is a still of a public video, or a screen of its test data. */
-export const pictureUrl = (name: string, origin = 'https://next.langquest.org') => `${origin}/api/tutorial-pictures/${name}`;
 
 /**
  * Where Claude's fix for an accepted change to a video's script, screens or voice is (decisions.md 186,
@@ -134,9 +134,9 @@ export const pictureUrl = (name: string, origin = 'https://next.langquest.org') 
  * or its checks failed (the run closed it), and `note` says why; `unneeded`, the video already does what
  * the suggestion says, and `note` says how.
  */
-export const FIX_STATES = ['working', 'open', 'merged', 'closed', 'failed', 'unneeded'] as const;
-export type FixState = (typeof FIX_STATES)[number];
-export interface Fix {
+const FIX_STATES = ['working', 'open', 'merged', 'closed', 'failed', 'unneeded'] as const;
+type FixState = (typeof FIX_STATES)[number];
+interface Fix {
   state: FixState;
   /** The pull request: null while working, and when no fix was opened. */
   pr: number | null;
@@ -153,7 +153,7 @@ export const FIXABLE_KINDS: readonly StoredSuggestionKind[] = ['script', 'screen
 
 export const REPOSITORY = 'genesis-ai-dev/langquest-next';
 /** A Linear issue's title starts with this, as the nightly's start with "Nightly: ". */
-export const ISSUE_PREFIX = 'Tutorial feedback: ';
+const ISSUE_PREFIX = 'Tutorial feedback: ';
 
 /** Where an input is: a comment under its video, lit (`lc`), or YouTube Studio's comments when on no video; a code change's pull request or commit. */
 export function inputLink(i: Pick<FeedbackInput, 'kind' | 'ref' | 'youtubeId' | 'pr'>): string | null {
@@ -195,23 +195,23 @@ const SHA = /^[0-9a-f]{40}$/;
 const KEY = /^[A-Za-z0-9_-]{1,40}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
 /** The suggestions Claude may accept itself as clear, and make: a change to a video, never the app or a new video. */
-export const CLEAR_KINDS: readonly SuggestionKind[] = ['script', 'screen', 'voice'];
+const CLEAR_KINDS: readonly SuggestionKind[] = ['script', 'screen', 'voice'];
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 /**
- * The phone's disguise (decisions.md 171): a calculator or notepad in front of the app that a code opens. No video,
- * reply or suggestion shows or explains it (Caleb, 2026-10-29): a public how-to teaches anyone to see through it.
- * A look whose reply or suggestion names it is refused whole; a person answers such a comment.
+ * The phone's disguise (decisions.md 171, DISGUISE in scripts/watch-model.mjs, which the nightly look's script
+ * reads too): no video, reply or suggestion shows or explains it. A look whose reply or suggestion names it is
+ * refused whole; a person answers such a comment.
  */
-export const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
+export { DISGUISE };
 const noDisguise = (s: string, where: string): string => {
   if (DISGUISE.test(s)) throw new ReviewError(`${where}: never the phone's disguise (decisions.md 171)`);
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-export const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
-export interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
+interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
 
 /** What one look made: checked here before the database checks it again (`ops_tutorial_reviewed`). */
 export interface Review {
@@ -259,7 +259,7 @@ function list(o: Obj, field: string, max: number): unknown[] {
 const isPart = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 
 /** A suggestion's pictures, as the workflow sends them (named by hash); a ReviewError says the first thing wrong. */
-export function parsePictures(o: Obj, where: string): Picture[] {
+function parsePictures(o: Obj, where: string): Picture[] {
   return list(o, 'pictures', PICTURE_MAX.pictures).map((p, n) => {
     const at = `${where}.pictures[${n}]`;
     if (!isObj(p)) throw new ReviewError(`${at}: an object`);

@@ -4,7 +4,6 @@
   "description": "Expo module for real-time microphone energy detection",
   "main": "index.ts",
   "types": "index.ts",
-  "plugin": "plugin/build/index.js",
   "keywords": [
     "react-native",
     "expo",
@@ -12,10 +11,7 @@
     "audio",
     "energy"
   ],
-  "repository": "https://github.com/your-username/microphone-energy",
-  "author": "Your Name <your.email@example.com>",
   "license": "MIT",
-  "homepage": "https://github.com/your-username/microphone-energy#readme",
   "peerDependencies": {
     "expo": "*"
   }

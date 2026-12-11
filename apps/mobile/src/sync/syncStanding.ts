@@ -10,13 +10,26 @@ export type SyncStanding = 'live' | 'checking' | 'offline' | 'refused' | 'tooOld
  * An app below the minimum version is its own standing, not "refused" (UI
  * audit, finding 119): its own work still goes out, nothing new comes in,
  * and Update is the way on. An account the server refused outranks it.
+ * "Refused" is the account's alone: a change the server would not take says
+ * nothing of the rest, which still syncs
+ * (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
  */
 export function syncStanding(p: Ctx['language'], signInBlocked = false): SyncStanding {
   if (p.refused) return 'refused';
   if (p.tooOld) return 'tooOld';
-  if (p.refusedEvents > 0) return 'refused';
   if (p.online === false) return signInBlocked ? 'signIn' : 'offline';
   return p.live ? 'live' : 'checking';
+}
+
+/**
+ * What the header's icon shows: where this phone stands, or the red warning
+ * while the server has refused some of its changes, since nothing else
+ * outside the Sync screen says so on every screen (PLAN.md invariant 1). Its
+ * name still says where the phone stands, then how many were refused.
+ */
+export function iconStanding(p: Ctx['language'], signInBlocked = false): SyncStanding {
+  const standing = syncStanding(p, signInBlocked);
+  return p.refusedEvents > 0 && standing !== 'tooOld' ? 'refused' : standing;
 }
 
 /**
@@ -40,7 +53,7 @@ export let previewCount: number | null = null;
 
 export const previewListeners = new Set<(n: number | null) => void>();
 
-export function setPreview(n: number | null) {
+function setPreview(n: number | null) {
   previewCount = n;
   previewListeners.forEach((l) => l(n));
 }
@@ -75,7 +88,7 @@ export function iconCounts(s: { work: WaitingWork; orgWork: number; pendingDown:
  * What comes down to this device now, counted as a book's download counts its files
  * (offlineModel.ts `groupProgress`): the language's recordings the transfer worker still has to
  * fetch (`pendingDown`), and the kept passages' study files and chapters of reference audio coming
- * down now (study/studyFiles.ts, sources/referenceCounts.ts). A passage kept by being asked to
+ * down now (study/studyFiles.ts, referenceCounts.ts). A passage kept by being asked to
  * record it brings all three, and the screen showed only the first: its recordings came in a few
  * seconds, and the Downloads line said "Up to date" while its book counted the rest coming
  * (Caleb, 2026-12-03). `moving`: a file is being fetched now, so the scene's packages come down.

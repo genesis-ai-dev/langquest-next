@@ -29,7 +29,7 @@ const AT_ONCE = 2;
 /** A chapter takes seconds; one taking this long is stuck. */
 const TIMEOUT_MS = 10 * 60_000;
 
-export function ffmpegArgs(input: string, output: string, bitrate: number): string[] {
+function ffmpegArgs(input: string, output: string, bitrate: number): string[] {
   return [
     '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input,
     // Sound only: an MP3's cover picture would otherwise become a video track.

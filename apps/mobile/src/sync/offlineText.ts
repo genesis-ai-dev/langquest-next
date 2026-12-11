@@ -4,12 +4,12 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { studyCounts, studyKnown, studyRevision } from '../study/studyFiles';
-import { referenceCounts, referenceKnown, referenceRevision } from '../sources/referenceCounts';
+import { referenceCounts, referenceKnown, referenceRevision } from './referenceCounts';
 
 /**
  * A passage's audio counts with its reference material folded in: its study
  * guide's files (`study`) and its chapters of reference audio (`ref`,
- * sources/referenceCounts.ts). Ready means all of it is here. `studyUnknown`,
+ * referenceCounts.ts). Ready means all of it is here. `studyUnknown`,
  * `refUnknown`: its guide has not been looked up, or its reference audio not
  * worked out, yet, so the device cannot say they are here: not ready, still
  * checking (decisions.md 166).
@@ -61,7 +61,7 @@ export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
   return map;
 }
 
-export let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
+let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
 
 /** The whole scope: audio from core, with passages counted ready only once their study files are here too. */
 export type OfflineOverview = OfflineSummary & { studyToFetch: number };

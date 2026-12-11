@@ -8,7 +8,7 @@ import { getJson, ok, off, type Alert, type Section } from '../section';
  * are left out.
  */
 
-export interface WorkerStats {
+interface WorkerStats {
   name: string;
   requests: number;
   errors: number;
@@ -20,7 +20,7 @@ export interface WorkerStats {
   lastBuild: { at: string; status: string | null; outcome: string | null; branch: string | null; commit: string | null } | null;
 }
 
-export interface Cloudflare { workers: WorkerStats[]; notes: string[] }
+interface Cloudflare { workers: WorkerStats[]; notes: string[] }
 
 interface Invocation { sum: { requests: number; errors: number }; quantiles: { cpuTimeP99: number | null } | null; dimensions: { scriptName: string; status: string } }
 interface GraphQl { data?: { viewer?: { accounts?: { workersInvocationsAdaptive?: Invocation[] }[] } }; errors?: { message: string }[] | null }
@@ -33,7 +33,7 @@ interface Build {
 }
 interface LatestBuilds { result?: { builds?: Record<string, Build> | Build[] } }
 
-export const INVOCATIONS_QUERY = `query ($account: string!, $since: string!, $until: string!) {
+const INVOCATIONS_QUERY = `query ($account: string!, $since: string!, $until: string!) {
   viewer { accounts(filter: { accountTag: $account }) {
     workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $since, datetime_leq: $until }) {
       sum { requests errors }

@@ -15,7 +15,7 @@ from them.
 | --- | --- |
 | `src/flow.ts` screens and edges | `apps/mobile/src/shell/flow.ts`, generated from `test/spec-flow.json` (`npx tsx scripts/extractSpecFlow.ts ../ng-langquest-ux`); `specParity.test.ts` holds it edge by edge |
 | `domain/session.ts` homes and gates | `src/session.ts` (`homeScreenFor`, `manageHomeFor`, `mapScreenFor`, `edgeAllowed`, `tabsFor`) |
-| `data.ts` `C`, `TINT`, `ui.tsx`, `screens/shared.tsx` | `src/theme.ts`, `src/kit.tsx`, `src/voiceNote.tsx` |
+| `data.ts` `C`, `TINT`, `ui.tsx`, `screens/shared.tsx` | `src/ui/theme.ts`, `src/ui/kit.tsx` (its parts in `src/ui/kit*.tsx`), `src/recording/voiceNote.tsx` |
 | `domain/record.ts` (passage state, highlights, progress, timeline, grid, study) | `packages/core/src/passage.ts`, over events in `record.ts` |
 | App state `passages`, `requests`, `notes`, `studyDone`, departures | the event log: takes and `v1.TakeSubmitted` (versions), `v1.ReviewRecorded`, `v1.RequestMade`/`Withdrawn`, `v1.DepartureRecorded`/`Undone`, `v1.NoteAdded`, `v1.StudyStepMarked` |
 | `REVIEW_KINDS`, `REVIEW_FLOWS` | library flows (docs/library.md): each `flow@1` document carries its kinds; a language uses one through `v1.ReviewKindDefined`, `v2.WorkflowStepSet`, `v2.LaneFlowSelected` |
@@ -60,7 +60,7 @@ The per-domain briefs the port was done from are in git history
   `unitId`, `languageId` for anything under a passage; `takeId` (version),
   `reviewId`, `kindId`, `requestId`, `stepId`, `bookId`, `termId`,
   `what` (`record` | `review`) as needed.
-- **Look.** `src/kit.tsx` only: `Screen`, `Header` (passage crumbs via
+- **Look.** `src/ui/kit.tsx` only (its parts in `src/ui/kit*.tsx`): `Screen`, `Header` (passage crumbs via
   `passageCrumbs`; task screens pass `close`), `Card`, `Group`, `Row`,
   `SectionLabel`, `Disclosure` (with `ctx.details(key)`), `PrimaryBtn` (one
   per screen), `GhostBtn`, `SmallBtn`, `Chip`, `Sheet`, `ReasonSheet` (with
@@ -148,13 +148,19 @@ Demo-only tools are out of scope (see above). Beyond those:
 - A native date picker when asking someone (chips plus a typed date).
 
 **Events built without a core command**
-- Organization stream (no core commands exist for it): `v1.OrgCreated`,
-  `v1.RoleDefined`, `v1.MemberAdded`/`Removed` with a scope, and
-  `v1.LanguageAdded` (New Language lists the language in the organization,
-  then picks its template and flow in the language's own stream, decision 63).
-- Structure: `src/orgAdmin.ts` (review teams, adding a language),
-  `src/templates/contentTemplatesModel.ts` (template selection and its units), and the dev
-  seed.
+- Organization stream: core's `orgCommands.ts` builds the organization's
+  name, license and removal, languages (`v1.LanguageAdded` and its code,
+  name, country, target and removal), clusters, the library (define,
+  publish, share, archive, follow, pin), recommendations, shared words and
+  their language names, and the organization's key-word fields. The app
+  still builds, each in one place, what only it writes: founding an
+  organization (`src/org/createOrg.ts`: `v1.OrgCreated`, its seed roles, its
+  first admin and license), roles (`src/config/configCommands.ts`
+  `v1.RoleDefined`), membership changes with their Undo
+  (`src/org/orgAdmin.ts`: `v1.MemberAdded`/`Removed` with a scope, whose undo
+  is built from what was there before the change lands), and shared words'
+  recordings, rows and row notes (`src/keyTerms/`).
+- The dev seed.
 
 **Known rough edges**
 - A local native build needs an Xcode whose Swift accepts `weak let`
@@ -185,7 +191,7 @@ gone (decision 63).
 | Review questions and answers | `TakeSubmitted.questionSetIds` (material ids), the kind's questions (`questionsForKind`) or a request's own, `ReviewRecorded.answers` | question sets are materials of kind `questions` |
 | Translator response to suggestions | a new take with `parentTakeId`, `ResponseRecorded` (note or audio), then `TakeSubmitted` | the `respond` task type |
 | Assignment: what, who, note | `RequestMade` (record or review; a person, a guest or a team) and `RequestWithdrawn` | **added** `note` (`dueDate` too, but it is no longer set or shown, decision 126; old events may still carry it); a request is done when what it asked for happens |
-| To Do / Doing / Done | `upNext`, `highlightsFor` and `waitingOn` (core `passage.ts`) | todo: asked or next; doing: a draft exists; done: the flow is through |
+| To Do / Doing / Done | `upNextOf`, `highlightsOf` and `waitingOf` (core `passageLines.ts`) | todo: asked or next; doing: a draft exists; done: the flow is through |
 | Piece work status | derived per passage (`derivePassage`: recorded, steps complete, done) | reports (`languageReport`) |
 | Bottleneck ("3 in Community Check") | passages by the first step not yet complete (`languageProgress.steps`) | reports |
 | Reference material (TMF, Brief, TG, FIA study), key terms | library material (study guides and collections, simple documents, question sets) matched to passages by verses through their versifications; the organization's own working material as `MaterialDefined` + `MaterialFieldSet`; `KeyTerm*` events | a v2 project's source content is imported as material |

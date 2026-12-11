@@ -13,9 +13,9 @@ import { getJson, ok, off, type Section } from '../section';
 /** An install counts as active when it reported in this many days. */
 export const ACTIVE_DAYS = 7;
 
-export interface Published { id: string; at: string; rollBackToEmbedded: boolean }
+interface Published { id: string; at: string; rollBackToEmbedded: boolean }
 
-export interface AdoptionRow {
+interface AdoptionRow {
   channel: string;
   platform: string;
   runtime: string;
@@ -29,9 +29,9 @@ export interface AdoptionRow {
   embedded: number;
 }
 
-export interface Adoption { rows: AdoptionRow[]; activeDays: number }
+interface Adoption { rows: AdoptionRow[]; activeDays: number }
 
-export const ADOPTION_QUERY = `query ($id: String!) {
+const ADOPTION_QUERY = `query ($id: String!) {
   app { byId(appId: $id) {
     updateChannels(offset: 0, limit: 20) { name updateBranches(offset: 0, limit: 5) { name } }
     updateBranches(offset: 0, limit: 20) { name updateGroups(offset: 0, limit: 40) { id platform createdAt runtimeVersion isRollBackToEmbedded } }
@@ -57,7 +57,7 @@ export const INSTALLS_SQL = `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb
 export interface InstallCount { channel: string | null; platform: string; runtime: string | null; embedded: boolean; updateId: string | null; n: number }
 
 /** The newest update of each branch, platform and runtime EAS lists. */
-export function newestUpdates(answer: Answer): Map<string, Published> {
+function newestUpdates(answer: Answer): Map<string, Published> {
   const newest = new Map<string, Published>();
   for (const branch of answer.data?.app?.byId?.updateBranches ?? []) {
     for (const update of (branch.updateGroups ?? []).flat()) {
@@ -72,7 +72,7 @@ export function newestUpdates(answer: Answer): Map<string, Published> {
 }
 
 /** Which branches each channel serves (one, or two during a rollout). */
-export const channelBranches = (answer: Answer): Map<string, string[]> =>
+const channelBranches = (answer: Answer): Map<string, string[]> =>
   new Map((answer.data?.app?.byId?.updateChannels ?? []).map((c) => [c.name, (c.updateBranches ?? []).map((b) => b.name)]));
 
 export function adoptionFrom(answer: Answer, installs: readonly InstallCount[]): AdoptionRow[] {

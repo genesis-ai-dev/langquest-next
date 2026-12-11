@@ -132,7 +132,8 @@ describe('the answer', () => {
   const env = { GITHUB_REPO: 'genesis-ai-dev/langquest-next', ADMIN_GITHUB_TOKEN: 'gh', APP_URL: 'https://next.example', ADMIN_EXPO_TOKEN: 'ex', EXPO_PROJECT_ID: 'p' };
 
   it('needs the GitHub token, which GitHub’s search asks for', async () => {
-    const s = await timelineSection({ ...env, ADMIN_GITHUB_TOKEN: undefined }, async () => new Response('{}'), now);
+    const { ADMIN_GITHUB_TOKEN: _token, ...noToken } = env;
+    const s = await timelineSection(noToken, async () => new Response('{}'), now);
     expect(s.state).toBe('off');
   });
 

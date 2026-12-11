@@ -7,16 +7,16 @@
 import {
   draftsBy, feedbackIsMine, isCompleteState,
   type FlowStepStatus, type KindDef, type KindStatus, type LanguageState, type OrgState, type PassageLines, type PassageNote, type PassageState,
-  type RecordEntry, type ReviewView, type Version
+  type RecordEntry, type ReviewView
 } from '@langquest-next/core';
-import { edgeFor, type ScreenId } from '../shell/flow';
+import type { ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
 import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
-import { edgeAllowed, type Session } from '../shell/session';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { canGo, type Session } from '../shell/session';
+import { checkName, stepTitle } from '../flows/kindsModel';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,
@@ -33,12 +33,6 @@ export interface RecordCan extends KindRowCan {
   keep: boolean;
 }
 
-/** May this session take the edge from the record to `to` (flow.ts gate)? */
-function canGo(s: Session, to: ScreenId): boolean {
-  const edge = edgeFor('passage_record', to);
-  return !!edge && edgeAllowed(edge, s);
-}
-
 /** What the person looking may do on a passage's record, from their privileges here. */
 export function recordCan(s: Session): RecordCan {
   // Looking in, read-only (decisions.md 158): an admin's privileges still hold
@@ -46,10 +40,10 @@ export function recordCan(s: Session): RecordCan {
   // sheet, Something else? or Undo suggests a check could be asked, logged or moved past.
   if (s.readOnly) return { record: false, review: false, ask: false, log: false, skip: false, override: false, undo: false, withdraw: false, note: false, keep: false };
   return {
-    record: canGo(s, 'workspace'),
-    review: canGo(s, 'review_capture'),
-    ask: canGo(s, 'ask_someone'),
-    log: canGo(s, 'add_record'),
+    record: canGo(s, 'passage_record', 'workspace'),
+    review: canGo(s, 'passage_record', 'review_capture'),
+    ask: canGo(s, 'passage_record', 'ask_someone'),
+    log: canGo(s, 'passage_record', 'add_record'),
     skip: s.can('translate') || s.can('review') || s.can('assign_work'),
     override: s.can('override_checkpoints'),
     undo: s.can('translate') || s.can('review') || s.can('assign_work') || s.can('override_checkpoints'),
@@ -99,7 +93,7 @@ export function recordPathInput(o: {
       if (!r) return undefined;
       // A check's team reads as one (decision 91): "asked the Peer check team".
       if (r.teamId) { const team = o.teamName(r.teamId) ?? r.team?.name; return team ? t('passage.record.theTeam', { team }) : undefined; }
-      return r.profileId ? o.name(r.profileId) : r.guest?.name;
+      return r.profileId ? o.name(r.profileId, true) : r.guest?.name;
     }
   };
 }
@@ -112,14 +106,14 @@ export type RecordMain =
   | { id: 'record'; label: string; icon: IconName }
   | { id: 'ask'; label: string; icon: IconName; kindId: string };
 
-export interface RecordModel {
+interface RecordModel {
   /** This person answers feedback on the latest version (its author, who may record and keep). */
   answersMine: boolean;
   /** The feedback "Hear the feedback" is about. */
   feedbackReview: ReviewView | undefined;
   /** This person keeps a draft here. */
   myDraft: boolean;
-  /** The checks that happen next, for asking; empty unless this person asks. */
+  /** The checks that happen next, for asking, and those only an earlier version passed; empty unless this person asks. */
   nextKinds: KindStatus[];
   nextKind: KindStatus | undefined;
   main: RecordMain | null;
@@ -152,8 +146,14 @@ export function recordModel(o: {
   const feedbackReview = o.steps.find((st) => st.kind === 'feedback')?.review;
   const nextStep = p.next;
   // Not a check whose feedback waits for its answer: that one goes back to its reviewer once answered.
-  const nextKinds = o.asker && can.ask && nextStep ? nextStep.kinds.filter((k) => !kindCleared(k, nextStep) && !k.request && k.state !== 'suggestions') : [];
-  const nextKind = nextKinds.find((k) => k.kindId === o.askKindId) ?? nextKinds[0];
+  const suggested = o.asker && can.ask && nextStep ? nextStep.kinds.filter((k) => !kindCleared(k, nextStep) && !k.request && k.state !== 'suggestions') : [];
+  // And, never picked for the person, a check only an earlier version passed (edits never force re-review):
+  // the latest may go to it again (docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md).
+  const again = (k: KindStatus, s: FlowStepStatus) => kindCleared(k, s) && !k.request && !!p.latest && (!k.review || k.review.versionN < p.latest.n);
+  const nextKinds = o.asker && can.ask && nextStep
+    ? p.steps.filter((s) => s.index <= nextStep.index && !s.override).flatMap((s) => s.kinds.filter((k) => suggested.includes(k) || again(k, s)))
+    : [];
+  const nextKind = nextKinds.find((k) => k.kindId === o.askKindId) ?? suggested[0];
   // A check someone asked of this person.
   const myCheck = p.steps.flatMap((st) => st.kinds.map((k) => ({ k, st })))
     .find(({ k }) => k.request && k.request.status === 'open' && !isCompleteState(k.state) && o.mine(k.request));
@@ -236,7 +236,7 @@ export function currentCheck(p: PassageState, currentStepId: string | undefined)
   return step && kind ? { step, kind } : undefined;
 }
 
-export type ElseOptionId = 'recordSomeone' | 'checkSomeone' | 'myself' | 'already' | 'notNow' | 'newVersion' | 'movePast';
+type ElseOptionId = 'recordSomeone' | 'checkSomeone' | 'myself' | 'already' | 'notNow' | 'newVersion' | 'movePast';
 export interface ElseOption { id: ElseOptionId; label: string; sub: string; icon: IconName; kindId?: string; stepId?: string; produces?: boolean }
 
 /**
@@ -289,7 +289,7 @@ export function elseOptions(o: {
 }
 
 /** The checkpoint a step waits for, by its checks' one names (decision 91). */
-export function lockedNameFor(p: PassageState, step: FlowStepStatus, kinds: KindDef[]): string | undefined {
+function lockedNameFor(p: PassageState, step: FlowStepStatus, kinds: KindDef[]): string | undefined {
   const gate = step.lockedBy ? p.steps.slice(0, step.index).find((st) => st.step.checkpoint && !st.complete && !st.override) : undefined;
   return gate ? stepTitle(gate.step.kindIds, kinds) : undefined;
 }
@@ -393,7 +393,7 @@ export function stepMove(st: PathStep, o: { p: PassageState; can: RecordCan; ear
 }
 
 /** What a button on a check's row does: along an edge, send it on with one tap, set it aside (after the sheet closes), or take back your review. */
-export type RowMove = RecordMove | { id: 'send'; kindId: string } | { id: 'skip'; kindId: string; stepId: string } | { id: 'undoReview'; reviewId: string };
+type RowMove = RecordMove | { id: 'send'; kindId: string } | { id: 'skip'; kindId: string; stepId: string } | { id: 'undoReview'; reviewId: string };
 
 /** Where a check's row button goes; a request asked of this person travels with "do" (the check answers it). */
 export function rowMove(a: RowAction, k: KindStatus, o: { produces: boolean; stepId: string; askedMe: boolean }): RowMove | undefined {
@@ -408,7 +408,7 @@ export function rowMove(a: RowAction, k: KindStatus, o: { produces: boolean; ste
 }
 
 /** The ways forward on "Something else?" that move: someone else, already done, new version, and the rest are sheets (the screen's). */
-export type ElseMove = RecordMove | { id: 'skip'; kindId: string; stepId: string } | { id: 'override'; stepId: string };
+type ElseMove = RecordMove | { id: 'skip'; kindId: string; stepId: string } | { id: 'override'; stepId: string };
 
 export function elseMove(o: ElseOption): ElseMove {
   if (o.id === 'recordSomeone') return goTo('ask_someone', { what: 'record' });
@@ -442,9 +442,17 @@ export function studyLine(study: StudyProgress): string {
  * check reads as addressed, as derivePassage will say once it is
  * published); a check that makes content (a back translation) is recorded,
  * so it is approved. Then, as on the record, the first step still open and
- * not locked behind a checkpoint, and of it the checks nobody is asked for yet.
+ * not locked behind a checkpoint, and of it the checks nobody is asked for
+ * yet: the first of them is `pick`.
+ *
+ * Publishing a new version also offers again every check an earlier version
+ * passed, up to that step, or all of them once every step is done: edits
+ * after review never force re-review, so none is picked, but the person may
+ * send the new version to any of them (docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md).
  */
-export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: boolean; recordedKindId?: string }): { step: FlowStepStatus; kinds: KindStatus[] } | undefined {
+export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: boolean; recordedKindId?: string }): { kinds: KindStatus[]; pick?: string } | undefined {
+  const offered: KindStatus[] = [];
+  let pick: string | undefined;
   for (const s of p.steps) {
     if (s.override) continue;
     const kinds: KindStatus[] = s.kinds.map((k) => {
@@ -452,11 +460,17 @@ export function nextAfterDone(p: Pick<PassageState, 'steps'>, o: { publishing?: 
       return { ...k, state: o.publishing && state === 'suggestions' ? 'addressed' : state };
     });
     const cleared = (k: KindStatus) => k.kindId === o.recordedKindId || kindCleared(k, s);
-    if (kinds.every(cleared)) continue;
-    const open = kinds.filter((k) => !cleared(k) && !k.request && k.state !== 'suggestions');
-    return open.length ? { step: { ...s, kinds, complete: false }, kinds: open } : undefined;
+    // Not a check already asked for, nor one whose feedback waits for its answer.
+    const askable = (k: KindStatus) => !k.request && k.state !== 'suggestions';
+    if (kinds.every(cleared)) {
+      if (o.publishing) offered.push(...kinds.filter(askable));
+      continue;
+    }
+    offered.push(...kinds.filter((k) => askable(k) && (o.publishing || !cleared(k))));
+    pick = kinds.find((k) => askable(k) && !cleared(k))?.kindId;
+    break;
   }
-  return undefined;
+  return offered.length ? { kinds: offered, ...(pick ? { pick } : {}) } : undefined;
 }
 
 /**
@@ -495,7 +509,7 @@ export function askForLabel(kindId: string, kinds: KindDef[], p?: Pick<PassageSt
  * it was given: a review through a link that the step does not count is
  * still a check that was done (LAN-200).
  */
-export function lastReview(p: Pick<PassageState, 'reviews'>, kindId: string): ReviewView | undefined {
+function lastReview(p: Pick<PassageState, 'reviews'>, kindId: string): ReviewView | undefined {
   return [...p.reviews].reverse().find((r) => r.kindId === kindId);
 }
 
@@ -540,7 +554,7 @@ export function historyHelp(e: RecordEntry): string | undefined {
 }
 
 /** The one small button on a history entry: take it back, withdraw it, or report it. */
-export type HistoryAction =
+type HistoryAction =
   | { id: 'undo'; departureId: string; type: string }
   | { id: 'undoReview'; reviewId: string }
   | { id: 'undoNote'; noteId: string }

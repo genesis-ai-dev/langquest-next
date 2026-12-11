@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, currentLanguage, showLanguage, t } from '../src/i18n';
-import { elide } from '../src/i18n/elision';
+import { elide, lowerOwnWords } from '../src/i18n/elision';
 import { formatClock, formatDay, formatNumber } from '../src/i18n/format';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
@@ -153,6 +153,16 @@ describe('the catalogs', () => {
           }
         });
     }
+  });
+
+  it("names the review's Feedback card with the word its Inbox filter uses, in every language", () => {
+    // French had "Retours" on the card and "Avis" in the Inbox, and the frame check held the film of do-a-check
+    // (2026-12-09); Hausa, Hindi, Burmese and Thai had the same. Arabic's card adds the article: الملاحظات, ملاحظات.
+    const word = (s = '') => s.toLowerCase().replace(/^ال/, '').replace(/’/g, "'");
+    const apart = UI_LANGUAGES.map(({ code }) => [code, leaves(catalog(code))] as const)
+      .filter(([, w]) => word(w.get('review.feedback.title')) !== word(w.get('account.inbox.actions.feedback')))
+      .map(([code, w]) => `${code}: ${w.get('review.feedback.title')} / ${w.get('account.inbox.actions.feedback')}`);
+    expect(apart).toEqual([]);
   });
 
   const sources = [
@@ -310,5 +320,53 @@ describe('French elision before a name put into a sentence', () => {
       showLanguage('en');
     }
     expect(t('passage.page.main.doCheck', { check: 'approval' })).toBe('Do the approval');
+  });
+});
+
+describe('French small letters for the app\'s own words inside a sentence', () => {
+  const lower = (text: string, given: Record<string, unknown>) => lowerOwnWords(text, given, ['Vous', 'Quelqu’un'], ['Anglais', 'Français', 'Swahili', 'Chinois (simplifié)']);
+
+  it('writes "Vous" small once the sentence has begun', () => {
+    expect(lower('demandé à Vous', { who: 'Vous' })).toBe('demandé à vous');
+    expect(lower('En attente de Vous · relecture', { name: 'Vous' })).toBe('En attente de vous · relecture');
+    expect(lower('par Quelqu’un', { name: 'Quelqu’un' })).toBe('par quelqu’un');
+    // It starts the line, or a part of one.
+    expect(lower('Vous · Hier', { name: 'Vous' })).toBe('Vous · Hier');
+    expect(lower('Demandé · Vous', { name: 'Vous' })).toBe('Demandé · Vous');
+    // The catalog's own word, and a person's name.
+    expect(lower('Pour Vous', {})).toBe('Pour Vous');
+    expect(lower('demandé à Ruth', { who: 'Ruth' })).toBe('demandé à Ruth');
+  });
+
+  it('writes a language the app names small after "en", "vers" and "le"', () => {
+    expect(lower('Une personne bilingue l’enregistre en Anglais', { language: 'Anglais' })).toBe('Une personne bilingue l’enregistre en anglais');
+    expect(lower('En Anglais', { language: 'Anglais' })).toBe('En anglais');
+    expect(lower('Enregistrer la rétrotraduction de Kabwa vers Anglais', { from: 'Kabwa', into: 'Anglais' })).toBe('Enregistrer la rétrotraduction de Kabwa vers anglais');
+    expect(lower('Bibles en Chinois (simplifié)', { language: 'Chinois (simplifié)' })).toBe('Bibles en chinois (simplifié)');
+    expect(lower('Guides FIA en Anglais, Kabwa et Français', { languages: 'Anglais, Kabwa et Français' })).toBe('Guides FIA en anglais, Kabwa et français');
+    expect(lower('Pas de guide en Swahili. Il montre l’Anglais.', { wanted: 'Swahili', shown: 'Anglais' })).toBe('Pas de guide en swahili. Il montre l’anglais.');
+  });
+
+  it('leaves a name standing alone, and one a team gave', () => {
+    expect(lower('Langue : Anglais. La changer', { language: 'Anglais' })).toBe('Langue : Anglais. La changer');
+    expect(lower('Mots en Kabwa', { language: 'Kabwa' })).toBe('Mots en Kabwa');
+    expect(lower('Mots en LSF', { language: 'LSF' })).toBe('Mots en LSF');
+    expect(lower('L’équipe de Swahili l’aura', { language: 'Swahili' })).toBe('L’équipe de Swahili l’aura');
+    // A group called Swahili.
+    expect(lower('Renommé en Swahili.', { name: 'Swahili' })).toBe('Renommé en Swahili.');
+  });
+
+  it('is done in French only, on what t() returns', () => {
+    addCatalog('fr', catalog('fr'));
+    showLanguage('fr');
+    try {
+      expect(t('passage.path.status.askedWho', { who: t('common.you') })).toBe('demandé à vous');
+      expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: t('uiLanguage.names.en') })).toMatch(/^Ruth l’enregistre en anglais —/);
+      expect(t('uiLanguage.names.en')).toBe('Anglais');
+      expect(t('common.you')).toBe('Vous');
+    } finally {
+      showLanguage('en');
+    }
+    expect(t('passage.record.sub.recordsItIn', { who: 'Ruth', language: t('uiLanguage.names.en') })).toMatch(/^Ruth records it in English/);
   });
 });

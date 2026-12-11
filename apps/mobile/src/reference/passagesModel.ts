@@ -25,7 +25,7 @@ import type { RefItem } from './useReference';
 type Get = (hash: string | null | undefined) => LibraryDoc | null;
 
 /** A language's passages with their verses in its template's numbering. */
-export interface LanguagePassages {
+interface LanguagePassages {
   passages: { unitId: string; label: string; range: VerseRange | null }[];
   versification: VersificationDoc | null;
 }
@@ -248,7 +248,7 @@ export function helpPreview(c: {
 }
 
 /** A help's card on one passage: what it is, what it says here, and whether it shows. */
-export interface HelpRow {
+interface HelpRow {
   key: string;
   order: number;
   icon: IconName;

@@ -1,4 +1,5 @@
-// Which sources are offered and which one this person chose (sources/SourceReader.tsx).
+// Which sources are offered and which one this person chose, shared by the
+// Bible card (helps/useBible.ts), key words and Break up book.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import type { Ctx } from '../shell/ctx';

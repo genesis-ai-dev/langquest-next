@@ -5,7 +5,7 @@ import { referencedBlobs } from '../src/blobs';
 import { filesNamedBy } from '../src/nearbyFilesNamed';
 import { foldLanguage } from '../src/reducer';
 import {
-  inOrgRow, keyTermRows, languageLinksOf, languageWordsLinkedTo, linkNotesOf, pairRowId, rowNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend, suggestedSharedLinks
+  inOrgRow, keyTermRows, languageLinksOf, linkNotesOf, pairRowId, rowNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend
 } from '../src/sharedKeyTerms';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { validateEvent } from '../src/validate';
@@ -48,13 +48,10 @@ describe('shared key words', () => {
     expect(linkNotesOf(s!.notes, 'eng-spirit', 'npi-atma').map((x) => x.text)).toEqual(['Used for the Holy Spirit']);
   });
 
-  it('a link is never inferred: a chain is only a suggestion', () => {
+  it('a link is never inferred from a chain', () => {
     const s = foldOrg(words, emptyOrgState()).sharedKeyTerms;
-    // spirit - आत्मा - wind: spirit and wind are not linked, and wind is suggested to spirit through आत्मा.
+    // spirit - आत्मा - wind: spirit and wind are not linked.
     expect(sharedLinksOf(s, 'eng-spirit').map((l) => l.termId)).not.toContain('eng-wind');
-    expect(suggestedSharedLinks(s, ['npi-atma'], ['eng-spirit'])).toEqual([{ termId: 'eng-wind', via: ['npi-atma'] }]);
-    // A word skipped (its own language, or put away) is not suggested.
-    expect(suggestedSharedLinks(s, ['npi-atma'], ['eng-spirit'], (id) => id.startsWith('eng-'))).toEqual([]);
   });
 
   it('folds the same in any order, and taking a link off is a later say', () => {
@@ -83,7 +80,6 @@ describe('shared key words', () => {
       ...commands(linked).noteKeyTermLink({ commandId: 'c4', termId: 'kt-logos', sharedTermId: 'npi-atma', text: '', blobHash: HASH })
     ].map((e) => at(e)), linked);
     expect(languageLinksOf(noted.sharedLinks, 'kt-logos').map((l) => l.termId)).toContain('npi-atma');
-    expect(languageWordsLinkedTo(noted.sharedLinks, 'npi-atma').map((l) => l.termId)).toEqual(['kt-logos']);
     expect(linkNotesOf(noted.sharedLinks?.notes, 'kt-logos', 'npi-atma').map((x) => [x.text, x.blobHash ?? null])).toEqual([['Our word is closer to breath', null], ['', HASH]]);
     // The voice note is a file the language keeps, and the event names it for delivery.
     expect(referencedBlobs(noted).has(HASH)).toBe(true);

@@ -1,5 +1,5 @@
 import { canonicalJson, docHeadOf, HlcClock, keptVerdict, ORG_STREAM, PART_OF_KIND, putEntry, validateDoc, withOwnParts, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { nearbyDocHeadOf } from '@langquest-next/core/nearby';
+import { NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyDocHeadOf } from '@langquest-next/core/nearby';
 import {
   base64urlEncode, bytesToHex, checkChain, joinPassBody, linkText, NEARBY_NEWCOMER_MS, nearbyBytes, newcomerProfileId, revocationText, utf8Encode,
   type ChainLink, type InviteLink, type JoinPass, type RevocationList, type WorkerLink
@@ -7,7 +7,8 @@ import {
 import { FILE, PART_KINDS } from '../src/keptLanguage';
 import { admitDoc, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
-import { joinOnlyKeep, joinOnlyPort, JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbyJoinInviter, type NearbyJoinNewcomer, type NearbySessionReport } from '../src/nearbySession';
+import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
+import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { LanguageSession, type LocalFiles } from '../src/languageSession';
 import { nearbyClient } from '../src/nearbyClient';
 import { nearbyFiles, type NearbyFetchFile } from '../src/nearbyFiles';
@@ -20,7 +21,7 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 import { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyPair, type MemoryFiles, type MemoryNearbyPair } from '../src/testing/memoryNearbyLink';
-import { OfflineError, type EventStore, type Transport } from '../src/types';
+import { OfflineError, type Transport } from '../src/types';
 import { LANG, NOW, ORG, signerFor, STORES, teammate, worker, type Teammate } from './nearbyFixtures';
 import { certified, newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 
@@ -365,7 +366,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(await s.n.p.client.holdsCopy()).toBe(true);
   });
 
-  it('a QR link opens only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
+  it('a QR link opens with X25519MLKEM768, and only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
     const qr = fakeSigner('qr');
     const secret = qr.randomBytes(16);
     const kSess = qrSessionKeyOf(qr, secret);
@@ -381,6 +382,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
       if (pinned) {
         expect(rn.join?.granted).toBe(true);
         expect(ri.ended).toEqual({ how: 'done' });
+        // The join is where a recording is worth most later: it carries the discovery key (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md).
+        expect([s.pair.sent.a.opening, s.pair.sent.b.opening]).toEqual([NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES]);
       } else {
         expect(rn.ended).toEqual({ how: 'silent' });
         expect(s.granted).toEqual([]);

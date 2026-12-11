@@ -4,7 +4,7 @@
 // has it in its one bundle already.
 import { Suspense, type ComponentProps } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import { C } from '../ui/theme';
 import type * as Ask from './LanguoidAsk';
 

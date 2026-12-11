@@ -1,14 +1,29 @@
-import { CLOCK_AHEAD_TOLERANCE_MS, LINES_VERSION, NEARBY_PROTOCOL, pickProtocol, REDUCER_VERSION, type LibraryFile } from '@langquest-next/core';
+import { CLOCK_AHEAD_TOLERANCE_MS, LINES_VERSION, NEARBY_PROTOCOL, pickProtocol, REDUCER_VERSION } from '@langquest-next/core';
 import {
-  base64urlEncode, bytesToHex, certificateSignedAt, labelKeysOf, libraryLinkFormat, utf8Encode, checkChain, handedKeyHolds, issueInviteLink, joinPictures, newcomerProfileId, type JoinPass, type WorkerLink, holdingsFilesHash, holdingsText, isBase64url, mergeHoldings, NEARBY_BUDGET, NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, type InviteLink, NEARBY_OPENING_BYTES, nearbyBytes, parseRevocationList, proofText, signedBy, summaryOf, summaryText, withMyHolding, type ChainLink, type ChainVerdict, type DiscoveryKey, type HoldingEntry, type Holdings, type RevocationList, type WantedFile
+  base64urlEncode, certificateSignedAt, checkChain, handedKeyHolds, holdingsFilesHash, holdingsText, isBase64url, issueInviteLink, joinPictures, mergeHoldings, NEARBY_BUDGET,
+  NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyBytes, newcomerProfileId, parseRevocationList,
+  proofText, signedBy, summaryOf, summaryText, withMyHolding,
+  type ChainLink, type DiscoveryKey, type HoldingEntry, type Holdings, type InviteLink, type RevocationList, type WorkerLink
 } from '@langquest-next/core/nearby';
-import { chainAsSigned, chainNameOf, type NearbyChainName, type NearbyGate, type NearbyIntake, type NearbyPage, type NearbyReceipt, type NearbySigned, type NearbySigner } from './nearbyIntake';
-import { nearbyCodeOf, type NearbyDiagCode } from './nearbyDiag';
-import { nearbyDayOf, nearbyFirstDayWithin, type NearbyKeep } from './nearbyKeep';
-import { CopyRefused, docsLackingOf, docsListOf, libraryFilesNamed, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy, type CopyAsker, type CopyNoReason, type CopyProgress, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyCopySource, type NearbyLibrary, type NearbyListedDocs, type StartingCopyTaken, type StartingCopyTarget } from './nearbyCopy';
-import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyRadio } from './nearbyLink';
-import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOf, type NearbySessionKeys } from './nearbyOpening';
-import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
+import { arrangePlan, bringUp, mayHandOn } from './nearbyArrange';
+import { libraryFilesNamed } from './nearbyCopy';
+import { NearbyCopyStep } from './nearbyCopyStep';
+import { nearbyCodeOf } from './nearbyDiagCodes';
+import { NearbyFilesStep } from './nearbyFilesStep';
+import { chainAsSigned, chainNameOf, type NearbyChainName, type NearbyIntake, type NearbyPage } from './nearbyIntake';
+import { isJoinOnlyKeep, type NearbyJoinGranted, type NearbyJoinInviter, type NearbyJoinNewcomer, type NearbyJoinOwn } from './nearbyJoinPorts';
+import { nearbyDayOf, nearbyFirstDayWithin } from './nearbyKeep';
+import type { NearbyCrypto, NearbyLink } from './nearbyLink';
+import { checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOfI, sessionKeysOfR, type NearbySessionKeys } from './nearbyOpening';
+import { NEARBY_HOST_FOR_RUN_MS, NEARBY_SESSION_DEFAULTS, type NearbySessionOptions, type NearbySessionTunables } from './nearbySessionOptions';
+import {
+  COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_WHEN_WANTED_ABILITY, JOIN_DIRECT_ABILITY,
+  JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP, UNITS_HELD_ABILITY,
+  type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
+  type NearbyTapNeed, type Radios
+} from './nearbySessionTypes';
+import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
+import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, parseMessage, type Message } from './nearbyWire';
 import { OfflineError, passIdOfChain } from './types';
 
 /**
@@ -23,571 +38,8 @@ import { OfflineError, passIdOfChain } from './types';
  * the vector. `run` never rejects: everything a screen needs comes back as plain data.
  */
 
-export type NearbyRole = 'i' | 'r';
-export type Radios = Extract<Message, { t: 'arrange' }>['radios'];
-export type ByeReason = Extract<Message, { t: 'bye' }>['reason'];
-type HelloMessage = Extract<Message, { t: 'hello' }>;
-type HaveMessage = Extract<Message, { t: 'have' }>;
-type HoldingsMessage = Extract<Message, { t: 'holdings' }>;
-type HostKind = Extract<Message, { t: 'host' }>['kind'];
-
-/** Exactly what a session uses of `SyncClient`. It holds no store handle. */
-export interface NearbySessionPort {
-  signUnsigned(signer: NearbySigner): Promise<NearbySigned>;
-  nearbyHave(): Promise<{ cursor: number; claimedSeq: number; vector: HaveMessage['vector'] }>;
-  nearbyUncounted(them: HaveMessage['vector']): Promise<{ key: string; n: number }[]>;
-  nearbyBatchPage(key: string, n: number): Promise<Extract<NearbyPage, { t: 'batch' }> | null>;
-  nearbyNextClaims(them: { cursor: number; claimedSeq: number }): Promise<{ page: Extract<NearbyPage, { t: 'claims' }>; throughSeq: number } | null>;
-  nearbyHoldsLess(them: { cursor: number; claimedSeq: number }): Promise<boolean>;
-  receiveNearby(page: NearbyPage, intake: NearbyIntake): Promise<NearbyReceipt>;
-  startNearbyBudget(): Promise<void>;
-  nearbyDoorAgain(gate: NearbyGate): Promise<number>;
-  nearbyApplyRevoked(list: RevocationList): Promise<number>;
-  readonly nearbyWallNow: number;
-  readonly nearbyHelloNow: number;
-  readonly nearbyFarAhead: readonly { actorId: string; hlc: string }[];
-}
-
-/** The app's file store and ledger, which this package cannot reach (decision 104). */
-export interface NearbyFileMoves {
-  /** What this phone would take now, in the order of section 5.6 (`wantedFilesOf`), leaving out what it holds. Asked after the events, so it sees the new fold. */
-  wanted(holdings: Holdings): Promise<readonly WantedFile[]>;
-  /** A teammate's ask: only a file referenced in this language and not redacted. */
-  serveFile(file: { hash: string; format: string }): Promise<{ uri: string; size: number } | { no: 'not-here' | 'not-referenced' | 'redacted' }>;
-  /** Where a file lands and the room it may take, after level 1 gave way. Null when taking it would leave too little free: this phone stops asking, and the screen says so. */
-  fetchFile(file: WantedFile): Promise<{ stagingUri: string; maxBytes: number; minFreeBytes: number } | null>;
-  /** Its hash matched: rename it and mark it. */
-  landed(file: WantedFile, stagingUri: string, size: number): Promise<void>;
-  discard(stagingUri: string): Promise<void>;
-  /**
-   * This phone's radio refused a library file (`reference` or `link`) as bigger than the `maxBytes` `fetchFile` gave
-   * (2026-12-02). True when that was the room left for it, which then takes no more this session: the file waits, as one
-   * `fetchFile` found no room for does. False when it is over the most any file may be. Absent, it is a failed file.
-   */
-  tooBig?(file: WantedFile): Promise<boolean>;
-  /** Unconfirmed files this phone holds, for its own holdings entry. */
-  held(): Promise<readonly string[]>;
-  /**
-   * A fingerprint of every file this phone holds now (`filesFingerprint`, 2026-11-25), kept with the pair when two finish:
-   * a file gained since makes the room meet that teammate again. Absent, a pair's record has none, as before.
-   */
-  fingerprint?(): string;
-  /** With "Hold teammates' recordings" off, what no longer needs keeping (`nearbyShedOf`), before this phone's own entry goes. */
-  shed?(holdings: Holdings): Promise<void>;
-  /** Whether this phone's "Hold teammates' recordings" row is on, signed into its own entry. Absent means off, which lets no teammate shed a file for its sake. */
-  holds?(): boolean;
-  /**
-   * The passages whose every recording this phone holds, at least one (`units-held`, 2026-11-30): what a teammate's Map
-   * may offer to save from this phone. Absent, this phone neither says its own nor keeps a teammate's.
-   */
-  unitsHeld?(): Promise<readonly string[]>;
-  /**
-   * The passages kept offline here whose own recordings are not all here, at least one recorded (2026-11-30): with a
-   * teammate's `units-held` list, the room's `unitsWanted`, so a teammate holding them is worth a session.
-   */
-  keptLacking?(): Promise<readonly string[]>;
-  /**
-   * The library files this phone's kept passages need and lack (2026-12-01): their guides' files and their source chapters
-   * by hash, and the study files their guides name by address. With a teammate's `lib-held` list (`nearbyLibHeld`), the
-   * room's `libraryWanted`, so a teammate holding them is worth a session. Absent, none.
-   */
-  libraryLacking?(): Promise<{ files: readonly string[]; links: readonly string[] }>;
-  /**
-   * The files of the passages the person asked to save from a teammate's phone now, on the Map (2026-11-30): this phone
-   * asks for them before any other, and outside the session's limit of file bytes (`fileBytes`). Absent or empty, none.
-   */
-  asked?(): Promise<ReadonlySet<string>>;
-  /** Moves the files through the language session's nearby worker (`nearbyFiles`); absent, the session fetches them one by one itself. */
-  /** `short`: library files and files named by address that waited for want of room (a library file never makes room). */
-  take?(job: NearbyFetchJob): Promise<{ noRoom: boolean; short?: number }>;
-  /**
-   * Library files its language's documents name (`library-files`, 2026-11-24): a team's guides'
-   * pictures and audio and its key words' audio, which land unmarked and never make room by deleting
-   * (`WantedFile` group `reference`). Absent, this phone neither serves nor asks for them.
-   */
-  reference?: {
-    /** Of these, the ones here that no recording in any language on this phone names (`keptIdsAnywhere`), so none is passed on as a library file. */
-    held(hashes: readonly string[]): Promise<string[]>;
-    /**
-     * Of these, the ones not here that this phone takes (2026-12-09): a guide's file only when a kept passage of its
-     * own needs it, a source's chapter only when one wants it, and a key-word list's audio unless it wears a cover.
-     * `join`: a newcomer's on its join, from an inviter whose Hello names `join-work-set` and whose `lib-held` named
-     * only the files of the passages it gave the newcomer to work on, and key words: every one not here.
-     */
-    lacking(files: readonly LibraryFile[], o?: { join?: boolean }): LibraryFile[];
-    /** Where to read one to serve it, if `held` still says so. */
-    serve(file: LibraryFile): Promise<{ uri: string; size: number } | null>;
-    /**
-     * Whether this phone lacks any of these that its kept passages need: its guides' files, its source chapters, FIA's
-     * files by address (review P3). Over a pipe, only such files bring the link that moves files up. Absent, none do.
-     */
-    neededLacking?(files: readonly LibraryFile[], urls: readonly string[]): Promise<boolean>;
-    /**
-     * Files documents name only by web address (FIA's), kept by address in the study folder. Their
-     * bytes come on the teammate's word, and are fetched again from the address once online.
-     * Absent, none move.
-     */
-    links?: {
-      /** Of these addresses, the ones whose file is here. */
-      held(urls: readonly string[]): Promise<string[]>;
-      /** Of these addresses, the ones whose file is not here that a kept passage needs, or with `join` (as `lacking`'s) every one. */
-      lacking(urls: readonly string[], o?: { join?: boolean }): Promise<string[]>;
-      serve(url: string): Promise<{ uri: string; size: number } | null>;
-      /** Of these addresses, those not here whose source refused them, and when by this phone's clock (2026-12-01). */
-      refused?(urls: readonly string[]): Promise<readonly { url: string; at: number }[]>;
-      /** A teammate's phone said these addresses' source refused them: no teammate will bring them (2026-12-01). */
-      noteRefused?(refused: readonly { url: string; at: number }[]): Promise<void>;
-    };
-  };
-}
-
-/** The files a session would take from its partner now, in order, and how to move one over its link. */
-export interface NearbyFetchJob {
-  list: readonly WantedFile[];
-  /** One file over this session's link: rejects only when the link or the session ended. */
-  fetch(file: WantedFile, stage: { stagingUri: string; maxBytes: number; minFreeBytes: number }): Promise<void>;
-  linkUp(): boolean;
-  /** Asked before each file: true stops the job (backups cut for a teammate waiting, section 5.11). */
-  stop(file: WantedFile): boolean;
-}
-
-export interface NearbyGenerations {
-  /** The generation of the key this session opened with. */
-  sessionGen: number;
-  /** This phone's entry for the language. */
-  mine(): DiscoveryKey & { direct: boolean; certOrgSeq: number };
-  orgSeqHere(): number;
-  /** A hand-on that held: written at once. The session stays on the keys it opened with. */
-  keep(handed: DiscoveryKey): Promise<void>;
-}
-
-export interface NearbyArrangeOptions {
-  radio: Pick<NearbyRadio, 'host' | 'join'>;
-  radios: Radios;
-  /** Tried in this order, then the pipe. */
-  order?: readonly Exclude<HostKind, 'bluetooth'>[];
-}
-
-export interface NearbySessionTunables {
-  /** A stranger gets silence, then a close at a random moment in this range. */
-  openCloseMinMs: number;
-  openCloseMaxMs: number;
-  /** For the initiator: no reply by now counts as `busy` in `NearbyRoom`. */
-  replyMs: number;
-  /** No message moved either way for this long ends the session. */
-  stallMs: number;
-  /** The same while a file is moving, for which a link says nothing until it ends. */
-  fileStallMs: number;
-  /** Dropped pages in one session before `bye` with `busy`. */
-  busyAfterDrops: number;
-  /** Backups stop after this when another teammate was waiting. */
-  backupLimitMs: number;
-  /** How long each kind of Wi-Fi gets. */
-  attemptMs: number;
-  /** How long a last `bye` may hold the link open. */
-  byeMs: number;
-  /** A hand-on's jump, at most. */
-  handOnMaxSteps: number;
-  /** On a QR link, from Hello to the grant: the ask and the inviter's tap. */
-  joinTapMs: number;
-}
-
-/** No file asked for by the person (`NearbyFileMoves.asked`). */
-const NONE_ASKED: ReadonlySet<string> = new Set();
-
 /** The parts one holdings entry takes at most, and one more. */
 const HOLDINGS_PARTS_MAX = Math.ceil(NEARBY_HOLDINGS_MAX_FILES / NEARBY_HOLDINGS_MESSAGE_FILES) + 1;
-
-export const NEARBY_SESSION_DEFAULTS: NearbySessionTunables = {
-  openCloseMinMs: 2_000, openCloseMaxMs: 6_000, replyMs: 8_000, stallMs: 60_000, fileStallMs: 600_000, busyAfterDrops: 36, backupLimitMs: 120_000, attemptMs: 30_000, byeMs: 2_000, handOnMaxSteps: 1_000, joinTapMs: 180_000
-};
-
-export interface NearbySessionOptions {
-  role: NearbyRole;
-  link: NearbyLink;
-  crypto: NearbyCrypto;
-  orgId: string;
-  languageId: string;
-  deviceId: string;
-  /** This phone's certificate for this organization and no other. */
-  chain: ChainLink[];
-  signer: NearbySigner;
-  rootKeys: ReadonlyMap<string, string>;
-  /** The door's lookup. Hello's read gate and every page ask it. */
-  gate: Pick<NearbyGate, 'people'>;
-  port: NearbySessionPort;
-  keep: NearbyKeep;
-  files?: NearbyFileMoves;
-  opening: {
-    kSess: Uint8Array;
-    /** The responder's advert salt. */
-    salt: Uint8Array;
-    kFind: Uint8Array;
-    /** The responder's nonces under this salt, shared across connections. A repeat is a stranger. */
-    seen?: Set<string>;
-    /** A QR link's inviter: the ephemeral key and nonce its code's pin was worked out from (`drawOpening`). */
-    drawn?: { nonce: Uint8Array; eph: { secret: Uint8Array; public: Uint8Array } };
-    /** A QR link's newcomer: the code's pin (`openingPinOf`). An opening that does not match it gets silence. */
-    pin?: Uint8Array;
-  };
-  generations?: NearbyGenerations;
-  /** The initiator connected under a generation below its newest: it holds back its `hello`. */
-  older?: boolean;
-  /** The tag heard in the advert: a phone whose chain works out to another is not who it seemed. */
-  heardTag?: string;
-  arrange?: NearbyArrangeOptions;
-  time: { now(): number; sleep(ms: number): Promise<void> };
-  tunables?: Partial<NearbySessionTunables>;
-  budget?: NearbyIntake['budget'];
-  maxRanges?: number;
-  /** True when a teammate was seen waiting before this session began, so backups may be cut. */
-  otherWaiting?: () => boolean;
-  /**
-   * The most file bytes this session moves, both ways together (`NEARBY_OPEN_FILE_BYTES` while LangQuest is open,
-   * 2026-11-25); none for Share nearby and a join. Past it this phone stops asking, and serves what it is asked.
-   */
-  fileBytes?: number;
-  /** Which of the switch's battery tiers set `fileBytes`, for diagnostics only (2026-12-08): the report says it. */
-  fileLimit?: NearbyFileLimit;
-  /** The opening passed. False: this phone is busy, so it says so, sealed, and ends. Nothing before this point holds the phone. */
-  onOpened?: () => boolean;
-  /** Anything moved, for a progress line. */
-  onProgress?: (report: Readonly<NearbySessionReport>) => void;
-  /**
-   * Phase 6, Let someone in (docs/nearby-sync-plan.md 14.1, 3): this phone's side of a link a QR
-   * code started, where Hello carries no chain, proof or device id from either side.
-   */
-  join?: NearbyJoinInviter | NearbyJoinNewcomer;
-  /** Phase 6: this phone sends a starting copy from these (`starting-copy` in Hello's `can`), to whoever passed its read gate. */
-  copy?: NearbyCopySource;
-  /** Phase 6: this phone holds a starting copy not yet whole, and asks a teammate on the same versions for the rest after Hello. */
-  takeCopy?: Omit<StartingCopyTarget, 'sha256'>;
-  /**
-   * Any member (14.1, 2026-11-24): this phone serves the library documents its language uses
-   * (`copy-library` in Hello's `can`) to whoever passed its read gate, on any versions, and asks a
-   * teammate that serves them for those it lacks, after Hello as a copy is. Over the Bluetooth pipe
-   * a session takes at most `NEARBY_TOP_UP_PIPE_CHARS` of them, so events are not held up.
-   */
-  library?: NearbyLibrary;
-  /**
-   * While LangQuest is open (docs/nearby-sync-plan.md 15.6, 15.8): Hello refuses, as `identity`, a
-   * teammate whose certificate was signed longer ago than this by Hello's clock, which setting the
-   * date back cannot move. Certificates renew daily online, so a lost or taken phone still signed
-   * in collects nothing quietly once this long has passed since it last reached the server, though
-   * the revocation list has not reached anyone. A teammate this phone met on Share nearby on a day
-   * that began within it passes too (`nearbyMet`), so a team out of reach for longer goes on sharing
-   * while each pair meets on Share nearby that often (decision 230 as amended). Left out, as on
-   * Share nearby, it refuses nobody for it.
-   */
-  freshWithinMs?: number;
-  /**
-   * Share nearby on a phone that may share while LangQuest is open: after Hello, the day this
-   * teammate was met (`nearbyMet`), kept this long and no longer. Never while open, where
-   * `freshWithinMs` is set: a quiet meeting must not let a taken phone keep itself in, except for a
-   * teammate `tappedFor` names.
-   */
-  notesMetForMs?: number;
-  /**
-   * A share the person tapped for (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): the install keys of the
-   * teammates they saw on Share nearby when they tapped. Hello takes such a teammate whatever `freshWithinMs` says, and
-   * notes the day it met them (`notesMetForMs`), so a tap renews the window as a meeting on Share nearby did. Every other
-   * teammate is held to `freshWithinMs` still. Left out, nobody is.
-   */
-  tappedFor?: (installKey: string) => boolean;
-  /**
-   * Under the switch, this phone makes a hotspot only for a partner whose person tapped (`Radios.hostsForRun`); a session
-   * that does ends this long after it began, whatever is left (2026-12-08). Left out, `NEARBY_HOST_FOR_RUN_MS`.
-   */
-  hostForRunMs?: number;
-}
-
-/**
- * The longest a session lasts once this phone made a hotspot under the switch for a partner whose person tapped (2026-12-08;
- * a starting guess): the server behind it listens on every network, and nobody here asked for it.
- */
-export const NEARBY_HOST_FOR_RUN_MS = 15 * 60_000;
-
-/** The inviter's side of a QR link (`let-in`). Its `chain` is its certificate for the session's organization. */
-export interface NearbyJoinInviter {
-  as: 'inviter';
-  /** This phone's pass for the session's language. */
-  pass: JoinPass;
-  /** The newest discovery key of the language, its generation and `floor`, which the grant hands on. */
-  discovery: { key: string; gen: number; floor: number };
-  /** The one tap, "Let Nyibol in?", beside the two pictures: the chosen role, or null for No. */
-  tap(who: { name: string; profileId: string; pictures: [number, number] }): Promise<string | null>;
-  /** Why the pass no longer lets anyone in under this role by this phone's fold (`joinPassStop`), or null. */
-  stop?(roleId: string): string | null;
-  /**
-   * The organization's nearby features as this phone last heard them from the server, handed to the
-   * newcomer in the grant, so a phone that joined offline shares while LangQuest is open as this one
-   * does until its first contact says otherwise (14.1, Carl 2026-11-24).
-   */
-  features?: readonly string[];
-  /**
-   * The passages this phone's person chose for the newcomer to work on, handed to them in the grant
-   * so their phone keeps them offline and the join brings their recordings
-   * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). Each once, at most
-   * `NEARBY_GRANT_KEPT_MAX`.
-   */
-  kept?: readonly string[];
-  /**
-   * The library files of `kept` this phone may offer on the join, by the key `lib-held` names each by: a guide's file's
-   * or a source chapter's hash, or the SHA-256 of a study file's address (`libraryLinkKey`). Its `lib-held` names only
-   * these and key words' audio (`JOIN_WORK_SET_ABILITY`, 2026-12-09). Absent, none but key words.
-   */
-  keptLibrary?: ReadonlySet<string>;
-}
-
-/**
- * The newcomer's side of a QR link. Its `crypto` is the install key just made, and its `chain` is
- * empty. A QR code names no organization, so a newcomer may pass `orgId` and `languageId` as '',
- * and the grant's pass then says which; the chain is checked against those as against any other.
- */
-export interface NearbyJoinNewcomer {
-  as: 'newcomer';
-  idSalt: string;
-  /** `newcomerProfileId(installKey, idSalt)`, kept with the join's progress. */
-  profileId: string;
-  name: string;
-  /** The two pictures, to show beside the inviter's. */
-  pictures?(pictures: [number, number]): void;
-  /**
-   * The grant checked: the chain, the discovery key, its generation and `floor`, and the
-   * organization and language it is for. Only now may the key be stored. It may answer where the
-   * starting copy goes, for a phone that could not know before the grant, and this person's own
-   * keep for that organization and language.
-   */
-  granted(grant: {
-    chain: ChainLink[]; verdict: Extract<ChainVerdict, { ok: true }>; discovery: { key: string; gen: number; floor: number }; orgId: string; languageId: string;
-    /** The inviter's word for the organization's nearby features; empty from an older inviter. */
-    features: readonly string[];
-    /** The passages the inviter chose for this person to work on (2026-11-25); empty from an older inviter or when none were chosen. */
-    kept: readonly string[];
-    /**
-     * The Worker's revocation list the inviter's phone held, checked against the Worker's keys
-     * (2026-11-24), or null. The session keeps it in its keep before the copy is asked for.
-     */
-    revoked: { text: string; kid: string; sig: string } | null;
-  }): Promise<NearbyJoinGranted | void>;
-  /** Where the starting copy goes, over this link once granted, unless `granted` answers one. */
-  target?: Omit<StartingCopyTarget, 'sha256'>;
-  /**
-   * The copy is whole, said once, before any step that follows it on this link (2026-11-24): the
-   * app marks the person's record, so a phone that dies during those steps sets the person at its
-   * next start with no teammate, as the copy alone would have.
-   */
-  whole?(): Promise<void>;
-  /**
-   * After a whole starting copy (2026-11-24, review item 2): this person's own pieces for the
-   * granted language, on which the ordinary steps (have, holdings, events, files, done) then run
-   * over this same link, when the inviter's Hello names `join-exchange`. So the newcomer leaves
-   * with what the inviter's phone holds past its checkpoint, its unsent work, the teammates' work it
-   * carries, and their files, not only the checkpoint. `library` says, in this phone's Hello, that
-   * the pieces carry `library` and `files.reference`, so library files move too. `open` answers
-   * `left` when the person left before the pieces opened, and null when they could not open; null,
-   * or pieces short of what Hello said, ends the session after the copy, as before, and the report
-   * says which (`join.exchangeSkip`).
-   */
-  exchange?: { library: boolean; open(): Promise<NearbyJoinOwn | 'left' | null> };
-}
-
-/**
- * Why the ordinary steps did not follow a granted join's copy on its link (2026-11-24, review item
- * 14): `older`, the other phone's Hello named no `join-exchange`; `no-pieces`, the newcomer's own
- * pieces did not open or came short of what its Hello said; `left`, the newcomer's person left
- * first. Only the newcomer can tell the last two, and it says any of them only after a whole copy.
- * The inviter says `older` only once the newcomer has ended, with `bye` `done`, a copy the inviter
- * gave every state part of: never for a copy that dropped or one it gave short.
- */
-export type NearbyJoinExchangeSkip = 'older' | 'no-pieces' | 'left';
-
-/** What a newcomer's `granted` may answer. */
-export interface NearbyJoinGranted {
-  target?: Omit<StartingCopyTarget, 'sha256'>;
-  /**
-   * This person's keep for the granted organization and language, which the session uses from now
-   * on in place of its own (a newcomer's is `joinOnlyKeep` until then): the grant's revocation list
-   * is kept there before the copy, and the inviter's key noted as a teammate's. With none, on
-   * `joinOnlyKeep`, the list is held for the session alone, no meeting is noted, and no steps
-   * follow the copy unless the pieces bring a keep.
-   */
-  keep?: NearbyKeep;
-  /**
-   * As the session option, worked out from the grant's features: where this phone may share while
-   * LangQuest is open, the join is noted as a meeting (`nearbyMet`) for this long (2026-11-24).
-   */
-  notesMetForMs?: number;
-}
-
-/** A newcomer's own pieces for its language, once its copy is whole: the ordinary steps after the copy run on them. */
-export interface NearbyJoinOwn {
-  port: NearbySessionPort;
-  /** The keep on that same language, when it is another client's than the one `granted` answered. */
-  keep?: NearbyKeep;
-  gate: Pick<NearbyGate, 'people'>;
-  /** Signs this person's unsent work with the granted chain. */
-  signer: NearbySigner;
-  files: NearbyFileMoves;
-  library?: NearbyLibrary;
-}
-
-/**
- * The port and keep a newcomer's QR session runs on before it has any stream: a join reads only
- * the clock from its port and the revocation list (none) from its keep, and never reaches the
- * rest, which refuse. The starting copy goes through the target `granted` answers, and the
- * person's own keep, which `granted` answers too, takes over from this one (2026-11-24).
- */
-export function joinOnlyPort(now: () => number): NearbySessionPort {
-  const no = (): Promise<never> => Promise.reject(new Error('a join reads no stream'));
-  return {
-    signUnsigned: no, nearbyHave: no, nearbyUncounted: no, nearbyBatchPage: no, nearbyNextClaims: no, nearbyHoldsLess: no, receiveNearby: no,
-    startNearbyBudget: no, nearbyDoorAgain: no, nearbyApplyRevoked: no,
-    get nearbyWallNow() { return now(); },
-    get nearbyHelloNow() { return now(); },
-    nearbyFarAhead: []
-  };
-}
-
-/**
- * The keeps `joinOnlyKeep` made. A newcomer whose `granted` answered no keep of the person's still
- * runs on one (2026-11-24): the grant's revocation list is then held for the session alone and no
- * meeting is noted, rather than written to a keep that refuses, which would end the join.
- */
-const JOIN_ONLY_KEEPS = new WeakSet<NearbyKeep>();
-
-export function joinOnlyKeep(): NearbyKeep {
-  const no = (): Promise<never> => Promise.reject(new Error('a join keeps nothing'));
-  const keep: NearbyKeep = {
-    holdings: no, saveHoldings: no, revoked: async () => null, saveRevoked: no, noteName: async () => undefined, peers: async () => [], recordPeer: no, met: async () => [], noteMet: no,
-    letIn: async () => [], noteLetIn: no
-  };
-  JOIN_ONLY_KEEPS.add(keep);
-  return keep;
-}
-
-export type NearbySessionEnd =
-  | { how: 'done' }
-  /** Before any message: an opening that did not check, on either side. Nothing was said. */
-  | { how: 'silent' }
-  /** The initiator's opening drew no reply by the deadline. */
-  | { how: 'no-answer' }
-  | { how: 'said'; reason: ByeReason; detail?: string }
-  | { how: 'heard'; reason: ByeReason }
-  | { how: 'dropped' }
-  | { how: 'stalled' }
-  /** The port failed, not the teammate: only the store can throw here. */
-  | { how: 'failed'; error: string };
-
-/** Plain data for the screen. */
-export interface NearbySessionReport {
-  role: NearbyRole;
-  ended: NearbySessionEnd;
-  /** Who was met; `name` only from a two-link chain, which names someone let in offline before the server knows them (14.1, 5, "Teammates"). */
-  peer: { installKey: string; profileId: string; deviceId: string; tag: string; name?: string } | null;
-  /**
-   * The names checked chains gave people let in offline, from Hello, batches and holdings entries
-   * (`chainNameOf`, 2026-11-24, review item 12): a teammate's work shows under their name on every
-   * phone that carries it, not only on the one they met. At most `NEARBY_NAMES_REPORTED`, one each.
-   */
-  names: NearbyChainName[];
-  /** The tag worked out from a chain that checked, when the read gate or the tag heard then refused it: the room does not pick that phone again. */
-  refusedTag: string | null;
-  /** Their hello said a range this build shares nothing with: get a newer app from a teammate or the store. */
-  newerAppNeeded: boolean;
-  /** Their clock and this phone's differ by over five minutes. */
-  clockOff: boolean;
-  /** The link that moved the work. */
-  linkKind: NearbyLink['kind'] | null;
-  /** Attempts in the plan moved past before the link that held, or before it ended (`arrangePlan`). */
-  fallbacks: number;
-  /** The nearby module's code on the error it ended on, for diagnostics; null for any other end. */
-  code: NearbyDiagCode | null;
-  /**
-   * The nearby module's code of the last attempt at Wi-Fi Direct, a hotspot or awdl that would not come up while it was the
-   * one tried, for diagnostics (2026-12-04): a session that fell back to Bluetooth says why. Null when none failed with a code.
-   */
-  upCode: NearbyDiagCode | null;
-  signed: NearbySigned | null;
-  got: { pages: number; events: number; refused: number; droppedPages: number; overBudget: number; counted: number };
-  sent: { batches: number; claims: number; events: number; skipped: number };
-  /** `wanted`: over a pipe with `files-when-wanted`, what each phone said it wanted (review P3); absent otherwise. */
-  /** `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). */
-  /**
-   * `waiting`, from 2026-12-08: files were wanted and no Wi-Fi link could carry them. About how many this phone would have
-   * taken and given (`mine`) and the other (`theirs`), as each said in `wants`, and whose tap would bring a link up
-   * (`tap`). `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
-   */
-  files: {
-    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
-    waiting?: { mine: number; theirs: number; tap: NearbyTapNeed }; limit?: NearbyFileLimit;
-    /** On a newcomer's join, the first backup is next: the files of the work it was given are in (2026-12-09). */
-    backupsBegan?: true;
-  };
-  /** This phone made a hotspot under the switch for a partner whose person tapped (2026-12-08). */
-  hostedForRun?: true;
-  holdings: { taken: number; dropped: number; sent: number };
-  /** A sender said it could not send all it knows of: older work will come from the server. */
-  older: boolean;
-  /** Every author whose newest stamp on a page was far ahead, as this phone's client has kept them since it opened, for the screen's line. */
-  farAhead: readonly { actorId: string; hlc: string }[];
-  /**
-   * Of them, the authors this session took work from stamped far ahead: new to that list, or a newer stamp on it, for
-   * diagnostics (2026-12-04). The list is the client's running total, which every later session repeated.
-   */
-  farAheadTaken: number;
-  /** A newer generation came and held. The room restarts Find when this ends. */
-  handedKey: DiscoveryKey | null;
-  handedKeyRefused: number;
-  revokedTaken: number | null;
-  revokedDropped: number;
-  /** Both final summaries, when it ended with `done`. */
-  finals: { mine: string; theirs: string } | null;
-  /** A verified session committed events or files: the room's idle clock restarts on this and nothing else. */
-  changed: boolean;
-  /**
-   * On a QR link: the two pictures, whether the grant went or came, and why not. `exchange`: the
-   * newcomer's copy was whole and the ordinary steps began on the link after it (2026-11-24), so a
-   * drop from then on cut only work newer than the copy, which any teammate or the server brings;
-   * `exchangeSkip`, why they did not, when it is known. `copyWhole`, the inviter's: the newcomer,
-   * on a build that names `join-exchange` and so sets its person once the passages are filled,
-   * asked for names or documents, so its copy was whole, and a drop from then on cut only those
-   * and what follows them (2026-11-24, review item 3).
-   */
-  join: { pictures: [number, number] | null; granted: boolean; refused: string | null; exchange: boolean; exchangeSkip: NearbyJoinExchangeSkip | null; copyWhole?: true } | null;
-  /** The two phones run another reducer or lines version: no starting copy moves, and the screen names the file needed. */
-  versionsDiffer: boolean;
-  /** What this phone took of a starting copy, and why a teammate gave no more. */
-  copy: StartingCopyTaken | null;
-  copyRefused: string | null;
-  /**
-   * Parts of a starting copy this phone sent, asks it answered with `copy-no`, and why it gave no
-   * organization or language, which leaves the copy short. `progress`, once the sender knows what a
-   * newcomer with nothing asks for: how far the copy has gone, in characters (Let someone in's bar,
-   * 2026-11-25).
-   */
-  copyServed: { parts: number; no: number; stateRefused: CopyNoReason | null; progress?: CopyProgress };
-  /** What this phone took of the library documents its language uses, as any member (`library`), or null when it asked for none. */
-  topUp: LibraryDocsTaken | null;
-  /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */
-  /** `short`: library files and files named by address the other held that waited for want of room on this phone. */
-  libraryFiles: { held: number; theirs: number; got: number; served: number; short: number } | null;
-  /** Between phones that both said `units-held` (2026-11-30): how many passages held whole this phone said, and heard. */
-  unitsHeld?: { said: number; heard: number };
-  /**
-   * The documents this phone lacks were worked out again once the events were in, and they named one no ask before them
-   * covered, or a top-up or copy stopped at a bound (2026-11-24, review item 15): the pair is not recorded as finished,
-   * so the room picks it again and the next session asks for the rest, and then for their files.
-   */
-  docsAgain: boolean;
-  /**
-   * Every change and file either phone wanted came across, both ways, with none failed, capped, cut for a waiting teammate
-   * or short of room; or neither phone wanted a file (2026-12-08). Since the rest of the documents come after the files
-   * (2026-12-07), a session cut later still shared the work, and Share nearby says so rather than "Did not finish"
-   * (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md, amended). Absent until then.
-   */
-  workDone?: true;
-}
 
 const emptyReport = (role: NearbyRole): NearbySessionReport => ({
   role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, upCode: null, signed: null,
@@ -600,211 +52,9 @@ const emptyReport = (role: NearbyRole): NearbySessionReport => ({
   libraryFiles: null, docsAgain: false
 });
 
-/** Whose tap would bring up a Wi-Fi link two phones could not make by themselves (`files.waiting`, 2026-12-08). */
-export type NearbyTapNeed = 'here' | 'there' | 'either' | null;
-
-/** Which of the switch's limits on file bytes a session ran under (`fileBytes`, 2026-12-08): `mid` and `low` battery. */
-export type NearbyFileLimit = 'mid' | 'low';
-
-/** Who hosts what, in the order tried, ending with the pipe (5.12, The short Bluetooth exchange). Both sides work this out from `arrange`, so they agree. */
-export interface NearbyAttempt {
-  kind: HostKind;
-  host: NearbyRole;
-  band5: boolean;
-}
-
-/**
- * Why an inviter's session refused a newcomer (`join.refused`) when its pass has let in `maxUses`
- * people already (2026-11-24, review item 7): teammates keep at most that many newcomers' keys
- * under one pass, and the server refuses the rest at first contact.
- */
-export const NEARBY_PASS_USED_UP = 'pass used up';
-
-/** The names one session reports at most (`names`): far above a team, so a flood of newcomers' chains costs a few bytes. */
-export const NEARBY_NAMES_REPORTED = 64;
-
-/** Hello's ability that says this phone's plan lets a phone that cannot host join a Wi-Fi Direct group as a plain client (phase 5). */
-export const JOIN_DIRECT_ABILITY = 'join-direct';
-/**
- * This phone answers `copy-ask` `held` and serves the library documents its language uses of every
- * format (2026-11-24): with `starting-copy` on the same versions, and with `library` on any.
- */
-export const COPY_LIBRARY_ABILITY = 'copy-library';
-/**
- * This phone answers `copy-ask` `labels` (2026-11-24, review item 13): the names its language's library items go by
- * in a language, from what it keeps. Asked only of a phone that names it, since an older one ends the session on a
- * part it does not know.
- */
-export const COPY_LABELS_ABILITY = 'copy-labels';
-/**
- * This phone answers `copy-ask` `shared` (2026-11-24, review item 9): the rows of the Bibles other organizations share
- * that its team reads, and serves their documents as the language's own. Asked only of a phone that names it.
- */
-export const COPY_SHARED_ABILITY = 'copy-shared';
-/**
- * This phone takes documents after the events over the Bluetooth pipe, and serves a teammate's asks until its `done`
- * (2026-11-24, review P4): on a slow link the events go first, and documents only within their share. When both name
- * it on a pipe, both do; else documents come before Have, as an older phone expects.
- */
-export const DOCS_AFTER_EVENTS_ABILITY = 'docs-after-events';
-/**
- * Over a Bluetooth pipe this phone brings the link that moves files up only when either phone wants files after the
- * events, or a starting copy now (`arrange`'s `soon`), and leaves holdings for that link (2026-11-24, review P3): before,
- * every session formed a Wi-Fi Direct group first, even one that moved a few KB of events. Both must say it.
- */
-export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
-/**
- * This phone asks for the few documents its language is set up with where it asked for every document before
- * (`docs-after-events` says where), and for the rest of its list after the files, and answers a teammate's asks until
- * both have said `done`, which then comes before the holding a link that moved files sends (2026-12-07, LAN-388): over
- * the Bluetooth pipe a language's guides and Bible books held a session for a minute before either phone said it wanted
- * files, and sessions cut by then never moved a recording; over Wi-Fi they went before the events, with no limit. Both
- * must say it; else the documents go where `docs-after-events` puts them, as an older phone expects.
- */
-export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
-/** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
-const LINK_KEYS = new WeakMap<object, Map<string, string>>();
-const LINK_KEYS_KEPT = 50_000;
-
-/** The key `lib-held` names a study file by: its address's SHA-256, worked out once a run (review P7). The room's want uses it too (2026-12-01). */
-export async function libraryLinkKey(sha256: NearbyCrypto['sha256'], url: string): Promise<string> {
-  let keys = LINK_KEYS.get(sha256);
-  if (!keys) LINK_KEYS.set(sha256, (keys = new Map()));
-  let key = keys.get(url);
-  if (key === undefined) {
-    key = bytesToHex(await sha256(utf8Encode(url)));
-    if (keys.size >= LINK_KEYS_KEPT) keys.clear();
-    keys.set(url, key);
-  }
-  return key;
-}
-/** The characters of documents one session takes over the Bluetooth pipe (20 to 70 KB/s), past which the rest waits for the next. */
-export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
-
-/**
- * The most file bytes a session moves with one teammate while LangQuest is open, both ways together
- * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): about 100 minutes of
- * recordings. Files go most wanted first, and the rest wait for the next meeting. Share nearby, which
- * the person opened to spend the time, and a join have no limit. Checked against what has moved,
- * never a file's size before it moves (mostly not known), so a session always moves at least one file
- * and can go past it by one.
- */
-export const NEARBY_OPEN_FILE_BYTES = 100 * 1024 * 1024;
-/**
- * This phone says in step 7 which library files it holds (`lib-held`), serves them, and asks for
- * those it lacks (2026-11-24). Only when both phones name it, and only on a link that moves files.
- */
-export const LIBRARY_FILES_ABILITY = 'library-files';
-/**
- * With `library-files`, this phone says on its first `lib-held` which addresses its documents name that their source
- * refused, and takes a teammate's word for the same (2026-12-01): a newcomer let in offline never asked the source, and
- * waited for those files on every passage. Only when both phones name it.
- */
-export const LINKS_REFUSED_ABILITY = 'links-refused';
-/**
- * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
- * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that
- * does not keeps an empty list for it, so the room does not meet it again only to ask.
- */
-export const UNITS_HELD_ABILITY = 'units-held';
-/**
- * On a QR link (2026-11-24, review item 2): after a whole starting copy the newcomer sends `have`,
- * and the two phones run the ordinary steps on the same link (have, holdings, events, files when
- * both say `files`, done), so the newcomer holds what the inviter's phone holds, not only its last
- * checkpoint. Only when both Hellos name it: an older inviter waits for `bye` after the copy, and an
- * older newcomer sends it. A newcomer names it, and `files` with it, before the grant.
- */
-export const JOIN_EXCHANGE_ABILITY = 'join-exchange';
-/**
- * On a QR link (Carl, 2026-12-09): the inviter's `lib-held` names only the library files of the
- * passages it gave the newcomer to work on (`NearbyJoinInviter.keptLibrary`) and key words' audio,
- * so the join brings that book's guides and no other's. A newcomer whose inviter names it takes all
- * of them, as its kept passages' (`reference.lacking`'s `join`), since its app has not yet worked out
- * what they need; with an older inviter it takes only what any phone takes. A newcomer's files then
- * bring its source chapters before backups, and its report says when backups begin
- * (`files.backupsBegan`), once its work's files are in.
- */
-export const JOIN_WORK_SET_ABILITY = 'join-work-set';
-
-/**
- * `joinDirect` is true only when both Hellos list `JOIN_DIRECT_ABILITY`: a phone on older
- * code works out the plan without it, and both sides must agree attempt by attempt.
- */
-export function arrangePlan(
-  i: Radios, r: Radios, order: readonly Exclude<HostKind, 'bluetooth'>[] = ['wifi-direct', 'awdl', 'hotspot'], opts: { joinDirect?: boolean } = {}
-): NearbyAttempt[] {
-  const plan: NearbyAttempt[] = [];
-  const plain = opts.joinDirect === true;
-  for (const kind of order) {
-    if (kind === 'wifi-direct') {
-      // Both host and join by name, or one hosts and the other joins as a plain client (an iPhone).
-      const host: NearbyRole | null = i.directByName && r.directByName ? 'r' : plain && r.directByName && i.joinDirect ? 'r' : plain && i.directByName && r.joinDirect ? 'i' : null;
-      if (!host) continue;
-      // 5 GHz only when both report it, then any band.
-      if (i.band5 && r.band5) plan.push({ kind, host, band5: true });
-      plan.push({ kind, host, band5: false });
-    } else if (kind === 'awdl') {
-      // Two iPhones, over Apple's own direct Wi-Fi; a phone that does not name it never has it.
-      if (i.awdl && r.awdl) plan.push({ kind, host: 'r', band5: false });
-    } else if (r.hotspot && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
-    else if (i.hotspot && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
-    // Under the switch a phone makes a hotspot only for a partner whose person tapped, and never joins one (2026-12-08).
-    else if (r.hostsForRun && i.run && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
-    else if (i.hostsForRun && r.run && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
-  }
-  // The GATT server speaks last, so a pipe always carries on on both sides.
-  plan.push({ kind: 'bluetooth', host: 'r', band5: false });
-  return plan;
-}
-
-/** The hand-on's three conditions: from a key the server gave, above the session's, and from a phone that has seen what made it. */
-export function mayHandOn(mine: { gen: number; direct: boolean; certOrgSeq: number }, sessionGen: number, orgSeqHere: number): boolean {
-  return mine.direct && mine.gen > sessionGen && orgSeqHere >= mine.certOrgSeq;
-}
-
-/** Android's usual form, fresh for each group, so that a group's name does not stand out. */
-export function wifiDirectOptions(crypto: Pick<NearbyCrypto, 'randomBytes'>, band5: boolean): HostOptions {
-  const word = (size: number, letters: string) => [...crypto.randomBytes(size)].map((b) => letters[b % letters.length]!).join('');
-  const alnum = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  return { ssid: `DIRECT-${word(2, alnum)}-Android_${word(4, 'abcdef0123456789')}`, passphrase: base64urlEncode(crypto.randomBytes(16)), band5 };
-}
-
-/** A Bonjour service name used once, so nothing in it marks this phone or this app; the service type is `Info.plist`'s. */
-export function awdlOptions(crypto: Pick<NearbyCrypto, 'randomBytes'>): HostOptions {
-  const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  return { ssid: [...crypto.randomBytes(12)].map((b) => letters[b % letters.length]!).join(''), band5: false };
-}
-
-/** What a `host` message carries: the radio's answer without its link, or the message without its `t`. */
-function hostDetailsOf(h: HostDetails): HostDetails {
-  const out: HostDetails = { kind: h.kind };
-  if (h.ssid !== undefined) out.ssid = h.ssid;
-  if (h.passphrase !== undefined) out.passphrase = h.passphrase;
-  if (h.port !== undefined) out.port = h.port;
-  if (h.band !== undefined) out.band = h.band;
-  if (h.security !== undefined) out.security = h.security;
-  return out;
-}
-
-/** The other phone said goodbye. */
-class HeardBye extends Error {
-  constructor(readonly reason: ByeReason) {
-    super(reason);
-  }
-}
-
-/** This phone ends it, with this reason. */
-class SayBye extends Error {
-  constructor(readonly reason: ByeReason, readonly detail?: string) {
-    super(reason);
-  }
-}
-
 /** Phase 6's messages, each read only by a phone in the part that uses it, and otherwise as a message it does not know. */
 const JOIN_MESSAGES: ReadonlySet<Message['t']> = new Set<Message['t']>(['join-ask', 'join-grant']);
 const COPY_ANSWERS: ReadonlySet<Message['t']> = new Set<Message['t']>(['copy-part', 'copy-no']);
-
-const isDrop = (err: unknown) => err instanceof OfflineError;
 
 /** The organization and language a grant's invite link names through its pass, before the chain is checked; null when it has none. */
 function grantPassOf(chain: readonly ChainLink[]): { orgId: string; languageId: string } | null {
@@ -813,22 +63,6 @@ function grantPassOf(chain: readonly ChainLink[]): { orgId: string; languageId: 
   return pass && typeof pass.orgId === 'string' && typeof pass.languageId === 'string' ? { orgId: pass.orgId, languageId: pass.languageId } : null;
 }
 const nameOf = (err: unknown) => (err instanceof Error ? err.name : 'non-error');
-
-/**
- * A session's two asks for documents as one (2026-12-07): the counts add, and what is missing is the later walk's,
- * which saw the whole list and the setup's lacking among it.
- */
-function addTaken(before: LibraryDocsTaken | null, now: LibraryDocsTaken): LibraryDocsTaken {
-  if (!before) return now;
-  const sum = (a: number | undefined, b: number | undefined) => (a ?? 0) + (b ?? 0);
-  const unreadable = sum(before.unreadable, now.unreadable);
-  const labels = sum(before.labels, now.labels);
-  const shared = sum(before.shared, now.shared);
-  return {
-    kept: before.kept + now.kept, refused: before.refused + now.refused, missing: now.missing, capped: before.capped || now.capped,
-    ...(unreadable > 0 ? { unreadable } : {}), ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {})
-  };
-}
 
 export class NearbySession {
   /** Replaced once, on a newcomer, by its own pieces after the grant and after a whole copy (`takeOwn`): never on any other phone. */
@@ -854,37 +88,20 @@ export class NearbySession {
   private lastMoved = 0;
   /** Local work and files say nothing while they run, so the stall clock waits. */
   private localWork = 0;
-  private moving = 0;
-  /** File bytes this session has moved, both ways, against `fileBytes`. */
-  private fileBytesMoved = 0;
-  /** The files the person asked to save from this teammate now (`NearbyFileMoves.asked`): first, and outside `fileBytes`. */
-  private askedFiles: ReadonlySet<string> = NONE_ASKED;
   /**
    * The inviter of a join both Hellos say goes on after the copy, once the copy's state is all
    * given: the newcomer keeps its documents and opens its own language before its `have`, which the
    * link does not show, so its silence gets a file's time rather than a message's (2026-11-24).
    */
   private newcomerOpening = false;
-  private verdict: Extract<ChainVerdict, { ok: true }> | null = null;
   private revoked: { signed: { text: string; kid: string; sig: string }; list: RevocationList } | null = null;
   private holdings: Holdings = new Map();
-  private readonly fileNos = new Map<string, (reason: string) => void>();
-  /**
-   * Asks whose file failed on this phone's end before the teammate answered (too big for the room left, a write that
-   * failed): its link tells the teammate's, which may still answer `file-no`, after this phone's `files-done` (2026-12-02).
-   */
-  private readonly gaveUp = new Set<string>();
   /** A message read while waiting on a copy's answer, kept for the step it belongs to. */
   private readonly stash: Message[] = [];
-  private sender: StartingCopySender | null = null;
-  private librarySender: LibraryDocsSender | null = null;
-  /** In step 7 with `library-files`: the library files this phone's language names, and those of them the other holds. */
-  private libraryFiles: Map<string, LibraryFile> | null = null;
-  /** The addresses its documents name, by the SHA-256 of each (`lib-held` and `file-ask` carry that). */
-  private libraryLinks: Map<string, string> | null = null;
-  private readonly theirLibrary = new Set<string>();
-  /** Every document the walks before the events found on this language's list (`LibraryDocsAsk.seen`, review item 15). */
-  private docsSeen: Set<string> | null = null;
+  /** Starting copies and library documents, both ways (`NearbyCopyStep`). */
+  private readonly copyStep: NearbyCopyStep;
+  /** Step 7 and the passages held whole (`NearbyFilesStep`). */
+  private readonly filesStep: NearbyFilesStep;
 
   constructor(options: NearbySessionOptions) {
     this.opt = options;
@@ -893,6 +110,13 @@ export class NearbySession {
     this.link = options.link;
     this.report = emptyReport(options.role);
     if (options.fileLimit) this.report.files.limit = options.fileLimit;
+    const wire: NearbyStepWire = {
+      opt: () => this.opt, crypto: this.crypto, report: this.report, link: () => this.link, myCan: () => this.myCan, theirHello: () => this.theirHello,
+      send: (m) => this.send(m), next: () => this.next(), took: () => { this.reading = null; }, take: () => this.take(), takeLink: () => this.takeLink(),
+      expect: (t) => this.expect(t), stash: this.stash, local: (work) => this.local(work), moved: () => this.moved()
+    };
+    this.copyStep = new NearbyCopyStep(wire, () => this.heldPlan !== null);
+    this.filesStep = new NearbyFilesStep(wire, { holdings: () => this.holdings, linkUp: () => !this.over && !this.stopped && !this.stalled, tune: this.tune });
   }
 
   /** Ends with `bye` `stopped` where anything can be said, and the next session resumes from the vector. */
@@ -931,30 +155,30 @@ export class NearbySession {
     await this.arrange();
     // Phase 6: a copy asked of a teammate after an ordinary Hello comes between steps 2 and 4, and so do documents any member lacks.
     this.report.linkKind = this.link.kind;
-    await this.askCopy();
+    await this.copyStep.askCopy();
     // Both say `docs-after-files` (2026-12-07): where every document went, only the few the language is set up with.
-    const split = this.docsAfterFiles();
+    const split = this.copyStep.docsAfterFiles();
     const asks = !this.report.copy;
-    if (asks && !this.docsLater()) await this.topUp(split ? 'setup' : 'whole');
+    if (asks && !this.copyStep.docsLater()) await this.copyStep.topUp(split ? 'setup' : 'whole');
     let moveFiles = this.movesFiles();
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
     // On the Bluetooth pipe, documents after the events, within their share (review P4).
-    if (asks && this.docsLater()) await this.topUp(split ? 'setup' : 'whole');
-    if (!split) await this.docsAfterEvents();
+    if (asks && this.copyStep.docsLater()) await this.copyStep.topUp(split ? 'setup' : 'whole');
+    if (!split) await this.copyStep.docsAfterEvents();
     // The link that moves files, held back until now: up only if either phone wants files (review P3).
     if (this.heldPlan) {
       moveFiles = await this.linkIfWanted();
       if (moveFiles) await this.holdingsStep(them);
     }
-    if (moveFiles) await this.filesStep();
+    if (moveFiles) await this.filesStep.run();
     if (this.workAcross(moveFiles)) this.report.workDone = true;
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
-      if (asks) await this.topUp('rest');
-      await this.docsAfterEvents();
+      if (asks) await this.copyStep.topUp('rest');
+      await this.copyStep.docsAfterEvents();
     }
     await this.doneStep(moveFiles);
   }
@@ -981,10 +205,10 @@ export class NearbySession {
     const plan = this.heldPlan!;
     this.heldPlan = null;
     const { want: mine, count } = await this.local(() => this.wantsFiles()).catch(() => ({ want: true, count: 0 }));
-    const late = this.docsServedLate();
+    const late = this.copyStep.docsServedLate();
     const [, theirs] = await Promise.all([
       this.send({ t: 'wants', files: mine, count }),
-      this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
+      this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
     ]);
     this.report.files.wanted = { mine, theirs: theirs.files };
     if (!mine && !theirs.files) return false;
@@ -1035,41 +259,6 @@ export class NearbySession {
     if (!reference?.neededLacking || !this.opt.library) return { want: false, count: 0 };
     const named = await libraryFilesNamed(this.opt.library);
     return { want: await reference.neededLacking([...named.files.values()], named.links), count: 0 };
-  }
-
-  /**
-   * Once the events are in (2026-11-24, review item 15): the documents were asked for from the state as it was before
-   * them, and an event in this session can name a template, flow, book names or material no ask covered. They are worked
-   * out again, and when the list grew past what was seen, or a top-up or copy stopped at a bound, the pair is not
-   * recorded as finished, so the room picks it again. Only with a teammate that serves documents: no other can help.
-   */
-  private async docsAfterEvents(): Promise<void> {
-    const { opt, report } = this;
-    if (!opt.library || !this.docsSeen || !this.theirHello?.can.includes(COPY_LIBRARY_ABILITY)) return;
-    const seen = this.docsSeen;
-    // What the walk before the events found is this language's list too: kept, so it is served once newer data lists other versions (review item 17).
-    await this.local(async () => { await this.listedDocs()?.note([...seen]).catch(() => undefined); });
-    if (report.topUp?.capped || report.copy?.docs.capped) {
-      report.docsAgain = true;
-      return;
-    }
-    const lacking = await this.local(() => docsLackingOf(opt.library!));
-    if (lacking.some((h) => !seen.has(h))) report.docsAgain = true;
-  }
-
-  /** Both sides work this out alike: documents wait for the events on a link that moves no files, when both said so (review P4). */
-  private docsLater(): boolean {
-    return !this.link.canMoveFiles && this.myCan.includes(DOCS_AFTER_EVENTS_ABILITY) && !!this.theirHello?.can.includes(DOCS_AFTER_EVENTS_ABILITY);
-  }
-
-  /** Both sides work this out alike: the rest of the documents come after the files, on any link (2026-12-07). */
-  private docsAfterFiles(): boolean {
-    return this.myCan.includes(DOCS_AFTER_FILES_ABILITY) && !!this.theirHello?.can.includes(DOCS_AFTER_FILES_ABILITY);
-  }
-
-  /** A teammate may still be asking for documents when this phone has gone on to `wants` or `done`: either rule above. */
-  private docsServedLate(): boolean {
-    return this.docsLater() || this.docsAfterFiles();
   }
 
   /** Both sides work this out alike: the link, and what both said in `can`. */
@@ -1144,7 +333,7 @@ export class NearbySession {
         return;
       }
       if (this.localWork > 0) continue;
-      if (this.opt.time.now() - this.lastMoved >= (this.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs)) {
+      if (this.opt.time.now() - this.lastMoved >= (this.filesStep.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs)) {
         this.stalled = true;
         await this.closeQuietly(this.link);
         return;
@@ -1176,39 +365,45 @@ export class NearbySession {
     return true;
   }
 
+  /** X25519MLKEM768, the only opening (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). A phone that cannot open it reads it as a stranger's and says nothing. */
   private async openAsInitiator(): Promise<NearbySessionKeys | null> {
-    const { kSess, salt } = this.opt.opening;
+    const { kSess, salt, pin } = this.opt.opening;
     const kOpen = openingKeyOf(this.crypto, kSess);
     const mine = makeOpeningI(this.crypto, kOpen, salt);
     await this.link.sendOpening(mine.bytes);
-    const reply = await this.link.receiveOpening(NEARBY_OPENING_BYTES, this.tune.replyMs);
+    const reply = await this.link.receiveOpening(NEARBY_OPENING_R_BYTES, this.tune.replyMs);
     if (reply === null) {
       this.report.ended = { how: 'no-answer' };
       return null;
     }
     const checked = checkOpeningR(this.crypto, kOpen, salt, mine.bytes, reply);
-    const { pin } = this.opt.opening;
     // On a QR link, only the opening the code pinned: a rogue group that learned the secret from a photo of the code gets silence.
     const theirs = checked && (!pin || sameBytes(openingPinOf(this.crypto, checked.eph, checked.nonce), pin)) ? checked : null;
-    const keys = theirs && sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: mine.eph, ephR: theirs.eph, nonceI: mine.nonce, nonceR: theirs.nonce });
+    const keys = theirs && sessionKeysOfI(this.crypto, kSess, mine, theirs);
     if (!keys) this.report.ended = { how: 'silent' };
     return keys;
   }
 
   private async openAsResponder(): Promise<NearbySessionKeys | null> {
-    const { kSess, salt, seen } = this.opt.opening;
+    const { kSess, salt, seen, drawn } = this.opt.opening;
     const { openCloseMinMs: low, openCloseMaxMs: high } = this.tune;
     const started = this.opt.time.now();
     const [a, b] = this.crypto.randomBytes(2);
     const deadline = low + ((a! * 256 + b!) % (Math.max(high, low) - low + 1));
-    const bytes = await this.link.receiveOpening(NEARBY_OPENING_BYTES, deadline);
+    const bytes = await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, deadline);
     const kOpen = openingKeyOf(this.crypto, kSess);
     const theirs = bytes && checkOpeningI(this.crypto, kOpen, salt, bytes);
     const nonce = theirs ? base64urlEncode(theirs.nonce) : '';
     if (!bytes || !theirs || seen?.has(nonce)) return this.silence(started, deadline, bytes !== null);
     seen?.add(nonce);
-    const mine = makeOpeningR(this.crypto, kOpen, salt, bytes, this.opt.opening.drawn);
-    const keys = sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: theirs.eph, ephR: mine.eph, nonceI: theirs.nonce, nonceR: mine.nonce });
+    let mine: ReturnType<typeof makeOpeningR>;
+    try {
+      mine = makeOpeningR(this.crypto, kOpen, salt, bytes, theirs.ek, drawn);
+    } catch {
+      // An encapsulation key FIPS 203 refuses: the tag checked, so only a holder of `kSess` sent it, and still it gets silence.
+      return this.silence(started, deadline, true);
+    }
+    const keys = sessionKeysOfR(this.crypto, kSess, mine, theirs);
     if (!keys) return this.silence(started, deadline, true);
     await this.link.sendOpening(mine.bytes);
     return keys;
@@ -1220,7 +415,7 @@ export class NearbySession {
     for (let more = heardBytes; more;) {
       const left = deadline - (this.opt.time.now() - started);
       if (left <= 0) break;
-      more = (await this.link.receiveOpening(NEARBY_OPENING_BYTES, left)) !== null;
+      more = (await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, left)) !== null;
     }
     return null;
   }
@@ -1257,7 +452,7 @@ export class NearbySession {
       if (m.t === 'bye') throw new HeardBye(m.reason);
       // The teammate's no to an ask this phone already gave up on says nothing new, whichever step this side is on: once
       // in step 8 it ended a session that had brought every file it could (2026-12-02, Carl's offline save of Matthew).
-      if (m.t === 'file-no' && this.gaveUp.delete(m.transferId)) continue;
+      if (m.t === 'file-no' && this.filesStep.gaveUp.delete(m.transferId)) continue;
       if (JOIN_MESSAGES.has(m.t) && !this.opt.join) continue;
       if (m.t === 'copy-ask' && !this.opt.copy && !this.opt.library && !this.opt.join) continue;
       if (COPY_ANSWERS.has(m.t) && !this.opt.takeCopy && !this.opt.library && this.opt.join?.as !== 'newcomer') continue;
@@ -1406,7 +601,6 @@ export class NearbySession {
     // The read gate: Global Viewers hold no privileges in a language, so they are out.
     if (opt.gate.people(verdict).privilegesIn(holder.profileId, opt.languageId).size === 0) throw new SayBye('not-member');
     this.report.refusedTag = null;
-    this.verdict = verdict;
     this.theirHello = hello;
     this.report.peer = { installKey: holder.installKey, profileId: holder.profileId, deviceId: holder.deviceId, tag, ...(holder.name ? { name: holder.name } : {}) };
     this.noteName(chainNameOf(verdict));
@@ -1429,12 +623,6 @@ export class NearbySession {
 
   // ---- phase 6: letting someone in, and the starting copy (section 14.1) ---------
 
-  /** Both phones run this reducer and lines version, so a starting copy can move between them. */
-  private sameVersions(): boolean {
-    const h = this.theirHello;
-    return !!h && h.reducerVersion === REDUCER_VERSION && h.linesVersion === LINES_VERSION;
-  }
-
   /** Hello on a QR link: empty from both sides, clocks within five minutes, and the same versions, or no join. */
   private checkJoinHello(hello: HelloMessage): void {
     const { opt } = this;
@@ -1444,7 +632,7 @@ export class NearbySession {
     this.report.clockOff = Math.abs(hello.wallMs - opt.port.nearbyWallNow) > CLOCK_AHEAD_TOLERANCE_MS;
     // A new phone's date is often wrong; a pass's expiry and every later check need it right.
     if (this.report.clockOff) throw new SayBye('protocol', 'clock');
-    if (!this.sameVersions()) {
+    if (!this.copyStep.sameVersions()) {
       this.report.versionsDiffer = true;
       throw new SayBye('protocol', 'versions');
     }
@@ -1545,7 +733,7 @@ export class NearbySession {
         // and its copy is whole, said as the ask comes, since a drop while answering it ends this loop (review item 3).
         const opening = goesOn && (m.part === 'names' || m.part === 'held' || m.part === 'doc');
         if (opening) report.join!.copyWhole = true;
-        await this.serveCopy(m);
+        await this.copyStep.serveCopy(m);
         this.newcomerOpening = opening;
       } else if (m.t === 'have' && goesOn) {
         this.stash.push(m);
@@ -1581,7 +769,7 @@ export class NearbySession {
   private async noteJoined(key: string, profileId: string): Promise<void> {
     const { keep, notesMetForMs, freshWithinMs, port } = this.opt;
     // A newcomer whose `granted` answered no keep of the person's notes nothing: a join keeps nothing.
-    if (!profileId || JOIN_ONLY_KEEPS.has(keep)) return;
+    if (!profileId || isJoinOnlyKeep(keep)) return;
     await keep.noteName(key, profileId);
     if (notesMetForMs === undefined || freshWithinMs !== undefined) return;
     const now = port.nearbyHelloNow;
@@ -1600,8 +788,8 @@ export class NearbySession {
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
-    await this.docsAfterEvents();
-    if (moveFiles) await this.filesStep();
+    await this.copyStep.docsAfterEvents();
+    if (moveFiles) await this.filesStep.run();
     await this.doneStep(moveFiles);
   }
 
@@ -1655,7 +843,7 @@ export class NearbySession {
     const target = answered.target ?? join.target;
     // Said once the passages are filled, before names, documents and the steps after the copy, which setting the person
     // waits on none of (2026-11-24, review items 2 and 3).
-    if (target) await this.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined);
+    if (target) await this.copyStep.takeCopyFrom(target, join.whole ? () => join.whole!() : undefined);
     if (this.report.copy?.whole && join.exchange && await this.ownSteps(join.exchange)) return this.exchange();
     await this.send({ t: 'bye', reason: 'done' }).catch((err: unknown) => { if (!isDrop(err)) throw err; });
   }
@@ -1708,7 +896,7 @@ export class NearbySession {
     const best = [held, this.revoked].reduce((a, b) => (b && (!a || b.list.seq > a.list.seq) ? b : a), null as typeof held);
     if (listed && listed.list.seq > (best?.list.seq ?? 0)) {
       // With no keep of the person's answered, the list is the session's alone: it still checks by it.
-      if (!JOIN_ONLY_KEEPS.has(keep)) await keep.saveRevoked(listed.signed);
+      if (!isJoinOnlyKeep(keep)) await keep.saveRevoked(listed.signed);
       this.revoked = listed;
       this.report.revokedTaken = listed.list.seq;
       return;
@@ -1722,7 +910,7 @@ export class NearbySession {
    * or from `granted`, since a join's own keeps nothing.
    */
   private ownAsSaid(own: NearbyJoinOwn): boolean {
-    if (!own.keep && JOIN_ONLY_KEEPS.has(this.opt.keep)) return false;
+    if (!own.keep && isJoinOnlyKeep(this.opt.keep)) return false;
     return !this.myCan.includes(LIBRARY_FILES_ABILITY) || (!!own.library && !!own.files.reference);
   }
 
@@ -1733,184 +921,12 @@ export class NearbySession {
     };
   }
 
-  /**
-   * A teammate's answer to one ask, only after its read gate passed this chain. A starting copy's
-   * parts only on the same versions. Documents, named by their hash, on any versions: from the
-   * member's own library on an ordinary link, else as the starting copy has them.
-   */
-  private async serveCopy(ask: Extract<Message, { t: 'copy-ask' }>): Promise<void> {
-    const { opt, report } = this;
-    const granted = !opt.join || report.join?.granted === true;
-    const docsOnly = ask.part === 'held' || ask.part === 'doc' || ask.part === 'labels' || ask.part === 'shared';
-    let answer: Awaited<ReturnType<StartingCopySender['answer']>>;
-    if (!granted) answer = 'not-allowed';
-    else if (docsOnly && opt.library && !opt.join) {
-      this.librarySender ??= LibraryDocsSender.of(opt.library, this.listedDocs());
-      answer = await this.local(() => this.librarySender!.answer(ask)).catch((): 'not-here' => 'not-here');
-    } else if (!opt.copy) answer = 'not-allowed';
-    else if (!this.sameVersions()) answer = 'versions';
-    else {
-      this.sender ??= new StartingCopySender(opt.copy, opt.languageId, this.listedDocs());
-      answer = await this.local(() => this.sender!.answer(ask)).catch((): 'not-here' => 'not-here');
-    }
-    if (typeof answer === 'string') {
-      report.copyServed.no += 1;
-      if (ask.part === 'state') report.copyServed.stateRefused ??= answer;
-      await this.send({ t: 'copy-no', reason: answer });
-      return;
-    }
-    report.copyServed.parts += 1;
-    // Before it goes, so the screen hears it with the part (`moved`).
-    const progress = this.sender?.progress();
-    if (progress) report.copyServed.progress = progress;
-    await this.send({ t: 'copy-part', ...answer });
-  }
-
-  /** What this language's earlier lists named on this phone (`nearbyListed`, review item 17), when its keep holds them. */
-  private listedDocs(): NearbyListedDocs | undefined {
-    const { keep } = this.opt;
-    return keep.listedDocs && keep.noteListedDocs ? { before: () => keep.listedDocs!(), note: (list) => keep.noteListedDocs!(list) } : undefined;
-  }
-
-  /** One ask and its answer. A `have` that came first is kept for step 4, and the other side's own asks are answered meanwhile, so two phones asking at once both go on. */
-  /**
-   * Asks to the other phone, several at once (review P5): each goes out in the order asked, and the other answers them
-   * in the order they came, as every build does, so the answers are matched to the asks in turn. One reader takes them,
-   * and serves the other's own asks that come between.
-   */
-  private copyAsker(): CopyAsker {
-    return (ask) => {
-      const answer = new Promise<Extract<Message, { t: 'copy-part' | 'copy-no' }>>((resolve, reject) => { this.awaiting.push({ resolve, reject }); });
-      const sent = (this.askSent = this.askSent.then(() => this.send({ t: 'copy-ask', ...ask })));
-      sent.then(() => this.readAnswers(), (err: unknown) => this.failAsks(err));
-      return answer;
-    };
-  }
-
-  /** Asks sent and not yet answered, oldest first. */
-  private readonly awaiting: { resolve: (m: Extract<Message, { t: 'copy-part' | 'copy-no' }>) => void; reject: (err: unknown) => void }[] = [];
-  private askSent: Promise<void> = Promise.resolve();
-  private answering: Promise<void> | null = null;
-
-  private failAsks(err: unknown): void {
-    for (const w of this.awaiting.splice(0)) w.reject(err);
-  }
-
-  private readAnswers(): void {
-    if (this.answering) return;
-    this.answering = (async () => {
-      try {
-        while (this.awaiting.length > 0) {
-          const m = await this.takeLink();
-          if (m.t === 'copy-part' || m.t === 'copy-no') this.awaiting.shift()!.resolve(m);
-          // One Have comes per session: a second while a newcomer waits on a part is a teammate filling its memory (security review, 2026-11-10).
-          else if (m.t === 'have' && !this.opt.join && !this.stash.some((x) => x.t === 'have')) this.stash.push(m);
-          // Documents after the events: a teammate that lacked none may say it is done while this phone still asks (review P4).
-          else if (m.t === 'done' && this.docsServedLate() && !this.stash.some((x) => x.t === 'done')) this.stash.push(m);
-          // So may it say whether it wants files (review P3).
-          else if (m.t === 'wants' && this.heldPlan && !this.stash.some((x) => x.t === 'wants')) this.stash.push(m);
-          else if (m.t === 'copy-ask') await this.serveCopy(m);
-          else throw new SayBye('protocol', `${m.t} during a copy`);
-        }
-      } catch (err) {
-        this.failAsks(err);
-      } finally {
-        this.answering = null;
-        // An ask that came while the last answer was taken is read now.
-        if (this.awaiting.length > 0) this.readAnswers();
-      }
-    })();
-  }
-
-  /** How this phone asks the other for documents: only what it holds when it can say, and with `pipeShare` a share of the Bluetooth pipe. */
-  private docsAsk(pipeShare: boolean): LibraryDocsAsk {
-    this.docsSeen ??= new Set();
-    return {
-      seen: this.docsSeen,
-      held: !!this.theirHello?.can.includes(COPY_LIBRARY_ABILITY),
-      ...(pipeShare && !this.link.canMoveFiles ? { budgetChars: NEARBY_TOP_UP_PIPE_CHARS } : {}),
-      local: (work) => this.local(work),
-      ...(this.theirHello?.can.includes(COPY_LABELS_ABILITY) ? { labels: true } : {}),
-      ...(this.theirHello?.can.includes(COPY_SHARED_ABILITY) ? { shared: true } : {})
-    };
-  }
-
-  /**
-   * A copy from this teammate. The report holds it as whole as soon as the passages are filled,
-   * before names and documents (2026-11-24, review item 3), and `whole` is heard then, so a link
-   * that goes during them still leaves the person set. Such a drop ends the session as dropped,
-   * with the copy whole and `docs.cut`, rather than going on to steps no link can carry.
-   */
-  private async takeCopyFrom(target: Omit<StartingCopyTarget, 'sha256'>, whole?: () => Promise<void>): Promise<void> {
-    try {
-      // A newcomer's copy takes every document it can over any link: setting the person waits on none of them.
-      const taken = await takeStartingCopy(this.copyAsker(), { ...target, sha256: this.crypto.sha256 }, this.docsAsk(false), async (soFar) => {
-        this.report.copy = soFar;
-        if (soFar.filled > 0) this.report.changed = true;
-        this.moved();
-        if (whole) await this.local(whole);
-      });
-      this.report.copy = taken;
-      if (taken.filled > 0) this.report.changed = true;
-      if (taken.docs.cut) throw new OfflineError('the link went after the copy was whole');
-    } catch (err) {
-      if (!(err instanceof CopyRefused)) throw err;
-      this.report.copyRefused = err.reason;
-    }
-  }
-
-  /** After an ordinary Hello: a newcomer whose copy is not whole yet asks a teammate that offers one, on the same versions. */
-  private async askCopy(): Promise<void> {
-    const target = this.opt.takeCopy;
-    if (!target || !this.theirHello?.can.includes('starting-copy')) return;
-    // A room passes a target while its person's copy may be short or lost; once it is whole, nobody is asked (review item 26).
-    if (target.wanted && !(await this.local(() => target.wanted!()))) return;
-    // A teammate on another version can never finish it: say so, so the newcomer is told why and looks for another.
-    if (!this.sameVersions()) {
-      this.report.versionsDiffer = true;
-      this.report.copyRefused = 'versions';
-      return;
-    }
-    await this.takeCopyFrom(target);
-  }
-
-  /**
-   * After an ordinary Hello, any member (14.1, 2026-11-24): the documents its language uses that it
-   * lacks, from a teammate that serves them, so a copy that came short, or a guide a teammate
-   * fetched online, reaches this phone. Nothing is asked when nothing is lacking.
-   */
-  private async topUp(part: 'whole' | 'setup' | 'rest'): Promise<void> {
-    const library = this.opt.library;
-    if (!library || !this.theirHello?.can.includes(COPY_LIBRARY_ABILITY)) return;
-    // Each document kept shows in the progress line as it comes (2026-12-07): after the files, the session's last minute.
-    const before = this.report.topUp;
-    let kept = 0;
-    const onKept = () => {
-      kept += 1;
-      this.report.topUp = addTaken(before, { kept, refused: 0, missing: 0, capped: false });
-      this.opt.onProgress?.(this.report);
-    };
-    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }), onKept };
-    // The rest after the files (2026-12-07) is documents only: the rows and the names came with the setup.
-    const withNames = part !== 'rest';
-    // The rows of the Bibles other organizations share that the team reads first, so the list the documents come from names them (review item 9).
-    const shared = withNames && how.shared && library.shared ? await takeShared(this.copyAsker(), library.shared) : 0;
-    const docs = await takeLibraryDocs(this.copyAsker(), library, { sha256: this.crypto.sha256 }, how);
-    // The names its library items go by in the app's language, while what it keeps came from no server (review item 13).
-    const labels = withNames && how.labels && library.labels
-      ? await takeLabels(this.copyAsker(), library.labels, async () => labelKeysOf(library.org() ?? { library: {} }, await this.local(() => docsListOf(library))))
-      : 0;
-    const taken = { ...docs, ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {}) };
-    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(before, taken);
-    if (taken.kept > 0 || labels > 0 || shared > 0) this.report.changed = true;
-  }
-
   /** Step 4's `have`, answering a newcomer's copy asks that come before it. */
   private async expectHave(): Promise<HaveMessage> {
     for (;;) {
       const m = await this.take();
       if (m.t === 'have') return m;
-      if (m.t === 'copy-ask') await this.serveCopy(m);
+      if (m.t === 'copy-ask') await this.copyStep.serveCopy(m);
       else throw new SayBye('protocol', `${m.t} in place of have`);
     }
   }
@@ -1964,7 +980,7 @@ export class NearbySession {
     const summary = await this.summaryNow();
     // Both say `files-when-wanted`: the link waits for the events unless a starting copy is to come now (review P3).
     const later = this.myCan.includes(FILES_WHEN_WANTED_ABILITY) && !!this.theirHello?.can.includes(FILES_WHEN_WANTED_ABILITY);
-    const soon = later ? await this.copySoon() : false;
+    const soon = later ? await this.copyStep.copySoon() : false;
     const [, theirs] = await Promise.all([this.send({ t: 'arrange', summary, radios: mine, ...(later ? { soon } : {}) }), this.expect('arrange')]);
     this.arranged = true;
     // Their `arrange` says they passed this phone's `hello`.
@@ -1981,13 +997,6 @@ export class NearbySession {
       return;
     }
     this.link = await this.bringUp(this.link, plan);
-  }
-
-  /** This phone will ask the other for a starting copy in this session (`askCopy`), which wants the link that moves files at once. */
-  private async copySoon(): Promise<boolean> {
-    const target = this.opt.takeCopy;
-    if (!target || !this.theirHello?.can.includes('starting-copy') || !this.sameVersions()) return false;
-    return target.wanted ? await this.local(() => target.wanted!()).catch(() => true) : true;
   }
 
   private handOnNow(): DiscoveryKey | null {
@@ -2009,215 +1018,19 @@ export class NearbySession {
     this.report.handedKey = handed;
   }
 
+  /** Brings up the plan's faster link over the pipe, or keeps the pipe (`bringUp` in nearbyArrange.ts). */
+  private bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
+    return bringUp({
+      role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, report: this.report,
+      readyWithin: (link) => this.readyWithin(link), readOne: (link) => this.readOne(link), closeQuietly: (link) => this.closeQuietly(link),
+      moved: () => this.moved(), noteUpFailed: (err) => this.noteUpFailed(err)
+    }, pipe, plan);
+  }
+
   /** An attempt at a faster link failed: its module code, when it carries one, is the session's `upCode`, the last one kept. */
   private noteUpFailed(err: unknown): void {
     const code = nearbyCodeOf(err);
     if (code) this.report.upCode = code;
-  }
-
-  /**
-   * The next attempt's host moves on when the one before has had its time: with no `ready`
-   * by the deadline it sends `host` with the next kind. The plan ends with the pipe, which
-   * the GATT server always announces, so the two can only ever agree or drop.
-   */
-  private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
-    const { opt, tune } = this;
-    const me = opt.role;
-    const wifi = this.keys!.wifi;
-    /** Each attempt's own keys, so no two links of a session ever share a key and nonce. */
-    const sealedFor = (attempt: number) => {
-      const k = attemptKeysOf(this.crypto, wifi, attempt);
-      return me === 'i' ? { send: k.iToR, receive: k.rToI } : { send: k.rToI, receive: k.iToR };
-    };
-    type Turn = { t: 'message'; m: Message } | { t: 'pipe-failed'; err: unknown } | { t: 'up'; at: number; link: NearbyLink } | { t: 'no-link'; at: number } | { t: 'time'; at: number };
-    let at = 0;
-    let finished = false;
-    let pipeRead: Promise<Turn> | null = null;
-    let pipeGone = false;
-    let up: Promise<Turn> | null = null;
-    let timer: Promise<Turn> | null = null;
-    /** Groups this phone hosts, by attempt: each one an attempt moved past is taken down, and every one but the link's at the end. */
-    const groups = new Map<number, { takeDown(): Promise<void> }>();
-    let won = -1;
-    const takeDownBefore = async (attempt: number) => {
-      for (const [j, g] of [...groups]) {
-        if (j >= attempt) continue;
-        groups.delete(j);
-        await g.takeDown().catch(() => undefined);
-      }
-    };
-
-    /**
-     * The joiner sends `ready` at once; the host, whose group may hand up several connections under
-     * one attempt's keys, seals nothing until the joiner's `ready` has opened, so only the link that
-     * proved the keys ever carries a frame under them and no nonce repeats on another.
-     */
-    const seal = async (attempt: number, made: Promise<NearbyLink>): Promise<Turn> => {
-      let link: NearbyLink | null = null;
-      try {
-        link = await made;
-        if (finished || attempt !== at) throw new OfflineError('a later attempt took over');
-        await link.secure(sealedFor(attempt));
-        const ready = encodeMessage({ t: 'ready' });
-        const hosting = plan[attempt]!.host === me;
-        const heard = hosting ? await this.readyWithin(link) : (await Promise.all([link.send(ready), this.readOne(link)]))[1];
-        if (heard.t !== 'ready') throw new OfflineError('no ready');
-        if (hosting && !finished && attempt === at) await link.send(ready);
-        if (finished || attempt !== at) throw new OfflineError('a later attempt took over');
-        return { t: 'up', at: attempt, link };
-      } catch (err) {
-        // Why it would not come up, while it was the attempt tried: not a group this phone took down for a later one (2026-12-04).
-        if (!finished && attempt === at) this.noteUpFailed(err);
-        if (link) await this.closeQuietly(link);
-        return { t: 'no-link', at: attempt };
-      }
-    };
-    /**
-     * A hosted attempt whose group hands up every connection (`nextLink`, a hotspot): each one is
-     * tried at once, the first to prove the attempt's keys is the link, and every other is
-     * closed, so a stranger who connected first, or stays silent, holds nothing up.
-     */
-    const sealAny = (attempt: number, group: { link: Promise<NearbyLink>; nextLink(): Promise<NearbyLink> }): Promise<Turn> => new Promise<Turn>((resolve) => {
-      const tried = new Set<NearbyLink>();
-      let trying = 0;
-      let more = true;
-      let settled = false;
-      const settle = (turn: Turn) => {
-        if (settled) return;
-        settled = true;
-        resolve(turn);
-        for (const l of tried) if (turn.t !== 'up' || l !== turn.link) void this.closeQuietly(l);
-      };
-      const tryOne = (made: Promise<NearbyLink>) => {
-        trying += 1;
-        void seal(attempt, made.then((l) => {
-          if (settled) throw new OfflineError('another candidate is the link');
-          tried.add(l);
-          return l;
-        })).then((turn) => {
-          trying -= 1;
-          if (turn.t === 'up' && settled) void this.closeQuietly(turn.link);
-          else if (turn.t === 'up') settle(turn);
-          else if (!more && trying === 0) settle(turn);
-        });
-      };
-      tryOne(group.link);
-      void (async () => {
-        for (;;) {
-          let next: NearbyLink;
-          try {
-            next = await group.nextLink();
-          } catch {
-            more = false;
-            if (trying === 0) settle({ t: 'no-link', at: attempt });
-            return;
-          }
-          if (settled || finished || attempt !== at) {
-            more = false;
-            await this.closeQuietly(next);
-            return;
-          }
-          tryOne(Promise.resolve(next));
-        }
-      })();
-    });
-    /** This phone's next turn to host: nobody else will move on for it. */
-    const myNext = (from: number) => {
-      for (let j = from + 1; j < plan.length; j++) if (plan[j]!.host === me) return j;
-      return -1;
-    };
-    const armTimer = () => {
-      const turn = myNext(at);
-      const armedAt = at;
-      timer = turn < 0 ? null : opt.time.sleep(tune.attemptMs * (turn - at)).then((): Turn => ({ t: 'time', at: armedAt }));
-    };
-    /** Answers the link once the pipe is it. */
-    const begin = async (attempt: number): Promise<NearbyLink | null> => {
-      at = attempt;
-      up = null;
-      await takeDownBefore(attempt);
-      const { kind, host, band5 } = plan[attempt]!;
-      if (kind === 'bluetooth') {
-        if (host === me) {
-          await pipe.send(encodeMessage({ t: 'host', attempt, kind }));
-          return pipe;
-        }
-        armTimer();
-        return null;
-      }
-      armTimer();
-      if (host !== me) return null;
-      let hosted: Awaited<ReturnType<NearbyArrangeOptions['radio']['host']>> | null = null;
-      try {
-        hosted = await opt.arrange!.radio.host(kind, kind === 'wifi-direct' ? wifiDirectOptions(this.crypto, band5) : kind === 'awdl' ? awdlOptions(this.crypto) : { band5 });
-      } catch (err) {
-        // Its radio would not host. When the next turn is its own it moves straight on, and otherwise the other's time runs out.
-        this.noteUpFailed(err);
-        const turn = myNext(attempt);
-        return turn === attempt + 1 ? begin(turn) : null;
-      }
-      groups.set(attempt, hosted);
-      await pipe.send(encodeMessage({ t: 'host', attempt, ...hostDetailsOf(hosted) }));
-      const { nextLink } = hosted;
-      up = nextLink ? sealAny(attempt, { link: hosted.link, nextLink: () => nextLink.call(hosted) }) : seal(attempt, hosted.link);
-      return null;
-    };
-    try {
-      const first = await begin(0);
-      if (first) return first;
-      for (;;) {
-        pipeRead ??= pipeGone ? null : this.readOne(pipe).then((m): Turn => ({ t: 'message', m }), (err: unknown): Turn => ({ t: 'pipe-failed', err }));
-        const waits = [pipeRead, up, timer].filter((w): w is Promise<Turn> => w !== null);
-        if (waits.length === 0) throw new OfflineError('the pipe went and no link came');
-        const turn: Turn = await Promise.race(waits);
-        this.moved();
-        if (turn.t === 'message') {
-          pipeRead = null;
-          const { m } = turn;
-          if (m.t === 'host') {
-            const other = me === 'i' ? 'r' : 'i';
-            // The host names its attempt, since two attempts can be of one kind (Wi-Fi Direct at 5 GHz, then any band),
-            // and the attempt picks the link's keys. One the plan does not hold is a broken phone; one behind
-            // this phone's own move on crossed it, and is stale.
-            const found = m.attempt;
-            const planned = found === undefined ? undefined : plan[found];
-            if (found === undefined || !planned || planned.host !== other || planned.kind !== m.kind) throw new SayBye('protocol', 'host off the plan');
-            if (found < at) continue;
-            at = found;
-            await takeDownBefore(found);
-            if (m.kind === 'bluetooth') return pipe;
-            armTimer();
-            up = seal(found, opt.arrange ? opt.arrange.radio.join(m.kind, hostDetailsOf(m)) : Promise.reject(new OfflineError('no radio')));
-          } else throw new SayBye('protocol', `${m.t} while arranging`);
-        } else if (turn.t === 'pipe-failed') {
-          pipeRead = null;
-          if (!isDrop(turn.err)) throw turn.err;
-          // The other may have heard `ready` already and closed it.
-          if (!up) throw turn.err;
-          pipeGone = true;
-        } else if (turn.t === 'up') {
-          if (turn.at !== at) continue;
-          won = turn.at;
-          finished = true;
-          await this.closeQuietly(pipe);
-          return turn.link;
-        } else if (turn.t === 'no-link') {
-          if (turn.at === at) up = null;
-        } else if (turn.at === at) {
-          const next = myNext(at);
-          timer = null;
-          if (next >= 0) {
-            const taken = await begin(next);
-            if (taken) return taken;
-          }
-        }
-      }
-    } finally {
-      finished = true;
-      this.report.fallbacks = at;
-      // The group whose link won stays until that link ends; every other one goes now.
-      for (const [j, g] of groups) if (j !== won) await g.takeDown().catch(() => undefined);
-    }
   }
 
   // ---- step 4: have ------------------------------------------------------------
@@ -2442,342 +1255,6 @@ export class NearbySession {
     if (done.older) this.report.older = true;
   }
 
-  // ---- step 7: files -----------------------------------------------------------
-
-  /**
-   * Asks go one at a time. Both sides ask and serve at once, and `files-done` says only
-   * that a side wants no more, so each keeps reading and serving until both have said it.
-   */
-  /** Both phones said `library-files`, and this one can: they say which library files they hold first. */
-  private referenceFiles(): boolean {
-    const { opt } = this;
-    return !!opt.files?.reference && !!opt.library && this.myCan.includes(LIBRARY_FILES_ABILITY) && !!this.theirHello?.can.includes(LIBRARY_FILES_ABILITY);
-  }
-
-  /**
-   * Step 7's start with `library-files` (2026-11-24): each phone says which library files it holds
-   * that its language's documents name, in parts, so neither asks the other in vain. Of theirs it
-   * keeps only those its own documents name: the rest are of no use to it. It keeps that list under
-   * the teammate's install key too (`nearbyLibHeld`, 2026-12-01): a passage kept here later that
-   * lacks one of them makes that teammate worth a session, as no summary says.
-   */
-  private async libHeldStep(): Promise<void> {
-    const { opt } = this;
-    const mine = await this.local(async () => {
-      const reference = opt.files!.reference!;
-      const named = await libraryFilesNamed(opt.library!);
-      this.libraryFiles = named.files;
-      const links = new Map<string, string>();
-      if (reference.links) {
-        for (const url of named.links) links.set(await libraryLinkKey(this.crypto.sha256, url), url);
-      }
-      this.libraryLinks = links;
-      const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
-      const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
-      const held = [...await reference.held([...named.files.keys()]), ...keysHere];
-      // An inviter offers only the work it gave the newcomer, and key words (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
-      const join = opt.join?.as === 'inviter' ? opt.join : null;
-      if (!join) return held.sort();
-      const work = join.keptLibrary ?? new Set<string>();
-      return held.filter((k) => work.has(k) || named.files.get(k)?.kind === 'words').sort();
-    });
-    // The addresses its documents name that their source refused, newest first, for a teammate that can take them (2026-12-01).
-    const refusals = this.myCan.includes(LINKS_REFUSED_ABILITY) && !!this.theirHello?.can.includes(LINKS_REFUSED_ABILITY);
-    const myRefused = refusals && opt.files!.reference!.links?.refused && this.libraryLinks?.size
-      ? await this.local(async () => {
-        const keyOf = new Map([...this.libraryLinks!].map(([key, url]) => [url, key]));
-        const said = await opt.files!.reference!.links!.refused!([...keyOf.keys()]);
-        return said.flatMap(({ url, at }): [string, number][] => { const key = keyOf.get(url); return key ? [[key, Math.max(0, Math.floor(at))]] : []; })
-          .sort((a, b) => b[1] - a[1]).slice(0, NEARBY_LINKS_REFUSED_MAX);
-      })
-      : [];
-    const said = { held: mine.length, theirs: 0, got: 0, served: 0, short: 0 };
-    this.report.libraryFiles = said;
-    const sending = async () => {
-      for (let i = 0; i === 0 || i < mine.length; i += NEARBY_HOLDINGS_MESSAGE_FILES) {
-        await this.send({
-          t: 'lib-held', files: mine.slice(i, i + NEARBY_HOLDINGS_MESSAGE_FILES), more: i + NEARBY_HOLDINGS_MESSAGE_FILES < mine.length,
-          ...(i === 0 && myRefused.length > 0 ? { refused: myRefused } : {})
-        });
-      }
-    };
-    const theirRefused: { url: string; at: number }[] = [];
-    const reading = async () => {
-      let heard = 0;
-      for (;;) {
-        const m = await this.expect('lib-held');
-        heard += m.files.length;
-        if (heard > NEARBY_HOLDINGS_MAX_FILES) throw new SayBye('protocol', 'too many library files');
-        for (const h of m.files) if (this.libraryFiles?.has(h) || this.libraryLinks?.has(h)) this.theirLibrary.add(h);
-        // Only addresses this phone's own documents name, and only from a teammate that said it would send them.
-        if (refusals && m.refused) for (const [key, at] of m.refused) {
-          const url = this.libraryLinks?.get(key);
-          if (url) theirRefused.push({ url, at });
-        }
-        if (!m.more) return;
-      }
-    };
-    await Promise.all([sending(), reading()]);
-    const noteRefused = opt.files!.reference!.links?.noteRefused;
-    if (theirRefused.length > 0 && noteRefused) await this.local(() => noteRefused(theirRefused));
-    said.theirs = this.theirLibrary.size;
-    const key = this.report.peer?.installKey;
-    const note = opt.keep.noteLibraryHeld;
-    if (key && note) await this.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
-  }
-
-  private async filesStep(): Promise<void> {
-    if (this.referenceFiles()) await this.libHeldStep();
-    const queue: { transferId: string; hash: string; format: string }[] = [];
-    const waiting: { wake: (() => void) | null } = { wake: null };
-    let theirsDone = false;
-    const QUEUE_MAX = 32;
-    const serving: Promise<void> = (async () => {
-      for (;;) {
-        const ask = queue.shift();
-        if (ask) await this.serve(ask);
-        else if (theirsDone) return;
-        else await new Promise<void>((resolve) => { waiting.wake = resolve; });
-      }
-    })();
-    serving.catch(() => undefined);
-    let asksDone = false;
-    const asking = this.askFiles().then(() => { asksDone = true; });
-    const asksOver = asking.then((): null => null);
-    while (!(theirsDone && asksDone)) {
-      const m = asksDone ? await this.take() : await Promise.race([this.next(), asksOver]);
-      if (m === null) continue;
-      this.reading = null;
-      if (m.t === 'file-ask') {
-        if (theirsDone || queue.length >= QUEUE_MAX) throw new SayBye('protocol', 'too many asks');
-        queue.push(m);
-        waiting.wake?.();
-      } else if (m.t === 'file-no') {
-        this.fileNos.get(m.transferId)?.(m.reason);
-      } else if (m.t === 'files-done') {
-        theirsDone = true;
-        waiting.wake?.();
-      } else throw new SayBye('protocol', `${m.t} in files`);
-    }
-    await serving;
-  }
-
-  private async serve(ask: { transferId: string; hash: string; format: string }): Promise<void> {
-    const { files } = this.report;
-    let answer: Awaited<ReturnType<NearbyFileMoves['serveFile']>>;
-    try {
-      answer = await this.opt.files!.serveFile({ hash: ask.hash, format: ask.format });
-    } catch {
-      answer = { no: 'not-here' };
-    }
-    // Not a recording of this language: a library file its documents name, in the format they say, if this phone said it holds it.
-    let reference = false;
-    const unnamed = 'no' in answer && answer.no === 'not-referenced';
-    const named = unnamed ? this.libraryFiles?.get(ask.hash) : undefined;
-    const link = unnamed && !named ? this.libraryLinks?.get(ask.hash) : undefined;
-    const got = named ? await this.opt.files!.reference?.serve(named).catch(() => null)
-      : link ? await this.opt.files!.reference?.links?.serve(link).catch(() => null) : null;
-    if (got) {
-      answer = got;
-      reference = true;
-    }
-    if ('no' in answer) {
-      files.answeredNo += 1;
-      await this.send({ t: 'file-no', transferId: ask.transferId, reason: answer.no });
-      return;
-    }
-    this.moving += 1;
-    try {
-      await this.link.sendFile({ transferId: ask.transferId, uri: answer.uri, size: answer.size });
-      this.fileBytesMoved += answer.size;
-      if (reference && this.report.libraryFiles) this.report.libraryFiles.served += 1;
-      else files.served += 1;
-    } catch (err) {
-      if (isDrop(err)) throw err;
-      files.answeredNo += 1;
-      await this.send({ t: 'file-no', transferId: ask.transferId, reason: 'not-here' });
-    } finally {
-      this.moving -= 1;
-      this.moved();
-    }
-  }
-
-  private async askFiles(): Promise<void> {
-    const { opt, tune, report } = this;
-    const recordings = await opt.files!.wanted(this.holdings);
-    // What the person asked to save from a teammate's phone now goes first, and outside the limit (2026-11-30).
-    const asked = (await opt.files!.asked?.()) ?? NONE_ASKED;
-    this.askedFiles = asked;
-    // Library files after what this person needs and reviews, before backups (Carl, 2026-11-24: small files first), and only those the other said it holds.
-    const reference = opt.files!.reference;
-    // A newcomer whose inviter offered only the work it gave them takes all of it (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
-    const newcomerJoin = opt.join?.as === 'newcomer';
-    const joinWork = newcomerJoin && !!this.theirHello?.can.includes(JOIN_WORK_SET_ABILITY) ? { join: true } : undefined;
-    const library = this.libraryFiles && reference
-      ? reference.lacking([...this.libraryFiles.values()].filter((f) => this.theirLibrary.has(f.hash)), joinWork).map((f): WantedFile => ({ hash: f.hash, format: f.format, group: 'reference' }))
-      : [];
-    // Then what documents name by address (FIA's), on the other's word, what a kept passage needs first.
-    const keyOf = new Map([...(this.libraryLinks ?? [])].map(([key, url]) => [url, key]));
-    const links = this.libraryLinks && reference?.links
-      ? (await reference.links.lacking([...this.libraryLinks].filter(([key]) => this.theirLibrary.has(key)).map(([, url]) => url), joinWork))
-        .flatMap((url): WantedFile[] => {
-          const key = keyOf.get(url);
-          const format = libraryLinkFormat(url);
-          return key && format ? [{ hash: key, format, group: 'link', url }] : [];
-        })
-      : [];
-    // A source's chapter audio last, after backups (Carl, 2026-11-24): large, and the phone can play it from the web meanwhile.
-    const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source').map((f) => f.hash));
-    // On a newcomer's join its book's chapters come before backups (Carl, 2026-12-09): the person works offline, and
-    // whatever comes before backups is in when the new phone offers to start (`files.backupsBegan`).
-    const inOrder = newcomerJoin
-      ? [
-        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
-        ...library.filter((f) => sourceAudio.has(f.hash)), ...recordings.filter((f) => f.group === 'backup')
-      ]
-      : [
-        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
-        ...recordings.filter((f) => f.group === 'backup'), ...library.filter((f) => sourceAudio.has(f.hash))
-      ];
-    const backupsBegin = () => {
-      if (!newcomerJoin || report.files.backupsBegan) return;
-      report.files.backupsBegan = true;
-      opt.onProgress?.(report);
-    };
-    const wanted = asked.size === 0 ? inOrder : [...inOrder.filter((f) => asked.has(f.hash)), ...inOrder.filter((f) => !asked.has(f.hash))];
-    const theirs = new Set(this.holdings.get(report.peer!.installKey)?.files ?? []);
-    let backupsFrom: number | null = null;
-    if (opt.files!.take) {
-      const { noRoom, short } = await opt.files!.take({
-        // Holdings say whether this partner has a backup, so a wanted list of thousands does not cost thousands of `no`s.
-        list: wanted.filter((file) => file.group !== 'backup' || theirs.has(file.hash)),
-        fetch: (file, stage) => this.fetchOne(file, stage),
-        linkUp: () => !this.over && !this.stopped && !this.stalled,
-        stop: (file) => {
-          if (!asked.has(file.hash) && this.overFileBytes()) return true;
-          if (file.group !== 'backup') return false;
-          backupsBegin();
-          backupsFrom ??= opt.time.now();
-          if (!opt.otherWaiting?.() || opt.time.now() - backupsFrom < tune.backupLimitMs) return false;
-          report.files.cutBackups = true;
-          return true;
-        }
-      });
-      if (noRoom) report.files.noRoom = true;
-      if (short && report.libraryFiles) report.libraryFiles.short += short;
-      await this.send({ t: 'files-done' });
-      return;
-    }
-    for (const file of wanted) {
-      if (!asked.has(file.hash) && this.overFileBytes()) break;
-      if (file.group === 'backup') {
-        // Holdings say whether this partner has one, so a wanted list of thousands does not cost thousands of `no`s.
-        if (!theirs.has(file.hash)) continue;
-        backupsBegin();
-        backupsFrom ??= opt.time.now();
-        if (opt.otherWaiting?.() && opt.time.now() - backupsFrom >= tune.backupLimitMs) {
-          report.files.cutBackups = true;
-          break;
-        }
-      }
-      const stage = await opt.files!.fetchFile(file);
-      // A library file never makes room: with too little, this one waits and the rest go on.
-      if (!stage && (file.group === 'reference' || file.group === 'link')) {
-        if (report.libraryFiles) report.libraryFiles.short += 1;
-        continue;
-      }
-      if (!stage) {
-        report.files.noRoom = true;
-        break;
-      }
-      await this.fetchOne(file, stage);
-    }
-    await this.send({ t: 'files-done' });
-  }
-
-  /**
-   * After `done` (2026-11-30): each phone says the passages it holds whole, in parts, and keeps the other's under its install
-   * key, in place of the list before. A teammate that does not name `units-held` is kept with none.
-   */
-  private async unitsHeldStep(): Promise<void> {
-    const { opt, report } = this;
-    const key = report.peer?.installKey;
-    const note = opt.keep.noteUnitsHeld;
-    if (!this.myCan.includes(UNITS_HELD_ABILITY) || !key || !note) return;
-    if (!this.theirHello?.can.includes(UNITS_HELD_ABILITY)) {
-      await this.local(() => note({ key, units: [], at: opt.time.now() }));
-      return;
-    }
-    const mine = (await this.local(async () => [...(await opt.files!.unitsHeld!())])).slice(0, NEARBY_UNITS_HELD_MAX);
-    const sending = async () => {
-      for (let i = 0; i === 0 || i < mine.length; i += NEARBY_UNITS_HELD_MESSAGE) {
-        await this.send({ t: 'units-held', units: mine.slice(i, i + NEARBY_UNITS_HELD_MESSAGE), more: i + NEARBY_UNITS_HELD_MESSAGE < mine.length });
-      }
-    };
-    const theirs: string[] = [];
-    const reading = async () => {
-      for (;;) {
-        const m = await this.expect('units-held');
-        theirs.push(...m.units);
-        if (theirs.length > NEARBY_UNITS_HELD_MAX) throw new SayBye('protocol', 'too many passages held');
-        if (!m.more) return;
-      }
-    };
-    await Promise.all([sending(), reading()]);
-    report.unitsHeld = { said: mine.length, heard: theirs.length };
-    await this.local(() => note({ key, units: theirs, at: opt.time.now() }));
-  }
-
-  /** This session has moved its limit of file bytes (`fileBytes`): it asks for no more, and says so. Never before a first file. */
-  private overFileBytes(): boolean {
-    const limit = this.opt.fileBytes;
-    if (limit === undefined || this.fileBytesMoved < limit) return false;
-    this.report.files.capped = true;
-    return true;
-  }
-
-  private async fetchOne(file: WantedFile, stage: { stagingUri: string; maxBytes: number; minFreeBytes: number }): Promise<void> {
-    const { opt, report } = this;
-    const transferId = base64urlEncode(this.crypto.randomBytes(12));
-    const toldNo = new Promise<'no'>((resolve) => { this.fileNos.set(transferId, () => resolve('no')); });
-    this.moving += 1;
-    try {
-      const landing = this.link.receiveFile({ transferId, ...stage });
-      landing.catch(() => undefined);
-      const [, outcome] = await Promise.all([this.send({ t: 'file-ask', transferId, hash: file.hash, format: file.format }), Promise.race([landing, toldNo])]);
-      if (outcome === 'no') {
-        report.files.toldNo += 1;
-        await this.link.cancelFile(transferId).catch(() => undefined);
-        return;
-      }
-      // What crossed the radio counts against the session's limit, kept or not, unless the person asked for it (2026-11-30).
-      if (!this.askedFiles.has(file.hash)) this.fileBytesMoved += outcome.size;
-      // Native wrote and hashed it. A teammate's wrong bytes never get this file's name. A file named by its
-      // address has no hash to hold it to: it comes on the teammate's word, and is fetched again once online.
-      if (file.group !== 'link' && outcome.sha256 !== file.hash) {
-        report.files.failed += 1;
-        await opt.files!.discard(stage.stagingUri);
-        return;
-      }
-      await opt.files!.landed(file, stage.stagingUri, outcome.size);
-      if ((file.group === 'reference' || file.group === 'link') && report.libraryFiles) report.libraryFiles.got += 1;
-      else report.files.got += 1;
-      report.changed = true;
-    } catch (err) {
-      if (isDrop(err) || err instanceof SayBye || err instanceof HeardBye) throw err;
-      this.gaveUp.add(transferId);
-      await opt.files!.discard(stage.stagingUri).catch(() => undefined);
-      // A library file bigger than the room left for it waits for room, as one `fetchFile` found none for does.
-      const library = file.group === 'reference' || file.group === 'link';
-      if (library && report.libraryFiles && nearbyCodeOf(err) === 'FILE_TOO_BIG' && await opt.files!.tooBig?.(file).catch(() => false)) report.libraryFiles.short += 1;
-      else report.files.failed += 1;
-    } finally {
-      this.moving -= 1;
-      this.fileNos.delete(transferId);
-      this.moved();
-    }
-  }
-
   // ---- step 8: done ------------------------------------------------------------
 
   private async doneStep(moveFiles: boolean): Promise<void> {
@@ -2788,10 +1265,10 @@ export class NearbySession {
       const entry = await this.refreshMyHolding();
       if (entry) await this.sendHolding(crypto.publicKey, entry);
     };
-    if (this.docsAfterFiles()) {
+    if (this.copyStep.docsAfterFiles()) {
       // The rest of the documents after the files (2026-12-07): a teammate may still be asking, so each says `done` once
       // it has asked all it will, answers asks until the other's, and only then says its holding, ended by `holdings-end`.
-      const serving = (m: Message) => (m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
+      const serving = (m: Message) => (m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
       await Promise.all([this.send({ t: 'done' }), this.readUntil('done', serving)]);
       if (moveFiles) {
         const sending = async () => {
@@ -2802,9 +1279,9 @@ export class NearbySession {
       }
     } else {
       // Documents after the events (review P4): a teammate may still be asking while this phone waits for its done.
-      const late = this.docsLater();
+      const late = this.copyStep.docsLater();
       const reader = moveFiles ? this.holdingsReader(heard)
-        : (m: Message) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
+        : (m: Message) => (late && m.t === 'copy-ask' ? this.copyStep.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
       const sending = async () => {
         if (moveFiles) await shedAndSay();
         await this.send({ t: 'done' });
@@ -2812,7 +1289,7 @@ export class NearbySession {
       await Promise.all([sending(), this.readUntil('done', reader)]);
     }
     await this.mergeHeard(heard);
-    await this.unitsHeldStep();
+    await this.filesStep.unitsHeldStep();
     const mine = await this.summaryNow();
     const [, final] = await Promise.all([this.send({ t: 'final', summary: mine }), this.expect('final')]);
     report.finals = { mine, theirs: final.summary };

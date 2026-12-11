@@ -10,115 +10,103 @@
 // Project Home and New Project are not ported: an organization holds its
 // languages directly (docs/decisions.md 63). A cluster (decision 108, demo
 // ADR-045) is a name on some of them, with a page of its own (ClusterHome).
+// The homes' building blocks are org/homeParts.tsx; a cluster's page is
+// clusters/ClusterHomePage.tsx; the invite form, Invite by QR and sign-in
+// help are in invites/; New language's pages are org/NewLanguage*Step.tsx,
+// its answers held here. Only this file imports them, so they load with it.
 import {
-  newCommandId, clusterName, mayManageClusters, orgClusters,
-  commands, decodeHlc, deriveFlow, emptyLanguageState, goesWith, isMoreOpen, keyTermsFor, languageInfo, languageName, progressOf as linesProgress,
-  languagePeople, languageRemoval, leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
-  subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
+  newCommandId, clusterName, mayManageClusters, decodeHlc, languageInfo, languagePeople, leavesNoRoleManager, mayChangeMembership,
+  mayRenameLanguage, membershipsOf, privilegesFor, SEED_ROLES, type EventSpec, type Scope, type ScopeLevel
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../ui/text';
-import QRCode from 'react-native-qrcode-svg';
-import { choiceName, type LibraryChoice } from '../templates/contentTemplatesModel';
-import { deriveKinds, kindOf, licenseText } from '../i18n/coreText';
+import { deriveKinds } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { t, Trans } from '../i18n';
-import { formatAgo, formatClock, formatDayYear, formatNumber } from '../i18n/format';
-import { indexesFor } from '../sync/indexes';
-import { canHelpSignIn, decideRequest, inviteUri, issueInvite, issueSignInCode, pendingRequests, type NewInvite } from '../invites/invites';
+import { t } from '../i18n';
+import { formatClock, formatNumber } from '../i18n/format';
+import { decideRequest, pendingRequests } from '../invites/invites';
 import { useJoinRequestList } from '../invites/useJoinRequestList';
-import { APP_URL } from '../web/appUrl';
-import { signInUri } from '../invites/inviteCode';
-import { Seal } from '../verified/VerifiedSeal';
-import { VerificationSheet, VerifiedSheet } from '../verified/VerificationSheet';
-import { useOrgBadge } from '../verified/useOrgBadges';
-import { Badge, Banner, Card, Chip, Disclosure, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, KindIcon, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, QuietLinks, Row, Screen, SearchField, SectionLabel, Segments, Sheet, ShowMore, SmallBtn, Toggle, type IconName } from '../ui/kit';
+import { Badge, Banner, Card, Chip, EmptyState, Field, GhostBtn, Group, HelpInfo, Header, Ico, LinkBtn, PrimaryBtn, QuietLinks, Row, Screen, SectionLabel, Sheet, ShowMore, SmallBtn, type IconName, BigTop, CountBadge, DashedRow, IconTile, Pills, QuietLink, RadioRow } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
-import { edgeFor } from '../shell/flow';
 import { loadDocs } from '../library/docStore';
 import { LibraryWaitContext } from '../library/libraryWaitContext';
-import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
-import { useLabels } from '../library/useLabels';
-import { itemName } from '../library/labelsModel';
+import { useLibrary, useSharedItems } from '../library/useLibrary';
 import {
-  assignableLevels, booksInScope, changeMembership, grantableLanguages, groupBelow, inviteScope, LANGUAGE_SCOPES, languageScopeLabel, levelLabel,
-  mayGrantAt, membersAbove, membersAt, memberEntries, parseLevel, progressLine, removeMembership, reviewEligible,
-  saveTeam, similarLanguages, sumProgress, teamMembers,
-  type HomeProgress, type LanguageScope, type MemberEntry, type OrgOp
+  assignableLevels, changeMembership, grantableLanguages, mayGrantAt, membersAbove, membersAt, memberEntries, parseLevel, progressLine,
+  removeMembership, similarLanguages, type MemberEntry, type OrgOp
 } from '../org/orgAdmin';
-import { noteExpected, reportError, failureMessage } from '../diagnostics/report';
-import { LicenseRow, LicenseSheet } from '../org/licenseSheet';
-import { ExportSheet } from '../org/ExportSheet';
-import { RemoveOrgButton } from '../org/RemoveOrgButton';
+import { noteExpected, failureMessage } from '../diagnostics/report';
 import { RemoveLanguageButton } from '../org/RemoveLanguageButton';
 import { RemovedLanguages } from '../org/lazyRemoval';
-import { canExport } from '../org/orgExports';
 import { appendToLanguage } from '../sync/languageWriter';
-import { createLanguages, newLanguageParts, type Making, type MaterialChoice, type NewOne } from '../org/newLanguage';
+import { createLanguages, newLanguageParts, type NewOne } from '../org/newLanguage';
 import { emailInvite } from '../org/emailInvite';
-import { liveRoles, looksLikeEmail, memberJoined, signInFailure } from '../org/model';
+import { liveRoles, looksLikeEmail, memberJoined } from '../org/model';
 import { usePublicListing } from '../org/usePublicListing';
 import { contractsFor } from '../shell/screenContracts';
-import { languageFigures } from '../org/orgFigures';
-import { LanguoidPicker } from '../org/languoidPicker';
-import { useLanguoidName, useLanguoidSearch } from '../org/useLanguoids';
-import { useLanguoidStates, useRelinkLanguoids } from '../org/useLanguoidStates';
-import { mayBePending } from '../org/languoidRequestModel';
-import { languoidQuery, nameAfterPick, type LanguoidHit } from '../org/languoidModel';
-import { edgeAllowed } from '../shell/session';
-import { shareText } from '../ui/share';
-import { C, radius, space, target, tile, TINT } from '../ui/theme';
-import { useOrgSummary } from '../reports/useOrgSummary';
-import { useHelpMode, useHelpSpot } from '../helpMode/useHelpMode';
-import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
-import { AmberNote, BigTop, CheckRow, ChoiceCard, CountBadge, DashedRow, IconTile, NumberedSteps, Pills, Question, QuietLink, RadioRow, WorkSteps } from '../admin/admin';
-import { inviteFailureText } from '../admin/inviteText';
-import { askedAgo, firstName, flowSub, guideShortName, joinAnd, languageLabel, QUESTIONS, questionLabel, stepTitle } from '../admin/adminModel';
-import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
+import { useLanguoidSearch } from '../org/useLanguoids';
+import { languoidQuery } from '../org/languoidModel';
+import { canGo } from '../shell/session';
+import { C, radius, space, tile, TINT } from '../ui/theme';
+import { useHelpMode } from '../helpMode/useHelpMode';
+import { HelpRow } from '../helpMode/helpBadge';
+import { inviteFailureText } from '../invites/inviteText';
+import { askedAgo, QUESTIONS, questionLabel } from '../admin/adminModel';
+import { useCheckChoices } from '../admin/useChoices';
 import { clearDraft, setDraftAnswers, startDraft } from '../checks/draft';
 import { draftChanged } from '../checks/languageDraftModel';
 import { draftCtx } from '../checks/draftCtx';
 import { useChecksDraft } from '../checks/useChecksDraft';
 import { useChecksUndo } from '../checks/useChecksUndo';
-import { ChecksContent } from '../checks/LanguageChecks';
-import { UndoRedo } from '../ui/undoRedo';
-import { StageBar, StagesPath } from '../org/NewLanguageStages';
+import { StageBar, StagesPath, type StepFrame } from '../org/NewLanguageStages';
 import { stageOf } from '../org/stagesModel';
-import { MaterialPicker } from '../org/MaterialPicker';
 import { addedToast, backTarget, CHOOSE_STEPS, draftPlan, NEW_CLUSTER, pageOf, startingSpecs } from '../org/newLanguageModel';
-import { appendOrgOps, linkLanguageCode, renameLanguage, renameOrg, setOrgLicense } from '../org/orgCommands';
-import { grantableRoles, membersByLanguage, mayInviteAt, mayInviteAtAll } from '../org/permissionsModel';
+import { appendOrgOps, renameLanguage } from '../org/orgCommands';
+import { grantableRoles, membersByLanguage, mayInviteAt } from '../org/permissionsModel';
 import { useNewLanguage } from '../org/useNewLanguage';
 import { useNewLanguageKept } from '../org/useNewLanguageKept';
 import { useNewLanguageOffers } from '../org/useNewLanguageOffers';
-import type { SharedItem } from '../library/model';
-import { TranslateQuestion } from '../breakup/TranslateStep';
 import { useTranslate } from '../breakup/useTranslate';
 import { InviteSomeone } from '../invites/invite';
-import { refKindOf } from '../reference/model';
 import { addBibleBrainSource } from '../reference/referenceActions';
 import { bibleDetail } from '../sources/bibleBrainAdmin';
-import type { GuideSet } from '../reference/guideSets';
-import { memberIn, startingLanguage } from '../reference/languageChoices';
-import { docLanguage, languagesLine, readerLanguage, sameLanguage, teamLanguages } from '../reference/languages';
-import { ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
+import { startingLanguage } from '../reference/languageChoices';
+import { readerLanguage } from '../reference/languages';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
 import { useBookNameSets } from '../templates/useBookNames';
 import { namesFor } from '../templates/bookNamesModel';
 import { ReadyChecklist } from '../admin/ready';
-import { howItWorks, plainRoleHelp } from '../admin/readyText';
+import { howItWorks } from '../admin/readyText';
+import { plainRoleHelp } from '../roles/model';
 import { usePendingRequests, usePlainRoles, useReadySummary } from '../admin/useReadySummary';
-import { personLook } from '../ui/people';
+import { firstName, personLook } from '../ui/people';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
-import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, liveClusterLanguages, newClusterId, ungroupEvents, type LanguageGroup } from '../clusters/model';
-import { ClusterTile, LanguageClustersChip, LanguageGroupCard } from '../clusters/parts';
+import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, newClusterId } from '../clusters/model';
+import { LanguageClustersChip } from '../clusters/parts';
 import { appendClusterEvents } from '../clusters/clusterActions';
+import { useOrgView } from '../org/useOrgView';
+import { HomePrimary, HomeProgressBars, HomeSection, HomeSetup, LanguageListRow, Loading, OrgLanguageGroup, PeopleRows, type AddRow } from '../org/homeParts';
+import { ClusterHomePage } from '../clusters/ClusterHomePage';
+import { RenameSheet } from '../org/RenameSheet';
+import { LanguagesRow, RelinkLanguoids } from '../org/LanguoidLinks';
+import { OrgNameAndLicense } from '../org/OrgNameAndLicense';
+import { AssignmentForm, type Assignment } from '../invites/MemberForm';
+import { HelpSignIn } from '../invites/HelpSignIn';
+import { InviteQrPage } from '../invites/InviteQrPage';
+import { NewLanguageInviteStep } from '../org/NewLanguageInviteStep';
+import { NewLanguageNameStep } from '../org/NewLanguageNameStep';
+import { NewLanguageTeamStep } from '../org/NewLanguageTeamStep';
+import { NewLanguageTranslateStep } from '../org/NewLanguageTranslateStep';
+import { NewLanguageMaterialStep } from '../org/NewLanguageMaterialStep';
+import { NewLanguageFlowStep } from '../org/NewLanguageFlowStep';
+import { NewLanguageChecksStep } from '../org/NewLanguageChecksStep';
+import { NewLanguageMakingStep } from '../org/NewLanguageMakingStep';
 
 /**
  * What to say when something fails (error-tracking): a command's own reason,
@@ -128,181 +116,11 @@ const failure = failureMessage;
 
 // ---- shared reading ----------------------------------------------------------------------
 
-/**
- * Names and progress for the open organization, derived once per fold.
- * Every language the organization lists is here (docs/decisions.md 63). A
- * phone pulls just the language it has open, so the others' progress comes
- * from the app's Worker when it can be reached (decision 44).
- */
-function useOrgView(ctx: Ctx) {
-  const state = ctx.language.state;
-  const org = ctx.org.state;
-  const openId = ctx.language.languageId;
-  const summary = useOrgSummary(ctx.session.actorId, ctx.language.orgId);
-  const local = useMemo(() => {
-    const out = new Map<string, LanguageProgress>();
-    if (state && openId) out.set(openId, linesProgress(ctx.language.lines, indexesFor(state).passages, state));
-    return out;
-  }, [state, ctx.language.lines, openId]);
-  // A removed language is under Manage's Removed, not in its lists (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
-  const languages = useMemo(() => ctx.languages.map((l) => l.languageId).filter((id) => !languageRemoval(org, id)), [ctx.languages, org]);
-  // The open language from this phone's fold, the others from the app's Worker (decision 44).
-  const progress = useMemo(() => new Map([...languageFigures(languages, local, summary)].map(([id, f]) => [id, f.progress])), [languages, local, summary]);
-  const orgName = org?.org?.value.name ?? t('org.home.title');
-  const label = (languageId: string) => languageName(org, languageId);
-  /** Progress of a language, folded here or from the server; null when neither knows it. */
-  const progressOf = (languageId: string): HomeProgress | null => progress.get(languageId) ?? null;
-  const allKnown = languages.every((l) => progress.has(l));
-  const orgProgress = allKnown ? sumProgress(languages.map((l) => progress.get(l)!)) : null;
-  /** "Dinka" or "Wycliffe Associates": where a membership applies. */
-  const target = (scope: Scope) => (scope.level === 'language' ? label(scope.languageId) : orgName);
-  return { state, org, openId, orgName, languages, label, progressOf, orgProgress, target };
-}
-
 function roleName(ctx: Ctx, roleId: string): string {
   return ctx.org.state?.roles[roleId]?.name.value || SEED_ROLES.find((r) => r.roleId === roleId)?.name || roleId;
 }
 
-// ---- level home building blocks ----------------------------------------------------------------
-
-// Every home follows one shape (ADR-029; Hick's law, progressive
-// disclosure): one main button at the top, then what people open most (the
-// languages, then People), then everything set up once and rarely touched in
-// one collapsed "Setup" card, never nested deeper than that.
-
-/** A home section: label, a card of rows, and an add row. Always open (ADR-029). */
-type AddRow = { label: string; onPress: () => void; help?: string; icon?: IconName };
-
-function HomeSection(props: { label: string; add?: AddRow | undefined; more?: AddRow | undefined; children?: ReactNode }) {
-  return (
-    <View>
-      <SectionLabel label={props.label} />
-      <Group>
-        {props.children}
-        {props.add ? <Row icon="plus" label={props.add.label} help={props.add.help} onPress={props.add.onPress} last={!props.more} /> : null}
-        {props.more ? <Row icon={props.more.icon ?? 'plus'} label={props.more.label} help={props.more.help} onPress={props.more.onPress} last /> : null}
-      </Group>
-    </View>
-  );
-}
-
-/** The one main button at the top of a home. */
-function HomePrimary(props: { label: string; icon: IconName; onPress: () => void; help?: string }) {
-  return <PrimaryBtn label={props.label} icon={props.icon} help={props.help} onPress={props.onPress} />;
-}
-
-/** Demo HomeProgressBars: recorded and done, each with its count. */
-function HomeProgressBars(props: { p: HomeProgress }) {
-  const pct = (n: number) => (props.p.total === 0 ? 0 : Math.round((n / props.p.total) * 100));
-  // Bars and bare counts: help says what they count.
-  return (
-    <HelpInfo label={t('org.progress.label')} detail={t('org.progress.help')} style={{ gap: space.sm }}>
-      {([[t('org.progress.recorded'), props.p.recorded, C.primary], [t('org.progress.done'), props.p.done, C.green]] as const).map(([label, n, color]) => (
-        <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Text style={[txt.xsStrong, { minWidth: 72 }]}>{label}</Text>
-          <View style={{ flex: 1 }}><ProgressBar value={pct(n)} color={color} /></View>
-          <Text style={[txt.xsStrong, { color: C.dark, minWidth: 72, textAlign: 'right' }]}>
-            {formatNumber(n)}/{formatNumber(props.p.total)}
-          </Text>
-        </View>
-      ))}
-    </HelpInfo>
-  );
-}
-
-type HomeId = 'org_home' | 'language_home';
-
-/**
- * Setup (ORG-1, ADR-029): content templates, reference material, review
- * flows and roles, together behind one tap.
- * Only the rows this person may open, each saying what the languages under
- * this home use. Open state is kept across Back.
- */
-function HomeSetup(props: { ctx: Ctx; from: HomeId; level: ScopeLevel; languageId?: string }) {
-  const { ctx } = props;
-  const state = ctx.language.state;
-  const can = ctx.session.can;
-  const params = { level: props.level, ...(props.languageId ? { languageId: props.languageId } : {}) };
-  // Only the open language is on this phone; the others are their own streams (decision 63).
-  const labels = useLabels();
-  const counts = useMemo(() => {
-    if (!state || !ctx.language.languageId) return { study: 0, questions: 0, terms: 0, template: null as string | null, flow: null as string | null };
-    const mats = materialsFor(state);
-    const template = state.template?.value;
-    const templateItem = template ? libraryItemView(ctx.org.state?.library ?? {}, template.itemId) : null;
-    return {
-      study: mats.filter((m) => m.kind === 'fia_study').length,
-      questions: mats.filter((m) => m.kind === 'questions').length,
-      terms: keyTermsFor(state).length,
-      template: template ? (templateItem ? itemName(labels, templateItem) : t('org.setup.aTemplate')) : null,
-      flow: state.flow ? deriveFlow(state).name : null
-    };
-  }, [state, ctx.language.languageId, ctx.org.state, labels]);
-  // At the organization, what its library holds: the open language's choices, said there, read as every language's (UI audit, finding 51).
-  const library = ctx.org.state?.library ?? {};
-  const inLibrary = (kind: LibraryKind) => t('org.setup.inLibrary', { count: libraryItems(library, kind).filter((i) => !i.archived).length });
-  /** What the open language uses ("FIA passages applied"); at the organization, how many its library holds. */
-  const applied = (name: string | null, kind: LibraryKind) => props.level === 'language'
-    ? (name ? t('org.setup.applied', { name }) : t('org.setup.noneApplied'))
-    : inLibrary(kind);
-  const referenceSub = props.level === 'language'
-    ? [t('org.setup.counts.study', { count: counts.study }), t('org.setup.counts.questions', { count: counts.questions }), t('org.setup.counts.terms', { count: counts.terms })].join(' · ')
-    : inLibrary('material');
-  const templates = can('manage_templates');
-  const reference = can('manage_reference');
-  const flows = can('manage_flows');
-  const open = ctx.details(`home:${props.from}:setup`);
-  // What is behind the tap, the first one said as a list starts ("Content templates, reference, …").
-  const parts: [string, string][] = [
-    ...(templates ? [[t('org.setup.summary.templates'), t('org.setup.summary.templates')] as [string, string]] : []),
-    ...(reference ? [[t('org.setup.summary.referenceFirst'), t('org.setup.summary.reference')] as [string, string]] : []),
-    ...(flows ? [[t('org.setup.summary.flowsFirst'), t('org.setup.summary.flows')] as [string, string]] : []),
-    [t('org.setup.summary.rolesFirst'), t('org.setup.summary.roles')]
-  ];
-  const summary = parts.map(([first, later], i) => (i === 0 ? first : later)).join(t('admin.list.separator'));
-  // A language's page has its own setup now (LanguageHome: the four questions, then More).
-  return (
-    <View style={{ paddingTop: space.md }}>
-      <Disclosure icon="settings" title={t('org.setup.title')} summary={summary} open={open.open} onToggle={open.onToggle}
-        {...(open.open ? {} : { help: t('org.setup.titleHelp') })}>
-        {templates ? <Row icon="template" label={t('org.setup.templates')} sub={applied(counts.template, 'template')} help={t('org.setup.templatesHelp')} onPress={() => ctx.go('templates_home', params)} /> : null}
-        {reference ? <Row icon="listen" label={t('org.setup.reference')} help={t('org.setup.referenceHelp')} onPress={() => ctx.go('reference_home', params)}
-          sub={referenceSub} /> : null}
-        {flows ? <Row icon="flow" label={t('org.setup.flows')} sub={applied(counts.flow, 'flow')} help={t('org.setup.flowsHelp')} onPress={() => ctx.go('flows_home', params)} /> : null}
-        <Row icon="star" label={t('org.setup.roles')} sub={t('org.setup.rolesSub', { count: liveRoles(ctx.org.state?.roles).length })} help={t('org.setup.rolesHelp')} onPress={() => ctx.go('roles_home', params)}
-          last />
-      </Disclosure>
-    </View>
-  );
-}
-
-/**
- * People: who is assigned here (Members). A check's people are on the check
- * itself (decision 91). `invite`, where Invite people is not the screen's
- * main button, is a row of its own above them.
- */
-function PeopleRows(props: { ctx: Ctx; level: ScopeLevel; languageId?: string; invite?: () => void }) {
-  const { ctx } = props;
-  const entries = useMemo(() => memberEntries(ctx.org.state), [ctx.org.state]);
-  const here = membersAt(entries, props.level, props.languageId).length;
-  const people = new Set(entries.map((e) => e.profileId)).size;
-  const sub = props.level === 'language' ? t('org.people.assignedHere', { count: here }) : t('org.people.orgSub', { here: formatNumber(here), total: formatNumber(people) });
-  const params = { level: props.level, ...(props.languageId ? { languageId: props.languageId } : {}) };
-  return (
-    <HomeSection label={t('org.people.title')}>
-      {props.invite ? <Row icon="plus" label={t('org.home.invite')} help={t('org.home.inviteHelp')} onPress={props.invite} /> : null}
-      <Row icon="people" label={t('org.people.members')} sub={sub} help={t('org.people.membersHelp')} onPress={() => ctx.go('members_list', params)} last />
-    </HomeSection>
-  );
-}
-
-function Loading(props: { title: string; onBack?: () => void }) {
-  return (
-    <Screen header={<Header title={props.title} onBack={props.onBack} />}>
-      <EmptyState icon="cloud" title={t('org.loading.title')} sub={t('org.loading.sub')} />
-    </Screen>
-  );
-}
+// The level homes' building blocks are org/homeParts.tsx; what they read is org/useOrgView.ts.
 
 // ---- Org Home -----------------------------------------------------------------------------------
 
@@ -315,16 +133,15 @@ function Loading(props: { title: string; onBack?: () => void }) {
 export function OrgHome(ctx: Ctx) {
   const v = useOrgView(ctx);
   const [shown, setShown] = useState(20);
-  const beside = useOpenDetail();
   // A desktop's sidebar names the organization; its page is then titled as its tab is (Progress is Map's).
   const orgInChrome = useOrgInChrome();
   if (!v.org || !v.state) return <Loading title={t('org.home.title')} />;
-  const mine = Object.values(v.org.members[ctx.session.actorId] ?? {}).find((m) => m.removed.value === false && m.scope.level === 'org');
+  const mine = membershipsOf(v.org, ctx.session.actorId).find((m) => m.scope.level === 'org');
   const memberCount = new Set(memberEntries(v.org).map((e) => e.profileId)).size;
   // Adding a language is the organization's to do: org-scope Manage structure.
   const mayAdd = privilegesFor(v.org, ctx.session.actorId).has('manage_structure');
   // The demo's "Invite people" (gate assigner), and Invite itself, which a role may hold without assigning: it asks both.
-  const canInvite = edgeAllowed(edgeFor('org_home', 'invite_member')!, ctx.session) && ctx.session.can('invite_members');
+  const canInvite = canGo(ctx.session, 'org_home', 'invite_member') && ctx.session.can('invite_members');
   // With clusters, the languages are grouped under them, then those in none (decision 108, amended 2026-10-20).
   const groups = languageGroups(v.org, v.languages);
   const addLanguage = mayAdd ? { label: t('org.home.newLanguage'), help: t('org.home.newLanguageHelp'), onPress: () => ctx.go('new_language') } : undefined;
@@ -397,383 +214,14 @@ export function OrgHome(ctx: Ctx) {
   );
 }
 
-/**
- * A group of the organization's languages on its home: a cluster's, or
- * those in none. Open or closed is kept across Back; a group starts open
- * while the whole list is short (GROUPS_OPEN_UP_TO). A long group shows 20
- * rows at a time.
- */
-function OrgLanguageGroup(props: { ctx: Ctx; v: ReturnType<typeof useOrgView>; group: LanguageGroup; openAtFirst: boolean }) {
-  const { ctx, v, group } = props;
-  const beside = useOpenDetail();
-  const [shown, setShown] = useState(20);
-  // What was toggled is kept; it flips the group's first state.
-  const toggled = ctx.details(`home:org_home:group:${group.key}`);
-  const open = props.openAtFirst !== toggled.open;
-  const ids = group.languageIds;
-  const clusterId = group.kind === 'cluster' ? group.clusterId : null;
-  return (
-    <LanguageGroupCard group={group} open={open} onToggle={toggled.onToggle}
-      {...(clusterId ? { onOpenCluster: () => ctx.go('cluster_home', { clusterId }), current: beside?.screen === 'cluster_home' && beside.params['clusterId'] === clusterId } : {})}>
-      {ids.slice(0, shown).map((languageId, i) => (
-        <HelpRow key={languageId} of="org.language">
-          <LanguageListRow ctx={ctx} v={v} languageId={languageId} last={i === Math.min(shown, ids.length) - 1} />
-        </HelpRow>
-      ))}
-      <ShowMore remaining={ids.length - shown} step={20} onMore={() => setShown((n) => n + 20)} />
-    </LanguageGroupCard>
-  );
-}
-
-/** A language in a home's list: its name, its flow when it is open here, and its progress. */
-function LanguageListRow(props: { ctx: Ctx; v: ReturnType<typeof useOrgView>; languageId: string; bar?: boolean; last?: boolean }) {
-  const { ctx, v, languageId } = props;
-  const beside = useOpenDetail();
-  const p = v.progressOf(languageId);
-  // Only the open language's flow is on this phone.
-  const flow = languageId === v.openId && v.state?.flow ? `${deriveFlow(v.state).name} · ` : '';
-  return (
-    <Row icon="globe" label={v.label(languageId)} onPress={() => ctx.go('language_home', { languageId })} last={!!props.last}
-      help={props.bar && p && p.total > 0 ? t('clusters.home.languageHelp') : t('org.home.languageHelp')}
-      current={beside?.screen === 'language_home' && beside.params['languageId'] === languageId}
-      sub={p ? `${flow}${progressLine(p)}` : t('org.home.openToBring')}
-      below={props.bar && p && p.total > 0 ? <ProgressBar value={Math.round((p.recorded / p.total) * 100)} color={C.primary} /> : undefined} />
-  );
-}
-
 // ---- A cluster -----------------------------------------------------------------------------------
 
 /**
  * A cluster's page (decision 108, demo ADR-045): its languages and their
- * progress together, and what changes it: adding a language, new or
- * already here, renaming it, and ungrouping it. A cluster is only a name:
- * none of this changes a language, its people or its stream.
+ * progress together, and what changes it (clusters/ClusterHomePage.tsx).
  */
 export function ClusterHome(ctx: Ctx) {
-  const v = useOrgView(ctx);
-  const clusterId = ctx.params['clusterId'] ?? '';
-  const [sheet, setSheet] = useState<'add' | 'rename' | 'ungroup' | null>(null);
-  const [adding, setAdding] = useState<Set<string>>(new Set());
-  const [rename, setRename] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  if (!v.org) return <Loading title={t('screens.cluster_home')} onBack={ctx.back} />;
-  const c = orgClusters(v.org).find((x) => x.clusterId === clusterId);
-  if (!c) {
-    // Every language taken out of it, here or on another device: the cluster is gone, its languages are not.
-    return (
-      <Screen header={<Header title={clusterName(v.org, clusterId) ?? t('screens.cluster_home')} onBack={ctx.back} />}>
-        <EmptyState icon="layers" title={t('clusters.home.gone')} sub={t('clusters.home.goneSub', { org: v.orgName })} />
-      </Screen>
-    );
-  }
-  const may = mayManageClusters(v.org, ctx.session.actorId);
-  // A removed language is under Manage's Removed, not on its cluster's page.
-  const ids = liveClusterLanguages(v.org, clusterId);
-  const others = v.languages.filter((id) => !c.languageIds.includes(id));
-  const known = ids.every((id) => v.progressOf(id));
-  const together = known && ids.length ? sumProgress(ids.map((id) => v.progressOf(id)!)) : null;
-  const close = () => { setSheet(null); setError(''); };
-  async function run(what: string, events: Parameters<typeof appendClusterEvents>[1], done: string, after?: () => void) {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await appendClusterEvents(ctx, events);
-      close();
-      ctx.toast(done);
-      after?.();
-    } catch (e) {
-      setError(failure(what, e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: ids.length })} onBack={ctx.back} />}
-      footer={may ? (
-        <>
-          <PrimaryBtn label={t('clusters.home.add')} icon="plus" onPress={() => { setAdding(new Set()); setSheet('add'); }} />
-          <QuietLinks items={[
-            { label: t('clusters.home.rename'), icon: 'edit', help: t('clusters.home.renameHelp'), onPress: () => { setRename(c.name); setSheet('rename'); } },
-            { label: t('clusters.home.ungroup'), icon: 'layers', help: t('clusters.home.ungroupHelp'), onPress: () => setSheet('ungroup') }
-          ]} />
-        </>
-      ) : undefined}>
-      {together ? (
-        <Card>
-          <Text style={txt.xsStrong}>{t('clusters.home.together')}</Text>
-          <HomeProgressBars p={together} />
-        </Card>
-      ) : null}
-      <HomeSection label={t('clusters.home.itsLanguages')}>
-        {ids.map((languageId, i) => (
-          <HelpRow key={languageId} of="cluster.language">
-            <LanguageListRow ctx={ctx} v={v} languageId={languageId} bar last={i === ids.length - 1} />
-          </HelpRow>
-        ))}
-      </HomeSection>
-      <Sheet visible={sheet === 'add'} title={t('clusters.add.title', { cluster: c.name })} onClose={close}
-        footer={others.length ? <PrimaryBtn label={t('clusters.add.button')} icon="check" busy={busy} disabled={adding.size === 0} help={t('clusters.add.buttonHelp')}
-          // i18n-ignore: the first argument is a log label
-          onPress={() => void run('add to cluster', clusterEvents(v.org, { clusterId, add: [...adding] }), t('clusters.add.done', { count: adding.size, cluster: c.name }))} /> : undefined}>
-        {v.org && privilegesFor(v.org, ctx.session.actorId).has('manage_structure') ? (
-          <Group>
-            <Row leading={<ClusterTile size={40} />} label={t('clusters.add.newLanguage')} sub={t('clusters.add.newLanguageSub', { cluster: c.name })} last
-              onPress={() => { close(); ctx.go('new_language', { clusterId }); }} />
-          </Group>
-        ) : null}
-        {others.length ? (
-          <View>
-            <SectionLabel label={t('clusters.add.alreadyIn', { org: v.orgName })} />
-            {others.map((id, i) => (
-              <HelpRow key={id} of="cluster.addLanguage">
-                <CheckRow label={v.label(id)} checked={adding.has(id)} last={i === others.length - 1}
-                  detail={adding.has(id) ? t('clusters.add.pickedHelp') : t('clusters.add.pickHelp')}
-                  onToggle={() => setAdding((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; })} />
-              </HelpRow>
-            ))}
-          </View>
-        ) : <Text style={txt.smMuted}>{t('clusters.add.none', { org: v.orgName })}</Text>}
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
-      </Sheet>
-      <Sheet visible={sheet === 'rename'} title={t('clusters.rename.title', { cluster: c.name })} onClose={close}
-        footer={<PrimaryBtn label={t('clusters.rename.save')} icon="check" busy={busy} disabled={!rename.trim() || rename.trim() === c.name} help={t('help.details.save')}
-          // i18n-ignore: the first argument is a log label
-          onPress={() => void run('rename cluster', clusterEvents(v.org, { clusterId, name: rename }), t('clusters.rename.done', { name: rename.trim() }))} />}>
-        <Field label={t('clusters.rename.label')} value={rename} onChangeText={setRename} autoCapitalize="words" />
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
-      </Sheet>
-      <Sheet visible={sheet === 'ungroup'} title={t('clusters.ungroup.title', { cluster: c.name })} onClose={close}
-        footer={<>
-          <PrimaryBtn label={t('clusters.ungroup.confirm')} icon="layers" busy={busy} help={t('clusters.ungroup.confirmHelp')}
-            // i18n-ignore: the first argument is a log label
-            onPress={() => void run('ungroup cluster', ungroupEvents(v.org, clusterId), t('clusters.ungroup.done', { cluster: c.name }), ctx.back)} />
-          <QuietLinks items={[{ label: t('clusters.ungroup.keep'), icon: 'close', help: t('clusters.ungroup.keepHelp'), onPress: close }]} />
-        </>}>
-        <Text style={txt.body}>{t('clusters.ungroup.body', { count: ids.length })}</Text>
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
-      </Sheet>
-    </Screen>
-  );
-}
-
-/**
- * The rename sheet the pencil beside a big title opens: the organization's
- * and a language's names. Names identify nothing (decision 76), so a rename
- * is how two alike are told apart. `warn` says what the new name repeats.
- * Everyone sees the name, so it keeps its Save.
- */
-function RenameSheet(props: {
-  ctx: Ctx; visible: boolean; onClose: () => void; current: string; title: string; sub: string; what: string;
-  warn?: (name: string) => string | null; save: (name: string) => Promise<void>;
-}) {
-  const { ctx, current, visible } = props;
-  const [name, setName] = useState(current);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { if (visible) { setName(current); setError(''); } }, [visible, current]);
-  const next = name.trim();
-  const warning = next && next !== current ? props.warn?.(next) ?? null : null;
-  async function save() {
-    if (!next || next === current) return;
-    setBusy(true);
-    setError('');
-    try {
-      await props.save(next);
-      props.onClose();
-      ctx.toast(t('org.rename.done', { name: next }));
-    } catch (e) {
-      setError(failure(props.what, e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet visible={visible} title={props.title} sub={props.sub} onClose={props.onClose}
-      footer={<PrimaryBtn label={t('org.rename.save')} icon="check" busy={busy} disabled={!next || next === current} onPress={() => void save()} />}>
-      <Field label={t('org.itsName')} value={name} onChangeText={setName} placeholder={current} autoCapitalize="words" />
-      {warning ? <Banner icon="flag" tone="amber" title={t('org.rename.taken')} body={warning} /> : null}
-      {error ? <Banner icon="flag" tone="amber" title={t('org.rename.failed')} body={error} /> : null}
-    </Sheet>
-  );
-}
-
-/**
- * Which language in the world it is: its link to the language list
- * (docs/languoids.md). One added offline, or not found there, is unlinked
- * until someone who may rename it links it here (v1.LanguageCodeSet); the
- * link also gives it the list's code. Its name stays its own.
- */
-function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => void; languageId: string; name: string; linked: boolean }) {
-  const { ctx, visible } = props;
-  const [query, setQuery] = useState(props.name);
-  const [picked, setPicked] = useState<LanguoidHit | null>(null);
-  const search = useLanguoidSearch(query, visible && !picked);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { if (visible) { setQuery(props.name); setPicked(null); setError(''); } }, [visible, props.name]);
-  async function link() {
-    if (!picked) return;
-    setBusy(true);
-    setError('');
-    try {
-      await linkLanguageCode(ctx.org, props.languageId, picked);
-      props.onClose();
-      ctx.toast(t('org.link.done', { name: props.name, linked: picked.name }));
-    } catch (e) {
-      setError(failure('link language', e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet visible={visible} title={props.linked ? t('org.link.titleAgain', { name: props.name }) : t('org.link.title', { name: props.name })} onClose={props.onClose}
-      sub={t('org.link.sub', { name: props.name })}
-      footer={<PrimaryBtn label={t('org.link.linkIt')} icon="check" busy={busy} disabled={!picked} onPress={() => void link()} />}>
-      <SearchField value={query} onChangeText={(q) => { setQuery(q); setPicked(null); }} placeholder={t('org.link.searchPlaceholder')} />
-      <LanguoidPicker search={search} picked={picked} onPick={setPicked}
-        unlisted={t('org.link.unlisted')} unreachable={t('org.link.unreachable')} />
-      {error ? <Banner icon="flag" tone="amber" title={t('org.link.failed')} body={error} /> : null}
-    </Sheet>
-  );
-}
-
-/**
- * A language's languages, behind one row: the one they translate into (its
- * link to the language list) and the ones they understand, which their
- * Bibles and guides are in (decision 130). Each opens where it is changed.
- */
-function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code: string; languoidId: string | null; may: boolean; last?: boolean }) {
-  const { ctx, languageId } = props;
-  const [open, setOpen] = useState<'menu' | 'link' | null>(null);
-  const linked = !!props.languoidId;
-  const linkedName = useLanguoidName(props.languoidId);
-  // Linked to a language someone asked LangQuest to add, not checked yet (docs/languoids.md): marked pending.
-  const asks = useMemo(() => (props.languoidId && mayBePending(props.code) ? [props.languoidId] : []), [props.languoidId, props.code]);
-  const states = useLanguoidStates(asks);
-  const pending = props.languoidId && states.get(props.languoidId)?.state === 'pending' ? { badge: t('languoid.pending'), badgeTone: 'amber' as const } : {};
-  const understood = joinAnd(teamLanguages(ctx.org.state, ctx.language.state, languageId).map(languageLabel));
-  const target = !linked ? t('org.link.notLinked')
-    : linkedName ? t('org.link.linkedTo', { name: linkedName, code: props.code.toUpperCase() }) : t('org.link.linked', { code: props.code.toUpperCase() });
-  const unlinked = !linked && props.may ? { badge: t('org.link.linkIt'), badgeTone: 'amber' as const } : {};
-  return (
-    <>
-      <Row leading={<IconTile icon="globe" />} label={t('org.languages.row')} sub={t('org.languages.rowSub', { target: linkedName ?? props.name, understood })} last={props.last}
-        help={t('org.languages.rowHelp')} {...unlinked} onPress={() => setOpen('menu')} />
-      <Sheet visible={open === 'menu'} title={t('org.languages.row')} sub={props.name} onClose={() => setOpen(null)}>
-        <Group>
-          <Row icon="globe" label={t('org.languages.target')} sub={target} {...unlinked} {...pending}
-            help={linked ? t('org.link.rowHelp') : t('org.link.rowLinkHelp')} {...(props.may ? { onPress: () => setOpen('link') } : {})} />
-          <Row icon="book" label={t('org.languages.understood')} sub={understood} help={t('org.languages.understoodHelp')} last
-            onPress={() => { setOpen(null); ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' }); }} />
-        </Group>
-      </Sheet>
-      <LanguoidLinkSheet ctx={ctx} visible={open === 'link'} onClose={() => setOpen(null)} languageId={languageId} name={props.name} linked={linked} />
-      <RelinkLanguoids ctx={ctx} />
-    </>
-  );
-}
-
-/**
- * Links each language linked to one LangQuest merged into another to that
- * one, and unlinks each linked to one LangQuest declined, for whoever may
- * link it (docs/languoids.md); draws nothing.
- */
-function RelinkLanguoids(props: { ctx: Ctx }) {
-  useRelinkLanguoids(props.ctx.org, props.ctx.session.actorId, props.ctx.toast);
-  return null;
-}
-
-/**
- * The organization's name and license, beside its name at the top of its
- * home (decision 76, docs/licensing.md): a pencil renames it, for whoever
- * may (two organizations made offline can share one name); the license
- * opens to read, and an Organization Admin may open it further, never close
- * it. Every member sees both. Not in the partner demo (decision 38).
- */
-function OrgNameAndLicense(props: { ctx: Ctx }) {
-  const { ctx } = props;
-  const [open, setOpen] = useState<'name' | 'license' | 'verified' | 'export' | null>(null);
-  const [busy, setBusy] = useState(false);
-  const name = orgName(ctx.org.state) ?? '';
-  const mayRename = mayRenameOrg(ctx.org.state, ctx.session.actorId);
-  const current = orgLicense(ctx.org.state);
-  const may = mayChangeLicense(ctx.org.state, ctx.session.actorId);
-  const pencil = useHelpSpot(t('org.rename.orgTitle'), t('org.rename.rowHelp'), mayRename ? () => setOpen('name') : undefined);
-  const license = useHelpSpot(licenseText(current).name, t('org.home.licenseHelp'), () => setOpen('license'));
-  // The check after the name (decisions.md 173): blue once LangQuest granted it, and every member may tap it
-  // to read what it means; until then grey, and only for an admin, who taps it to ask and to see how the request stands.
-  const badge = useOrgBadge(ctx.language.orgId);
-  // Asking for it is the admin's, as renaming is: manage_roles at the organization's level, as the server asks.
-  const mayVerify = mayRename;
-  const sealLabel = badge ? t('verified.sealLabelDomain', { domain: badge.domain }) : t('verified.row.ask');
-  const exportSpot = useHelpSpot(t('orgExport.title'), t('orgExport.help'), () => setOpen('export'));
-  const sealSpot = useHelpSpot(sealLabel, badge ? t('verified.row.verifiedHelp') : t('verified.row.askHelp'), badge || mayVerify ? () => setOpen('verified') : undefined);
-  async function openTo(next: License) {
-    // Someone else may have opened it further while the sheet was up.
-    if (!isMoreOpen(next, orgLicense(ctx.org.state))) { setOpen(null); return; }
-    setBusy(true);
-    try {
-      await setOrgLicense(ctx.org, next);
-      setOpen(null);
-      ctx.toast(t('org.license.now', { license: licenseText(next).name }));
-    } catch (e) {
-      ctx.toast(failure('open license', e), 'problem');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Text style={[txt.h3, { flexShrink: 1 }]}>{name}</Text>
-        {badge || mayVerify ? (
-          <Pressable testID="org-verified" onPress={sealSpot.onPress} accessibilityRole="button" accessibilityLabel={sealLabel} hitSlop={{ left: 8, right: 8 }}
-            style={({ pressed }) => [{ width: 32, height: target.min, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
-            <Seal size={22} badge={badge} grey={!badge} />
-            <HelpBadge spot={sealSpot} />
-          </Pressable>
-        ) : null}
-        {mayRename ? (
-          <Pressable testID="org-rename" onPress={pencil.onPress} accessibilityRole="button" accessibilityLabel={t('org.rename.orgTitle')} hitSlop={8}
-            style={({ pressed }) => [{ width: target.min, height: target.min, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
-            <Ico name="edit" size={18} color={C.primary} />
-            <HelpBadge spot={pencil} />
-          </Pressable>
-        ) : null}
-        {/* Removing it is the owner's, as its name is (decision 2026-12-03, an admin removes an organization). */}
-        <RemoveOrgButton org={ctx.org} actorId={ctx.session.actorId} toast={ctx.toast} />
-      </View>
-      <Pressable testID="org-license" onPress={license.onPress} accessibilityRole="button"
-        style={({ pressed }) => [{ alignSelf: 'flex-start', minHeight: target.min, justifyContent: 'center' }, pressed && { opacity: 0.7 }]}
-        accessibilityLabel={t('shell.license.rowLabel', { name: licenseText(current).name, short: licenseText(current).short })}>
-        <Text style={[txt.xs, { color: C.primary, fontWeight: '700' }]}>{licenseText(current).name} · {licenseText(current).short}</Text>
-        <HelpBadge spot={license} />
-      </Pressable>
-      {mayRename && canExport ? (
-        <>
-          <Pressable testID="org-export" onPress={exportSpot.onPress} accessibilityRole="button" accessibilityLabel={t('orgExport.title')}
-            style={({ pressed }) => [{ alignSelf: 'flex-start', minHeight: target.min, justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
-            <Text style={[txt.xs, { color: C.primary, fontWeight: '700' }]}>{t('orgExport.title')}</Text>
-            <HelpBadge spot={exportSpot} />
-          </Pressable>
-          <ExportSheet visible={open === 'export'} onClose={() => setOpen(null)} orgId={ctx.language.orgId} toast={ctx.toast}
-            languages={orgLanguages(ctx.org.state).map((l) => ({ id: l.languageId, name: l.name }))} />
-        </>
-      ) : null}
-      {badge ? <VerifiedSheet visible={open === 'verified'} onClose={() => setOpen(null)} orgName={name} badge={badge} />
-        : mayVerify ? (
-          <VerificationSheet visible={open === 'verified'} onClose={() => setOpen(null)} orgId={ctx.language.orgId} orgName={name}
-            signInEmail={ctx.session.email ?? null} />
-        ) : null}
-      <RenameSheet ctx={ctx} visible={open === 'name'} onClose={() => setOpen(null)} current={name}
-        title={t('org.rename.orgTitle')} sub={t('org.rename.orgSub')} what="rename organization" // i18n-ignore: log label
-        save={(next) => renameOrg(ctx.org, next).then(() => undefined)} />
-      <LicenseSheet visible={open === 'license'} mode={may ? 'open' : 'view'} current={current} busy={busy}
-        onClose={() => setOpen(null)} onConfirm={(l) => void openTo(l)} />
-    </View>
-  );
+  return <ClusterHomePage ctx={ctx} />;
 }
 
 // ---- Language Home ----------------------------------------------------------------------------------
@@ -1016,85 +464,6 @@ export function MembersList(ctx: Ctx) {
 
 // ---- Invite, and editing a member (one form, as in the demo) ------------------------------------
 
-/**
- * A list of choices on one card, the chosen one ticked; a screen reader hears radio buttons and which is selected.
- * `of` names the kind when the choices are alike (roles, languages), so one speaks for all in help mode; without it each explains itself.
- */
-function Choices(props: { items: { id: string; label: string; sub?: string; badge?: string; help?: string }[]; value: string; onChoose: (id: string) => void; empty?: string; of?: string }) {
-  if (props.items.length === 0) return <Text style={txt.smMuted}>{props.empty ?? t('org.choices.empty')}</Text>;
-  return (
-    <Group>
-      {props.items.map((it, i) => (
-        <HelpRow key={it.id} of={props.of ?? `org.choice.${it.id}`}>
-          <Row label={it.label} sub={it.sub} badge={it.badge} help={it.help} onPress={() => props.onChoose(it.id)} last={i === props.items.length - 1}
-            role="radio" selected={props.value === it.id}
-            right={props.value === it.id ? <Ico name="check" size={22} color={C.primary} /> : <View style={{ width: 22 }} />} />
-        </HelpRow>
-      ))}
-    </Group>
-  );
-}
-
-/** What the invite and member forms edit. */
-interface Assignment {
-  roleId: string;
-  level: ScopeLevel;
-  languageId: string;
-}
-
-const TO_ROLE_EDITOR = ['invite_member', 'edit_member'] as const;
-
-/** Role, assignment scope, and the language it applies to (ORG-6, ORG-7). */
-function AssignmentForm(props: {
-  ctx: Ctx;
-  roles: { id: string; name: string; sub?: string }[];
-  levels: ScopeLevel[];
-  value: Assignment;
-  onChange: (v: Assignment) => void;
-}) {
-  const { ctx, value } = props;
-  const v = useOrgView(ctx);
-  // The languages this person may grant in, and the one already chosen when editing.
-  const granted = grantableLanguages(v.org, ctx.session.actorId);
-  const languages = value.languageId && !granted.includes(value.languageId) ? [value.languageId, ...granted] : granted;
-  return (
-    <>
-      <SectionLabel label={t('admin.invite.whatWillTheyDo')} />
-      {/* Something other than the usual roles: make one here (demo ADR-039, amended 2026-10-08), first and set apart (design principle 12). */}
-      {ctx.session.can('manage_roles') && TO_ROLE_EDITOR.some((from) => edgeFor(from, 'role_editor')) ? (
-        <DashedRow icon="plus" label={t('admin.invite.newRole')} detail={t('admin.invite.newRoleHelp')} onPress={() => ctx.go('role_editor', { roleId: 'new' })} />
-      ) : null}
-      <Choices items={props.roles.map((r) => ({ id: r.id, label: r.name, sub: r.sub, help: t('admin.invite.pickRoleHelp') }))} value={value.roleId}
-        onChoose={(roleId) => props.onChange({ ...value, roleId })} empty={t('org.assign.noRoles')} of="assign.role" />
-      <SectionLabel label={t('org.assign.where')} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {/* help-each: each level reaches different work */}
-        {props.levels.map((l) => (
-          <Chip key={l} label={levelLabel(l)} on={value.level === l} help={l === 'org' ? t('org.assign.orgHelp') : t('org.assign.languageLevelHelp')} onPress={() => {
-            const languageId = l === 'language' ? value.languageId || defaultLanguage(languages, v.openId) : '';
-            props.onChange({ ...value, level: l, languageId });
-          }} />
-        ))}
-      </View>
-      <Text style={txt.xs}>{t('org.assign.whereHelp')}</Text>
-      {value.level === 'language' ? (
-        <>
-          <SectionLabel label={t('org.assign.language')} />
-          <Text style={txt.xs}>{t('org.assign.languageHelp')}</Text>
-          <Choices items={languages.map((id) => ({ id, label: v.label(id), help: t('org.assign.pickLanguageHelp') }))} value={value.languageId}
-            onChoose={(languageId) => props.onChange({ ...value, languageId })} empty={t('org.assign.noLanguages')} of="assign.language" />
-        </>
-      ) : null}
-    </>
-  );
-}
-
-/** The language a language-level grant starts on: the open one when it may be granted in, else the only one. */
-function defaultLanguage(languages: string[], open: string): string {
-  if (languages.includes(open)) return open;
-  return languages.length === 1 ? languages[0]! : '';
-}
-
 function scopeOf(value: Assignment): Scope | null {
   if (value.level === 'org') return { level: 'org' };
   return value.languageId ? { level: 'language', languageId: value.languageId } : null;
@@ -1203,7 +572,7 @@ function JoinRequest(ctx: Ctx) {
   // Only roles they may grant where the person is let in (decisions.md 75); with no scope yet, none.
   const roles = usePlainRoles(ctx, scope ?? { level: 'org' });
   const roleId = roles.choices.find((c) => c.id === choice)?.roleId ?? roles.others.find((r) => r.id === choice)?.id ?? null;
-  const first = firstName(who);
+  const first = firstName(who) || who;
   async function decide(accept: boolean) {
     if (busy || (accept && (!roleId || !scope))) return;
     setBusy(true);
@@ -1375,200 +744,11 @@ function MemberEditor(ctx: Ctx) {
   );
 }
 
-/**
- * Help a member without email back in on a new phone (flow F, decisions.md
- * 59): anyone who may invite them where they are shows a one-time code, and
- * they scan it from Sign In and are in, with nothing to type. "Their old
- * phone is lost" makes the code sign that phone out. Shown only when the
- * server says this session may help this person, at the top of their page so
- * a new invite (a second account) is not the first thing a helper reaches for.
- * It is a row that opens a sheet (UI audit, finding 99): Save stays the page's
- * one filled button, and no live code shows from one stray tap.
- */
-const HELP_ROW = { flexDirection: 'row', alignItems: 'center', gap: space.md } as const;
-
-function HelpSignIn(props: { memberId: string; who: string }) {
-  const [may, setMay] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [lost, setLost] = useState(false);
-  const [key, setKey] = useState<{ code: string; signInName: string; lost: boolean } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    void canHelpSignIn(props.memberId).then((ok) => { if (active) setMay(ok); });
-    return () => { active = false; };
-  }, [props.memberId]);
-  if (!may) return null;
-  const first = props.who.split(' ')[0] || props.who;
-  async function make() {
-    setBusy(true);
-    setError('');
-    try { setKey({ ...(await issueSignInCode(props.memberId, lost)), lost }); setOpen(false); }
-    catch (e) { noteExpected('sign-in code', e); setError(signInFailure(e)); }
-    finally { setBusy(false); }
-  }
-  return (
-    <>
-      {key ? (
-        <Card style={{ alignItems: 'center' }}>
-          <QRCode value={signInUri(key.code, APP_URL)} size={200} backgroundColor={C.white} color={C.dark} />
-          <Text style={txt.h3}>{t('org.signIn.codeFor', { name: props.who })}</Text>
-          <Text style={[txt.smMuted, { textAlign: 'center' }]}>
-            {key.lost ? t('org.signIn.howToLost', { name: first }) : t('org.signIn.howTo', { name: first })}
-          </Text>
-          <Text style={[txt.xs, { textAlign: 'center' }]}>{t('org.signIn.willSee', { name: first })}</Text>
-        </Card>
-      ) : (
-        <Group>
-          <Row icon="qr" label={t('org.signIn.row', { name: first })} help={t('org.signIn.rowHelp')} onPress={() => setOpen(true)} last />
-        </Group>
-      )}
-      <Sheet visible={open} title={t('org.signIn.row', { name: first })} onClose={() => setOpen(false)}
-        footer={<PrimaryBtn label={t('org.signIn.help')} icon="qr" busy={busy} disabled={busy} help={t('org.signIn.showCodeHelp')} onPress={() => void make()} />}>
-        <View style={HELP_ROW}>
-          <Ico name="lock" size={22} color={C.primary} />
-          <Text style={[txt.body, { flex: 1 }]}>{t('org.signIn.noEmail', { name: first })}</Text>
-        </View>
-        <View style={HELP_ROW}>
-          <Text style={[txt.sm, { flex: 1 }]}>{t('org.signIn.lostSignOut')}</Text>
-          <Toggle on={lost} onToggle={() => setLost(!lost)} label={t('org.signIn.lost')} help={lost ? t('org.signIn.lostOnHelp') : t('org.signIn.lostOffHelp')} />
-        </View>
-        {error ? <Banner icon="flag" tone="amber" title={t('org.noCode')} body={error} /> : null}
-      </Sheet>
-    </>
-  );
-}
-
 // ---- Invite by QR -------------------------------------------------------------------------------------
 
-/** Invite by QR's three steps, as the step line names them. */
-function qrStep(step: number): string {
-  return step === 0 ? t('org.qr.steps.role') : step === 1 ? t('org.qr.steps.name') : t('org.qr.steps.code');
-}
-const QR_STEP_COUNT = 3;
-/** How many people a group code admits (the server allows up to 50). */
-const GROUP_USES = 30;
-
+/** Invite by QR: a role, a name, then the code to scan (invites/InviteQrPage.tsx). */
 export function InviteQr(ctx: Ctx) {
-  const level = parseLevel(ctx.params['level'] ?? ctx.session.adminScope?.level);
-  const me = ctx.session.actorId;
-  // The language chosen on Invite someone, not just the open one.
-  const scope = inviteScope(ctx.org.state, me, level, ctx.params['languageId'], ctx.language.languageId);
-  /** Where the code applies, by name, so a wrong language shows. */
-  const where = scope.level === 'org' ? ctx.org.state?.org?.value.name || levelLabel('org') : languageName(ctx.org.state, scope.languageId);
-  // Only roles this person may grant there: nobody invites to more than they hold (decisions.md 75).
-  const roles = grantableRoles(ctx.org.state, me, scope);
-  // Started from a role ("Invite someone as …"), the role is already chosen: start at the name.
-  const preferred = ctx.params['roleId'];
-  const [step, setStep] = useState(preferred && roles.some((r) => r.id === preferred) ? 1 : 0);
-  const [roleId, setRoleId] = useState(preferred ?? '');
-  const [name, setName] = useState('');
-  // One person, or a group (a workshop table) that shares one code.
-  const [audience, setAudience] = useState<'one' | 'group'>('one');
-  const [invite, setInvite] = useState<NewInvite | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const role = roles.find((r) => r.id === roleId) ?? null;
-  const canAdvance = step === 0 ? !!role : step === 1 ? name.trim().length > 0 : true;
-  // The code is shown once: Back from it asks first (UI audit, finding 96). Done is the way out once they have scanned.
-  const [leaving, setLeaving] = useState(false);
-  const shown = step === 2 && !!invite;
-  // A phone's Back from the name goes back to the role, as the header's arrow does (decision 137); from the code, it asks.
-  useHardwareBack((step === 1 && !invite) || shown, () => (shown ? setLeaving(true) : setStep(0)));
-  async function next() {
-    if (step === 0) return setStep(1);
-    setBusy(true);
-    setError('');
-    try {
-      // A role made a moment ago must be on the server before an invite names it.
-      await ctx.org.sync();
-      // The name goes to the server with the invite, so the person scanning
-      // sees whom it is for (docs/invites-and-accounts.md section 4).
-      setInvite(await issueInvite(ctx.language.orgId, roleId, scope, { label: name, maxUses: audience === 'group' ? GROUP_USES : 1 }));
-      setStep(2);
-    } catch (e) {
-      // Offline or refused by the server.
-      noteExpected('issue invite', e);
-      setError(inviteFailureText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const params = { level, ...(ctx.params['languageId'] ? { languageId: ctx.params['languageId'] } : {}) };
-  // The link carries the org and the token only: a scanner shows nothing a
-  // forwarded link could have altered. The name stays on this screen.
-  const uri = invite ? inviteUri(ctx.language.orgId, invite.token, APP_URL) : '';
-  return (
-    <Screen page={String(step)} header={<Header title={t('org.qr.title')} sub={role ? role.name : t('org.qr.sub')}
-      onBack={step === 1 && !invite ? () => setStep(0) : shown ? () => setLeaving(true) : ctx.back} />}
-      footer={step < 2
-        ? <PrimaryBtn label={t('org.continue')} disabled={!canAdvance} busy={busy} help={step === 0 ? t('org.qr.toNameHelp') : t('org.qr.makeCodeHelp')} onPress={() => void next()} />
-        : <PrimaryBtn label={t('common.done')} icon="check" help={t('org.qr.doneHelp')} onPress={() => ctx.go('members_list', params)} />}>
-      <View style={{ gap: space.xs }}>
-        <Segments total={QR_STEP_COUNT} current={step} done={(i) => i < step} />
-        <Text style={[txt.xs, { textAlign: 'center' }]}>
-          {t('org.qr.step', { step: formatNumber(step + 1), total: formatNumber(QR_STEP_COUNT), name: qrStep(step) })}
-        </Text>
-      </View>
-      {step === 0 ? (
-        <>
-          <Text style={txt.xs}>{t('org.qr.pickRole')}</Text>
-          {/* A new invite for someone already on the team makes a second account (decisions.md 59). */}
-          <Banner icon="lock" title={t('org.qr.alreadyTitle')} body={t('org.qr.alreadyBody')} />
-          {ctx.session.can('manage_roles') ? (
-            <DashedRow icon="plus" label={t('org.qr.createRole')} detail={t('admin.invite.newRoleHelp')} onPress={() => ctx.go('role_editor', { roleId: 'new' })} />
-          ) : null}
-          <Choices items={roles.map((r) => ({ id: r.id, label: r.name, sub: t('org.qr.privileges', { count: r.privileges }), help: t('admin.invite.pickRoleHelp') }))} value={roleId} onChoose={setRoleId}
-            empty={t('org.qr.noRoles')} of="qr.role" />
-        </>
-      ) : null}
-      {step === 1 ? (
-        <>
-          <Choices items={[
-            { id: 'one', label: t('org.qr.one'), sub: t('org.qr.oneSub') },
-            { id: 'group', label: t('org.qr.group'), sub: t('org.qr.groupSub', { count: GROUP_USES }) }
-          ]} value={audience} onChoose={(id) => setAudience(id as 'one' | 'group')} />
-          <Text style={txt.xs}>{audience === 'one' ? t('org.qr.nameHelpOne') : t('org.qr.nameHelpGroup')}</Text>
-          <Field label={audience === 'one' ? t('org.qr.nameLabel') : t('org.qr.groupNameLabel')} value={name} onChangeText={setName}
-            placeholder={audience === 'one' ? t('org.qr.namePlaceholder') : t('org.qr.groupNamePlaceholder')} autoCapitalize="words"
-            help={audience === 'one' ? t('org.qr.nameFieldHelp') : t('org.qr.groupNameFieldHelp')} />
-        </>
-      ) : null}
-      {step === 2 && invite && role ? (
-        <>
-          <Card style={{ alignItems: 'center' }}>
-            <QRCode value={uri} size={220} backgroundColor={C.white} color={C.dark} />
-            <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={txt.h3}>{name.trim()}</Text>
-              <Text style={txt.smMuted}>{role.name} · {where}</Text>
-            </View>
-            <Text style={[txt.xs, { textAlign: 'center' }]}>{t('org.qr.holdUp')}</Text>
-          </Card>
-          <Card>
-            <Text style={txt.xsStrong}>{t('org.qr.orType')}</Text>
-            {/* i18n-ignore: a font's name */}
-            <Text selectable style={[txt.sm, { fontFamily: 'Courier' }]}>{invite.token}</Text>
-            <Text style={txt.xs}>{audience === 'group'
-              ? t('org.qr.shownOnceGroup', { count: GROUP_USES, date: formatDayYear(invite.expiresAt) })
-              : t('org.qr.shownOnceOne', { date: formatDayYear(invite.expiresAt) })}</Text>
-            <SmallBtn label={t('org.qr.share')} icon="share" help={t('org.qr.shareHelp')} onPress={() => void shareText(uri).then((r) => {
-              if (r === 'copied') ctx.toast(t('admin.invite.linkCopied'));
-              else if (r === 'failed') ctx.toast(t('org.qr.couldNotShare'), 'problem');
-            })} />
-          </Card>
-        </>
-      ) : null}
-      {error ? <Banner icon="flag" tone="amber" title={t('org.noCode')} body={error} /> : null}
-      <Sheet visible={leaving} title={t('org.qr.leaveAsk')} onClose={() => setLeaving(false)}
-        footer={<>
-          <PrimaryBtn label={t('org.qr.stay')} icon="qr" help={t('org.qr.stayHelp')} onPress={() => setLeaving(false)} />
-          <GhostBtn label={t('org.qr.leave')} tone="red" help={t('org.qr.leaveHelp')} onPress={() => { setLeaving(false); ctx.back(); }} />
-        </>}>
-        <Text style={txt.body}>{t('org.qr.leaveBody', { name: name.trim() })}</Text>
-      </Sheet>
-    </Screen>
-  );
+  return <InviteQrPage ctx={ctx} />;
 }
 
 // ---- New language --------------------------------------------------------------------------
@@ -1620,10 +800,10 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   const clusterFirst = ctx.params['cluster'] === 'new';
   const wizard = useNewLanguage(fromCluster, clusterFirst);
   const {
-    step, setStep, languagePage, setLanguagePage, name, setName, code, setCode, picked, setPicked, filled, setFilled, many, setMany, joins, setJoins, newCluster, setNewCluster,
-    clusterTitle, setClusterTitle, batch, setBatch, existing, setExisting, madeRef, scope, setScope, chosenBooks, setChosenBooks,
-    materialPage, setMaterialPage, ticked, setTicked, flowPage, setFlowPage, flowKey, setFlowKey, moreFlows, setMoreFlows,
-    startAgain, setStartAgain, making, setMaking, created, setCreated, busy, setBusy, error, setError, readsPicked, setReadsPicked
+    step, setStep, languagePage, setLanguagePage, name, code, picked, filled, many, joins, newCluster,
+    clusterTitle, batch, existing, madeRef, scope, chosenBooks,
+    materialPage, setMaterialPage, ticked, flowPage, setFlowPage, flowKey,
+    setStartAgain, making, setMaking, created, setCreated, busy, setBusy, setError, readsPicked
   } = wizard;
   // A name of the person's own with the picked language in it searches for that language, so Change finds it again (LAN-141).
   const search = useLanguoidSearch(languoidQuery(name, filled), !picked);
@@ -1663,7 +843,6 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   useEffect(() => { setDraftAnswers({ name: title, reads: readsKey.split('|') }); }, [title, readsKey]);
   // What Continue adds: the one language, or each new one of the cluster.
   const toMake: NewOne[] = many ? batch : [{ key: 'one', name: name.trim(), code: (picked?.code ?? code).trim(), languoidId: picked?.id ?? null }];
-  const clusters = orgClusters(ctx.org.state);
   const ready1 = many ? !!clusterTitle.trim() && batch.length + existing.size > 0 : !!name.trim() && (joins !== NEW_CLUSTER || !!newCluster.trim());
   // Names and codes identify nothing, so a second Dinka is only warned about (decision 76).
   const theCode = picked?.code ?? code;
@@ -1735,7 +914,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
       }, {
         resolveTemplate: () => tq.resolve(),
         loadDoc: async (hash) => (await loadDocs(lib.orgId, [hash])).get(hash) ?? undefined,
-        adopt: (shared) => (shared.subscribable ? lib.subscribe(shared, true) : lib.copy(shared)),
+        adopt: lib.adopt,
         addBibleBrain: async (bibleId) => addBibleBrainSource(lib, await bibleDetail(bibleId), versifications.rows),
         applySpecs: (itemId, opts) => lib.applySpecs(itemId, opts),
         appendOrg: (type, payload) => ctx.org.append(type, payload),
@@ -1821,6 +1000,7 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   const bodyStyle = { paddingHorizontal: 20, gap: 14 } as const;
   // Every page opens at its top, not as far down as the page before was scrolled.
   const page = pageOf(step, { languagePage, materialPage, flowPage }, tq.pageId, !!making);
+  const frame: StepFrame = { header, bodyStyle, page };
 
   // What was kept on this phone is read before the first page is drawn.
   if (!kept.loaded) return <Loading title={t('org.home.newLanguage')} onBack={ctx.back} />;
@@ -1836,328 +1016,42 @@ function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () =>
   }
 
   if (step === 5 && created) {
-    return <NewLanguageInvite ctx={ctx} languages={created.languages} cluster={created.cluster} top={<StageBar stage="people" />} />;
+    return <NewLanguageInviteStep ctx={ctx} languages={created.languages} cluster={created.cluster} top={<StageBar stage="people" />} />;
   }
 
   // The languages its translators use, right after its name (decision 193): what the next steps offer follows them.
   if (step === 1 && languagePage === 'team') {
-    return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
-        footer={<>
-          <PrimaryBtn label={t('org.continue')} icon="right" disabled={refs.loading} help={t('org.newLanguage.continueHelp')} onPress={() => setStep(2)} />
-          {back}
-        </>}>
-        <ReferenceLanguagePage team={title} choices={refs.choices} value={readsAll} first={[startingLanguage(refs.choices, reader)]} onChange={setReadsPicked}
-          loading={refs.loading} question={t('org.newLanguage.teamLanguages', { language: title })} />
-      </Screen>
-    );
+    return <NewLanguageTeamStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back} />;
   }
 
   // Reference material: what its team will have, in its translators' languages; those can be changed from here too.
   if (step === 3) {
-    return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
-        footer={<>
-          <PrimaryBtn label={t('org.continue')} icon="right" disabled={materialPage === 'languages' && refs.loading} help={t('org.newLanguage.continueHelp')}
-            // Someone who may not choose reference material is not asked what the team will have.
-            onPress={() => (materialPage === 'languages' && material.may ? setMaterialPage('material') : setStep(4))} />
-          {back}
-        </>}>
-        {materialPage === 'languages' || !material.may ? (
-          <ReferenceLanguagePage team={title} choices={refs.choices} value={readsAll} first={[startingLanguage(refs.choices, reader)]} onChange={setReadsPicked} loading={refs.loading}
-            bible={!!doc?.bible} />
-        ) : (
-          <MaterialPicker team={title} languages={readsAll} items={material.items} on={isOn} loading={material.loading}
-            onToggle={(key) => setTicked((cur) => ({ ...cur, [key]: !isOn(key) }))} onLanguages={() => setMaterialPage('languages')} />
-        )}
-      </Screen>
-    );
+    return <NewLanguageMaterialStep frame={frame} w={wizard} refs={refs} readsAll={readsAll} reader={reader} title={title} back={back}
+      doc={doc} material={material} isOn={isOn} />;
   }
 
   if (step === 1) {
-    const orgLangs = ctx.languages.map((l) => l.languageId);
-    // A new cluster's languages: picked from the language list one after another, or typed when it is not there.
-    const addTyped = () => {
-      const typed = name.trim();
-      if (!typed) return;
-      setBatch((cur) => [...cur, { key: Crypto.randomUUID(), name: typed, code: code.trim(), languoidId: null }]);
-      setName('');
-      setCode('');
-    };
-    // No new language in the cluster: nothing to set up, so it is made here once it has a name and a language (LAN-140).
-    const onlyExisting = many && batch.length === 0;
-    return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
-        footer={onlyExisting
-          ? <PrimaryBtn label={t('clusters.newLanguage.make')} icon="layers" busy={busy} disabled={!clusterTitle.trim() || existing.size === 0}
-            help={t('clusters.newLanguage.makeHelp')} onPress={() => void groupOnly()} />
-          : <PrimaryBtn label={t('org.continue')} icon="right" disabled={!ready1} help={t('org.newLanguage.continueHelp')} onPress={() => setLanguagePage('team')} />}>
-        {mayGroup ? (
-          <>
-            {/* One language, or a cluster of several (decision 108): asked first, with one language picked. */}
-            <Question>{t('clusters.newLanguage.what')}</Question>
-            <ChoiceCard on={!many} icon="globe" title={t('clusters.newLanguage.one')} sub={t('clusters.newLanguage.oneSub')} onPress={() => setMany(false)} />
-            <ChoiceCard on={many} icon="layers" title={t('clusters.newLanguage.cluster')} sub={t('clusters.newLanguage.clusterSub')} onPress={() => { setMany(true); setPicked(null); }}>
-              {many ? <Field label={t('clusters.newLanguage.clusterName')} value={clusterTitle} onChangeText={setClusterTitle}
-                placeholder={t('clusters.newLanguage.clusterPlaceholder')} autoCapitalize="words" /> : null}
-            </ChoiceCard>
-          </>
-        ) : <Question>{t('org.newLanguage.called')}</Question>}
-        {many ? (
-          <>
-            {clusterNamed(ctx.org.state, clusterTitle) ? (
-              <Text style={[txt.sm, { color: C.muted }]}>{t('clusters.newLanguage.joinsNamed', { org: orgName, cluster: clusterNamed(ctx.org.state, clusterTitle)!.name })}</Text>
-            ) : null}
-            <SectionLabel label={t('clusters.newLanguage.itsLanguages', { number: formatNumber(batch.length + existing.size) })} />
-            {batch.length || existing.size ? (
-              <Group>
-                {batch.map((l) => (
-                  <HelpRow key={l.key} of="newLanguage.clusterLanguage">
-                    <Row icon="globe" label={l.name} sub={l.code ? t('clusters.newLanguage.newWithCode', { code: l.code }) : t('clusters.newLanguage.new')}
-                      right={<SmallBtn label={t('clusters.newLanguage.takeOut')} icon="close" tone="plain" help={t('clusters.newLanguage.takeOutHelp')}
-                        onPress={() => setBatch((cur) => cur.filter((x) => x.key !== l.key))} />} />
-                  </HelpRow>
-                ))}
-                {[...existing].map((id) => (
-                  <HelpRow key={id} of="newLanguage.clusterLanguage">
-                    <Row icon="globe" label={languageName(ctx.org.state, id)} sub={t('clusters.newLanguage.already', { org: orgName })}
-                      right={<SmallBtn label={t('clusters.newLanguage.takeOut')} icon="close" tone="plain" help={t('clusters.newLanguage.takeOutHelp')}
-                        onPress={() => setExisting((cur) => { const next = new Set(cur); next.delete(id); return next; })} />} />
-                  </HelpRow>
-                ))}
-              </Group>
-            ) : null}
-            <Field label={t('clusters.newLanguage.addOne')} value={name} onChangeText={setName} placeholder={t('org.newLanguage.namePlaceholder')} autoCapitalize="words"
-              help={t('org.newLanguage.nameHelp')} />
-            <LanguoidPicker search={search} picked={null}
-              onPick={(h) => { if (h) { setBatch((cur) => [...cur, { key: h.id, name: h.name, code: h.code, languoidId: h.id }]); setName(''); } }}
-              unlisted={t('clusters.newLanguage.unlisted')} unreachable={t('org.newLanguage.unreachable')} />
-            {/* Under "Not there?" too, when the search found near matches: the line promised this link (UI audit, finding 46). */}
-            {name.trim() && search.status !== 'idle' && search.status !== 'searching' ? (
-              <>
-                <Field label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />
-                <QuietLink icon="plus" label={t('clusters.newLanguage.addTyped', { name: name.trim() })} detail={t('clusters.newLanguage.addTypedHelp')} onPress={addTyped} />
-              </>
-            ) : null}
-            {orgLangs.some((id) => !existing.has(id)) ? (
-              <>
-                <SectionLabel label={t('clusters.add.alreadyIn', { org: orgName })} />
-                <Pills>
-                  {orgLangs.filter((id) => !existing.has(id)).map((id) => (
-                    <HelpRow key={id} of="newLanguage.addExisting">
-                      <Chip label={languageName(ctx.org.state, id)} on={false} icon="plus" help={t('clusters.newLanguage.addExistingHelp')}
-                        onPress={() => setExisting((cur) => new Set(cur).add(id))} />
-                    </HelpRow>
-                  ))}
-                </Pills>
-              </>
-            ) : null}
-            <Text style={[txt.sm, { color: C.muted }]}>
-              {batch.length === 0 ? t('clusters.newLanguage.onlyExisting') : t('clusters.newLanguage.note', { count: batch.length })}
-            </Text>
-          </>
-        ) : (
-          <>
-            {mayGroup ? <Question>{t('org.newLanguage.called')}</Question> : null}
-            <Field label={t('org.itsName')} value={name} onChangeText={setName} placeholder={t('org.newLanguage.namePlaceholder')} autoCapitalize="words"
-              help={t('org.newLanguage.nameHelp')} testID="new-language-name" />
-            <LanguoidPicker search={search} picked={picked}
-              // Picking fills the name only while it is empty, the last pick's, or typed to find it: a name of the person's own stays (LAN-141).
-              onPick={(h) => { setPicked(h); if (h) { const next = nameAfterPick(name, filled, h); setName(next); setFilled(next === h.name ? h.name : filled ?? h.name); } }}
-              unlisted={t('org.newLanguage.unlisted')} unreachable={t('org.newLanguage.unreachable')} />
-            {picked ? null : <Field label={t('org.newLanguage.codeLabel')} value={code} onChangeText={setCode} placeholder={t('org.newLanguage.codePlaceholder')} autoCapitalize="none" />}
-            {mayGroup ? (
-              <>
-                {/* Which cluster it joins, if any: made right here when it is new (decision 108). */}
-                <SectionLabel label={t('clusters.newLanguage.inCluster')} />
-                <Pills>
-                  <Chip label={t('clusters.newLanguage.no')} on={joins === null} help={t('clusters.newLanguage.noHelp')} onPress={() => setJoins(null)} />
-                  {clusters.map((c) => (
-                    <HelpRow key={c.clusterId} of="newLanguage.cluster">
-                      <Chip label={c.name} icon="layers" on={joins === c.clusterId} help={t('clusters.newLanguage.joinHelp')}
-                        onPress={() => setJoins(c.clusterId)} />
-                    </HelpRow>
-                  ))}
-                  {fromCluster && !clusters.some((c) => c.clusterId === fromCluster) && clusterName(ctx.org.state, fromCluster) ? (
-                    <Chip label={clusterName(ctx.org.state, fromCluster)!} icon="layers" on={joins === fromCluster} help={t('clusters.newLanguage.joinHelp')} onPress={() => setJoins(fromCluster)} />
-                  ) : null}
-                  <Chip label={t('clusters.newLanguage.newCluster')} icon="plus" on={joins === NEW_CLUSTER} help={t('clusters.newLanguage.newClusterHelp')} onPress={() => setJoins(NEW_CLUSTER)} />
-                </Pills>
-                {joins === NEW_CLUSTER ? <Field label={t('clusters.newLanguage.clusterName')} value={newCluster} onChangeText={setNewCluster}
-                  placeholder={t('clusters.newLanguage.clusterPlaceholder')} autoCapitalize="words" /> : null}
-              </>
-            ) : null}
-            {alike.length ? (
-              <Banner icon="flag" tone="amber" title={t('org.newLanguage.alikeTitle', { org: orgName })}
-                body={t('org.newLanguage.alikeBody', { count: alike.length, languages: alike.map((l) => `${l.name} (${l.code.toUpperCase()})`).join(t('admin.list.separator')) })} />
-            ) : null}
-          </>
-        )}
-        {error ? <Banner icon="flag" tone="amber" title={t('clusters.newLanguage.notMade')} body={error} /> : null}
-      </Screen>
-    );
+    return <NewLanguageNameStep frame={frame} w={wizard} ctx={ctx} search={search} mayGroup={mayGroup} orgName={orgName}
+      fromCluster={fromCluster} alike={alike} ready1={ready1} groupOnly={groupOnly} />;
   }
 
   if (step === 2) {
-    return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}
-        footer={<>
-          {tq.showContinue ? <PrimaryBtn label={t('org.continue')} icon="right" disabled={tq.last ? !tq.ready : !tq.canContinue} help={t('org.newLanguage.continueHelp')}
-            onPress={() => { if (!tq.advance()) setStep(3); }} /> : null}
-          <QuietLinks items={[{ label: t('common.back'), icon: 'arrowL', help: t('org.newLanguage.backHelp'), onPress: goBack }]} />
-        </>}>
-        <TranslateQuestion ctx={ctx} t={tq} lang={title} canMake={ctx.session.can('manage_templates')} onMake={() => ctx.go('template_editor', { new: '1', kind: 'outline' })} />
-        {doc?.bible && tq.page === 'ways' ? (
-          <>
-            <SectionLabel label={t('getReady.record.whichPart')} />
-            <Pills>
-              {/* Choose books starts from the part picked before (the New Testament, say), to change (design principle 12). */}
-              {LANGUAGE_SCOPES.map((sc) => (
-                <HelpRow key={sc} of={sc === 'custom' ? 'newLanguage.chooseBooks' : 'newLanguage.part'}>
-                  <Chip label={languageScopeLabel(sc)} on={scope === sc}
-                    help={sc === 'custom' ? t('getReady.record.chooseBooksHelp') : t('getReady.record.partHelp')} onPress={() => {
-                    if (sc === 'custom' && scope !== 'custom' && chosenBooks.size === 0) setChosenBooks(new Set(booksInScope(doc, scope) ?? templateBooks(doc).map((b) => b.book)));
-                    setScope(sc);
-                  }} />
-                </HelpRow>
-              ))}
-            </Pills>
-            {scope === 'custom' ? (
-              <Pills>
-                {templateBooks(doc).map((b) => (
-                  <HelpRow key={b.book} of="newLanguage.book">
-                    <Chip label={b.name || b.book} on={chosenBooks.has(b.book)} help={chosenBooks.has(b.book) ? t('getReady.record.bookOnHelp') : t('getReady.record.bookOffHelp')}
-                      onPress={() => setChosenBooks((cur) => { const next = new Set(cur); if (next.has(b.book)) next.delete(b.book); else next.add(b.book); return next; })} />
-                  </HelpRow>
-                ))}
-              </Pills>
-            ) : null}
-          </>
-        ) : null}
-      </Screen>
-    );
+    return <NewLanguageTranslateStep frame={frame} w={wizard} ctx={ctx} title={title} tq={tq} doc={doc} goBack={goBack} />;
   }
 
   if (making) {
-    const at = making.parts.indexOf(making.now);
-    const label = (p: Making) => p === 'passages' ? t('org.newLanguage.making.passages')
-      : p === 'checks' ? t('org.newLanguage.making.checks')
-        : p === 'helps' ? t('org.newLanguage.making.helps', { offers: joinAnd(offerNames) })
-          : p === 'listing' ? t('org.newLanguage.making.listing', { language: title, org: orgName })
-            : p === 'saving' ? t('org.newLanguage.making.saving', { language: title })
-              : p === 'cluster' ? t('clusters.newLanguage.making.grouping', { cluster: many ? title : joins === NEW_CLUSTER ? newCluster.trim() : clusterName(ctx.org.state, joins ?? '') ?? '' })
-                : t('clusters.newLanguage.making.adding', { language: toMake[Number(p.slice('language:'.length))]?.name ?? '' });
-    return (
-      <Screen header={header()} bodyStyle={bodyStyle} page={page}>
-        <Question>{t('org.newLanguage.making.title', { language: title })}</Question>
-        <MovingBar height={8} />
-        <WorkSteps items={making.parts.map((p, i) => ({ key: p, label: label(p), state: i < at ? 'done' : i === at ? 'now' : 'later' }))} />
-        <Text style={[txt.sm, { color: C.muted, paddingHorizontal: space.xs }]}>{t('org.newLanguage.making.keepOpen')}</Text>
-      </Screen>
-    );
+    return <NewLanguageMakingStep frame={frame} w={wizard} ctx={ctx} orgName={orgName} title={title} offerNames={offerNames} toMake={toMake} making={making} />;
   }
 
   // Its checks, on the pages a ready language sets them up on (decision 146): opening one opens its page, on the draft.
   if (flowPage === 'checks' && draftContext) {
-    return (
-      <Screen header={header(<UndoRedo {...undo.props} help={{ undo: t('checks.undoHelp'), redo: t('common.redoHelp') }} />)} bodyStyle={bodyStyle} page={page}
-        footer={<>
-          <PrimaryBtn label={t('org.newLanguage.addIt', { language: title })} icon="check" busy={busy}
-            disabled={!tq.ready || !ready1} help={many ? t('clusters.newLanguage.addHelp', { cluster: title }) : t('org.newLanguage.addHelp', { language: title })}
-            onPress={() => void create()} />
-          {back}
-        </>}>
-        <Question>{t('org.newLanguage.theChecks', { language: title })}</Question>
-        <ChecksContent ctx={draftContext} undo={undo} startFrom={false} />
-        {error ? <Banner icon="flag" tone="amber" title={t('org.newLanguage.notAdded')} body={error} /> : null}
-      </Screen>
-    );
+    return <NewLanguageChecksStep frame={frame} w={wizard} ready1={ready1} title={title} back={back} tq={tq} draftContext={draftContext}
+      undo={undo} create={create} />;
   }
 
-  // Spoken's method is offered beside the suggested ways (the prototype's NewLangFlow); the rest one tap deeper.
-  const spoken = chk.rest.filter((e) => /spoken/i.test(e.c.name));
-  const rest = chk.rest.filter((e) => !spoken.includes(e));
-  const flowCard = (e: FlowEntry) => {
-    const on = flow === e;
-    const from = flowFrom(e.c);
-    // A long description would push the rest off the screen: then its number of checks says enough.
-    const about = e.c.label?.description ?? e.doc.description;
-    const sub = e === chk.first ? t('org.newLanguage.suggested', { from }) : about && about.length <= 60 ? about : `${flowSub(e.doc.steps)} · ${from}`;
-    return (
-      <HelpRow key={e.c.key} of="newLanguage.way">
-        <ChoiceCard on={on} icon="flow" title={choiceName(e.c)} sub={sub} subOrg={flowSource(e.c)} help={t('getReady.checks.wayHelp')} onPress={() => setFlowKey(e.c.key)}>
-          {on && e.doc.steps.length ? <NumberedSteps items={e.doc.steps.map((st) => ({ label: stepTitle(st.kindIds, chk.kindsOf(e.doc)), lock: !!st.checkpoint }))} /> : null}
-        </ChoiceCard>
-      </HelpRow>
-    );
-  };
-  const startingFrom = choosing ? t('getReady.checks.illChoose') : flow ? choiceName(flow.c) : '';
-  return (
-    <Screen header={header()} bodyStyle={bodyStyle} page={page}
-      footer={<>
-        <PrimaryBtn label={t('org.continue')} icon="right" disabled={!flowChoice} help={t('org.newLanguage.toChecksHelp')} onPress={() => toChecks()} />
-        {back}
-      </>}>
-      <Question>{t('org.newLanguage.howChecked')}</Question>
-      {many ? <Text style={[txt.sm, { color: C.muted }]}>{t('clusters.newLanguage.forNew', { count: batch.length, cluster: title })}</Text> : null}
-      {/* Making your own comes first, set apart, so the ready-made list below can grow (design principle 12). */}
-      {ctx.session.can('manage_flows') && chk.loaded ? (
-        <ChoiceCard own on={choosing} icon="edit" title={t('getReady.checks.illChoose')} help={t('org.newLanguage.illChooseHelp')} onPress={() => setFlowKey(CHOOSE_STEPS)} />
-      ) : null}
-      {[...chk.main, ...spoken].map(flowCard)}
-      {rest.length ? (moreFlows ? rest.map(flowCard)
-        : <QuietLink icon="down" label={t('getReady.checks.otherWaysCount', { total: formatNumber(rest.length) })} detail={t('getReady.checks.otherWaysHelp')}
-          onPress={() => setMoreFlows(true)} />) : null}
-      {chk.entries.length === 0 ? <Text style={txt.smMuted}>{chk.loaded ? t('org.newLanguage.noWays') : t('common.loading')}</Text> : null}
-      {error ? <Banner icon="flag" tone="amber" title={t('org.newLanguage.notAdded')} body={error} /> : null}
-      {/* Its checks were changed by hand: starting from another flow drops those changes, so it asks first (decision 134). */}
-      <ConfirmDelete visible={startAgain} name={startingFrom} title={t('org.newLanguage.startAgainAsk', { flow: startingFrom })}
-        confirmLabel={t('org.newLanguage.startAgain')} replaces onClose={() => setStartAgain(false)} onConfirm={() => toChecks(true)} />
-    </Screen>
-  );
-}
-
-/**
- * Where a review flow comes from, under its name: the organization it is
- * followed from or shared by, else its version ("Version 3").
- */
-/** The organization a flow comes from, by name and id, for its blue check; null for the organization's own. */
-function flowSource(c: LibraryChoice): { name: string; id: string } | null {
-  if (c.source === 'shared') return { name: c.shared.org_name, id: c.shared.org_id };
-  const sub = c.item.source === 'subscription' ? c.item.subscription : null;
-  return sub ? { name: sub.sourceOrgName, id: sub.sourceOrgId } : null;
-}
-
-function flowFrom(c: LibraryChoice): string {
-  if (c.source === 'shared') return t('org.newLanguage.fromOrg', { org: c.shared.org_name });
-  const it = c.item;
-  if (it.source === 'subscription' && it.subscription) {
-    return it.subscription.active ? t('org.newLanguage.fromOrg', { org: it.subscription.sourceOrgName }) : t('org.newLanguage.stoppedFollowing', { org: it.subscription.sourceOrgName });
-  }
-  return it.versions.length ? t('org.newLanguage.version', { number: formatNumber(it.versions.length) }) : t('org.newLanguage.notPublished');
-}
-
-/**
- * Last: time to invite people (decision 146, the prototype's Invite after
- * NewLangFlow): each role with what it lets them do, and a code that can
- * put them on the language's checks. After a cluster, its new languages are
- * chips: a code is for one language, as a membership is (decision 108: a
- * cluster is no scope).
- */
-function NewLanguageInvite(props: { ctx: Ctx; languages: { languageId: string; name: string }[]; cluster: string | null; top: ReactNode }) {
-  const { ctx } = props;
-  const scopes = props.languages.map((l) => ({ key: l.languageId, label: l.name, scope: { level: 'language', languageId: l.languageId } as Scope }));
-  const first = props.languages[0]!;
-  const may = mayInviteAtAll(ctx.session.can('invite_members'), ctx.org.state, ctx.session.actorId, scopes.map((s) => s.scope));
-  const names = props.cluster ?? first.name;
-  return (
-    <InviteSomeone ctx={ctx} scopes={scopes} initialScope={first.languageId} welcome top={props.top}
-      header={(back) => <Header title={t('org.home.newLanguage')} sub={names} onBack={back} />}
-      label={(scope) => t('admin.invite.teamLabel', { name: scope.label })} onDone={ctx.back}
-      disabled={may ? undefined : t('org.newLanguage.inviteLater', { language: names })}
-      done={{ help: t('org.newLanguage.doneHelp', { language: names }), onPress: ctx.back }}
-      {...(ctx.session.can('manage_roles') ? { onNewRole: () => ctx.go('role_editor', { roleId: 'new' }) } : {})} />
-  );
+  // Its review flow: a ready-made one, or none to start from; then its checks.
+  return <NewLanguageFlowStep frame={frame} w={wizard} ctx={ctx} title={title} back={back} chk={chk} flow={flow} choosing={choosing}
+    flowChoice={flowChoice} toChecks={toChecks} />;
 }
 
 export const contracts = contractsFor('org_home', 'cluster_home', 'language_home', 'members_list', 'invite_member', 'invite_qr',
