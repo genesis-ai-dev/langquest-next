@@ -65,7 +65,8 @@ which.
 `/version.json`) and its `channel` is `web`. Web stack frames are from a
 minified bundle; the source maps are written to `apps/mobile/dist-sourcemaps/`
 and never served, so rebuild that commit with `npm run export:web` to read
-one.
+one. A frame in `lasting-….js` is a library's, and one in `index-….js` is
+usually the app's; each has its own map.
 
 **Never recorded:** audio or blob bytes, event payloads, anything typed
 (titles, notes, comments, transcripts), names, emails, phone numbers, invite
