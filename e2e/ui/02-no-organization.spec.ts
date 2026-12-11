@@ -12,7 +12,7 @@ import {
   issueInvite, newAccount, openFresh, openNew, paste, projectListing, quiet, settled, signInWithForm, type Fresh
 } from './auth-helpers';
 import { signIn } from './fixture';
-import { back, button, byId, expect, expectSyncIdle, expectToast, field, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
+import { back, button, byId, expect, expectSyncIdle, expectToast, field, languageArrived, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
 
 const world = useWorld();
 test.beforeEach(async ({ context }) => { await quiet(context); });
@@ -585,11 +585,17 @@ test('NOORG-020 A request that is not sent', async ({ page }) => {
 
 // ---- When an admin answers ---------------------------------------------------------------
 
-/** Open "{name} wants to join" on an admin's My Work, behind "n more for you" when other requests come first. */
+/**
+ * Open "{name} wants to join" on an admin's My Work, behind "n more for you" when other requests come first.
+ * The request rows show before a fresh device's language has arrived, under the "Get … ready" card, and that
+ * card changes when the pull lands, moving the rows: a tap then can miss the row (LAN-326, one nightly in 19).
+ * So wait for the language before the row is tapped.
+ */
 async function openRequest(page: Page, name: string) {
   const row = text(page, `${name} wants to join`);
   const more = text(page, /^\d+ more for you$/);
   await expect(row.or(more)).toBeVisible({ timeout: 90_000 });
+  await languageArrived(page);
   if (!await row.isVisible()) await more.click();
   await expect(row).toBeVisible({ timeout: 30_000 });
   return row;
