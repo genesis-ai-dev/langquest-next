@@ -276,6 +276,39 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(asked).not.toContain(theirs);
   });
 
+  it("a guide file's link asks who may read it and where it is kept at once: two trips, not four (LAN-376)", async () => {
+    // Why: from a phone far from the database and the bucket, each question one after another cost a
+    // quarter of a second, and a guide file's link asked four of them in a row.
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const started: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const head = bucket.head.bind(bucket);
+    deps.bucket = Object.assign(Object.create(bucket) as MemoryBucket, {
+      head: async (k: string) => { started.push(`head ${k}`); await held; return head(k); }
+    });
+    const mayUse = deps.mayUse;
+    deps.mayUse = async (k, profileId, write, aal) => { started.push(`may ${k}`); await held; return mayUse(k, profileId, write, aal); };
+    const res = handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    await vi.waitFor(() => expect(started).toContain(`may ${mine}`));
+    // The first trip: all three questions are under way before any is answered; LangQuest's copy is not asked about yet.
+    expect([...started].sort()).toEqual([`head ${mine}`, `head ${theirs}`, `may ${mine}`].sort());
+    release();
+    const { path } = (await (await res).json()) as { path: string };
+    expect(path.startsWith(`/api/blobs/${theirs}?expires=`)).toBe(true);
+    expect(started.slice(3)).toEqual([`may ${theirs}`]);
+  });
+
+  it('a person who may not read the name asked is refused, whatever the bucket answers', async () => {
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    deps.bucket = Object.assign(Object.create(bucket) as MemoryBucket, { head: async () => { throw new Error('R2 is down'); } });
+    deps.mayUse = async () => false;
+    const res = await handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    expect(res.status).toBe(403);
+  });
+
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
     const { deps } = library(true);
     await put(deps, theirs, map, SERVICE);
