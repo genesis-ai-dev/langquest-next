@@ -4686,7 +4686,7 @@
   },
   "shell": {
     "openingOrganization": "Abriendo tu organización",
-    "youInSentence": "tú",
+    "youInSentence": "ti",
     "bibleBrainNotNamed": "Bible Brain se usa a través del servidor de LangQuest, y esta compilación no lo indica.",
     "a11y": {
       "labelDetail": "{{label}}. {{detail}}"
