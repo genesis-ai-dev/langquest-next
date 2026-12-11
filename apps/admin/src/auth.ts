@@ -8,12 +8,12 @@
  * in from the browser with the public key, so wrong passwords and codes meet
  * Supabase's own limits per address, not the Worker's.
  */
-export type Access =
+type Access =
   | { ok: true; profileId: string }
   | { ok: false; status: 401 | 403 | 503; error: string; need?: 'code' | 'setup' };
 
 /** `get_user_state().globalViewer` (migration 20261020210000_global_viewers.sql). */
-export type ViewerState = 'on' | 'needs_code' | 'needs_setup' | 'revoked' | null;
+type ViewerState = 'on' | 'needs_code' | 'needs_setup' | 'revoked' | null;
 
 /** Remembered per isolate for a minute, keyed by the token's digest, like the app's Worker (decisions.md 121). */
 const CACHE_MS = 60_000;
@@ -64,7 +64,7 @@ export function bearer(request: Request): string | null {
 }
 
 /** The signed-in person's profile id, from Supabase Auth; null when the token or its session is no good. */
-export async function profileOf(token: string, supabaseUrl: string, anonKey: string, fetcher: typeof fetch = fetch, now = Date.now(), keep?: Keep): Promise<string | null> {
+async function profileOf(token: string, supabaseUrl: string, anonKey: string, fetcher: typeof fetch = fetch, now = Date.now(), keep?: Keep): Promise<string | null> {
   const key = await digest(token);
   const hit = known.get(key);
   if (hit && hit.until > now) return hit.profileId;

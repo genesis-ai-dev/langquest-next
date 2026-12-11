@@ -44,7 +44,7 @@ export interface PassDeps {
   stop?: () => boolean;
 }
 
-export interface ProjectReport {
+interface ProjectReport {
   projectId: string;
   /** The language it came over into, when not the project's own id: it came over again into another organization. */
   languageId?: string;
@@ -68,7 +68,7 @@ export const WAYS = {
 } as const;
 
 /** FIA's study guides, one library item per language (`langquest.fia.fra`); a team gets them in the language it reads, else English. */
-export const FIA_GUIDES = 'langquest.fia';
+const FIA_GUIDES = 'langquest.fia';
 
 /** v2's own clocks are phones'; look this far back for rows that arrived late. */
 const OVERLAP_MS = 24 * 3600_000;
@@ -547,7 +547,7 @@ class Run {
 }
 
 /** "1,200 recordings, 321 versions": the summary a log line gives. */
-export function summary(added: Record<string, number>): string {
+function summary(added: Record<string, number>): string {
   return Object.entries(added).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).map(([what, c]) => `${n(c)} ${what}`).join(', ');
 }
 

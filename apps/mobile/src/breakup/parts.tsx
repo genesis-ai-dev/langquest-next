@@ -11,16 +11,14 @@ import { bookNameOf, choiceName } from '../templates/contentTemplatesModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
-import { Chip, GhostBtn, HelpInfo, Ico, LinkBtn, PrimaryBtn, Sheet } from '../ui/kit';
+import { Chip, GhostBtn, HelpInfo, Ico, PrimaryBtn, Sheet, CheckRow, ChoiceCard, Pills } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { CheckRow, ChoiceCard, Pills } from '../admin/admin';
 import { alsoUsedLine } from './templateNames';
-import { joinAnd } from '../admin/adminModel';
+import { joinAnd } from '../i18n/format';
 import type { BookChangeSheet } from './useBookChange';
 import { C, radius, space, TINT } from '../ui/theme';
 import {
-  booksLine, CHAPTERS_ITEM, countLine, lessonSlides, piecesOf, PREVIEW_BOOKS, SAMPLE_BOOK, usedLine, verseSays, wayOf, type TemplateUser, type WayRow
+  countLine, lessonSlides, piecesOf, PREVIEW_BOOKS, SAMPLE_BOOK, usedLine, verseSays, type TemplateUser, type WayRow
 } from './model';
 
 /**
@@ -223,7 +221,7 @@ export function BookChangeSheets({ s }: { s: BookChangeSheet }) {
  * language always; others that use the same template may be added, if this
  * person may change them. Leaving any out splits a copy off for the chosen.
  */
-export function ApplySheet(props: {
+function ApplySheet(props: {
   visible: boolean; users: TemplateUser[]; here: string; busy: boolean; onClose: () => void; onApply: (chosen: Set<string>) => void; children?: ReactNode;
   /** The book being divided again: each language ticked moves its recordings on it too, and its row says so. */
   redoBook?: string;

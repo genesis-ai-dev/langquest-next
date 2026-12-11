@@ -7,7 +7,7 @@ import {
   keyTermLinksFor, questionsForKind, reviewGrid,
   type KindDef, type PassageNote, type PassageState, type RequestView, type ReviewView, type Version
 } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { currentLocale, t } from '../i18n';
 import { commaList, feedbackSource, versionTitle } from './passageView';
 import type { PassageView } from './passageView';
@@ -25,7 +25,7 @@ export function reviewFor(p: PassageState, reviewId: string | undefined): Review
 /** How a review's outcome card is coloured: made content, a good verdict, or a verdict that asks for changes. */
 export type OutcomeTone = 'made' | 'good' | 'amber';
 
-export interface ReviewDetailModel {
+interface ReviewDetailModel {
   /** The check, with its one name (decision 91). */
   kind: KindDef;
   /** What the check makes (a back translation), when it makes something. */
@@ -136,7 +136,7 @@ export function versionName(p: PassageState, v: Pick<Version, 'n' | 'takeId'>): 
   return p.deletedVersions.some((x) => x.takeId === v.takeId) ? t('passage.record.entry.versionDeleted', { n: v.n }) : versionTitle(v.n);
 }
 
-export interface VersionDetailModel {
+interface VersionDetailModel {
   title: string;
   /** Reviews this version heard. */
   reviews: ReviewView[];
@@ -182,9 +182,9 @@ export function notesSummary(notes: PassageNote[], authored: (by: string | undef
 
 // ---- the reviews grid (REC-8) ---------------------------------------------------------
 
-export type GridRows = ReturnType<typeof reviewGrid>;
+type GridRows = ReturnType<typeof reviewGrid>;
 
-export interface GridModel {
+interface GridModel {
   rows: GridRows;
   /** Checks set aside, and checks asked and waiting: shown in the newest version's row. */
   skipped: Set<string>;
@@ -205,7 +205,7 @@ export function gridModel(p: PassageState, kindIds: string[], kind: (id: string)
 }
 
 /** What one cell of the grid draws. */
-export type GridCell =
+type GridCell =
   | { id: 'review'; review: ReviewView; count: number; produced: boolean }
   | { id: 'skipped' }
   | { id: 'asked' }

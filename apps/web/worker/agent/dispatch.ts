@@ -24,7 +24,7 @@ import {
  * poke and token revocation see them.
  */
 
-export interface DispatchDeps {
+interface DispatchDeps {
   store: Pick<AgentStore, 'liveWebhooks' | 'webhooksByIds' | 'disableWebhooks'>;
   orgState(): Promise<OrgState>;
   /**
@@ -55,7 +55,7 @@ export interface DeliveryOut {
   at: string;
 }
 
-export interface ChangeOut {
+interface ChangeOut {
   cursor: string;
   type: ChangeType;
   unitId: string;
@@ -71,7 +71,7 @@ const TIMED_OUT = `no answer within ${DELIVERY_TIMEOUT_MS / 1000} seconds`;
 
 type Row = Record<string, unknown>;
 
-export const grantOfToken = (t: TokenRecord): Grant => ({ tokenId: t.id, orgId: t.orgId, profileId: t.profileId, scopes: t.scopes, languageIds: t.languageIds });
+const grantOfToken = (t: TokenRecord): Grant => ({ tokenId: t.id, orgId: t.orgId, profileId: t.profileId, scopes: t.scopes, languageIds: t.languageIds });
 
 export class WebhookDispatcher {
   private readonly digests: SqlCache;

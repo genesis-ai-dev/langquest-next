@@ -34,7 +34,7 @@ export function resolveShows(level: string, r: OpenResolve, now: number): boolea
 }
 
 /** A user report, as sources/ops.ts UserReport, with only what its tab needs. */
-export interface ReportTabOf { kind: string; issue?: string | null; closedAt?: string | null; verdict?: string | null }
+interface ReportTabOf { kind: string; issue?: string | null; closedAt?: string | null; verdict?: string | null }
 
 /** As pageReports.ts reportsOpen: a problem whose issue is open, or that the watch has not put in Linear yet. */
 export function reportOpen(r: ReportTabOf): boolean {

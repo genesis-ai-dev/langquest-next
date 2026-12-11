@@ -4,7 +4,9 @@ import { nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyKeep } f
 import type { NearbyLink } from '../src/nearbyLink';
 import { channelKeysOf } from '../src/nearbyOpening';
 import { filesFingerprint } from '../src/nearbyPartners';
-import { NearbySession, type NearbyFileMoves, type NearbyRole, type NearbySessionOptions, type NearbySessionReport } from '../src/nearbySession';
+import { NearbySession } from '../src/nearbySession';
+import type { NearbySessionOptions } from '../src/nearbySessionOptions';
+import type { NearbyFileMoves, NearbyRole, NearbySessionReport } from '../src/nearbySessionTypes';
 import type { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, type MemoryFiles } from '../src/testing/memoryNearbyLink';
@@ -120,7 +122,7 @@ export type Report = NearbySessionReport;
 import { NearbyRoom, type NearbyRoomEvent, type NearbyRoomFacts, type NearbyRoomKeys, type NearbyRoomOptions } from '../src/nearbyRoom';
 import type { MemoryNearbyAir, MemoryNearbyRadio, MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { NearbyCapabilities } from '../src/nearbyLink';
-import type { NearbyGenerations } from '../src/nearbySession';
+import type { NearbyGenerations } from '../src/nearbySessionTypes';
 
 export const FIND = { rotateMinMs: 240_000, rotateMaxMs: 360_000, scanStartGapMs: 6_000, scanRestartMs: 1_500_000, connectRetries: 2, connectable: 'always' as const };
 

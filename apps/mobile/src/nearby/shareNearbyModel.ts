@@ -191,7 +191,7 @@ export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: bool
 export type NearbyButtonState = { t: 'switch'; handle: NearbySwitchHandle } | { t: 'cannot'; why: NearbyButtonWhy };
 
 /** Why the phone cannot share here: Share nearby's own reasons, or `not-here-yet`, a language it has no key for yet. */
-export type NearbyButtonWhy = Exclude<NearbyWhyNot, 'loading'> | 'not-here-yet';
+type NearbyButtonWhy = Exclude<NearbyWhyNot, 'loading'> | 'not-here-yet';
 
 export function nearbyButtonOf(s: {
   handle: NearbySwitchHandle | null; known: boolean; orgOn: boolean; worn: boolean; radio: boolean; offered: boolean; whyNot: NearbyWhyNot | null;
@@ -364,7 +364,7 @@ export function teammatesShown(teammates: readonly NearbyTeammate[], tapCoversAl
  * them (`state`), and what this phone holds of their work (`held`, Ready to carry's line), or one of
  * the two alone. "A teammate may be nearby" has no person and no `held`.
  */
-export interface TeammateRow {
+interface TeammateRow {
   key: string;
   profileId: string | null;
   /** The tag Connect taps, for a teammate heard this run. */

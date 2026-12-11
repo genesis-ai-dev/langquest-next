@@ -5,17 +5,16 @@ import type { LibraryDoc, SourceDoc } from '@langquest-next/core';
 import type { BibleSummary } from '../sources/bibleBrain';
 import { fromAquifer, mediaLine } from '../sources/model';
 import { t } from '../i18n';
-import { guideShortName, languageLabel } from '../admin/adminModel';
 import type { SharedItem } from '../library/model';
-import { providerName } from '../reference/biblesModel';
+import { bibleBrainIdsOf, providerName } from '../reference/biblesModel';
 import { refKindOf } from '../reference/model';
-import { isWordSet, setName, type GuideSet } from '../reference/guideSets';
+import { isWordSet, setName, type GuideSet, guideShortName } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
-import { docCodes, docInLanguages, docLanguage, languagesLine, sameLanguage } from '../reference/languages';
+import { docCodes, docInLanguages, docLanguage, languagesLine, sameLanguage, languageLabel } from '../reference/languages';
 import type { MaterialChoice } from './newLanguage';
 
 /** An item of this organization's own library, as the offers read it. */
-export interface OwnMaterial { itemId: string; name: string; current: string | null }
+interface OwnMaterial { itemId: string; name: string; current: string | null }
 
 /** Guide sets order FIA's first, examples last. */
 export const fiaRank = (n: string) => (/fia/i.test(n) ? 0 : /example/i.test(n) ? 2 : 1);
@@ -25,13 +24,13 @@ export const webRank = (n: string) => (/^world english bible$/i.test(n.trim()) ?
 export const sharedKey = (s: { org_id: string; item_id: string }) => `${s.org_id}/${s.item_id}`;
 
 /** Study guides as the offer note names them: "FIA's study guides in English", or without the language when they give none. */
-export function guidesOffer(name: string, doc: LibraryDoc | null): string {
+function guidesOffer(name: string, doc: LibraryDoc | null): string {
   const language = docLanguage(doc);
   return language ? t('org.offers.guidesIn', { name: guideShortName(name), language: languageLabel(language) }) : t('org.offers.guides', { name: guideShortName(name) });
 }
 
 /** A Bible as the offer note names it: "the World English Bible" (an English name that reads with "the"), else its name. */
-export function bibleOffer(name: string): string {
+function bibleOffer(name: string): string {
   return /^World\b/.test(name) ? t('org.offers.theBible', { name }) : name;
 }
 
@@ -40,7 +39,7 @@ function kindOfDoc(doc: LibraryDoc | null): MaterialChoice['kind'] | null {
   return k === 'source' ? 'source' : k === 'guide' ? 'guide' : k === 'words' ? 'words' : k === 'note' || k === 'other' ? 'note' : null;
 }
 
-export interface OfferInput {
+interface OfferInput {
   own: readonly OwnMaterial[];
   /** Other organizations' shared items not already followed here. */
   others: readonly SharedItem[];
@@ -50,11 +49,6 @@ export interface OfferInput {
   readsAll: readonly string[];
   /** Bible Brain's Bibles in those languages, as far as it has answered. */
   bibleBrain?: readonly BibleSummary[];
-}
-
-/** The Bible Brain editions these documents are, by id. */
-function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
-  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**

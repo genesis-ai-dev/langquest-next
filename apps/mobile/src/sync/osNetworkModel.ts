@@ -17,7 +17,7 @@ export interface OsNetwork extends NetworkSignal {
 export const OFFLINE_REREAD_MS = 30_000;
 
 /** A read as asked: how many events had come, and which read it is. */
-export interface ReadToken {
+interface ReadToken {
   events: number;
   read: number;
 }
@@ -26,7 +26,7 @@ export interface ReadToken {
  * The latest state, from events and reads. A read answers some time after it is asked: an event that came in between
  * is newer, and so is a read asked after it that already answered, so either drops it (`finishRead` gives null).
  */
-export interface NetworkTracker {
+interface NetworkTracker {
   readonly state: OsNetwork;
   event(s: OsNetwork): OsNetwork;
   startRead(): ReadToken;

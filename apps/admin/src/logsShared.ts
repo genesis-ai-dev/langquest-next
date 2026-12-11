@@ -5,7 +5,7 @@
 
 /** Lines one answer holds at most; the newest are kept, where the failure usually is. */
 export const LOGS_MAX_LINES = 2_000;
-export const LOGS_MAX_LINE = 2_000;
+const LOGS_MAX_LINE = 2_000;
 export const LOGS_MAX_MINUTES = 24 * 60;
 
 /** `first`: the lines are the first of the answer (`head`), not the newest (`tail`). */

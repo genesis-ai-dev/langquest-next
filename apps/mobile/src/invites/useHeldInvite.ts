@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { joinErrorText } from '../account/accountText';
+import { joinErrorText } from './inviteText';
 import { t } from '../i18n';
 import { claim, deadMessage, holdScanned, learnFromPreview, nextStep, outcomeOfError, type HeldInvite, type InvitePreview } from './heldInvite';
 import { writeHeld, } from './heldInviteStore';
@@ -178,7 +178,7 @@ export function useHeldInvite(actorId: string | null, joined: (orgId: string) =>
 }
 
 /** The held invite, kept current for a screen. `undefined` until read. */
-export function useHeld(): HeldInvite | null | undefined {
+function useHeld(): HeldInvite | null | undefined {
   const [held, setHeld] = useState<HeldInvite | null | undefined>(undefined);
   useEffect(() => {
     let active = true;

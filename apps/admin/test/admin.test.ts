@@ -272,7 +272,7 @@ describe('a section that hangs or throws', () => {
 
 describe('how much an alert matters', () => {
   it('lists urgent first, then problems, then what to watch', () => {
-    const s = ok(null, [{ level: 'watch', text: 'w' }, { level: 'problem', text: 'p' }, { level: 'urgent', text: 'u' }, { level: 'watch', text: 'w2' }]);
+    const s = ok(null, [{ level: 'watch', key: 'api-5xx', text: 'w' }, { level: 'problem', key: 'app-build-invalid', text: 'p' }, { level: 'urgent', key: 'app-crash', text: 'u' }, { level: 'watch', key: 'app-error', text: 'w2' }]);
     expect(s.alerts.map((a) => a.text)).toEqual(['u', 'p', 'w', 'w2']);
   });
 });

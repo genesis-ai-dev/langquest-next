@@ -26,7 +26,7 @@ import { plainConnection } from './db';
  */
 
 export const READ_PATH = '/ops/api/read';
-export const READ_AUDIENCE = 'https://app.langquest.org/ops/api/read';
+const READ_AUDIENCE = 'https://app.langquest.org/ops/api/read';
 /**
  * The agent teams: these workflows, run from main, read as agent_reader. card-questions.yml answers an
  * admin's question from a card of the ops dashboard (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
@@ -36,14 +36,14 @@ export const READ_RULES: OidcRule[] = READ_WORKFLOWS.map((file) => ({
   audience: READ_AUDIENCE,
   workflowRef: `genesis-ai-dev/langquest-next/.github/workflows/${file}@refs/heads/main`
 }));
-export const READ_MAX_SQL = 20_000;
+const READ_MAX_SQL = 20_000;
 export const READ_MAX_ROWS = 1_000;
-export const READ_MAX_PARAMS = 50;
+const READ_MAX_PARAMS = 50;
 /** Longest one statement may run; the logins' own statement_timeout is the same. */
-export const READ_TIMEOUT_S = 15;
+const READ_TIMEOUT_S = 15;
 
 export type ReadLogin = 'claude_reader' | 'agent_reader';
-export type ReadAnswer = { columns: string[]; rows: unknown[][]; truncated: boolean };
+type ReadAnswer = { columns: string[]; rows: unknown[][]; truncated: boolean };
 
 export interface ReadDeps {
   /** SHA-256 of CLAUDE_READ_TOKEN, hex; without it no token gets in. */
@@ -86,7 +86,7 @@ export async function whoReads(token: string, deps: Pick<ReadDeps, 'tokenSha256'
 }
 
 /** The statement's first word, after leading space and comments, in lower case. */
-export const firstWord = (sql: string): string =>
+const firstWord = (sql: string): string =>
   /^[a-z]+/i.exec(sql.replace(/^(\s+|--[^\n]*\n?|\/\*[\s\S]*?\*\/)*/, ''))?.[0]?.toLowerCase() ?? '';
 
 const FIRST_WORDS = ['select', 'with', 'explain', 'values', 'table', 'show'];

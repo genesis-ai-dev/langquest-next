@@ -1,4 +1,5 @@
-import { depthsToPush, entryAfterLoad, historyStep, pathFor, SECTION_PATHS, sectionOfPath, shouldFollowPop, titleFor } from '../src/web/webPaths';
+import { depthsToPush, entryAfterLoad, historyStep, pathFor, SECTION_PATHS, sectionOfPath, shouldFollowPop } from '../src/web/webPaths';
+import { titleFor } from '../src/shell/flow';
 
 // The web app's address and title (decisions.md 58): a section, never a screen's private params.
 

@@ -48,7 +48,7 @@ describe('which merges the phone app needs', () => {
     expect(changesTheApp(['server/youtube.ts', 'apps/mobile/public/youtube/tl.png', 'apps/web/test/youtube.test.ts', 'docs/tutorial-videos.md'])).toBe(false);
     expect(changesTheApp(['apps/admin/src/sources/pipeline.ts', 'apps/admin/src/pageOps.ts', 'docs/admin.md'])).toBe(false);
     expect(changesTheApp(['.env.production'])).toBe(false);
-    expect(changesTheApp(['apps/mobile/test/shell.test.ts', 'apps/mobile/src/ui/kit.test.tsx', 'apps/mobile/scripts/export-web.mjs', 'apps/mobile/README.md'])).toBe(false);
+    expect(changesTheApp(['apps/mobile/test/shell.test.ts', 'apps/mobile/src/ui/kit.test.tsx', 'apps/mobile/scripts/export-web.mjs', 'apps/mobile/webBudget.json', 'apps/mobile/README.md'])).toBe(false);
     expect(changesTheApp(['apps/mobile/src/reports/chart.web.tsx', 'apps/mobile/.eas/workflows/deploy-to-testers.yml', 'packages/core/test/reducer.test.ts'])).toBe(false);
     expect(changesTheApp([])).toBe(false);
   });

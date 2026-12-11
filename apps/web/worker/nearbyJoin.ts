@@ -1,8 +1,11 @@
 import {
   checkChain, firstContactText, nearbyBytes, signedBy, type InviteLink, type JoinPass, type Sha256, type Verify
 } from '@langquest-next/core/nearby';
-import { MANAGED_DOMAIN, makeSignInName } from '../../../supabase/functions/_shared/accounts';
+import { MANAGED_DOMAIN, makeSignInName, refusalStatus } from '@langquest-next/core';
+import { createClient } from '@supabase/supabase-js';
+import { serviceClient, type Env } from './env';
 import type { RpcAnswer } from './nearby';
+import { parseCertKeys, subtleSha256, subtleVerify } from './nearbyKeys';
 
 /**
  * Joining offline, the server's door (docs/nearby-sync-plan.md 14.1, "First time online"). A
@@ -63,7 +66,7 @@ export interface CheckedJoin {
   link: InviteLink;
 }
 
-export type ChainAccount =
+type ChainAccount =
   | { kind: 'in'; orgId: string; email: string; signIn: boolean }
   | { kind: 'refused'; error: string; status: string }
   | { kind: 'later'; why: string };
@@ -73,15 +76,6 @@ const TOKEN = /^[0-9a-f]{32,128}$/i;
 const MAX_BODY = 64 * 1024;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** The word the app reads beside a refusal, as `join` answers `status`. */
-export function refusalStatus(reason: string): string {
-  if (/expired/.test(reason)) return 'expired';
-  if (/already used/.test(reason)) return 'used';
-  if (/ is off /.test(reason)) return 'off';
-  if (/not found/.test(reason)) return 'not_found';
-  return 'retired';
-}
 
 /**
  * A newcomer's chain, or why not: exactly two links, the pass under a root key, the inviter's link
@@ -253,4 +247,60 @@ async function join(request: Request, deps: JoinDeps): Promise<Response> {
     return json(503, { error: 'Unable to sign in right now. Please retry.' });
   }
   return json(200, { session, orgId: account.orgId, signInName });
+}
+
+// ---- the Worker's wiring (index.ts) -------------------------------------------------------------
+
+/** Never shown or stored anywhere, as `join` makes one: a newcomer signs in by key, then by a helper's code. */
+function randomPassword(): string {
+  return [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A newcomer's account in the database and Auth, for the join route and the relay alike. */
+export function accountDeps(env: Env): Omit<AccountDeps, 'rootKeys' | 'verify' | 'sha256'> {
+  return {
+    // `p_made_at` only for a link that has one, so a link from an older build still reaches a database before it (decision 240 as amended).
+    state: async ({ profileId, key, salt, pass, roleId, madeAt }) => await serviceClient(env).rpc('nearby_join_state', {
+      p_profile: profileId, p_key: key, p_salt: salt, p_pass: pass, p_role: roleId, ...(madeAt !== undefined ? { p_made_at: madeAt } : {})
+    }),
+    finish: async ({ profileId, key, salt, deviceId, name, pass, roleId, token, madeAt }) => await serviceClient(env).rpc('nearby_join_finish', {
+      p_profile: profileId, p_key: key, p_salt: salt, p_install: deviceId, p_name: name, p_pass: pass, p_role: roleId, p_token: token ?? null,
+      ...(madeAt !== undefined ? { p_made_at: madeAt } : {})
+    }),
+    preview: async (token) => await serviceClient(env).rpc('preview_invite', { p_token: token }),
+    // `managed` makes it a looked-after account to the server, and `chain_key` says which key reaches it; only the service role writes app_metadata.
+    createUser: async ({ id, email, chainKey }) => {
+      const made = await serviceClient(env).auth.admin.createUser({
+        id, email, password: randomPassword(), email_confirm: true, user_metadata: { has_password: false }, app_metadata: { managed: true, chain_key: chainKey }
+      });
+      return { error: made.error ? { message: made.error.message } : null };
+    },
+    random: () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
+  };
+}
+
+/** The public keys phones trust, read once per isolate: a chain is checked against them, here and in the relay. */
+let rootKeysCached: Map<string, string> | null = null;
+export const trustedKeys = (env: Env) => (): ReadonlyMap<string, string> => (rootKeysCached ??= parseCertKeys(env.NEARBY_CERT_KEYS));
+
+/** The join route's calls (index.ts): the newcomer's account, the per-address limit and a first session. */
+export function joinDeps(env: Env): JoinDeps {
+  return {
+    ...accountDeps(env),
+    rootKeys: trustedKeys(env),
+    allowed: async (address) => !env.JOIN_RATE_LIMIT || (await env.JOIN_RATE_LIMIT.limit({ key: address })).success,
+    // Supabase's own one-time sign-in token, made and used here and never sent anywhere (supabase/functions/_shared/session.ts).
+    signIn: async (email) => {
+      if (!env.SUPABASE_ANON_KEY) throw new Error('SUPABASE_ANON_KEY is not set');
+      const link = await serviceClient(env).auth.admin.generateLink({ type: 'magiclink', email });
+      const tokenHash = link.data?.properties?.hashed_token;
+      if (link.error || !tokenHash) throw new Error(link.error?.message ?? 'no sign-in token');
+      const anon = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+      const { data, error } = await anon.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+      if (error || !data.session) throw new Error(error?.message ?? 'no session');
+      return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
+    },
+    verify: subtleVerify,
+    sha256: subtleSha256
+  };
 }

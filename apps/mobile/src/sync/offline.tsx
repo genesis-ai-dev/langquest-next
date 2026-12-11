@@ -5,11 +5,11 @@
 // Text, status and history of the open language are here once its first
 // download has filled every passage in (decisions.md 147; until then the Map
 // says it is downloading, and a passage not reached yet shows its line); audio
-// (core `offlineByUnit`) and, on a phone, study pictures and audio
+// (core `offlineCountsOf`) and, on a phone, study pictures and audio
 // (study/studyFiles.ts) are here only for passages kept offline. The worry this
 // answers: someone browses passages online, plays their audio, and finds out
 // in the field that none of it came along.
-import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
+import { unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -244,7 +244,7 @@ function KeepSheet(props: { ask: KeepAsk | null; videos: KeepVideos | null; visi
 const NO_UNITS: readonly string[] = [];
 
 /** A book's videos in its download sheet: how many, how long, how big, and this person's switch where the admin lets each choose. */
-export interface KeepVideos { cost: VideoCost; admin: VideoDownloads; on: boolean; set: (on: boolean) => void }
+interface KeepVideos { cost: VideoCost; admin: VideoDownloads; on: boolean; set: (on: boolean) => void }
 
 function VideosRow(props: { videos: KeepVideos }) {
   const { cost, admin, on, set } = props.videos;
@@ -408,7 +408,7 @@ export function GroupOfflineBar(props: {
 }
 
 /** Offline, a teammate in range whose phone holds what a book or section lacks: the download from it (map/useBookTeammate.native.ts). */
-export type TeammateOffer = { label: string; help: string; onPress: () => void };
+type TeammateOffer = { label: string; help: string; onPress: () => void };
 
 /**
  * What a book's or an outline section's download does at a tap, and the sheets it opens: one flow for the book's card

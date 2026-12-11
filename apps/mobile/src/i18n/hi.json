@@ -1091,7 +1091,6 @@
       "ownList": "आपकी अपनी सूची"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "साथी जाँच",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "{{name}} अब {{language}} में है"
     },
     "page": {
-      "title": "उनकी मदद के लिए क्या है",
       "addMore": "और जोड़ें",
       "addToOffer": "कुछ देने के लिए और जोड़ें",
       "bibles": "बाइबलें",
@@ -1436,9 +1434,7 @@
       "guideSub": "दूसरों की शेयर की हुई गाइड फ़ॉलो करें, या अपनी लिखें",
       "note": "अनुवादकों के लिए एक नोट",
       "noteSub": "रिकॉर्ड करने से पहले जानने वाली बात",
-      "keyWordsSub": "ऐसे शब्द जिन्हें हर बार एक ही तरह बोलना है",
-      "library": "आपकी लाइब्रेरी में सब कुछ",
-      "librarySub": "सवालों के सेट, शेयरिंग और भी बहुत कुछ"
+      "keyWordsSub": "ऐसे शब्द जिन्हें हर बार एक ही तरह बोलना है"
     },
     "checks": {
       "onlyChoosers": "सिर्फ़ जाँचने वालों को चुनने वाले लोग इसे बदल सकते हैं।",
@@ -2345,11 +2341,6 @@
         "label": "सबका काम देखना",
         "desc": "जहाँ उनकी भूमिका लागू है वहाँ नक्शा और अंशों के रिकॉर्ड देखना, बिना बदले"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "काम करना",
-      "checkTheWork": "काम जाँचना",
-      "runTheTeam": "टीम चलाना"
     },
     "referenceKinds": {
       "tmf": {
@@ -3816,7 +3807,6 @@
         "needsChanges": "बदलाव चाहिए"
       },
       "outcomeStart": {
-        "recorded": "रिकॉर्ड हुआ",
         "looksGood": "ठीक है",
         "needsChanges": "बदलाव चाहिए"
       },
@@ -3847,37 +3837,15 @@
         "voiceNote": "वॉइस नोट में समझाया।"
       },
       "waitingOn": "{{name}} का इंतज़ार",
-      "waiting": "इंतज़ार",
-      "hero": {
-        "done": "पूरा",
-        "recording": "रिकॉर्डिंग चल रही है",
-        "notStarted": "शुरू नहीं हुआ",
-        "feedbackForYou": "आपके जवाब के लिए फ़ीडबैक",
-        "inReview": "समीक्षा में",
-        "yourTurn": "आपकी बारी: {{kind}}",
-        "next": "आगे: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "{{step}} चेकपॉइंट का इंतज़ार करता है।",
         "done": "यह चरण पूरा हो गया।",
         "movedPast": "चेकपॉइंट को कारण बताकर पार किया गया — आगे के चरण हो सकते हैं। इसे इतिहास से वापस लें।",
         "checkpoint": "चेकपॉइंट — आगे के चरण इसका इंतज़ार करते हैं।"
       },
-      "caption": {
-        "latestOf_one": "{{count, number}} में से सबसे नया",
-        "latestOf_other": "{{count, number}} में से सबसे नया",
-        "recorded": "रिकॉर्ड हुआ",
-        "older_one": "पुराना · {{count, number}} नया है",
-        "older_other": "पुराना · {{count, number}} नए हैं"
-      },
       "startsAfter": "{{step}} चेकपॉइंट के बाद शुरू होता है",
       "startsAfterCheckpoint": "चेकपॉइंट के बाद शुरू होता है",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "समीक्षा नहीं हुई",
-      "notReviewedHere": "इस वर्शन की समीक्षा नहीं हुई",
       "setAsideBecause": "अलग रखा: {{reason}}",
-      "notYet": "अभी नहीं",
-      "whoOnVersion": "{{version}} पर {{who}}",
       "actions": {
         "reviewNow": "अभी समीक्षा करें",
         "sendTo": "{{target}} को भेजें",
@@ -3983,7 +3951,6 @@
       "guestMessageNoName": "नमस्ते — क्या आप {{language}} में {{passage}} सुनकर हमें बता सकते हैं कि आपने क्या समझा?"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "अध्ययन",
       "studyDone": "{{name}} · पूरा",
       "studySteps_one": "{{name}} · {{count, number}} में से {{done}} चरण",
@@ -4054,55 +4021,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "पूरा",
-        "answered": "फ़ीडबैक का जवाब दिया",
-        "current": "आगे",
-        "todo": "करना है",
-        "locked": "बंद",
-        "attention": "ध्यान चाहिए",
-        "waiting": "इंतज़ार में",
-        "checkpoint": "चेकपॉइंट",
-        "movedPast": "पार किया"
-      },
-      "kindOnVersion": "{{version}} पर {{kind}}",
-      "recording": "रिकॉर्डिंग",
-      "partsNotPublished": "हिस्से रिकॉर्ड हुए, अभी प्रकाशित नहीं",
-      "notRecorded": "अभी रिकॉर्ड नहीं हुआ",
-      "backToLatest": "सबसे नए वर्शन पर वापस जाएँ",
-      "pill": {
-        "checkpoint": "चेकपॉइंट",
-        "next": "आगे",
-        "feedback": "फ़ीडबैक"
-      },
-      "eitherOrder": "किसी भी क्रम में",
-      "anyOrder": "किसी भी क्रम में",
-      "allOptions": "{{step}}, सभी विकल्प",
-      "stepOptions": "इस चरण के विकल्प",
-      "done": "पूरा",
-      "allStepsDone": "{{flow}} का हर चरण पूरा हो गया।",
-      "hintSteps": "किसी चरण को खोलने के लिए उसे दबाएँ। उसके विकल्पों से आप किसी से कह सकते हैं, बता सकते हैं कि यह पहले हो चुका है, या इसे अलग रख सकते हैं।",
-      "hintVersions": "हर वर्शन के साथ क्या हुआ, यह देखने के लिए स्वाइप करें, या ‹ › दबाएँ।",
-      "earlier": "पहले का वर्शन",
-      "newer": "नया वर्शन",
-      "versions": "वर्शन",
-      "playVersion": "{{version}} चलाएँ",
-      "parts_one": "{{count, number}} हिस्सा",
-      "parts_other": "{{count, number}} हिस्से",
-      "openRecording": "रिकॉर्डिंग खोलें",
-      "madeAfter": "इसके बाद बना",
-      "madeAfterShow": "{{label}} के बाद बना। वह वर्शन दिखाएँ",
       "voiceFeedback": "बोला हुआ फ़ीडबैक",
-      "playVoiceFeedback": "बोला हुआ फ़ीडबैक चलाएँ",
-      "theMade": "{{what}}",
       "playMade": "{{what}} चलाएँ",
-      "captured": "जो दर्ज हुआ",
-      "playCaptured": "जो दर्ज हुआ उसे चलाएँ",
-      "ledToShow": "इससे {{version}} बना। उसे दिखाएँ",
-      "ledTo": "इससे {{version}} बना",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "कारण के साथ रखा",
-      "showVersionHelp": "वह वर्शन दिखाता है और यह कि उसके साथ क्या हुआ।"
+      "captured": "जो दर्ज हुआ"
     },
     "page": {
       "skipReasons": {
@@ -5123,8 +5044,6 @@
       "notOnDeviceYet": "ऑडियो अभी इस डिवाइस पर नहीं है।",
       "notOnDevice": "ऑडियो अभी इस डिवाइस पर नहीं है",
       "couldNotSeek": "ऑडियो आगे-पीछे नहीं हो सका (कोड {{code}})।",
-      "rewindSource": "स्रोत 10 सेकंड पीछे करें",
-      "forwardSource": "स्रोत 10 सेकंड आगे करें",
       "playAudio": "ऑडियो चलाएँ",
       "back10Help": "आखिरी कुछ सेकंड फिर से सुनें।",
       "note": "नोट",
@@ -5327,55 +5246,6 @@
       "doneAskNobodyHelp": "किसी से कहे बिना {{version}} पूरा करता है। टीम इसे सुन सकती है, और समीक्षा करने वाला कोई भी इसे जाँच सकता है।",
       "nextCheck": "अगली जाँच",
       "checkNowHelp": "{{version}} पूरा करता है, फिर अगली जाँच खोलता है ताकि आप अभी खुद करें।"
-    },
-    "tray": {
-      "help": "मदद",
-      "helpHint": "इस अंश के मुख्य शब्द, अध्ययन, नोट और इतिहास",
-      "helpSub": "टीम इस अंश के बारे में क्या जानती है।",
-      "keyTerms": "मुख्य शब्द",
-      "studyPill": "{{pattern}} अध्ययन {{done}}/{{total}}",
-      "notes": "नोट",
-      "history": "इतिहास",
-      "tied": "आपके ड्राफ़्ट से जुड़ा।",
-      "noTerms": "इस अंश में कोई मुख्य शब्द नहीं।",
-      "noRendering": "अभी कोई शब्द नहीं",
-      "termLabel": "{{term}}। {{rendered}}",
-      "termLabelTied": "{{term}}। {{rendered}}। आपके ड्राफ़्ट से जुड़ा",
-      "noLanguageRendering": "अभी कोई {{language}} शब्द नहीं",
-      "tiedBadge": "जुड़ा",
-      "tying": "जोड़ रहे हैं…",
-      "tie": "अपने ड्राफ़्ट से जोड़ें",
-      "recordFirst": "पहले एक हिस्सा रिकॉर्ड करें; फिर आप शब्दों को अपने ड्राफ़्ट से जोड़ सकते हैं।",
-      "allTerms": "सभी मुख्य शब्द →",
-      "studyTitle": "{{pattern}} अध्ययन · {{passage}}",
-      "openStudy": "अध्ययन खोलें →",
-      "anchor": {
-        "passage": "पूरा अंश",
-        "draft": "एक ड्राफ़्ट",
-        "verse": "पद {{verse}}",
-        "term": "मुख्य शब्द",
-        "study": "अध्ययन"
-      },
-      "notesEmpty": "आप यहाँ जो नोट छोड़ते हैं वे अंश के साथ रहते हैं — समीक्षक और अगला अनुवादक उन्हें देखेंगे।",
-      "noteAdded": "नोट जोड़ा गया।",
-      "noteSheetSub": "पूरे अंश से जुड़ा। यह अंश के साथ समीक्षाओं और आगे के वर्शनों में जाता है।",
-      "saveNote": "नोट सहेजें",
-      "firstVersion": "यह पहला वर्शन होगा।",
-      "firstRecording": "पहली रिकॉर्डिंग।",
-      "saidInVoiceNote": "वॉइस नोट में कहा।",
-      "playWhatChanged": "{{version}} में क्या बदला, वह चलाएँ",
-      "helpButtonHelp": "इस अंश के मुख्य शब्द, अध्ययन, नोट और इतिहास खोलता है।",
-      "termsTabHelp": "इस अंश के मुख्य शब्द दिखाता है, और यह कि आपकी भाषा उन्हें कैसे कहती है।",
-      "studyTabHelp": "अध्ययन के चरण दिखाता है। संख्याएँ बताती हैं कि सभी चरणों में से कितने पूरे हुए।",
-      "notesTabHelp": "इस अंश पर टीम के नोट दिखाता है।",
-      "historyTabHelp": "अब तक रिकॉर्ड हुआ हर वर्शन दिखाता है, और यह कि क्या बदला।",
-      "termHelp": "यह मुख्य शब्द खोलता है: इसका अर्थ क्या है और इसे कैसे कहा जाता है।",
-      "termTiedHelp": "आपके ड्राफ़्ट से जुड़ा। यह मुख्य शब्द खोलता है: इसका अर्थ क्या है और इसे कैसे कहा जाता है।",
-      "tieHelp": "बताता है कि यह मुख्य शब्द आपके ड्राफ़्ट में कहा गया है। एक बार जोड़ने के बाद इसे वापस नहीं लिया जा सकता।",
-      "allTermsHelp": "हर मुख्य शब्द खोलता है, सिर्फ़ इस अंश के नहीं।",
-      "studyBarHelp": "अध्ययन का कितना हिस्सा पूरा हुआ। हर चरण पूरा होने पर यह हरा हो जाता है।",
-      "openStudyHelp": "इस अंश का पूरा अध्ययन खोलता है।",
-      "addNoteHelp": "इस अंश पर बोलकर या लिखकर नोट छोड़ें। यह अंश के साथ रहता है।"
     },
     "vad": {
       "recordedFor": "{{time}} की रिकॉर्डिंग हुई",
@@ -6372,18 +6242,9 @@
     },
     "parts": {
       "yourAnswer": "आपका जवाब",
-      "questions": "सवाल",
-      "requiredCount_one": "{{count, number}} ज़रूरी",
-      "requiredCount_other": "{{count, number}} ज़रूरी",
       "leftUnanswered": "जवाब नहीं दिया:",
-      "answer": "जवाब दें",
-      "cantAnswer": "इसका जवाब नहीं दे सकते?",
       "listen": "सुनें",
-      "firstRecording": "पहली रिकॉर्डिंग।",
-      "playVersion": "वर्शन {{n}} चलाएँ",
-      "whatChanged": "क्या बदला:",
       "playWhatChanged": "क्या बदला, वह चलाएँ",
-      "publishedBy": "{{name}} ने प्रकाशित किया · {{when}}",
       "asked": "{{name}} ने माँगा",
       "playDirections": "उनके निर्देश चलाएँ",
       "toCompare": "तुलना के लिए {{kind}}",
@@ -6397,43 +6258,15 @@
       "btNote": "वापसी अनुवादक का नोट",
       "theirNote": "उनका नोट",
       "playTheirNote": "उनका नोट चलाएँ",
-      "recordings_one": "{{count, number}} रिकॉर्डिंग",
-      "recordings_other": "{{count, number}} रिकॉर्डिंग",
-      "review": "समीक्षा",
-      "playRecorded": "उन्होंने जो रिकॉर्ड किया वह चलाएँ",
-      "revised": "सुधारा:",
-      "kept": "रखा:",
-      "newVersionAnswered": "एक नए वर्शन ने इसका जवाब दिया।",
-      "keptAsIs": "जैसा था वैसा रखा।",
-      "nothingElse": "और कुछ नहीं कहा गया।",
-      "earlierReviews": "पहले की समीक्षाएँ · {{kinds}}",
-      "fromTranslator": "अनुवादक की ओर से",
       "playNote": "नोट चलाएँ",
-      "teamStudy": "टीम का अध्ययन · {{pattern}}",
-      "notStarted": "शुरू नहीं हुआ",
-      "studyIntro": "{{summary}}। ड्राफ़्ट बनाने से पहले टीम ने क्या-क्या किया, और क्या कहा। उनके जवाब और नोट उसी जगह देखने के लिए किसी चरण को दबाएँ।",
       "openStudy": "अध्ययन खोलें",
-      "bg": {
-        "source": "स्रोत",
-        "terms_one": "{{count, number}} शब्द",
-        "terms_other": "{{count, number}} शब्द",
-        "notes_one": "{{count, number}} नोट",
-        "notes_other": "{{count, number}} नोट",
-        "study": "टीम का अध्ययन",
-        "earlier_one": "पहले की {{count, number}} समीक्षा",
-        "earlier_other": "पहले की {{count, number}} समीक्षाएँ"
-      },
       "background": "पृष्ठभूमि",
-      "stagesLabel": "समीक्षा के पड़ाव",
-      "backToStage": "{{stage}} पर वापस जाएँ",
-      "stageOf": "{{stage}}, {{total, number}} में से पड़ाव {{index, number}}",
       "oneFewer": "एक व्यक्ति कम",
       "oneMore": "एक व्यक्ति और",
       "people_one": "{{count, number}} व्यक्ति",
       "people_other": "{{count, number}} लोग",
       "howManyListened": "कितने लोगों ने सुना?",
-      "counterHelp": "बदलता है कि कितने लोगों ने सुना। यह समीक्षा के साथ ब्योरे में जाता है।",
-      "cantAnswerHelp": "इस सवाल का जवाब न दें। आप कारण बताते हैं।"
+      "counterHelp": "बदलता है कि कितने लोगों ने सुना। यह समीक्षा के साथ ब्योरे में जाता है।"
     },
     "screen": {
       "notInLanguage": "यह अंश इस भाषा में नहीं है",
@@ -6461,7 +6294,6 @@
       "whoIsListening": "कौन सुन रहा है?",
       "addDetails": "जानकारी जोड़ें",
       "where": "कहाँ",
-      "versionLatest": "वर्शन {{n}} (सबसे नया)",
       "retellingRecorded": "दोबारा सुनाना रिकॉर्ड हुआ",
       "retelling": "दोबारा सुनाना",
       "answerIt": "जवाब दें",
@@ -6649,7 +6481,6 @@
       "hideNotes_other": "पद {{verse}} पर नोट छिपाएँ",
       "atTime": "{{time}} पर",
       "findUnderMore": "“और बाइबलें” में ढूँढें।",
-      "noteAdded": "नोट जोड़ा गया — यह इस अंश के साथ रहता है",
       "noteOnVerse": "पद {{verse}} पर नोट",
       "noteOnVerseAt": "पद {{verse}} पर नोट · {{time}} पर",
       "playYourNoteAt": "{{time}} पर अपना नोट चलाएँ",
@@ -7429,7 +7260,6 @@
       "noAudioForChapter": "इस अध्याय का ऑडियो नहीं है।",
       "noVerses": "यह अंश अपने पद नहीं बताता, इसलिए बाइबल का कोई लेख इसके साथ नहीं मिलाया जा सकता।",
       "moreBibles": "और बाइबलें",
-      "moreBiblesLabel": "और बाइबलें: दूसरी बाइबल ढूँढें और जोड़ें",
       "playIn": "{{abbr}} में अंश चलाएँ",
       "forwardTen": "10 सेकंड आगे",
       "playingVerse": "{{verse}} चल रहा है",
@@ -7444,11 +7274,8 @@
       "missingChapters_one": "{{abbr}} में अध्याय {{chapters}} का ऑडियो नहीं है।",
       "missingChapters_other": "{{abbr}} में अध्याय {{chapters}} का ऑडियो नहीं है।",
       "noBible": "इस अंश के लिए अभी कोई बाइबल नहीं।",
-      "findMore": "“और बाइबलें” में ढूँढें।",
       "verseLabel": "पद {{verse}}। {{text}}",
       "playsFromVerse": "इस पद से चलाता है",
-      "keyTerm": "{{term}}, मुख्य शब्द",
-      "keyTermTied": "{{term}}, मुख्य शब्द, आपके ड्राफ़्ट से जुड़ा",
       "builtIn": "ऐप में शामिल लेख, जब तक आपका संगठन बाइबलें न सुझाए तब तक के लिए आखिरी उपाय।",
       "sharedBy": "{{org}} ने शेयर किया।",
       "copyright": "{{abbr}}: {{line}}",
@@ -7457,15 +7284,9 @@
       "chipLibrary": "लाइब्रेरी",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "लेख {{text}} · ऑडियो {{audio}}",
-      "fromRecommended": "सुझाई गई",
-      "fromMine": "मेरी बाइबल",
-      "fromPassage": "इस अंश के लिए",
       "forwardHelp": "अगले कुछ सेकंड आगे निकल जाता है।",
       "termsHelp": "Bible Brain के इस्तेमाल के लिए Faith Comes By Hearing की शर्तें खोलता है।",
-      "verseHelpNote": "यह पद चुनता है, उस पर नोट जोड़ने के लिए।",
-      "verseHelpPlays": "इस पद से चलाता है।",
-      "verseHelpPlaysNote": "इस पद से चलाता है और उसे चुनता है, उस पर नोट जोड़ने के लिए।",
-      "versionHelp": "इस बाइबल में अंश दिखाता और चलाता है।"
+      "verseHelpPlays": "इस पद से चलाता है।"
     },
     "text": {
       "noBibleBrain": "Bible Brain इस डिवाइस पर सेट नहीं है।",
@@ -7821,6 +7642,7 @@
     },
     "lists": {
       "here": "यहाँ के मुख्य शब्द",
+      "added": "आपकी टीम ने जोड़े",
       "from": "{{name}} से · {{language}}",
       "inPassage": "इस अंश में",
       "saidAs": "{{verses}} (“{{form}}”)",

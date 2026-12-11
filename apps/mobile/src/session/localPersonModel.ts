@@ -23,8 +23,8 @@ export const LOCAL_PERSON_KEY = 'nearby-local-person';
  * - `done`: the certificate route answered. The record stays only until the organization's fold
  *   has any entry for the person, so the membership overlay holds through the first download.
  */
-export const LOCAL_STAGES = ['asking', 'filling', 'ready', 'joined', 'done'] as const;
-export type LocalStage = (typeof LOCAL_STAGES)[number];
+const LOCAL_STAGES = ['asking', 'filling', 'ready', 'joined', 'done'] as const;
+type LocalStage = (typeof LOCAL_STAGES)[number];
 
 export interface LocalPerson {
   v: 1;
@@ -55,7 +55,7 @@ export interface LocalPerson {
 }
 
 /** What the invite link gives this person, for the membership overlay (core `withChainMembership`). */
-export interface LocalMembership {
+interface LocalMembership {
   profileId: string;
   orgId: string;
   languageId: string;

@@ -583,24 +583,39 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migration *_tutorial_longest_wait_first.sql, LAN-295): the video that has
--- waited longest first, in every language; videos chosen at the same time by their place in the plan, then language.
--- English and French first (migration *_tutorial_publish_order.sql) left Spanish with no turn.
+-- The order the job puts them up in (migration *_tutorial_longest_wait_first.sql, decisions.md 180
+-- amended 2026-12-11): the video that has waited longest first, in every language, then by its place in
+-- the plan. It went English, then French, so on a night of many English and French films no Spanish one
+-- went up (LAN-295).
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
-select public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64)),
-  jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
+do $$ declare v jsonb; begin
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64)),
+    jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
+end $$;
 reset role;
--- Spanish's Record a passage was chosen three days ago, its Key words two; English's and French's Record a passage one.
-update ops.tutorial_videos set chosen_at = now() - interval '3 days' where sha256 = repeat('b', 64);
-update ops.tutorial_videos set chosen_at = now() - interval '2 days' where sha256 = repeat('f', 64);
-update ops.tutorial_videos set chosen_at = now() - interval '1 day' where sha256 in (repeat('e', 64), repeat('c', 64));
+-- Spanish's Record a passage chosen three days ago, French's two, English's new version one, Spanish's
+-- Key words today: each goes up in the order it was chosen, whatever its language.
+update ops.tutorial_videos set chosen_at = now() - interval '3 days' where language = 'es' and sha256 = repeat('b', 64);
+update ops.tutorial_videos set chosen_at = now() - interval '2 days' where language = 'fr' and sha256 = repeat('c', 64);
+update ops.tutorial_videos set chosen_at = now() - interval '1 day' where language = 'en' and sha256 = repeat('e', 64);
 set local role service_role;
 do $$ declare v jsonb; begin
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'es record-a-passage, es key-words, en record-a-passage, fr record-a-passage', 'the longest wait first, in every language: %', v;
+    = 'es record-a-passage, fr record-a-passage, en record-a-passage, es key-words', 'the longest wait first, in every language: %', v;
+end $$;
+reset role;
+-- A video waits from the first choice after the version up, not from its newest film: a newer Spanish
+-- Record a passage, made and chosen today, keeps the three days of the one it replaces.
+update ops.tutorial_videos set made_at = now() - interval '4 days' where language = 'es' and sha256 = repeat('b', 64);
+set local role service_role;
+select public.ops_tutorial_made('record-a-passage', 'es', repeat('8', 64), 'Grabar un pasaje', 'Cómo grabar, otra vez.', 'Traductores', 29, 80, 13000000, true);
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(10);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial') || ' ' || left(x->>'sha256', 1), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es record-a-passage 8, fr record-a-passage c, en record-a-passage e, es key-words f', 'the newest film keeps its video''s wait: %', v;
 end $$;
 reset role;
 
@@ -615,9 +630,6 @@ do $$ declare v jsonb; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('key-words', 'es', repeat('7', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'key-words' and x->>'sha256' = repeat('7', 64)), 'the newest goes up once chosen: %', v;
-  -- Chosen just now, the newest version keeps the wait of the version chosen two days ago: a video filmed again keeps its turn.
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'es record-a-passage, es key-words, en record-a-passage, fr record-a-passage', 'a newer version keeps its wait: %', v;
 end $$;
 reset role;
 

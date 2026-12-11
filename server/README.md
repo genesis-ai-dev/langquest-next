@@ -28,13 +28,15 @@ projection schedule beside it. Later changes are new migrations as before.
   seq), clock no further ahead than `server_config.clock_ahead_tolerance_ms`
   (`clock ahead: server time <ms>`), authorization (`may_emit`), the language
   gate (a language stream accepts events only once `LanguageAdded` lists it:
-  `language not listed yet`), `validate_payload`, then, under the stream's
+  `language not listed yet`), `validate_payload` (which hands the event to
+  its family's `_validate_payload_<family>`, `docs/events.md`), then, under the stream's
   lock, the id again (a resend still in flight when the first check ran is
   a duplicate too: `concurrentAppendSmoke.sql`), the entity id, and the
   next seq. The
   organization's creator may bootstrap it while it has no members
   (`OrgCreated`, `RoleDefined`, their own org-scope `MemberAdded`).
-- Authorization: `event_privilege` (core `EVENT_PRIVILEGE`) against
+- Authorization: `event_privilege` (core `EVENT_PRIVILEGE`; each family's
+  `_event_privilege_<family>`) against
   `org_privileges(org, profile, language)`, the union of the org-scope role
   and that language's role. Organization-stream events about one language
   (rename, country, target, a language-scope membership or invite) are
@@ -44,7 +46,12 @@ projection schedule beside it. Later changes are new migrations as before.
 - `pull_events(org, stream, after, limit)`: bounded, ordered page for readers.
 - `scripts/record-parity-sql.ts` (part of `npm run db:test`; `node scripts/db-test.mjs --parity` alone)
   holds `validate_payload`, `event_privilege` and `language_of_org_event` to
-  core for every event type and its broken variants.
+  core for every event type and its broken variants, and checks that the
+  rows reach every family function. `_org_event_types`, `_entity_key` and
+  `_event_files` ask one function per family too (`docs/events.md`).
+  `validate_payload`, `event_privilege`, `role_may_emit_event` and their
+  family functions are not granted to API roles: only functions that run as
+  their owner call them (`surfaceSmoke.sql`).
 
 `smoke.sql` exercises all of it; `npm run db:test` resets the db and runs it.
 
@@ -52,7 +59,17 @@ Invitations, join requests, profiles, durable user state, public discovery,
 and notification projections now have migrations and app consumers.
 See [the rollout checklist](../docs/invitation-rollout.md) before deployment.
 `accountSmoke.sql` uses isolated identifiers and rolls back its test writes.
-Run it locally, not against production without explicit authorization.
+Run it locally, after `npm run db:test` has filled the database
+(`docker exec -i supabase_db_langquest-next psql -U postgres -d postgres < server/accountSmoke.sql`),
+not against production without explicit authorization.
+
+`server/tsconfig.json` type-checks every TypeScript file here in
+`npm run typecheck`, the jobs among them: esbuild bundles them
+(`scripts/build-jobs.mjs`) without checking types. `npm run listening:demo`
+runs with it too. The tests of this folder's code in `apps/web/test` that
+never import the Worker are checked the same way
+(`apps/web/test/tsconfig.server.json`); the Worker's tests there, with
+Cloudflare's types (`apps/web/test/tsconfig.json`).
 
 The projection pass (`server/projectionWorker.ts`: Inbox rows, the public
 listing, server snapshots and each language's report inputs, decisions.md
@@ -65,8 +82,19 @@ A local stack runs it the same way: `npm run web:dev` (and `npm run dev`)
 fires the job tick every minute (`scripts/job-tick.mjs`, decisions.md 148),
 so the pass needs the Worker and Docker running; a database alone gets no
 Inbox rows from work, listings or snapshots.
-`npm run build:push-delivery` bundles `pushDeliveryEdge.ts` and `pushDelivery.ts`
-for the `push-delivery` Edge Function, which sends what the database queued
+Edge Functions take code from here only bundled, never copied by hand
+(`docs/decisions/2026-12-10-edge-functions-take-server-code-by-bundling.md`):
+`npm run build:edge` (`scripts/build-edge.mjs`) bundles `pushDeliveryEdge.ts`
+and `pushDelivery.ts` into the `push-delivery` Edge Function, and `jobRuns.ts`
+into `supabase/functions/_shared/server/jobRuns.js` (with its types), which
+the email functions' `_shared/jobRun.ts` wraps. From core it bundles
+`packages/core/src/accounts.ts` (looked-after accounts' sign-in names and
+the words a refused invite is answered with) into
+`_shared/server/accounts.js`, which `join` and `change-email` take through
+`_shared/accounts.ts`; the Web Worker imports it from core. supabase-js is not bundled:
+every function imports `npm:@supabase/supabase-js` at the version
+`package-lock.json` installs, and the build stops when a hand-written one
+names another. `push-delivery` sends what the database queued
 for phones every minute (decisions.md 68). Migration
 `20261026170400_push_delivery_when_waiting.sql` schedules that, once a minute and only when something is waiting, wherever the
 Vault secrets `langquest_project_url` and
@@ -137,13 +165,15 @@ Merging to `main` deploys the hosted project through Supabase's GitHub
 integration (decisions.md 42). No token is stored in GitHub. It applies new
 migrations and deploys the functions and storage buckets declared in
 `supabase/config.toml`; auth, API and seed settings are not pushed by it.
-The guardrails `checks` job refuses a worker bundle behind its source, since
-the bundle is what gets deployed. Nobody rebuilds it by hand: the
+The guardrails `checks` job refuses what the functions take from `server/`
+(the push delivery bundle, `_shared/server`) behind its source, since that
+is what gets deployed. Nobody rebuilds it by hand: the
 `pre-commit` and `post-merge` hooks in `.githooks` (enabled by
-`npm install`) run `npm run build:push-delivery` when a commit or a merge commit
-changes what it is built from, and add the result to it. A rebase, or a
+`npm install`) run `npm run build:edge` when a commit or a merge commit
+changes what it is built from (`server/`, the build script, or the lockfile,
+which names supabase-js's version), and add the result to it. A rebase, or a
 commit made with `--no-verify`, skips them; the guardrails check then says
-to run `npm run build:push-delivery`.
+to run `npm run build:edge`.
 
 The integration's settings live in the Supabase dashboard (Project Settings,
 Integrations, GitHub), so they are recorded here. Change them there and here

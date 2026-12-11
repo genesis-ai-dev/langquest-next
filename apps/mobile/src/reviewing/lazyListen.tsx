@@ -3,7 +3,7 @@
 // every first visit (src/shell/lazyScreens.tsx keeps the web app's first visit inside its budget, decision 123). Until
 // a module is here nothing shows in its place; a phone has it in its one bundle already.
 import { Suspense, type ComponentProps } from 'react';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import type * as Rows from './listenRows';
 import type * as Tops from './noteTops';
 import type * as Fb from './feedback';
@@ -23,8 +23,6 @@ function LoadedStudyTop(props: ComponentProps<typeof Tops.StudyTop>) { const Sho
 function LoadedChangeTop(props: ComponentProps<typeof Tops.ChangeTop>) { const Shown = readModule(loadTops).ChangeTop; return <Shown {...props} />; }
 function LoadedFeedback(props: ComponentProps<typeof Fb.FeedbackSection>) { const Shown = readModule(loadFeedback).FeedbackSection; return <Shown {...props} />; }
 function LoadedEdit(props: ComponentProps<typeof Fb.EditNoteSheet>) { const Shown = readModule(loadFeedback).EditNoteSheet; return <Shown {...props} />; }
-
-export type { CountOf } from './listenRows';
 
 export function KeyWordRows(props: ComponentProps<typeof Rows.KeyWordRows>) {
   if (props.links.length === 0) return null;

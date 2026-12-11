@@ -14,7 +14,7 @@ import type { AlertKey, Recheck } from './alertKinds';
  * - `problem` (Fix soon): something is broken, but nobody loses work while it
  *   waits: a failed deploy, a job past its limit, a token about to expire.
  * - `watch`: worth a look; it may be nothing.
- * `problem` and `watch` are the same words as scripts/diagSignals.ts.
+ * `problem` and `watch` are the same words as server/diagSignals.ts.
  */
 export type Level = 'urgent' | 'problem' | 'watch';
 
@@ -72,7 +72,7 @@ export const off = (setup: string): Section => ({ state: 'off', alerts: [], setu
 export const failed = (error: string, alerts: Alert[] = []): Section =>
   ({ state: 'error', alerts, error, checkedAt: new Date().toISOString() });
 
-export function sortAlerts(alerts: Alert[]): Alert[] {
+function sortAlerts(alerts: Alert[]): Alert[] {
   return [...alerts].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
 }
 

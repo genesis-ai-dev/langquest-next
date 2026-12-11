@@ -5,17 +5,18 @@
 // shared word's page (SharedParts.tsx), and from New and + on the list in two
 // columns (WordColumns.tsx).
 import { randomUUID } from 'expo-crypto';
-import { languageInfo, type SharedKeyTerm, type SharedKeyTermRecording } from '@langquest-next/core';
+import { defineSharedKeyTerm, languageInfo, nameSharedLanguage, type SharedKeyTerm, type SharedKeyTermRecording } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { Chip, ChipWrap, Field, GhostBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { SharedWordClip } from './SharedWordPlay';
 import { sharedWordName, wordName } from './sharedName';
 import { sharedLanguageChoices } from './sharedModel';
-import { inOrg } from './sharedWrites';
+import { inOrg } from './keyMarkWrites';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { SharedLanguageSearch } from './SharedLanguageSearch';
 import { languageNameToWrite, sharedLanguageLabel } from './sharedLanguageNames';
 
@@ -55,8 +56,8 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
     const done = await inOrg(ctx, 'save shared key word', async () => { // i18n-ignore: log label
       // A language picked from the language list or typed in is named first, so every phone reads its name.
       const name = word ? null : languageNameToWrite(org, language);
-      if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language, name });
-      if (typed) await ctx.org.append('v1.OrgKeyTermDefined', { termId, language: saved.language, term: saved.term, gloss: saved.gloss });
+      if (name) await appendOrgSpecs(ctx.org, nameSharedLanguage(ctx.org.state, language, name));
+      await appendOrgSpecs(ctx.org, defineSharedKeyTerm(ctx.org.state, { termId, language: saved.language, term: saved.term, gloss: saved.gloss }));
       // The file goes up with the organization's files (useSharedRecordingUploads.ts); none takes it off.
       if (said) await ctx.org.append('v1.OrgKeyTermRecordingSet', recording ? { termId, ...recording } : { termId, blobHash: '', format: 'm4a', durationMs: 0 });
     }, word ? t('sharedWords.toast.saved', { word: sharedWordName(saved) }) : t('sharedWords.toast.added', { word: sharedWordName(saved) }));

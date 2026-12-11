@@ -20,7 +20,7 @@ import type { ApkCheck, ApkGet, ApkStep, KeepResult } from './carriedApkModel';
  *   file, there since 2026-11-20 whatever the phone held, said LangQuest lacked the newest file
  *   just after the browser handed it over. Also null until the step is read.
  */
-export type ApkOffer = 'get' | 'choose' | 'newer' | 'again' | null;
+type ApkOffer = 'get' | 'choose' | 'newer' | 'again' | null;
 
 export function apkOffer(o: { step: ApkStep | null; get: ApkGet; behind: boolean; checked: { result: ApkCheck; keep?: KeepResult } | null }): ApkOffer {
   if (o.step === null) return null;
@@ -39,7 +39,7 @@ export function apkOffer(o: { step: ApkStep | null; get: ApkGet; behind: boolean
  *   phone has internet.
  * Null before a file is in hand.
  */
-export type ApkHeldLook = 'ready' | 'newer' | 'newerLater' | null;
+type ApkHeldLook = 'ready' | 'newer' | 'newerLater' | null;
 
 export function apkHeldLook(o: { step: ApkStep | null; behind: boolean; get: ApkGet }): ApkHeldLook {
   if (o.step !== 'done') return null;

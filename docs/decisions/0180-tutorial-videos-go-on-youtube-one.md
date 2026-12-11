@@ -72,14 +72,18 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-11, the developer who accepts LAN-295): the video that has
-waited longest goes up first, in every language, instead of English, then
-French, then the rest. The day's units let each morning run put up about 23
-videos (2026-12-03 to 12-10), while each night films 30 to 45 new versions in
-English, French and Spanish, so English and French always filled the run: no
-Spanish video went up from 2026-12-08 to 12-10, and half of the Spanish videos
-waiting had a version on YouTube three weeks old. A video waits from when its
-first version since the one up was chosen, so filming it again does not send
-it to the back. Videos chosen at the same time go by their place in the plan,
-then by language (`ops_tutorials_due`, migration
-`*_tutorial_longest_wait_first.sql`).
+Amended (2026-12-11, Caleb Koster): the job puts up the video that has
+waited longest first, in every language, then by its place in the plan
+(migration `*_tutorial_longest_wait_first.sql`, LAN-295). This replaces
+"English first, then French" of 2026-10-29. That order suited the first full
+set. Once every video was up, the nightly films (183) made more new English
+and French versions each night than YouTube's day lets the project put up
+(about 23 a morning, `quotaExceeded`), so from 2026-12-08 no Spanish video
+went up, and half of the Spanish videos that waited showed the app of three
+weeks before. A video waits from the first choice of a version made after
+the one on YouTube, not from its newest film's, since a video that changes
+each night has a new newest film each night. Considered: English and French
+first with a few uploads kept for each other language each morning, which
+still lets a language's changes wait while the first two have more than
+their share. Reverse if: a new language's first full set must go up before
+the changes of the languages already up.

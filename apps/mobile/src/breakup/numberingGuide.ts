@@ -25,7 +25,7 @@ export interface KnownBible {
 }
 
 export interface QuizOption { label: string; /** A big button's face: "23", "Yes". */ tile?: string; next?: string; to?: NumberingCode }
-export interface QuizQuestion {
+interface QuizQuestion {
   title: string;
   /** Words to find in the Bible, shown large. */
   quote?: string;
