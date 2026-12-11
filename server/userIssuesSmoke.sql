@@ -502,6 +502,7 @@ begin
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'needs-a-choice', 'action', 'ask', 'issue', 'LAN-311', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-311/x'))));
   assert public.ops_research_waiting() = '["LAN-311"]'::jsonb, 'the recommended ask waits for the fix team';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-311')));
+  delete from ops.research_items where tag = 'needs-a-choice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
   v := (select x from jsonb_array_elements(diag.ops_research()->'items') x where x->>'tag' = 'fixed-width-label');
   assert v->>'issue' = 'LAN-310' and v->>'title' = 'Words are cut off' and v->>'handedAt' is not null and v->'places'->>0 = 'apps/mobile/src/screens/invite.tsx:142'
