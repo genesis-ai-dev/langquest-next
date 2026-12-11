@@ -51,7 +51,7 @@ describe('skipReport', () => {
 describe('the flows carry the tags the rules need', () => {
   // A flow that waits for the recorder to hear voice (parts made, or
   // "Recording…" while the voice plays) cannot pass on a silent input.
-  const hearsVoice = (body: string) => /Parts 1–\d|"Recording…"/.test(body.split(/^---\s*$/m)[1] ?? '');
+  const hearsVoice = (body: string) => /Parts 1–\d|\d parts so far|"Recording…/.test(body.split(/^---\s*$/m)[1] ?? '');
   for (const f of flows) {
     it(`${f.name}: tagged voice if and only if it listens for voice`, () => {
       expect(flowTags(f.body).includes('voice')).toBe(hearsVoice(f.body));

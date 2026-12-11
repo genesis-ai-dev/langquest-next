@@ -33,7 +33,7 @@ tags:
     commands:
       - tapOn: "(?i)Allow|While using the app|OK"
 - extendedWaitUntil:
-    visible: "Parts 1–5.*"
+    visible: "Listening for you. 5 parts so far"
     timeout: 40000
 - tapOn:
     id: "record-button"

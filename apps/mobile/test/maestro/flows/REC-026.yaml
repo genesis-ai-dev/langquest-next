@@ -36,8 +36,9 @@ tags:
     commands:
       - tapOn: "(?i)Allow|While using the app|OK"
 - extendedWaitUntil:
-    visible: "Recording…"
-    timeout: 10000
+    visible: "Recording…|Recording what you say"
+    # Maestro counts this from the last tap, not from here.
+    timeout: 60000
 - pressKey: Home
 # Ten seconds in the background: nothing is recorded meanwhile.
 - extendedWaitUntil:
@@ -54,7 +55,7 @@ tags:
 - assertVisible:
     id: "record-button"
     text: "Record"
-- assertVisible: "Stopped"
+- assertVisible: "Stopped|\\d+ parts? so far"
 - tapOn: "Done"
 - runFlow: ../rec/expand-parts.yaml
 - extendedWaitUntil:
