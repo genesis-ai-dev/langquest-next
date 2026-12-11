@@ -700,6 +700,55 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(b.client.passageLines(), ['u1', 'u2'])).toEqual(linesOf(languageLines(await whole(b.client, store)), ['u1', 'u2']));
   });
 
+  it('a line whose write failed is written on the next try, so the disk never keeps an old line', async () => {
+    // Why: a line went into memory before its write. When the write failed (a full disk), the next try found the
+    // same line in memory and skipped its row: Map, Progress and My Work showed the old line after a restart.
+    const server = new FakeServer();
+    await language(server, 6);
+    const store = makeStore();
+    let failNext = false;
+    let failed = 0;
+    const full = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: { kept?: { upsert?: { kind: string }[] } }) => {
+        if (failNext && batch.kept?.upsert?.some((r) => r.kind === 'line')) { failNext = false; failed += 1; throw new Error('database or disk is full'); }
+        return (v as (b: unknown) => Promise<void>).call(t, batch);
+      };
+    } });
+    const units = ['u1', 'u2', 'u4'];
+    const onDisk = async () => Object.fromEntries((await store.keptAll('org1', 'p1', 'line')).filter((r) => units.includes(r.unitId)).map((r) => [r.unitId, JSON.parse(r.json)]));
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, store: full });
+    await a.client.load();
+    await a.client.sync();
+    await work(a.client, 'w', ['u1', 'u2']);
+    await a.client.sync();
+    await a.client.settleLines();
+    // Every line owed (a new flow), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.FlowSelected', { flowId: 'f', name: 'F' });
+    await a.client.append('v1.FlowStepSet', { stepId: 'f/s1', order: 's0', kindIds: ['peer'], checkpoint: false });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(1);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').steps).toHaveLength(1);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // One passage's line owed (a review), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.ReviewRecorded', { reviewId: 'ok', takeId: 't2-w', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(2);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').done).toBe(true);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // A restart reads the lines off the disk.
+    await a.client.sync();
+    const b = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
+    await b.client.load();
+    await b.client.settleLines();
+    expect(linesOf(b.client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(b.client, store)), units));
+  });
+
   it.each([
     ['an earlier LINES_VERSION', `${LINES_VERSION - 1}`, undefined],
     ['a build that stamped them with its own name', 'runtime:update', undefined],

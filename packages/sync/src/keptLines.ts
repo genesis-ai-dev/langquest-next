@@ -189,13 +189,14 @@ export class KeptLines {
     const live = this.live();
     const stamp = this.stamp(live);
     let units: string[];
-    if (this.all || stamp !== this.settings) {
+    const every = this.all || stamp !== this.settings;
+    if (every) {
+      const all = new Set([...this.lines.keys(), ...await this.store.keptUnits(this.orgId, this.streamId, PART_KINDS), ...languageLines(live).worked()]);
       this.all = false;
       this.dirty.clear();
       this.unplaced = [];
-      const every = new Set([...this.lines.keys(), ...await this.store.keptUnits(this.orgId, this.streamId, PART_KINDS), ...languageLines(live).worked()]);
       // A passage not filled in keeps the server's line: what the phone holds of it is only part of its record.
-      units = [...every].filter((u) => this.kept.isFilled(u));
+      units = [...all].filter((u) => this.kept.isFilled(u));
     } else {
       const unplaced = this.unplaced;
       this.unplaced = [];
@@ -210,23 +211,27 @@ export class KeptLines {
       const whole = languageLines(live);
       const fresh = await this.work(live, units.filter((u) => !this.kept.isWhole(u)), this.streamId);
       for (const u of units) if (this.kept.isWhole(u)) fresh.set(u, whole.get(u));
-      const rows: KeptRecord[] = [];
-      let changed = false;
+      // Held aside until the write lands: a line set in memory before a failed write
+      // matched on the next try, so its row was skipped and the disk kept the old line.
+      const next = new Map<string, PassageLine>();
       for (const [u, line] of fresh) {
         const was = this.lines.get(u);
         if (was && JSON.stringify(was) === JSON.stringify(line)) continue;
-        this.lines.set(u, line);
-        rows.push(lineRow(line));
-        changed = true;
+        next.set(u, line);
       }
+      const rows = [...next.values()].map(lineRow);
       this.settings = stamp;
       for (const u of units) this.inFlight.delete(u);
       await this.commit({ meta: this.owed(), ...(rows.length ? { kept: { orgId: this.orgId, streamId: this.streamId, upsert: rows } } : {}) });
+      for (const [u, line] of next) this.lines.set(u, line);
+      const changed = next.size > 0;
       if (changed || settingsStamp(live) !== this.defaults.settings) this.current = this.makeView();
       return changed;
     } catch (err) {
-      // Owed again; the next change tries once more.
+      // Owed again; the next change tries once more. A run over every line cleared what else was
+      // owed (passages not placed yet among them), so every line is owed again.
       for (const u of units) { this.inFlight.delete(u); this.dirty.add(u); }
+      if (every) this.all = true;
       throw err;
     }
   }
