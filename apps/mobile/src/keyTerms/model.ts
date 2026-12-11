@@ -8,7 +8,7 @@ import {
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
-import { matchesTerm } from '../config/model';
+import { isFiaTerm, matchesTerm } from '../config/model';
 
 /**
  * A new term's first adjustment, when nobody wrote why: written into the
@@ -38,7 +38,7 @@ export function groupTerms(terms: KeyTermView[], here: ReadonlySet<string>, q: s
 /**
  * The words the team made itself, newest first: not an FIA word and not a
  * word taken from a key-word list (`fromList`). They show in their own
- * group at the top of the Key words chip and the Key Words screen, so a
+ * group at the top of the Key words chip, so a
  * word just added is there at once, even when the Bible's text does not
  * have it (Caleb, 2026-12-11). A word is as new as its first change.
  */
