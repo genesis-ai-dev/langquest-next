@@ -42,7 +42,7 @@ export function mayGoInStartingCopy(doc: LibraryDoc | null | undefined): boolean
  * which is large and which phones show from its address, and never a name that is not media, so a
  * carried build's file can never be one (Carl, 2026-11-24).
  */
-export const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
+const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
 /**
  * Formats a library file may take only where a document names audio: the web guide editor keeps
  * recorded step audio as webm, which phones play. A webm elsewhere may be a film, so it never moves
@@ -72,7 +72,7 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
       for (const t of doc.terms ?? []) add(mediaFileOf(t.audio, 'audio', true), true);
       break;
     case 'material@1':
-      for (const w of doc.terms ?? []) if (!w.audio?.url) add(mediaFileOf(w.audio, 'audio', false), true);
+      for (const w of doc.terms ?? []) if (!w.audio?.url) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
       break;
     case 'sourceBook@1':
       // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
@@ -134,9 +134,9 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
 /**
  * The shape of `nearbyDocHeadOf`'s heads, which a phone keeps on disk (review P6): raised whenever
  * what it or `docHeadOf` puts in a head changes, so heads kept by an older build are read again.
- * 2: a guide set's `set` (review P13).
+ * 2: a guide set's `set` (review P13). 3: a key-word list's audio says `kind: 'words'` (2026-12-09).
  */
-export const NEARBY_HEAD_VERSION = 2;
+export const NEARBY_HEAD_VERSION = 3;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];
@@ -193,7 +193,7 @@ export function docsThisLanguageNames(org: OrgLibrary, state: LanguageState): st
 }
 
 /** The formats a study guide comes in: what the app shows from the rest of the organization's library. */
-export const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
+const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
 
 /**
  * What the app offers a passage's study guide from beyond what the language chose
@@ -346,7 +346,7 @@ export function labelKeysOf(org: Pick<OrgState, 'library'>, used?: Iterable<stri
 }
 
 /** The older versions of one item a phone serves a teammate at most: a few, since a teammate behind is behind by one or two (review item 17). */
-export const OLDER_VERSIONS_SERVED = 4;
+const OLDER_VERSIONS_SERVED = 4;
 
 /**
  * The older versions of the items on a language's list (`docsThisLanguageUses`), as the

@@ -73,9 +73,9 @@ export interface AgentDeps {
 }
 
 /** How long an app has to get a person to approve it. */
-export const DEVICE_CODE_TTL_S = 10 * 60;
+const DEVICE_CODE_TTL_S = 10 * 60;
 /** Seconds an app waits between polls. */
-export const POLL_INTERVAL_S = 5;
+const POLL_INTERVAL_S = 5;
 /** last_used_at is written at most this often per token. */
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
@@ -102,7 +102,7 @@ export const fail = (status: number, code: string, error: string, cors = true) =
 
 export const answer = (a: Answer<unknown>, cors = true) => (a.ok ? json(200, a.data, cors) : fail(a.status, a.code, a.error, cors));
 
-export const bearer = (request: Request) => /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]?.trim();
+const bearer = (request: Request) => /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]?.trim();
 
 export async function body(request: Request): Promise<Record<string, unknown> | null> {
   const type = request.headers.get('content-type') ?? '';
@@ -152,7 +152,7 @@ export async function grantFor(request: Request, deps: AgentDeps): Promise<{ gra
   return { grant: { tokenId: token.id, orgId: token.orgId, profileId: token.profileId, scopes: token.scopes, languageIds: token.languageIds }, token };
 }
 
-export const tokenOut = (t: TokenRecord) => ({
+const tokenOut = (t: TokenRecord) => ({
   id: t.id, orgId: t.orgId, name: t.name, scopes: t.scopes, languageIds: t.languageIds, createdVia: t.createdVia,
   clientName: t.clientName, createdAt: t.createdAt, expiresAt: t.expiresAt, revokedAt: t.revokedAt, lastUsedAt: t.lastUsedAt
 });
@@ -312,7 +312,7 @@ async function externalValuesRoute(request: Request, key: string, url: URL, gran
   return isRefusal(input) ? fail(input.status, input.code, input.error) : named(await org.write(grant, { op: 'externalValue', languageId, key, data: input.data }));
 }
 
-export function valueFilterFrom(url: URL): ExternalValueFilter | { status: number; code: string; error: string } {
+function valueFilterFrom(url: URL): ExternalValueFilter | { status: number; code: string; error: string } {
   const filter: ExternalValueFilter = {};
   const prefix = url.searchParams.get('keyPrefix');
   if (prefix) {
@@ -331,7 +331,7 @@ export function valueFilterFrom(url: URL): ExternalValueFilter | { status: numbe
 }
 
 /** Name the app behind each value's token (its client name, else the token's name), so a reader sees which app wrote it. */
-export async function withAppNames(orgId: string, data: unknown, deps: AgentDeps): Promise<unknown> {
+async function withAppNames(orgId: string, data: unknown, deps: AgentDeps): Promise<unknown> {
   const isValue = (v: unknown): v is ExternalValueOut => typeof v === 'object' && v !== null && 'writtenBy' in v && 'key' in v;
   const list: ExternalValueOut[] = isValue(data) ? [data] : Array.isArray((data as { values?: unknown })?.values) ? (data as { values: ExternalValueOut[] }).values : [];
   const ids = [...new Set(list.map((v) => v.writtenBy.tokenId).filter((id): id is string => id !== null))];

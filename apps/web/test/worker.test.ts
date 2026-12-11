@@ -544,7 +544,7 @@ describe('the reports API', () => {
     const attention = { feedback: 1, openRequests: 3, atCheckpoint: 0 };
     const rows = [{ languageId: 'l1', report: { attention } as never }];
     const res = await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => ({ rows, asOf: body.asOf }) }));
-    expect((await res.json()).rows[0].report.attention).toEqual({ ...attention, overdueRequests: 0 });
+    expect((await res.json<{ rows: { report: { attention: unknown } }[] }>()).rows[0]!.report.attention).toEqual({ ...attention, overdueRequests: 0 });
   });
 
   it('refuses a missing or bad token before touching the organization', async () => {
@@ -622,7 +622,7 @@ describe('the reports API', () => {
   it('names the languages whose report is being prepared, and a language becoming ready changes the ETag', async () => {
     const preparing = [{ languageId: 'big', name: 'Koro Miyan' }];
     const waiting = await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => ({ ...body, preparing }) }));
-    expect((await waiting.json()).preparing).toEqual(preparing);
+    expect((await waiting.json<{ preparing: unknown }>()).preparing).toEqual(preparing);
     const ready = await handleApi(get('/api/orgs/o/reports', 'good'), deps());
     expect(waiting.headers.get('etag')).not.toBe(ready.headers.get('etag'));
   });

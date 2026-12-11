@@ -26,7 +26,7 @@ export function ringFrames(frameMs: number): number {
   return Math.ceil((SPLIT.maxHeadMs + SPLIT.headMarginMs + CHUNK.padMs) / frameMs) + 2;
 }
 
-export type ChunkAction =
+type ChunkAction =
   /** Open a chunk file with the ring's last `frames` frames, the frame just heard included. */
   | { type: 'open'; frames: number }
   /** A part is kept: samples [from, to) of the open chunk. */
@@ -47,13 +47,11 @@ export class Chunks {
   private kept = 0;
   /** When the last part ended (ms, the splitter's clock): the chunk keeps `padMs` after it. */
   private endedAt = -Infinity;
-  private readonly frameMs: number;
   private readonly sampleRate: number;
   /** The silence switch (decision 194): an open chunk does not close after a part; the module sets it whenever it changes. */
   keepRoom = false;
 
   constructor(frameMs: number, sampleRate: number) {
-    this.frameMs = frameMs;
     this.sampleRate = sampleRate;
     this.ringMax = ringFrames(frameMs);
     this.padFrames = Math.round(CHUNK.padMs / frameMs);

@@ -3,29 +3,32 @@
 // the languages its translators use (decision 193), and What will help them
 // asks it first. Each language says what is there to read in it (a guide
 // set's passages, Bibles, other guides), so the admin sees the gaps before
-// choosing; any other language with Bibles or guides can be found by typing
-// it (online), in the language list's dropdown narrowed to those
-// (useOfferedLanguageSearch). Its Bibles are every one the team could add:
-// the library's and Bible Brain's (`biblesFor`), as Add a Bible lists them.
+// choosing. The ten with the most to read are listed, with those chosen;
+// any other language in the language list (Glottolog) is found by typing it
+// (online), each saying what it has (Caleb, 2026-12-09). Its Bibles are
+// every one the team could add: the library's and Bible Brain's
+// (`biblesFor`), as Add a Bible lists them.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
-import { Ico, SearchField } from '../ui/kit';
+import { Ico, SearchField, Question, RadioRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
-import { Question, QuietLink, RadioRow } from '../admin/admin';
-import { guideShortName, joinAnd, languageLabel } from '../admin/adminModel';
+import { guideShortName } from './guideSets';
+import { joinAnd } from '../i18n/format';
 import { C, radius, space, type as T } from '../ui/theme';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
 import { offeredBibleLanguages } from './biblesModel';
-import { namesOf, withoutEmpty } from './offeredLanguagesModel';
+import { namesOf } from './offeredLanguagesModel';
 import { useOfferedLanguageSearch } from './useOfferedLanguageSearch';
-import { biblesFor, codesToCount, type LanguageChoice } from './languageChoices';
-import { readerLanguage, sameLanguage } from './languages';
+import { biblesFor, type LanguageChoice } from './languageChoices';
+import { addListNames, listName } from './listNamesModel';
+import { useListNames } from './useListNames';
+import { readerLanguage, sameCodes, sameLanguage, knownLanguageLabel, languageLabel } from './languages';
 
 /** "FIA guides for 294 passages · FIA key words (302 words) · 21 Bibles", or that nothing is in it yet. */
 function whatIsThere(c: LanguageChoice, bibles: number): string {
@@ -38,6 +41,9 @@ function whatIsThere(c: LanguageChoice, bibles: number): string {
   ];
   return parts.length ? parts.join(' · ') : t('referenceLanguage.nothing');
 }
+
+/** How many languages are listed before searching: those with the most to read. */
+const TOP_LANGUAGES = 10;
 
 export function ReferenceLanguagePage(props: {
   /** The language whose team it is for, by name. */
@@ -57,31 +63,42 @@ export function ReferenceLanguagePage(props: {
   bible?: boolean;
 }) {
   const reader = readerLanguage();
-  const [searching, setSearching] = useState(false);
+  const names = useListNames();
   const [q, setQ] = useState('');
+  const searching = q.trim().length >= 2;
+  // Those chosen when the page opened, and those found by typing, stay listed under the ten, ticked or not.
+  const [kept, setKept] = useState<string[]>(() => [...props.value]);
   // A language found by search keeps the list's name for it, for codes the app has no name for.
   const [found, setFound] = useState<Record<string, string>>({});
   const label = (code: string) => found[code] ?? languageLabel(code);
-  // Typing offers the languages listed here and every one Bible Brain has Bibles in, nothing else.
+  // Typing finds the languages listed here and every one Bible Brain has Bibles in by their own names too, offline as well.
   const bibleLanguages = useBibleBrainLanguages(searching);
   const offered = useMemo(() => [
-    ...props.choices.map((c) => ({ code: c.language, names: namesOf(label(c.language)) })),
+    // Names to find them by: only the listed ones' are asked for, not every one of the library's thousand.
+    ...props.choices.map((c) => ({ code: c.language, names: namesOf(found[c.language] ?? knownLanguageLabel(c.language)) })),
     ...(bibleLanguages ? offeredBibleLanguages(bibleLanguages).filter((l) => !props.choices.some((c) => sameLanguage(c.language, l.code))) : [])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices' languages and Bible Brain's list say when it changes
-  ], [props.choices.map((c) => c.language).join(), bibleLanguages]);
-  const typed = useOfferedLanguageSearch(q, offered, searching);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices' languages, Bible Brain's list and the list's names say when it changes
+  ], [props.choices.map((c) => c.language).join(), bibleLanguages, names]);
+  // Every language in the list is found, not only those with something in them (Caleb, 2026-12-09).
+  const search = useOfferedLanguageSearch(q, offered, searching, true);
+  const choiceOf = (code: string): LanguageChoice => props.choices.find((c) => sameLanguage(c.language, code))
+    ?? { language: code, sets: [], words: [], bibles: 0, bibleIds: [], other: 0 };
   const lead = props.first ? props.choices.filter((c) => props.first!.some((f) => sameLanguage(c.language, f))) : [];
-  const ordered = [...lead, ...props.choices.filter((c) => !lead.includes(c))];
-  // Bible Brain's count for the languages typed, then the rows listed first and the ones chosen, not every row (LAN-382).
-  const bibleBrain = useBibleBrainBibles([...typed.hits.slice(0, 12).map((h) => h.code), ...codesToCount(ordered, props.value)]);
-  // A language found by typing that turns out to have no Bible that opens, and nothing else, goes.
-  const search = withoutEmpty(typed, (code) => !props.choices.some((c) => sameLanguage(c.language, code)) && bibleBrain.get(code)?.length === 0);
-  /** What a language found by typing has: a listed one's line, else its Bibles once Bible Brain says. */
+  const ordered: LanguageChoice[] = [];
+  for (const c of [...lead, ...props.choices.slice(0, TOP_LANGUAGES), ...kept.map(choiceOf)]) {
+    if (!ordered.some((o) => sameLanguage(o.language, c.language))) ordered.push(c);
+  }
+  // Bible Brain is asked about the languages listed, and apart, about the first matches typed, so their counts do not
+  // wait behind the library's hundreds of other languages.
+  const listed = useBibleBrainBibles(ordered.flatMap((c) => sameCodes(c.language)));
+  const typed = useBibleBrainBibles(search.hits.slice(0, 20).flatMap((h) => sameCodes(h.code)));
+  const bibleBrain = useMemo(() => new Map([...listed, ...typed]), [listed, typed]);
+  /** What a language found by typing has: a listed one's line, else its Bibles once Bible Brain says (nothing, when none). */
   const has = (code: string) => {
     const c = props.choices.find((x) => sameLanguage(x.language, code));
     if (c) return whatIsThere(c, biblesFor(c, bibleBrain));
     const n = bibleBrain.get(code)?.length;
-    return n === undefined ? null : t('referenceLanguage.bibles', { count: n });
+    return n === undefined ? null : n ? t('referenceLanguage.bibles', { count: n }) : t('referenceLanguage.nothing');
   };
   const on = (code: string) => props.value.some((v) => sameLanguage(v, code));
   // Tick as many as the team reads; the last one cannot go.
@@ -100,22 +117,21 @@ export function ReferenceLanguagePage(props: {
         </HelpRow>
       ))}
       {props.loading ? <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{t('common.loading')}</Text> : null}
-      {searching ? (
-        <>
-          <SearchField value={q} onChangeText={setQ} placeholder={t('reference.language.searchPlaceholder')} />
-          <LanguoidPicker search={search} picked={null} detail={(h) => has(h.code)}
-            unlisted={t('referenceLanguage.listed')} noMatch={t('referenceLanguage.noMatch')} unreachable={t('reference.language.unreachable')}
-            onPick={(h) => {
-              if (!h) return;
-              setFound({ ...found, [h.code]: h.name });
-              if (!on(h.code)) props.onChange([...props.value, h.code]);
-              setSearching(false);
-              setQ('');
-            }} />
-        </>
-      ) : (
-        <QuietLink icon="search" label={t('reference.language.another')} detail={t('reference.language.anotherHelp')} onPress={() => setSearching(true)} />
-      )}
+      <SearchField value={q} onChangeText={setQ} placeholder={t('reference.language.searchPlaceholder')} />
+      <LanguoidPicker search={search} picked={null} detail={(h) => has(h.code)}
+        unlisted={t('reference.language.unlisted')} unreachable={t('reference.language.unreachable')}
+        onPick={(h) => {
+          if (!h) return;
+          // A match from the language list brings its name: this page and every screen name it by it from now on. A
+          // listed language found offline by its code keeps the name the app gives it.
+          if (!h.id.startsWith('offered:')) {
+            setFound({ ...found, [h.code]: h.name });
+            if (!listName(h.code)) addListNames({ [h.code]: h.name });
+          }
+          if (!kept.some((k) => sameLanguage(k, h.code))) setKept([...kept, h.code]);
+          if (!on(h.code)) props.onChange([...props.value, h.code]);
+          setQ('');
+        }} />
       {props.children}
     </View>
   );

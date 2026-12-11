@@ -10,7 +10,7 @@ import type { Route } from './nav';
 export const REOPEN_WITHIN_MS = 5 * 60 * 1000;
 
 /** What `keepPageForRestart` (reopen.ts) writes. */
-export interface Kept {
+interface Kept {
   v: 1;
   savedAt: number;
   routes: { screen: string; params?: Record<string, string> }[];

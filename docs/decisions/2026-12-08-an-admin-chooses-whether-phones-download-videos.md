@@ -59,3 +59,10 @@ yet plays from FIA's address; the seed names those films and the command
 that makes their copies (`video-copies.yml`, input `films`). A phone looks
 for a kept passage's films whether or not the team has a dictionary of
 videos, since its guides may show them.
+
+Amended (2026-12-09, Caleb Koster): until an admin chooses, the setting is
+`never`, not `person` (`videoDownloadsOf` in packages/core/src/references.ts).
+A team with FIA guides does not start downloading films when the films come
+into its guides; its admin turns them on with "Always download" or "Each
+person chooses". Where each person chooses, the phone's switch is still on
+until the person turns it off.

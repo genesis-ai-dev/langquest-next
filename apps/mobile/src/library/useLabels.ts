@@ -12,7 +12,7 @@ export function useLabels(): Labels {
   return labelsNow(readerLanguage());
 }
 
-/** Read them once a session, for the organization signed in to (sync/SyncEffects.tsx). */
+/** Read them once a session, for the organization signed in to (shell/SyncEffects.tsx). */
 export function useLabelsLoad(orgId: string): void {
   const language = readerLanguage();
   useEffect(() => { void loadLabels(orgId, language); }, [orgId, language]);

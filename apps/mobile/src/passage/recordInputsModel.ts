@@ -3,7 +3,7 @@
 // adding a note, and what each Undo says. Pure, so what a save produces is held
 // by tests (test/recordInputsModel.test.ts) and the screen only collects the
 // words and calls ctx.act. Ids come in, so the same input is the same events.
-import type { Commands, EventSpec } from '@langquest-next/core';
+import type { Commands } from '@langquest-next/core';
 import { t } from '../i18n';
 import { SAID_BY_VOICE } from './recordTextModel';
 
@@ -11,14 +11,9 @@ type DepartInput = Parameters<Commands['depart']>[0];
 type AddNoteInput = Parameters<Commands['addNote']>[0];
 
 /** A reason as the sheet gives it: the words, and the voice recording when there is one. */
-export interface GivenReason { reason: string; blobHash?: string | undefined }
+interface GivenReason { reason: string; blobHash?: string | undefined }
 
 const withReasonBlob = (r: GivenReason) => (r.blobHash ? { reasonBlobHash: r.blobHash } : {});
-
-/** The id a command's first event carries, to build its Undo from (`departureId`, `requestId`, `noteId`). */
-export function payloadField(specs: EventSpec[], field: 'departureId' | 'requestId' | 'noteId'): string {
-  return String((specs[0]?.payload as Record<string, unknown> | undefined)?.[field] ?? '');
-}
 
 /** Setting a check aside, with the reason the person gave (CORE-2). */
 export function skipInput(o: { commandId: string; unitId: string; kindId: string; stepId: string; reason: GivenReason }): DepartInput {

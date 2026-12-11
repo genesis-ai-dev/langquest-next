@@ -29,7 +29,7 @@ export interface V2ProjectSummary extends Pick<V2ProjectRow, 'id' | 'name' | 'ac
   lastActivity: string | null;
 }
 
-export interface RestSource {
+interface RestSource {
   url: string;
   /** v2's publishable (anon) key. */
   key: string;

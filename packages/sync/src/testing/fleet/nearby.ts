@@ -1,6 +1,6 @@
 import { defaultOfflineScope, filePlanOf, privilegesOfFixedRole, type AnyEvent, type LanguageState, type Role } from '@langquest-next/core';
 import {
-  base64urlEncode, copiesOf, joinPassBody, NEARBY_BUDGET, passRoles, summaryOf, summaryText, utf8Encode, wantedFilesOf, type ChainLink, type Holdings, type NearbyPeople, type WantedFile, type WorkerLink
+  base64urlEncode, copiesOf, joinPassBody, NEARBY_BUDGET, passRoles, summaryOf, summaryText, utf8Encode, wantedFilesOf, type ChainLink, type Holdings, type NearbyPeople, type WantedFile
 } from '@langquest-next/core/nearby';
 import type { NearbyCopySource, StartingCopyTarget } from '../../nearbyCopy';
 import type { FillRows } from '../../keptFill';
@@ -9,7 +9,8 @@ import type { StartingCopy } from '../../types';
 import { nearbyKeepOf, type NearbyKeep } from '../../nearbyKeep';
 import type { FindTunables, NearbyCrypto, NearbyLink, NearbyRadio } from '../../nearbyLink';
 import { NearbyRoom, type NearbyRoomEvent, type NearbyRoomFacts, type NearbyRoomKeys } from '../../nearbyRoom';
-import { NearbySession, type NearbyFileMoves, type NearbyGenerations, type NearbySessionPort, type NearbySessionReport } from '../../nearbySession';
+import { NearbySession } from '../../nearbySession';
+import type { NearbyFileMoves, NearbyGenerations, NearbySessionPort, NearbySessionReport } from '../../nearbySessionTypes';
 import { fakeSha256, fakeSigner, fakeWorker, memoryNearbyAir, memoryNearbyPair, type FakeWorker, type MemoryFiles, type MemoryNearbyAir, type MemoryNearbyRadio } from '../memoryNearbyLink';
 import { LinkPipe, type NetworkShape } from '../shapedTransport';
 import type { VirtualTime } from '../virtualTime';

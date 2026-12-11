@@ -98,7 +98,9 @@ The sheet:
    organization has one open run per importer.
 2. **Importing.** The app Worker's import tick, every minute (`IMPORT_TICK`,
    `apps/web/worker/index.ts`), builds open runs for up to eight minutes
-   (`server/publisherImport.ts`):
+   (`server/publisherImport.ts`, the run queue; each importer's steps are
+   `server/<importer>Import.ts` beside the pure code that builds its
+   documents, `server/fiaImport.ts`, `aquiferNotesImport.ts` and so on):
    `import_run_next` hands it the oldest run no step holds and holds it for
    15 minutes; each step builds one language and saves where it got to
    (`import_run_save`). Aquifer's notes are bigger: a step builds 12 books

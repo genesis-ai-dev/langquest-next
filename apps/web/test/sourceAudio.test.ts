@@ -72,7 +72,7 @@ describe('the source audio route', () => {
   });
 
   it('is reached at /api/source-audio through the API router', async () => {
-    const deps: ApiDeps = { profileOf: async () => null, reports: async () => null };
+    const deps: ApiDeps = { profileOf: async () => null, orgsOf: async () => [], reports: async () => null };
     const res = await handleApi(new Request(`https://next.langquest.org/api/source-audio?url=${encodeURIComponent(LINK)}`), deps);
     expect(res.status).toBe(401);
   });

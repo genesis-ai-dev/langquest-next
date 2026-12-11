@@ -141,5 +141,5 @@ Migration `20261121030000_research_team_reports.sql` made them.
 - **Package changes wait.** No package change merges without a developer.
 - **It cannot change itself.** A fix may not change `.agents/`, the
   workflows or `scripts/research-team.mjs` (`FIX_REFUSED` in
-  `scripts/user-issues.mjs`).
+  `scripts/user-issues-fix.mjs`).
 - **Time.** The lead stops at 50 minutes; the step stops at 55.

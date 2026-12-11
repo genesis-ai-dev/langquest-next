@@ -126,13 +126,14 @@ class MemoryCache implements ResponseCache {
 /** Every body any test saw, to check none names the key. */
 const seen: string[] = [];
 
-function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
+function setup(opts: { key?: string | undefined; cache?: MemoryCache; calledUpstream?: () => void } = {}) {
   const up = bibleBrain();
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
+    orgsOf: async () => [],
     reports: async () => null,
-    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
+    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW, ...(opts.calledUpstream ? { calledUpstream: opts.calledUpstream } : {}) }
   };
   const call = async (path: string, token: string | null = 'good', init: { origin?: string; method?: string } = {}) => {
     const headers: Record<string, string> = {};
@@ -182,6 +183,17 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/bibles?lang=eng', null)).status).toBe(401);
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'forged')).status).toBe(401);
     expect(up.calls).toEqual([]);
+  });
+
+  it('says when a request waited on Bible Brain, and not when the cache answered (LAN-382)', async () => {
+    let waited = 0;
+    const cache = new MemoryCache();
+    const { call } = setup({ cache, calledUpstream: () => waited++ });
+    expect((await call('/api/bible/bibles?lang=eng')).status).toBe(200);
+    expect(waited).toBeGreaterThan(0);
+    waited = 0;
+    expect((await call('/api/bible/bibles?lang=eng')).status).toBe(200);
+    expect(waited).toBe(0);
   });
 
   it('answers 503 with a plain error when the Worker has no key', async () => {
@@ -291,7 +303,7 @@ describe('the Bible routes', () => {
       const silent: NonNullable<BibleDeps['fetch']> = (_url, init) => new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
       });
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
       const answer = handleApi(new Request('https://next.langquest.org/api/bible/audio/ENGESVO1DA/GEN/1', { headers: { authorization: 'Bearer good' } }), deps);
       await vi.waitFor(() => expect(limits).toEqual([DBP_LIMIT_MS]));
       limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
@@ -306,7 +318,7 @@ describe('the Bible routes', () => {
   it('passes a chapter\'s file to a browser to keep, only when /download allows it, and keeps nothing (decisions.md 201)', async () => {
     const { up, cache, call } = setup();
     const file = async (path: string, token: string | null = 'good') => {
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
       const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), deps);
       const text = await res.text();
       seen.push(text, JSON.stringify([...res.headers]));

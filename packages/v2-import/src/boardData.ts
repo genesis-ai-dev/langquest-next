@@ -8,7 +8,7 @@ import type { Plan, PlanOrg } from './target';
  * place shows where the starting rule puts it. Pure.
  */
 
-export interface Recommendation {
+interface Recommendation {
   /** The languoid the CSV recommends, and its readable code. */
   languoidId: string | null;
   name: string | null;
@@ -23,7 +23,7 @@ export interface Recommendation {
   tagged?: string;
 }
 
-export interface BoardCard {
+interface BoardCard {
   id: string;
   name: string;
   private: boolean;
@@ -46,7 +46,7 @@ export interface BoardCard {
   lastPass: { at: string; report: unknown } | null;
 }
 
-export interface BoardData {
+interface BoardData {
   cards: BoardCard[];
   orgs: (PlanOrg & { saved: boolean; adminNames: (string | null)[] })[];
   /** The Every Language platform account's v2 id, when it could be found. */

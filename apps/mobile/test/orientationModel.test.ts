@@ -35,7 +35,7 @@ describe('a failed portrait lock on Android (LAN-360)', () => {
     expect(lockFailureCode({}, 'active')).toBe('lock_refused_active');
   });
 
-  // The web's first visit has a few hundred bytes to spare (scripts/export-web.mjs): a browser never
+  // The web's first visit has a few hundred bytes to spare (webBudget.json): a browser never
   // locks, so the lock, its failure codes and the native module stay out of it.
   it('leaves the lock and its codes out of the web app', () => {
     const web = readFileSync(join(__dirname, '../src/shell/orientation.web.ts'), 'utf8');

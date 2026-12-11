@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
 import { studyComing } from '../study/studyFiles';
-import { referenceComing } from '../sources/referenceCounts';
+import { referenceComing } from './referenceCounts';
 import { useSlowly } from '../ui/useSlowly';
 import { keptOfflineMap } from './offlineText';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
@@ -22,7 +22,7 @@ import type { WaitReason } from './bookDownloadModel';
 /**
  * Is a file of a passage coming down now: one of its recordings (the
  * session's transfers), its study guide's files (study/studyFiles.ts) or its
- * reference audio (sources/referenceCounts.ts)? Its button says
+ * reference audio (referenceCounts.ts)? Its button says
  * "Downloading" only then (decisions.md 166).
  */
 export function useComing(): (unitId: string) => boolean {

@@ -1,6 +1,7 @@
-import { deriveDownloadWork, isStored, offlineByUnit, offlineSummary, referencedBlobs } from '../src/blobs';
+import { defaultOfflineScope, deriveDownloadWork, filePlanOf, isStored, offlineCountsOf, offlineSummary, referencedBlobs } from '../src/blobs';
 import type { AnyEvent } from '../src/events';
 import { unitAncestry } from '../src/materials';
+import { unitsAskedOf } from '../src/passageLines';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { buildFixture, buildRecordFixture, buildStep11Fixture } from './fixtures';
@@ -80,12 +81,15 @@ function withInheritedAudio(): LanguageState {
 
 describe('offline planning, indexed', () => {
   const state = withInheritedAudio();
+  // What each passage has here for t1, as the language session counts it.
+  const countsFor = (s: LanguageState, unitIds: string[], present: ReadonlySet<string>, chosen: ReadonlySet<string>) =>
+    offlineCountsOf(filePlanOf(s), unitIds, present, chosen, { mine: defaultOfflineScope(s, 't1'), asked: unitsAskedOf(s, 't1') });
   const units = Object.keys(state.units);
   const presentSets = [new Set<string>(), new Set(['c1', 'global-a', 'term-luke']), new Set(Object.keys(state.blobs))];
 
   it('counts every passage the way the per-passage scan did', () => {
     for (const present of presentSets) {
-      const got = offlineByUnit(state, units, present, 't1', new Set());
+      const got = countsFor(state, units, present, new Set());
       for (const unitId of units) {
         const { reason: _reason, ready: _ready, ...counts } = got.get(unitId)!;
         expect(counts, unitId).toEqual(referenceCounts(state, unitId, present));
@@ -106,7 +110,7 @@ describe('offline planning, indexed', () => {
     const summary = offlineSummary(state, presentSets[1]!, 't1', chosen);
     expect(summary.kept).toBeGreaterThan(0);
     let filesToFetch = 0, bytesToFetch = 0, notSent = 0;
-    const kept = new Set([...chosen, ...[...offlineByUnit(state, units, presentSets[1]!, 't1', chosen)].filter(([, u]) => u.reason !== null).map(([id]) => id)]);
+    const kept = new Set([...chosen, ...[...countsFor(state, units, presentSets[1]!, chosen)].filter(([, u]) => u.reason !== null).map(([id]) => id)]);
     for (const hash of referenceHashes(state, kept)) {
       if (presentSets[1]!.has(hash)) continue;
       if (isStored(state, hash)) { filesToFetch++; bytesToFetch += state.blobs[hash]?.size ?? 0; } else notSent++;

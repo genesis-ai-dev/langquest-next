@@ -25,12 +25,12 @@ export class NearbyNativeError extends Error {
 }
 
 /** How long `host` and `join` may take natively; arguments from JavaScript, because a Kotlin edit needs a store review. */
-export interface NearbyRadioOptions {
+interface NearbyRadioOptions {
   hostDeadlineMs: number;
   joinDeadlineMs: number;
 }
 
-export const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, joinDeadlineMs: 25_000 };
+const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, joinDeadlineMs: 25_000 };
 
 /** What the app reads beside sync's radio: the module's own facts and Find's errors. */
 export interface PhoneRadio extends NearbyRadio {

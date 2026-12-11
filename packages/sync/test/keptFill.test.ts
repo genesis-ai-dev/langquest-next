@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
   emptyLanguageState, foldLanguage, HlcClock, keptVerdict, languageLines, LINES_VERSION, PART_OF_KIND, putEntry, REDUCER_VERSION, withOwnParts,
-  type AnyEvent, type LanguageState, type PassageLine
+  type LanguageState, type PassageLine
 } from '@langquest-next/core';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
 import { FILLED } from '../src/keptFill';

@@ -44,7 +44,7 @@ reviewed, reproduced, rolled back, or noticed when it drifts.
 
 | Platform | Defined in | Applied with | Drift check |
 | --- | --- | --- | --- |
-| Postgres schema, RPCs, RLS, grants | `supabase/migrations/*.sql` (forward-only, never edit a shipped file) | `npm run db:apply` (`supabase db push --linked`) | `npm run db:check` (`--diff` for live schema) |
+| Postgres schema, RPCs, RLS, grants | `supabase/migrations/*.sql` (forward-only, never edit a shipped file) | `npm run db:apply` (`supabase db push --remote`) | `npm run db:check` (`--diff` for live schema) |
 | Extensions (`pg_cron`, `pg_net`) | a migration: `create extension if not exists ...` | same | same |
 | Cron jobs | a migration or `server/*.sql` script that unschedules then schedules by name | `db:apply` or a script (`npm run secrets` schedules the projection job) | `select * from cron.job` in the check |
 | Auth, API, storage settings, buckets | `supabase/config.toml` (`[auth]`, `[api]`, `[storage.buckets.*]`); per-environment overrides in `[remotes.<name>]` | `supabase config diff`, review, then `supabase config push`. Run non-interactively (as agents do), push skips the prompt and applies everything, including template defaults such as the local `site_url`, so hosted values belong in `[remotes.<name>]` first | `supabase config diff` shows nothing |
@@ -136,4 +136,6 @@ go-ahead, then write it down (rule 7).
 Applying to a hosted project (`db:apply`, `config push`, `secrets set`,
 `functions deploy`, `wrangler deploy`, `eas update`) changes shared,
 user-facing systems. Prepare the change and the dry run, then ask before
-applying unless the user has already said to.
+applying unless the user has already said to. The Supabase CLI asks too: it
+refuses a change to a hosted project from an agent or a script unless it is
+given `--yes`, which only that go-ahead adds.

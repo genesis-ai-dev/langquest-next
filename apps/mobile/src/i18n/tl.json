@@ -1091,7 +1091,6 @@
       "ownList": "Sarili mong listahan"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Pagsusuri ng kapwa",
@@ -1411,7 +1410,6 @@
       "dictionaryChosen": "Nasa {{language}} na ngayon ang {{name}}"
     },
     "page": {
-      "title": "Ang tumutulong sa kanila",
       "addMore": "Magdagdag pa",
       "addToOffer": "Magdagdag pa para may maialok",
       "bibles": "Mga Bibliya",
@@ -1436,9 +1434,7 @@
       "guideSub": "Sundan ang isang ibinabahagi ng iba, o sumulat ng sarili mo",
       "note": "Isang tala para sa mga tagasalin",
       "noteSub": "Isang bagay na dapat malaman bago mag-record",
-      "keyWordsSub": "Mga salitang sasabihin sa parehong paraan tuwina",
-      "library": "Lahat ng nasa iyong aklatan",
-      "librarySub": "Mga hanay ng tanong, pagbabahagi at iba pa"
+      "keyWordsSub": "Mga salitang sasabihin sa parehong paraan tuwina"
     },
     "checks": {
       "onlyChoosers": "Ang mga pumipili lang kung sino ang susuri ang maaaring magpalit nito.",
@@ -2345,11 +2341,6 @@
         "label": "Tingnan ang gawain ng lahat",
         "desc": "Tingnan ang mapa at mga tala ng sipi, nang hindi binabago ang mga ito, kung saan umiiral ang kanilang tungkulin"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "Gawin ang gawain",
-      "checkTheWork": "Suriin ang gawain",
-      "runTheTeam": "Patakbuhin ang pangkat"
     },
     "referenceKinds": {
       "tmf": {
@@ -3816,7 +3807,6 @@
         "needsChanges": "kailangang baguhin"
       },
       "outcomeStart": {
-        "recorded": "Na-record",
         "looksGood": "Mukhang maayos",
         "needsChanges": "Kailangang baguhin"
       },
@@ -3847,37 +3837,15 @@
         "voiceNote": "Ipinaliwanag sa isang voice note."
       },
       "waitingOn": "Hinihintay: {{name}}",
-      "waiting": "Naghihintay",
-      "hero": {
-        "done": "Tapos na",
-        "recording": "Kasalukuyang nire-record",
-        "notStarted": "Hindi pa nasisimulan",
-        "feedbackForYou": "May puna na kailangan mong sagutin",
-        "inReview": "Nirerepaso",
-        "yourTurn": "Ikaw na: {{kind}}",
-        "next": "Susunod: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Naghihintay sa checkpoint ng {{step}}.",
         "done": "Tapos na ang hakbang na ito.",
         "movedPast": "Nilampasan ang checkpoint, nang may dahilan — maaari nang magpatuloy ang mga susunod na hakbang. I-undo ito mula sa Kasaysayan.",
         "checkpoint": "Checkpoint — naghihintay sa isang ito ang mga susunod na hakbang."
       },
-      "caption": {
-        "latestOf_one": "Pinakabago sa {{count, number}}",
-        "latestOf_other": "Pinakabago sa {{count, number}}",
-        "recorded": "Na-record",
-        "older_one": "Mas luma · {{count, number}} mas bago",
-        "older_other": "Mas luma · {{count, number}} mas bago"
-      },
       "startsAfter": "Nagsisimula pagkatapos ng checkpoint ng {{step}}",
       "startsAfterCheckpoint": "Nagsisimula pagkatapos ng checkpoint",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Hindi narepaso",
-      "notReviewedHere": "Hindi narepaso sa bersiyong ito",
       "setAsideBecause": "Isinantabi: {{reason}}",
-      "notYet": "Hindi pa",
-      "whoOnVersion": "{{who}} sa {{version}}",
       "actions": {
         "reviewNow": "Repasuhin ito ngayon",
         "sendTo": "Ipadala: {{target}}",
@@ -3983,11 +3951,11 @@
       "guestMessageNoName": "Kumusta — maaari mo bang pakinggan ang {{passage}} sa {{language}} at sabihin sa amin kung ano ang naunawaan mo?"
     },
     "path": {
-      "theCheck": "ang {{check}}",
       "study": "Pag-aaral",
       "studyDone": "{{name}} · tapos na",
       "studySteps_one": "{{name}} · {{done}} sa {{count, number}} hakbang",
       "studySteps_other": "{{name}} · {{done}} sa {{count, number}} hakbang",
+      "connectForGuides": "Kumonekta para i-load ang mga gabay sa pag-aaral.",
       "record": "Mag-record",
       "yourParts": "Na-record na ang iyong mga bahagi, hindi pa na-publish.",
       "someParts": "Na-record na ang ilang bahagi, hindi pa na-publish.",
@@ -4053,55 +4021,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "kumpleto",
-        "answered": "nasagot ang puna",
-        "current": "susunod",
-        "todo": "gagawin",
-        "locked": "naka-lock",
-        "attention": "kailangang tingnan",
-        "waiting": "naghihintay",
-        "checkpoint": "checkpoint",
-        "movedPast": "nilampasan"
-      },
-      "kindOnVersion": "{{kind}} sa {{version}}",
-      "recording": "Nire-record",
-      "partsNotPublished": "Na-record ang mga bahagi, hindi pa na-publish",
-      "notRecorded": "Hindi pa na-record",
-      "backToLatest": "Bumalik sa pinakabagong bersiyon",
-      "pill": {
-        "checkpoint": "Checkpoint",
-        "next": "Susunod",
-        "feedback": "Puna"
-      },
-      "eitherOrder": "Alinmang pagkakasunod",
-      "anyOrder": "Kahit anong pagkakasunod",
-      "allOptions": "{{step}}, lahat ng pagpipilian",
-      "stepOptions": "Mga pagpipilian para sa hakbang na ito",
-      "done": "Tapos na",
-      "allStepsDone": "Kumpleto na ang bawat hakbang ng {{flow}}.",
-      "hintSteps": "I-tap ang isang hakbang para buksan ito. Sa mga pagpipilian nito, maaari kang humiling sa isang tao, sabihing nangyari na ito, o isantabi ito.",
-      "hintVersions": "Mag-swipe, o i-tap ang ‹ ›, para makita ang nangyari sa bawat bersiyon.",
-      "earlier": "Mas naunang bersiyon",
-      "newer": "Mas bagong bersiyon",
-      "versions": "Mga bersiyon",
-      "playVersion": "I-play ang {{version}}",
-      "parts_one": "{{count, number}} bahagi",
-      "parts_other": "{{count, number}} bahagi",
-      "openRecording": "Buksan ang rekording",
-      "madeAfter": "Ginawa pagkatapos",
-      "madeAfterShow": "Ginawa pagkatapos ng {{label}}. Ipakita ang bersiyong iyon",
       "voiceFeedback": "Puna sa boses",
-      "playVoiceFeedback": "I-play ang puna sa boses",
-      "theMade": "Ang {{what}}",
       "playMade": "I-play ang {{what}}",
-      "captured": "Ang nakuha",
-      "playCaptured": "I-play ang nakuha",
-      "ledToShow": "Humantong sa {{version}}. Ipakita ito",
-      "ledTo": "humantong sa {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Pinanatili, may dahilan",
-      "showVersionHelp": "Ipinapakita ang bersiyong iyon at ang nangyari rito."
+      "captured": "Ang nakuha"
     },
     "page": {
       "skipReasons": {
@@ -5078,7 +5000,31 @@
       "closest_other": "Ito ang {{count, number}} pinakamalapit. Mag-type pa ng pangalan nito para paliitin ang mga ito.",
       "pickHelp": "Pinipili ang isang ito mula sa listahan ng mga wika.",
       "changeHelp": "Inaalis ang pagpili, para pumili ng iba mula sa listahan."
-    }
+    },
+    "request": {
+      "title": "Hilingin sa LangQuest na idagdag ito",
+      "itsName": "Ang pangalan nito",
+      "otherNames": "Ibang pangalan",
+      "otherNamesPlaceholder": "Isang pangalan sa bawat linya",
+      "place": "Kung saan ito sinasalita ng mga tao",
+      "placePlaceholder": "Nayon, distrito o bansa",
+      "send": "Ipadala sa LangQuest",
+      "sendHelp": "Ipinapadala ito sa LangQuest. Agad pumapasok ang wika sa listahan, may markang nakabinbin.",
+      "notSent": "Hindi naipadala",
+      "refused": {
+        "tooMany": "Marami kang naipadalang kahilingan ngayon. Subukan ulit bukas.",
+        "badName": "Isulat ang pangalan nito.",
+        "offline": "Kumonekta sa internet, saka subukan ulit."
+      },
+      "itsNameHelp": "Ang pangalan ng wika, ayon sa mga nagsasalita nito.",
+      "otherNamesHelp": "Ibang pangalang ginagamit ng mga tao para dito, isa sa bawat linya. Hinahanap ng LangQuest ang bawat isa sa listahan.",
+      "placeHelp": "Kung saan ito sinasalita ng mga tao: isang nayon, distrito o bansa.",
+      "row": "Hindi makita? Hilinging idagdag ang \"{{name}}\"",
+      "rowHelp": "Nagbubukas ng maikling form. Agad idinadagdag ng LangQuest ang wika sa listahan, may markang nakabinbin. Pagkatapos ay sinusuri ito ng LangQuest.",
+      "relinked": "Nakita ng LangQuest ang {{name}} sa listahan bilang {{linked}}. Naka-link na ito sa {{linked}}.",
+      "unlinked": "Hindi idinagdag ng LangQuest ang {{linked}} sa listahan. Hindi na naka-link ang {{name}}."
+    },
+    "pending": "Nakabinbin"
   },
   "recording": {
     "parts": {
@@ -5098,8 +5044,6 @@
       "notOnDeviceYet": "Wala pa sa device na ito ang audio.",
       "notOnDevice": "Wala pa sa device na ito ang audio",
       "couldNotSeek": "Hindi makalipat sa ibang bahagi ng audio (code {{code}}).",
-      "rewindSource": "Ibalik nang 10 segundo ang pinagmulan",
-      "forwardSource": "Isulong nang 10 segundo ang pinagmulan",
       "playAudio": "I-play ang audio",
       "back10Help": "Pakinggan ulit ang huling ilang segundo.",
       "note": "Tala",
@@ -5302,55 +5246,6 @@
       "doneAskNobodyHelp": "Tinatapos ang {{version}} nang walang hinihilingan. Maririnig ito ng pangkat, at masusuri ito ng sinumang nagrerepaso.",
       "nextCheck": "Susunod na pagsusuri",
       "checkNowHelp": "Tinatapos ang {{version}}, saka binubuksan ang susunod na pagsusuri para gawin mo ngayon."
-    },
-    "tray": {
-      "help": "Tulong",
-      "helpHint": "Mahahalagang salita, ang pag-aaral, mga tala at kasaysayan para sa siping ito",
-      "helpSub": "Ang alam ng pangkat tungkol sa siping ito.",
-      "keyTerms": "Mahahalagang salita",
-      "studyPill": "Pag-aaral sa {{pattern}} {{done}}/{{total}}",
-      "notes": "Mga tala",
-      "history": "Kasaysayan",
-      "tied": "Nakaugnay sa iyong borador.",
-      "noTerms": "Walang mahahalagang salita sa siping ito.",
-      "noRendering": "Wala pang salita",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Nakaugnay sa iyong borador",
-      "noLanguageRendering": "Wala pang salita sa {{language}}",
-      "tiedBadge": "Nakaugnay",
-      "tying": "Iniuugnay…",
-      "tie": "Iugnay sa iyong borador",
-      "recordFirst": "Mag-record muna ng isang bahagi; saka mo maiuugnay ang mga termino sa iyong borador.",
-      "allTerms": "Lahat ng mahahalagang salita →",
-      "studyTitle": "Pag-aaral sa {{pattern}} · {{passage}}",
-      "openStudy": "Buksan ang pag-aaral →",
-      "anchor": {
-        "passage": "Buong sipi",
-        "draft": "Isang borador",
-        "verse": "Talata {{verse}}",
-        "term": "Mahalagang salita",
-        "study": "Pag-aaral"
-      },
-      "notesEmpty": "Sumusunod sa sipi ang mga talang iniiwan mo rito — makikita ito ng mga tagarepaso at ng susunod na tagasalin.",
-      "noteAdded": "Naidagdag ang tala.",
-      "noteSheetSub": "Nakakabit sa buong sipi. Sumusunod ito sa sipi sa mga pagrepaso at sa mga susunod na bersiyon.",
-      "saveNote": "I-save ang tala",
-      "firstVersion": "Ito ang magiging unang bersiyon.",
-      "firstRecording": "Unang rekording.",
-      "saidInVoiceNote": "Sinabi sa isang voice note.",
-      "playWhatChanged": "I-play ang nagbago sa {{version}}",
-      "helpButtonHelp": "Binubuksan ang mahahalagang salita, ang pag-aaral, mga tala at kasaysayan para sa siping ito.",
-      "termsTabHelp": "Ipinapakita ang mahahalagang salita sa siping ito at kung paano sinasabi ang mga ito sa iyong wika.",
-      "studyTabHelp": "Ipinapakita ang mga hakbang ng pag-aaral. Ang mga numero ay ang mga hakbang na tapos na sa lahat.",
-      "notesTabHelp": "Ipinapakita ang mga tala ng pangkat sa siping ito.",
-      "historyTabHelp": "Ipinapakita ang bawat bersiyong na-record sa ngayon, at ang nagbago.",
-      "termHelp": "Binubuksan ang mahalagang salitang ito: ang kahulugan nito at kung paano ito sinasabi.",
-      "termTiedHelp": "Nakaugnay sa iyong borador. Binubuksan ang mahalagang salitang ito: ang kahulugan nito at kung paano ito sinasabi.",
-      "tieHelp": "Minamarkahang sinabi sa iyong borador ang mahalagang salitang ito. Hindi maa-undo ang pag-uugnay.",
-      "allTermsHelp": "Binubuksan ang bawat mahalagang salita, hindi lang ang sa siping ito.",
-      "studyBarHelp": "Kung gaano karami sa pag-aaral ang tapos na. Nagiging berde ito kapag tapos na ang bawat hakbang.",
-      "openStudyHelp": "Binubuksan ang buong pag-aaral para sa siping ito.",
-      "addNoteHelp": "Mag-iwan ng tala sa siping ito, sinabi o tinype. Sumusunod ito sa sipi."
     },
     "vad": {
       "recordedFor": "Na-record nang {{time}}",
@@ -6347,18 +6242,9 @@
     },
     "parts": {
       "yourAnswer": "Ang sagot mo",
-      "questions": "Mga tanong",
-      "requiredCount_one": "{{count, number}} ang kailangan",
-      "requiredCount_other": "{{count, number}} ang kailangan",
       "leftUnanswered": "Hindi sinagot:",
-      "answer": "Sumagot",
-      "cantAnswer": "Hindi masagot ito?",
       "listen": "Makinig",
-      "firstRecording": "Unang rekording.",
-      "playVersion": "I-play ang Bersiyon {{n}}",
-      "whatChanged": "Ang nagbago:",
       "playWhatChanged": "I-play ang nagbago",
-      "publishedBy": "Na-publish ni {{name}} · {{when}}",
       "asked": "Nagtanong si {{name}}",
       "playDirections": "I-play ang kanilang mga tagubilin",
       "toCompare": "{{kind}} na ihahambing",
@@ -6372,43 +6258,15 @@
       "btNote": "Tala ng gumawa ng balik-salin",
       "theirNote": "Ang kanilang tala",
       "playTheirNote": "I-play ang kanilang tala",
-      "recordings_one": "{{count, number}} rekording",
-      "recordings_other": "{{count, number}} rekording",
-      "review": "Pagrepaso",
-      "playRecorded": "I-play ang ni-record nila",
-      "revised": "Binago:",
-      "kept": "Pinanatili:",
-      "newVersionAnswered": "Sinagot ito ng isang bagong bersiyon.",
-      "keptAsIs": "Pinanatili nang ganito.",
-      "nothingElse": "Wala nang iba pang sinabi.",
-      "earlierReviews": "Mga naunang pagrepaso · {{kinds}}",
-      "fromTranslator": "Mula sa tagasalin",
       "playNote": "I-play ang tala",
-      "teamStudy": "Ang pag-aaral ng pangkat · {{pattern}}",
-      "notStarted": "Hindi pa nasisimulan",
-      "studyIntro": "{{summary}}. Ang pinag-aralan ng pangkat bago gumawa ng borador, at ang sinabi nila. I-tap ang isang hakbang para makita ang kanilang mga sagot at tala sa lugar nito.",
       "openStudy": "Buksan ang pag-aaral",
-      "bg": {
-        "source": "ang pinagmulan",
-        "terms_one": "{{count, number}} termino",
-        "terms_other": "{{count, number}} termino",
-        "notes_one": "{{count, number}} tala",
-        "notes_other": "{{count, number}} tala",
-        "study": "ang pag-aaral ng pangkat",
-        "earlier_one": "{{count, number}} naunang pagrepaso",
-        "earlier_other": "{{count, number}} naunang pagrepaso"
-      },
       "background": "Konteksto",
-      "stagesLabel": "Mga yugto ng pagrepaso",
-      "backToStage": "Bumalik sa {{stage}}",
-      "stageOf": "{{stage}}, yugto {{index, number}} sa {{total, number}}",
       "oneFewer": "Bawasan ng isang tao",
       "oneMore": "Dagdagan ng isang tao",
       "people_one": "{{count, number}} tao",
       "people_other": "{{count, number}} tao",
       "howManyListened": "Ilan ang nakinig?",
-      "counterHelp": "Binabago kung ilan ang nakinig. Mapupunta ito sa tala kasama ng pagrepaso.",
-      "cantAnswerHelp": "Iwanang hindi sinagot ang tanong na ito. Sasabihin mo kung bakit."
+      "counterHelp": "Binabago kung ilan ang nakinig. Mapupunta ito sa tala kasama ng pagrepaso."
     },
     "screen": {
       "notInLanguage": "Wala sa wikang ito ang siping ito",
@@ -6436,7 +6294,6 @@
       "whoIsListening": "Sino ang nakikinig?",
       "addDetails": "Magdagdag ng mga detalye",
       "where": "Saan",
-      "versionLatest": "Bersiyon {{n}} (pinakabago)",
       "retellingRecorded": "Na-record ang muling pagsasalaysay",
       "retelling": "Muling pagsasalaysay",
       "answerIt": "Sagutin ito",
@@ -6624,7 +6481,6 @@
       "hideNotes_other": "Itago ang mga tala sa talata {{verse}}",
       "atTime": "sa {{time}}",
       "findUnderMore": "Maghanap ng isa sa ilalim ng Iba pang Bibliya.",
-      "noteAdded": "Naidagdag ang tala — sumusunod ito sa siping ito",
       "noteOnVerse": "Tala sa talata {{verse}}",
       "noteOnVerseAt": "Tala sa talata {{verse}} · sa {{time}}",
       "playYourNoteAt": "I-play ang iyong tala sa {{time}}",
@@ -7404,7 +7260,6 @@
       "noAudioForChapter": "Walang audio para sa kabanatang ito.",
       "noVerses": "Hindi pinangangalanan ng siping ito ang mga talata nito, kaya walang tekstong Bibliya na maihahanay rito.",
       "moreBibles": "Iba pang Bibliya",
-      "moreBiblesLabel": "Iba pang Bibliya: maghanap at magdagdag ng isa pang Bibliya",
       "playIn": "I-play ang sipi sa {{abbr}}",
       "forwardTen": "Isulong nang 10 segundo",
       "playingVerse": "Tumutugtog ang {{verse}}",
@@ -7419,11 +7274,8 @@
       "missingChapters_one": "Walang audio para sa mga kabanata {{chapters}} sa {{abbr}}.",
       "missingChapters_other": "Walang audio para sa mga kabanata {{chapters}} sa {{abbr}}.",
       "noBible": "Wala pang Bibliya para sa siping ito.",
-      "findMore": "Maghanap ng isa sa ilalim ng Iba pang Bibliya.",
       "verseLabel": "Talata {{verse}}. {{text}}",
       "playsFromVerse": "Tumutugtog mula sa talatang ito",
-      "keyTerm": "{{term}}, mahalagang salita",
-      "keyTermTied": "{{term}}, mahalagang salita, nakaugnay sa iyong borador",
       "builtIn": "Nakapaloob na teksto, huling pagpipilian hangga't hindi pa nagrerekomenda ng mga Bibliya ang iyong organisasyon.",
       "sharedBy": "Ibinahagi ng {{org}}.",
       "copyright": "{{abbr}}: {{line}}",
@@ -7432,15 +7284,9 @@
       "chipLibrary": "aklatan",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "Teksto {{text}} · Audio {{audio}}",
-      "fromRecommended": "inirerekomenda",
-      "fromMine": "aking Bibliya",
-      "fromPassage": "para sa siping ito",
       "forwardHelp": "Nilalaktawan ang susunod na ilang segundo.",
       "termsHelp": "Binubuksan ang mga tuntunin ng Faith Comes By Hearing para sa paggamit ng Bible Brain.",
-      "verseHelpNote": "Pinipili ang talatang ito, para magdagdag ng tala rito.",
-      "verseHelpPlays": "Tumutugtog mula sa talatang ito.",
-      "verseHelpPlaysNote": "Tumutugtog mula sa talatang ito at pinipili ito, para magdagdag ng tala rito.",
-      "versionHelp": "Binabasa at pinapatugtog ang sipi sa Bibliyang ito."
+      "verseHelpPlays": "Tumutugtog mula sa talatang ito."
     },
     "text": {
       "noBibleBrain": "Hindi naka-set up ang Bible Brain sa device na ito.",
@@ -7538,8 +7384,6 @@
     "chipHelp": "Ang wika ng kanilang mga Bibliya at gabay sa pag-aaral. I-tap para baguhin ito.",
     "change": "Baguhin",
     "rowHelp": "Idinadagdag o inaalis ang wikang ito para sa mga Bibliya at gabay ng pangkat. Sinasabi ng linya kung ano ang mayroon ito.",
-    "listed": "Ang mga wikang may Bibliya o gabay sa pag-aaral lang ang nakalista.",
-    "noMatch": "Wala pang wikang may ganiyang pangalan na may Bibliya o gabay sa pag-aaral.",
     "setWords_one": "{{name}} ({{count, number}} salita)",
     "setWords_other": "{{name}} ({{count, number}} salita)",
     "bookNames": "Mga pangalan ng aklat"
@@ -7798,6 +7642,7 @@
     },
     "lists": {
       "here": "Mahahalagang salita rito",
+      "added": "Idinagdag ng iyong team",
       "from": "Mula sa {{name}} · {{language}}",
       "words_one": "{{count, number}} salita",
       "words_other": "{{count, number}} salita",
@@ -8113,6 +7958,8 @@
     "required": "Paki-update ang app",
     "requiredSub": "Pupunta pa rin sa iyong pangkat ang iyong mga rekording at pagbabago. Walang bagong darating mula sa kanila sa teleponong ito hangga't hindi ka nag-a-update.",
     "requiredBar": "Mag-update para makuha ang gawa ng iyong pangkat",
+    "due": "Kailangan mong mag-update sa {{date}}",
+    "grace": "Kailangan mong mag-update ngayon",
     "keepWorking": "Magpatuloy sa paggawa",
     "keepWorkingHelp": "Isinasara muna ito. Maaari kang magpatuloy sa pagre-record; pupunta pa rin sa iyong pangkat ang iyong gawa."
   },

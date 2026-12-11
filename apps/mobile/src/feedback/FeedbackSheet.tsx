@@ -14,7 +14,7 @@ import { Image, Linking, PanResponder, Pressable, StyleSheet, View, type ViewIns
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { Chip, ChipWrap, Field, GhostBtn, Group, HELP_FOOT_ROOM, Ico, IconBtn, PrimaryBtn, Row, Sheet } from '../ui/kit';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { HelpLit, HelpRow } from '../helpMode/helpBadge';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { useAccountActions, useDisplayNames } from '../account/useAccount';

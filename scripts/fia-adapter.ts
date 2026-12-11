@@ -48,10 +48,10 @@ const secondsFor = (words: number) => Math.round(words / 2.2);
 
 // ---- the API's shape (only what is read) ------------------------------------------
 
-type Edges<T> = { edges: { node: T }[] };
-type ByLanguage = { language: { id: string; nameEnglish?: string } };
+export type Edges<T> = { edges: { node: T }[] };
+export type ByLanguage = { language: { id: string; nameEnglish?: string } };
 
-interface FiaPericopeJson {
+export interface FiaPericopeJson {
   id: string;
   startChapter: number;
   startVerse: number;
@@ -112,7 +112,7 @@ export function filmAddress(a: { url720p?: string | null; url480p?: string | nul
   return a?.url720p || a?.url480p || a?.urlOriginal || a?.url500 || undefined;
 }
 
-const inLanguage = <T extends ByLanguage>(edges: Edges<T>, lang: string): T | undefined => {
+export const inLanguage = <T extends ByLanguage>(edges: Edges<T>, lang: string): T | undefined => {
   const nodes = edges.edges.map((e) => e.node);
   return nodes.find((n) => n.language.id === lang) ?? nodes.find((n) => n.language.id === 'eng') ?? nodes[0];
 };
@@ -125,7 +125,7 @@ export function fiaLanguages(json: unknown): { id: string; name: string }[] {
 }
 
 /** The pericope's range in English numbering, portions kept: "GEN 2:4-25", "JDG 5:1-11a". */
-export function fiaRef(p: FiaPericopeJson): string {
+export function fiaRef(p: Pick<FiaPericopeJson, 'book' | 'startChapter' | 'startVerse' | 'startPortion' | 'endChapter' | 'endVerse' | 'endPortion'>): string {
   const book = usfmOf(p.book.id);
   const start = `${p.startChapter}:${p.startVerse}${p.startPortion ?? ''}`;
   const end = `${p.endVerse}${p.endPortion ?? ''}`;
@@ -212,6 +212,17 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
 }
 
 /**
+ * A film as a guide names it: FIA's address, with LangQuest's phone copy of it beside it, when there
+ * is one, with its size, length and still picture, so a phone can keep it with the passage where the
+ * admin lets videos download
+ * (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended 2026-12-08).
+ */
+export function fiaFilmFile(url: string, filmOf: FiaFilmOf): StudyFilmFile {
+  const c = filmOf(url);
+  return { url, format: 'mp4', ...(c ? { lowHash: c.mp4.hash, lowBytes: c.mp4.bytes, ...(c.jpg ? { poster: c.jpg.hash } : {}), ...(c.seconds ? { seconds: Math.round(c.seconds) } : {}) } : {}) };
+}
+
+/**
  * An FIA guide as `study@2`: each step recording, picture, map and term recording LangQuest keeps
  * (`fileOf`) named by hash beside FIA's address, so a phone plays LangQuest's copy and FIA's
  * address stands in only when that cannot come. A file LangQuest does not keep stays at the
@@ -227,13 +238,7 @@ export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf, filmOf: FiaFilmOf
     const f = fileOf(url);
     return { url, ...(f ? { hash: f.hash, format: f.format } : {}), ...(seconds !== undefined ? { seconds } : {}) };
   };
-  // A film stays at FIA's address; LangQuest's phone copy of it, when there is one, is named beside it with its size,
-  // length and still picture, so a phone can keep it with the passage where the admin lets videos download
-  // (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended 2026-12-08).
-  const film = (url: string): StudyFilmFile => {
-    const c = filmOf(url);
-    return { url, format: 'mp4', ...(c ? { lowHash: c.mp4.hash, lowBytes: c.mp4.bytes, ...(c.jpg ? { poster: c.jpg.hash } : {}), ...(c.seconds ? { seconds: Math.round(c.seconds) } : {}) } : {}) };
-  };
+  const film = (url: string) => fiaFilmFile(url, filmOf);
   return withDeps<StudyDoc2>({
     format: 'study@2',
     title: doc.title,

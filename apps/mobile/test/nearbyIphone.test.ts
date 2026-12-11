@@ -13,13 +13,13 @@ describe('Share nearby on an iPhone', () => {
 
   it('carries the exchange: the screen\'s row, the hook, the radio, the identity, the key and delivery', () => {
     expect(files).toEqual(expect.arrayContaining([
-      'src/shell/NearbyRow.native.tsx', 'src/nearby/useNearby.native.ts', 'src/nearby/nearbyRun.native.ts', 'src/nearby/nearbyLink.native.ts',
+      'src/nearby/NearbyRow.native.tsx', 'src/nearby/useNearby.native.ts', 'src/nearby/nearbyRun.native.ts', 'src/nearby/nearbyLink.native.ts',
       'src/nearby/nearbyPhone.native.ts', 'src/nearby/useNearbyIdentity.native.ts', 'src/nearby/nearbyIdentity.native.ts', 'src/nearby/holdChoice.native.ts',
       'src/nearby/nearbyCarry.native.ts', 'src/nearby/useNearbyHistory.native.ts', 'src/nearby/useDeliveryRefusals.native.ts',
       'src/server/nearbyKey.native.ts', 'src/server/nearbyRelay.native.ts', 'src/nearby/nearbyPermissions.ios.ts'
     ]));
     // Not the web's stubs in their place.
-    for (const stub of ['src/shell/NearbyRow.tsx', 'src/nearby/useNearby.ts', 'src/nearby/nearbyLink.ts', 'src/server/nearbyKey.ts', 'src/nearby/nearbyPermissions.ts']) {
+    for (const stub of ['src/nearby/NearbyRow.tsx', 'src/nearby/useNearby.ts', 'src/server/nearbyKey.ts', 'src/nearby/nearbyPermissions.ts']) {
       expect(files).not.toContain(stub);
     }
   });

@@ -1,4 +1,4 @@
-import { dropPlan, edgeSpeed, partIndexAfter } from '../src/recording/dragModel';
+import { dropPlan, edgeSpeed, partIndexAfter } from '../src/ui/dragModel';
 
 const rows = [
   { key: 'a', y: 0, h: 64 },

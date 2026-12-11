@@ -11,7 +11,7 @@
 // every one ahead of it.
 // A file that no rule below names runs the shared jobs (SHARED: every job
 // but `android-native` and `ios-native`, which compile the nearby module's
-// Kotlin and Swift, and the http-pings module's Kotlin, and run only for
+// Kotlin and Swift, and the http-pings and disguise-launcher modules' Kotlin, and run only for
 // those modules and the dependencies they compile against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
@@ -109,6 +109,9 @@ export const RULES = [
   // 2026-12-02-android-requests-ping-their-connection): every file of it
   // compiles that Kotlin.
   { pattern: /^apps\/mobile\/modules\/http-pings\//, jobs: [...APP, 'android-native'] },
+  // So is the disguise-launcher module (Android only, decisions.md 171,
+  // amended 2026-12-09), which puts the launcher entries right after an update.
+  { pattern: /^apps\/mobile\/modules\/disguise-launcher\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/package\.json$|^package-lock\.json$/, jobs: [...SHARED, 'android-native', 'ios-native'] },
   // What the iPhone app's ONNX Runtime pods come from (the microphone
   // module's podspec, its vendor folder and the plugin that puts them in the
@@ -120,14 +123,14 @@ export const RULES = [
   },
   // The microphone module's own Kotlin and Swift (the recording pipeline):
   // `android-native` compiles its Kotlin, and `ios-native` builds the iPhone
-  // app, which compiles its Swift. Its config plugin and module config, and
-  // the app's own plugins and config, go into both native projects (expo
-  // prebuild runs them), so they run both. Before 2026-12-04 none of these
+  // app, which compiles its Swift. Its module config, and the app's own
+  // plugins and config, go into both native projects (expo prebuild runs
+  // them), so they run both. Before 2026-12-04 none of these
   // compiled anything on a pull request, only in the store build after merge.
   { pattern: /^apps\/mobile\/modules\/microphone-energy\/android\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/modules\/microphone-energy\/ios\//, jobs: [...APP, 'ios-native'] },
   {
-    pattern: /^apps\/mobile\/(modules\/microphone-energy\/(plugin\/|expo-module\.config\.json$)|plugins\/|app\.json$|app\.config\.js$)/,
+    pattern: /^apps\/mobile\/(modules\/microphone-energy\/expo-module\.config\.json$|plugins\/|app\.json$|app\.config\.js$)/,
     jobs: [...APP, ...NATIVE],
   },
   { pattern: /(^|\/)(package\.json|package-lock\.json)$|^(vitest\.config\.ts|tsconfig[^/]*\.json)$/, jobs: SHARED },
@@ -142,7 +145,6 @@ export const RULES = [
   { pattern: /^server\//, jobs: ['server'] },
   // The app, its Worker and the browser tests run in the two browser jobs.
   { pattern: /^(apps\/mobile|apps\/web|e2e)\//, jobs: APP },
-  { pattern: /^app\.json$/, jobs: APP },
   // The v2 import's pass test runs against the local database in `server`
   // (npm run test:integration), beside its unit tests.
   { pattern: /^packages\/v2-import\//, jobs: ['server'] },

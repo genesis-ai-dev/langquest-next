@@ -7,10 +7,10 @@ import { canonicalJson, ORG_STREAM, PERSON_ORG, type LanguageState, type Passage
  * idempotence tests check in CI. server/foldCanary.ts reads and folds.
  */
 
-export interface CanaryStream { orgId: string; streamId: string; /** Its length: `next_seq - 1`. */ events: number }
+interface CanaryStream { orgId: string; streamId: string; /** Its length: `next_seq - 1`. */ events: number }
 
 /** How many languages a night picks at random, besides Sunday's largest. */
-export const CANARY_RANDOM = 3;
+const CANARY_RANDOM = 3;
 
 /**
  * Three language streams at random, and on Sundays (UTC) the one with the

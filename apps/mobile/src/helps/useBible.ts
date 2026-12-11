@@ -16,7 +16,7 @@ import { mmss, passageClock } from '../recording/model';
  * The passage's Bibles and one player for them, held by the screen so the
  * Bible card, the one-line bar and the dock all play the same thing, and a
  * key word can play its verse. The version chosen last for the language is
- * shared with every other reader on this device (SourceReader.tsx).
+ * shared with every other reader on this device (useSourceChoice.ts).
  */
 export function useBible(ctx: Ctx, unitId: string | null, languageId: string | null, opts: {
   listen?: ListenHooks; usage?: Usage; hidden?: boolean;

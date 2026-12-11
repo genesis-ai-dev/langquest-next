@@ -37,7 +37,7 @@ import { guideTermWord, ownTermId, ownWordOf, shortName, type KeyWordList } from
 import { AddWordSheet } from '../helps/reference';
 import { a11yState } from '../ui/a11yModel';
 import { useKnownLanguages } from '../account/useKnownLanguages';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { sameLanguage } from '../reference/languageCodesModel';
 
 /** ‹ 2/6 Setting the stage ▾ ›, and the sheet of every step it opens. */

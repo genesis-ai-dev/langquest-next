@@ -20,7 +20,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   create_account: { emits:['v1.TermsAccepted'],rpcs:['record_user_event','save_profile'] },
   welcome: { emits:['v1.VisionSeen'],rpcs:['record_user_event'] },
   // What came over from v2 and what is on its way (welcomeBack.ts, demo ADR-043).
-  welcome_back: { emits:['v1.VisionSeen'],rpcs:['record_user_event','v2_welcome'],reads:['highlightsFor'] },
+  welcome_back: { emits:['v1.VisionSeen'],rpcs:['record_user_event','v2_welcome'],reads:['highlightsOf'] },
   // A new organization's stream (createOrg.ts) and the welcome it skips
   // (markWelcomed). Its languages are added afterwards from Getting started
   // (ONB-5), each with a stream of its own (decisions.md 63).
@@ -33,8 +33,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // "A phone of mine was lost or taken" is `lost` on that same call, which revokes the person's nearby keys first.
   new_password: { emits:['v1.TermsAccepted'],rpcs:['record_user_event'] },
   explore_home: { reads:['public_languages'] },
-  // People asking to join show under a coordinator's Get ready card (decision 71).
-  my_work: { reads:['highlightsFor','waitingOn','derivePassage','upNext','recommendedFor','join_requests','profiles'] },
+  // People asking to join show under a coordinator's Get ready card (decision 71). The lists are read off each
+  // passage's line (decisions.md 143), the Get ready card as the language page reads it (useReadySummary).
+  my_work: { reads:['highlightsOf','waitingOf','upNextOf','recommendedFor','deriveFlow','join_requests','profiles','notifications'] },
   status_home: { reads:['languageProgress'] },
   // A section whose divisions changed since it was recorded is marked (earlier.tsx, decision 80):
   // the numberings come from the library.
@@ -83,14 +84,15 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   new_language: { emits:['v1.LanguageAdded','v1.LanguageCodeSet','v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined','v1.LibrarySubscribed','v1.LibraryPinned',
     'v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.ReferenceSet','v1.ReferenceLanguageAdded','v1.ClusterNamed','v1.LanguageClusterSet',
     'v1.CheckShowsSet','v1.CheckHelpSet','v1.ReviewTeamDefined','v1.ReviewTeamKindSet','v1.ReviewTeamMemberSet','v1.MaterialDefined','v1.MaterialFieldSet'],
-    rpcs:['library_shared_items','library_get_documents','library_adopt','library_updates','library_put_document','issue_invite_v3','issue_invite_v4','library_template_users','search_languoids'] },
+    rpcs:['library_shared_items','library_get_documents','library_adopt','library_updates','library_put_document','issue_invite_v3','issue_invite_v4','library_template_users','search_languoids','languoid_request_send'] },
   // The public listing is per language (docs/streams-and-languages.md).
   // Opening the organization's license (docs/licensing.md).
-  org_home: { emits:['v1.LicenseSet','v1.OrgRenamed','v1.OrgRemoved','v1.LanguageRemoved'],rpcs:['set_language_visibility'],reads:['language_visibility','orgLicense'] },
+  // A language linked to one LangQuest merged or declined is linked again or unlinked (docs/languoids.md).
+  org_home: { emits:['v1.LicenseSet','v1.OrgRenamed','v1.OrgRemoved','v1.LanguageRemoved','v1.LanguageCodeSet'],rpcs:['set_language_visibility','languoid_states'],reads:['language_visibility','orgLicense'] },
   // A language's page reads the four questions from the record, and who is waiting to be let in (decision 71).
   // A cluster's page (decision 108): adding languages already here, renaming it, ungrouping it.
   cluster_home: { emits:['v1.ClusterNamed','v1.LanguageClusterSet'],reads:['orgClusters','languageProgress'] },
-  language_home: { emits:['v1.LanguageRenamed','v1.LanguageRemoved','v1.LanguageCodeSet','v1.ClusterNamed','v1.LanguageClusterSet'],rpcs:['set_language_visibility','search_languoids'],reads:['languoid','language_visibility','join_requests','recommendedFor','deriveFlow','org.members'] },
+  language_home: { emits:['v1.LanguageRenamed','v1.LanguageRemoved','v1.LanguageCodeSet','v1.ClusterNamed','v1.LanguageClusterSet'],rpcs:['set_language_visibility','search_languoids','languoid_request_send','languoid_states'],reads:['languoid','language_visibility','join_requests','recommendedFor','deriveFlow','org.members'] },
   // One check (decision 91): its people (one review team per check), its questions (a question set for the kind),
   // its helps, and its place in the language's steps.
   check_editor: { emits:['v1.ReviewTeamDefined','v1.ReviewTeamMemberSet','v1.ReviewTeamKindSet','v1.CheckHelpSet','v1.CheckShowsSet','v1.MaterialDefined','v1.MaterialFieldSet',

@@ -3,7 +3,7 @@ import { chapterStage, chapterTone, type PassageFacts } from '../src/reference/c
 import { needsConnection, openableLanguages } from '../src/map/mapModel';
 import { EDGES, SCREEN_IDS } from '../src/shell/flow';
 import { edgeAllowed, tabsFor } from '../src/shell/session';
-import { nextSub, readiness, readySteps, updateTarget, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat } from '../src/work/homeModel';
+import { nextSub, readinessFrom, updateTarget, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat } from '../src/work/homeModel';
 import { offlineCount } from '../src/account/meModel';
 import { inSeveral } from '../src/account/model';
 import { roleSession } from './sessions';
@@ -11,21 +11,24 @@ import { roleSession } from './sessions';
 describe('the simple My Work (decision 71)', () => {
   it('asks the four questions in order, and Get ready names the first one not answered', () => {
     // Why: the coordinator's Home leads with the next question until the
-    // language is ready (demo ADR-039); the Get ready screen opens at it by number.
-    const none = readiness(readySteps({ template: false, helps: 0, flow: false, members: 1 }));
+    // language is ready (demo ADR-039); the Get ready screen opens at it by
+    // number. The answers and whether the language is ready are the ready
+    // summary's (admin/adminModel.ts readiness), so Home never disagrees with it.
+    const none = readinessFrom({ ready: false, done: [false, false, false, false] });
     expect(none).toMatchObject({ done: 0, total: 4, step: 1 });
     expect(none.next?.question).toBe('What will they record?');
 
-    const helps = readiness(readySteps({ template: true, helps: 0, flow: true, members: 3 }));
-    expect(helps).toMatchObject({ done: 3, step: 2 });
+    const helps = readinessFrom({ ready: false, done: [true, false, true, false] });
+    expect(helps).toMatchObject({ done: 2, step: 2 });
     expect(helps.next?.question).toBe('What will help them?');
 
-    const team = readiness(readySteps({ template: true, helps: 2, flow: true, members: 1 }));
+    const team = readinessFrom({ ready: false, done: [true, true, true, false] });
     expect(team.next?.id).toBe('invite');
     expect(team.step).toBe(4);
 
-    const ready = readiness(readySteps({ template: true, helps: 1, flow: true, members: 2 }));
-    expect(ready).toMatchObject({ done: 4, next: null, step: 0 });
+    // What helps them is never required: ready without it, with no next question.
+    const ready = readinessFrom({ ready: true, done: [true, false, true, true] });
+    expect(ready).toMatchObject({ done: 3, total: 4, next: null, step: 0 });
   });
 
   it('opens the right screen for each kind: recording and feedback open the passage', () => {

@@ -88,7 +88,3 @@ export function personaPassword(): string {
   if (!a.ok) throw new PersonasUnavailable(a.reason);
   return a.password;
 }
-
-export function personaForEmail(email: string | null | undefined): Persona | undefined {
-  return PERSONAS.find((p) => p.email === email);
-}

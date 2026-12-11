@@ -13,7 +13,7 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { Badge, Group, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { bookOf, verseRefs } from '../recording/model';
 import { KeyWordSheet } from './KeyWordSheet';
 import { OurWord } from './KeyWordRows';

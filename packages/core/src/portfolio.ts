@@ -62,10 +62,6 @@ export function orgTotals(rows: LanguageRow[]): OrgTotals {
   return out;
 }
 
-export function byCountry(rows: LanguageRow[], country: string): LanguageRow[] {
-  return country ? rows.filter((r) => (r.report.country ?? '') === country) : rows;
-}
-
 /** Countries present in the rows, by how many languages each has. */
 export function countryCounts(rows: LanguageRow[]): { country: string | null; languages: number; cards: number }[] {
   const m = new Map<string | null, { country: string | null; languages: number; cards: number }>();
@@ -112,16 +108,6 @@ interface WatchItem {
   days: number;
   /** Days until it reads as inactive. */
   untilInactive: number;
-}
-
-export function recencyGroups(rows: LanguageRow[], now: number): Record<RecencyBand, { row: LanguageRow; days: number | null }[]> {
-  const out = { active: [], check_in: [], reminder: [], four_weeks: [], five_weeks: [], inactive: [], not_started: [] } as Record<RecencyBand, { row: LanguageRow; days: number | null }[]>;
-  for (const row of rows) {
-    const { band, days } = recencyOf(row.report, now);
-    out[band].push({ row, days });
-  }
-  for (const list of Object.values(out)) list.sort((a, b) => (b.days ?? -1) - (a.days ?? -1));
-  return out;
 }
 
 export function portfolioCounts(rows: LanguageRow[], now: number): Record<Portfolio, number> {
@@ -408,9 +394,9 @@ export function paceGroups(rows: LanguageRow[], now: number): { band: PaceBand |
 
 export type AlertLevel = 'attention' | 'look' | 'fyi';
 
-export type AlertId = 'stale' | 'stuck' | 'invalid' | 'country' | 'target';
+type AlertId = 'stale' | 'stuck' | 'invalid' | 'country' | 'target';
 
-export interface Alert {
+interface Alert {
   id: AlertId;
   level: AlertLevel;
   rows: LanguageRow[];

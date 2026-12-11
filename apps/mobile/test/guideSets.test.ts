@@ -8,10 +8,9 @@ import {
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
 import { chooseSetLanguage, chooseSetLanguages, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
-import { biblesFor, codesToCount, hasMaterial, languageChoices, memberIn, ROWS_COUNTED, startingLanguage } from '../src/reference/languageChoices';
-import { askOrder } from '../src/reference/languageCodesModel';
-import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
-import { helpsSummary, languageLabel } from '../src/admin/adminModel';
+import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
+import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage, languageLabel } from '../src/reference/languages';
+import { helpsSummary } from '../src/admin/adminModel';
 
 const H = (c: string) => c.repeat(64);
 let seq = 0;
@@ -262,19 +261,6 @@ describe('the language a team’s reference material is in', () => {
     expect(biblesFor(swa!, found)).toBe(2);
     expect(sameCodes('SWA')).toEqual(['swa', 'swh']);
     expect(sameCodes('eng')).toEqual(['eng']);
-  });
-
-  it('asks Bible Brain about the rows listed first and the ones chosen, in the page’s order, not every row (LAN-382)', () => {
-    // Hundreds of languages with material, as the library has now: the page lists English first.
-    const codes = Array.from({ length: 800 }, (_, i) => `${String.fromCharCode(97 + Math.floor(i / 26) % 26)}${String.fromCharCode(97 + (i % 26))}q`);
-    const ordered = [...['eng', 'swa'], ...codes].map((language) => languageChoices([], [], [language])[0]!);
-    const asked = codesToCount(ordered, ['zzq']);
-    expect(asked.slice(0, 3)).toEqual(['eng', 'swa', 'swh']);
-    expect(asked).toHaveLength(ROWS_COUNTED + 2);
-    expect(asked.at(-1)).toBe('zzq');
-    expect(codesToCount(ordered.slice(0, 3), ['ENG'])).toEqual(['eng', 'swa', 'swh', codes[0]]);
-    // The hook asks in that order, each code once: English is not kept behind every code before it.
-    expect(askOrder(['eng', 'aaq', 'ENG', 'x', 'swh'])).toEqual(['eng', 'aaq', 'swh']);
   });
 
   it('starts from the reader’s language when there is anything in it, else English', () => {

@@ -92,9 +92,11 @@ test('ACCT-054 A Global Viewer opens another organization and only views it', as
   expect(await tabsShown(page)).toEqual(['map', 'manage', 'me']);
   await expect(text(page, 'Alpha')).toBeVisible();
   // A passage offers nothing that would make work: no Edit or Record, nothing recorded to be thrown away.
+  // The team's rows are not actions: "Record Alpha to English back translation" names a step (3aec9cffa).
   await openPassage(page, world(), 'P-NEW');
   expect(await mainButton(page)).toBeNull();
-  await expect(page.getByRole('button', { name: /^(Record|Edit)\b/ }).locator('visible=true')).toHaveCount(0);
+  const notTeamRow = page.locator(':not([data-testid^="team-row-"])');
+  await expect(page.getByRole('button', { name: /^(Record|Edit)\b/ }).and(notTeamRow).locator('visible=true')).toHaveCount(0);
   await back(page).click();
   // Nor a review action on a check that waits: its row opens no sheet, Something else? offers only what helps.
   await openPassage(page, world(), 'P-SUBMITTED');

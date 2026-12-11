@@ -3,8 +3,7 @@
 // documents, the organization's versification by code, and timing jobs
 // (asking for them, following their progress, publishing their results).
 // Pure decisions are in model.ts, timings.ts and coverage.ts.
-import { newCommandId, libraryItems, type LibraryDoc, type LibraryItemView } from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
+import { libraryItems, recommendReference, type LibraryDoc, type LibraryItemView } from '@langquest-next/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
@@ -15,12 +14,13 @@ import { recMessage, recState, recWrite, refKindOf, type Level, type RecAction, 
 import type { TimingPublication } from '@langquest-next/core';
 import { referenceFailure } from './failureModel';
 import { publishTimingJob } from './referenceActions';
+import { referenceEvents } from './referenceCommands';
+import { appendOrgSpecs } from '../org/orgCommands';
 
 async function write(ctx: Ctx, w: RecWrite, message: string): Promise<boolean> {
   if (w.to === 'language') {
-    const spec = (x: RecWrite) => [{ id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), type: x.type, payload: x.payload }] as Parameters<Ctx['act']>[0];
     try {
-      await ctx.act(spec(w), message);
+      await ctx.act(referenceEvents(ctx.session.actorId, [w]), message);
       return true;
     } catch {
       // ctx.act has already said "Not saved" and why.
@@ -28,7 +28,7 @@ async function write(ctx: Ctx, w: RecWrite, message: string): Promise<boolean> {
     }
   }
   try {
-    await ctx.org.append('v1.ReferenceRecommended', w.payload as { itemId: string; recommended: boolean });
+    await appendOrgSpecs(ctx.org, recommendReference(ctx.org.state, w.payload.itemId, w.payload.recommended));
   } catch (e) {
     ctx.toast(t('common.notSaved', { reason: referenceFailure('recommend', e) }), 'problem');
     return false;

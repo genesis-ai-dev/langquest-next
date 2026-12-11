@@ -277,6 +277,29 @@ Expected:
 - Locally the language list returns nothing, so the test checks the sheet
   and that "Link it" stays disabled; picking an entry runs on preview.
 
+### SETUP-086 Ask to add a language the list lacks from its search; others find it pending
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (e2e/ui/09-language-setup-missing.spec.ts)
+
+Preconditions (in addition to the global ones):
+- A language "Rasuwa Tamang" added to ORG for this test, unlinked. The language list has no "Rasuwa Tamang".
+
+Steps:
+1. Open its page. Tap "Languages", then "They translate into".
+2. Tap "Not found? Ask to add "Rasuwa Tamang"" under the search.
+3. Type two other names, one a line, and where people speak it. Tap "Send to LangQuest".
+4. Tap "Link it".
+5. Open "They translate into" again. Search for "Western Tamang".
+6. Staff merge it into a language the list has under another name (the script's `found`, here with the service role).
+7. Open the language's page again.
+
+Expected:
+- The form "Ask LangQuest to add it" has "Its name" filled with the name searched for.
+- After sending: the search shows it "In the language list", marked "Pending", with the code X-RASUWA-TAMANG.
+- After linking: "They translate into" reads "Linked to Rasuwa Tamang · X-RASUWA-TAMANG" and is marked "Pending".
+- The search for "Western Tamang" finds it, "also called Western Tamang", marked "Pending".
+- After staff merge it: toast "LangQuest found Rasuwa Tamang in the list as {other name}. It is linked to
+  {other name} now."; "They translate into" reads "Linked to {other name} · {its glottocode}", with no "Pending".
+
 ### SETUP-009 Show a language on the public list
 Roles: ADMIN, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -616,7 +639,7 @@ Steps:
 1. Org home → "New language" → "Start". Type "Lima {run}" in "Its name"
    and tap "Continue".
 2. Read "Which languages do …".
-3. Tap "Another language" and search "French".
+3. Type "French" in "Search for a language" under the list.
 4. Tap "Continue". Choose the Bible and FIA passages as in SETUP-010.
 
 Expected:
@@ -628,6 +651,11 @@ Expected:
   · {n} Bibles · {n} other guides or notes · Book names".
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
+- At most the ten languages with the most to read are listed, with those
+  chosen. Each shows its name, never a bare code like "RMY" (Caleb
+  2026-12-09).
+- The search finds any language in the language list, each with what it
+  has, or "Nothing in this language yet".
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
   guides in English · Change". The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision
@@ -2165,6 +2193,57 @@ Expected:
   organizations" switch.
 - After step 6: "Published 2 items", and "Sample Swahili Bible" in the
   organization's library.
+
+---
+
+### SETUP-085 New language draws its six steps before it reads the library, then reads each list and document once
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+New language's later steps read the library (what other organizations share,
+their documents, Bible Brain's lists) only once its six steps are on
+screen, and each list and document once (decision 146, amended
+2026-12-09). On a slow Android tablet the six steps came 8 s after the tap.
+
+Steps:
+1. Org home → "New language", watching the requests to the server.
+2. Wait for the six steps to come in, then tap Start.
+
+Expected:
+- The six steps show with no library request made yet.
+- Once they are in, the shared lists of templates, flows, reference
+  material, book names and numberings are asked for, each once, and no
+  document is asked for twice.
+- Start opens "1 of 6 · Language".
+
+### SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+An open kind's heading stays at the top while its list scrolls, so one tap
+closes it again; a team that reads two languages sees each kind's rows in
+one part for each language, so one French Bible is not lost among many
+English ones (Caleb 2026-12-10, decision 146 amended 2026-12-10).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones. (Leave with ✕
+  at the end.)
+
+Steps:
+1. New language → "Start". Type "Mike {run}", tap "Continue", tick
+   "French" too and tap "Continue". Choose the Bible and FIA passages as in
+   SETUP-010.
+2. Open "Bibles".
+3. Open "English". Scroll down the page.
+4. Tap "English" again.
+5. Tap "Bibles" again.
+
+Expected:
+- Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
+  both closed.
+- Step 3: "French" hides while "English" is open. "Bibles" and, just under
+  it, "English" stay at the top of the page while the Bibles scroll under
+  them.
+- Step 4: "English" closes and "French" shows again.
+- Step 5: "Bibles" closes.
 
 ---
 

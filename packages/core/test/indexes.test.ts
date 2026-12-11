@@ -1,12 +1,18 @@
 import { encodeHlc } from '../src/hlc';
-import { buildIndexes, languagePassages, unitPrefixOf } from '../src/indexes';
+import { buildIndexes, languagePassages, unitPrefixOf, type Indexes } from '../src/indexes';
 import { foldLanguage } from '../src/reducer';
-import { emptyLanguageState } from '../src/state';
-import { derivePassage, updatesFor } from '../src/passage';
-import { highlightsFor, languageProgress, unitsAskedOf, upNext, waitingOn } from '../src/passageLines';
+import { emptyLanguageState, type LanguageState } from '../src/state';
+import { derivePassage } from '../src/passage';
+import { updatesFor } from '../src/inboxUpdates';
+import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { languageReport } from '../src/reports';
 import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { buildFixture, buildRecordFixture, buildStep11Fixture } from './fixtures';
+
+// What a person waits on and what comes next, read from the language's lines as My Work reads them.
+const waitingOn = (s: LanguageState, actorId: string, idx?: Indexes) => waitingOf(languageLines(s, idx), s, actorId);
+const upNext = (s: LanguageState, opts: { canRecord: boolean; canReview: boolean }, idx?: Indexes) =>
+  upNextOf(languageLines(s, idx), (idx ?? buildIndexes(s)).passages, opts);
 
 const NOW = Date.parse('2026-09-30T12:00:00Z');
 const INFO = { languageId: 'L1', name: 'Dinka', code: 'din', languoidId: null, sourceCode: 'eng', country: null, target: null };

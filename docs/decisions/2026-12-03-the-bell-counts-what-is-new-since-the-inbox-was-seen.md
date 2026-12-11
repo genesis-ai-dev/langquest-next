@@ -28,3 +28,11 @@ place yet: the person stream has no pull path
 Reverse if: people with two devices say the bell comes back on the other
 one; then keep the seen mark in the person stream once it has a pull path,
 or as a server row beside the Inbox's notifications.
+
+Amended (2026-12-10, Carl Sauder): the hook moved out of the shell to the account code; it is now `apps/mobile/src/account/useInbox.ts`, and its pure parts stay in `apps/mobile/src/shell/badgeModel.ts`. What it does is unchanged.
+
+Amended (2026-12-10, Carl Sauder): the pure parts moved again, to
+`apps/mobile/src/ui/badgeModel.ts`, beside the kit's other pure models, so
+the features that count (the Inbox, join requests, moderation, My Work's
+bell) no longer import the shell; this broke two folder cycles (decision
+105). What it does is unchanged.

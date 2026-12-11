@@ -139,13 +139,13 @@ export const WORDS: Record<UiLanguage, { otherChannels: string; replacedBy: stri
  * What Connect asks Google for: to upload, and to manage what was uploaded
  * (playlists, the old version's line, the channel's list of the others).
  */
-export const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
+const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
 
 /** Where Google sends the person back (the OAuth client's redirect address, docs/tutorial-videos.md). */
 export const CALLBACK_PATH = '/ops/api/youtube/callback';
 
 /** How long a Connect may take, from the press to Google sending the person back. */
-export const STATE_MS = 15 * 60_000;
+const STATE_MS = 15 * 60_000;
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -403,7 +403,7 @@ export async function brandChannel(fetcher: Fetch, token: string, language: Chan
 }
 
 /** At most this many held comments are counted on a channel; more read as this many. */
-export const HELD_MAX = 500;
+const HELD_MAX = 500;
 
 /**
  * How many comments on the channel's videos YouTube holds for a person to
@@ -436,7 +436,7 @@ export interface VideoComment {
 }
 
 /** At most this many comments are read from a channel in a run, newest first. */
-export const COMMENTS_MAX = 500;
+const COMMENTS_MAX = 500;
 
 /**
  * The comments people can see on the channel's videos (not those held for
@@ -477,7 +477,7 @@ export async function newComments(fetcher: Fetch, token: string, channelId: stri
  */
 export const TRAILER = 'trailer';
 
-export interface NewVideo {
+interface NewVideo {
   title: string;
   description: string;
   language: ChannelLanguage;
@@ -553,7 +553,7 @@ export async function playlistFor(fetcher: Fetch, token: string, title: string, 
 }
 
 /** One entry of a playlist: its own id, the video in it, and its place from 0. */
-export interface Entry { id: string; videoId: string; position: number }
+interface Entry { id: string; videoId: string; position: number }
 
 /** A playlist's entries in order. A unit for each 50. */
 export async function entriesOf(fetcher: Fetch, token: string, playlistId: string): Promise<Entry[]> {

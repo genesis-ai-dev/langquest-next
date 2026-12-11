@@ -7,7 +7,7 @@
  * of the fixed lists (pageLists.ts), so a tap, the arrow keys and the detail
  * panel work the same.
  */
-import { BACKGROUND_RPCS, RPC_MIN_CALLS, RPC_SLOW_MS } from '../../../scripts/diagSignals';
+import { BACKGROUND_RPCS, RPC_MIN_CALLS, RPC_SLOW_MS } from '../../../server/diagSignals';
 import { ANR_LINE, CRASH_LINE } from './sources/googleplay';
 import { CRASH_ROLLBACK_SHARE, DEAD_ROWS_MIN, DEAD_ROWS_SHARE, LONG_QUERY_S, LONG_XACT_S, QUEUE_TABLES, REPORT_DUE_HOURS } from './sources/ops';
 import { DB_FULL_SHARE } from './sources/storage';

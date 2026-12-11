@@ -43,8 +43,8 @@ function standingHelp(s: SyncStanding): string {
     : s === 'checking' ? t('help.sync.checking') : s === 'tooOld' ? t('help.sync.tooOld') : t('help.sync.refused');
 }
 
-export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
-  const { language: project, org } = props;
+export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPress: () => void }) {
+  const { language: project } = props;
   const preview = usePreview();
   const status = useSyncStatus();
   // The organization's other languages' work waits here too: the number counts them (decisions.md 166). It alone says what waits over the screens: there is no upload bar (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).

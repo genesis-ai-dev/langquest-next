@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
@@ -34,6 +34,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     setFeedbackStatus: async (id, status) => { done.push(`feedback ${id} ${status}`); return id === FEEDBACK; },
     runJob: async (key) => { done.push(`run ${key}`); return 'started'; },
     decideVerification: async (id, grant, profileId) => { done.push(`verification ${id} ${grant ? 'grant' : 'decline'} by ${profileId}`); return id === REQUEST ? (grant ? 'granted' : 'declined') : 'not_found'; },
+    decideLanguageRequest: async (id, add, profileId) => { done.push(`language ${id} ${add ? 'add' : 'decline'} by ${profileId}`); return id === REQUEST ? (add ? 'added' : 'declined') : 'not_found'; },
     record: async (row) => { rows.push(row); },
     youtube: null,
     connectChannel: async (row) => { done.push(`connect ${row.language} ${row.channelId} ${row.title} ${row.refreshToken} by ${row.by} section ${row.section}`); },
@@ -170,6 +171,18 @@ describe('the ops dashboard\'s actions', () => {
     const r = await act(e, 'aal2', { kind: 'run', key: 'projection' });
     expect(r).toMatchObject({ ok: false, status: 502, error: 'It did not work (TypeError).' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'run_job', target: 'projection', result: 'error', detail: 'TypeError' }]);
+  });
+
+  it('adds a missing language to the language list, or declines it, as the staff member who pressed it, and records it', async () => {
+    expect(parseAction({ kind: 'language-request', id: REQUEST, decision: 'add' })).toEqual({ kind: 'language-request', id: REQUEST, decision: 'add' });
+    for (const bad of [{ kind: 'language-request', id: REQUEST, decision: 'grant' }, { kind: 'language-request', id: 'x', decision: 'add' }]) expect(parseAction(bad)).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'language-request', id: REQUEST, decision: 'add' })).toEqual({ ok: true, result: 'added' });
+    expect(d.done).toEqual([`language ${REQUEST} add by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'language_request_add', target: REQUEST, result: 'ok' }]);
+    const other = '33333333-3333-4333-8333-333333333333';
+    expect(await act(d, 'aal2', { kind: 'language-request', id: other, decision: 'decline' })).toMatchObject({ ok: false, status: 404 });
+    expect(d.rows.at(-1)).toEqual({ profileId: VIEWER, action: 'language_request_decline', target: other, result: 'refused', detail: 'not_found' });
   });
 
   it('grants or declines a blue check request (decisions.md 173) as the staff member who pressed it, and records it', async () => {
@@ -610,7 +623,7 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
 describe('the names a tap is logged under', () => {
   it('are the names server/opsActionsSmoke.sql logs on the database, where the log\'s check must allow each one', () => {
     // A name the check does not allow refused every Close on an issue's card with "It did not work (Error)".
-    const smoke = readFileSync(new URL('../../../server/opsActionsSmoke.sql', import.meta.url), 'utf8');
+    const smoke = readBeside('../../../server/opsActionsSmoke.sql', import.meta.url);
     const list = /foreach a in array array\[([^\]]*)\]/.exec(smoke)?.[1];
     expect(list, 'opsActionsSmoke.sql logs every name in one foreach').toBeTruthy();
     const logged = [...list!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);

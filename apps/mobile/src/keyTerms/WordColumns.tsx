@@ -16,7 +16,7 @@
 // (lazyShared.tsx), so the web app's first visit does not carry it.
 import { randomUUID } from 'expo-crypto';
 import {
-  commands, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, languageInfo, newCommandId, sharedKeyTerms,
+  commands, defineSharedKeyTerm, keyTermFieldShown, nameSharedLanguage, keyTermFieldsFor, keyTermsFor, languageInfo, newCommandId, sharedKeyTerms,
   type EventSpec, type SharedKeyTerm
 } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
@@ -35,14 +35,16 @@ import { C, radius, space, target, type as T } from '../ui/theme';
 import { useOpenDetail } from '../ui/useLayout';
 import { defineTermInput } from './model';
 import {
-  addColumn, alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, pickColumn, pickOptions, removeColumn, rowIndex, rowKey, rowName, sharedWord, TEAM,
+  alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, pickColumn, pickOptions, removeColumn, rowIndex, rowKey, rowName, sharedWord, TEAM,
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption, type RowIndex
 } from './columnsModel';
 import { SaidPill } from './SharedWordPlay';
 import { wordName } from './sharedName';
 import { SharedWordSheet } from './SharedWordSheet';
-import { VoiceNote } from '../audio/voiceNote';
-import { inLanguage, inOrg, mayEditShared, newRowId, setInRow } from './sharedWrites';
+import { VoiceNote } from '../recording/voiceNote';
+import { inLanguage, inOrg } from './keyMarkWrites';
+import { mayEditShared, newRowId, setInRow } from './sharedWrites';
+import { appendOrgSpecs } from '../org/orgCommands';
 import { SharedLanguageSearch } from './SharedLanguageSearch';
 import { languageNameToWrite, sharedLanguageLabel } from './sharedLanguageNames';
 import { KeyMarkCount } from './KeyMarks';
@@ -393,8 +395,8 @@ async function addToRow(ctx: Ctx, row: ColumnRow, key: ColumnKey, typed: string,
   // A language picked from the language list or typed in is named first, so every phone reads its name (docs/decisions/2026-12-03-shared-words-in-any-language.md).
   const name = languageNameToWrite(ctx.org.state, key);
   const added = await inOrg(ctx, 'add shared key word', async () => { // i18n-ignore: log label
-    if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language: key, name });
-    await ctx.org.append('v1.OrgKeyTermDefined', { termId: word.termId, language: word.language, term: word.term, gloss: '' });
+    if (name) await appendOrgSpecs(ctx.org, nameSharedLanguage(ctx.org.state, key, name));
+    await appendOrgSpecs(ctx.org, defineSharedKeyTerm(ctx.org.state, { termId: word.termId, language: word.language, term: word.term, gloss: '' }));
   },
     t('sharedWords.toast.added', { word: typed }));
   if (!added) return false;
