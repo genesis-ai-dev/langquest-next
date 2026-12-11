@@ -10,8 +10,16 @@ import { check } from './dbError';
 /** Why a push did not go out (`notifications.push_last_error`, 20261016010000_diag_jobs.sql). */
 type PushError = 'no_token' | 'http_4xx' | 'http_5xx' | 'timeout' | 'unreachable' | 'ticket_error' | 'receipt_error';
 
-/** What one push delivery pass did, for its job run. */
+/**
+ * What one push delivery pass did, for its job run. `receipt_<code>` counts
+ * the receipts that came back failed by Expo's code (`receipt_InvalidCredentials`):
+ * Expo accepts a send and says only in its receipt, 15 minutes later, that
+ * it failed (Apple's or Google's service refused it, or Expo's own error). The row then goes back to pending and is sent
+ * again, so without the code a phone that never gets a push looked like a
+ * clean job (LAN-406).
+ */
 export interface PushCounts {
+  [receiptCode: `receipt_${string}`]: number;
   claimed: number;
   /** Every phone of the person accepted it. */
   sent: number;
@@ -36,15 +44,31 @@ export interface PushCounts {
 
 /**
  * What a pass that did not do all its work says went wrong: the failure most
- * of its sends ended in, or `receipts_unread` when every send went and only
- * Expo's receipts could not be read. Null for a pass with nothing wrong.
+ * of its sends ended in; else Expo's code that most of its failed receipts
+ * gave (`receipt_InvalidCredentials`); else `receipts_unread` when every send
+ * went and only Expo's receipts could not be read. Null for a pass with
+ * nothing wrong.
  */
 export function pushFailureClass(p: PushCounts): string | null {
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
     return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
   }
+  if (p.receiptErrors > 0) {
+    const codes = Object.entries(p).filter(([k, v]) => k.startsWith('receipt_') && typeof v === 'number' && v > 0) as [string, number][];
+    return codes.sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'receipt_error';
+  }
   return p.receiptsError ? 'receipts_unread' : null;
+}
+
+/**
+ * Expo's error code from a failed receipt, kept only when it reads as a code
+ * short enough for a job run's number key (diag.numbers: 40 characters with
+ * `receipt_`); anything else is `Unknown`.
+ */
+export function receiptErrorCode(status: { details?: { error?: unknown } } | null | undefined): string {
+  const code = status?.details?.error;
+  return typeof code === 'string' && /^[A-Za-z]{1,31}$/.test(code) ? code : 'Unknown';
 }
 
 /**
@@ -190,6 +214,8 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       counts.unregistered += 1;
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
+      const key = `receipt_${receiptErrorCode(status)}` as const;
+      counts[key] = (counts[key] ?? 0) + 1;
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
     }
     read.push(receipt.ticket_id);

@@ -6,7 +6,10 @@ import { deliverPushes, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRun
  * and what it records. `recordFails` stands for a database where
  * record_notification_pushes does not exist yet.
  */
-function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean }) {
+function fakeService(o: {
+  claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean;
+  receipts?: { ticket_id: string; token: string; notification_id: string }[];
+}) {
   const recorded: unknown[] = [];
   const updates: { values: Record<string, unknown>; id: unknown }[] = [];
   const query = (table: string) => {
@@ -25,7 +28,7 @@ function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens:
       }
       return { data: [], error: null };
     };
-    q['limit'] = async () => ({ data: [], error: null });
+    q['limit'] = async () => ({ data: table === 'push_receipts' ? o.receipts ?? [] : [], error: null });
     q['eq'] = async (col: string, value: unknown) => {
       filter = { col, value };
       if (update) updates.push({ values: update, id: value });
@@ -75,6 +78,28 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
     });
     expect(updates).toEqual([{ values: { pushed_at: expect.any(String), push_lease_until: null }, id: 'n1' }]);
   });
+
+  it('keeps Expo\'s code for each failed receipt, so a phone that never gets a push is not a clean run (LAN-406)', async () => {
+    // Expo accepted the sends; 15 minutes later its receipts say Apple refused them.
+    const { service, recorded } = fakeService({
+      claimed: [], tokens: {},
+      receipts: [
+        { ticket_id: 'k1', token: 'ta', notification_id: 'n1' },
+        { ticket_id: 'k2', token: 'ta', notification_id: 'n2' },
+        { ticket_id: 'k3', token: 'tb', notification_id: 'n3' }
+      ]
+    });
+    const counts = await deliverPushes(service, async () => Response.json({ data: {
+      k1: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } },
+      k2: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } },
+      k3: { status: 'error', message: 'refused', details: { error: 'not a code!' } }
+    } }));
+    expect(recorded).toEqual([
+      { id: 'n1', error: 'receipt_error' }, { id: 'n2', error: 'receipt_error' }, { id: 'n3', error: 'receipt_error' }
+    ]);
+    expect(counts).toMatchObject({ receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_Unknown: 1 });
+    expect(pushFailureClass(counts)).toBe('receipt_InvalidCredentials');
+  });
 });
 
 describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
@@ -88,6 +113,8 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(pushFailureClass({ ...none, claimed: 4, sent: 1, failed: 3, failTimeout: 1, failHttp5xx: 2 })).toBe('http_5xx');
     expect(pushFailureClass({ ...none, claimed: 2, sent: 1, failed: 1, failUnreachable: 1 })).toBe('unreachable');
     expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
+    expect(pushFailureClass({ ...none, receipts: 2, receiptErrors: 2, receipt_MismatchSenderId: 2 })).toBe('receipt_MismatchSenderId');
+    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error');
   });
 
   it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {

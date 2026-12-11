@@ -24,7 +24,15 @@ function pushFailureClass(p) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
     return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
   }
+  if (p.receiptErrors > 0) {
+    const codes = Object.entries(p).filter(([k, v]) => k.startsWith("receipt_") && typeof v === "number" && v > 0);
+    return codes.sort((a, b) => b[1] - a[1])[0]?.[0] ?? "receipt_error";
+  }
   return p.receiptsError ? "receipts_unread" : null;
+}
+function receiptErrorCode(status) {
+  const code = status?.details?.error;
+  return typeof code === "string" && /^[A-Za-z]{1,31}$/.test(code) ? code : "Unknown";
 }
 var UNAUTHORIZED_EVERY_MS = 6e4;
 var unauthorizedAt = -Infinity;
@@ -170,6 +178,8 @@ async function deliverPushes(service, fetcher = fetch) {
       counts.unregistered += 1;
     } else if (status.status === "error") {
       counts.receiptErrors += 1;
+      const key = `receipt_${receiptErrorCode(status)}`;
+      counts[key] = (counts[key] ?? 0) + 1;
       back.push({ id: receipt.notification_id, error: "receipt_error" });
     }
     read.push(receipt.ticket_id);
