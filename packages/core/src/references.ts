@@ -1,6 +1,6 @@
 import type { EventEnvelope } from './events';
 import type { Hlc } from './hlc';
-import type { SourceDoc, TimingDoc } from './libraryDocs';
+import type { TimingDoc } from './libraryDocs';
 import type { Register } from './state';
 
 /**
@@ -77,6 +77,13 @@ export interface ReferenceWorkEvents {
 export type VideoDownloads = 'always' | 'never' | 'person';
 export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'person'];
 
+/**
+ * The admin's choice of whether phones download videos. Until an admin chooses, phones download none
+ * (Caleb, 2026-12-09): a team that has FIA guides or a video dictionary does not start downloading
+ * films when they come, and its admin turns them on.
+ */
+export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | null | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
+
 export interface ReferenceState {
   /** itemId -> the language's say. */
   languageReferences: Record<string, Register<LanguageRecommendation>>;
@@ -88,7 +95,7 @@ export interface ReferenceState {
   referenceLanguage?: Register<string>;
   /** language -> added (`v1.ReferenceLanguageAdded`); absent in older snapshots. */
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
-  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (each person chooses), and in older snapshots. */
+  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (no phone downloads them, `videoDownloadsOf`), and in older snapshots. */
   videoDownloads?: Register<VideoDownloads>;
 }
 
@@ -193,14 +200,6 @@ export function usedOn(state: ReferenceState, subject: { takeId?: string; review
     .sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name) || (a.itemId < b.itemId ? -1 : 1));
 }
 
-/** "Made with BSB (heard), ESV, FIA" for a version card: opened items first. */
-export function usedSummary(items: Pick<UsedReference, 'name' | 'opened'>[], limit = 4): string {
-  const sorted = [...items].sort((a, b) => Number(b.opened) - Number(a.opened));
-  const names = sorted.slice(0, limit).map((i) => i.name);
-  const more = sorted.length - names.length;
-  return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
-}
-
 // ---- sources and timings ---------------------------------------------------------
 
 const OT_BOOKS = new Set([
@@ -212,22 +211,6 @@ const OT_BOOKS = new Set([
 /** Which testament a book is in, for picking Bible Brain filesets (many Bibles have New Testament audio only). */
 export function testamentOf(book: string): 'OT' | 'NT' {
   return OT_BOOKS.has(book) ? 'OT' : 'NT';
-}
-
-/** The Bible Brain fileset a source uses for a book, or null when it has none for that testament. */
-export function biblebrainFileset(source: SourceDoc, book: string, media: 'text' | 'audio'): string | null {
-  if (source.provider.kind !== 'biblebrain') return null;
-  return source.provider[media]?.[testamentOf(book)] ?? null;
-}
-
-/** What a source offers for a book: text, audio, and whether phones may keep it. */
-export function sourceOffers(source: SourceDoc, book: string): { text: boolean; audio: boolean; offline: boolean } {
-  const has = source.books.some((b) => b.book === book);
-  if (!has) return { text: false, audio: false, offline: false };
-  if (source.provider.kind === 'biblebrain') {
-    return { text: !!biblebrainFileset(source, book, 'text'), audio: !!biblebrainFileset(source, book, 'audio'), offline: source.offline === 'allowed' };
-  }
-  return { text: true, audio: true, offline: source.offline === 'allowed' };
 }
 
 /** A verse span in one chapter's recording. */

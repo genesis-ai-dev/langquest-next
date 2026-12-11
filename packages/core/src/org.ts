@@ -119,7 +119,7 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
  * payload: see `privilegeFor`. The SQL `event_privilege` is this table; keep
  * them identical (`scripts/record-parity-sql.ts`).
  */
-export type EventPrivilege = Privilege | readonly Privilege[] | 'bootstrap' | null;
+type EventPrivilege = Privilege | readonly Privilege[] | 'bootstrap' | null;
 
 export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // organization stream
@@ -133,7 +133,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.RoleRetired': 'manage_roles',
   'v1.MemberAdded': 'invite_members',
   'v1.MemberRemoved': 'invite_members',
-  // Server-only, like a redemption: issue_invite_v3 and decide_join_request
+  // Server-only, like a redemption: issue_invite_v3 and decide_join_request_v2
   // append these after their own checks. A client's copy would be believed
   // as consent by may_help_sign_in (decisions.md 114).
   'v1.InviteIssued': null,
@@ -353,7 +353,7 @@ export function privilegesOfFixedRole(role: Role): Set<Privilege> {
 
 /**
  * The fixed role a privilege set amounts to, for labels and for code that
- * speaks `Role`. Same mapping as SQL `effective_role_of`.
+ * speaks `Role`.
  */
 export function effectiveRole(privs: ReadonlySet<Privilege>): Role | null {
   if (privs.has('manage_roles')) return 'owner';

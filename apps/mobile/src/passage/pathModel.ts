@@ -5,7 +5,7 @@
 // feedback comes back, Hear the feedback and Fix it join the path. The
 // language's flow follows under "Then the team". Pure, for tests.
 import { isCompleteState, type FlowStepStatus, type KindDef, type PassageState, type ReviewView } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { kindInSentence, versionTitle } from './passageView';
@@ -14,7 +14,7 @@ import { made, madeInSentence, makeLabel, reviewLabel } from '../checks/stepName
 
 export type PathStepKind = 'study' | 'record' | 'publish' | 'feedback' | 'fix';
 /** done: finished; current: the lit step; todo: still to come; passed: left behind (a study nobody finished before recording). */
-export type PathStepState = 'done' | 'current' | 'todo' | 'passed';
+type PathStepState = 'done' | 'current' | 'todo' | 'passed';
 
 export interface PathStep {
   kind: PathStepKind;
@@ -66,7 +66,7 @@ export interface PathInput {
   latestSeconds?: number;
   /** The verses the latest version holds ("Verses 1–4"), when its parts have any. */
   latestVerses?: string | null;
-  /** Who a request went to, as people say it ("the Community team", "Mary"). */
+  /** Who a request went to, as a sentence says it ("the Community team", "Mary", "you"). */
   askedName?: (kindId: string) => string | undefined;
   /** The language's name, what the version is in: a step that makes something names it ("Record Kabwa to Swahili back translation"). */
   language?: string;
@@ -75,13 +75,8 @@ export interface PathInput {
 // A check's one name on every screen (decision 91).
 const kindName = (kinds: KindDef[], id: string) => checkName(id, kinds);
 
-/** "the community check" from "Community Check": how the path says a check in a sentence. */
-export function checkPhrase(name: string): string {
-  return t('passage.path.theCheck', { check: kindInSentence(name) });
-}
-
 /** The first check the flow asks for after a version, if any. */
-export function firstCheck(p: PassageState): { kindId: string; step: FlowStepStatus } | undefined {
+function firstCheck(p: PassageState): { kindId: string; step: FlowStepStatus } | undefined {
   for (const step of p.steps) {
     const k = step.kinds.find((x) => !isCompleteState(x.state)) ?? step.kinds[0];
     if (k) return { kindId: k.kindId, step };
@@ -129,7 +124,7 @@ export function pathSteps(input: PathInput): PathStep[] {
     sub: p.recorded && latest
       ? [
         publishedLine(input.when(latest.hlc)),
-        asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
+        asked ? t('passage.path.status.askedWho', { who: input.askedName?.(asked.kindId ?? '') ?? (asked.profileId ? input.name(asked.profileId, true) : asked.team?.name ?? t('passage.path.someoneInSentence')) }) : ''
       ].filter(Boolean).join(' · ')
       : firstName ? t('passage.path.thenAskFor', { check: kindInSentence(firstName) }) : t('passage.path.teamHears'),
     state: p.recorded ? 'done' : 'todo'
@@ -207,7 +202,7 @@ export function teamSteps(input: PathInput): TeamStep[] {
         state = 'locked'; status = after(s.lockedBy);
       } else if (k.state === 'asked') {
         state = 'waiting';
-        const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
+        const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId, true) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
         status = who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked');
         // Asked about one version, not the latest: the row says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
         if (k.request?.versionN !== undefined) status = [versionTitle(k.request.versionN), status].join(' · ');

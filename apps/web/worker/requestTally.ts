@@ -13,7 +13,7 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  * bucket per request: `<route>_lt100ms`, `_lt1s`, `_lt10s`, `_over10s`. The
  * ops dashboard reads these (docs/ops-dashboard-plan.md 5.5).
  */
-export type RouteClass =
+type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
   | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'ops' | 'other';
 

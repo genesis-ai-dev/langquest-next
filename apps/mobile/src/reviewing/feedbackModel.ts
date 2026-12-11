@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { noteAnchorText, type AnchorLook } from './capture';
 
 /** What a note is on, as Feedback groups it, in the order the groups show. */
-export const FEEDBACK_GROUPS = ['recording', 'terms', 'study', 'change', 'helps', 'passage', 'replies'] as const;
+const FEEDBACK_GROUPS = ['recording', 'terms', 'study', 'change', 'helps', 'passage', 'replies'] as const;
 export type FeedbackGroup = (typeof FEEDBACK_GROUPS)[number];
 
 export function feedbackGroupOf(anchor: NoteAnchor): FeedbackGroup {

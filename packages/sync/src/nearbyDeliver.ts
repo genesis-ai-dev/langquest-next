@@ -12,17 +12,17 @@ import { ClientTooOldError, NotAuthorizedError, OfflineError, rejectCodeOf, type
  */
 
 /** Batches one sync delivers; the rest go on at the next, so delivery cannot hold the stream's turn for long. */
-export const DELIVER_BATCHES = 25;
+const DELIVER_BATCHES = 25;
 /** A stamp refused as too far ahead goes back to `nearby` once it is within this of the phone's time. */
 const AHEAD_MS = 86_400_000;
 /** The relay's two reasons a phone acts on by name: neither reads as a code `rejectCodeOf` knows. */
-export const STAMPED_AHEAD = 'stamped too far ahead';
-export const NOT_HERE_YET = 'departure not here yet';
+const STAMPED_AHEAD = 'stamped too far ahead';
+const NOT_HERE_YET = 'departure not here yet';
 /** A refusal that is the server's word (nearbyUpkeep's `SERVER_SAID`): Try again leaves it. */
 const SERVER_SAID = 'the server says: ';
 
 /** What one delivery did, for diagnostics: counts only. */
-export interface Delivered {
+interface Delivered {
   /** Events sent. */
   sent: number;
   /** Taken by the server as new, and confirmed here. */

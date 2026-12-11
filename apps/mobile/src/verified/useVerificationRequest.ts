@@ -9,7 +9,7 @@ import type { VerificationState } from './model';
 import { refreshOrgBadges } from './orgBadges';
 
 /** What the code check answered: waiting for LangQuest, or why not. */
-export type ConfirmAnswer = 'waiting' | 'wrong' | 'expired' | 'too_many' | 'no_code' | 'offline';
+type ConfirmAnswer = 'waiting' | 'wrong' | 'expired' | 'too_many' | 'no_code' | 'offline';
 
 export function useVerificationRequest(orgId: string, open: boolean) {
   const [state, setState] = useState<VerificationState | null>(null);

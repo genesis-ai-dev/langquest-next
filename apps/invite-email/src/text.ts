@@ -19,7 +19,7 @@ import th from './i18n/th.json';
 import tl from './i18n/tl.json';
 import zhHans from './i18n/zh-Hans.json';
 
-export type EmailText = typeof en;
+type EmailText = typeof en;
 type Partial2 = { [K in keyof EmailText]?: Partial<EmailText[K]> };
 
 export const EMAIL_CATALOGS: Record<string, Partial2> = {

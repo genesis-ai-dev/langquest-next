@@ -7,7 +7,7 @@ import { decodeHlc, derivePassage, unitTitle, type KindDef, type PassageState, t
 import { deriveKinds, kindOf, stepName } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { formatAgo, formatDay, nameInSentence } from '../i18n/format';
+import { formatAgo, nameInSentence } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { typedWords } from '../reviewing/capture';
 
@@ -76,12 +76,6 @@ export function isJustNow(hlc: string, now = Date.now()): boolean {
 export function outcomeText(kind: KindDef | undefined, outcome: ReviewView['outcome']): string {
   if (kind?.produces || outcome === 'recorded') return t('passage.view.outcome.recorded');
   return outcome === 'looks_good' ? t('passage.view.outcome.looksGood') : t('passage.view.outcome.needsChanges');
-}
-
-/** The same at the start of a line: "Looks good", "Needs changes", "Recorded". */
-export function outcomeTitle(kind: KindDef | undefined, outcome: ReviewView['outcome']): string {
-  if (kind?.produces || outcome === 'recorded') return t('passage.view.outcomeStart.recorded');
-  return outcome === 'looks_good' ? t('passage.view.outcomeStart.looksGood') : t('passage.view.outcomeStart.needsChanges');
 }
 
 /**

@@ -31,7 +31,7 @@ import { noteExpected } from '../diagnostics/report';
  */
 
 /** Find's times and retries, from JavaScript so the real-phone test can move them (5.12, Find; starting guesses). */
-export const NEARBY_FIND: FindTunables = {
+const NEARBY_FIND: FindTunables = {
   rotateMinMs: 240_000, rotateMaxMs: 360_000, scanStartGapMs: 6_000, scanRestartMs: 1_500_000, connectRetries: 2, connectable: 'always'
 };
 
@@ -58,7 +58,7 @@ async function keepHandedKey(actorId: string, orgId: string, languageId: string,
   return await keepFindKeys(actorId, JSON.stringify({ ...held, [where(orgId, languageId)]: next })) ? next : before;
 }
 
-export interface NearbyPieces {
+interface NearbyPieces {
   crypto: NearbyCrypto;
   signer: NearbySigner;
   chain: ChainLink[];
@@ -69,7 +69,7 @@ export interface NearbyPieces {
   orgSeqHere: number;
 }
 
-export type NearbyPiecesAnswer = { ok: true; pieces: NearbyPieces } | { ok: false; why: 'no-key' | 'no-certificate' };
+type NearbyPiecesAnswer = { ok: true; pieces: NearbyPieces } | { ok: false; why: 'no-key' | 'no-certificate' };
 
 /** Everything the room needs that is the phone's own, read once at each start. */
 export async function nearbyPiecesFor(o: { actorId: string; orgId: string; languageId: string; org: OrgState; inspectOrg: () => Promise<SyncInspection | null> }): Promise<NearbyPiecesAnswer> {
@@ -90,7 +90,7 @@ export async function nearbyPiecesFor(o: { actorId: string; orgId: string; langu
   return { ok: true, pieces: { crypto, signer, chain, gate, revoked, deviceId, findKey, orgSeqHere } };
 }
 
-export interface NearbyRoomArgs {
+interface NearbyRoomArgs {
   radio: PhoneRadio;
   pieces: NearbyPieces;
   language: NearbyLanguage;

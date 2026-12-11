@@ -4,22 +4,24 @@ import { hkdf } from '@noble/hashes/hkdf';
 import { hmac } from '@noble/hashes/hmac';
 import { sha256 } from '@noble/hashes/sha2';
 import { utf8ToBytes } from '@noble/hashes/utils';
+import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 
 /**
  * Nearby sync's cryptography on a phone (docs/nearby-sync-plan.md 5.5, 5.12):
  * sync's `NearbyCrypto`, written here because sync takes a platform's crypto
  * as an argument (decisions.md 104). Ed25519 and X25519 are `@noble/curves`,
- * SHA-256, HMAC and HKDF `@noble/hashes`, all plain JavaScript inside the
- * app: Hermes has no WebCrypto, and `digestStringAsync` would cross the
- * bridge once per event. Pure, with randomness passed in (`expo-crypto` on a
- * phone), so the tests check it against core's golden vectors as the phone
- * runs it. Nothing here keeps, logs or sends a key.
+ * SHA-256, HMAC and HKDF `@noble/hashes`, and ML-KEM-768 is
+ * `@noble/post-quantum`, all plain JavaScript inside the app: Hermes has no
+ * WebCrypto, and `digestStringAsync` would cross the bridge once per event.
+ * Pure, with randomness passed in (`expo-crypto` on a phone), so the tests
+ * check it against core's golden vectors as the phone runs it. Nothing here
+ * keeps, logs or sends a key. Ed25519 is unchanged.
  *
  * Shaped as `NearbyCrypto` without importing it: only a phone's own files import
  * the nearby entries, and they type this as that.
  */
 
-export type Random = (size: number) => Uint8Array;
+type Random = (size: number) => Uint8Array;
 
 /** Plain bytes on the wire: base64url with no padding (5.12). */
 export function base64url(bytes: Uint8Array): string {
@@ -83,7 +85,7 @@ export function signWith(seed: Uint8Array, message: Uint8Array): string {
 }
 
 /** What `NearbyCrypto` asks of a platform, for one install key. */
-export interface PhoneCrypto {
+interface PhoneCrypto {
   publicKey: string;
   sign(message: Uint8Array): Promise<string>;
   verify(publicKey: string, message: Uint8Array, signature: string): boolean;
@@ -93,7 +95,41 @@ export interface PhoneCrypto {
   x25519Pair(): { secret: Uint8Array; public: Uint8Array };
   /** Throws on a key X25519 will not take or an all-zero result; the session's opening reads either as a stranger. */
   x25519(secret: Uint8Array, theirPublic: Uint8Array): Uint8Array;
+  /** ML-KEM-768. The decapsulation key is not sent. Coins and the key seed come from `randomBytes`. */
+  mlkem768: {
+    pair(): { secret: Uint8Array; public: Uint8Array };
+    encapsulate(publicKey: Uint8Array, coins: Uint8Array): { cipherText: Uint8Array; sharedSecret: Uint8Array };
+    decapsulate(cipherText: Uint8Array, secret: Uint8Array): Uint8Array;
+  };
   randomBytes(size: number): Uint8Array;
+}
+
+/** ML-KEM-768 from `@noble/post-quantum`, seeded by the caller so Hermes needs no `crypto.getRandomValues`. */
+function mlkem768Of(random: Random): PhoneCrypto['mlkem768'] {
+  const seedLen = ml_kem768.lengths.seed;
+  const coinsLen = ml_kem768.lengths.msgRand;
+  if (seedLen !== 64 || coinsLen !== 32 || ml_kem768.lengths.publicKey !== 1184 || ml_kem768.lengths.secretKey !== 2400 || ml_kem768.lengths.cipherText !== 1088) {
+    throw new Error('ML-KEM-768 lengths are not FIPS 203.');
+  }
+  return {
+    pair: () => {
+      const { secretKey, publicKey } = ml_kem768.keygen(random(seedLen));
+      if (publicKey.length !== 1184 || secretKey.length !== 2400) throw new Error('ML-KEM-768 key is the wrong length.');
+      return { secret: secretKey, public: publicKey };
+    },
+    encapsulate: (publicKey, coins) => {
+      if (coins.length !== coinsLen || publicKey.length !== 1184) throw new Error('ML-KEM-768 encapsulation key or coins are the wrong length.');
+      const out = ml_kem768.encapsulate(publicKey, coins);
+      if (out.cipherText.length !== 1088 || out.sharedSecret.length !== 32) throw new Error('ML-KEM-768 encapsulation is the wrong length.');
+      return { cipherText: out.cipherText, sharedSecret: out.sharedSecret };
+    },
+    decapsulate: (cipherText, secret) => {
+      if (cipherText.length !== 1088 || secret.length !== 2400) throw new Error('ML-KEM-768 ciphertext or key is the wrong length.');
+      const shared = ml_kem768.decapsulate(cipherText, secret);
+      if (shared.length !== 32) throw new Error('ML-KEM-768 shared secret is 32 bytes.');
+      return shared;
+    }
+  };
 }
 
 /** The crypto of the install whose Ed25519 seed this is. */
@@ -111,6 +147,7 @@ export function phoneCryptoOf(seed: Uint8Array, random: Random): PhoneCrypto {
       return { secret, public: x25519.getPublicKey(secret) };
     },
     x25519: (secret, theirPublic) => x25519.getSharedSecret(secret, theirPublic),
+    mlkem768: mlkem768Of(random),
     randomBytes: random
   };
 }

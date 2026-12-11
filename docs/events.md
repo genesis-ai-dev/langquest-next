@@ -58,7 +58,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.BookNamesSelected` | itemId, docHash, language, names | register; the library book names (one set per language) this language uses, every name carried in; a book's own `BookNameSet` stays on top (decision 193) |
 | `v1.FlowSelected` | flowId, itemId, docHash, name | register; the selector emits kinds and `FlowStepSet` under `<flowId>/` |
 | `v1.FlowStepSet` / `v1.FlowStepRemoved` | stepId, order, kindIds[], checkpoint / stepId | register per step; removal is add-wins; kinds in one step run in parallel, a checkpoint is the only gate |
-| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? {what, into, action, checkedBy, from?}; `from` is the step whose newest content it is made from (none: the version; docs/decisions/2026-12-04-back-translation-in-stages.md) | register per kind; overrides the shipped kind of the same id |
+| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? {what, into, languoid?, action, checkedBy, from?}; `from` is the step whose newest content it is made from (none: the version; docs/decisions/2026-12-04-back-translation-in-stages.md); `languoid` {id, code} links `into` to the language list (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md) | register per kind; overrides the shipped kind of the same id |
 | `v1.ReviewTeamDefined` / `v1.ReviewTeamMemberSet` / `v1.ReviewTeamKindSet` | teamId, name / teamId, profileId, member / teamId, kindId (null = any) | register per team, per (team, profile), per team |
 | `v1.RecordingAdded` | recordingId, unitId, cards[{hash, durationMs}], kind | grow-only set; one event per id, earliest wins (decisions.md 75) |
 | `v1.TakeComposed` / `v1.TakeArchived` | takeId, unitId, cardHashes[], parentTakeId / takeId | grow-only set, one event per id, earliest wins (decisions.md 75) / flag, add-wins |
@@ -124,8 +124,24 @@ shape already in the catalog needs no decision; a new merge shape does
 A new event type needs, in the same change:
 
 - a type in `events.ts` (or `record.ts`) and its row in the catalog above;
-- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in the
-  SQL `validate_payload` and `event_privilege` (a new migration);
+- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in SQL,
+  in a new migration that restates only the event's family:
+  `_validate_payload_<family>` and `_event_privilege_<family>` (org,
+  languages, key_terms, library, passages, flow, recordings, reviews,
+  reference, files and log, first written in
+  `20261210091800_validation_by_event_family.sql`), each copied from the
+  newest migration that defines it. If the event belongs on the
+  organization stream, creates an entity (core `entityKeyOf`) or names a
+  file (core `filesNamedBy`), the same goes for its family's
+  `_org_event_types_<family>`, `_entity_key_<family>` or
+  `_event_files_<family>` (first written in
+  `20261210143100_event_lists_by_family.sql`; a family that has none yet
+  gets one). `validate_payload`, `event_privilege`, `_org_event_types`,
+  `_entity_key` and `_event_files` hand each event to its family and name
+  no event type, so a migration never restates them for an event; a new
+  family is a new function and one line in each that needs it
+  (`scripts/sqlValidation.test.ts`,
+  `docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md`).
   `scripts/record-parity-sql.ts` checks the SQL against core;
 - coverage in the order-independence and idempotence tests. They generate
   permutations, so adding the event to the fixture list is enough;

@@ -4,9 +4,8 @@ import { useMemo } from 'react';
 import type { Ctx } from '../shell/ctx';
 import type { IconName } from '../ui/kit';
 import { useLibrary, useLibraryDocs } from '../library/useLibrary';
-import { refKindOf } from '../reference/model';
+import { refKindOf, referenceKindName } from '../reference/model';
 import { docLanguage } from '../reference/languages';
-import { referenceKindName } from '../config/model';
 
 /** A help on a check, as a reviewer opens it: a note or document, a study guide, a Bible, or a key-word list (decision 172). */
 export interface HelpRow {

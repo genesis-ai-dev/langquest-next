@@ -47,8 +47,8 @@ describe('a video\'s look', () => {
     expect(steadyLine('- text: ٢٨ أكتوبر', 'ar')).toBe(steadyLine('- text: ٣ نوفمبر', 'ar'));
     expect(steadyLine('- text: 28 oct.', 'fr')).toBe(steadyLine('- text: 3 nov.', 'fr'));
     expect(steadyLine('- text: Octopus', 'en')).not.toBe(steadyLine('- text: Novopus', 'en'));
-    expect(steadyLine('- status: 3 waiting to upload')).toBeNull();
-    expect(lookOf(['- heading "Record"\n- status: 1 waiting to upload'])).toBe(lookOf(['- heading "Record"\n- status: All uploaded']));
+    expect(steadyLine('- status: 3 passages waiting to upload')).toBeNull();
+    expect(lookOf(['- heading "Record"\n- status: 1 passage waiting to upload'])).toBe(lookOf(['- heading "Record"\n- status: All uploaded']));
     // People who joined in the same second, listed either way round; and an unsteady line with what sits in it.
     const ruth = '- button "Ruth · joined Just now":\n  - text: Ruth · joined Just now\n  - img';
     const peter = '- button "Peter · joined 2 min ago":\n  - img\n  - text: Peter · joined 2 min ago';

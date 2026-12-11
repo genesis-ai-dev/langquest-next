@@ -1,6 +1,7 @@
 import { AnsweredError, parseAnswered, type Answered, type CardQuestion } from '../../../server/cardQuestions';
-import { CheckedError, parseChecked, type Checked, type DueResolve } from '../../../server/lineResolves';
+import { CheckedError, dueWithNow, parseChecked, type Checked, type DueResolve } from '../../../server/lineResolves';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
+import { serviceClient, type Env } from './env';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -26,7 +27,7 @@ export const CARD_QUESTIONS_RULE: OidcRule = {
   workflowRef: `${REPOSITORY}/.github/workflows/card-questions.yml@refs/heads/main`
 };
 /** Twenty answers of 8000 characters fit well under this. */
-export const CARD_QUESTIONS_MAX_BYTES = 256 * 1024;
+const CARD_QUESTIONS_MAX_BYTES = 256 * 1024;
 
 export interface CardQuestionsDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
@@ -81,4 +82,39 @@ export async function handleCardQuestions(request: Request, deps: CardQuestionsD
   // The run the token names is the run the workflow says it is.
   if (!answered.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
   return json(200, await deps.done(answered));
+}
+
+/**
+ * The door's database calls with the service role (index.ts). Resolved lines are checked only where the
+ * admin Worker shows its lines (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
+ */
+export function cardQuestionsDeps(env: Env, verify: CardQuestionsDeps['verify']): CardQuestionsDeps {
+  return {
+    verify,
+    waiting: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_card_questions_waiting');
+      if (error) throw new Error(`ops_card_questions_waiting: ${error.message}`);
+      return data ?? [];
+    },
+    done: async (answered) => {
+      const { data, error } = await serviceClient(env).rpc('ops_card_questions_done', { p: answered });
+      if (error) throw new Error(`ops_card_questions_done: ${error.message}`);
+      return data as { taken: number; answered: number };
+    },
+    // Resolved lines for Claude to check, each with its line's words now
+    // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
+    ...(env.OPS_LINES?.shown ? {
+      dueResolves: async () => {
+        const { data, error } = await serviceClient(env).rpc('ops_line_resolves_due');
+        if (error) throw new Error(`ops_line_resolves_due: ${error.message}`);
+        if (!Array.isArray(data) || !data.length) return [];
+        return dueWithNow(data, (await env.OPS_LINES?.shown?.()) ?? []);
+      },
+      checked: async (checked: Checked) => {
+        const { data, error } = await serviceClient(env).rpc('ops_line_resolves_checked', { p: checked });
+        if (error) throw new Error(`ops_line_resolves_checked: ${error.message}`);
+        return { checked: Number(data) || 0 };
+      }
+    } : {})
+  };
 }

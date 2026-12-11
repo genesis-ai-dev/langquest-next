@@ -4,6 +4,7 @@
 import type { NoteAnchor, PassageNote, PassageState, LanguageState } from '@langquest-next/core';
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
+import { firstName } from '../ui/people';
 import { replyAnchor, summaryLine, type AnchorLook } from './capture';
 import { verseLabel, type PartChoices } from './noteOnModel';
 
@@ -13,11 +14,6 @@ import { verseLabel, type PartChoices } from './noteOnModel';
  * verses, and the line that says where ends with what is picked; `top` is what the sheet shows of the thing above the note.
  */
 export interface Noting { anchor: NoteAnchor; title: string; where: string; sub?: string; part?: PartChoices; top?: ReactNode }
-
-/** The first word of a name: "Tom" for "Tom Lee"; the whole name when it has no space. */
-export function firstName(name: string): string {
-  return name.split(' ')[0] ?? name;
-}
 
 /** The sheet for replying to `note`, written by `authorName`: `where` is the lines that say what it is about. */
 export function replyNoting(note: PassageNote, authorName: string, where: (string | false | null | undefined)[]): Noting {

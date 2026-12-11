@@ -1,6 +1,6 @@
 // What the break-up screens do with templates: adopt a way, make one the language's own,
 // publish a change, and who uses each (breakup/useBreakup.ts holds the hooks).
-import { newCommandId, CommandError, languageName, orgLanguages, privilegesFor, selectTemplateSpecs, templateBooks, type EventSpec, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
+import { newCommandId, CommandError, languageName, publishToLibrary, selectTemplateSpecs, type EventSpec, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import type { LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
@@ -18,7 +18,7 @@ import { copyName, copyOffOps, planChange, type TemplateUser } from './model';
  */
 export async function adoptWay(lib: ReturnType<typeof useLibrary>, c: LibraryChoice): Promise<string> {
   if (c.source === 'ours') return c.item.itemId;
-  return c.shared.subscribable ? lib.subscribe(c.shared, true) : lib.copy(c.shared);
+  return lib.adopt(c.shared);
 }
 
 /**
@@ -26,7 +26,7 @@ export async function adoptWay(lib: ReturnType<typeof useLibrary>, c: LibraryCho
  * of its own whose current version is already that document ("FIA
  * passages, other books by chapter" made for an earlier language).
  */
-export async function ownTemplate(ctx: Ctx, lib: ReturnType<typeof useLibrary>, c: { doc: TemplateDoc; name: string; from: LibraryItemView | null; fromHash: string }): Promise<{ itemId: string; docHash: string }> {
+async function ownTemplate(ctx: Ctx, lib: ReturnType<typeof useLibrary>, c: { doc: TemplateDoc; name: string; from: LibraryItemView | null; fromHash: string }): Promise<{ itemId: string; docHash: string }> {
   const { text, hash } = await prepareDoc(c.doc);
   const existing = lib.items('template').find((it) => !it.archived && it.source !== 'subscription' && it.current === hash);
   if (existing) return { itemId: existing.itemId, docHash: hash };
@@ -35,8 +35,7 @@ export async function ownTemplate(ctx: Ctx, lib: ReturnType<typeof useLibrary>, 
   const orgName = ctx.org.state?.org?.value.name ?? '';
   const ops = c.from
     ? copyOffOps({ orgId: ctx.language.orgId, orgName, item: c.from, itemId, name: c.name, from: c.fromHash, next: hash })
-    : [{ type: 'v1.LibraryItemDefined' as const, payload: { itemId, kind: 'template' as const, name: c.name, description: c.doc.description } },
-      { type: 'v1.LibraryVersionPublished' as const, payload: { itemId, kind: 'template' as const, docHash: hash } }];
+    : publishToLibrary(null, { itemId, kind: 'template', name: c.name, description: c.doc.description, docHash: hash });
   for (const op of ops) await ctx.org.append(op.type, op.payload as never);
   void flushOutbox(ctx.language.orgId).catch((e: unknown) => noteExpected('library upload', e));
   return { itemId, docHash: hash };

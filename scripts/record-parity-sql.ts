@@ -2,8 +2,9 @@
  * SQL that holds the server's validate_payload, privilege table and
  * language-of-event rule to core's, for every event type in the fixtures
  * (both streams) plus broken variants of each (every field missing,
- * wrong-typed or null, and the edge cases each type has). The fitness
- * function for invariant 11; `npm run db:test` runs it.
+ * wrong-typed or null, and the edge cases each type has), and checks that
+ * the rows reach every family function the first two hand events to. The
+ * fitness function for invariant 11; `npm run db:test` runs it.
  */
 import { writeFileSync } from 'node:fs';
 import {
@@ -90,7 +91,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       break;
     case 'v1.ReviewKindDefined': {
       const made = { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'consultant' };
-      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } });
+      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } },
+        ...[{ id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'eng' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'stan1293' }, { id: 'x', code: 'eng' },
+          { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'ENG' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1' }, { code: 'eng' }, 'eng', null, []]
+          .map((languoid) => ({ ...p, produces: { ...made, languoid } })));
       break;
     }
     case 'v1.RecordingAdded':
@@ -182,6 +186,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.FlowSelected':
       for (const flowId of ['a/b', 'a@b', 'a b']) variants.push({ ...p, flowId });
       variants.push({ ...p, docHash: 'abc' }, { ...p, docHash: HASH });
+      break;
+    case 'v1.MaterialFieldSet':
+      // A field said aloud names its file; the fixtures only write text.
+      variants.push({ ...p, blobHash: HASH }, { materialId: p['materialId'], fieldId: p['fieldId'], blobHash: HASH });
       break;
     case 'v1.MaterialDefined':
       variants.push({ ...p, scope: { teamId: 'x' } }, { ...p, scope: { unitId: '' } }, { ...p, scope: [] }, { ...p, scope: { unitId: 5 } },
@@ -372,12 +380,34 @@ const accessRows = {
   members: accessMembers
 };
 
-writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `do $$ declare r jsonb; begin
-  for r in select * from jsonb_array_elements(${sql(rows)}) loop
+writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `create temp table parity_rows as select value as r from jsonb_array_elements(${sql(rows)});
+do $$ declare r jsonb; f text; reached boolean; begin
+  for r in select x.r from parity_rows x loop
     if (public.validate_payload(r->>'type', r->'payload') is null) is distinct from (r->>'valid')::boolean then
       raise exception 'validate_payload disagrees with core: % (sql says %)', r, public.validate_payload(r->>'type', r->'payload');
     end if;
   end loop;
+  -- validate_payload, event_privilege, _entity_key, _event_files and _org_event_types hand
+  -- each event to its family's function (20261210091800_validation_by_event_family.sql,
+  -- 20261210143100_event_lists_by_family.sql). Each family refuses some payload above, names a
+  -- privilege, an entity or a file for some event, or lists some type, so the checks below
+  -- prove every one.
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and (starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_') or starts_with(p.proname, '_entity_key_')) loop
+    execute format('select exists (select 1 from parity_rows x where public.%I(x.r->>''type'', x.r->''payload'') is not null)', f) into reached;
+    if not reached then raise exception '% answers null for every row: add its events to packages/core/test/fixtures.ts', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_event_files_') loop
+    execute format('select exists (select 1 from parity_rows x, public.%I(x.r->>''type'', x.r->''payload''))', f) into reached;
+    if not reached then raise exception '% names no file for any row: add an event that names one to packages/core/test/fixtures.ts or to the variants above', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_org_event_types_') loop
+    execute format('select cardinality(public.%I()) > 0', f) into reached;
+    if not reached then raise exception '% lists no type', f; end if;
+  end loop;
+  if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_validate_payload_')) < 2 then
+    raise exception 'no family functions of validate_payload found';
+  end if;
   for r in select * from jsonb_array_elements(${sql(perms)}) loop
     if public.role_may_emit_event(r->>'role', r->>'type', r->'payload') is distinct from (r->>'allowed')::boolean then
       raise exception 'role_may_emit_event disagrees with core: %', r;

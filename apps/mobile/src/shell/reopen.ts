@@ -1,21 +1,26 @@
-// Keeps the page open before an update's restart (reopenModel.ts says what
-// is reopened). Only an update's restart keeps one: an app opened by the
-// person starts on its home as before. Reading it back is reopenTake.ts,
-// loaded only when the app starts, so a first visit does not carry it.
+// Keeps the page that is open, so a restart opens it again (reopenModel.ts
+// says what is reopened). Phones keep it on each move and when the app leaves
+// the screen (useKeepOpenPage.ts); the update line keeps it just before its
+// restart, in a browser too. Reading it back is reopenTake.ts, loaded only
+// when the app starts, so a first visit does not carry it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
 import { navRef } from './nav';
+import { keptValue } from './reopenKept';
 
 export const REOPEN_KEY = 'reopen:v1';
 
-/** Keep the screens open now, for the restart that follows: each one and its text params, oldest first. Never throws. */
-export async function keepPageForRestart(): Promise<void> {
+let owner: { actor?: string; build?: string | null } = {};
+
+/** Who the kept page belongs to, and the store build that keeps it (useKeepOpenPage.ts sets it on phones). */
+export function setKeptPageOwner(o: { actor: string; build: string | null }): void {
+  owner = o;
+}
+
+/** Keep the screens open now: each one and its text params, oldest first. Never throws. */
+export async function keepOpenPage(): Promise<void> {
   if (!navRef.isReady()) return;
-  const routes = (navRef.getRootState()?.routes ?? []).map((r) => {
-    const params = Object.entries((r.params ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string');
-    return params.length ? { screen: r.name, params: Object.fromEntries(params) } : { screen: r.name };
-  });
-  if (routes.length === 0) return;
-  await AsyncStorage.setItem(REOPEN_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), routes }))
-    .catch((e: unknown) => noteExpected('reopen: keep', e, 'write'));
+  const raw = keptValue(navRef.getRootState()?.routes ?? [], Date.now(), owner);
+  if (raw === null) return;
+  await AsyncStorage.setItem(REOPEN_KEY, raw).catch((e: unknown) => noteExpected('reopen: keep', e, 'write'));
 }

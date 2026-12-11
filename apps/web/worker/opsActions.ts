@@ -35,10 +35,12 @@ import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
  * too. Suspending, deleting, moderating and granting stay in the CLIs.
  */
 
-export type Action =
+type Action =
   | { kind: 'feedback'; id: string; status: 'new' | 'seen' | 'done' }
   | { kind: 'run'; key: JobKey }
   | { kind: 'verification'; id: string; decision: 'grant' | 'decline' }
+  /** A language the language list lacks: added to it as asked, or declined (docs/languoids.md). */
+  | { kind: 'language-request'; id: string; decision: 'add' | 'decline' }
   /** Connect YouTube: Google's page for choosing a channel, for this person. */
   | { kind: 'youtube-start' }
   /** What Google sent back from that page, which the dashboard's callback handed to the page. */
@@ -102,7 +104,7 @@ export type Action =
   | RoadmapAction;
 
 /** A line as the page showed it when the admin tapped Resolved (migration 20261124013000_ops_line_resolves.sql). */
-export interface ResolvedLine {
+interface ResolvedLine {
   /** '<key>[:<subject>]' (apps/admin/src/alertKinds.ts alertId). */
   line: string;
   /** The part whose answer holds the line. */
@@ -115,11 +117,11 @@ export interface ResolvedLine {
   text: string | null;
 }
 
-export type ActionResult =
+type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-export interface ActionDeps {
+interface ActionDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -128,6 +130,8 @@ export interface ActionDeps {
   runJob(key: JobKey): Promise<'started' | 'running' | 'disabled'>;
   /** A waiting blue check request granted or declined, by this staff member: `granted`, `declined`, or why not. */
   decideVerification(id: string, grant: boolean, profileId: string): Promise<string>;
+  /** A waiting language request added to the language list or declined, by this staff member: `added`, `declined`, or why not. */
+  decideLanguageRequest(id: string, add: boolean, profileId: string): Promise<string>;
   record(row: { profileId: string; action: string; target: string; result: 'ok' | 'refused' | 'error'; detail?: string }): Promise<void>;
   /** The OAuth client and where Google sends people back; null where YouTube is not set up (preview, a local Worker). */
   youtube: { client: Client; redirectUri: string; fetcher: Fetch } | null;
@@ -189,24 +193,24 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** A Linear issue's id (LAN-12). */
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 /** The most issues one read of their states asks Linear about (one page of Linear's answer). */
-export const ISSUE_STATES_MAX = 100;
+const ISSUE_STATES_MAX = 100;
 /** More than every video in every language at once (47 × 15), so one Publish can send them all. */
 export const PUBLISH_MAX = 2000;
 /** The longest note, edited detail and reason the dashboard sends. */
-export const NOTE_MAX = 2000;
-export const DETAIL_MAX = 4000;
-export const REASON_MAX = 500;
+const NOTE_MAX = 2000;
+const DETAIL_MAX = 4000;
+const REASON_MAX = 500;
 /** The longest problem line an instruction's card sends, and the most inputs it names. */
-export const PROBLEM_MAX = 200;
-export const INSTRUCTION_INPUTS_MAX = 20;
+const PROBLEM_MAX = 200;
+const INSTRUCTION_INPUTS_MAX = 20;
 /** A line's id (alertKinds.ts alertId): its kind, and its subject after a colon. */
-export const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
+const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
 const PART = /^[a-z0-9_]{1,40}$/;
 const LEVELS = new Set(['urgent', 'problem', 'watch']);
 /** The most lines one tap resolves: an Overview row holds a part's lines of one kind. */
-export const RESOLVE_MAX = 20;
-export const LINE_TITLE_MAX = 300;
-export const LINE_TEXT_MAX = 1000;
+const RESOLVE_MAX = 20;
+const LINE_TITLE_MAX = 300;
+const LINE_TEXT_MAX = 1000;
 
 function resolvedLines(input: unknown): ResolvedLine[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > RESOLVE_MAX) return null;
@@ -246,6 +250,7 @@ export function parseAction(input: unknown): Action | null {
   }
   const d = (input as { decision?: unknown }).decision;
   if (a.kind === 'verification' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'grant' || d === 'decline')) return { kind: 'verification', id: a.id, decision: d };
+  if (a.kind === 'language-request' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'add' || d === 'decline')) return { kind: 'language-request', id: a.id, decision: d };
   if (a.kind === 'youtube-start') return { kind: 'youtube-start' };
   const f = input as { language?: unknown; on?: unknown };
   if (a.kind === 'tutorial-filming' && typeof f.language === 'string' && FILMED.has(f.language) && typeof f.on === 'boolean') {
@@ -336,7 +341,7 @@ export function parseAction(input: unknown): Action | null {
  */
 export const ACTION_NAMES = [
   'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
-  'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'issue_info', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
@@ -352,6 +357,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
   switch (action.kind) {
     case 'feedback': return { name: `feedback_${action.status}`, target: action.id };
     case 'verification': return { name: `verification_${action.decision}`, target: action.id };
+    case 'language-request': return { name: `language_request_${action.decision}`, target: action.id };
     case 'run': return { name: NAMES.run, target: action.key };
     case 'tutorials-publish': return { name: NAMES[action.kind], target: `${action.items.length} videos` };
     case 'tutorial-note': return { name: NAMES[action.kind], target: action.tutorial ?? 'no video' };
@@ -411,6 +417,13 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     if (action.kind === 'verification') {
       const answer = await deps.decideVerification(action.id, action.decision === 'grant', who.profileId);
       const done = answer === (action.decision === 'grant' ? 'granted' : 'declined');
+      await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
+      return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
+        : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
+    }
+    if (action.kind === 'language-request') {
+      const answer = await deps.decideLanguageRequest(action.id, action.decision === 'add', who.profileId);
+      const done = answer === (action.decision === 'add' ? 'added' : 'declined');
       await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
       return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
         : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
@@ -641,7 +654,7 @@ export async function instructIssue(issue: string, text: string, by: string,
 }
 
 /** The service-role wiring of `act`, for the entrypoint. */
-export function actionDeps(env: Env): ActionDeps {
+function actionDeps(env: Env): ActionDeps {
   const db = () => serviceClient(env);
   return {
     whoIs: async (token) => {
@@ -670,6 +683,13 @@ export function actionDeps(env: Env): ActionDeps {
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);
+      return String(data);
+    },
+    decideLanguageRequest: async (id, add, profileId) => {
+      const { data, error } = add
+        ? await db().rpc('languoid_request_add', { p_request: id, p_by: profileId })
+        : await db().rpc('languoid_request_decline', { p_request: id, p_by: profileId });
+      if (error) throw new Error(`languoid_request_${add ? 'add' : 'decline'}: ${error.message}`);
       return String(data);
     },
     youtube: env.YOUTUBE_CLIENT_ID && env.YOUTUBE_CLIENT_SECRET && env.API_URL

@@ -1,18 +1,18 @@
 import {
-  newCommandId, CommandError, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
+  archiveLibraryItem, newCommandId, CommandError, pinLibraryVersion, setLibrarySharing, isTemplateDoc, libraryItems, libraryItemView, selectFlowSpecs, selectTemplateSpecs,
   type FlowDoc, type LibraryDoc, type LibraryItemView, type LibraryKind, type LanguageState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
 import * as server from '../server/library';
 import { cachedDoc, flushOutbox, heldDoc, keepNewDoc, loadDocs, onDocs, prepareDoc } from './docStore';
 import { adoptError, uploadRefusal } from './failureModel';
+import { LibraryWaitContext } from './libraryWaitContext';
 import { copyOps, followOps, mayWriteLibrary, newItemId, publishOps, readRetryMs, subscribeOps, type LibraryOp, type SharedItem } from './model';
-import { SHARED_TEAMMATE_PREFIX } from './sharedKeys';
+import { keptSharedList, serverSharedList } from './sharedLists';
 
 /**
  * The organization's library for screens (docs/library.md): its items, the
@@ -56,32 +56,29 @@ export function useLibrary(ctx: Ctx) {
   const publishHeld = useCallback(async (items: readonly { itemId: string; kind: LibraryKind; name: string; description: string; docHash: string; note?: string }[], share: boolean) => {
     for (const c of items) {
       await run(publishOps(library ?? {}, c));
-      const it = libraryItemView(library ?? {}, c.itemId);
-      if (share && !(it?.shared && it.subscribable)) {
-        await run([{ type: 'v1.LibrarySharingSet', payload: { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true } }]);
-      }
+      if (share) await run(setLibrarySharing({ library: library ?? {} }, { itemId: c.itemId, kind: c.kind, shared: true, subscribable: true }));
     }
   }, [library, run]);
 
   const setSharing = useCallback((it: LibraryItemView, shared: boolean, subscribable: boolean) =>
-    run([{ type: 'v1.LibrarySharingSet', payload: { itemId: it.itemId, kind: it.kind, shared, subscribable: shared && subscribable } }]), [run]);
+    run(setLibrarySharing({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, shared, subscribable })), [library, run]);
 
   const archive = useCallback((it: LibraryItemView, archived: boolean) =>
-    run([{ type: 'v1.LibraryItemArchived', payload: { itemId: it.itemId, kind: it.kind, archived } }]), [run]);
+    run(archiveLibraryItem({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, archived })), [library, run]);
 
   /** Get access to a shared version (and what it depends on) before naming it here. A collection's guides stay on the server (`loadDocs`). */
-  const adopt = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
+  const access = useCallback(async (s: SharedItem, hash = s.latest_hash) => {
     const { error } = await server.adopt(orgId, s.org_id, s.item_id, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
   }, [orgId]);
 
   const copy = useCallback(async (s: SharedItem) => {
-    await adopt(s);
+    await access(s);
     const itemId = newItemId(s.name, Crypto.randomUUID());
     await run(copyOps(s, itemId));
     return itemId;
-  }, [adopt, run]);
+  }, [access, run]);
 
   /** Make a followed item this organization's own, from the version it is at (readable here even if the owner stopped sharing). */
   const copyFollowed = useCallback(async (it: LibraryItemView) => {
@@ -96,11 +93,17 @@ export function useLibrary(ctx: Ctx) {
   }, [run]);
 
   const subscribe = useCallback(async (s: SharedItem, autoUpdate: boolean) => {
-    await adopt(s);
+    await access(s);
     const { itemId, ops } = subscribeOps(s, autoUpdate, library ?? {});
     await run(ops);
     return itemId;
-  }, [adopt, run, library]);
+  }, [access, run, library]);
+
+  /**
+   * Take another organization's item into this one: followed, with automatic
+   * updates, or copied when its owner does not allow following. Its item id here.
+   */
+  const adopt = useCallback((s: SharedItem) => (s.subscribable ? subscribe(s, true) : copy(s)), [subscribe, copy]);
 
   const follow = useCallback((itemId: string, change: { autoUpdate?: boolean; active?: boolean }) =>
     run(followOps(library ?? {}, itemId, change)), [library, run]);
@@ -112,8 +115,8 @@ export function useLibrary(ctx: Ctx) {
     const { error } = await server.adopt(orgId, sub.sourceOrgId, sub.sourceItemId, hash);
     if (error) throw adoptError(error);
     await loadDocs(orgId, [hash]);
-    await run([{ type: 'v1.LibraryPinned', payload: { itemId: it.itemId, kind: it.kind, docHash: hash } }]);
-  }, [orgId, run]);
+    await run(pinLibraryVersion({ library: library ?? {} }, { itemId: it.itemId, kind: it.kind, docHash: hash }));
+  }, [orgId, library, run]);
 
   /**
    * The events that make a language use an item's current version (template or flow).
@@ -143,7 +146,7 @@ export function useLibrary(ctx: Ctx) {
   /** May this person write the organization's library for this kind (organization scope, `mayWriteLibrary`)? */
   const canWrite = useCallback((kind: LibraryKind) => mayWriteLibrary(orgState ?? null, ctx.session.actorId, kind), [orgState, ctx.session.actorId]);
 
-  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, follow, takeUpdate, applySpecs, canWrite };
+  return { orgId, items, item, publish, publishHeld, setSharing, archive, copy, copyFollowed, subscribe, adopt, follow, takeUpdate, applySpecs, canWrite };
 }
 
 /**
@@ -151,8 +154,11 @@ export function useLibrary(ctx: Ctx) {
  * `read(hash)`: a read of it here has finished, so if it is not in hand the server has none; a read
  * that failed (offline, with the document not on this device) is not an answer. `again`: when it
  * changes the read is asked again, as when the device comes back online after a read that failed.
+ * `first`: what the person is looking at, which waits behind no longer read (`loadDocs`).
+ * Under `LibraryWaitContext` nothing is read (what is in memory is still given) and it is pending.
  */
-export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; again?: string | number | boolean } = {}) {
+export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; first?: boolean; again?: string | number | boolean } = {}) {
+  const waiting = useContext(LibraryWaitContext);
   const key = [...new Set(hashes.filter(Boolean))].sort().join(',');
   const [revision, bump] = useState(0);
   const [error, setError] = useState('');
@@ -165,7 +171,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
   // A teammate's phone may hand over a guide this screen waits for, kept on disk only (docStore's
   // `READ_WHEN_NEEDED`): when documents arrive, read from this phone what the screen still lacks.
   useEffect(() => {
-    if (!key || revision === 0) return;
+    if (!key || revision === 0 || waiting) return;
     const lacking = key.split(',').filter((h) => !cachedDoc(h));
     if (lacking.length === 0) return;
     let active = true;
@@ -177,9 +183,9 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       bump((n) => n + 1);
     });
     return () => { active = false; };
-  }, [key, revision]);
+  }, [key, revision, waiting]);
   useEffect(() => {
-    if (!key) return;
+    if (!key || waiting) return;
     let active = true;
     setPendingKey(key);
     void (async () => {
@@ -187,7 +193,7 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       // times: one failure left New language's review step at "No ways to check" (LAN-254).
       for (let i = 0; active; i++) {
         try {
-          await loadDocs(orgId, key.split(','), opts.deps === false ? { deps: false } : {});
+          await loadDocs(orgId, key.split(','), { ...(opts.deps === false ? { deps: false } : {}), ...(opts.first ? { first: true } : {}) });
           if (active) {
             setError('');
             for (const hash of key.split(',')) answered.current.add(hash);
@@ -207,28 +213,30 @@ export function useLibraryDocs(orgId: string, hashes: (string | null | undefined
       if (active) setPendingKey((k) => (k === key ? '' : k));
     })();
     return () => { active = false; };
-  }, [orgId, key, opts.deps, opts.again]);
+  }, [orgId, key, opts.deps, opts.first, opts.again, waiting]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `get` whenever documents arrive, so memos that read through it recompute
   const get = useCallback(<T extends LibraryDoc = LibraryDoc>(hash: string | null | undefined) => cachedDoc(hash) as T | null, [revision]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- A new `read` whenever a read finishes, so memos that ask it recompute
   const read = useCallback((hash: string | null | undefined) => !!hash && answered.current.has(hash), [answers]);
-  return { get, read, error, revision, pending: !!key && pendingKey === key };
+  return { get, read, error, revision, pending: !!key && (waiting || pendingKey === key) };
 }
 
 /**
  * What other organizations share, of one kind: from the server when
- * connected, else the last list this phone saw.
+ * connected, else the last list this phone saw. Hooks asking for the same
+ * kind at once share one read (sharedLists.ts). Under `LibraryWaitContext`
+ * nothing is read and it is not loaded.
  */
 export function useSharedItems(kind: LibraryKind, orgId: string, enabled = true) {
+  const waiting = useContext(LibraryWaitContext);
   const [rows, setRows] = useState<SharedItem[]>([]);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const key = `library-shared:${kind}`;
   const refresh = useCallback(async () => {
     let cached = false;
     try {
-      const kept = await AsyncStorage.getItem(key);
-      if (kept) { setRows(JSON.parse(kept)); cached = true; }
+      const kept = await keptSharedList(kind);
+      if (kept) { setRows(kept); cached = true; }
     } catch (e) {
       noteExpected('shared library', e);
     }
@@ -236,15 +244,9 @@ export function useSharedItems(kind: LibraryKind, orgId: string, enabled = true)
     // under load left New language's review step at "No ways to check" for good (LAN-254).
     for (let i = 0; ; i++) {
       try {
-        const { data, error: failed } = await server.allSharedItems(kind);
-        if (failed) throw new Error(failed.message);
-        const list = ((data ?? []) as SharedItem[]).filter((r) => r.org_id !== orgId);
-        setRows(list);
+        setRows(await serverSharedList(kind, orgId));
         setError('');
         setLoaded(true);
-        await AsyncStorage.setItem(key, JSON.stringify(list)).catch((e: unknown) => noteExpected('shared library', e));
-        // The server's list replaces any rows a teammate's phone gave (review item 9).
-        await AsyncStorage.removeItem(`${SHARED_TEAMMATE_PREFIX}${kind}`).catch((e: unknown) => noteExpected('shared library', e));
         return;
       } catch (e) {
         noteExpected('shared library', e);
@@ -257,8 +259,8 @@ export function useSharedItems(kind: LibraryKind, orgId: string, enabled = true)
       }
     }
     setLoaded(true);
-  }, [key, kind, orgId]);
-  useEffect(() => { if (enabled) void refresh(); }, [enabled, refresh]);
+  }, [kind, orgId]);
+  useEffect(() => { if (enabled && !waiting) void refresh(); }, [enabled, waiting, refresh]);
   return useMemo(() => ({ rows, error, loaded, refresh }), [rows, error, loaded, refresh]);
 }
 

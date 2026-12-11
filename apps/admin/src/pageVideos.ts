@@ -7,8 +7,8 @@
  * Claude suggests for a comment is copied from its card and posted by a
  * person on YouTube; the card then takes Done, or No reply needed.
  * Plain JavaScript inside page.ts's script, like pageFixes.ts, after
- * pageOps.ts (its VIDEOS, markDetail, perform and the timeline's
- * zoom); everything shown is escaped.
+ * pageOps.ts's script (perform in pageOpsActions.ts; VIDEOS, markDetail
+ * and the timeline's zoom in pageOpsVideos.ts); everything shown is escaped.
  */
 
 /** The look, inside page.ts's style element. */
@@ -137,7 +137,7 @@ function rowMark(v, cards) {
 }
 `;
 
-/** Drawing; uses the page's helpers (esc, num, when, table, languageName, say, perform, annotate, $) and pageOps.ts's video state and cards. */
+/** Drawing; uses the page's helpers (esc, num, when, table, languageName, say, perform, annotate, $) and pageOpsVideos.ts's video state and cards. */
 export const VIDEO_SCRIPT = String.raw`
 let videoTab = null;
 /**

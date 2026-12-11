@@ -3,7 +3,8 @@ import { HlcClock } from '../src/hlc';
 import { commands } from '../src/commands';
 import { foldLanguage as fold } from '../src/reducer';
 import { emptyLanguageState as emptyState } from '../src/state';
-import { deriveKinds, derivePassage, madeFromStep, newestContent } from '../src/passage';
+import { derivePassage, newestContent } from '../src/passage';
+import { deriveKinds, madeFromStep } from '../src/passageFlow';
 import { highlightsFor } from '../src/passageLines';
 import type { KindDef } from '../src/record';
 import { validateEvent } from '../src/validate';
@@ -87,6 +88,20 @@ describe('back translation in stages', () => {
     const [k] = l.events.filter((x) => x.type === 'v1.ReviewKindDefined' && (x.payload as { produces?: unknown }).produces);
     const made = (k!.payload as EventPayloads['v1.ReviewKindDefined']).produces!;
     expect(validateEvent({ ...k!, payload: { ...(k!.payload as object), produces: { ...made, from: '' } } } as AnyEvent)).toMatch(/from must be/);
+  });
+
+  it("takes a step's language linked to the language list, and refuses a link without its id or code", () => {
+    const l = language();
+    swahili(l, 'sw1');
+    const [k] = l.events.filter((x) => x.type === 'v1.ReviewKindDefined' && (x.payload as { produces?: unknown }).produces);
+    const made = (k!.payload as EventPayloads['v1.ReviewKindDefined']).produces!;
+    const withLink = (languoid: unknown) => validateEvent({ ...k!, payload: { ...(k!.payload as object), produces: { ...made, languoid } } } as AnyEvent);
+    const id = 'db0ae9dd-35f5-4f04-8f2e-e014c7fb0110';
+    expect(withLink({ id, code: 'swh' })).toBeNull();
+    expect(withLink({ id, code: 'kabw1234' })).toBeNull();
+    for (const bad of [{ id }, { code: 'swh' }, { id: 'swh', code: 'swh' }, { id, code: 'SWH' }, { id, code: '' }, 'swh', null]) {
+      expect(withLink(bad), JSON.stringify(bad)).toMatch(/languoid needs/);
+    }
   });
 
   it('a step names the step it is made from', () => {

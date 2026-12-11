@@ -1,4 +1,4 @@
-import { MANAGED_DOMAIN, makeSignInName } from '../_shared/accounts.ts';
+import { INVITE_REFUSALS, MANAGED_DOMAIN, makeSignInName } from '../_shared/accounts.ts';
 import { headers, reply, serviceClient, signInAs } from '../_shared/session.ts';
 
 /**
@@ -17,14 +17,6 @@ import { headers, reply, serviceClient, signInAs } from '../_shared/session.ts';
  */
 const REPEAT_MS = 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** What a dead invite means, in the words the app already shows (heldInvite.ts outcomeOfError). */
-const DEAD: Record<string, string> = {
-  expired: 'invite expired',
-  used: 'invite already used',
-  not_found: 'invite not found',
-  retired: 'invite role is no longer available'
-};
 
 function randomPassword(): string {
   // Never shown or stored anywhere: the account signs in with codes, or with
@@ -60,7 +52,7 @@ Deno.serve(async (request) => {
     const preview = await service.rpc('preview_invite', { p_token: token });
     if (preview.error) return reply({ error: 'Unable to join right now. Please retry.' }, 503);
     const p = preview.data as { status: string; label?: string | null; group?: boolean };
-    if (p.status !== 'ok') return reply({ error: DEAD[p.status] ?? 'invite not found', status: p.status }, 410);
+    if (p.status !== 'ok') return reply({ error: INVITE_REFUSALS[p.status] ?? 'invite not found', status: p.status }, 410);
     // A one-person invite names the person; a group invite asks them.
     name = (p.label && !p.group ? p.label : typeof typedName === 'string' ? typedName : '').trim();
     if (name.length < 1 || name.length > 100) return reply({ error: 'Type your name to join.', needsName: true }, 400);
@@ -95,7 +87,8 @@ Deno.serve(async (request) => {
   const joined = await service.rpc('redeem_invite_for', { p_actor: profileId, p_token: token });
   if (joined.error) {
     const message = joined.error.message;
-    const dead = Object.values(DEAD).find((m) => message.includes(m));
+    // What a dead invite means, in the words the app already shows (heldInvite.ts outcomeOfError).
+    const dead = Object.values(INVITE_REFUSALS).find((m) => message.includes(m));
     if (dead) {
       // The invite ran out between the preview and now: the new account has no use.
       if (name !== null) await service.auth.admin.deleteUser(profileId);

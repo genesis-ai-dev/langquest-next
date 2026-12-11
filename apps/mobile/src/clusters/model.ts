@@ -2,39 +2,16 @@
 // some of its languages. Nothing here touches a language's stream, people
 // or setup; a cluster is two kinds of organization event, a name and a tag
 // per (language, cluster). Pure: the screens append what this returns.
-import { clusterName, clustersOf, languageRemoval, orgClusters, type ClusterInfo, type EventPayloads, type OrgState } from '@langquest-next/core';
+import { clusterEvents, clustersOf, inCluster, languageRemoval, orgClusters, type ClusterInfo, type OrgEventSpec, type OrgState } from '@langquest-next/core';
 
-export type ClusterEvent =
-  | { type: 'v1.ClusterNamed'; payload: EventPayloads['v1.ClusterNamed'] }
-  | { type: 'v1.LanguageClusterSet'; payload: EventPayloads['v1.LanguageClusterSet'] };
+/** The events a cluster change writes; core builds them (`clusterEvents`), for the app and the admin API alike. */
+export type ClusterEvent = OrgEventSpec<'v1.ClusterNamed' | 'v1.LanguageClusterSet'>;
+export { clusterEvents, inCluster };
 
 /** A new cluster's id: readable in logs, unique by its random tail. */
 export function newClusterId(name: string, random: string): string {
   const slug = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'cluster';
   return `cl-${slug}-${random.replace(/-/g, '').slice(0, 8)}`;
-}
-
-/** Is this language in this cluster now? */
-export function inCluster(org: OrgState | null, clusterId: string, languageId: string): boolean {
-  return org?.clusters?.[clusterId]?.languages[languageId]?.value === true;
-}
-
-/**
- * The events that bring a cluster to what was asked: its name when it is
- * new or changed, a tag for each language put in that is not in yet, and
- * one off for each taken out that is in. Nothing when nothing changes.
- */
-export function clusterEvents(org: OrgState | null, change: { clusterId: string; name?: string; add?: readonly string[]; remove?: readonly string[] }): ClusterEvent[] {
-  const out: ClusterEvent[] = [];
-  const name = change.name?.trim();
-  if (name && name !== clusterName(org, change.clusterId)) out.push({ type: 'v1.ClusterNamed', payload: { clusterId: change.clusterId, name } });
-  for (const languageId of new Set(change.add ?? [])) {
-    if (!inCluster(org, change.clusterId, languageId)) out.push({ type: 'v1.LanguageClusterSet', payload: { languageId, clusterId: change.clusterId, inCluster: true } });
-  }
-  for (const languageId of new Set(change.remove ?? [])) {
-    if (inCluster(org, change.clusterId, languageId)) out.push({ type: 'v1.LanguageClusterSet', payload: { languageId, clusterId: change.clusterId, inCluster: false } });
-  }
-  return out;
 }
 
 /**

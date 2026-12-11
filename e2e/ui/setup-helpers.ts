@@ -58,6 +58,13 @@ export async function referenceMaterial(page: Page): Promise<void> {
   await expect(text(page, 'Add more')).toBeVisible();
 }
 
+/**
+ * A guide set's row on Reference material ("FIA study guides"), to tap: its switch, which a tap waits for. Until every
+ * guide others share has come the row cannot be tapped (helpItemsModel.ts, `waits`), and a tap on its words then does
+ * nothing (STUDY-090 and SETUP-026, run of 2026-12-11).
+ */
+export const guideSetRow = (page: Page, name: string): Locator => visible(page.getByRole('switch', { name, exact: true })).first();
+
 /** The organization's reference material, as a language sees it: Reference material › All reference material (decision 138). */
 export async function referenceLibrary(page: Page): Promise<void> {
   await referenceMaterial(page);

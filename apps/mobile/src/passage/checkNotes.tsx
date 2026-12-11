@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { SectionLabel } from '../ui/kit';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { useCheckHelpRows } from '../checks/useCheckHelpRows';
 import { noteAnchorText } from '../reviewing/capture';
 import { anchorLookFor, replyNoting } from '../reviewing/notesModel';

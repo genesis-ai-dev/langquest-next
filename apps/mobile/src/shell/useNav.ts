@@ -15,9 +15,8 @@ import { dispatchMove, navRef, type Route } from './nav';
  *
  * `current` and `stack` mirror the navigator's state and update one render
  * after a dispatch, so callers that read them in effects settle in one extra
- * render. What must change in the same draw as a move hears it from
- * `onMove` (shell/nav.ts). Dispatches before the container is ready are
- * dropped; `ready` flips once so those effects re-run.
+ * render. Dispatches before the container is ready are dropped; `ready`
+ * flips once so those effects re-run.
  */
 export function useNav(initial: Route) {
   const [stack, setStack] = useState<Route[]>([initial]);

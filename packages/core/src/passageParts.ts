@@ -19,7 +19,7 @@ import { earlier } from './ties';
  */
 
 /** The maps of `LanguageState` whose entries each belong to one passage. */
-export type PassageMap =
+type PassageMap =
   | 'recordings' | 'takes' | 'submissions' | 'responses' | 'kindReviews' | 'departures' | 'undoneDepartures'
   | 'requests' | 'withdrawnRequests' | 'notes' | 'studyMarks' | 'cardVerses' | 'cardCleanUps' | 'passageLinks' | 'referencesUsed'
   | 'keyTermLinks' | 'releases' | 'withdrawnReviews' | 'withdrawnNotes';
@@ -166,9 +166,8 @@ export const PART_OF_KIND: ReadonlyMap<string, PassagePart> = new Map(PASSAGE_PA
  */
 export const READS_EVERY_PASSAGE = [
   'filePlanOf', 'referencedBlobs', 'deriveUploadWork', 'deriveDownloadWork', 'defaultOfflineScope', 'workedBy',
-  'deriveMissingBlobs', 'lostFilesView', 'evictableBlobs', 'offlineByUnit', 'offlineSummary',
-  'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress', 'highlightsFor',
-  'unitsAskedOf', 'waitingOn', 'upNext', 'languageReport'
+  'lostFilesView', 'offlineSummary', 'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress',
+  'highlightsFor', 'unitsAskedOf', 'languageReport'
 ] as const;
 
 /** The passage a study mark's key names: the longest prefix that is a unit, up to a colon. */
@@ -260,7 +259,7 @@ export function passageInMemory(state: LanguageState, of: PassageOf | null): str
  * creating event type must be added here: `passageParts.test.ts` fails
  * until it is.
  */
-export type EventPlace =
+type EventPlace =
   | { kind: 'take' | 'departure' | 'request' | 'note'; id: string; unitId: string }
   | { kind: 'review'; id: string; takeId: string };
 
@@ -304,14 +303,14 @@ export function hangsOn(of: PassageOf | null): { kind: string; id: string } | nu
 }
 
 /** One entry of a map cut by passage, as a row: its key (at depth 2, `${key}\u001f${inner}`) and value. */
-export interface PartEntry {
+interface PartEntry {
   part: PassagePart;
   key: string;
   inner?: string;
   value: unknown;
 }
 
-export const innerKey = (key: string, inner: string): string => `${key}\u001f${inner}`;
+const innerKey = (key: string, inner: string): string => `${key}\u001f${inner}`;
 export function splitInnerKey(id: string): [string, string] {
   const cut = id.indexOf('\u001f');
   return [id.slice(0, cut), id.slice(cut + 1)];

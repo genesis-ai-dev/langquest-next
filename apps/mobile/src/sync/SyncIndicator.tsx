@@ -1,7 +1,7 @@
 // The header's sync state as one icon, always shown (replaces the text chip on My Work).
 // The glyph says where the phone stands (standingIcon), and the dot says it
 // again in colour (green live, grey checking now and then, amber offline, red
-// refused); the ring shows work in flight, both
+// when the server refused something); the ring shows work in flight, both
 // ways, and the counter what waits to send. Motion, and when it is drawn, is in
 // syncRing.ts. Tapping opens the Sync screen.
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +20,7 @@ import { useSignInBlocked } from './useSignInBlocked';
 import { useDownloadsNow } from './useDownloadsNow';
 import { useSyncStatus } from './useSyncStatus';
 import { useWaitingElsewhere } from './useWaitingElsewhere';
-import { syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
+import { iconStanding, syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
 
 // A round button the size of the header's others (the bell, ?, Back): 48 across, with their 1-point grey outline at
 // its edge. The laps run just inside it, so the thickest (3.5) is not cut off.
@@ -43,8 +43,8 @@ function standingHelp(s: SyncStanding): string {
     : s === 'checking' ? t('help.sync.checking') : s === 'tooOld' ? t('help.sync.tooOld') : t('help.sync.refused');
 }
 
-export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
-  const { language: project, org } = props;
+export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; onPress: () => void }) {
+  const { language: project } = props;
   const preview = usePreview();
   const status = useSyncStatus();
   // The organization's other languages' work waits here too: the number counts them (decisions.md 166). It alone says what waits over the screens: there is no upload bar (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
@@ -58,11 +58,15 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org:
   const ring = useRing(counts.inFlight);
   // The drawn counter falls toward the queue (syncRing.ts); while recordings come down it would count them, so it shows what is to send.
   const shownCount = receiving ? pending : ring.count;
-  const standing = syncStanding(project, useSignInBlocked());
+  const signInBlocked = useSignInBlocked();
+  const standing = iconStanding(project, signInBlocked);
+  // Where the phone stands, and what the server refused, if anything: "Live, Refused · 2" (PLAN.md invariant 1).
+  const stands = standingTitle(syncStanding(project, signInBlocked));
+  const named = project.refusedEvents > 0 ? `${stands}, ${t('account.sync.refusedCount', { n: project.refusedEvents })}` : stands;
   const color = STANDING_COLOR[standing];
   const lap = LAPS[ring.lap]!;
-  const label = pending ? `${standingTitle(standing)}, ${t('work.sync.toSend', { count: pending })}`
-    : receiving ? `${standingTitle(standing)}, ${t('work.sync.receiving')}` : standingTitle(standing);
+  const label = pending ? `${named}, ${t('work.sync.toSend', { count: pending })}`
+    : receiving ? `${named}, ${t('work.sync.receiving')}` : named;
   const help = pending ? t('help.sync.withWaiting', { standing: standingHelp(standing) })
     : receiving ? t('help.sync.withReceiving', { standing: standingHelp(standing) }) : standingHelp(standing);
   const spot = useHelpSpot(label, help, props.onPress);

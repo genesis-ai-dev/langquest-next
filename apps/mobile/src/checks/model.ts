@@ -3,7 +3,7 @@
 // flow step that holds two kinds, like Peer check and back translation).
 // The list is what the Checks screen shows and edits; `stepsOf` turns it
 // back into the flow steps `saveFlowSteps` writes. Pure, so tests hold it.
-import type { KindDef } from '@langquest-next/core';
+import type { KindDef, LanguoidRef } from '@langquest-next/core';
 
 export interface CheckRow {
   kindId: string;
@@ -15,7 +15,7 @@ export interface CheckRow {
   stepId?: string;
 }
 
-export interface Step {
+interface Step {
   stepId?: string;
   kindIds: string[];
   checkpoint: boolean;
@@ -90,19 +90,6 @@ export function moveRow(rows: readonly CheckRow[], from: number, to: number): Ch
   return rest;
 }
 
-/** Row `i` happens with the check above it, or on its own. */
-export function setTogether(rows: readonly CheckRow[], i: number, on: boolean): CheckRow[] {
-  if (i <= 0 || i >= rows.length || rows[i]!.together === on) return [...rows];
-  const out = rows.map((r) => ({ ...r }));
-  if (on) {
-    out[i] = { ...out[i]!, together: true, checkpoint: out[head(out, i - 1)]!.checkpoint };
-  } else {
-    out[i] = { ...out[i]!, together: false };
-    delete out[i]!.stepId;
-  }
-  return out;
-}
-
 /** The whole step of row `i` must pass, or not. */
 export function setCheckpoint(rows: readonly CheckRow[], i: number, on: boolean): CheckRow[] {
   const group = new Set(groupOf(rows, i));
@@ -169,6 +156,8 @@ export function newMaker(o: {
   name: string;
   /** The language it is made in. */
   into: string;
+  /** That language in the language list, when it is linked. */
+  languoid?: LanguoidRef;
   kinds: readonly KindDef[];
   rows: readonly CheckRow[];
   /**
@@ -192,7 +181,7 @@ export function newMaker(o: {
   const name = o.name.trim();
   const step: KindDef = {
     id, name, description: '', usualReviewer: '',
-    produces: { what: name, into: o.into, action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
+    produces: { what: name, into: o.into, ...(o.languoid ? { languoid: o.languoid } : {}), action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
   };
   const check: KindDef = { id: checkId, name: o.names.check(from), description: '', usualReviewer: '' };
   return {
@@ -224,7 +213,7 @@ export function nextChecker(kinds: readonly KindDef[], rows: readonly CheckRow[]
   return after.find((id) => checkedBy(kinds, id).length === 0) ?? after[0];
 }
 
-/** A kind id from a name: its letters and digits, numbered past any taken (config/model.ts newKindId, kept pure here). */
+/** A kind id from a name: its letters and digits, numbered past any taken (flows/kindsModel.ts newKindId, kept pure here). */
 function freshId(name: string, taken: readonly string[]): string {
   const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'step';
   const used = new Set(taken);

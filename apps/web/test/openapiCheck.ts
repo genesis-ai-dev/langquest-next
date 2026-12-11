@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import Ajv2020 from 'ajv/dist/2020';
 import { openApi } from '../worker/agent/openapi';
 
@@ -100,7 +100,7 @@ export function compileAll(): void {
 
 /** Why the document is not valid OpenAPI 3.1 (the OpenAPI Initiative's own schema, in ./oas31), or null. */
 export function openApiProblems(): string | null {
-  const read = (f: string) => readFileSync(new URL(`./oas31/${f}`, import.meta.url), 'utf8');
+  const read = (f: string) => readBeside(`./oas31/${f}`, import.meta.url);
   const meta = new Ajv2020({ strict: false, allErrors: true, validateFormats: false });
   meta.addSchema(JSON.parse(read('meta.json')) as Schema);
   meta.addSchema(JSON.parse(read('dialect.json')) as Schema);

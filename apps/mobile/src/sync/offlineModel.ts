@@ -70,7 +70,7 @@ export function referenceUnits(blobs: { scope: ReadonlySet<string>; keptUnits: R
  * The choice is still each passage's own (decisions.md 61): this is those
  * passages counted together, from the same counts their own buttons read.
  */
-export interface GroupOffline {
+interface GroupOffline {
   /** Passages in the group. */
   count: number;
   /** Kept, with every file here. */
@@ -107,7 +107,7 @@ export function groupOffline(unitIds: readonly string[], counted: ReadonlyMap<st
 }
 
 /** What a tap on a group's button does: keep the passages not kept, let go those the person chose, or only say why they are kept. */
-export type GroupTap = 'keep' | 'letGo' | 'why';
+type GroupTap = 'keep' | 'letGo' | 'why';
 
 export interface GroupLook {
   /** `noRoom`: the passages not kept would not fit on this device. */
@@ -364,6 +364,18 @@ export function keepShownAfter(shown: KeepShown, openedAtOnce: boolean, fresh: K
 /** What a tap says when the passages would not fit: asked again at the tap, since room changes. */
 export function noRoomWords(bytes: number, room: number): string {
   return t('map.joinSentences', { first: t('offline.group.noRoom'), next: t('offline.group.noRoomNeeds', { size: formatBytes(bytes), room: formatBytes(room) }) });
+}
+
+/**
+ * What an outline section's round mark does at a tap: one mark where a book's card has two buttons, in the order the card
+ * leads with (Carl, 2026-12-09). A download under way, from the server or a teammate's phone, opens its sheet; offline, a
+ * teammate in range whose phone holds what the section lacks brings it; else the download, in the book's flow (its size
+ * sheet, or "Get when possible", or why it cannot run now); once every passage is kept, letting them go; else what the
+ * passages' state says at a tap. Null: the mark does nothing.
+ */
+type SectionTap = 'follow' | 'teammate' | 'download' | 'letGo' | 'why';
+export function sectionTapOf(can: Readonly<Record<SectionTap, boolean>>): SectionTap | null {
+  return (['follow', 'teammate', 'download', 'letGo', 'why'] as const).find((k) => can[k]) ?? null;
 }
 
 /** A group's two lines, as one spoken label: a first line that already ends a sentence ("Checking this device…") takes no second stop. */

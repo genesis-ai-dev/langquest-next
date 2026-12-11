@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildWaiting } from '../../../scripts/publisher-import';
 import { BOOKS } from '../../../server/fiaAquifer';
+import { AQUIFER_CATALOG, BOOKS_PER_STEP, releaseChanges } from '../../../server/aquiferSource';
+import { MAX_DOC_BYTES } from '../../../server/importDocs';
+import { TIMING_CHAPTERS } from '../../../server/aquiferBiblesImport';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_BYTES, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, TIMING_CHAPTERS, type CheckJob, type ImportedItem, type OpenRun
+  checkImports, importStep, IMPORT_BYTES, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';

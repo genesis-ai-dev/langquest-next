@@ -298,10 +298,6 @@ export function refusedBy(e: unknown): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
-export function studyWanted(): ReadonlyMap<string, string[]> {
-  return wanted;
-}
-
 /**
  * Is a study file of this passage coming down now: waiting its turn in this
  * download or being fetched, while the device is connected? Its download

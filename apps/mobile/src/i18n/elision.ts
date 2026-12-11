@@ -27,13 +27,3 @@ export function elide(text: string, names: readonly string[]): string {
   }
   return out;
 }
-
-/** The i18next post-processor: in French, what `t` returns passes through `elide` with the names the call gave. */
-export const frenchElision = {
-  type: 'postProcessor' as const,
-  name: 'frenchElision',
-  process: (value: string, _key: unknown, options: Record<string, unknown>, translator: { language?: string }): string =>
-    translator.language === 'fr' && typeof value === 'string'
-      ? elide(value, Object.values(options).filter((v): v is string => typeof v === 'string'))
-      : value
-};

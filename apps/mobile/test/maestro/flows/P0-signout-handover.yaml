@@ -99,12 +99,15 @@ tags:
 - tapOn:
     id: "tab-me"
 # Sign out is at the foot of Me, under every setting (decision 71, amended 2026-12-01).
-# Centred: with the page at its top, a row at its foot sits under the down
-# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
+# The build line under Sign out in view: Sign out is then above the page's
+# foot, clear of the down arrow, which takes a tap at the foot and scrolls
+# instead (MoreBelow.tsx). Not centred: Sign out is the page's last row and
+# can never reach the middle, and a centring scroll gave up with it in plain
+# view (iPhone, run of 2026-12-10).
 - scrollUntilVisible:
-    element: "Sign out"
+    element:
+      id: "running-build"
     direction: DOWN
-    centerElement: true
     timeout: 20000
 - tapOn: "Sign out"
 - assertVisible: "Sign out\\?"
@@ -175,12 +178,10 @@ tags:
 - tapOn:
     id: "tab-me"
 - tapOn: "Sync and offline.*"
-- runFlow: ../common/open-sync-details.yaml
-- scrollUntilVisible:
-    element:
-      id: "sync-tile-refused"
-    direction: DOWN
-- assertVisible:
-    id: "sync-tile-refused"
-    text: "0 refused by the server"
-- assertNotVisible: "Refused · .*"
+- extendedWaitUntil:
+    visible:
+      id: "sync-uploads"
+    timeout: 10000
+# Refused by the server comes first, and only when there is some.
+- assertNotVisible:
+    id: "sync-refused"

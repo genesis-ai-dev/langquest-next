@@ -106,34 +106,6 @@ export function stepAfterDone(steps: { done: boolean }[], current: number): numb
   return (left.find((s) => s.i > current) ?? left[0])?.i ?? null;
 }
 
-/** The steps grouped by their part of the method, in order; a guide without parts is one group. */
-export function stepGroups<T extends { phase?: string }>(steps: T[]): { phase: string; items: { step: T; index: number }[] }[] {
-  const out: { phase: string; items: { step: T; index: number }[] }[] = [];
-  steps.forEach((step, index) => {
-    const phase = step.phase ?? '';
-    const last = out[out.length - 1];
-    if (last && last.phase === phase) last.items.push({ step, index });
-    else out.push({ phase, items: [{ step, index }] });
-  });
-  return out;
-}
-
-// ---- what the microphone heard (LAN-82) -----------------------------------------------------
-
-/** What the splitter heard, as kept on the device (mic/heardLevels.ts); null when unreadable or out of range. */
-export interface HeardLevels { room: number; voice: number; pause: number }
-export function parseHeardLevels(raw: string | null): HeardLevels | null {
-  if (!raw) return null;
-  try {
-    const v = JSON.parse(raw) as Partial<HeardLevels>;
-    if (typeof v.room !== 'number' || typeof v.voice !== 'number' || typeof v.pause !== 'number') return null;
-    if (!(v.room >= -60 && v.room <= 0) || !(v.voice >= v.room && v.voice <= 0) || !(v.pause >= 200 && v.pause <= 5000)) return null;
-    return { room: v.room, voice: v.voice, pause: Math.round(v.pause) };
-  } catch {
-    return null;
-  }
-}
-
 // ---- the Bible's clock ---------------------------------------------------------------------
 
 /**

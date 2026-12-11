@@ -1,8 +1,8 @@
 /** Where the keyboard ends up, as a keyboard event gives it (screen points). */
-export interface KeyboardFrame { screenY: number; height: number }
+interface KeyboardFrame { screenY: number; height: number }
 
 /** Where a view is on screen (measureInWindow). */
-export interface OnScreen { y: number; height: number }
+interface OnScreen { y: number; height: number }
 
 /**
  * The keyboard's top edge on screen, or null when the event says nothing
@@ -26,7 +26,7 @@ export function keyboardCover(view: OnScreen, top: number | null): number {
 }
 
 /** A keyboard event a view follows: the keyboard arriving or going, and whether it moves the padding with the keyboard. */
-export interface KeyboardCue { event: 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide'; shows: boolean; moves: boolean }
+interface KeyboardCue { event: 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide'; shows: boolean; moves: boolean }
 
 /**
  * The keyboard events a view follows. iOS says where the keyboard is going

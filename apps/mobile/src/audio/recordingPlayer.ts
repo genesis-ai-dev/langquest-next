@@ -1,6 +1,6 @@
 // The player for the recordings people make (parts, voice notes, spoken
-// feedback): the players that play them (useClip, ClipPlayer, AudioClip,
-// LiveParts, reviewVoice) make one here for each recording. On a phone it
+// feedback): the players that play them (useClip, which ClipPlayer,
+// AudioClip and the review chip draw, and LiveParts) make one here for each recording. On a phone it
 // is expo-audio's. On the web it is one audio element for them all
 // (recordingPlayer.web.ts), which the tap that starts playing unlocks, so a
 // phone's browser lets every part of Play all play.

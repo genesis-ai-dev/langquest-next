@@ -19,7 +19,8 @@
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
 # android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
-#           and the http-pings module's (apps/mobile/modules/http-pings)
+#           and the http-pings and disguise-launcher modules'
+#           (apps/mobile/modules/http-pings, apps/mobile/modules/disguise-launcher)
 #           compiled in the Android project that `expo prebuild` makes, their
 #           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
@@ -182,15 +183,19 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npm run --silent server-calls
-      # Supabase deploys the committed push delivery bundle on merge (server/README.md,
-      # Deploying); refuse one that is behind its source. The pre-commit and
-      # post-merge hooks (.githooks, enabled by npm install) rebuild it, so
-      # this fails only for a commit made without them (or a rebase).
-      - name: Push delivery bundle matches its source
+      # Supabase deploys the committed Edge Functions on merge (server/README.md,
+      # Deploying); refuse what they take from server/ (the push delivery
+      # bundle, _shared/server) behind its source, or a function that imports
+      # supabase-js at another version than the lockfile's (scripts/build-edge.mjs).
+      # The pre-commit and post-merge hooks (.githooks, enabled by npm install)
+      # rebuild it, so this fails only for a commit made without them (or a
+      # rebase), or a lockfile that moved supabase-js.
+      - name: What the Edge Functions take from server/ matches its source
         run: |
-          npm run build:push-delivery
-          git diff --exit-code -- supabase/functions || {
-            echo "::error::The push delivery function's bundle (supabase/functions/push-delivery) is behind its source. Run npm run build:push-delivery and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
+          npm run build:edge
+          git diff --exit-code -- supabase/functions && [ -z "$(git status --porcelain -- supabase/functions)" ] || {
+            git status --short -- supabase/functions
+            echo "::error::What supabase/functions builds from server/ (push-delivery, _shared/server) is behind its source. Run npm run build:edge and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
             exit 1
           }
 
@@ -477,10 +482,12 @@ jobs:
       # compiles its Kotlin before a store build either. And the microphone
       # module's Kotlin (the recording pipeline), which has no JUnit tests
       # yet: compiled only, so a change to it fails here and not first in the
-      # store build after merge (decisions.md 150, amended 2026-12-04).
-      - name: Compile the nearby, http-pings and microphone modules, run the JUnit tests and lint
+      # store build after merge (decisions.md 150, amended 2026-12-04). And the
+      # disguise-launcher module (Android only, decisions.md 171, amended
+      # 2026-12-09), whose JUnit tests hold what an update turns on and off.
+      - name: Compile the nearby, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :microphone-energy:compileReleaseKotlin
+        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -491,6 +498,8 @@ jobs:
             apps/mobile/modules/nearby-link/android/build/test-results
             apps/mobile/modules/http-pings/android/build/reports
             apps/mobile/modules/http-pings/android/build/test-results
+            apps/mobile/modules/disguise-launcher/android/build/reports
+            apps/mobile/modules/disguise-launcher/android/build/test-results
           if-no-files-found: ignore
 
   ios-native:

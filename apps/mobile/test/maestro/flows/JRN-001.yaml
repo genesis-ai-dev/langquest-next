@@ -129,8 +129,6 @@ tags:
     timeout: 30000
 - tapOn:
     id: "record-button"
-# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
-- tapOn: "Done"
 - runFlow:
     when:
       visible: "(?i)Allow|While using the app"
@@ -138,10 +136,12 @@ tags:
       - tapOn: "(?i)Allow|While using the app"
 # Speak, pause, speak: two parts.
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 - tapOn:
     id: "record-button"
+# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
+- tapOn: "Done"
 - tapOn:
     id: "publish-button"
 - assertVisible: "(?i)Next check"

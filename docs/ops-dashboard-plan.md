@@ -48,7 +48,7 @@ a decision entry (numbered 147 on the branch; `main` has since used 147 to
 
 | Section | Source |
 | --- | --- |
-| Needs attention | every section's alerts, using `scripts/diagSignals.ts` thresholds |
+| Needs attention | every section's alerts, using `server/diagSignals.ts` thresholds |
 | Server jobs | `diag.jobs()` (projection, push delivery, v2 import, Worker cron and requests, webhooks, invite email) |
 | Phones and browsers | `diag.installs`, `diag.records`: installs, builds in the field, sync outcomes and codes, errors, transfers, sign-in trouble, low disk, lost files, unsent work |
 | Database | `pg_stat_database`, `diag.rpc_stats()` |

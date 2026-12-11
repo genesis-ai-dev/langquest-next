@@ -1,5 +1,5 @@
 import type { KindDef } from '@langquest-next/core';
-import { addRow, checkedBy, groupOf, moveRow, newMaker, nextChecker, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime, setTogether, stepsOf } from '../src/checks/model';
+import { addRow, checkedBy, groupOf, moveRow, newMaker, nextChecker, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime, stepsOf } from '../src/checks/model';
 
 /** A language's checks as one list, and back to flow steps (decisions.md 91). */
 const STANDARD = [
@@ -37,18 +37,10 @@ describe('the checks list', () => {
     expect(kinds(stepsOf(out))).toEqual([['peer'], ['community'], ['bt'], ['consultant'], ['final']]);
   });
 
-  it('a check can join the one above, or stand alone again, and must-pass is the whole step', () => {
-    let rows = rowsOf(STANDARD);
-    rows = setTogether(rows, 2, true);
-    expect(kinds(stepsOf(rows))).toEqual([['peer', 'bt', 'community'], ['consultant'], ['final']]);
-    rows = setTogether(rows, 1, false);
-    expect(kinds(stepsOf(rows))).toEqual([['peer'], ['bt', 'community'], ['consultant'], ['final']]);
-    rows = setCheckpoint(rows, 2, true);
-    expect(stepsOf(rows).map((s) => s.checkpoint)).toEqual([false, true, true, false]);
-    // Joining a must-pass step takes its lock.
-    rows = setTogether(rowsOf(STANDARD), 4, true);
-    expect(stepsOf(rows).at(-1)).toMatchObject({ kindIds: ['consultant', 'final'], checkpoint: true });
-    expect(setTogether(rowsOf(STANDARD), 0, true)).toEqual(rowsOf(STANDARD));
+  it('must-pass is the whole step', () => {
+    const rows = setCheckpoint(rowsOf(STANDARD), 1, true);
+    expect(rows.map((r) => r.checkpoint)).toEqual([true, true, false, true, false]);
+    expect(stepsOf(rows).map((s) => s.checkpoint)).toEqual([true, false, true, false]);
   });
 
   it('removing the first check of a step leaves the other leading it, and a new check goes last', () => {

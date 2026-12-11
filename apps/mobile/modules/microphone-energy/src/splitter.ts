@@ -28,7 +28,7 @@
 // tests feed it levels. The phones' modules must follow the same rules.
 
 /** One frame's level in dB of its peak, as peakEnergy reports it (-60..0). */
-export function levelDb(energy: number): number {
+function levelDb(energy: number): number {
   return Math.max(-60, Math.min(0, 20 * Math.log10(Math.max(energy, 1e-6))));
 }
 
@@ -113,7 +113,6 @@ export class Splitter {
   private pause: number;
   private gaps: number[] = [];
   private open = false;
-  private startedAt = 0;
   private lastSound = 0;
   private soundMs = 0;
   private partDbs: number[] = [];
@@ -237,7 +236,6 @@ export class Splitter {
     const margin = Math.round(SPLIT.headMarginMs / this.frameMs);
     for (let m = 0; m < margin && head > 0 && h[head - 1]!.t > this.lastEnd; m++) head--;
     this.open = true;
-    this.startedAt = h[head]!.t - this.frameMs;
     this.lastSound = now;
     this.quietSince = null;
     this.partDbs = [];

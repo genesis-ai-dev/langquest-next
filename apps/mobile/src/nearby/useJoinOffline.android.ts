@@ -2,7 +2,7 @@ import type { NearbyRoom, NearbyRoomEvent, NearbySession } from '@langquest-next
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { noteChainNames } from '../account/chainNames';
+import { noteChainNames } from './chainNames';
 import { noteExpected } from '../diagnostics/report';
 import { heldJoinCode, onJoinCode, takeJoinCode } from '../invites/heldJoinCode';
 import type { JoinCode } from '../invites/inviteCode';
@@ -240,6 +240,9 @@ export function useJoinOffline(): JoinOfflineHandle {
     again: () => { setCode(heldJoinCode()); dispatch({ t: 'again', code: heldJoinCode() !== null }); },
     look: () => { void look(); },
     stopLooking: () => { attempt.current += 1; void stopRoom(); dispatch({ t: 'look-stopped' }); },
+    // Stops the join once what the person needs is here (2026-12-09): the copy is whole, so the person is set, as when
+    // they leave; the backups still to come wait for a later session.
+    startNow: () => { joining.current?.stop(); },
     openSettings: openNearbySettings
   }), [join, look, stopRoom]);
   return useMemo(() => ({ stage, pictures, stale, inBuild: radio !== null, actions }), [stage, pictures, stale, radio, actions]);

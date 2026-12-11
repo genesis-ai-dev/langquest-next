@@ -28,7 +28,7 @@ export const NEARBY_CARD_GONE_MS = 10 * 60_000;
 export type TapNeed = 'here' | 'there' | 'either' | null;
 
 /** Recordings that waited with one teammate, from the last session with them. */
-export interface WaitingWith {
+interface WaitingWith {
   key: string;
   profileId: string | null;
   /** About how many recordings would move, both ways. */

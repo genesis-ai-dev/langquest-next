@@ -11,7 +11,8 @@ import type { Ctx } from '../shell/ctx';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { STARTER_FLOW } from '../org/orgAdmin';
-import { flowTitle, recordKind, type RecordKind } from './adminModel';
+import { recordKind, type RecordKind } from './adminModel';
+import { flowTitle } from '../flows/kindsModel';
 import { inLanguages } from '../reference/languages';
 
 /** A flow with one check by the community, by the title flowTitle gives it in the language showing ("Just the community"). */

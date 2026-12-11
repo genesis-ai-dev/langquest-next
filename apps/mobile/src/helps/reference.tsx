@@ -5,7 +5,7 @@
 // lit, a note on a verse or a moment, the team's words after the key words
 // when switched on), key words (a tile for each with the team's word, its
 // sheet, add a word), notes, and everything recorded so far.
-import { newCommandId, commands, keyTermsFor, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
+import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -14,9 +14,9 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
-import { Field, Group, Ico, LinkBtn, PlayGlyph, PrimaryBtn, Row, SectionLabel, Sheet } from '../ui/kit';
+import { Field, Group, Ico, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { versionTitle, when, type PassageView } from '../passage/passageView';
 import { markTerms } from '../recording/workspaceModel';
@@ -24,13 +24,12 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { RequestBanner } from '../reviewing/parts';
 import { openContentLink } from '../ui/share';
-import { anchorClock, chipLabel, copyrightLine } from '../sources/sourceText';
+import { copyrightLine } from '../sources/sourceText';
 import { emptyBibleText, type VerseRow } from '../sources/model';
-import { useChipMarks } from '../sources/useSources';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { VoiceNote } from '../recording/voiceNote';
+import { languageLabel } from '../reference/languages';
 import { BibleSheet, type Bible } from './BibleSheet';
 import { OthersSay, WhereItIs, WordChip } from './helps';
 import { keyLabel, keyTouches, othersSay, suggestedWords } from './helpsModel';
@@ -47,10 +46,10 @@ import { SavedMark } from '../ui/SavedMark';
 import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
 import { AddWordRows, KeyTermSheet, KeyWordSheet } from '../keyTerms/lazySheets';
 import { KeyTermTiles } from '../keyTerms/KeyTermTiles';
-import { ourWord, type OurWord } from '../keyTerms/model';
+import { addedByTeam, ourWord, type OurWord } from '../keyTerms/model';
 import type { ListenHooks } from '../recording/useListenLoop';
 import { ListWordRow } from '../keyTerms/KeyWordRows';
-import { ownTermId, shortName, type KeyWordList, type WordHere } from '../keyTerms/listsModel';
+import { ownTermId, shortName, wordOfTermId, type KeyWordList, type WordHere } from '../keyTerms/listsModel';
 import { a11yState } from '../ui/a11yModel';
 import { useFollowVerse } from './useFollowVerse';
 
@@ -96,7 +95,7 @@ export function BiblePane(props: {
     player.pause();
     const verse = props.selected ?? player.current?.key;
     // Stored in the note's anchor: plain digits, whatever the language showing.
-    const at = player.started && player.current && verse === player.current.key ? anchorClock(player.ms) : undefined;
+    const at = player.started && player.current && verse === player.current.key ? clockMs(player.ms) : undefined;
     setNoting({ ...(verse ? { verse } : {}), ...(at ? { at } : {}) });
   };
   const tap = (row: VerseRow) => {
@@ -372,6 +371,9 @@ export function BibleBar(props: { bible: Bible; onOpen: () => void }) {
 
 // ---- key words --------------------------------------------------------------------------
 
+/** The words the team made itself show 8 at a time on the Key words chip. */
+const ADDED_STEP = 8;
+
 /**
  * The Key words chip (a-wsTerms; LAN-233, docs/decisions/2026-11-17-key-words-tiles-sheet-in-place.md): the team's words as
  * tiles that wrap, each with the key word, the team's word and ▶ for its
@@ -385,7 +387,10 @@ export function BibleBar(props: { bible: Bible; onOpen: () => void }) {
  * decision 172): its words on this passage, each with its short meaning, the
  * verses it is in and ▶ for the list's recording; a tap opens the word's
  * sheet, where it can be made the team's own. A list's word the team already
- * has shows with the team's words.
+ * has shows with the team's words. The words the team made itself (not a
+ * list's, not FIA's) for this passage's book come first, newest first, in
+ * their own group "Added by your team", also when the Bible's text does not
+ * have them, so a word just added is there at once (Caleb, 2026-12-11).
  */
 export function KeyWordsPane(props: {
   ctx: Ctx; v: PassageView; terms: KeyTermView[]; rows: VerseRow[] | null; draftTakeId: string | undefined;
@@ -420,11 +425,22 @@ export function KeyWordsPane(props: {
   const book = bookOf(v.title);
   const where = (term: KeyTermView): string[] => (props.rows ?? []).filter((r) => markTerms(r.text, [term]).some((p) => p.termId)).map((r) => r.key);
   const fromLists = usePassageKeyWords(ctx, v.unitId, { rows: props.rows, rowsLanguage: props.bibleLanguage ?? null });
-  // The team's words here, and those a list places here that the team made its own elsewhere.
-  const terms = useMemo(() => {
-    const shown = new Set(props.terms.map((x) => x.termId));
-    return [...props.terms, ...fromLists.own.filter((x) => !shown.has(x.termId))];
-  }, [props.terms, fromLists.own]);
+  // The words the team made itself for this book, newest first, whether the Bible's text has them or not (Caleb, 2026-12-11).
+  const state = ctx.language.state;
+  const added = useMemo(() => (state ? addedByTeam(keyTermsForUnit(state, v.unitId), (id) => !!wordOfTermId(fromLists.lists, id)) : []), [state, v.unitId, fromLists.lists]);
+  const [addedShown, setAddedShown] = useState(ADDED_STEP);
+  // The team's other words here, and those a list places here that the team made its own elsewhere.
+  const here = useMemo(() => {
+    const shown = new Set(added.map((x) => x.termId));
+    const out: KeyTermView[] = [];
+    for (const x of [...props.terms, ...fromLists.own]) {
+      if (shown.has(x.termId)) continue;
+      shown.add(x.termId);
+      out.push(x);
+    }
+    return out;
+  }, [added, props.terms, fromLists.own]);
+  const terms = useMemo(() => [...added, ...here], [added, here]);
   const sections = fromLists.lists
     .map((list) => ({ list, words: fromLists.words.filter((w) => w.list === list) }))
     .filter((s) => s.words.length > 0);
@@ -442,8 +458,19 @@ export function KeyWordsPane(props: {
         sections.length ? null : <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{canEdit ? t('reference.keyWords.noneAdd') : t('reference.keyWords.none')}</Text>
       ) : (
         <View style={{ gap: space.sm }}>
-          {sections.length ? <SectionLabel label={t('keyTerms.lists.here')} /> : null}
-          <KeyTermTiles ctx={ctx} terms={terms} onOpen={(term) => setViewing(term.termId)} {...(props.listen ? { listen: props.listen } : {})} />
+          {added.length ? (
+            <>
+              <SectionLabel label={t('keyTerms.lists.added')} />
+              <KeyTermTiles ctx={ctx} terms={added.slice(0, addedShown)} onOpen={(term) => setViewing(term.termId)} {...(props.listen ? { listen: props.listen } : {})} />
+              <ShowMore remaining={added.length - addedShown} step={ADDED_STEP} onMore={() => setAddedShown((n) => n + ADDED_STEP)} />
+            </>
+          ) : null}
+          {here.length ? (
+            <>
+              {sections.length || added.length ? <SectionLabel label={t('keyTerms.lists.here')} /> : null}
+              <KeyTermTiles ctx={ctx} terms={here} onOpen={(term) => setViewing(term.termId)} {...(props.listen ? { listen: props.listen } : {})} />
+            </>
+          ) : null}
           {props.ourWordsInBible && terms.some((x) => ourWord(x).kind !== 'none') ? (
             <Group>
               <Row testID="toggle-our-words-in-bible" label={t('keyTerms.tiles.inBible')} sub={t('keyTerms.tiles.inBibleHelp')} role="switch" checked={props.ourWordsInBible.on}
