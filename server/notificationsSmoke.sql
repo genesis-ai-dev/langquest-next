@@ -39,6 +39,22 @@ do $$ declare s bigint; begin
   if (select seq from public.notifications where id = 'ns-l2') <= s then raise exception 'changed row did not advance the cursor'; end if;
 end $$;
 
+-- An unchanged pass writes nothing: it takes no lock on a row (xmax, which a lock sets) and no number for one.
+select public.reconcile_notifications('nsmoke-org', 'L4',
+  '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+do $$ declare numbered bigint; begin
+  select last_value into numbered from public.notifications_seq_seq;
+  perform public.reconcile_notifications('nsmoke-org', 'L4',
+    '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+  if exists (select 1 from public.notifications where id like 'ns-l4%' and xmax::text <> '0') then raise exception 'an unchanged pass locked its rows'; end if;
+  if (select last_value from public.notifications_seq_seq) <> numbered then raise exception 'an unchanged pass took numbers'; end if;
+  -- A row that went away comes back.
+  perform public.reconcile_notifications('nsmoke-org', 'L4', '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"}]');
+  perform public.reconcile_notifications('nsmoke-org', 'L4',
+    '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+  if not (select active from public.notifications where id = 'ns-l4b') then raise exception 'a row that came back stayed off'; end if;
+end $$;
+
 -- The purge: inactive for 30 days goes, unless a push receipt still points at it.
 select public.reconcile_notifications('nsmoke-org', 'L1', '[]');
 select public.reconcile_notifications('nsmoke-org', 'L3',

@@ -202,3 +202,12 @@ mark them welcomed, so the app opens on Welcome back until their work is
 here, and then says so. The waiting rows say the LangQuest team is moving
 the work, not that it comes by itself. `diag.v2_person` (`npm run diag --
 person`) tells support where each of a person's v2 projects stands.
+
+Amended (2026-12-11, Carl Sauder): the transfer log keeps 60 days. A row for
+each pass of each project, every 15 minutes, with its lines, was never
+deleted, and reading one transfer's lines read the whole log. Now
+`langquest-purge-v2-import` deletes each day the transfers that began over
+60 days ago with their lines, but always keeps a project's latest and its
+latest good one, which the import reads for where it stopped; and
+`v2_import.log` has an index by transfer. What was imported (the ledger and
+the file map) is not touched.

@@ -101,3 +101,12 @@ that moment. `push_tokens.registered_at` says since when a phone is this
 person's, and what is older than the first of their phones is never pushed
 (`_push_due`). So a second phone brings nothing back, and a shared phone
 starts over for the next person.
+
+Amended (2026-12-11, Carl Sauder): a fold leaves the Inbox rows that did not
+change as they are. `reconcile_notifications` wrote every active row of a
+language again on each fold, so a language with 400 rows wrote 400 to add
+one, every five minutes while people worked in it, and each write is also an
+index write and work for the database's vacuum. Now it skips a row that is
+there, active and says the same, and takes a lock of its own for the
+language, since a skipped row no longer makes two folds wait for each other
+(migration `20261211160000_inbox_rows_left_as_they_are.sql`).

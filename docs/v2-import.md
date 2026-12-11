@@ -322,7 +322,9 @@ weeks ago, so a wait counted from the recording was over before it began.
 A schema of its own, `v2_import`, reachable only by the service role
 through `v2_import_*` functions, holding the plan (section 2), the ledger
 (one row per fact: its last event id, digest and clock), the file map,
-v2's server stamps on the work (section 5) and one row per pass. Nothing in `public` changes except `profiles` names and
+v2's server stamps on the work (section 5) and one row per pass. A pass and
+its log lines are deleted after 60 days (`langquest-purge-v2-import`, 04:05
+UTC), except each project's latest and its latest good one. Nothing in `public` changes except `profiles` names and
 `user_blocks`, which the import fills like any account would.
 
 ## 7. People who come over (demo ADR-043)
