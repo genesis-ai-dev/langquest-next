@@ -7821,6 +7821,7 @@
     },
     "lists": {
       "here": "Maneno muhimu hapa",
+      "added": "Yaliyoongezwa na timu yenu",
       "from": "Kutoka {{name}} · {{language}}",
       "inPassage": "Katika kifungu hiki",
       "saidAs": "{{verses}} (“{{form}}”)",

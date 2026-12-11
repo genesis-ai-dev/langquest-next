@@ -7821,6 +7821,7 @@
     },
     "lists": {
       "here": "এখানকার মূল শব্দ",
+      "added": "আপনার দলের যোগ করা",
       "from": "{{name}} থেকে · {{language}}",
       "inPassage": "এই অংশে",
       "saidAs": "{{verses}} (“{{form}}”)",

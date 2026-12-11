@@ -7481,6 +7481,7 @@
     },
     "lists": {
       "here": "คำสำคัญในตอนนี้",
+      "added": "ทีมของคุณเพิ่ม",
       "from": "จาก {{name}} · {{language}}",
       "inPassage": "ในตอนพระคัมภีร์นี้",
       "saidAs": "{{verses}} (“{{form}}”)",
