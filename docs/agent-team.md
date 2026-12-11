@@ -29,13 +29,15 @@ flowchart TD
   A --> O["Ops dashboard, User issues:<br/>the record of each fix"]
   D --> O
   O -->|"Tell Claude what to do"| M
+  G -->|"a check, the proof or the reviewer<br/>stopped it: tries 1 and 2"| M
   subgraph day ["The same workflow, one time each day"]
-    L["Research lead (opus)<br/>reads what the team fixed, in the team's words"]
-    L -.starts.-> SC["Scouts<br/>haiku or sonnet"]
-    L --> RC["Script<br/>checks each place, files in Linear"]
+    L["Twins lead (opus)<br/>reads what the team fixed and each fix's change"]
+    L --> SC["Scouts, side by side<br/>haiku or sonnet"]
+    SC --> LC["Twins lead checks<br/>each place"]
+    LC --> RC["Script<br/>checks each place, files in Linear"]
   end
   RC --> O
-  RC -->|"recommended, action fix"| M
+  RC -->|"every recommended item"| M
 ```
 
 ## Who does what
@@ -49,12 +51,17 @@ flowchart TD
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
-| Research lead | job `research`, one time each day | `opus` | read the team's own words and the code, start scouts, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
-| Scouts | inside the lead's run | `haiku` or `sonnet`, as the lead chooses for each search | what the lead can | what the lead cannot |
+| Twins lead | job `research`, one time each day, its own session (`scripts/research-run.mjs twins`) | `opus` | read the team's own words, each fix's change and the code, plan the scouts, check their places, write `report.json` | change code, see what a person wrote, run a shell, reach the network |
+| Twins scouts | their own sessions, side by side, after the lead's plan | `haiku` or `sonnet`, as the lead chooses for each search | read the code, write their notes | what the lead cannot |
 
 The skill `.agents/skills/user-issues/SKILL.md` holds each agent's
 instructions ("Choosing the issue's manager", "The issue manager", "Reading
 a change before it merges", "The research team").
+
+The manager fixes each place its twin finder found with the same mistake in
+the same change, when it confirmed the place and the repair is the same. It
+lists only the other places in `twins`, which the research reads the next
+day (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
 
 ## The rule
 
@@ -254,6 +261,24 @@ never "started a try":
   no verdict, and Claude tries again, as when the manager wrote none.
 - A run that a person or GitHub cancelled writes nothing. After 4 hours, the
   card says "No result came back from this try" under it.
+
+## When a new fix does not pass
+
+Caleb Koster, 2026-12-11: a team that finds an issue keeps going until it is
+fixed, or it tried 3 times; only then does it need a developer
+(`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`).
+
+A new fix that a check (typecheck or the tests near the change), its proof
+(no test) or the reviewer stopped gets no pull request yet. The job `open`
+writes a record with no change and a plan: "Claude writes the fix again
+(try 2 of 3)", with the gate's or the reviewer's words and the last lines of
+what failed (`checks.txt` from the job `check`). The watch hands the issue
+back at the next run (at least 2 hours after the last try), and the manager
+writes the whole fix again from main. After the third try the fix waits for
+a developer as a draft, and its reason says that Claude wrote it 3 times.
+`retryOf()` and `fixTryOf()` in `scripts/agent-team.mjs` decide it, in code.
+A fix with an instruction or a claim waits for its developer at once. Each
+try is a step on the issue's card.
 
 ## When a fix does not get into main
 
@@ -481,10 +506,17 @@ and presents what it finds on the ops dashboard.
    watch's issues of the last 30 days with each card's lines and the record
    of its fix, and the items of earlier runs. All of it is Claude's own
    words. Nothing a person wrote reaches this job.
-2. The lead names the mistake behind each fix as a pattern in the code and
-   starts scouts (at most 6) that search one part of the code each. It
-   opens each place a scout names and keeps only what it can show with
-   `file:line`.
+2. `scripts/research-run.mjs twins` runs the twins team, each role as its
+   own Claude session that the script waits for (12-11: one lead that
+   started its scouts with the Agent tool ended its turn, and the job
+   stopped them). The script takes each fix's change from git. The lead
+   names the mistake behind each fix as a pattern in the code, starting
+   from the places the twin finder found and did not fix (`twins`), and
+   gives each scout (at most 6) one pattern and one part of the code. The
+   scouts search side by side. The lead opens each place a scout names and
+   keeps only what it can show with `file:line`. No session has a shell or
+   the web, and the script removes their folder before the topic teams
+   start.
 3. It gives each thing found a decision: `recommend` (with the action `fix`
    or `ask`), `watch` (not proven) or `reject` (looked at, nothing to do;
    kept so that it is not found again).
@@ -493,11 +525,11 @@ and presents what it finds on the ops dashboard.
    becomes `watch`. It files a Linear issue (`Research: ...`) for each
    recommended item that has none, and tells the Worker (`research` in
    `server/userIssues.ts`, table `ops.research_items`).
-5. The next run of the watch hands each recommended issue with the action
-   `fix` to the fix team, after the new issues and the issues with an
-   instruction, while a run has room (3 issues). The same rule then decides
-   whether its fix merges without a person or waits for a developer. An
-   item with the action `ask` waits for a developer.
+5. The next run of the watch hands each recommended issue to the fix team,
+   with the action `fix` or `ask`, after the new issues and the issues with
+   an instruction, while a run has room (3 issues). The fix team confirms
+   it, and the same rule then decides whether its fix merges without a
+   person or waits for a developer.
 
 The ops dashboard shows them on the **Research** page (menu Care), with
 the items of the team that looks ahead: what was found, why it matters,

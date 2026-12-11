@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
   ACTS, APPROVED_MARK, causeProven, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
-  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
+  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
 
@@ -118,6 +118,43 @@ describe('how the manager\'s run ended', () => {
     const step = yml.slice(yml.indexOf('- name: The manager writes its verdict'), yml.indexOf('- name: The change, as a patch'));
     expect(step).toContain('continue-on-error: true');
     expect(yml).toContain('each with run_in_background: false, and wait for each answer');
+  });
+});
+
+describe('a new fix that did not pass', () => {
+  const stopped = (reason: string) => ({ merge: false, reason, why: `stopped: ${reason}` });
+  const fix = { verdict: 'fix' };
+
+  it('is written again for a failed check, a missing proof or the reviewer, up to 3 tries (Caleb Koster, 2026-12-11)', () => {
+    expect(RETRY_REASONS).toEqual(['checks', 'cause', 'reviewer']);
+    const two = retryOf({ decision: stopped('reviewer'), verdict: fix, tryNo: 1 })!;
+    expect(two.do).toMatch(/^Claude writes the fix again \(try 2 of 3\)/);
+    expect(two).toMatchObject({ steps: 'stopped: reviewer', inHours: 0.25, probeAt: null, reads: [] });
+    expect(two.do.length).toBeLessThanOrEqual(NEXT_LIMITS.do);
+    expect(fixTryOf({ next: two.do })).toBe(2);
+    const three = retryOf({ decision: stopped('checks'), verdict: fix, tryNo: fixTryOf({ next: two.do }) })!;
+    expect(fixTryOf({ next: three.do })).toBe(3);
+    // The third try is the last: then it waits for a developer.
+    expect(retryOf({ decision: stopped('cause'), verdict: fix, tryNo: 3 })).toBeNull();
+    expect(retryOf({ decision: stopped('reviewer'), verdict: fix, tryNo: TRIES })).toBeNull();
+  });
+
+  it('starts from the first try when the last plan was not a retry', () => {
+    expect(fixTryOf(null)).toBe(1);
+    expect(fixTryOf({ next: 'Claude tries again: it reads production.' })).toBe(1);
+  });
+
+  it('waits for a developer at once when a developer is in it, or another reason holds it', () => {
+    expect(retryOf({ decision: { merge: true, reason: null, why: '' }, verdict: fix })).toBeNull();
+    for (const reason of ['paths', 'decision', 'review', 'mode', 'instruction', 'claimed', 'app', 'not_a_bug', 'unconfirmed']) {
+      expect(retryOf({ decision: stopped(reason), verdict: fix }), reason).toBeNull();
+    }
+    expect(retryOf({ decision: stopped('checks'), verdict: fix, instructed: true })).toBeNull();
+    expect(retryOf({ decision: stopped('checks'), verdict: fix, claimed: true })).toBeNull();
+    expect(retryOf({ decision: stopped('checks'), verdict: fix, repair: true })).toBeNull();
+    // The reviewer and the proof matter only for a fix the manager judged its own to merge; a failing check always does.
+    expect(retryOf({ decision: stopped('reviewer'), verdict: { verdict: 'review' } })).toBeNull();
+    expect(retryOf({ decision: stopped('checks'), verdict: { verdict: 'review' } })).not.toBeNull();
   });
 });
 

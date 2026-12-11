@@ -169,6 +169,12 @@ A package change (an upgrade, a new package, a removed one) is always
 to the sync, an event's shape, sign-in, the database, native code or a store
 answer.
 
+Both actions go to the fix team (Caleb Koster, 2026-12-11: a team that
+finds an issue does not only report it). The fix team confirms the item,
+checks its rule, and fixes it on its own or asks a developer on the issue's
+card; with `ask`, your choices go in the Linear issue for it. So recommend
+only what you checked yourself: a claim you could not show is `watch`.
+
 Severity:
 
 - `critical`: a malicious package, or a hole that someone outside can use
