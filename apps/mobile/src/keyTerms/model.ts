@@ -6,6 +6,7 @@ import {
   derivePassage, takesLinkingTerm, unitTitle,
   type KeyTermView, type LanguageState, type PassageState
 } from '@langquest-next/core';
+import { isFiaTerm } from '../config/model';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { matchesTerm } from '../config/model';
@@ -33,6 +34,18 @@ export function groupTerms(terms: KeyTermView[], here: ReadonlySet<string>, q: s
     inPassage: matching.filter((term) => here.has(term.termId)),
     rest: matching.filter((term) => !here.has(term.termId))
   };
+}
+
+/**
+ * The words the team made itself, newest first: not an FIA word and not a
+ * word taken from a key-word list (`fromList`). They show in their own
+ * group at the top of the Key words chip and the Key Words screen, so a
+ * word just added is there at once, even when the Bible's text does not
+ * have it (Caleb, 2026-12-11). A word is as new as its first change.
+ */
+export function addedByTeam<T extends Pick<KeyTermView, 'termId' | 'adjustments'>>(terms: readonly T[], fromList: (termId: string) => boolean): T[] {
+  const added = (x: T) => x.adjustments[0]?.hlc ?? '';
+  return terms.filter((x) => !isFiaTerm(x) && !fromList(x.termId)).sort((a, b) => (added(a) === added(b) ? 0 : added(a) < added(b) ? 1 : -1));
 }
 
 /** What a new term is made of, typed in the sheet. */

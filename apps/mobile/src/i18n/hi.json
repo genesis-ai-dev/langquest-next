@@ -7821,6 +7821,7 @@
     },
     "lists": {
       "here": "यहाँ के मुख्य शब्द",
+      "added": "आपकी टीम ने जोड़े",
       "from": "{{name}} से · {{language}}",
       "inPassage": "इस अंश में",
       "saidAs": "{{verses}} (“{{form}}”)",
