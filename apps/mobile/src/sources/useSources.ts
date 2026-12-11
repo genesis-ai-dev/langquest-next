@@ -22,7 +22,8 @@ import {
   bibleNotOnDevice, bookOffers, catalogVerses, chaptersOf, chipMarks, filesetsFor, inSourceNumbering, isOfferedSourceId, offersFor, offlineAllowed, orderOptions, passageRows, playPlan,
   refText, resolveTiming, unitCoordinates, type PlayPlan, type SourceFrom, type SourceOption, type Timing, type TimingSource, type VerseRow
 } from './model';
-import { audioFormatOf, bbKey, ensureIndex, keptAudio, libAudioKey, onSourceFiles, playableUri } from './offline';
+import { audioFormatOf, audioHash, bbKey, ensureIndex, keptAudio, libAudioKey, onSourceFiles, playableUri } from './offline';
+import { useFilesHere } from '../audio/useFilesHere';
 import { PlayError } from './player';
 import { BUILTIN_AUDIO_ID, bibleBrainFacts, builtinCopyright, builtinFacts, libraryFacts } from './passageSourceModel';
 import { bibleBrain, textKept } from './store';
@@ -256,9 +257,19 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
   const [files, setFiles] = useState(0);
   const keptTick = useKeptRevision();
   useEffect(() => { void ensureIndex().then(() => setFiles((n) => n + 1)); return onSourceFiles(() => setFiles((n) => n + 1)); }, []);
-  useEffect(() => store?.onChange(() => setFiles((n) => n + 1)), [store]);
 
   const filesets = useMemo(() => (option && range ? filesetsFor(option, range.book) : { text: null, audio: null }), [option, range]);
+  // The files of this passage's audio, so that one of them arriving is seen, and no other redraws it.
+  const audioHashes = useMemo(() => {
+    if (!option || !range) return [];
+    const found = chaptersOf(range).map((c) => {
+      const a = option.doc?.provider.kind === 'library' ? book?.chapters.find((x) => x.chapter === c)?.audio : undefined;
+      return a ? a.hash ?? audioHash(libAudioKey(a)) : filesets.audio ? audioHash(bbKey(filesets.audio, range.book, c)) : undefined;
+    });
+    return found.filter((h): h is string => !!h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- files is the index's news, which audioHash reads
+  }, [option, range, book, filesets, files]);
+  const here = useFilesHere(store, audioHashes);
   const bbKeyNow = option && range && (filesets.text || filesets.audio) ? `${option.itemId}:${refText(range)}:${filesets.text}:${filesets.audio}` : '';
 
   // Bible Brain text and FCBH timestamps, chapter by chapter (kept on the phone once seen).
@@ -361,8 +372,8 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
       plan: audio.length ? playPlan(range, audio) : null, chapters: audio,
       filesets: [filesets.text, filesets.audio].filter((x): x is string => !!x), copyright, bibleBrain: true
     };
-    // `setFiles` revisions re-run this through the store and index reads.
-  }, [option, range, book, bookHash, books.error, bb, bbKeyNow, filesets, get, getTiming, online, store, keptTick, files]); // eslint-disable-line react-hooks/exhaustive-deps -- get, keptTick and files change when documents arrive or a file is kept on this device, which changes what is ready
+    // `files` and `here` re-run this through the store and index reads.
+  }, [option, range, book, bookHash, books.error, bb, bbKeyNow, filesets, get, getTiming, online, store, keptTick, files, here]); // eslint-disable-line react-hooks/exhaustive-deps -- get, keptTick, files and here change when documents arrive or a file is kept on this device, which changes what is ready
 }
 
 /** The marks on each version for this passage, as the Bible sheet's rows show them. */

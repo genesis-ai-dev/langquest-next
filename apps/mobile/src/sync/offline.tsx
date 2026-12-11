@@ -22,7 +22,8 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
-import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
+import { sentences, withStudy, type KeptOffline } from './offlineText';
+import { useKeptCountOf } from './useKeptOffline';
 import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceOf } from './useOfflineSummary';
 import { WaveArrow } from './transit';
@@ -49,12 +50,11 @@ import { useRoom } from './useRoom';
  * count has this passage in it. A passage the count leaves out is not kept.
  */
 function useOffline(ctx: Ctx, unitId: string): KeptOffline | 'checking' {
-  const counted = keptOfflineMap(ctx);
-  const { keptOffline, keptUnits } = ctx.language.blobs;
+  const counted = useKeptCountOf(ctx, unitId);
+  const { keptUnits } = ctx.language.blobs;
   useReferenceOf(unitId);
-  if (!keptOffline) return 'checking';
-  const u = counted.get(unitId);
-  if (u) return u;
+  if (counted === null) return 'checking';
+  if (counted) return withStudy(counted, unitId);
   // Just kept: the count has not caught up with it yet.
   return keptUnits.has(unitId) ? 'checking' : NOT_KEPT;
 }

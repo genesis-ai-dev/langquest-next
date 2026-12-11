@@ -594,6 +594,11 @@ export class BlobStore {
     return null;
   }
 
+  /** Would `uriFor` answer now? On the web a file here is read first. */
+  isPlayable(hash: string): boolean {
+    return this.present.has(hash) && (this.dir !== null || this.urls.has(hash));
+  }
+
   private keepUrl(ref: StoredFile, bytes: Uint8Array<ArrayBuffer>): void {
     if (!this.urls.has(ref.hash)) this.urls.set(ref.hash, URL.createObjectURL(new Blob([bytes], { type: mimeOf(ref.format) })));
     while (this.urls.size > URLS_KEPT) {

@@ -383,10 +383,10 @@ export class LanguageSession {
     // Storage pressure must never reach the recorder: after any change to
     // what is on disk, give back out-of-scope files the server still has.
     void this.reclaim();
-    this.stops.push(files.onChange(() => { this.reclaimSoon(); this.recount(); }));
+    this.stops.push(files.onChange(() => this.reclaimSoon()));
     // What is on this device, for the offline marks on passages and in Settings.
     // Told once per window however many files landed in it: a copy per file
-    // (and a redraw per copy) made a full download quadratic.
+    // (and a redraw per copy) made a full download quadratic. What is kept is counted again once it is told.
     this.stops.push(files.onChange(() => this.presentSoon()));
     const unwatch = o.transport.watch?.(o.orgId, o.languageId, {
       onPoke: () => this.scheduler.nudge(),
@@ -768,35 +768,48 @@ export class LanguageSession {
     return [...list].sort((a, b) => (sizes.get(b.hash) ?? 0) - (sizes.get(a.hash) ?? 0));
   }
 
-  /** The offline marks and Settings' summary, worked out after a burst of changes rather than on every draw. */
+  /**
+   * The offline marks and Settings' summary, worked out after a burst of
+   * changes rather than on every draw. One already coming sees this change
+   * too, so changes that never pause for long (files coming down) are still
+   * counted as they go; one under way is followed by another.
+   */
   private recount(): void {
-    if (this.closed) return;
-    if (this.recountAt) clearTimeout(this.recountAt);
+    if (this.closed || this.recountAt) return;
+    if (this.counting) { this.countAgain = true; return; }
     this.recountAt = setTimeout(() => {
-      void (async () => {
-        // The window's published copy of the files here (`presentSoon`), not another copy per recount.
-        const present = this.current.present;
-        // The scope once, not four times (each a pass over every line and a query): the marks and the summary share it.
-        const why = await this.plan.reasons(this.o.actorId);
-        const own = why.mine;
-        const chosen = this.current.keptUnits;
-        const kept = new Set([...own, ...chosen]);
-        const [counted, summary] = await Promise.all([
-          this.plan.byUnit([...kept], present, this.o.actorId, chosen, why),
-          this.plan.summary(present, this.o.actorId, chosen, why)
-        ]);
-        // "On this device" is a passage's rows as well as its audio (decisions.md 147): one a first download has not reached is not ready.
-        let waiting = 0;
-        const keptOffline = new Map(counted);
-        for (const [u, x] of counted) {
-          if (!x.ready || this.client.isFilled(u)) continue;
-          keptOffline.set(u, { ...x, ready: false });
-          waiting += 1;
-        }
-        const offlineSummary = waiting ? { ...summary, ready: Math.max(0, summary.ready - waiting) } : summary;
-        this.set({ keptOffline: waiting ? keptOffline : counted, offlineSummary, scope: own });
-      })().catch(() => { /* counted again after the next change */ });
+      this.recountAt = undefined;
+      this.counting = true;
+      void this.countOffline().catch(() => { /* counted again after the next change */ }).finally(() => {
+        this.counting = false;
+        if (!this.countAgain) return;
+        this.countAgain = false;
+        this.recount();
+      });
     }, OFFLINE_RECOUNT_MS);
+  }
+
+  private counting = false;
+  private countAgain = false;
+
+  /** What did not change stays the same object, so only what shows a passage whose count moved is drawn again. */
+  private async countOffline(): Promise<void> {
+    // The window's published copy of the files here (`presentSoon`), not another copy per recount.
+    const { mine, counted, summary } = await this.plan.offline(this.current.present, this.o.actorId, this.current.keptUnits);
+    // "On this device" is a passage's rows as well as its audio (decisions.md 147): one a first download has not reached is not ready.
+    let waiting = 0;
+    for (const [u, x] of counted) {
+      if (!x.ready || this.client.isFilled(u)) continue;
+      counted.set(u, { ...x, ready: false });
+      waiting += 1;
+    }
+    const offlineSummary = waiting ? { ...summary, ready: Math.max(0, summary.ready - waiting) } : summary;
+    const now = this.current;
+    this.set({
+      keptOffline: sameEntries(now.keptOffline, counted),
+      offlineSummary: now.offlineSummary && sameFields(now.offlineSummary, offlineSummary) ? now.offlineSummary : offlineSummary,
+      scope: sameMembers(now.scope, mine) ? now.scope : mine
+    });
   }
 
   /**
@@ -820,6 +833,7 @@ export class LanguageSession {
       if (version !== undefined && version === this.publishedVersion) return;
       this.publishedVersion = version;
       this.set({ present: this.o.files.snapshot() });
+      this.recount();
     }, FILE_NEWS_MS);
   }
 
@@ -940,4 +954,28 @@ export class LanguageSession {
     this.current = { ...this.current, ...change };
     for (const l of this.listeners) l();
   }
+}
+
+/** Two flat objects with the same values. */
+function sameFields<T extends object>(a: T, b: T): boolean {
+  const keys = Object.keys(b) as (keyof T)[];
+  return Object.keys(a).length === keys.length && keys.every((k) => a[k] === b[k]);
+}
+
+function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+/** `next`, with each entry that says what `before` said as `before` had it; `before` itself when every one does. */
+function sameEntries<T extends object>(before: ReadonlyMap<string, T> | null, next: Map<string, T>): ReadonlyMap<string, T> {
+  if (!before) return next;
+  let same = before.size === next.size;
+  for (const [key, value] of next) {
+    const was = before.get(key);
+    if (was && sameFields(was, value)) next.set(key, was);
+    else same = false;
+  }
+  return same ? before : next;
 }

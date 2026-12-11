@@ -56,7 +56,7 @@ export function SyncStatus(ctx: Ctx) {
   const { ins, orgIns, refused, rates } = useSyncInspection(language, org, (e) => ctx.toast(failure('sync inspect', e), 'problem'));
   const [busy, setBusy] = useState(false);
   const offline = language.online === false;
-  const offlineSummaryNow = useOfflineSummary(ctx);
+  const offlineSummaryNow = useOfflineSummary();
   const rejected = refusedHere(ins, orgIns, refused);
   // Teammates' work this phone carries that the server refused whole (docs/nearby-sync-plan.md section 6).
   const deliveries = useDeliveryRefusals(ctx);

@@ -544,6 +544,38 @@ describe('LanguageSession: what tells a screen to redraw', () => {
     expect(seen.every((keys) => !keys.split(',').includes('saving'))).toBe(true);
     session.close();
   });
+
+  it('counts what is offline while files keep coming down, not only once they pause', async () => {
+    const { files, open } = phone();
+    const session = await open();
+    session.start();
+    await session.append('v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h0', durationMs: 1000, format: 'm4a' }] });
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 0);
+    let n = 0;
+    const coming = setInterval(() => files.put(`h${n++}`, 10), 50);
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 1);
+    clearInterval(coming);
+    session.close();
+  });
+
+  it('a count that finds nothing changed tells nobody, and one that moved keeps every other passage\'s count', async () => {
+    const { files, open } = phone();
+    const session = await open();
+    session.start();
+    for (const n of [1, 2]) await session.append('v1.RecordingAdded', { recordingId: `r${n}`, unitId: `Luke ${n}`, kind: 'target', cards: [{ hash: `h${n}`, durationMs: 1000, format: 'm4a' }] });
+    await until(() => session.status.keptOffline?.size === 2);
+    const before = session.status;
+    files.put('nobodys', 10);
+    await until(() => session.status.present.has('nobodys'));
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(session.status.keptOffline).toBe(before.keptOffline);
+    expect(session.status.offlineSummary).toBe(before.offlineSummary);
+    expect(session.status.scope).toBe(before.scope);
+    files.put('h1', 10);
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 1);
+    expect(session.status.keptOffline?.get('Luke 2')).toBe(before.keptOffline?.get('Luke 2'));
+    session.close();
+  });
 });
 
 describe('LanguageSession: a language kept on disk (decisions.md 143)', () => {

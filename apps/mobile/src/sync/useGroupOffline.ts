@@ -10,6 +10,7 @@ import { onStudyFiles, studyComing } from '../study/studyFiles';
 import { onReferenceFiles, referenceComing } from './referenceCounts';
 import { useSlowly } from '../ui/useSlowly';
 import { keptOfflineMap } from './offlineText';
+import { useKeptCount } from './useKeptOffline';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
 import { useSyncAnswer } from './useSyncStatus';
@@ -112,9 +113,10 @@ export interface GroupOffer {
 }
 
 export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boolean, wait?: WaitReason | null): GroupOffer {
-  const counted = keptOfflineMap(ctx);
-  const { keptOffline, keptUnits, keepOffline } = ctx.language.blobs;
+  const keptOffline = useKeptCount(ctx);
   useReferenceRevision();
+  const counted = keptOfflineMap(keptOffline);
+  const { keptUnits, keepOffline } = ctx.language.blobs;
   const offline = isOffline(ctx.language.online);
   const coming = useComing(unitIds);
   const g = useMemo(() => groupOffline(unitIds, keptOffline ? counted : null, keptUnits), [unitIds, keptOffline, counted, keptUnits]);
