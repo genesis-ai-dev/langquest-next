@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { changedFiles, eventRange, JOBS, ontoRelease, releaseScope, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
+import { AGENT_SCRIPTS, changedFiles, eventRange, JOBS, ontoRelease, releaseScope, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
 import { releaseBranch } from './server-calls.mjs';
 
 /**
@@ -146,6 +148,65 @@ describe('the jobs that changed files need', () => {
     expect(at('package-lock.json')).toBeLessThan(dependencyRule);
     expect(at('apps/mobile/modules/nearby-link/package.json')).toBeLessThan(dependencyRule);
     expect(dependencyRule).toBeLessThan(appRule);
+  });
+
+  it('the ops dashboard, the agent team\'s and research team\'s scripts and the side workflows need only checks', () => {
+    for (const file of [
+      'apps/admin/src/sources/nightly.ts',
+      'apps/admin/test/nightly.test.ts',
+      'apps/admin/wrangler.jsonc',
+      'apps/admin/tsconfig.json',
+      'scripts/agent-research.mjs',
+      'scripts/userIssues.test.ts',
+      'scripts/research-team.mjs',
+      'scripts/card-words.d.mts',
+      '.github/workflows/user-issues.yml',
+      '.github/workflows/phone-tests.yml',
+      '.github/workflows/card-questions.yml',
+    ])
+      expect(needs(file), file).toEqual([]);
+    // guardrails.yml and the actions it uses are what the shared jobs run, and the watch's model and the Linear client are imported by the Worker.
+    for (const file of [
+      '.github/workflows/guardrails.yml',
+      '.github/actions/playwright/action.yml',
+      'scripts/watch-model.mjs',
+      'scripts/linear-client.mjs',
+      'scripts/linear-sync.mjs',
+      'scripts/nightly-report.mjs',
+      'scripts/agent-team.sh',
+      'scripts/user-issues.mjs.bak',
+    ])
+      expect(needs(file), file).toEqual(SHARED);
+  });
+
+  // A copy onto a release branch takes this test from main, with its own, older files (decisions.md 155).
+  it.skipIf(releaseBranch(process.env, branch))('names only agent and research scripts that are there, and that no shared or browser job reaches', () => {
+    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+    const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
+    const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+    const isTracked = new Set(tracked);
+    for (const file of AGENT_SCRIPTS) expect(isTracked.has(file), file).toBe(true);
+    const quiet = new Set(tracked.filter((file) => needs(file).length === 0));
+    // A file that a job beyond checks and unit runs must not import a file that runs none.
+    const code = tracked.filter((file) => /\.(ts|tsx|mts|mjs|js|cjs)$/.test(file) && !quiet.has(file));
+    const resolve = (from: string, spec: string) => {
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+      return ['', '.ts', '.tsx', '.mjs', '.js', '.cjs', '/index.ts'].map((end) => base + end).find((f) => isTracked.has(f));
+    };
+    const reached: string[] = [];
+    for (const file of code) {
+      for (const [, spec] of read(file).matchAll(/(?:from|import\(|require\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+        const found = resolve(file, spec);
+        if (found && quiet.has(found) && (found.startsWith('scripts/') || found.startsWith('apps/admin/'))) reached.push(`${file} -> ${found}`);
+      }
+    }
+    expect(reached).toEqual([]);
+    // Nor may the npm scripts, guardrails.yml, its actions or the shell scripts run one.
+    const runners = tracked.filter((file) => /(^|\/)package\.json$|^\.github\/workflows\/guardrails\.yml$|^\.github\/actions\/|\.sh$/.test(file));
+    for (const file of runners) {
+      const text = read(file);
+      for (const named of AGENT_SCRIPTS) expect(text.includes(named), `${file} runs ${named}`).toBe(false);
+    }
   });
 
   it('names the first file that needs each job', () => {
