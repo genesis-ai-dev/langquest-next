@@ -64,10 +64,12 @@ begin
   -- All three go to Linear, oldest first.
   v := public.ops_suggestions_to_file(10);
   assert jsonb_array_length(v) = 3 and v->0->'app'->>'askedAt' is not null, 'all wait for Linear: %', v;
+  assert (diag.ops_tutorial_feedback()->>'unfiled')::int = 3, 'the dashboard counts all three as not in Linear yet';
   perform public.ops_suggestion_filed(code, 'LAN-400', 'https://linear.app/frontierrnd/issue/LAN-400');
   perform public.ops_suggestion_filed(told, 'LAN-401', 'https://linear.app/frontierrnd/issue/LAN-401');
   perform public.ops_suggestion_filed('0f000000-0000-0000-0000-000000000006', 'LAN-402', 'https://linear.app/frontierrnd/issue/LAN-402');
   assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 0, 'filed once';
+  assert (diag.ops_tutorial_feedback()->>'unfiled')::int = 0, 'none left to count once filed';
 
   -- Once filed, an instruction waits for the agent team, and the watch hands it to the fix jobs.
   assert (select count(*) from ops.user_issue_notes where named and go and by = admin) = 3, 'one instruction each, by the admin who asked, with go';

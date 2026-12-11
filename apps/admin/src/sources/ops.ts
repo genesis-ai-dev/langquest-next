@@ -650,7 +650,7 @@ export interface Feedback {
   suggestions: Suggestion[];
   /** Not looked at yet, and those looked at in the last 30 days with nothing to suggest (at most 300), newest first. */
   inputs: FeedbackInput[];
-  /** Inputs not looked at yet; suggestions waiting; accepted code changes not in Linear yet. */
+  /** Inputs not looked at yet; suggestions waiting; accepted code changes and Fix it requests not in Linear yet. */
   waiting: number; open: number; unfiled: number;
   last: { at: string; sha: string; runUrl: string; looked: number; suggested: number; code: number } | null;
   /** Each video's English title, for a note. */
@@ -664,7 +664,7 @@ export function feedbackOf(row: Feedback): Feedback {
 export function feedbackAlerts(f: Feedback): Alert[] {
   const out: Alert[] = [];
   if (f.open) out.push({ level: 'watch', key: 'suggestions-wait', ...many(f.open), text: `${plural(f.open, 'suggestion')} for the tutorial videos ${f.open === 1 ? 'waits' : 'wait'} for a yes or no (Tutorial videos).` });
-  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not in Linear yet (Tutorial videos).` });
+  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted change')} to the app not in Linear yet (Tutorial videos).` });
   return out;
 }
 
