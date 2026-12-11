@@ -652,7 +652,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and the reference language page's ten languages and whole-list search.
 // Main's 589 KB and this branch's 4 KB (names from the language list), added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 593 * 1024;
+// 2026-12-10 (Caleb Koster): +6 KB, 5 KB past it in production, for headings that stay in view and a part for each
+// language on New language's Reference material (decision 146 amended 2026-12-10): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what) and, in the org chunk, the language parts (org/MaterialPicker.tsx).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 599 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1107,7 +1110,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 593 * 1024;
 // languageLabel, which every screen calls, asks the list's names kept on the phone (reference/listNamesModel.ts),
 // and every screen's host draws again when they come (reference/useListNames.ts); the read itself loads when a name
 // is first missing.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 353 * 1024;
+// Raised by 3 KB with headings that stay in view and a part for each language on New language's Reference material
+// (Caleb Koster, 2026-12-10, decision 146 amended 2026-12-10): 2 KB past it in production. The kit's Disclosure,
+// which every screen draws, and Screen carry the sticky heading (ui/useStickyHead.ts, ui/useStickyScroll.ts).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 356 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

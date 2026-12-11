@@ -2,7 +2,7 @@
 // decision 146 amended 2026-11-30): the order of the rows, what a closed row says, and the search inside a long one.
 import { describe, expect, it } from 'vitest';
 import type { MaterialChoice } from '../src/org/newLanguage';
-import { FIND_FROM, findRows, groupSummary, materialGroups } from '../src/org/materialPickerModel';
+import { FIND_FROM, findRows, groupSummary, languageParts, materialGroups, partSummary } from '../src/org/materialPickerModel';
 
 const choice = (key: string, kind: MaterialChoice['kind'], label: string, sub = ''): MaterialChoice =>
   ({ key, kind, label, sub, itemId: null, shared: null, name: label });
@@ -39,5 +39,31 @@ describe('the rows of New language\'s Reference material', () => {
     expect(findRows(BIBLES, 'réina').map((x) => x.label)).toEqual(['Reina-Valera']);
     expect(findRows(BIBLES, 'bible brain')).toHaveLength(BIBLES.length);
     expect(findRows(BIBLES, '')).toHaveLength(BIBLES.length);
+  });
+});
+
+describe('a kind\'s rows by language, when the team reads more than one', () => {
+  const inLang = (key: string, label: string, languages: string[]): MaterialChoice => ({ ...choice(key, 'source', label), languages });
+  const english = BIBLES.map((b) => ({ ...b, languages: ['eng'] }));
+  const korean = inLang('k0', 'Korean Revised Version', ['kor']);
+
+  it('puts the one Korean Bible in a part of its own, after English, in the order the team lists its languages', () => {
+    const parts = languageParts([...english.slice(0, 4), korean, ...english.slice(4)], ['eng', 'kor'], (k) => k === 'b0');
+    expect(parts.map((p) => p.language)).toEqual(['eng', 'kor']);
+    expect(parts[0]!.rows.map((x) => x.key)).toEqual(english.map((x) => x.key));
+    expect(parts[1]!.rows).toEqual([korean]);
+    expect(partSummary(parts[0]!)).toBe('1 of 9');
+    expect(partSummary(parts[1]!)).toBe('0 of 1');
+    expect(languageParts([korean, ...english], ['kor', 'eng'], () => false).map((p) => p.language)).toEqual(['kor', 'eng']);
+  });
+
+  it('shows one list, as before, when every row is in one language', () => {
+    expect(languageParts(english, ['eng', 'kor'], () => false)).toEqual([]);
+    expect(languageParts([korean], ['eng', 'kor'], () => false)).toEqual([]);
+  });
+
+  it('matches a row by its languoid\'s code too; one that gives none goes under English, one in another language after the team\'s', () => {
+    const parts = languageParts([inLang('m', 'By languoid', ['xyz', 'kor']), inLang('n', 'No language', []), inLang('s', 'Swahili', ['swh'])], ['kor', 'eng'], () => false);
+    expect(parts.map((p) => [p.language, p.rows.map((x) => x.key)])).toEqual([['kor', ['m']], ['eng', ['n']], ['swh', ['s']]]);
   });
 });
