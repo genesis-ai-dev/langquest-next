@@ -18,6 +18,11 @@ import { VERSION_PATTERN, VERSION_TEXT } from '@langquest-next/core';
  * completed from the moment it is sent, before review
  * (issuetracker.google.com/208842993). If the page changes and the version
  * cannot be found, nothing is recorded and the run says so.
+ *
+ * Each also says the oldest iOS or Android the build runs on, which keeps the
+ * minimum version from rising to a build that a phone cannot install
+ * (migration *_version_floor.sql). A version is recorded without it when the
+ * store does not show it, and gets it the next time the store does.
  */
 
 /** The App Store's id for LangQuest Next (apps/mobile/eas.json, submit.production.ios.ascAppId). */
@@ -31,31 +36,68 @@ export interface LiveVersion {
   platform: 'ios' | 'android';
   version: string;
   liveSince: string | null;
+  /** The oldest OS version the build runs on ('16.4', '7.0'), or null when the store does not say. */
+  minOs: string | null;
 }
+
+/** A version the store printed, or null for anything else. */
+const versionOrNull = (v: unknown): string | null => (typeof v === 'string' && VERSION_PATTERN.test(v) ? v : null);
 
 /** The live iPhone version in Apple's lookup answer, or null when the app is not live. */
 export function liveFromLookup(body: unknown): LiveVersion | null {
-  const result = (body as { results?: { version?: unknown; currentVersionReleaseDate?: unknown }[] })?.results?.[0];
+  const result = (body as { results?: { version?: unknown; currentVersionReleaseDate?: unknown; minimumOsVersion?: unknown }[] })?.results?.[0];
   if (!result || typeof result.version !== 'string' || !VERSION_PATTERN.test(result.version)) return null;
   const at = typeof result.currentVersionReleaseDate === 'string' ? result.currentVersionReleaseDate : null;
-  return { platform: 'ios', version: result.version, liveSince: at };
+  return { platform: 'ios', version: result.version, liveSince: at, minOs: versionOrNull(result.minimumOsVersion) };
 }
 
 /** The live Android version on Google Play's app page, or null when the page shows none. */
 export function liveFromPlayPage(html: string): LiveVersion | null {
-  // The page carries its data as JSON; the current version is the only string in a [[["…"]] of its own.
-  const found = [...html.matchAll(new RegExp(`\\[\\[\\["(${VERSION_TEXT})"\\]\\]`, 'g'))].map((m) => m[1]);
-  const version = found[0];
-  return version ? { platform: 'android', version, liveSince: null } : null;
+  // The page carries its data as JSON; the current version is the only string in a [[["…"]] of its own,
+  // followed by the target and the lowest API level with its Android version: [[["2026.1209.1835"]],[[[36]],[[[24,"7.0"]]]]].
+  const found = new RegExp(`\\[\\[\\["(${VERSION_TEXT})"\\]\\](?:,\\[\\[\\[\\d+\\]\\],\\[\\[\\[\\d+,"(${VERSION_TEXT})"\\]\\])?`).exec(html);
+  return found?.[1] ? { platform: 'android', version: found[1], liveSince: null, minOs: found[2] ?? null } : null;
 }
 
 /**
  * The live iPhone version on the App Store's public page for the app, or null.
- * The page shows "Version x.y.z" once the app is live, and answers 404 before.
+ * The page shows "Version x.y.z" once the app is live, and answers 404 before,
+ * and "Requires iOS x.y or later" under Compatibility.
  */
 export function liveFromAppStorePage(html: string): LiveVersion | null {
   const version = new RegExp(`Version (${VERSION_TEXT})\\b`).exec(html)?.[1];
-  return version ? { platform: 'ios', version, liveSince: null } : null;
+  const minOs = new RegExp(`Requires iOS (${VERSION_TEXT}) or later`).exec(html)?.[1] ?? null;
+  return version ? { platform: 'ios', version, liveSince: null, minOs } : null;
+}
+
+/** One platform's lowest version that may still sync, the version that becomes it next and when (version_floor()). */
+export interface Floor {
+  platform: 'ios' | 'android';
+  minVersion: string;
+  nextMinVersion: string | null;
+  nextMinAt: string | null;
+}
+
+/**
+ * Each platform's floor, for GET /api/version-floor: store versions only, so
+ * the route is public. scripts/server-calls.mjs reads it, and a store build
+ * below its platform's floor no longer counts as supported there (decision
+ * 151). Null when the database cannot say.
+ */
+export async function versionFloors(db: SupabaseClient): Promise<Floor[] | null> {
+  const floors: Floor[] = [];
+  for (const platform of ['ios', 'android'] as const) {
+    const { data, error } = await db.rpc('version_floor', { p_platform: platform });
+    const row = (Array.isArray(data) ? data[0] : null) as { min_version?: unknown; next_min_version?: unknown; next_min_at?: unknown } | null;
+    if (error || !row || typeof row.min_version !== 'string') return null;
+    floors.push({
+      platform,
+      minVersion: row.min_version,
+      nextMinVersion: typeof row.next_min_version === 'string' ? row.next_min_version : null,
+      nextMinAt: typeof row.next_min_at === 'string' ? row.next_min_at : null
+    });
+  }
+  return floors;
 }
 
 /** Whether a cron tick at `scheduledTime` runs the store check: the first ten-minute tick of each hour. */
@@ -147,7 +189,7 @@ export async function checkStores(db: SupabaseClient, fetcher: typeof fetch = fe
   }
 
   for (const v of live) {
-    const { error } = await db.rpc('record_app_release', { p_platform: v.platform, p_version: v.version, p_live_since: v.liveSince });
+    const { error } = await db.rpc('record_app_release', { p_platform: v.platform, p_version: v.version, p_live_since: v.liveSince, p_min_os: v.minOs });
     if (error) problems.push(`record_app_release: ${error.message}`);
   }
   return { live, counts, problems };
