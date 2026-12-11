@@ -246,13 +246,33 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   pulls per IP address, which a hosted runner shares. A start the registry
   turned away is retried (`scripts/ci-retry-pull.sh`), and the Supabase CLI
   falls back to the same images on `ghcr.io`. `server` and the nightly jobs
-  also restore the images from `actions/cache` and save them when the cache
-  was not an exact hit (`.github/actions/docker-images`,
+  also restore the images from `actions/cache`, and on main save them when
+  the cache was not an exact hit (`.github/actions/docker-images`,
   `scripts/ci-docker-images.sh`; the key is the Supabase CLI version and
   `supabase/config.toml`); the browser jobs pull, which was faster than
   loading the archive (decision 164). The
   repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, when set,
   sign in to Docker Hub for a higher limit; nothing requires them.
+- **The job container.** `wrangler dev` builds the job container's image when
+  Playwright starts it. Every shard waited 51 s for that (the median,
+  2026-12-10), most of it for system packages to install. `ui-web` builds
+  that part ahead, in the background beside the stack
+  (`scripts/ci-docker-images.sh layers`); Docker keeps the layers, so
+  wrangler finds them done.
+- **Downloads.** The browsers come from a cache, of another runner image when
+  this one's has none yet, and from the network when those do not start
+  (`.github/actions/playwright`). A Gradle plugin or the Android NDK that did
+  not come is asked for again (`scripts/ci-retry-download.sh`). A page that
+  lost a file of the app's code because the runner's network changed under it
+  is loaded again (`loadApp`, `e2e/ui/support.ts`).
+- **Cache space.** A repository's caches may take 10 GB; past that GitHub
+  drops the oldest. One that a pull request saves is read by that pull request
+  alone, so the big ones (images, browsers, Gradle's, Xcode's) are saved on
+  main only. `android-native` reads the Gradle cache that the nightly phone
+  tests save, and `ios-native` what Xcode compiled in the nightly run.
+- **Copies.** A copy onto a release branch runs `checks`, `unit`, `coverage`
+  and, when its files need it, `ui-web`: that branch ships only the phone
+  app's JavaScript (decision 155, amended 2026-12-11).
 - **Ports.** The stack's ports (54420 to 54429) lie in the range Linux hands
   out to outbound connections, and a start pulling a dozen images could
   find one taken ("address already in use", run 39490187431). Each job
