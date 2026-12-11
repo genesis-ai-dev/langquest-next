@@ -3560,24 +3560,14 @@
       "refused": "The server refused this account for this organization.",
       "tooOld": "Update the app to sync.",
       "tooOldSends": "This app is too old to receive your team’s changes. Your own work still goes out.",
-      "waitingUpload": "waiting to upload",
-      "refusedByServer": "refused by the server",
-      "latestConfirmed": "latest confirmed",
-      "localCheckpoint": "local checkpoint",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Audio uploading",
-      "audioDown": "Audio downloading",
-      "transferIdle": "{{label}}: nothing",
-      "transferBusy": "{{label}}: {{done, number}} of {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} left · {{speed}}",
-      "left_other": "{{count, number}} left · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Waiting · {{n, number}}",
       "refusedCount": "Refused · {{n, number}}",
-      "events_one": "{{count, number}} event on this device",
-      "events_other": "{{count, number}} events on this device",
+      "refusedWhy": {
+        "role": "Not allowed for this role",
+        "other": "The server could not use it"
+      },
       "standing": {
         "live": "Live",
         "checking": "Connected",
@@ -3591,13 +3581,9 @@
         "checking": "Connected, but the live channel is down, so this device checks for changes every few minutes. Sync now checks at once.",
         "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
-        "tooOld": "This app is too old to receive your team’s changes. Update it from the store.",
-        "toReceive": "Files this device is still downloading for its passages: recordings, study guides and reference audio.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Details",
       "syncNowHelp": "Sends what is waiting and gets what is new, right away.",
-      "detailsHelp": "Each change waiting or refused, and audio transfers: for someone fixing a problem.",
       "eventHelp": "Opens the passage this change is about.",
       "title": "Sync and offline",
       "rowHelp": "Opens what this device sends and receives, and what it keeps for working without a connection.",
@@ -3610,15 +3596,13 @@
         "refusedHelp": "Changes the server would not accept, each with its reason. They stay on this device.",
         "uploads": "Uploads",
         "uploadsHelp": "What waits on this device to upload, by passage, and what went up.",
-        "downloads": "Downloads",
         "readyHelp": "Whether this phone has what you need before you go offline."
       },
       "down": {
         "count_one": "{{count, number}} recording to receive",
         "count_other": "{{count, number}} recordings to receive",
         "files_one": "1 file to receive",
-        "files_other": "{{count, number}} files to receive",
-        "offline": "Checks for new work when back online"
+        "files_other": "{{count, number}} files to receive"
       }
     },
     "lock": {
@@ -8029,6 +8013,7 @@
     "changesWaiting_one": "{{count, number}} change waiting",
     "changesWaiting_other": "{{count, number}} changes waiting",
     "otherChanges": "Other changes",
+    "otherPeople": "Other people's work on this device",
     "recordings_one": "{{count, number}} recording",
     "recordings_other": "{{count, number}} recordings"
   },

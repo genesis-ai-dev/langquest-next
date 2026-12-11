@@ -1,12 +1,9 @@
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { useDeliveryRefusals } from './useDeliveryRefusals';
 import { useLetInOffered } from './useLetIn';
 import { useNearbyOffered } from './useNearby';
 import { useNearbySwitch } from './useNearbySwitch';
 import { nearbyRowWords } from './shareNearbyModel';
-import { joinRows } from './carriedApkModel';
-import { useCarriedApk } from './useCarriedApk';
 import { Card, Group, Ico, Row } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -27,9 +24,9 @@ import { switchWords } from './switchWords';
  * teammates alone. Below
  * Android 10, or without Bluetooth LE or (on Android) Wi-Fi Direct, it is disabled with a line
  * saying why, and keeps its `onPress` so help mode can explain it (Carl's answer 7). A
- * batch stamped far ahead names its author here too (5.4), whether or not the row shows, and so
- * does teammates' work the server refused whole when this phone delivered it, with the server's
- * reason (section 6).
+ * batch stamped far ahead names its author here too (5.4), whether or not the row shows.
+ * Giving LangQuest to a new person is on Share nearby, not here
+ * (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
  *
  * Share nearby's one switch and its cards are on Share nearby, which the header's Share nearby
  * button opens (docs/decisions/2026-12-08-share-nearby-is-one-switch.md); the row here says what
@@ -45,24 +42,15 @@ export function NearbyRow(props: { ctx: Ctx }) {
   // What Share nearby's switch is doing (2026-12-08).
   const sw = useNearbySwitch(ctx);
   const words = nearbyRowWords(whyNot, letIn);
-  // Give LangQuest to a new person, where Share nearby shows it: a new person may be let in and an install file exists (`joinRows`).
-  const apk = useCarriedApk();
-  const give = whyNot === null && joinRows(letIn, apk.needed).installFile;
   const farAhead = farAheadOf(ctx);
-  const refusals = useDeliveryRefusals(ctx);
   return (
     <>
       {offered ? (
-        // Two lines (Carl, 2026-11-30): Share nearby, saying what the switch in every header is doing, and giving
-        // LangQuest to a new person where Share nearby would offer it. The switch itself is in the header.
+        // It says what Share nearby's switch is doing. A phone with a cover has no other way in: its header has no button.
         <Group>
           <Row icon="nearby" label={t('nearby.row')} sub={sw && whyNot === null ? switchWords(sw.line, ctx.name) : t(words.sub)} help={t(words.help)}
             badge={t('nearby.experimental')} badgeTone="amber" disabled={whyNot !== null} muted={whyNot !== null}
-            onPress={() => ctx.go('share_nearby')} last={!give} testID="sync-share-nearby" />
-          {give ? (
-            <Row icon="send" label={t('nearby.giveRow')} sub={t('nearby.giveRowSub')} help={t('nearby.giveRowHelp')}
-              onPress={() => ctx.go('give_app')} last testID="sync-give-app" />
-          ) : null}
+            onPress={() => ctx.go('share_nearby')} last testID="sync-share-nearby" />
         </Group>
       ) : null}
       {farAhead.length > 0 ? (
@@ -71,16 +59,6 @@ export function NearbyRow(props: { ctx: Ctx }) {
             <View key={actorId} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
               <Ico name="warning" size={20} color={TINT.amberText} />
               <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.farAhead', { name: ctx.name(actorId) })}</Text>
-            </View>
-          ))}
-        </Card>
-      ) : null}
-      {refusals.length > 0 ? (
-        <Card>
-          {refusals.map((r) => (
-            <View key={`${r.actorId} ${r.reason}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <Ico name="flag" size={20} color={TINT.redText} />
-              <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.sync.deliveryRefused', { name: ctx.name(r.actorId), reason: r.reason })}</Text>
             </View>
           ))}
         </Card>

@@ -178,12 +178,10 @@ tags:
 - tapOn:
     id: "tab-me"
 - tapOn: "Sync and offline.*"
-- runFlow: ../common/open-sync-details.yaml
-- scrollUntilVisible:
-    element:
-      id: "sync-tile-refused"
-    direction: DOWN
-- assertVisible:
-    id: "sync-tile-refused"
-    text: "0 refused by the server"
-- assertNotVisible: "Refused · .*"
+- extendedWaitUntil:
+    visible:
+      id: "sync-uploads"
+    timeout: 10000
+# Refused by the server comes first, and only when there is some.
+- assertNotVisible:
+    id: "sync-refused"

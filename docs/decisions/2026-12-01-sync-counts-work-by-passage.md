@@ -80,3 +80,8 @@ Amended (2026-12-03, Caleb Koster): there is no upload bar, so its words and
 its height hold are gone; the sync cloud's number, the Uploads fold and Me's
 line still count by passage
 (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
+
+Amended (2026-12-10, Carl Sauder): Sync and offline has no Details, so nothing
+on it counts events
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
+sign-out check and the leave guard still do.
