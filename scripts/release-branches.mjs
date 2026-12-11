@@ -100,7 +100,9 @@ export const MACHINERY = [
   '.github/workflows/release-branches.yml', '.github/workflows/release-copy-conflict.yml',
   'scripts/release-branches.mjs', 'scripts/releaseBranches.test.ts', 'scripts/release-rebuilds.json',
   // A release branch deploys no server, so its server-calls check reads main's server (decisions.md 151).
-  'scripts/server-calls.mjs', 'scripts/serverCalls.test.ts'
+  'scripts/server-calls.mjs', 'scripts/serverCalls.test.ts',
+  // Which jobs a copy runs: only what its update to phones can break, also on a branch from before that rule.
+  'scripts/ci-scope.mjs', 'scripts/ciScope.test.ts', 'scripts/ci-tested.mjs', 'scripts/ciTested.test.ts'
 ];
 
 /**

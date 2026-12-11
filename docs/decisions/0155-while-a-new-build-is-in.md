@@ -313,3 +313,20 @@ tag, `live/<platform>/<version>`, and an older answer later counts for nothing
 (`liveOf`). A store that cannot be read still keeps the branch. If a version
 is ever remembered that is not public (a rollout Google Play halted, a page
 read wrong), delete its tag.
+
+Amended (2026-12-11, Carl Sauder): a copy runs only what its update to phones
+can break: `checks`, `unit`, `coverage`, and `ui-web` when its files need it
+(`RELEASE_JOBS`, `scripts/ci-scope.mjs`). In the 36 hours to 2026-12-11, 35 of
+59 copies ran every job, both native builds included (18 minutes against 7),
+and copies took half of all runner minutes. 38% of their runs failed, against
+4% of other pull requests', and 11 of the 13 `web-smoke` failures were the web
+size budget, on copies whose web app is never deployed. A release branch ships
+the phone app's JavaScript and nothing else, so the web build, the server and
+the native code of a copy reach no one; a native change that slipped into one
+would move its fingerprint and its update would reach no phone, which the
+native builds do not catch either. An empty copy, one that waits for Claude,
+runs no browser job until it has files. `MACHINERY` now takes `ci-scope.mjs`,
+`ci-tested.mjs` and their tests from main, so a branch that started before
+this follows it. The phone tests' smoke run no longer starts on a copy. Reverse
+if: an update from a release branch breaks in a way that one of those jobs
+would have caught.
