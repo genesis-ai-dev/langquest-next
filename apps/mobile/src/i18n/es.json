@@ -3667,26 +3667,14 @@
       "refused": "El servidor rechazó esta cuenta para esta organización.",
       "tooOld": "Actualiza la app para sincronizar.",
       "tooOldSends": "Esta app es demasiado antigua para recibir los cambios de tu equipo. Tu propio trabajo sí se sigue enviando.",
-      "waitingUpload": "esperando para subir",
-      "refusedByServer": "rechazado por el servidor",
-      "latestConfirmed": "último confirmado",
-      "localCheckpoint": "punto de control local",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Audio subiendo",
-      "audioDown": "Audio descargando",
-      "transferIdle": "{{label}}: nada",
-      "transferBusy": "{{label}}: {{done, number}} de {{total, number}}, {{speed}}",
-      "left_one": "Falta {{count, number}} · {{speed}}",
-      "left_many": "Faltan {{count, number}} · {{speed}}",
-      "left_other": "Faltan {{count, number}} · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "En espera · {{n, number}}",
       "refusedCount": "Rechazados · {{n, number}}",
-      "events_one": "{{count, number}} evento en este dispositivo",
-      "events_many": "{{count, number}} eventos en este dispositivo",
-      "events_other": "{{count, number}} eventos en este dispositivo",
+      "refusedWhy": {
+        "role": "No está permitido para este rol",
+        "other": "El servidor no pudo usarlo"
+      },
       "standing": {
         "live": "En vivo",
         "checking": "Conectado",
@@ -3700,13 +3688,9 @@
         "checking": "Conectado, pero el canal en vivo no funciona, así que este dispositivo busca cambios cada pocos minutos. Sincronizar ahora lo hace al instante.",
         "offline": "Sin conexión. Todo lo que haga se guarda en este dispositivo y se envía solo cuando vuelva a tener conexión.",
         "refused": "El servidor no acepta cambios de este dispositivo. Su trabajo sigue guardado aquí.",
-        "tooOld": "Esta app es demasiado antigua para recibir los cambios de tu equipo. Actualízala desde la tienda.",
-        "toReceive": "Archivos que este dispositivo todavía está descargando para sus pasajes: grabaciones, guías de estudio y audio de referencia.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Detalles",
       "syncNowHelp": "Envía lo que está esperando y recibe lo nuevo, enseguida.",
-      "detailsHelp": "Cada cambio en espera o rechazado, y las transferencias de audio: para quien esté arreglando un problema.",
       "eventHelp": "Abre el pasaje del que trata este cambio.",
       "title": "Sincronización y uso sin conexión",
       "rowHelp": "Abre lo que este dispositivo envía y recibe, y lo que guarda para trabajar sin conexión.",
@@ -3720,7 +3704,6 @@
         "refusedHelp": "Cambios que el servidor no aceptó, cada uno con su motivo. Se quedan en este dispositivo.",
         "uploads": "Subidas",
         "uploadsHelp": "Lo que espera en este dispositivo para subir, por pasaje, y lo que ya se subió.",
-        "downloads": "Descargas",
         "readyHelp": "Si este teléfono tiene lo que necesitas antes de quedarte sin conexión."
       },
       "down": {
@@ -3729,8 +3712,7 @@
         "count_other": "{{count, number}} grabaciones por recibir",
         "files_one": "1 archivo por recibir",
         "files_many": "{{count, number}} archivos por recibir",
-        "files_other": "{{count, number}} archivos por recibir",
-        "offline": "Busca trabajo nuevo cuando vuelvas a tener conexión"
+        "files_other": "{{count, number}} archivos por recibir"
       }
     },
     "lock": {
@@ -8385,6 +8367,7 @@
     "changesWaiting_many": "{{count, number}} cambios en espera",
     "changesWaiting_other": "{{count, number}} cambios en espera",
     "otherChanges": "Otros cambios",
+    "otherPeople": "Trabajo de otras personas en este dispositivo",
     "recordings_one": "{{count, number}} grabación",
     "recordings_many": "{{count, number}} grabaciones",
     "recordings_other": "{{count, number}} grabaciones"

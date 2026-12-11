@@ -9,7 +9,7 @@ import { MemoryStore, SupabaseTransport, SyncClient } from '@langquest-next/sync
 import { blobKey } from '@langquest-next/sync/server';
 import { setupBlobs } from './blob-upload';
 import { clientAs, send, signIn } from './fixture';
-import { back, button, byId, expect, expectSyncIdle, expectToast, openAs, openPassage, primary, tab, text, type AccountKey, type PassageKey, type UiWorld } from './support';
+import { back, button, byId, deviceEvents, expect, expectSyncIdle, expectToast, openAs, openPassage, primary, tab, text, type AccountKey, type PassageKey, type UiWorld } from './support';
 
 export const id = (): string => randomUUID();
 
@@ -113,40 +113,28 @@ export async function keepOnDevice(page: Page): Promise<void> {
   }).toPass({ timeout: 60_000 });
 }
 
-/** Me, Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md), with Details open. */
+/** Me, Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */
 export async function openSync(page: Page): Promise<void> {
   await toTab(page, 'me');
   await button(page, /^Sync and offline/).click();
   await expect(page.getByRole('heading', { name: 'Sync and offline', exact: true }).locator('visible=true').first()).toBeVisible();
-  await openSyncDetails(page);
 }
 
-/** The Sync screen keeps its counts, transfers and logs under Details: open it unless it already is. */
-export async function openSyncDetails(page: Page): Promise<void> {
-  // The web export does not expose the button's expanded state, so a tile showing is the sign it is open.
-  const shown = page.getByTestId('sync-tile-waiting').locator('visible=true').first();
-  if (await shown.isVisible()) return;
-  await button(page, /^Details/).click();
-  await expect(shown).toBeVisible();
+/**
+ * What this device's log holds of a language: events waiting to upload, refused by the server, and
+ * in all, and how far the server has confirmed it. Read from the log, since the screen counts work
+ * by passage (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
+ */
+export async function logHere(page: Page, world: UiWorld, lang: 'A' | 'B' | 'C' = 'A'): Promise<{ waiting: number; refused: number; all: number; confirmed: number }> {
+  const { orgId, languageId } = world.languages[lang];
+  const rows = await deviceEvents(page, orgId, languageId);
+  const confirmed = await page.evaluate(async ([org, stream]) => {
+    const log = (globalThis as { __langquestLog?: { select(sql: string, p?: unknown[]): Promise<unknown[]> } }).__langquestLog!;
+    return ((await log.select('select seq from cursors where org_id = ? and stream_id = ?', [org, stream])) as { seq: number }[])[0]?.seq ?? 0;
+  }, [orgId, languageId] as const);
+  const count = (status: string) => rows.filter((r) => r.status === status).length;
+  return { waiting: count('pending'), refused: count('rejected'), all: rows.length, confirmed };
 }
-
-/** A tile's number on the Sync screen ("12 waiting to upload"), read from its spoken label. */
-export async function tile(page: Page, label: string): Promise<number> {
-  await openSyncDetails(page);
-  const el = page.locator(`[aria-label$=" ${label}"]`).locator('visible=true').first();
-  const spoken = (await el.getAttribute('aria-label', { timeout: 10_000 })) ?? '';
-  const m = /^([\d,.\s]+) /.exec(spoken);
-  if (!m) throw new Error(`no number in "${spoken}"`);
-  return Number(m[1]!.replace(/[^\d]/g, ''));
-}
-
-/** "741 events on this device" on the Sync screen. */
-export async function eventsHere(page: Page): Promise<number> {
-  const line = await text(page, /^[\d,]+ events? on this device$/).innerText();
-  return Number(line.replace(/[^\d]/g, ''));
-}
-
-export const tileLocator = (page: Page, label: string): Locator => page.locator(`[aria-label$=" ${label}"]`).locator('visible=true').first();
 
 /** Open a passage's record from wherever the app is. */
 export async function openRecord(page: Page, world: UiWorld, key: PassageKey): Promise<void> {
@@ -336,7 +324,6 @@ export async function orgWrite(world: UiWorld, who: AccountKey, type: string, pa
   await send(c as SyncClient<unknown>, `${who} ${type}`);
 }
 
-/** The words of My Work's sync chip beside the bell, or null when there is none. */
 /** My Work's sync icon. Its spoken name is the state ("Live", "Offline", "Not syncing"), then ", 3 to send" while work waits. */
 export function syncChip(page: Page): Locator {
   return page.getByTestId('sync-indicator').locator('visible=true').first();

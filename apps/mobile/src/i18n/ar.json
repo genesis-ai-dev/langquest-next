@@ -3988,32 +3988,14 @@
       "refused": "رفض الخادم هذا الحساب لهذه المنظمة.",
       "tooOld": "حدّث التطبيق لتتم المزامنة.",
       "tooOldSends": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. عملك أنت ما زال يُرسل.",
-      "waitingUpload": "بانتظار الرفع",
-      "refusedByServer": "رفضه الخادم",
-      "latestConfirmed": "آخر ما تم تأكيده",
-      "localCheckpoint": "نقطة الحفظ المحلية",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "رفع الصوت",
-      "audioDown": "تنزيل الصوت",
-      "transferIdle": "{{label}}: لا شيء",
-      "transferBusy": "{{label}}: {{done, number}} من {{total, number}}، {{speed}}",
-      "left_zero": "بقي {{count, number}} · {{speed}}",
-      "left_one": "بقي {{count, number}} · {{speed}}",
-      "left_two": "بقي {{count, number}} · {{speed}}",
-      "left_few": "بقي {{count, number}} · {{speed}}",
-      "left_many": "بقي {{count, number}} · {{speed}}",
-      "left_other": "بقي {{count, number}} · {{speed}}",
       "speedB": "{{value}} بايت/ث",
       "speedKB": "{{value}} كيلوبايت/ث",
       "speedMB": "{{value}} ميغابايت/ث",
-      "waitingCount": "بالانتظار · {{n, number}}",
       "refusedCount": "مرفوض · {{n, number}}",
-      "events_zero": "{{count, number}} حدث على هذا الجهاز",
-      "events_one": "حدث واحد على هذا الجهاز",
-      "events_two": "حدثان على هذا الجهاز",
-      "events_few": "{{count, number}} أحداث على هذا الجهاز",
-      "events_many": "{{count, number}} حدثًا على هذا الجهاز",
-      "events_other": "{{count, number}} حدث على هذا الجهاز",
+      "refusedWhy": {
+        "role": "غير مسموح به لهذا الدور",
+        "other": "لم يتمكن الخادم من استخدامه"
+      },
       "standing": {
         "live": "مباشر",
         "checking": "متصل",
@@ -4027,13 +4009,9 @@
         "checking": "متصل، لكن القناة المباشرة متوقفة، لذا يتحقق هذا الجهاز من التغييرات كل بضع دقائق. «زامن الآن» يتحقق فورًا.",
         "offline": "لا يوجد اتصال. كل ما تفعله محفوظ على هذا الجهاز ويُرسل تلقائيًا عند عودتك إلى الاتصال.",
         "refused": "الخادم لا يقبل التغييرات من هذا الجهاز. عملك ما زال محفوظًا هنا.",
-        "tooOld": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. حدّثه من المتجر.",
-        "toReceive": "ملفات ما زال هذا الجهاز ينزّلها لمقاطعه: تسجيلات وأدلة دراسة وصوت مرجعي.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "التفاصيل",
       "syncNowHelp": "يرسل ما ينتظر ويجلب ما هو جديد، فورًا.",
-      "detailsHelp": "كل تغيير منتظر أو مرفوض، ونقل الصوت: لمن يصلح مشكلة.",
       "eventHelp": "يفتح المقطع الذي يتعلق به هذا التغيير.",
       "title": "المزامنة والعمل بدون اتصال",
       "rowHelp": "يفتح ما يرسله هذا الجهاز ويستلمه، وما يحفظه للعمل بدون اتصال.",
@@ -4050,7 +4028,6 @@
         "refusedHelp": "تغييرات لم يقبلها الخادم، مع سبب كل منها. تبقى على هذا الجهاز.",
         "uploads": "الرفع",
         "uploadsHelp": "ما ينتظر الرفع على هذا الجهاز، حسب المقطع، وما رُفع.",
-        "downloads": "التنزيل",
         "readyHelp": "ما إذا كان لدى هذا الهاتف ما تحتاجه قبل أن تصبح بلا اتصال."
       },
       "down": {
@@ -4065,8 +4042,7 @@
         "files_two": "{{count, number}} ملف للاستلام",
         "files_few": "{{count, number}} ملفات للاستلام",
         "files_many": "{{count, number}} ملفًا للاستلام",
-        "files_other": "{{count, number}} ملف للاستلام",
-        "offline": "يبحث عن عمل جديد عند عودتك إلى الاتصال"
+        "files_other": "{{count, number}} ملف للاستلام"
       }
     },
     "lock": {
@@ -9456,6 +9432,7 @@
     "changesWaiting_many": "{{count, number}} تغييرًا ينتظر",
     "changesWaiting_other": "{{count, number}} تغيير ينتظر",
     "otherChanges": "تغييرات أخرى",
+    "otherPeople": "عمل أشخاص آخرين على هذا الجهاز",
     "recordings_zero": "{{count, number}} تسجيل",
     "recordings_one": "تسجيل واحد",
     "recordings_two": "تسجيلان",

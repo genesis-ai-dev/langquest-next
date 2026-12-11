@@ -3453,22 +3453,14 @@
       "refused": "服务器拒绝了这个账号访问这个机构。",
       "tooOld": "请更新应用后再同步。",
       "tooOldSends": "这个应用版本太旧，收不到团队的更改。你自己的工作仍会发送出去。",
-      "waitingUpload": "等待上传",
-      "refusedByServer": "被服务器拒绝",
-      "latestConfirmed": "最新确认",
-      "localCheckpoint": "本地同步点",
-      "statLabel": "{{label}}：{{value}}",
-      "audioUp": "正在上传音频",
-      "audioDown": "正在下载音频",
-      "transferIdle": "{{label}}：无",
-      "transferBusy": "{{label}}：{{done, number}}/{{total, number}}，{{speed}}",
-      "left_other": "还剩 {{count, number}} 个 · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "等待中 · {{n, number}}",
       "refusedCount": "被拒绝 · {{n, number}}",
-      "events_other": "本设备上有 {{count, number}} 个事件",
+      "refusedWhy": {
+        "role": "该角色无权这样做",
+        "other": "服务器无法使用"
+      },
       "standing": {
         "live": "实时",
         "checking": "已连接",
@@ -3482,13 +3474,9 @@
         "checking": "已连接，但实时通道中断，所以本设备每隔几分钟检查一次更改。“立即同步”会马上检查。",
         "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
-        "tooOld": "这个应用版本太旧，收不到团队的更改。请到应用商店更新。",
-        "toReceive": "本设备仍在为其经文段落下载的文件：录音、学习指南和参考音频。",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "详细信息",
       "syncNowHelp": "立即发送等待中的内容，并获取新内容。",
-      "detailsHelp": "每一项等待中或被拒绝的更改，以及音频传输：供排查问题的人查看。",
       "eventHelp": "打开这项更改所涉及的经段。",
       "title": "同步与离线",
       "rowHelp": "打开本设备发送和接收的内容，以及为离线工作保存的内容。",
@@ -3500,13 +3488,11 @@
         "refusedHelp": "服务器未接受的更改，每项都附有原因。它们留在本设备上。",
         "uploads": "上传",
         "uploadsHelp": "本设备上按经段列出的等待上传的内容，以及已上传的内容。",
-        "downloads": "下载",
         "readyHelp": "离线之前，这部手机上是否已有你需要的内容。"
       },
       "down": {
         "count_other": "{{count, number}} 段录音待接收",
-        "files_other": "{{count, number}} 个文件待接收",
-        "offline": "重新联网后会检查新工作"
+        "files_other": "{{count, number}} 个文件待接收"
       }
     },
     "lock": {
@@ -7671,6 +7657,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
+    "otherPeople": "本设备上其他人的工作",
     "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {
