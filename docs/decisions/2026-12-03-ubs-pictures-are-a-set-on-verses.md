@@ -52,3 +52,5 @@ in every language. What was chosen:
 Reverse if: Aquifer gives each language's pictures or verses that English
 has not; teams ask to see pictures offline (keep them for kept passages);
 or a language's set passes the 4 MB document limit.
+
+Amended (2026-12-11, Carl Sauder): the pictures will be kept for kept passages and passed between phones, the reversal named above: LangQuest keeps a copy of each, named by hash, and they are part of Notes and dictionaries on the download sheet (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Until phase 7 of docs/offline-content-plan.md is built they load from the web as above.

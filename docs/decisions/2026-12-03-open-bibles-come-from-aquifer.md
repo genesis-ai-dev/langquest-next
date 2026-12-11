@@ -92,3 +92,5 @@ non-commercial and no-derivatives licences too (decision
 non-commercial, and shares such a Bible unchanged, with its credit. This
 importer still takes only open licences; Aquifer's NC or ND Bibles (the
 Tok Pisin Bible 2008) stay out until someone asks for them.
+
+Amended (2026-12-11, Carl Sauder): the recordings of the two Bibles with audio will be named by hash in LangQuest's own copies, as the Berean Standard Bible's are, so that they pass between phones and can take verse timings (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Until phase 7 of docs/offline-content-plan.md is built they are named by address as above.
