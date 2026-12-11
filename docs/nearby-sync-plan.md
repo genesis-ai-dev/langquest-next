@@ -2852,7 +2852,9 @@ so partners get the first release only with this phase (section 7).
 - **Route.** `POST /api/relay` on the Worker checks the caller's token, that the caller
   may read that language (`can_read_stream`), and each batch's chain, signature and event
   digests (section 5.12), with expiry skipped. If the caller may not, the batch is refused
-  with a reason the phone keeps and shows, and the signed events stay for a later try. It
+  with a reason the phone keeps and shows, and the signed events stay for a later try: after a
+  minute, then 5, 15 and 60, the batch waiting out of the way of the others until then
+  (`REFUSED_WAIT_MS`, 2026-12-11; before, it went whole at every sync). Sync now tries at once. It
   does not check `org_features`, because the flag gates only the way in (section 5.10). It
   makes one call per author and signer's key, at most 500 events each, because `append_events`
   requires `actorId` to equal the caller and raises above 500, and `relay_append_events` takes one

@@ -70,13 +70,27 @@ async function answeredDuplicate(up: NearbyHost, key: string, n: number): Promis
 /**
  * Why the relay refused a batch whole (a chain it would not take, a caller who may not read),
  * which plan section 6 says the phone keeps and shows. One device meta row per language, keyed
- * by batch: a refused batch's rows stay nearby and go again at each sync, and its entry goes
- * once that batch is answered event by event or is no longer here to deliver. Only whole
+ * by batch: a refused batch's rows stay nearby and go again once `nextAt` comes, and its entry
+ * goes once that batch is answered event by event or is no longer here to deliver. Only whole
  * refusals are kept, so it holds a few entries.
  */
 const refusedKeyOf = (at: { orgId: string; streamId: string }): string => `nearbyRelayRefused:${at.orgId}/${at.streamId}`;
 
-type Refusals = Record<string, { actorId: string; reason: string }>;
+/**
+ * How long a batch refused whole waits before it goes again, by how many times running it was
+ * refused, the last for every time after. What would let it through is rare and not this
+ * phone's to change (the language opened to this person, a key list renewed, a newcomer let
+ * in), while a sync can run many times a minute, each once sending the whole batch again.
+ */
+const REFUSED_WAIT_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000] as const;
+const REFUSED_WAIT_MAX_MS = REFUSED_WAIT_MS[REFUSED_WAIT_MS.length - 1]!;
+
+/** `tries` and `nextAt` (by this phone's clock) are not in a row written before 2026-12-11: such a batch goes at the next sync. */
+interface Refusal { actorId: string; reason: string; tries: number; nextAt: number }
+type Refusals = Record<string, Refusal>;
+
+/** Not yet its time. A clock since set back cannot hold a batch for longer than the longest wait. */
+const mustWait = (r: Refusal | undefined, now: number): boolean => r !== undefined && now < r.nextAt && r.nextAt - now <= REFUSED_WAIT_MAX_MS;
 
 function parseRefusals(raw: string | null | undefined): Refusals {
   if (!raw) return {};
@@ -85,8 +99,10 @@ function parseRefusals(raw: string | null | undefined): Refusals {
     if (typeof all !== 'object' || all === null || Array.isArray(all)) return {};
     const out: Refusals = {};
     for (const [batch, v] of Object.entries(all as Record<string, unknown>)) {
-      const r = v as { actorId?: unknown; reason?: unknown } | null;
-      if (typeof r?.actorId === 'string' && typeof r.reason === 'string') out[batch] = { actorId: r.actorId, reason: r.reason };
+      const r = v as { actorId?: unknown; reason?: unknown; tries?: unknown; nextAt?: unknown } | null;
+      if (typeof r?.actorId !== 'string' || typeof r.reason !== 'string') continue;
+      const count = (n: unknown) => (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : 0);
+      out[batch] = { actorId: r.actorId, reason: r.reason, tries: count(r.tries), nextAt: count(r.nextAt) };
     }
     return out;
   } catch {
@@ -97,8 +113,16 @@ function parseRefusals(raw: string | null | undefined): Refusals {
 /** Whose work the relay refused whole and why, once per author and reason, for Sync to show. The reason is the server's English. */
 export async function deliveryRefusals(meta: { nearbyMeta(key: string): Promise<string | null> }, at: { orgId: string; streamId: string }): Promise<{ actorId: string; reason: string }[]> {
   const seen = new Map<string, { actorId: string; reason: string }>();
-  for (const r of Object.values(parseRefusals(await meta.nearbyMeta(refusedKeyOf(at))))) seen.set(`${r.actorId} ${r.reason}`, r);
+  for (const r of Object.values(parseRefusals(await meta.nearbyMeta(refusedKeyOf(at))))) seen.set(`${r.actorId} ${r.reason}`, { actorId: r.actorId, reason: r.reason });
   return [...seen.values()];
+}
+
+/** Sync now: a person asking to sync means now, so what the relay refused whole goes at the next delivery. Its tries stay counted. */
+export async function deliverRefusedNow(meta: { nearbyMeta(key: string): Promise<string | null>; writeNearbyMeta(rows: Record<string, string>): Promise<void> }, at: { orgId: string; streamId: string }): Promise<void> {
+  const key = refusedKeyOf(at);
+  const refusals = Object.entries(parseRefusals(await meta.nearbyMeta(key)));
+  if (refusals.every(([, r]) => r.nextAt === 0)) return;
+  await meta.writeNearbyMeta({ [key]: JSON.stringify(Object.fromEntries(refusals.map(([batch, r]) => [batch, { ...r, nextAt: 0 }]))) });
 }
 
 /** How a row the relay answered is kept: confirmed, left for pull or a later try, or refused keeping its `via`. */
@@ -211,6 +235,8 @@ export async function deliverNearby(up: NearbyHost): Promise<Delivered & { refol
   for (let round = 0; round < 2 && !out.stopped; round++) {
     for (const { key, n } of await deliveryOrder(up)) {
       if (only && !only.has(`${key} ${n}`)) continue;
+      // Refused whole a moment ago: it waits its time, and takes none of this sync's batches from the others.
+      if (mustWait(refusals[`${key} ${n}`], up.wall())) continue;
       if (out.batches >= DELIVER_BATCHES) { out.more = true; break; }
       const [row] = await store.batchesAfter(orgId, streamId, key, n - 1, 1);
       const manifest = row?.n === n ? parseBatchManifest(row.manifest, { orgId, streamId }) : null;
@@ -237,8 +263,10 @@ export async function deliverNearby(up: NearbyHost): Promise<Delivered & { refol
       const batch = `${key} ${n}`;
       if (!answer || answer.refused !== undefined || !answer.verdicts) {
         out.batchesRefused += 1;
-        if (answer?.refused !== undefined && refusals[batch]?.reason !== answer.refused) {
-          refusals[batch] = { actorId: manifest.actorId, reason: answer.refused };
+        if (answer?.refused !== undefined) {
+          const tries = (refusals[batch]?.tries ?? 0) + 1;
+          const wait = REFUSED_WAIT_MS[Math.min(tries, REFUSED_WAIT_MS.length) - 1]!;
+          refusals[batch] = { actorId: manifest.actorId, reason: answer.refused, tries, nextAt: up.wall() + wait };
           await up.commit({ meta: keepRefusals() });
         }
         continue;
