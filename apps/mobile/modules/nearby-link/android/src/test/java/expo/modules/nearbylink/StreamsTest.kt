@@ -99,4 +99,12 @@ class StreamsTest {
     assertEquals(setOf(old, newer), ends.takeAll().toSet())
     assertNull(ends["BB"])
   }
+
+  @Test fun everyWriteAsksUnlessSomeAreSpared() {
+    val all = AckPace(0)
+    assertTrue((1..5).all { all.asks(1) })
+    // 512 at a time with one asked for past each 2,000: the fourth, then the fourth after it.
+    val some = AckPace(2_000)
+    assertEquals(listOf(false, false, false, true, false, false, false, true), (1..8).map { some.asks(512) })
+  }
 }

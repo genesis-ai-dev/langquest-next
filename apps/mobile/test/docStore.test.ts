@@ -250,6 +250,34 @@ describe('loadDocs', () => {
   });
 
   // New language's hooks asked for every shared template twice at once, and on a slow tablet held its first page (2026-12-09).
+  it('tells the screens when a document comes, and not when every one asked for is here already', async () => {
+    // Why: a screen that opens asks for the documents it shows, and each time all of them were told, so opening one
+    // redrew the whole of the one under it (2026-12-11).
+    const first = await store();
+    const v = await first.prepareDoc(versification);
+    const t = await first.prepareDoc(timing(v.hash));
+    await first.keepNewDoc('org1', v.text, v.hash);
+    const s = await store();
+    const heard = vi.fn();
+    s.onDocs(heard);
+    fake.get.mockImplementation(async (_org, hashes) => ({ data: hashes.includes(t.hash) ? [{ hash: t.hash, body: t.text }] : [], error: null }));
+    await s.loadDocs('org1', [v.hash]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await s.loadDocs('org1', [v.hash]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await s.loadDocs('org1', [t.hash]);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(s.docsTold()).toBe(2);
+    // One read from this phone with nobody told is told with the next that are asked for.
+    const later = await store();
+    const heardLater = vi.fn();
+    later.onDocs(heardLater);
+    await later.heldDoc(v.hash);
+    expect(heardLater).not.toHaveBeenCalled();
+    await later.loadDocs('org1', [v.hash]);
+    expect(heardLater).toHaveBeenCalledTimes(1);
+  });
+
   it('reads asking at once for the same documents ask the server once, and each is given them', async () => {
     const s = await store();
     const v = await s.prepareDoc(versification);

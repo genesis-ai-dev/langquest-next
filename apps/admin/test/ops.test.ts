@@ -7,7 +7,7 @@ import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
-  tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
@@ -352,6 +352,16 @@ describe('reading as diag_reader', () => {
     expect(s.videofeedback).toMatchObject({ state: 'off', setup: expect.stringContaining('20261029120000_tutorial_feedback.sql') });
     expect(s.userissues).toMatchObject({ state: 'off', setup: expect.stringContaining('20261103204500_user_issues_fixed.sql') });
     expect(s.nearby).toMatchObject({ state: 'off', setup: expect.stringContaining('20261124110000_ops_nearby.sql') });
+  });
+
+  it('reads the user issues by themselves as it reads them with the rest, and nothing else', async () => {
+    const asked: string[] = [];
+    const answers = fakeQuery([['ops_user_issues()', { issues: [], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null }], ['ops_user_issue_notes', { 'LAN-9': [] }]]);
+    const alone = await userIssuesSection((async (text: string) => { asked.push(text); return answers(text); }) as Query);
+    const { userissues } = await opsSections(answers);
+    expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
+    expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

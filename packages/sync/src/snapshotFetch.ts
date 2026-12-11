@@ -2,6 +2,13 @@ import type { LanguageState, Snapshot } from '@langquest-next/core';
 import type { SnapshotMeta, Transport } from './types';
 
 /**
+ * How many pieces a server job asks for at once. It folds one language after
+ * another, so a big one's 100 and more requests, one at a time, held up every
+ * language after it.
+ */
+export const JOB_PIECES_IN_FLIGHT = 6;
+
+/**
  * Assemble a server snapshot from its pieces. `saved` lets a caller persist
  * pieces between calls so a dropped link resumes where it stopped: pieces
  * already in `saved` are not fetched again, and every new piece is handed

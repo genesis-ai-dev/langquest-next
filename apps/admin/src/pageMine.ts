@@ -100,9 +100,11 @@ let MINE = null;
 /** The time the admin last opened the list before this opening: the rows after it are marked new while it stays open. */
 let mineSeenBefore = null;
 /** Reads the claims and the replies again; cards are drawn again only when a claim changed. A failed read keeps what the page shows. */
-async function loadMine() {
+async function loadMine() { takeMine(await api('/ops/api/mine').catch(() => undefined)); }
+function takeMine(read) {
+  if (read === undefined) return;
   const claims = JSON.stringify(MINE && MINE.claims);
-  try { MINE = (await api('/ops/api/mine')) || { claims: {}, replies: [], seenAt: null }; } catch { return; }
+  MINE = read || { claims: {}, replies: [], seenAt: null };
   drawMine();
   if (JSON.stringify(MINE.claims) !== claims) redrawSends();
 }

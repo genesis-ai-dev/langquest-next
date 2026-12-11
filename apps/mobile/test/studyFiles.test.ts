@@ -439,6 +439,23 @@ describe("a kept passage's reference audio", () => {
     expect(r.referenceKnown('luke1')).toBe(false);
   });
 
+  it('a passage\'s standing changes with its own files alone, so a file of another redraws no button but that one\'s', async () => {
+    const r = await import('../src/sync/referenceCounts');
+    const f = await import('../src/study/studyFiles');
+    const { referenceStanding } = await import('../src/sync/offlineText');
+    r.publishReference({ wanted: new Map([['luke1', ['a', 'b']], ['luke2', ['c']]]), known: new Set(['luke1', 'luke2']) });
+    const was = referenceStanding('luke1');
+    r.referenceArrived('c');
+    expect(referenceStanding('luke1')).toBe(was);
+    r.referenceArrived('a');
+    const one = referenceStanding('luke1');
+    expect(one).not.toBe(was);
+    f.setStudyWanted(new Map([['luke2', ['https://x/a.mp3']]]), false, null, ['luke2']);
+    expect(referenceStanding('luke1')).toBe(one);
+    f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false, null, ['luke1']);
+    expect(referenceStanding('luke1')).not.toBe(one);
+  });
+
   it('tells screens at once after a quiet spell, then at most twice a second', async () => {
     vi.useFakeTimers();
     const r = await import('../src/sync/referenceCounts');

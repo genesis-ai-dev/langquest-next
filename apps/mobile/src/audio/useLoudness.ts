@@ -6,9 +6,11 @@ import type { LanguageHandle } from '../sync/useLanguage';
 import { audioFormat } from './audioFormat';
 import type { PartSound } from './loudnessModel';
 import { loadSound, onSound, soundKnown } from './loudnessStore';
+import { useFilesHere } from './useFilesHere';
 
 export function useLoudness(language: LanguageHandle, hash: string): PartSound | null {
   const state = language.state;
+  useFilesHere(language.blobs.store, [hash]);
   const format = state ? audioFormat(state, hash) : 'wav';
   const uri = language.blobs.uriFor({ hash, format });
   const [, bump] = useState(0);

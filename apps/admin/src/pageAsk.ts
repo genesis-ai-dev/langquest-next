@@ -72,8 +72,10 @@ export const ASK_SCRIPT = String.raw`
 let QUESTIONS = null;
 const askNext = () => sendClock(nextRun(Date.now(), ASK_MINUTES));
 /** Reads the questions again and draws every box. A failed read keeps what the page shows. */
-async function loadQuestions() {
-  try { QUESTIONS = (await api('/ops/api/questions')) || {}; } catch { if (!QUESTIONS) QUESTIONS = {}; }
+async function loadQuestions() { takeQuestions(await api('/ops/api/questions').catch(() => undefined)); }
+/** The questions as a read gave them; undefined, a read that failed, keeps what the page has. */
+function takeQuestions(read) {
+  QUESTIONS = read === undefined ? QUESTIONS || {} : read || {};
   pruneAsks();
   redrawAsks();
 }

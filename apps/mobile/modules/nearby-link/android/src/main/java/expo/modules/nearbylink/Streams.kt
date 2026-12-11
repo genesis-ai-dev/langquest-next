@@ -38,6 +38,22 @@ object GattChunks {
   }
 }
 
+/**
+ * Which of a pipe's writes ask for an acknowledgement (`LinkTunables.pipeAckBytes`). One that does is
+ * sent only once those before it have gone and answered only once the reader has room, so a sender
+ * is never more than `every` bytes ahead of that; at 0 every write asks. Used under its owner's lock.
+ */
+class AckPace(private val every: Int) {
+  private var since = 0
+
+  fun asks(bytes: Int): Boolean {
+    since += bytes
+    if (since <= every) return false
+    since = 0
+    return true
+  }
+}
+
 /** A stream a link can read with a deadline: a socket's `soTimeout`, or a `ByteQueue`'s. */
 interface Transport {
   val input: InputStream

@@ -210,7 +210,7 @@ export const HELP: Record<string, string> = {
   'push tokens': 'Phones registered to receive push notifications.',
   'members without a token': 'Members with no phone registered for pushes; they see updates only when they open the app.',
   'oldest waiting': 'How long the oldest notification has waited to be pushed.',
-  'Inbox only, no push token': 'Notifications for people whose phones gave no push token (notifications off, or a browser). Push delivery never sends these; they wait in the person\'s Inbox, which is expected.',
+  'Inbox only': 'Notifications push delivery will never send: the person has notifications off or uses a browser, or had them off when it was made, or ten tries failed. They wait in the person\'s Inbox, which is expected.',
   waiting: 'Notifications waiting to be pushed to a phone that has a push token. Push delivery runs every minute, so a few minutes is normal; hours means it is stuck.',
   '429': 'Requests a rate limit refused.',
   '5xx': 'Requests that failed on the server.',

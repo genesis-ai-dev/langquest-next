@@ -40,3 +40,11 @@ the Worker's 100 MB request limit.
 Reverse if: Worker CPU or request costs approach what the egress saved, or
 films outgrow the request limit (then presigned multipart uploads for large
 files only), or Cloudflare availability costs more field time than it saves.
+
+Amended (2026-12-11, Carl Sauder): the app downloads a file in one request,
+`GET /api/blobs/<key>` with the person's token, not by asking for a link and
+then reading it: the link was a second trip to the server for every file of
+a language. The Worker asks the database `blob_access` once either way, and
+already took a person's token there. Links stay for players, which cannot
+send a token. An answer to a token says `private, no-store`, so a browser
+two people share never answers one from what it kept for the other.

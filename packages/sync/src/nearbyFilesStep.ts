@@ -58,10 +58,6 @@ export class NearbyFilesStep {
     private readonly session: { holdings(): Holdings; linkUp(): boolean; tune: NearbySessionTunables }
   ) {}
 
-  /**
-   * Asks go one at a time. Both sides ask and serve at once, and `files-done` says only
-   * that a side wants no more, so each keeps reading and serving until both have said it.
-   */
   /** Both phones said `library-files`, and this one can: they say which library files they hold first. */
   private referenceFiles(): boolean {
     const opt = this.wire.opt();
@@ -140,6 +136,12 @@ export class NearbyFilesStep {
     if (key && note) await this.wire.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
   }
 
+  /**
+   * Both sides ask and serve at once. A side asks for up to three files ahead (`nearbyFiles`'s worker)
+   * and is sent them one after another, so a limit of file bytes may be passed by those on the way.
+   * `files-done` says only that a side wants no more, so each keeps reading and serving until both
+   * have said it.
+   */
   async run(): Promise<void> {
     if (this.referenceFiles()) await this.libHeldStep();
     const queue: { transferId: string; hash: string; format: string }[] = [];

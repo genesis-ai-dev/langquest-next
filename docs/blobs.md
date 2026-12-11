@@ -62,6 +62,8 @@ below was earned in production there.
    nothing, leave backoff untouched. Online means HTTPS reachability, not the
    sync channel being connected.
 9. **Local file index.** One directory listing at startup, additive after.
+   A phone lists names alone, so a launch does not wait on thousands of
+   files; their sizes are read just after, and nothing is freed until then.
    The on-disk path is a pure function of the hash; no table maps names to
    paths. A missing local file is simply absent from the upload list and
    surfaces as a visible pending count, never an error state.

@@ -8,7 +8,8 @@
 -- (decision 122), the purge of cron's own run history, of comments copied
 -- from YouTube over 30 days old (186, amended) and of snapshots (204), and
 -- the ops dashboard's daily totals (254) and its phone counts (257), and the
--- purge of what people sent on the public roadmap after a year, need no secret:
+-- purge of what people sent on the public roadmap after a year, and of the v2
+-- import's log after 60 days, need no secret:
 -- their migrations schedule them, so a reset keeps them and so does the
 -- clean-up here. Push delivery calls the function only when
 -- push_work_waiting() says something is waiting.
@@ -23,7 +24,8 @@ do $$ declare j record; begin
     ('langquest-purge-tutorial-comments', '29 * * * *', 'ops.tutorial_comments_expire()'),
     ('langquest-daily-totals', '4-59/10 * * * *', 'diag.daily_fill()'),
     ('langquest-ops-counts', '2-59/10 * * * *', 'diag.ops_cache_fill()'),
-    ('langquest-purge-roadmap', '53 3 * * *', 'ops.roadmap_expire()')
+    ('langquest-purge-roadmap', '53 3 * * *', 'ops.roadmap_expire()'),
+    ('langquest-purge-v2-import', '5 4 * * *', 'delete from v2_import.passes')
   ) as t(name, schedule, fragment) loop
     if (select count(*) from cron.job where jobname = j.name) <> 1 then raise exception 'expected exactly one cron job %', j.name; end if;
     if (select schedule from cron.job where jobname = j.name) <> j.schedule then raise exception 'cron job % has schedule %', j.name, (select schedule from cron.job where jobname = j.name); end if;
@@ -32,7 +34,7 @@ do $$ declare j record; begin
     if not (select active from cron.job where jobname = j.name) then raise exception 'cron job % is inactive', j.name; end if;
   end loop;
   if exists (select 1 from cron.job where jobname = 'langquest-stream-projections') then raise exception 'the projection pass is scheduled on pg_cron; it runs in the job container'; end if;
-  if (select count(*) from cron.job where jobname like 'langquest-%') <> 8 then raise exception 'unexpected langquest cron jobs: %', (select string_agg(jobname, ', ') from cron.job where jobname like 'langquest-%'); end if;
+  if (select count(*) from cron.job where jobname like 'langquest-%') <> 9 then raise exception 'unexpected langquest cron jobs: %', (select string_agg(jobname, ', ') from cron.job where jobname like 'langquest-%'); end if;
 end $$;
 
 -- Leave the database as a reset does.

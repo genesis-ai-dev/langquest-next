@@ -1,5 +1,5 @@
 import { REDUCER_VERSION, emptyLanguageState, foldLanguage, resume, type AnyEvent, type LanguageState } from '@langquest-next/core';
-import { fetchSnapshot } from './snapshotFetch';
+import { fetchSnapshot, JOB_PIECES_IN_FLIGHT } from './snapshotFetch';
 import type { Transport } from './types';
 
 /**
@@ -7,7 +7,7 @@ import type { Transport } from './types';
  * after it, read a page at a time.
  */
 export async function foldStream(transport: Transport, orgId: string, streamId: string, pageSize = 1000): Promise<LanguageState> {
-  const snapshot = await fetchSnapshot(transport, orgId, streamId, REDUCER_VERSION);
+  const snapshot = await fetchSnapshot(transport, orgId, streamId, REDUCER_VERSION, { inFlight: JOB_PIECES_IN_FLIGHT });
   let after = snapshot?.serverSeq ?? 0;
   const tail: AnyEvent[] = [];
   for (;;) {

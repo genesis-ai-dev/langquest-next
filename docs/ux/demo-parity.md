@@ -23,7 +23,7 @@ from them.
 | a back translation (`ReviewKind.produces`) | `v1.ReviewRecorded` with outcome `recorded` and the cards in `artifacts` |
 | `toast` / `undoable()` | `ctx.act(specs, message, undo)` and `ctx.toast` |
 | `detailsFor(key)` | `ctx.details(key)` |
-| `recentByPerson` | `ctx.recent`, `ctx.openPassage` |
+| `recentByPerson` | `RecentPassagesContext` (`shell/stackContexts.ts`), `ctx.openPassage` |
 | `notifications` | `ctx.inbox` (core `updatesFor`) plus server notifications for join requests |
 | `fia.ts` | FIA study material in the library through `scripts/fia-adapter.ts`; found per passage by `src/study/guideMatch.ts` |
 | `bible.ts`, `chapterText.ts`, `studyText.ts` | `src/study/`, `src/scripture.ts` |

@@ -1,6 +1,5 @@
 // What is kept on this phone, and how it is said (sync/offline.tsx).
 import type { OfflineSummary, UnitOffline } from '@langquest-next/core';
-import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
 import { studyCounts, studyKnown, studyRevision } from '../study/studyFiles';
@@ -46,12 +45,11 @@ export function withStudy(u: UnitOffline, unitId: string): KeptOffline {
 /**
  * Counts for every kept passage, for marks on long lists. A passage missing
  * from the map is not kept. Shared by every row drawn from the same inputs.
- * Worked out from the phone's table after changes (useLanguage), not on
- * every draw (decisions.md 143).
+ * Worked out from the language's own counts (useKeptOffline.ts), which come
+ * from the phone's table after changes, not on every draw (decisions.md 143).
  */
-export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
-  const { keptOffline: counted } = ctx.language.blobs;
-  if (!counted) return new Map();
+export function keptOfflineMap(counted: ReadonlyMap<string, UnitOffline> | null): Map<string, KeptOffline> {
+  if (!counted) return NOTHING_COUNTED;
   const rev = studyRevision() * 1_000_000 + referenceRevision();
   const last = keptCache;
   if (last && last.counted === counted && last.rev === rev) return last.map;
@@ -61,7 +59,19 @@ export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
   return map;
 }
 
+const NOTHING_COUNTED = new Map<string, KeptOffline>();
 let keptCache: { counted: ReadonlyMap<string, UnitOffline>; rev: number; map: Map<string, KeptOffline> } | null = null;
+
+/**
+ * Where one passage's reference material stands, as a value that changes only
+ * when it does: its button follows this (`useReferenceOf`), not every file that
+ * arrives for any passage.
+ */
+export function referenceStanding(unitId: string): string {
+  const study = studyCounts(unitId);
+  const ref = referenceCounts(unitId);
+  return [study.here, study.total, study.refused, studyKnown(unitId), ref.here, ref.total, ref.full, ref.unavailable, referenceKnown(unitId)].join(' ');
+}
 
 /** The whole scope: audio from core, with passages counted ready only once their study files are here too. */
 export type OfflineOverview = OfflineSummary & { studyToFetch: number };

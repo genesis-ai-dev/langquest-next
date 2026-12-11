@@ -24,14 +24,19 @@ export const HelpQuietContext = createContext(false);
 export const HelpContext = createContext<HelpMode | null>(null);
 
 /**
- * Whether the screen around a part is the one showing. Screens under it in
- * the stack stay mounted; only the focused one's parts are numbered.
+ * Whether help may number the parts drawn here: not on a screen under the
+ * one showing, which stays mounted. Every part of a screen reads it, so it
+ * says no only while help is on: otherwise opening a screen would redraw
+ * all of the one it covers (`ScreenScope`).
  */
 export const HelpScopeContext = createContext<boolean>(true);
 
+/** Whether the screen around a part is the one showing. */
+export const ScreenShowingContext = createContext<boolean>(true);
+
 /** Whether the screen this is drawn in is the one showing (false while another screen is pushed over it). */
 export function useScreenShowing(): boolean {
-  return useContext(HelpScopeContext);
+  return useContext(ScreenShowingContext);
 }
 
 export function useHelpMode(): HelpMode | null {
