@@ -349,7 +349,8 @@ function afterDriverStops(status) {
 // Sharded. Maestro orders flows only within a shard, so run the ordered ones
 // first, one after another on the first device, then split the rest.
 const config = readFileSync(join(flowsDir, 'config.yaml'), 'utf8');
-const ordered = [...(config.split('flowsOrder:')[1] ?? '').matchAll(/^\s+-\s+"([^"]+)"/gm)].map((m) => m[1]);
+// A name with quotes in it is written with \" (REV-008 Back from "What should change?" …).
+const ordered = [...(config.split('flowsOrder:')[1] ?? '').matchAll(/^\s+-\s+"((?:[^"\\]|\\.)+)"/gm)].map((m) => m[1].replace(/\\(.)/g, '$1'));
 const first = ordered.map((n) => byName.get(n)).filter(Boolean);
 const rest = files.filter((f) => !first.includes(f));
 let status = 0;

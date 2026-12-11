@@ -227,14 +227,17 @@ export type Receipts = (keys: readonly string[]) => Promise<ReadonlyMap<string, 
  * null, named here by its keys, and stamped once every passage of the page
  * is built, with one question for them all.
  *
- * Each key is kept once, with the uses that wait for it. A chapter the v2
- * import brought over can have dozens of versions of the same recordings:
- * a page of 500 such chapters named one recording's keys hundreds of
- * thousands of times, and a list of each naming ran the object out of its
+ * A page is held whole until that question, so what it holds grows with the
+ * keys it asks, not with how often they are named: the import's versions of
+ * a chapter name the same recordings again and again (up to 79 versions of
+ * a chapter in one language), and a use for each name outgrew the object's
  * 128 MB (LAN-399).
  */
 export class Arrivals {
-  private readonly uses = new Map<string, ((at: string) => void)[]>();
+  private readonly keys = new Set<string>();
+  private readonly wants: [string, (at: string) => void][] = [];
+  private readonly afters: ((at: ReadonlyMap<string, string>) => void)[] = [];
+  private readonly shared = new Map<string, string>();
 
   /** The item's `uploadedAt`, from the key's time. */
   want(key: string, item: { uploadedAt: string | null }): void {
@@ -243,23 +246,47 @@ export class Arrivals {
 
   /** The key's time, if it has one, to `use`. */
   on(key: string, use: (at: string) => void): void {
-    const list = this.uses.get(key);
-    if (list) list.push(use);
-    else this.uses.set(key, [use]);
+    this.ask(key);
+    this.wants.push([key, use]);
   }
 
-  /** The keys it will ask about, each once. */
-  get keys(): number {
-    return this.uses.size;
+  /** Ask for the key's time with no use of its own: an `after` reads it. A key asked again costs nothing. */
+  ask(key: string): void {
+    this.keys.add(key);
+  }
+
+  /** Once the times are in, `use` reads those it asked for: one entry for a version, however many parts it has. */
+  after(use: (at: ReadonlyMap<string, string>) => void): void {
+    this.afters.push(use);
+  }
+
+  /**
+   * One copy of each part's hash for the page. Each slice's records are read
+   * apart, so every version brings its own copies of the same hashes; an
+   * `after` keeps these, never a version's own list.
+   */
+  parts(hashes: readonly string[]): string[] {
+    return hashes.map((h) => {
+      const kept = this.shared.get(h);
+      if (kept !== undefined) return kept;
+      this.shared.set(h, h);
+      return h;
+    });
+  }
+
+  /** Entries held until the page is stamped: its distinct keys and parts, and its uses. */
+  get held(): number {
+    return this.keys.size + this.shared.size + this.wants.length + this.afters.length;
   }
 
   async stamp(received: Receipts): Promise<void> {
-    if (!this.uses.size) return;
-    const at = await received([...this.uses.keys()]);
-    for (const [key, uses] of this.uses) {
+    if (!this.keys.size) return;
+    const at = await received([...this.keys]);
+    for (const [key, use] of this.wants) {
       const t = at.get(key);
-      if (t !== undefined) for (const use of uses) use(t);
+      if (t !== undefined) use(t);
     }
+    for (const use of this.afters) use(at);
   }
 }
 
@@ -267,15 +294,25 @@ export class Arrivals {
 const V2_IMPORT = 'v2import';
 const byImport = (hlc: string) => decodeHlc(hlc).nodeId === V2_IMPORT;
 
-/** A version the import brought over: when v2 had all of it, the newest of v2's stamps on its parts' segments and audio. */
-export function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: string | null }): void {
+const v2Keys = (hash: string) => [`v2:segment:${hash}`, `v2:file:${hash}`];
+
+/**
+ * A version the import brought over: when v2 had all of it, the newest of
+ * v2's stamps on its parts' segments and audio. Each part is asked once per
+ * page, and the version read back from the answer once.
+ */
+export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'cardHashes'>, item: { v2UploadedAt: string | null }): void {
   if (!byImport(ver.hlc)) return;
-  // One use for the whole version: it keeps the newest stamp of any part.
-  const use = (at: string) => { if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at; };
-  for (const hash of ver.cardHashes) {
-    arrivals.on(`v2:segment:${hash}`, use);
-    arrivals.on(`v2:file:${hash}`, use);
-  }
+  const hashes = arrivals.parts(ver.cardHashes);
+  for (const hash of hashes) for (const key of v2Keys(hash)) arrivals.ask(key);
+  arrivals.after((at) => {
+    for (const hash of hashes) {
+      for (const key of v2Keys(hash)) {
+        const t = at.get(key);
+        if (t !== undefined && (!item.v2UploadedAt || t > item.v2UploadedAt)) item.v2UploadedAt = t;
+      }
+    }
+  });
 }
 
 /**
@@ -283,16 +320,15 @@ export function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2Upload
  * (`v2:upload:<hash>`); a part without that mark was recorded. Asked only in
  * a passage the import brought over.
  */
-export function wantOrigin(arrivals: Arrivals, ver: Version, item: { origin: VersionOrigin }): void {
-  const parts = new Set(ver.cardHashes);
-  // The use keeps only the count, not the parts, so the page does not hold every version's recordings until it is stamped.
-  const size = parts.size;
-  let uploaded = 0;
-  const use = () => {
-    uploaded += 1;
-    item.origin = uploaded === size ? 'web_upload' : 'mixed';
-  };
-  for (const hash of parts) arrivals.on(`v2:upload:${hash}`, use);
+export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }): void {
+  const hashes = arrivals.parts(ver.cardHashes);
+  for (const hash of hashes) arrivals.ask(`v2:upload:${hash}`);
+  arrivals.after((at) => {
+    const parts = new Set(hashes);
+    let uploaded = 0;
+    for (const hash of parts) if (at.get(`v2:upload:${hash}`) !== undefined) uploaded += 1;
+    if (uploaded) item.origin = uploaded === parts.size ? 'web_upload' : 'mixed';
+  });
 }
 
 /** A whole chapter has null verses; a whole book, null chapters too. A range may end in a later chapter. */

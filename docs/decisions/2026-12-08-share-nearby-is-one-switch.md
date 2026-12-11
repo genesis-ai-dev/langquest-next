@@ -62,3 +62,16 @@ phones wait for days (the field records' `cardsRecordings` against
 (`awakeWorkMin`, `limit`, the battery fields), teams let the window lapse
 because nobody taps Keep sharing, or the hotspot made for a tap is abused
 (`hostedForRun`).
+
+Amended (2026-12-10, Carl Sauder): Connect is for a phone that never answered,
+and a teammate that answered and then stopped for a while no longer counts as
+one. A phone's salt turns every four to six minutes and at each start of Find,
+and its echo goes with it. A teammate listening in bursts at "Up to date" (six
+seconds a minute), or in a session with another phone, echoes the new salt
+only when it next listens. The minute before the tap counted from when the
+teammate was first heard, so the card, and the header's "needs you", came at
+once for a teammate met minutes before and went with its next echo, as in
+Carl's test with two Android tablets. Now a teammate that echoed this phone in
+the run still shows, and is offered the tap only after `tapAfterLapseMs` (five
+minutes, a starting guess) with no echo; one that never echoed waits a minute
+as before. Only an echo or a tap connects, as before.

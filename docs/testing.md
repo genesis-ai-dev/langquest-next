@@ -195,8 +195,10 @@ These keep the suite fast enough to run and stable enough to trust.
   (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
   row there lands on the arrow, which scrolls the page instead. Maestro taps
   an element's middle, so a flow brings up a row before tapping it
-  (`scrollUntilVisible` with `centerElement: true`, which accepts the last
-  row of a page that cannot scroll further). A tap aimed at a screen that
+  (`scrollUntilVisible` with `centerElement: true`). A page's last row can
+  never reach the middle, and a centring scroll gives up on it with the row
+  in plain view (Sign out on the iPhone, 2026-12-10), so for that row a flow
+  scrolls to what is under it instead (`running-build`). A tap aimed at a screen that
   is still coming in can be lost, so after opening a screen a flow waits
   (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
   not what shows for a moment: a tap can wait out a whole 9-second clip, so
