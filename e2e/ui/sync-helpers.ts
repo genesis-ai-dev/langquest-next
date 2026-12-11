@@ -118,6 +118,8 @@ export async function openSync(page: Page): Promise<void> {
   await toTab(page, 'me');
   await button(page, /^Sync and offline/).click();
   await expect(page.getByRole('heading', { name: 'Sync and offline', exact: true }).locator('visible=true').first()).toBeVisible();
+  // On a phone the screen has no tab bar, and Me's still shows as this slides over it: a test going on to a tab pressed that one.
+  if ((page.viewportSize()?.width ?? 0) < 768) await expect(tab(page, 'me')).toBeHidden();
 }
 
 /**
