@@ -6,6 +6,7 @@ import {
   derivePassage, takesLinkingTerm, unitTitle,
   type KeyTermView, type LanguageState, type PassageState
 } from '@langquest-next/core';
+import { isFiaTerm } from '../config/model';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
 import { matchesTerm } from '../config/model';
