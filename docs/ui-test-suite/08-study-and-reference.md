@@ -23,6 +23,7 @@ NotesPane), `src/screens/config.tsx` (KeyTerms, KeyTermDetail),
   its steps is marked done when it starts; STUDY-003 and STUDY-004 mark them.
 - STUDY-016 adds the key word "heaven" to LANG-A; later key-term tests use it.
 - STUDY-031 adds a Bible to TRANS's My Bibles on one device.
+- STUDY-037 adds the key word "mercy", only said, to LANG-A.
 When a test is run alone, bring its passage to the state its Preconditions
 name by following the test that creates it.
 
@@ -699,6 +700,19 @@ Expected:
 - Step 2: the text shows if it is on the device, and the player is disabled with a download icon and "Audio is not on this device yet."; nothing spins forever, and recording still works.
 
 Known issue (2026-10-12, found automating it): offline, a passage whose Bible was never opened on this device shows "No Bible for this passage yet" in the player and the pane, as if there were none, instead of the Bible with "Audio is not on this device yet." (P-Q2 in the workspace, web). Like STUDY-009, something that exists but has not come to the device must not be called missing.
+
+### STUDY-037 A word the team adds comes first, also when the Bible text lacks it
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED's workspace (Luke 15:11-32), on "Key words", recorder idle. "mercy" is not a key term of LANG-A, and the passage's Bible text does not have it.
+
+Steps:
+1. Tap "Add a key word", type "mercy", tap "Say it in Alpha", say a word, stop. Type nothing in "Or type it".
+2. Tap "Add the word".
+
+Expected:
+- After step 2, "Added by your team" is the first group under "Add a key word", and "mercy" is its first tile, with "Recorded word" and ▶ (Caleb, 2026-12-11: a new word must not hide behind "All key words").
 
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

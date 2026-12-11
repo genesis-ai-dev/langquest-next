@@ -762,3 +762,20 @@ test('STUDY-036 The Bible offline', async ({ page, context }) => {
   await expect(recordButton(page)).toBeEnabled();
   await context.setOffline(false);
 });
+
+test('STUDY-037 A word the team adds comes first, also when the Bible text lacks it', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  await openWorkspace(page);
+  await tabChip(page, 'Key words').click();
+  await button(page, 'Add a key word').click();
+  await field(page, 'The word in the Bible, e.g. shepherd').fill('mercy');
+  await speakInto(page, 'Say it in Alpha', 2000);
+  await button(page, 'Add the word').click();
+  await sawToast(page, 'mercy added.');
+  // Luke 15:11-32 has no "mercy": it shows all the same, first under "Added by your team", as a recorded word.
+  await expect(text(page, 'Added by your team')).toBeVisible();
+  const first = page.getByTestId(/^key-tile-(?!play-)/).locator('visible=true').first();
+  await expect(first).toContainText('mercy');
+  await expect(first).toContainText('Recorded word');
+  await expectSent(page, world());
+});
