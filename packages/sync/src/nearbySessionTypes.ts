@@ -361,7 +361,7 @@ export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
  * recordings. Files go most wanted first, and the rest wait for the next meeting. Share nearby, which
  * the person opened to spend the time, and a join have no limit. Checked against what has moved,
  * never a file's size before it moves (mostly not known), so a session always moves at least one file
- * and can go past it by one.
+ * and can go past it by the few on their way at once (`NEARBY_WORKER.concurrency`).
  */
 export const NEARBY_OPEN_FILE_BYTES = 100 * 1024 * 1024;
 /**

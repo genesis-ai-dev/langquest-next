@@ -780,6 +780,12 @@ The list a phone asks for follows the purposes in section 1, in order:
    go first, then `plan.order`. No file has an age, and adding one would change kept rows
    for everyone. Only with that row on.
 
+A phone asks for three files at a time (`NEARBY_WORKER`, 2026-12-11), so the next is on its way
+while one is checked and kept; the teammate sends them one after another, as it always could.
+Files whose size no event says, a library's, keep to one at a time where they share the room left.
+What is wanted, held and left is worked out again a second after a file came, once for all that
+came in it, not once for each.
+
 Library files (2026-11-24, section 5.12, Library files) come between 2 and 3: small, and
 what makes a guide show as it does on a teammate's phone (Carl: small files first).
 
