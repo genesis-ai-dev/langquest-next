@@ -292,6 +292,26 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(asked).not.toContain(theirs);
   });
 
+  it('asks its questions two at a time, so a guide file takes two steps and not four', async () => {
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    // What was asked while the one before it was still waiting is the same step.
+    const steps: string[][] = [];
+    let waiting = 0;
+    const asks = <A extends [string, ...unknown[]], T>(what: string, ask: (...args: A) => Promise<T>) => async (...args: A): Promise<T> => {
+      if (waiting === 0) steps.push([]);
+      steps.at(-1)!.push(`${what} ${args[0] === mine ? 'mine' : 'theirs'}`);
+      waiting += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      waiting -= 1;
+      return ask(...args);
+    };
+    deps.mayUse = asks('may', deps.mayUse);
+    bucket.head = asks('head', bucket.head.bind(bucket));
+    await linkFor(deps, mine);
+    expect(steps).toEqual([['may mine', 'head mine'], ['head theirs', 'may theirs']]);
+  });
+
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
     const { deps } = library(true);
     await put(deps, theirs, map, SERVICE);

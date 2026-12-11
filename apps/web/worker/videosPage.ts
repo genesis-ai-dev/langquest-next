@@ -109,8 +109,9 @@ document.getElementById('ui-lang').addEventListener('change', (e) => { const u =
   return new Response(html, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      // A newly published video shows within five minutes; the page is in the language the browser asks for.
-      'cache-control': 'public, max-age=300',
+      // A newly published video shows within ten minutes (five here, five where the page is kept, edgeCache.ts); the page is in
+      // the language the browser asks for. A page whose list could not be read is not kept.
+      'cache-control': videos ? 'public, max-age=300' : 'no-store',
       vary: 'accept-language',
       'x-frame-options': 'DENY',
       'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"

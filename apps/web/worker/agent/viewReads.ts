@@ -1,5 +1,5 @@
 import {
-  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, indexesOf, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
   LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks,
   type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
@@ -476,11 +476,9 @@ export async function passagesFor(
   const passages: PassageListItem[] = [];
   const arrivals = new Arrivals();
   let nextAfter: string | null = null;
-  // A language held whole hands back the same state for every slice: index it once.
-  const indexes = new WeakMap<LanguageState, ReturnType<typeof buildIndexes>>();
+  // Once for every slice: it sorts all the language's units (digestOfRecords).
+  const idx = indexesOf(records.shared);
   scan: for await (const { unitIds, state } of inSlices(records, order.slice(start + 1).filter((u) => !wanted || wanted.has(u)))) {
-    let idx = indexes.get(state);
-    if (!idx) indexes.set(state, (idx = buildIndexes(state)));
     for (const unitId of unitIds) {
       const s = derivePassage(state, unitId, idx);
       if (!visible(grant, s)) continue;
