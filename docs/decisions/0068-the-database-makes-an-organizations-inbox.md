@@ -91,3 +91,13 @@ try skips the phones that took it, and each try waits twice as long as the
 last, up to six hours. After the tenth the row only waits in the Inbox, and
 the ops dashboard counts it there. A receipt Expo never gives is asked for
 until it is a day old; before, it kept the job running every minute.
+
+Amended (2026-12-11, Carl Sauder): a phone is pushed only what is made after
+its person turned notifications on. A notification for someone with no phone
+registered stayed unpushed, so the first phone they turned notifications on
+with got all of them at once, however old, one push each; so did one turned
+off and on again. They are in the Inbox already, in the app that is open at
+that moment. `push_tokens.registered_at` says since when a phone is this
+person's, and what is older than the first of their phones is never pushed
+(`_push_due`). So a second phone brings nothing back, and a shared phone
+starts over for the next person.

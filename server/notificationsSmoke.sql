@@ -89,5 +89,56 @@ do $$ begin
   if exists (select 1 from public.push_receipts where ticket_id = 'ns-unread') then raise exception 'an old receipt was not purged'; end if;
   if (diag.ops_push()->>'pending')::int <> 0 then raise exception 'ops_push counts a notification past its last try: %', diag.ops_push(); end if;
 end $$;
+
+-- A phone gets what comes after its person turned notifications on, never the backlog.
+-- Rows are named for when they were made. A day's worth is made with no phone registered.
+create function pg_temp.due() returns text language sql as $$
+  select coalesce(string_agg(c.id, ' ' order by c.id), '') from public.claim_notification_pushes() c where c.profile_id like 'ns-new-%'
+$$;
+create function pg_temp.made(p_id text, p_profile text, p_ago interval) returns void language sql as $$
+  insert into public.notifications (id, profile_id, org_id, kind, title, created_at) values (p_id, p_profile, 'nsmoke-org', 'x', 't', now() - p_ago)
+$$;
+create function pg_temp.on_phone(p_phone text, p_profile text, p_ago interval) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', p_profile, true);
+  perform public.register_push_token('ExponentPushToken[' || p_phone || ']');
+  -- Every now() in this transaction is one moment: a phone registered earlier is put there.
+  if p_ago > interval '0' then
+    update public.push_tokens set registered_at = now() - p_ago where token = 'ExponentPushToken[' || p_phone || ']';
+  end if;
+end $$;
+do $$ declare sent text; begin
+  for i in 1..24 loop perform pg_temp.made('ns-old-' || i, 'ns-new-a', i * interval '1 hour'); end loop;
+  if pg_temp.due() <> '' then raise exception 'pushed to someone with no phone'; end if;
+
+  perform pg_temp.on_phone('first', 'ns-new-a', '0');
+  sent := pg_temp.due();
+  if sent <> '' then raise exception 'a first phone was sent the backlog: %', sent; end if;
+  if public.push_work_waiting() then raise exception 'a backlog nothing will push counts as work'; end if;
+  if (diag.ops_push()->>'pending')::int <> 0 or (diag.ops_push()->>'inboxOnly')::int < 24 then raise exception 'ops_push: %', diag.ops_push(); end if;
+  if diag.inbox_health('nsmoke-org')->>'oldestPendingWithTokenAgeS' is not null then raise exception 'inbox_health: %', diag.inbox_health('nsmoke-org'); end if;
+
+  perform pg_temp.made('ns-now', 'ns-new-a', '0');
+  if not public.push_work_waiting() then raise exception 'a new notification does not count as work'; end if;
+  if pg_temp.due() <> 'ns-now' then raise exception 'a new notification was not pushed'; end if;
+
+  -- The same phone saying so again, or a second one, takes nothing back: this was made since the first registered.
+  perform pg_temp.on_phone('first', 'ns-new-a', '30 minutes');
+  perform pg_temp.made('ns-recent', 'ns-new-a', '10 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-a', '0');
+  perform pg_temp.on_phone('second', 'ns-new-a', '0');
+  if pg_temp.due() <> 'ns-recent' then raise exception 'registering again dropped a notification'; end if;
+
+  -- A shared phone handed to someone else starts over for them, however long it was the other's.
+  perform pg_temp.made('ns-theirs', 'ns-new-b', '10 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-b', '0');
+  if pg_temp.due() <> '' then raise exception 'a phone handed over was sent its new person''s backlog'; end if;
+
+  -- Off for a while and on again: what was made meanwhile stays in the Inbox.
+  perform public.unregister_push_token('ExponentPushToken[first]');
+  perform pg_temp.made('ns-meanwhile', 'ns-new-b', '5 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-b', '0');
+  if pg_temp.due() <> '' then raise exception 'turning notifications on again sent what was missed'; end if;
+end $$;
 select 'notifications smoke passed' as result;
 rollback;

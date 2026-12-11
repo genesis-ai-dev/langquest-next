@@ -304,8 +304,9 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   and not past its time limit; a hung run (`overdue`) does not hold it off.
   `diag.job_history` gives one job's runs.
 - `diag.inbox_health(org)`: push delivery for an organization, counts and
-  ages only (pending, oldest pending, attempts, the last errors by code,
-  members with no push token). Notifications carry `push_attempts` (ten at
+  ages only (pending, oldest pending, those only the Inbox will show
+  (`inboxOnly`), attempts, the last errors by code, members with no push
+  token). Notifications carry `push_attempts` (ten at
   most, then the row only waits in the Inbox) and `push_last_error` (a fixed
   code), and `projection_marks` `projected_at`.
 - `diag.v2_import_status()`: the v2 import per project, running, cut off,
