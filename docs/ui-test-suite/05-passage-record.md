@@ -1562,7 +1562,7 @@ Expected:
 - My Work's chip reads "{n} to send" while offline.
 - Online, the chip goes away. A second device sees every change (G10.3,
   G10.4).
-- "refused by the server" stays 0 (G10.2).
+- Sync and offline shows no "Refused by the server" (G10.2).
 
 Resets: undo the set aside, and withdraw the request, from History.
 

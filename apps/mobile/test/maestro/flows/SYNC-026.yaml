@@ -29,21 +29,22 @@ tags:
     visible: ".*12 passages on this device.*"
     timeout: 300000
 - tapOn: "Sync and offline.*"
-- runFlow: ../common/open-sync-details.yaml
-- scrollUntilVisible:
-    element: ".*Audio downloading.*"
-    direction: DOWN
-- assertVisible: ".*Audio downloading: nothing.*"
+# Ready for offline's line says what is still coming down, and how fast; here, nothing.
+- extendedWaitUntil:
+    visible:
+      id: "sync-ready"
+    timeout: 10000
+- assertNotVisible: ".*to receive.*"
 # (The coordinator runs sync-wrap.ts rev-voice-note now.)
 - extendedWaitUntil:
-    visible: ".*Audio downloading: \\d+ of \\d+, .*"
+    visible: ".*1 recording to receive.*"
     timeout: 180000
-# A local server sends it too fast to be sure of catching this line.
+# A local server sends it too fast to be sure of catching the speed.
 - assertVisible:
-    text: ".*\\d+ left · .*(B|KB|MB)/s.*"
+    text: ".*1 recording to receive · .*(B|KB|MB)/s.*"
     optional: true
 - extendedWaitUntil:
-    visible: ".*Audio downloading: nothing.*"
+    notVisible: ".*to receive.*"
     timeout: 120000
 # It plays offline on the passage: its file is on this phone.
 - tapOn:

@@ -103,3 +103,10 @@ ring count and move for the same files. A passage kept because its person was
 asked to record it brought its recordings in seconds and its study files and
 Bible audio for a minute more, and the screen said "Up to date" the whole time
 while its book counted the files up (Caleb, 2026-12-03).
+
+Amended (2026-12-10, Carl Sauder): the folds are Refused by the server,
+Uploads and Ready for offline, and Share nearby's part is one row. Details and
+Downloads are gone: what is coming down is on Ready for offline's line.
+Refused lists passages with a plain reason, and refused work no longer turns
+the status to "Not syncing"
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
