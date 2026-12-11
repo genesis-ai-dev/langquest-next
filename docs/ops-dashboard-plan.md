@@ -322,6 +322,17 @@ languages with their size and last activity, its Inbox health
 (`diag.inbox_health`), sync errors among its installs, and a link that opens
 it in the app as a Global Viewer.
 
+### 5.3a Uploads (built 2026-12-11)
+
+Caleb asked (2026-12-11) that Global Viewers see what every organization and
+language uploads, and a language that stops, as the old LangQuest stats
+window in Miro showed for LangQuest v2 (files per day, per language, per
+project). The Uploads page shows recordings and files per day, by the day
+they arrived or were recorded, how late they arrive, and each language with
+its 8 weeks; a language that falls under half its usual week raises a line
+for a person. docs/admin.md, Uploads, says what it reads;
+docs/decisions/2026-12-11-ops-dashboard-uploads-page.md, why.
+
 ### 5.4 Sync, data safety and the pipeline (new)
 
 An offline-first app loses work quietly, so this section comes first after
