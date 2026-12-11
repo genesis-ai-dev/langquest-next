@@ -52,3 +52,5 @@ Reverse if: shared words must play offline before anyone has played them
 (then a phone downloads the organization's recordings ahead, as it does a
 language's), or an older phone must show a word that is only said (then the
 apps that do not show one are retired first).
+
+Amended (2026-12-11, Carl Sauder): shared words now play offline before anyone has played them, the reversal named above, for the words a language uses: a phone that keeps any passage of a language downloads the recordings of the shared words that share a row with one of that language's own words (`sharedRecordingsLinked`, `study/StudyPrefetch.tsx`), and a teammate's phone passes the organization's shared recordings on by hash, each phone asking only for those its own copy of the organization names (`libraryFilesNamed`). A recording counts as the organization's file on the phone that made it once the server has taken it. A shared word no word of the language is in a row with still comes on its first tap. Carl's strategy of this date is that everything a team makes can be kept and passed on (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md).

@@ -1,4 +1,4 @@
-import { canonicalJson, contentTypeOfFormat, docHeadOf, documentSizeOf, isDocumentSize, isHash, validateDoc, type ContentFile, type ContentTypeId, type DocumentSize, type SizePart, type DocHead, type LanguageState, type LibraryDoc, type LibraryFile, type OrgState } from '@langquest-next/core';
+import { canonicalJson, contentTypeOfFormat, docHeadOf, documentSizeOf, isDocumentSize, isHash, SHARED_RECORDING_FORMATS, sharedRecordings, validateDoc, type ContentFile, type ContentTypeId, type DocumentSize, type SizePart, type DocHead, type LanguageState, type LibraryDoc, type LibraryFile, type OrgState } from '@langquest-next/core';
 import { bytesToHex, docsChoiceLeavesOut, docsThisLanguageSetsUp, isItemHeadFormat, docsThisLanguageUses, formatMayGoInStartingCopy, labelKeysOf, mayGoInStartingCopy, olderVersionsOf, utf8Encode, type Sha256 } from '@langquest-next/core/nearby';
 import { labelsText, type NearbyLabels } from './nearbyCopyLabels';
 import { askText, CopyRefused, isNo, partOf, type CopyAsk, type CopyAsker, type CopyNo, type CopyNoReason, type CopyPart } from './nearbyCopyPaging';
@@ -71,7 +71,7 @@ export function withKeptLinks(state: LanguageState, kept: LanguageState['passage
  */
 export interface NearbyLibrary {
   /** The organization's state on this phone, or null before it has one. */
-  org(): Pick<OrgState, 'library' | 'recommendations'> | null;
+  org(): (Pick<OrgState, 'library' | 'recommendations'> & Pick<Partial<OrgState>, 'sharedKeyTerms'>) | null;
   language(): LanguageState;
   /** As `CopyStream.keptPassageLinks`, for a language kept on disk. */
   keptPassageLinks?(): Promise<LanguageState['passageLinks']>;
@@ -460,7 +460,7 @@ export async function docsLeftOutOf(library: NearbyLibrary, list: readonly strin
 
 /**
  * The library files this phone's language names, from the documents of its list that it holds
- * (`libraryFilesOf`, in each head), by hash: what a phone may serve and ask for as reference
+ * (`libraryFilesOf`, in each head) and the organization's shared key words' recordings, by hash: what a phone may serve and ask for as reference
  * files in step 7 (docs/nearby-sync-plan.md 5.12, 2026-11-24). Whether one is here, and is not a
  * recording, is the file store's to say.
  */
@@ -474,6 +474,12 @@ export async function libraryFilesNamed(library: NearbyLibrary): Promise<{ files
     const head = heads.get(h);
     for (const f of head?.files ?? []) if (!files.has(f.hash)) files.set(f.hash, f);
     for (const url of head?.links ?? []) links.add(url);
+  }
+  // The organization's shared key words' recordings, as this phone's copy of the organization names them (2026-12-11,
+  // docs/offline-content-plan.md section 8): no document names them, and each phone asks only for those its own copy
+  // names. As a key-word list's audio: within the spare room, unless the app says a kept passage's download wants it.
+  for (const r of sharedRecordings(org.sharedKeyTerms)) {
+    if (isHash(r.blobHash) && SHARED_RECORDING_FORMATS.includes(r.format) && !files.has(r.blobHash)) files.set(r.blobHash, { hash: r.blobHash, format: r.format, kind: 'words' });
   }
   return { files, links: [...links].sort() };
 }

@@ -1,7 +1,7 @@
 import { canonicalJson, docHeadOf, type ContentFile, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
 import { bytesToHex, utf8Encode } from '@langquest-next/core/nearby';
 import {
-  docsLackingOf, LibraryDocsSender, parseDocSizes, takeDocSizes, takeLibraryDocs,
+  docsLackingOf, LibraryDocsSender, libraryFilesNamed, parseDocSizes, takeDocSizes, takeLibraryDocs,
   type ContentIncludes, type CopyAsker, type DocOffer, type NearbyDocs, type NearbyLibrary, type NearbySizes
 } from '../src/nearbyCopy';
 import { DOC_SIZES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
@@ -247,5 +247,22 @@ describe.each(STORES)('two phones in a session, on the %s store', (_name, make) 
     expect(ra.ended).toEqual({ how: 'done' });
     expect(typesOf(pair.sent.a.frames).some((m) => m?.t === 'copy-ask' && m.part === 'sizes')).toBe(false);
     expect(mine.noted).toEqual([]);
+  });
+});
+
+// docs/offline-content-plan.md section 8: the organization's shared key words' recordings pass between phones as
+// library files. No document names them, so each phone lists those its own copy of the organization names.
+describe('the organization\'s shared key words\' recordings are among the files phones pass', () => {
+  const said = (blobHash: string, format: string) => ({ language: reg('eng'), term: reg('vow'), gloss: reg(''), archived: reg(false), recording: reg({ blobHash, format, durationMs: 900 }) });
+  it('names each recording a shared word has now as a key word\'s audio, never one taken off or of another format', async () => {
+    const withWords = { ...orgState, sharedKeyTerms: { terms: { a: said(H('c'), 'm4a'), b: said('', 'm4a'), c: said(H('d'), 'apk'), d: said(H('e'), 'wav') }, links: {}, notes: {} } } as unknown as OrgState;
+    const { library } = shelfOf(ALL, { org: () => withWords });
+    const { files } = await libraryFilesNamed(library);
+    expect(files.get(H('c'))).toEqual({ hash: H('c'), format: 'm4a', kind: 'words' });
+    expect(files.get(H('e'))).toEqual({ hash: H('e'), format: 'wav', kind: 'words' });
+    expect(files.has(H('d'))).toBe(false);
+    expect(files.has('')).toBe(false);
+    // An organization with no shared words names none.
+    expect([...(await libraryFilesNamed(shelfOf(ALL).library)).files.values()].some((f) => f.kind === 'words' && f.format === 'wav')).toBe(false);
   });
 });

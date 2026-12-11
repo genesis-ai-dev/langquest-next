@@ -9,6 +9,7 @@ import { onContentChoice } from '../sync/contentChoice';
 import { referenceUnits } from '../sync/offlineModel';
 import type { LanguageHandle } from '../sync/useLanguage';
 import type { OrgHandle } from '../sync/useOrg';
+import { helpPicturesPass } from './helpPictures';
 import { helpsAheadPass } from './helpsAhead';
 
 /** How long after a change a pass runs: kept passages change one after another when a book is kept. */
@@ -28,7 +29,11 @@ export function useHelpsAhead(language: LanguageHandle, org: OrgHandle, session:
         do {
           again.current = false;
           const { language: l, org: o, session: s } = latest.current;
-          if (await helpsAheadPass(l, o, s)) again.current = true;
+          // A pass that fails is noted and the pictures are still worked out: the list of a kept passage's files is
+          // whole only once they are (study/StudyPrefetch.tsx).
+          try { if (await helpsAheadPass(l, o, s)) again.current = true; } catch (e) { noteExpected('helps ahead', e); }
+          // Then the pictures on verses the kept passages take along, from the books now held; offline too.
+          await helpPicturesPass(l, o);
         } while (again.current);
       } catch (e) { noteExpected('helps ahead', e); } finally { running.current = false; }
     })();

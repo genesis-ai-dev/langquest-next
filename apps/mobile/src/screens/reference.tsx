@@ -841,7 +841,7 @@ export function PassageReference(ctx: Ctx) {
         const card = cards.find((c) => c.key === openedNotes);
         const set = byId.get(openedNotes)?.doc;
         return card?.notes && set?.format === 'helps@1'
-          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} onClose={() => setOpenedNotes(null)} />
+          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} orgId={ctx.language.orgId} onClose={() => setOpenedNotes(null)} />
           : null;
       })() : null}
       {reading ? (

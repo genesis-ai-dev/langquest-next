@@ -143,6 +143,12 @@ describe('the files a document names', () => {
     ]);
     const pictures: LibraryDoc = { format: 'helpBook@1', book: 'JHN', deps: [], rows: [{ id: 'a', ref: '1:1', text: 'A lamp', picture: 'https://ubs.example/lamp.jpg' }, { id: 'b', ref: '8:12', text: 'A lamp', picture: 'https://ubs.example/lamp.jpg' }, { id: 'c', ref: '1:2', text: 'A note' }] };
     expect(contentFilesOf(pictures)).toEqual([{ type: 'helps', role: 'picture', url: 'https://ubs.example/lamp.jpg' }]);
+    // LangQuest's copy beside the address (docs/offline-content-plan.md section 8): named by hash, with its size, once.
+    const copy = { hash: h('5'), format: 'jpg', bytes: 120_000 };
+    const kept: LibraryDoc = { format: 'helpBook@1', book: 'JHN', deps: [], rows: [{ id: 'a', ref: '1:1', text: 'A lamp', picture: 'https://ubs.example/lamp.jpg', pictureFile: copy }, { id: 'b', ref: '8:12', text: 'A lamp', picture: 'https://ubs.example/lamp.jpg', pictureFile: copy }] };
+    expect(contentFilesOf(kept)).toEqual([{ type: 'helps', role: 'picture', hash: h('5'), format: 'jpg', url: 'https://ubs.example/lamp.jpg', bytes: 120_000 }]);
+    expect(libraryFilesOf(kept)).toEqual([{ hash: h('5'), format: 'jpg', kind: 'words' }]);
+    expect(libraryFilesOf(pictures)).toEqual([]);
     const part: LibraryDoc = { format: 'dictionaryPart@1', deps: [], entries: [{ id: 'e1', headword: 'ark', body: '', video: { url: 'https://v.example/ark.mp4', lowHash: h('7'), lowBytes: 9, poster: 'https://v.example/ark.jpg' } }, { id: 'e2', headword: 'altar', body: '' }] };
     expect(contentFilesOf(part)).toEqual([
       { type: 'videos', role: 'film', hash: h('7'), format: 'mp4', url: 'https://v.example/ark.mp4', bytes: 9 },

@@ -129,6 +129,16 @@ above what recording keeps (`BlobStore.roomBytes`), stays while any kept
 passage on the phone wants it, and is freed when the person takes it out of
 what they keep (`askToFree`, `sources/offline.ts`).
 
+A kept passage's guide files in the blob store (a team's guide's, and LangQuest's copies of
+FIA's) are the list `guideFilesAhead` keeps by passage. Since 2026-12-11
+(`docs/offline-content-plan.md` section 8) that list also holds, where the passage's download
+includes them: its films' phone copies and still pictures, the recordings of the key words
+linked to its chapters, LangQuest's copies of the pictures on its chapters, and, under a name
+of their own, the recordings of the organization's shared key words the language links to
+(`docs/reference-material.md`, What comes with a kept passage that no guide names). All are
+fetched from the organization's files (`<org>/_org/<hash>.<ext>`, LangQuest's copy where the
+organization has none), and Share nearby keeps and passes them as files a kept passage needs.
+
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
 marked in the file ledger, and when space runs short they go in three

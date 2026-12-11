@@ -129,3 +129,5 @@ each film, with LangQuest's phone copy, to the published guides for its
 passages. Nothing else in a guide changes. A full re-seed needs a full,
 current download of FIA's material, or it publishes older text and
 recordings than the guides have now.
+
+Amended (2026-12-11, Carl Sauder): a key word's recording no longer waits for its first tap. A kept passage whose download includes the key-word list takes along the recordings of the words the list links to its chapters, by the hash of LangQuest's copy (`keyTerms/wordFilesModel.ts`), and a teammate's phone passes a recording on by that hash whether or not FIA's address stands beside it; before, one with an address played from it and was never kept. Sparing field data is now the person's choice on the download's list, where Notes and dictionaries has its own switch and size. Films still play from FIA's address in a browser; a phone keeps LangQuest's phone copy, and since this date a teammate's phone passes that copy on (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md).

@@ -209,7 +209,8 @@ async function step(args: Args): Promise<string> {
     fetch,
     keepFile: async (orgId, hash, bytes, format) => files.put(key(orgId, hash, format), bytes instanceof Uint8Array ? bytes : new Uint8Array(await new Response(bytes.body).arrayBuffer())),
     hasFile: async (orgId, hash, format) => (await files.list(key(orgId, hash, format))).length > 0,
-    ...(process.env['VIDEO_COPIES_URL'] ? { videoCopies: process.env['VIDEO_COPIES_URL'] } : {})
+    ...(process.env['VIDEO_COPIES_URL'] ? { videoCopies: process.env['VIDEO_COPIES_URL'] } : {}),
+    hashAudio: true
   });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
   const published = r.published;

@@ -17,7 +17,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 
-export function NotesSheet(props: { name: string; sub: string; notes: readonly PlacedRow[]; source: string; onClose: () => void }) {
+export function NotesSheet(props: { name: string; sub: string; notes: readonly PlacedRow[]; source: string; orgId?: string | null; onClose: () => void }) {
   const groups = rowsByVerse(props.notes);
   return (
     <Sheet visible title={props.name} sub={props.sub} onClose={props.onClose}
@@ -30,7 +30,7 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
               <HelpRow key={row.id} of="reference.studyNote">
                 {row.picture ? (
                   <View style={{ gap: space.xs }}>
-                    <AddressPicture url={row.picture} title={row.text} />
+                    <AddressPicture url={row.picture} title={row.text} file={row.pictureFile} orgId={props.orgId} />
                     <Text style={txt.h3}>{row.text}</Text>
                   </View>
                 ) : (

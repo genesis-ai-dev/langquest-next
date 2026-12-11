@@ -40,6 +40,7 @@ import { aquiferNews } from './aquiferSource';
 import { importBiblesLanguage } from './aquiferBiblesImport';
 import { importDictLanguage } from './aquiferDictImport';
 import { importNotesLanguage } from './aquiferNotesImport';
+import type { KeptPicture } from './aquiferUbs';
 import { importUbsLanguage } from './aquiferUbsImport';
 import { importUwLanguage } from './aquiferUwImport';
 import type { KeptChapter } from './dblBibles';
@@ -88,6 +89,13 @@ export interface Cursor {
     part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null>;
     /** A DBL Bible with a recording: its books' names, numbering, releases, language and each chapter's recording kept so far (`[hash, format]`, by "BOOK chapter"). */
     names?: Record<string, string>; v11n?: string; ids?: string[]; language?: string; audio?: Record<string, KeptChapter>;
+    /**
+     * An open Bible with a recording (`aquifer-bibles`): each chapter's recording hashed so far (`[hash, bytes]`, by
+     * "BOOK chapter"; `['', 0]` for one that did not come), the books whose chapters are all tried, and whether every
+     * book is. The Bible is built once they are, each chapter named by hash beside its address
+     * (docs/offline-content-plan.md section 8).
+     */
+    hashed?: { bible: string; chapters: Record<string, [hash: string, bytes: number]>; books: string[]; done?: boolean };
   };
   /**
    * The English set of UBS's pictures the run built first, by hash: every
@@ -95,6 +103,13 @@ export interface Cursor {
    * run reads Aquifer's 1,054 pictures once, not once a language.
    */
   pictures?: string;
+  /**
+   * LangQuest's copies of UBS's pictures the run has kept so far, by picture (`KeptPicture`), and whether every
+   * picture has been tried: the run copies them a few a step before it builds a language's set, which names each
+   * copy beside the picture's address (docs/offline-content-plan.md section 8).
+   */
+  pictureFiles?: Record<string, KeptPicture>;
+  picturesCopied?: boolean;
 }
 
 export interface ImportDeps {
@@ -119,6 +134,12 @@ export interface ImportDeps {
   hasFile?: (orgId: string, hash: string, format: string) => Promise<boolean>;
   /** Where LangQuest's small copies of films are (`VIDEO_COPIES_RELEASE` unless set: a test's, or the local stack's). */
   videoCopies?: string;
+  /**
+   * Hash each chapter's recording of an open Bible before it is built (`aquifer-bibles`), a few a step, so the Bible
+   * names each by SHA-256 beside its address, as the seed does for the BSB: a phone checks what it downloads and may
+   * pass a chapter to a teammate's phone. The Worker and a local run say so; off, a Bible names addresses alone.
+   */
+  hashAudio?: boolean;
 }
 
 /** A file kept as it arrives, its length known first (R2 needs it): a film's copy is too big to hold whole in a Worker. */
@@ -169,7 +190,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
   const cursor: Cursor = {
     items: [...(run.cursor.items ?? [])], missing: [...(run.cursor.missing ?? [])], tries: run.cursor.tries ?? 0,
     ...(run.cursor.parts ? { parts: [...run.cursor.parts] } : {}),
-    ...(run.cursor.at ? { at: run.cursor.at } : {}), ...(run.cursor.pictures ? { pictures: run.cursor.pictures } : {})
+    ...(run.cursor.at ? { at: run.cursor.at } : {}), ...(run.cursor.pictures ? { pictures: run.cursor.pictures } : {}),
+    ...(run.cursor.pictureFiles ? { pictureFiles: run.cursor.pictureFiles } : {}), ...(run.cursor.picturesCopied ? { picturesCopied: true } : {})
   };
   // A DBL run's parts are Bibles, and two may be in one language: it keeps its finished parts by name.
   const done = new Set([...(run.importer === 'dbl' ? cursor.parts ?? [] : cursor.items!.map((i) => i.language)), ...cursor.missing!]);
@@ -197,8 +219,10 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
   try {
     if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles' || run.importer === 'aquifer-dict' || run.importer === 'ebible') {
       const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage, 'aquifer-dict': importDictLanguage, ebible: importEbibleLanguage }[run.importer];
-      const r: Awaited<ReturnType<typeof by>> & { pictures?: string } = await by(sb, deps, { ...run, cursor }, next);
+      const r: Awaited<ReturnType<typeof by>> & { pictures?: string; pictureFiles?: Record<string, KeptPicture>; picturesCopied?: boolean } = await by(sb, deps, { ...run, cursor }, next);
       if (r.pictures) cursor.pictures = r.pictures;
+      if (r.pictureFiles) cursor.pictureFiles = r.pictureFiles;
+      if (r.picturesCopied) cursor.picturesCopied = true;
       if ('at' in r) {
         // Part of the language is built: the next step goes on from here, and the tries start again.
         const on: Cursor = { ...cursor, tries: 0, at: r.at };

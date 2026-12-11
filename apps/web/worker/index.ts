@@ -73,8 +73,8 @@ const IMPORT_TICK = '* * * * *';
  * that are ready are published. A turn with nothing to do leaves no job run,
  * so the record holds a row a minute only while an import is building.
  */
-/** The media type of a file an import keeps (a DBL recording, a film's copy or its still picture), by its format. */
-const IMPORT_FILE_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', jpg: 'image/jpeg' };
+/** The media type of a file an import keeps (a DBL recording, a film's copy or its still picture, a picture on verses), by its format. */
+const IMPORT_FILE_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 async function importTurn(env: Env): Promise<JobRun | null> {
   const startedAt = Date.now();
@@ -90,7 +90,9 @@ async function importTurn(env: Env): Promise<JobRun | null> {
       await blobRecorder(env)(orgId, ORG_STREAM, hash, size);
     },
     hasFile: async (orgId, hash, format) => !!(await r2Bucket(env.BLOBS).head(`${orgId}/${ORG_STREAM}/${hash}.${format}`)),
-    ...(env.VIDEO_COPIES_URL ? { videoCopies: env.VIDEO_COPIES_URL } : {})
+    ...(env.VIDEO_COPIES_URL ? { videoCopies: env.VIDEO_COPIES_URL } : {}),
+    // An open Bible's recordings are hashed before it is built, so phones check them and pass them on (docs/offline-content-plan.md section 8).
+    hashAudio: true
   }, IMPORT_BUDGET_MS).then((r) => {
     n.importSteps = r.steps;
     // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".

@@ -3,6 +3,7 @@
 // (useSharedRecordingUploads.ts), so the web app's first visit does not carry it.
 import { ORG_STREAM } from '@langquest-next/core';
 import { timedTransfer } from '../diagnostics/diagnostics';
+import { noteLibraryFiles } from '../library/libraryOrigins';
 import { uploadBlob } from '../server/blobTransport';
 import { getBlobStore } from '../sync/blobs';
 
@@ -15,6 +16,8 @@ export async function sendSharedRecordings(orgId: string, files: readonly { hash
       await uploadBlob(orgId, ORG_STREAM, f, store, timings);
       return store.sizeOf(f.hash) ?? 0;
     });
+    // The organization keeps it now: it is a library file, which this phone may pass to a teammate (docs/offline-content-plan.md section 8).
+    noteLibraryFiles([f.hash]);
     onSent(f.hash);
   }
 }

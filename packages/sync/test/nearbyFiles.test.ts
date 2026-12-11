@@ -772,6 +772,29 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     session.close();
   });
 
+  // docs/offline-content-plan.md section 8: films and key words' recordings travel for the passages that keep them.
+  it('takes a film\'s phone copy only when a kept passage wants it, and key words\' audio a kept passage wants even under a cover and past the spare room', async () => {
+    const wanted = new Set<string>();
+    const worn = { now: false };
+    const { session, moves, files, origins } = await setUp({ guideFilesWanted: () => wanted, worn: () => worn.now, libraryFilesKept: () => new Set() });
+    const film = { hash: H('7'), format: 'mp4', kind: 'film' as const };
+    const still = { hash: H('9'), format: 'jpg', kind: 'film' as const };
+    const words = { hash: H('8'), format: 'mp3', kind: 'words' as const };
+    expect(moves.reference!.lacking([film, still, words])).toEqual([words]);
+    worn.now = true;
+    expect(moves.reference!.lacking([film, still, words])).toEqual([]);
+    wanted.add(H('7')).add(H('9')).add(H('8'));
+    expect(moves.reference!.lacking([film, still, words])).toEqual([film, still, words]);
+    // The spare room is full: what a kept passage wants still comes.
+    worn.now = false;
+    files.put(H('6'), LIBRARY_SPARE_BYTES);
+    await origins.add([H('6')]);
+    expect(moves.reference!.lacking([film, words])).toEqual([film, words]);
+    expect(await moves.fetchFile({ hash: H('8'), format: 'mp3', group: 'reference' })).not.toBeNull();
+    expect(await moves.fetchFile({ hash: H('7'), format: 'mp4', group: 'reference' })).not.toBeNull();
+    session.close();
+  });
+
   // docs/offline-content-plan.md section 7: the newcomer chooses, and what they did not choose waits for their list.
   it('on a newcomer\'s join it takes only the kinds of library file the person chose to bring', async () => {
     const chosen = new Set<string>();
@@ -787,7 +810,10 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     expect(moves.reference!.lacking([guide, chapter, words], { join: true })).toEqual([chapter]);
     chosen.add('guides');
     chosen.add('helps');
-    expect(moves.reference!.lacking([guide, chapter, words], { join: true })).toEqual([guide, chapter, words]);
+    const film = { hash: H('5'), format: 'mp4', kind: 'film' as const };
+    expect(moves.reference!.lacking([guide, chapter, words, film], { join: true })).toEqual([guide, chapter, words]);
+    chosen.add('videos');
+    expect(moves.reference!.lacking([guide, chapter, words, film], { join: true })).toEqual([guide, chapter, words, film]);
     // A guide's files by address follow the same choice.
     chosen.delete('guides');
     expect(await moves.reference!.links!.lacking(['https://x.test/a.jpg'], { join: true })).toEqual([]);

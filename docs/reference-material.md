@@ -346,6 +346,38 @@ Not in the list yet: an item an admin linked to single passages without
 recommending it to the language, which comes when its passage opens, as
 before.
 
+### What comes with a kept passage that no guide names
+
+Since 2026-12-11 (`docs/offline-content-plan.md` section 8) a kept passage's download also
+takes, where its choice includes them, files that before came only when someone opened them
+online, and a teammate's phone passes each of them on by hash:
+
+- **Key words' recordings** (Notes and dictionaries). Of each key-word list the passage's
+  download includes, the recordings of the words the list links to the passage's chapters
+  (`apps/mobile/src/keyTerms/wordFilesModel.ts`, found by `useWordFilesAhead.ts`), by the hash of
+  LangQuest's copy. By chapter, not by verse: reading every link of every word against every kept
+  passage's verses was too slow for something that runs with the app. Before, a word's recording
+  came on its first tap.
+- **Pictures on verses** (Notes and dictionaries; UBS's). LangQuest's copy of each picture on the
+  passage's chapters (`helpBook@1` rows' `pictureFile`, `apps/mobile/src/helps/helpPictures.ts`,
+  worked out by the helps pass from the books the phone holds). The reader shows the phone's copy
+  when it is here, fetches it when it is not, and falls back to the picture's address
+  (`AddressPicture`). A set imported before 2026-12-11 names addresses alone and shows from the
+  web as before, until LangQuest's import of UBS's pictures is run again.
+- **Shared key words' recordings** (the team's work). The recordings of the organization's shared
+  words that share a row with one of the language's own words (`sharedRecordingsLinked`), while
+  the phone keeps any passage of the language. They are the organization's own, so no switch
+  leaves them out.
+- **Films** (Videos) were already kept where the passage's choice includes videos; since
+  2026-12-11 a teammate's phone passes a film's phone copy and still picture on too.
+
+All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
+`setGuideFilesWanted`), so the Map counts them in the passage's files, they are fetched from
+the organization's files (LangQuest's copy where the organization has none), and Share nearby
+treats them as files a kept passage needs. The list's size for a key-word list or a set of
+pictures is still that of the whole document's files, so a download of a few passages takes
+less than its row says.
+
 ## Bibles from Bible Aquifer
 
 Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
@@ -362,6 +394,14 @@ in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
   (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
   passage plays or is kept; a browser plays it through the Worker
   (`/api/source-audio`, decision 201). Verse timings are not made yet.
+- Since 2026-12-11 (`docs/offline-content-plan.md` section 8) the importer
+  hashes each chapter's recording before it builds a Bible, ten a step
+  (`hashChapters`, `ImportDeps.hashAudio`), and the Bible names the SHA-256
+  and size beside the address, as the seed does for the BSB: a phone checks
+  what it downloads, the download's list says its size, and a teammate's
+  phone may pass a chapter on. The recording itself stays on Aquifer's
+  server. A Bible imported before names addresses alone until its import is
+  run again; a recording that does not come is named by address alone.
 - Add a Bible's **From LangQuest** list shows the Bibles in the team's
   languages first, then the rest by language and name; with more than eight,
   a field finds one by its name, language or language code
@@ -524,4 +564,5 @@ material has. Web first; on a phone it edits text and records step audio.
 | Reader, sources, explore, record of use | `apps/mobile/src/sources/` |
 | Admin: recommendations, coverage, passage links, timings | `apps/mobile/src/screens/config.tsx`, `apps/mobile/src/reference/` |
 | Guide editor | `apps/mobile/src/guides/`; reading `study@2` in `apps/mobile/src/study/` |
+| What comes with a kept passage that no guide names | `apps/mobile/src/keyTerms/wordFilesModel.ts`, `useWordFilesAhead.ts`, `WordFilesFinder.tsx`, `apps/mobile/src/helps/helpPictures.ts`, `helpPicturesModel.ts`, `apps/mobile/src/study/StudyPrefetch.tsx`, `packages/core/src/sharedKeyTerms.ts` (`sharedRecordingsLinked`), `packages/core/src/libraryInUse.ts` (`libraryFilesOf`) |
 | Seeding LangQuest's sources | `scripts/library-seed.ts`, `scripts/sources-seed.ts` |

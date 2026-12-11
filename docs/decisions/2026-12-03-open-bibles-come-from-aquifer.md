@@ -94,3 +94,5 @@ importer still takes only open licences; Aquifer's NC or ND Bibles (the
 Tok Pisin Bible 2008) stay out until someone asks for them.
 
 Amended (2026-12-11, Carl Sauder): the recordings of the two Bibles with audio will be named by hash in LangQuest's own copies, as the Berean Standard Bible's are, so that they pass between phones and can take verse timings (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Until phase 7 of docs/offline-content-plan.md is built they are named by address as above.
+
+Amended (2026-12-11, Carl Sauder): phase 7 is built, as the Berean Standard Bible's recordings are in fact kept: the `aquifer-bibles` importer hashes each chapter's MP3 before it builds a Bible, ten a step, and the Bible names the SHA-256 and size beside Aquifer's address (`hashChapters`). LangQuest stores no copy of the recording: a phone still downloads it from Aquifer's server, checks it against the hash, and may pass it to a teammate's phone. Reverse to stored copies if Aquifer moves or removes recordings, as FIA did. A Bible imported before this names addresses alone until its import is run again.

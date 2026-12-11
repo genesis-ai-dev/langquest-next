@@ -609,9 +609,11 @@ export interface LibraryFile {
   /**
    * `source`: a source's chapter audio (`sourceBook@1`): it moves only for chapters a phone's kept passages want, after
    * backups. `words`: a key-word list's audio (`material@1`), which no passage names: it moves within the spare room
-   * (2026-12-09). Left out: a guide's file (`study@2`), which a phone takes only for its kept passages.
+   * (2026-12-09), unless a kept passage's download wants it. `words` is also a picture on verses LangQuest keeps a copy of (`helpBook@1`, 2026-12-11). `film`: a film's phone copy or its still picture
+   * (`study@2`, `dictionaryPart@1`; 2026-12-11), which a phone takes only for kept passages whose download includes
+   * videos, after backups. Left out: a guide's file (`study@2`), which a phone takes only for its kept passages.
    */
-  kind?: 'source' | 'words';
+  kind?: 'source' | 'words' | 'film';
 }
 
 /** What a stored file is when the document does not say: audio is the recorder's m4a, pictures JPEG, films MP4. */

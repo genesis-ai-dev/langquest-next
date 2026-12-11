@@ -177,7 +177,8 @@ export function contentFilesOf(doc: LibraryDoc): ContentFile[] {
       for (const w of doc.terms ?? []) media('helps', 'audio', w.audio);
       break;
     case 'helpBook@1':
-      for (const r of doc.rows ?? []) media('helps', 'picture', r.picture ? { url: r.picture } : undefined);
+      // LangQuest's copy when the row names one: as it is, not a phone's smaller copy, since the importer keeps one file.
+      for (const r of doc.rows ?? []) media('helps', 'picture', r.picture ? { url: r.picture, ...(r.pictureFile ?? {}) } : undefined);
       break;
     case 'dictionaryPart@1':
       for (const e of doc.entries ?? []) film(out, e.video);

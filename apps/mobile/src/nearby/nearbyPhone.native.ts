@@ -258,11 +258,11 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
       studyLinks: nearbyStudyLinks,
       worn: wornNow,
       // On a join offline, the kinds of library file the person chose; until they choose on their list, every kind but
-      // Bible audio, which is the largest and waits for it (docs/offline-content-plan.md section 7).
+      // Bible audio and videos, the largest, which wait for it (docs/offline-content-plan.md section 7).
       joinIncludes: () => {
         const made = choices.hasChosen(orgId, languageId);
         const now = choices.contentChoices(orgId, languageId)?.choice;
-        return (type) => (made ? choiceIncludes(now, type) : type !== 'bible-audio');
+        return (type) => (made ? choiceIncludes(now, type) : type !== 'bible-audio' && type !== 'videos');
       },
       // A source's chapter audio only for chapters this phone's kept passages want (2026-11-24).
       sourceAudioWanted,

@@ -2709,9 +2709,17 @@ starting copy, which comes before the person is set and partly over Bluetooth.
 - **What counts.** Core's `libraryFilesOf` (the nearby entry, which the web never loads), in each
   head a phone's walk reads (`nearbyDocHeadOf`): a team's guide's (`study@2`)
   step and word audio and the phone's copy of each picture, map and illustration
-  (`mediaFileOf`, which `guideMatch.mediaFile` uses too), and a key-word list's audio that has no
-  address. Audio and picture formats only (`LIBRARY_FILE_FORMATS`), so never a film and never a
-  carried build's file. A source book's (`sourceBook@1`) chapter audio by hash, as `kind: 'source'`,
+  (`mediaFileOf`, which `guideMatch.mediaFile` uses too), and a key-word list's audio by its
+  hash, with or without an address beside it (before 2026-12-11 only one with no address). Audio
+  and picture formats only (`LIBRARY_FILE_FORMATS`), so never a carried build's file. Since
+  2026-12-11 (`docs/offline-content-plan.md` section 8) also, as `kind: 'film'`, a film's phone
+  copy (an MP4, the only one a phone keeps) and its still picture, a guide's (`study@2`) and a
+  dictionary article's (`dictionaryPart@1`), never a film with no phone copy; as `kind: 'words'`,
+  LangQuest's copy of a picture on verses (`helpBook@1` `pictureFile`, UBS's); and, though no
+  document names them, the recordings of the organization's shared key words as this phone's copy
+  of the organization has them (`libraryFilesNamed`, `sharedRecordings`), as `kind: 'words'`, so
+  each phone asks only for those its own copy names. Heads kept before name none of these:
+  `NEARBY_HEAD_VERSION` is 5. A source book's (`sourceBook@1`) chapter audio by hash, as `kind: 'source'`,
   but taken only for chapters this phone's kept passages want and lack (`sourceAudioWanted`, from
   the sources' pass), within the sources' 1 GB share: never a stream-only source's, and never
   Bible Brain's. The pass indexes such a chapter offline too. The BSB's chapters are named by
@@ -2721,7 +2729,9 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   webm counts where a document names audio, never as a picture (item 21).
 - **Named by address** (FIA's). `libraryLinksOf`, in the same heads: the https addresses of
   audio and pictures a guide names, as the app takes them along for a passage kept offline
-  (`studyUrls`), never a film. A phone keeps them by address in its study folder
+  (`studyUrls`), never a film. Since 2026-12-11 an address beside a file the guide names by hash
+  (FIA's guides since LangQuest keeps their files, a team's guide) is not one of them: that file
+  goes by the hash of LangQuest's copy, checked, as any library file. A phone keeps them by address in its study folder
   (`study/studyFiles.ts`), so it lists the SHA-256 of each address it holds in `lib-held`, never
   the address, and asks for one with `file-ask` under that key, as group `link` with its address.
   No hash holds the bytes to it: they come on the teammate's word (Carl, 2026-11-24). They land
@@ -2757,14 +2767,20 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   passages need, as a phone under a cover (decision 171) did before, and a source's chapters
   only for chapters they want; a key-word list's audio (`kind: 'words'`) comes within the spare
   room, and not under a cover (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
+  Since 2026-12-11 a `words` file a kept passage's download wants (`guideFilesWanted`: the
+  recordings of the key words linked to its chapters, the pictures on them, and the shared words
+  its language links to) comes as a guide's file does, under a cover and past the spare room too;
+  and a film's copy and still picture (`kind: 'film'`) come only when a kept passage's download
+  includes videos, last, with a source's chapters, after backups.
   On a join, when both Hellos name `join-work-set`, the inviter's `lib-held` names only the
   library files of the passages it gave the newcomer (`keptLibrary`, `libraryKeysOf`) and key
   words' audio, and the newcomer, whose app has not yet worked out what its passages need, takes
   all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Since
   2026-12-11 (`docs/offline-content-plan.md` section 7) it takes only the kinds its person chose
   to bring (`joinIncludes`: a guide's files, by hash or by address; a source's chapters; key
-  words' audio): what they answered on a download's list on this phone, and until they have
-  answered one, every kind but a source's chapters, the largest, which wait for the list the
+  words' audio and pictures on verses; films): what they answered on a download's list on this
+  phone, and until they have answered one, every kind but a source's chapters and films, the
+  largest, which wait for the list the
   newcomer's Map shows after the join (`apps/mobile/src/map/JoinList.native.tsx`,
   `docs/reference-material.md`, After a join offline). Its book's
   chapters come before backups there, and its report says when backups begin

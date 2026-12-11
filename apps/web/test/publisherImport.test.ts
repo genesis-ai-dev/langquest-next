@@ -548,6 +548,60 @@ describe('publisher import steps: the United Bible Societies\' lexicons', () => 
     ]);
   });
 
+  // docs/offline-content-plan.md section 8: with a file store, the run keeps a copy of each picture in LangQuest's
+  // files before it builds a set, and every language's set, English too, names the copy beside the address.
+  it('copies each picture into LangQuest\'s files once, a step of their own, and names the copy in every language\'s set', async () => {
+    const db = fakeDb(null);
+    const ubs = fakeUbs({ pictures: true });
+    const MEDIA = 'https://cdn.aquifer.bible/aquifer-content/resources/Media/';
+    const pictureAsks: string[] = [];
+    const fetchAll = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (!url.startsWith(MEDIA)) return ubs.fetch(input);
+      pictureAsks.push(url);
+      // Aquifer has lost one of the three.
+      return url.endsWith('coriander.jpg') ? new Response('gone', { status: 404 }) : new Response(new TextEncoder().encode(`bytes of ${url}`), { status: 200 });
+    }) as typeof globalThis.fetch;
+    const keptFiles: { orgId: string; hash: string; format: string; bytes: number }[] = [];
+    const deps = {
+      fetch: fetchAll,
+      keepFile: async (orgId: string, hash: string, bytes: Uint8Array | { length: number }, format: string) => { keptFiles.push({ orgId, hash, format, bytes: bytes.length }); }
+    };
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['fra', 'eng'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, deps, r);
+      if (r) steps.push(r);
+    }
+    // French: the English pictures are read, then copied, then its set is built: three steps.
+    expect(steps[0]!.cursor.pictures).toMatch(/^[0-9a-f]{64}$/);
+    expect(steps[0]!.cursor.picturesCopied).toBeUndefined();
+    expect(steps[1]!.cursor.picturesCopied).toBe(true);
+    expect(steps[1]!.cursor.items).toEqual([]);
+    const fisherman = sha(`bytes of ${MEDIA}A_Fisherman_at_work.jpg`);
+    expect(steps[1]!.cursor.pictureFiles).toEqual({
+      '1204': [fisherman, 'jpg', `bytes of ${MEDIA}A_Fisherman_at_work.jpg`.length],
+      '1511': [sha(`bytes of ${MEDIA}WEB-0901_waterbuck.jpg`), 'jpg', `bytes of ${MEDIA}WEB-0901_waterbuck.jpg`.length],
+      '1600': ['', '', 0]
+    });
+    // In the books' order: Deuteronomy's waterbuck, then Matthew's fisherman.
+    expect(keptFiles.map((f) => [f.orgId, f.hash, f.format])).toEqual([['langquest', sha(`bytes of ${MEDIA}WEB-0901_waterbuck.jpg`), 'jpg'], ['langquest', fisherman, 'jpg']]);
+    expect(steps[2]!.cursor.items).toEqual([expect.objectContaining({ itemId: 'ubs-images.fra', count: 2 })]);
+    // English's pictures are built anew with the copies named, and no picture is asked for twice.
+    expect(steps.at(-1)!.cursor.items!.map((i) => i.itemId)).toEqual(['ubs-images.fra', 'ubs-fauna.eng', 'ubs-flora.eng', 'ubs-realia.eng', 'ubs-images.eng']);
+    expect(steps.at(-1)!.cursor.items!.at(-1)!.docHash).not.toBe(steps[0]!.cursor.pictures);
+    expect(pictureAsks.length).toBe(3);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    type Row = { text: string; picture: string; pictureFile?: { hash: string; format: string; bytes: number } };
+    const rowsOf = (book: string, text: string) => bodies.filter((d) => d['format'] === 'helpBook@1' && d['book'] === book).flatMap((d) => d['rows'] as Row[]).filter((x) => x.text === text);
+    expect(rowsOf('MAT', 'Pêcheur jetant un filet').map((x) => x.pictureFile?.hash)).toEqual([fisherman]);
+    // English: one book with the copy named beside the address, and the first, address-only one the run built to read from.
+    expect(rowsOf('MAT', 'Fisherman Casting a Net').map((x) => x.pictureFile?.hash).sort()).toEqual([fisherman, undefined].sort());
+    expect(rowsOf('EXO', 'Coriander Seeds').every((x) => x.pictureFile === undefined && x.picture === `${MEDIA}coriander.jpg`)).toBe(true);
+    const eng = db.bodies.get(steps.at(-1)!.cursor.items!.at(-1)!.docHash);
+    expect(JSON.parse(eng!)).toMatchObject({ format: 'helps@1', kind: 'pictures', language: 'eng', pictures: 3 });
+  });
+
   it('takes no more steps in a schedule once it has asked for its share of files', async () => {
     const db = fakeDb(run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng'] } }));
     expect(await runImports(db.sb, { fetch: fakeUbs({ pictures: true }).fetch, meter: { bytes: 0, requests: IMPORT_REQUESTS } }, 60_000)).toEqual({ steps: 0, errors: 0 });
@@ -656,5 +710,52 @@ describe('publisher import steps: open Bibles', () => {
     const gateway = docs.find((d) => d['format'] === 'source@1' && d['name'] === 'GatewayLiteralTextHindi')!;
     expect(gateway).toMatchObject({ versification: english, copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' } });
     expect((gateway['copyright'] as Record<string, unknown>)['audio']).toBeUndefined();
+  });
+
+  // docs/offline-content-plan.md section 8: Aquifer's Bible audio is named by hash beside its address, as the BSB's is,
+  // so a phone checks what it downloads and may pass a chapter to a teammate's phone.
+  it('hashes a Bible\'s recordings in a step of their own before it is built, and names each by hash and size beside its address', async () => {
+    const db = fakeDb(null, [], versifications);
+    const net = fakeBibles();
+    const MP3 = 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3';
+    const recordings: string[] = [];
+    const fetchAll = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (!url.endsWith('.mp3')) return net.fetch(input);
+      recordings.push(url);
+      return new Response(new TextEncoder().encode(`sound of ${url}`), { status: 200 });
+    }) as typeof globalThis.fetch;
+    let r: OpenRun | null = run({ importer: 'aquifer-bibles', orgId: 'langquest', options: { languages: ['hin'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: fetchAll, hashAudio: true }, r);
+      if (r) steps.push(r);
+    }
+    // The two Bibles with no recording take a step each, as before; the IRV's recordings are hashed, then it is built.
+    expect(steps.slice(0, 3).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['CustomBibleHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi']]);
+    expect(steps[2]!.cursor.at?.hashed).toEqual({ bible: 'IndianRevisedVersion', chapters: { 'RUT 1': [sha(`sound of ${MP3}`), `sound of ${MP3}`.length] }, books: ['RUT'], done: true });
+    expect(recordings).toEqual([MP3]);
+    expect(steps[3]!.cursor.items!.map((i) => i.itemId)).toEqual(['aquifer-bible.hin.gatewayliteraltexthindi', 'aquifer-bible.hin.indianrevisedversion']);
+    expect(steps[3]!.cursor.at).toBeUndefined();
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]);
+    const rut = bodies.map((b) => JSON.parse(b) as SourceBookDoc).find((d) => d.format === 'sourceBook@1' && d.chapters.some((c) => c.audio))!;
+    expect(rut.chapters[0]!.audio).toEqual({ url: MP3, format: 'mp3', durationMs: 90560, hash: sha(`sound of ${MP3}`), bytes: `sound of ${MP3}`.length });
+    expect(validateDoc(rut as unknown as Record<string, unknown>)).toBeNull();
+  });
+
+  it('names a recording that does not come by its address alone, and still builds the Bible', async () => {
+    const db = fakeDb(null, [], versifications);
+    const net = fakeBibles();
+    let r: OpenRun | null = run({ importer: 'aquifer-bibles', orgId: 'langquest', options: { languages: ['hin'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      // The fake source has no MP3: each answers 404.
+      r = await importStep(db.sb, { fetch: net.fetch, hashAudio: true }, r);
+      if (r) steps.push(r);
+    }
+    expect(steps[2]!.cursor.at?.hashed).toEqual({ bible: 'IndianRevisedVersion', chapters: { 'RUT 1': ['', 0] }, books: ['RUT'], done: true });
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]);
+    const rut = bodies.map((b) => JSON.parse(b) as SourceBookDoc).find((d) => d.format === 'sourceBook@1' && d.chapters.some((c) => c.audio))!;
+    expect(rut.chapters[0]!.audio).toEqual({ url: 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3', format: 'mp3', durationMs: 90560 });
   });
 });
