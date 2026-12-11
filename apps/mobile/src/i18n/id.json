@@ -3462,22 +3462,14 @@
       "refused": "Server menolak akun ini untuk organisasi ini.",
       "tooOld": "Perbarui aplikasi untuk sinkronisasi.",
       "tooOldSends": "Aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Pekerjaan Anda sendiri tetap terkirim.",
-      "waitingUpload": "menunggu diunggah",
-      "refusedByServer": "ditolak oleh server",
-      "latestConfirmed": "terakhir dikonfirmasi",
-      "localCheckpoint": "titik simpan lokal",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Mengunggah audio",
-      "audioDown": "Mengunduh audio",
-      "transferIdle": "{{label}}: tidak ada",
-      "transferBusy": "{{label}}: {{done, number}} dari {{total, number}}, {{speed}}",
-      "left_other": "Sisa {{count, number}} · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Menunggu · {{n, number}}",
       "refusedCount": "Ditolak · {{n, number}}",
-      "events_other": "{{count, number}} peristiwa di perangkat ini",
+      "refusedWhy": {
+        "role": "Tidak diizinkan untuk peran ini",
+        "other": "Server tidak dapat menggunakannya"
+      },
       "standing": {
         "live": "Langsung",
         "checking": "Terhubung",
@@ -3491,13 +3483,9 @@
         "checking": "Terhubung, tetapi saluran langsung terputus, jadi perangkat ini memeriksa perubahan setiap beberapa menit. Sinkronkan sekarang memeriksa saat itu juga.",
         "offline": "Tidak ada koneksi. Semua yang Anda lakukan disimpan di perangkat ini dan terkirim sendiri saat Anda kembali daring.",
         "refused": "Server tidak menerima perubahan dari perangkat ini. Pekerjaan Anda tetap tersimpan di sini.",
-        "tooOld": "Aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Perbarui dari toko aplikasi.",
-        "toReceive": "File yang masih diunduh perangkat ini untuk perikopnya: rekaman, panduan studi, dan audio referensi.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Detail",
       "syncNowHelp": "Mengirim yang menunggu dan mengambil yang baru, saat ini juga.",
-      "detailsHelp": "Setiap perubahan yang menunggu atau ditolak, dan transfer audio: untuk orang yang memperbaiki masalah.",
       "eventHelp": "Membuka perikop yang terkait dengan perubahan ini.",
       "title": "Sinkronisasi dan offline",
       "rowHelp": "Membuka apa yang dikirim dan diterima perangkat ini, serta apa yang disimpannya untuk bekerja tanpa koneksi.",
@@ -3509,13 +3497,11 @@
         "refusedHelp": "Perubahan yang tidak diterima server, masing-masing dengan alasannya. Tetap ada di perangkat ini.",
         "uploads": "Unggahan",
         "uploadsHelp": "Apa yang menunggu diunggah di perangkat ini, per perikop, dan apa yang sudah diunggah.",
-        "downloads": "Unduhan",
         "readyHelp": "Apakah ponsel ini sudah memiliki yang Anda perlukan sebelum Anda offline."
       },
       "down": {
         "count_other": "{{count, number}} rekaman akan diterima",
-        "files_other": "{{count, number}} file akan diterima",
-        "offline": "Memeriksa pekerjaan baru saat Anda kembali daring"
+        "files_other": "{{count, number}} file akan diterima"
       }
     },
     "lock": {
@@ -7843,6 +7829,7 @@
     "recordingsUploaded_other": "{{uploaded, number}} dari {{count, number}} rekaman diunggah",
     "changesWaiting_other": "{{count, number}} perubahan menunggu",
     "otherChanges": "Perubahan lain",
+    "otherPeople": "Pekerjaan orang lain di perangkat ini",
     "recordings_other": "{{count, number}} rekaman"
   },
   "verified": {

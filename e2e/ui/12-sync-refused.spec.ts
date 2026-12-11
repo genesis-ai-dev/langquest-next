@@ -7,9 +7,9 @@
 // same state again on P-Q3. PLAN.md invariant 1: refused work stays on the
 // device, marked, with its reason, and is shown.
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { button, deviceEvents, expect, expectSyncIdle, syncNow, test, text, useWorld } from './support';
+import { button, byId, deviceEvents, expect, expectSyncIdle, syncNow, test, text, useWorld } from './support';
 import {
-  atA, caughtUp, deviceAs, eventsHere, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setMembership, setOffline, SYNC_CLEAR, syncChip, tile, toTab
+  atA, caughtUp, deviceAs, logHere, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setMembership, setOffline, SYNC_CLEAR, syncChip, toTab
 } from './sync-helpers';
 
 const world = useWorld();
@@ -38,8 +38,8 @@ async function makeRefused(browser: Browser, key: 'P-Q2' | 'P-Q3'): Promise<{ co
   await recordAndPublish(page, w, key, 2);
   await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
   await openSync(page);
-  await expect.poll(() => eventsHere(page)).toBeGreaterThan(0);
-  const before = await eventsHere(page);
+  const before = (await logHere(page, w)).all;
+  expect(before).toBeGreaterThan(0);
   // Device 2 (COORD): TRANS is a Reviewer at LANG-A now (a new role at the same scope).
   await setMembership(w, 'COORD', 'TRANS', { add: { roleId: 'reviewer', scope: atA(w) } });
   await setOffline(context, false);
@@ -52,22 +52,27 @@ test('SYNC-019 Work refused after a role change is kept and shown @p0', async ({
   const w = world();
   device = await makeRefused(browser, 'P-Q2');
   const { page, before } = device;
-  await expect.poll(() => tile(page, 'refused by the server'), { timeout: 15_000 }).toBeGreaterThan(0);
-  const refused = await tile(page, 'refused by the server');
   // Refused by the server comes first and arrives open, with the count (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
-  await expect(button(page, new RegExp(`^Refused by the server\\. ${refused} changes?$`))).toBeVisible();
-  // Each row says the server's reason: the fold is open (the web export does not expose its expanded state).
-  for (const r of (await refusedOn(page)).slice(0, 20)) {
-    expect(r.rejectReason).toBeTruthy();
-    await expect(text(page, r.rejectReason!, false)).toBeVisible();
-  }
-  expect(await tile(page, 'waiting to upload')).toBe(0);
-  // Not deleted: the count of events on this device did not drop.
-  expect(await eventsHere(page)).toBeGreaterThanOrEqual(before);
+  const fold = button(page, /^Refused by the server\. /);
+  await expect(fold).toBeVisible({ timeout: 15_000 });
+  await expect(async () => {
+    const { refused, waiting, all } = await logHere(page, w);
+    expect(waiting).toBe(0);
+    await expect(fold).toHaveAccessibleName(new RegExp(`^Refused by the server\\. ${refused} changes?$`), { timeout: 1_000 });
+    // Not deleted: the count of events on this device did not drop.
+    expect(all).toBeGreaterThanOrEqual(before);
+  }).toPass({ timeout: 15_000 });
+  // The server's own reason stays in the log, with each change. The fold is open (the web export does not expose its
+  // expanded state) and says what was refused and why in the reader's words: the passage, no event's name (2026-12-10).
+  for (const r of await refusedOn(page)) expect(r.rejectReason).toBeTruthy();
+  await expect(button(page, new RegExp(`^${w.passages['P-Q2'].label}.*Not allowed for this role`))).toBeVisible();
+  await expect(text(page, /NOT_ALLOWED|NOT_MEMBER|RecordingAdded/, false)).toHaveCount(0);
+  // The rest still syncs, so the status says so; "Not syncing" would be untrue.
+  await expect(text(page, /^(Live|Connected)$/)).toBeVisible();
 
   // Outside the Sync screen too (PLAN.md invariant 1): My Work's chip "Refused · n" and Me's Sync and offline row say it.
   await toTab(page, 'work');
-  await expect.soft(syncChip(page), 'My Work\'s chip says work was refused').toBeVisible({ timeout: 10_000 });
+  await expect.soft(syncChip(page), 'My Work\'s chip says work was refused').toHaveAccessibleName(/, Refused · \d/, { timeout: 10_000 });
   await toTab(page, 'me');
   await expect.soft(page.getByRole('button', { name: /^Sync and offline[.,]? Refused · \d/ }).locator('visible=true'), 'Me\'s Sync and offline row says work was refused')
     .toBeVisible({ timeout: 5_000 });
@@ -99,9 +104,8 @@ test('SYNC-020 Refused work goes again when access returns', async ({ browser })
   await button(page, 'Sync now').click();
   await expect(button(page, 'Sync now')).toBeEnabled({ timeout: 30_000 });
   await button(page, 'Sync now').click();
-  await expect.poll(() => tile(page, 'refused by the server'), { timeout: 30_000 }).toBe(0);
-  await expect.poll(() => tile(page, 'waiting to upload'), { timeout: 30_000 }).toBe(0);
-  await expect(button(page, /^Refused by the server/)).toHaveCount(0);
+  await expect.poll(async () => { const { refused, waiting } = await logHere(page, w); return { refused, waiting }; }, { timeout: 30_000 }).toEqual({ refused: 0, waiting: 0 });
+  await expect(byId(page, 'sync-refused')).toHaveCount(0);
   await toTab(page, 'work');
   await expect(syncChip(page)).toHaveAccessibleName(SYNC_CLEAR, { timeout: 30_000 });
   // Device 2: Version 1 is there, by TRANS, and its audio is on the server.

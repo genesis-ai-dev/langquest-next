@@ -11,9 +11,6 @@
     "rowSubJoin": "Partager le travail avec vos coéquipiers, ou faire entrer une nouvelle personne, sans Internet",
     "rowHelp": "Ouvre Partager à proximité, où les téléphones proches partagent le travail sans Internet.",
     "rowHelpJoin": "Ouvre Partager à proximité, où les téléphones proches partagent le travail sans Internet, et où vous donnez l’application à une nouvelle personne et la laissez rejoindre l’équipe.",
-    "giveRow": "Donner LangQuest à une nouvelle personne",
-    "giveRowSub": "Mettez LangQuest sur son téléphone, puis faites-la entrer, sans Internet",
-    "giveRowHelp": "Ouvre Donner l’application, qui envoie LangQuest sur le téléphone d’une nouvelle personne par le propre Wi-Fi de ce téléphone, puis la laisse rejoindre votre équipe.",
     "why": {
       "loading": "Vérification de ce téléphone…",
       "notInBuild": "Cette version de l’application ne peut pas partager à proximité. Mettez-la à jour depuis le store.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Venu du téléphone d’un coéquipier"
     },
     "sync": {
-      "holding": "Gardés pour les coéquipiers",
-      "holdingHelp": "Enregistrements de coéquipiers sur ce téléphone que le serveur n’a pas encore. Ils sont envoyés quand ce téléphone est en ligne.",
       "deliveryRefused": "Le serveur n’a pas accepté le travail de {{name}} depuis ce téléphone : {{reason}}. Il reste ici et repart à chaque synchronisation."
     },
     "letIn": {

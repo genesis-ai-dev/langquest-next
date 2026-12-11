@@ -27,16 +27,21 @@ export function waitingRows(uploads: ReadonlyMap<string, PassageUploads>, units:
 }
 
 /** A day of the Sync screen's "Uploaded": its start (local midnight) and what went up that day, newest first. */
-export interface SentDay {
+export interface SentDay<E extends SentEntry = SentEntry> {
   start: number;
-  entries: SentEntry[];
+  entries: E[];
+}
+
+/** What "Uploaded" lists: work of the language's passages. What went up about no passage has only a time to say, so it is not listed. */
+export function sentPassages(sent: readonly SentEntry[], known: (unitId: string) => boolean): (SentEntry & { unitId: string })[] {
+  return sent.filter((e): e is SentEntry & { unitId: string } => e.unitId !== null && known(e.unitId));
 }
 
 const startOfDay = (ms: number) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 /** The log in days, newest first, at most `limit` entries in all. */
-export function sentDays(sent: readonly SentEntry[], limit: number): SentDay[] {
-  const days: SentDay[] = [];
+export function sentDays<E extends SentEntry>(sent: readonly E[], limit: number): SentDay<E>[] {
+  const days: SentDay<E>[] = [];
   for (const e of [...sent].sort((a, b) => b.at - a.at).slice(0, limit)) {
     const start = startOfDay(e.at);
     const last = days[days.length - 1];
@@ -60,7 +65,7 @@ export function waitingRowWords(r: WaitingRow): string {
   return t('uploads.savedHere');
 }
 
-/** One line of "Uploaded": the time, and the recordings that went; the row already names the passage, or "Other changes". */
+/** One line of "Uploaded": the time, and the recordings that went; the row already names the passage. */
 export function sentWords(e: SentEntry): string {
   return e.files > 0 ? `${formatTime(e.at)} · ${t('uploads.recordings', { count: e.files })}` : formatTime(e.at);
 }
