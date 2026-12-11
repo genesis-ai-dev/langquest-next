@@ -4,9 +4,12 @@
 // was playing, or how far into it). Between the player's reports it runs on
 // at the speed the recording plays, so a two-second part moves smoothly, and
 // each report puts it back where the player is. Paused, it stays where it
-// stopped. It draws behind what the row holds and takes no touches.
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+// stopped. It draws behind what the row holds and takes no touches. On a
+// phone the band slides in on the native side, so it costs JavaScript nothing
+// while a part plays and keeps moving while JavaScript is busy.
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { isRtl } from '../i18n';
 import { C, withAlpha } from '../ui/theme';
 import { touches } from '../ui/touches';
 
@@ -17,24 +20,26 @@ export function PlayingFill(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const share = useRef(new Animated.Value(0)).current;
+  const [width, setWidth] = useState(0);
   const { at, length, playing } = props;
   useEffect(() => {
     share.setValue(length > 0 ? Math.min(1, Math.max(0, at / length)) : 0);
     if (!playing || length <= 0 || at >= length) return;
-    const run = Animated.timing(share, { toValue: 1, duration: (length - at) * 1000, easing: Easing.linear, useNativeDriver: false });
+    const run = Animated.timing(share, { toValue: 1, duration: (length - at) * 1000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
     run.start();
     return () => run.stop();
   }, [at, length, playing, share]);
-  const width = share.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  // The whole band, off the side it starts from until it has played: a slide runs on the native side, and a width cannot.
+  const slide = share.interpolate({ inputRange: [0, 1], outputRange: [isRtl() ? width : -width, 0] });
   return (
-    <View style={[touches.none, StyleSheet.absoluteFill, { overflow: 'hidden' }, props.style]}
+    <View style={[touches.none, StyleSheet.absoluteFill, { overflow: 'hidden' }, props.style]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[styles.band, { width }]} />
+      {width > 0 ? <Animated.View style={[styles.band, { transform: [{ translateX: slide }] }]} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   // Tinted where it has played, with a line along the bottom for the bar.
-  band: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: withAlpha(C.primary, 0.1), borderBottomWidth: 3, borderColor: C.primary }
+  band: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: withAlpha(C.primary, 0.1), borderBottomWidth: 3, borderColor: C.primary }
 });
