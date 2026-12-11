@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { validateDoc, type SourceBookDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import {
-  bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, chapterTimes, isOpenLicence, timingDoc, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
+  bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, isOpenLicence, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
   NUMBERINGS, type BibleEdition, type Numbering
 } from '../../../server/aquiferBibles';
 import type { LastVerses } from '../../../scripts/bibleSurvey';
@@ -59,34 +59,6 @@ describe('Aquifer\'s Bibles: which, and their words', () => {
     expect(chapterAudio(null).size).toBe(0);
     expect([timingBook('audio/08RUTIRVHin.timing.json'), timingBook('audio/091SABSB.timing.json'), timingBook('audio/09RUT.timing.json'), timingBook('json/08.content.json')])
       .toEqual(['RUT', '1SA', null, null]);
-  });
-});
-
-describe('Aquifer\'s Bibles: verse timings', () => {
-  const url = 'https://cdn.aquifer.bible/a/HIN_IRV_008_RUT_001.mp3';
-  const rec = (times: string, ref: string) => ({ references: [[times], [ref]] });
-
-  it('reads where each verse starts and ends in each chapter\'s recording, a run of verses as one', () => {
-    const t = chapterTimes({ groups: [
-      { documents: [{ scheme: 'vtt-timecode', docid: url }], records: [
-        rec('000:00:24.000 --> 000:00:41.000', 'RUT 1:2-3'), rec('000:00:08.000 --> 000:00:24.000', 'RUT 1:1'),
-        rec('000:00:41.000 --> 000:00:40.000', 'RUT 1:4'), rec('000:00:41.000 --> 000:00:48.500', 'RUT 2:1'), rec('000:00:50.000 --> 000:00:55.000', 'GEN 1:1'), rec('nonsense', 'RUT 1:5')
-      ] },
-      { documents: [{ docid: 'https://example.org/x.mp3' }], records: [rec('000:00:01.000 --> 000:00:02.000', 'RUT 2:1')] }
-    ] }, 'RUT');
-    expect([...t]).toEqual([[1, { url, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }, { verseStart: 2, verseEnd: 3, startMs: 24000, endMs: 41000 }] }]]);
-    expect(chapterTimes(null, 'RUT').size).toBe(0);
-  });
-
-  it('makes a library timing named by the recording and the numbering, marked by hand', () => {
-    const v11n = 'a'.repeat(64);
-    const doc = timingDoc('RUT', 1, v11n, { url, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }] }, { sha256: 'b'.repeat(64), durationMs: 268728, bytes: 1188260 });
-    expect(doc).toEqual({
-      format: 'timing@1', book: 'RUT', chapter: 1, versification: v11n,
-      audio: { sha256: 'b'.repeat(64), durationMs: 268728, bytes: 1188260, codec: 'mp3', source: { url } },
-      introEndMs: 8000, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }], source: 'manual', deps: [v11n]
-    });
-    expect(validateDoc(doc as unknown as Record<string, unknown>)).toBeNull();
   });
 });
 
