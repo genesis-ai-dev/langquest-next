@@ -1015,4 +1015,36 @@ begin
 end $$;
 rollback to savepoint lessons;
 
+-- A research item follows its issue in Linear (migration 20261210170000_research_items_linear_state.sql, LAN-359):
+-- the page's read and a Close keep the state on the item, and the fix team gets no closed issue.
+savepoint research_states;
+insert into ops.research_items (tag, title, found, why, decision, action, issue)
+values ('smoke-research-state', 'A smoke item', 'Found in the smoke.', 'It matters in the smoke.', 'recommend', 'fix', 'LAN-990');
+set local role service_role;
+do $$
+declare
+  closed jsonb := jsonb_build_object('states', jsonb_build_array(jsonb_build_object('issue', 'LAN-990', 'state', 'Live', 'closed', true, 'closedAt', now())));
+begin
+  assert public.ops_research_waiting() ? 'LAN-990', 'open: it waits for the fix team';
+  assert public.ops_user_issue_states(closed) = 1, 'the research item keeps the close';
+  assert public.ops_user_issue_states(closed) = 0, 'the same state again changes nothing';
+  assert not public.ops_research_waiting() ? 'LAN-990', 'closed: no fix team takes it';
+end $$;
+reset role;
+do $$ begin
+  assert (select issue_state = 'Live' and closed_at is not null from ops.research_items where tag = 'smoke-research-state'), 'kept as Live';
+  assert exists (select 1 from jsonb_array_elements(diag.ops_research()->'items') e
+    where e->>'tag' = 'smoke-research-state' and e->>'issueState' = 'Live' and e->>'closedAt' is not null), 'the dashboard gets the state';
+end $$;
+set local role service_role;
+do $$ begin
+  assert public.ops_user_issue_states(jsonb_build_object('states', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-990', 'state', 'Todo', 'closed', false)))) = 1, 'opened again in Linear';
+end $$;
+reset role;
+do $$ begin
+  assert (select issue_state = 'Todo' and closed_at is null from ops.research_items where tag = 'smoke-research-state'), 'open again';
+end $$;
+rollback to savepoint research_states;
+
 rollback;

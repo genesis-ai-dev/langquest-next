@@ -34,6 +34,7 @@ const draw = new Function(`
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;
+  const closeButton = (issue, closed) => issue && !closed ? '<details data-close="' + issue + '"></details>' : '';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
@@ -67,6 +68,16 @@ describe('where a research item is', () => {
     expect(logic.researchWay(item(), { decision: 'review', pr: 9 }, [])).toMatchObject({ tab: 'you', pill: ['Fix waits on you', 'you'] });
     expect(logic.researchWay(item({ decision: 'watch' }), null, null).tab).toBe('watch');
     expect(logic.researchWay(item({ decision: 'reject' }), null, null).tab).toBe('reject');
+  });
+
+  it('waits on nobody once its issue closed in Linear: Fixed when done, Rejected when canceled (LAN-359)', () => {
+    const closedAt = '2026-12-10T16:20:00Z';
+    expect(logic.researchWay(item({ issueState: 'Live', closedAt }), null, [])).toEqual({ tab: 'fixed', pill: ['Live in Linear', 'done'] });
+    expect(logic.researchWay(item({ issueState: 'Canceled', closedAt }), null, [])).toEqual({ tab: 'reject', pill: ['Canceled', ''] });
+    expect(logic.researchWay(item({ issueState: 'Duplicate', closedAt }), { decision: 'review', pr: 9 }, []).tab).toBe('reject');
+    expect(logic.researchWay(item({ issueState: 'Live', closedAt }), { decision: 'merge', pr: 9 }, []).pill).toEqual(['Fixed by Claude', 'done']);
+    expect(logic.researchWay(item({ issueState: 'Live', closedAt }), null, [{ state: 'waiting' }]).tab).toBe('team');
+    expect(logic.researchWay(item({ issueState: 'In Progress', closedAt: null }), null, []).tab).toBe('you');
   });
 
   it('opens the tab chosen while it holds an item, else the first that does', () => {
@@ -123,6 +134,16 @@ describe('the Research page', () => {
     expect(html).toContain('The team took 21 minutes and 40 turns.');
   });
 
+  it('offers Close on an open recommended item, and no choice and no Close once its issue closed (LAN-359)', () => {
+    expect(draw.researchHtml({ items: [item()], reports: [], notes: {}, fixes: {} })).toContain('data-close="LAN-80"');
+    const closed = draw.researchHtml({ items: [item({ issueState: 'Live', closedAt: '2026-12-10T16:20:00Z' })], reports: [], notes: {}, fixes: {} });
+    expect(closed).not.toContain('data-close="LAN-80"');
+    expect(closed).not.toContain('data-rchoice');
+    expect(closed).toContain('Live in Linear');
+    expect(closed).toContain('<b>0 wait on you</b>');
+    expect(closed).toContain('<b>0 fixed by Claude</b>');
+  });
+
   it('shows no choice once an instruction was sent, and no buttons before the item has an issue', () => {
     expect(draw.researchHtml({ items: [item()], reports: [], notes: { 'LAN-80': [{ state: 'waiting', text: 'x' }] }, fixes: {} })).not.toContain('data-rchoice');
     expect(draw.researchHtml({ items: [item({ issue: null, issueUrl: null })], reports: [], notes: {}, fixes: {} })).not.toContain('data-rchoice');
@@ -157,6 +178,12 @@ describe('the lines the research team adds', () => {
     expect(researchAlerts(r({ items: [it0], reports: [fresh] })).map((a) => [a.key, a.level])).toEqual([['research-security-hole', 'problem'], ['research-waits', 'watch']]);
     expect(researchAlerts(r({ items: [it0], reports: [fresh], fixes: { 'LAN-80': { decision: 'merge', pr: 9 } as never } }))).toEqual([]);
     expect(researchWaiting(r({ items: [it0], notes: { 'LAN-80': [{ state: 'waiting' } as never] } }))).toEqual([]);
+  });
+
+  it('says nothing waits once the item\'s issue closed in Linear (LAN-359)', () => {
+    const closed = { ...it0, issueState: 'Live', closedAt: '2026-12-10T16:20:00Z' };
+    expect(researchWaiting(r({ items: [closed] }))).toEqual([]);
+    expect(researchAlerts(r({ items: [closed], reports: [fresh] }))).toEqual([]);
   });
 
   it('says the team stopped when its newest report is older than 2 days, and nothing before its first', () => {

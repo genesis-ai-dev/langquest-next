@@ -104,18 +104,28 @@ The page shows, top to bottom:
    Watching, Rejected, All. A card with a choice has one button for each
    choice. A tap sends that choice to Claude as an instruction on its
    Linear issue (`user-issue-note`, as the box on a user issue does), and
-   the fix team acts on it.
+   the fix team acts on it. A recommended item's card has Close, as a user
+   issue's card has.
+
+An item follows its issue in Linear: the page reads the states of the open
+recommended items' issues with the user issues' (`syncIssueStates`), and a
+Close keeps the state at once (`ops_user_issue_states()`). An item whose issue
+closed waits for nobody: it goes to Fixed when the issue is done, and to
+Rejected when it was canceled or a duplicate, and the fix team does not take it.
 
 Three lines can show on the dashboard (`apps/admin/src/sources/ops.ts`
 `researchAlerts`): a serious security hole waits for a fix, research items
-wait for a developer, and the team wrote no report in 2 days.
+wait for a developer, and the team wrote no report in 2 days. Neither of the
+first two counts an item whose issue closed.
 
 ## Where the data lives
 
 - `ops.research_items`: each item, by tag, 365 days. The look-ahead fields
   (`beat`, `kind`, `severity`, `links`, `package`, `from_version`,
   `to_version`, `deadline`, `ask`) are empty for an item of the twins
-  search.
+  search. `issue_state` and `closed_at` are its issue's status in Linear and
+  when the issue closed (migration
+  `20261210170000_research_items_linear_state.sql`).
 - `ops.research_reports`: each run's report, 90 days.
 - `ops_research_done()` takes both from the Worker; `ops_research_context()`
   gives the leads what the team knows; `diag.ops_research()` gives the page

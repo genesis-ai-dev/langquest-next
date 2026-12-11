@@ -34,14 +34,15 @@ function page() {
     const post = async (a) => { posts.push(a); return { ok: true, result: apiState.result }; };
     ${MINE_LOGIC}
     ${MINE_SCRIPT}
-    let udata = null;
+    let udata = null, rdata = null;
     const userIssuesData = () => udata;
+    const researchData = () => rdata;
     const reread = async (parts) => { posts.push({ reread: parts }); };
-    return { loadMine, openMine, closeMine, claimTag, claimButton, closeButton, syncIssueStates, issues: (d) => { udata = d; }, set: (m) => { MINE = m; }, redrawn: () => redrawn };
+    return { loadMine, openMine, closeMine, claimTag, claimButton, closeButton, syncIssueStates, issues: (d) => { udata = d; }, research: (d) => { rdata = d; }, set: (m) => { MINE = m; }, redrawn: () => redrawn };
   `)(els, posts, api) as {
     loadMine: () => Promise<void>; openMine: () => void; closeMine: () => void;
     claimTag: (issue: string) => string; claimButton: (issue: string, closed?: boolean) => string; set: (m: Mine | null) => void; redrawn: () => number;
-    closeButton: (issue: string, closed?: boolean) => string; syncIssueStates: () => Promise<void>; issues: (d: Row | null) => void;
+    closeButton: (issue: string, closed?: boolean) => string; syncIssueStates: () => Promise<void>; issues: (d: Row | null) => void; research: (d: Row | null) => void;
   };
   return { ...fns, els, posts, api };
 }
@@ -171,5 +172,16 @@ describe('Close on an issue card, and the states in Linear at once (docs/decisio
     expect(p.posts).toEqual([{ kind: 'issue-states', issues: ['LAN-327'] }, { reread: ['ops'] }]);
     await p.syncIssueStates();
     expect(p.posts).toHaveLength(2);
+  });
+
+  it('asks for the states of the research team\'s open recommended issues too, also before User issues came (LAN-359)', async () => {
+    const p = page();
+    p.posts.length = 0;
+    p.api.visible = true;
+    p.els.board!.hidden = false;
+    p.research({ items: [{ issue: 'LAN-359', decision: 'recommend', closedAt: null }, { issue: 'LAN-360', decision: 'recommend', closedAt: '2026-12-10T00:00:00Z' },
+      { issue: 'LAN-361', decision: 'watch', closedAt: null }, { issue: null, decision: 'recommend' }] });
+    await p.syncIssueStates();
+    expect(p.posts).toEqual([{ kind: 'issue-states', issues: ['LAN-359'] }]);
   });
 });

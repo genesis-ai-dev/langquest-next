@@ -40,3 +40,14 @@ must not count as a fix).
 
 Reverse if: the reads of Linear's states use too much of Linear's API
 limit. Then read them only when the page opens.
+
+Amended (2026-12-10, the admin who asked about LAN-359): a research item
+follows its issue in Linear too. LAN-359 was set to Live in Linear, and the
+Research page still listed it under Waits on you, with the line that a
+research item waits for a developer: the page decided from the item alone,
+and the watch reads no state of a research item's issue. Now the page reads
+the states of the open recommended items' issues with the user issues' (at
+most 100 in the same one read), a recommended item's card has Close, and both
+keep the state on the item (migration
+`20261210170000_research_items_linear_state.sql`). An item whose issue closed
+waits for nobody, and the fix team does not take it (docs/research-team.md).
