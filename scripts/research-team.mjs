@@ -1,14 +1,17 @@
 // The research team that looks ahead (docs/research-team.md,
 // docs/decisions/2026-11-21-a-research-team-looks-ahead.md). Plain Node, no packages.
 //
-// One time each day, in the job `research` of .github/workflows/user-issues.yml, a lead (Claude, Opus)
-// and its scouts look at what can break next: known security holes in the packages, new versions, and one
-// more subject each weekday. Code collects the facts first (this file), so the agents spend their time
-// on judgment. The lead checks each scout's claim and writes the day's report; scripts/agent-research.mjs
-// checks it here (checkTeamReport), files each recommended item in Linear and tells the Worker.
+// One time each day, in the job `research` of .github/workflows/user-issues.yml, a team for each topic of the
+// day looks at what can break next: known security holes in the packages, new versions, and two more topics
+// each day (scripts/research-topics.mjs). Code collects the facts first (this file), so the agents spend their
+// time on judgment. scripts/research-run.mjs runs each topic team and waits for it: the topic's lead plans,
+// its scouts work side by side, the lead checks each claim; then an editor joins the topics' reports.
+// scripts/agent-research.mjs checks the day's report here (checkTeamReport), files each recommended item in
+// Linear and tells the Worker.
 //
-//   facts ──▶ lead (Opus) ──Agent tool──▶ scouts side by side (Sonnet or Haiku, one per beat)
-//         ──▶ lead checks each claim ──▶ report.json ──▶ checked here ──▶ Linear, the Research page
+//   facts ──▶ for each topic, side by side: lead plans ──▶ scouts ──▶ lead checks ──┐
+//                                                                                   ├─▶ editor ──▶ report.json
+//         ──▶ checked here ──▶ Linear, the Research page                            ┘
 //
 // The search for the same mistake in other places (the beat `twins`) is the older part of the team: its
 // own step and checks (agent-research.mjs checkReport, the user-issues skill). The report lists it too.
@@ -17,90 +20,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/**
- * The beats: what one scout looks into, how often, with which model. 'day' runs every day; mon to fri
- * once a week; 'sat-even' and 'sat-odd' every two weeks, on Saturdays of even or odd ISO weeks. Haiku
- * reads and sorts long lists (release notes, rules); Sonnet judges (does a hole reach our code, can
- * work be lost). The lead is Opus. apps/admin/src/researchTeam.ts draws the same list.
- */
-export const BEATS = {
-  security: {
-    title: 'Security holes', every: 'day', model: 'sonnet',
-    asks: 'Which known holes (CVE, GHSA, OSV) touch a package or tool that we ship or build with, and does each one reach our code?',
-    brief: `1. Read "Known holes" in facts.md. For each one, find how the package gets in (its "via" path) and where it runs: in the app (phones and web), in the Worker (apps/web/worker), in the server jobs (server, supabase/functions), only in the build or the tests, or only in GitHub Actions.
-2. Judge whether our code can reach the hole: read the advisory (WebFetch), then grep our code for the function or option it names. A hole in a test tool that runs only in GitHub Actions and that nothing outside can call is low. A malicious package (an OSV id MAL-...) is critical: say it first.
-3. Find the fix: the first fixed version, and whether it is on the same major version (action "fix") or needs a major step (action "ask"). Several advisories with one fix are one item, tagged with the worst advisory's id.
-4. Search the GitHub Advisory Database for holes of the last 3 days in our main stack that OSV may not have yet: Expo, React Native, React, @supabase/supabase-js, Supabase Auth and Storage, PostgreSQL, Cloudflare Workers (wrangler, workerd).`
-  },
-  versions: {
-    title: 'New versions', every: 'day', model: 'haiku',
-    asks: 'Which packages and tools that we use have a new version, what changed in it, and should we take it now, later or never?',
-    brief: `1. Read "Packages with a new version" in facts.md. For each one on the same major version, read its release notes (its GitHub releases page or changelog). Look for security fixes, fixes to what we use (grep our code for the package) and breaking changes.
-2. Recommend (action "fix") a step on the same major version only when it fixes something that touches us. Say "reject" when nothing in it is for us.
-3. For a new major version (the Expo SDK, React Native, TypeScript, vitest, wrangler and others), write one "ask" item for each family: what it brings us, what it costs (breaking changes, a new store build) and when to do it.
-4. Read "GitHub Actions" and "Tools" in facts.md: an Action or tool far behind is an "ask" item, because workflows wait for a developer.`
-  },
-  packages: {
-    title: 'Package health', every: 'mon', model: 'haiku',
-    asks: 'Is each package that we depend on still kept up? Look for deprecated, abandoned, far-behind, unused, doubled and heavy packages.',
-    brief: `1. Read "Direct dependencies" in facts.md. For each package, check: deprecated (the registry says so), not changed for 18 months or more, 2 or more major versions behind, not used any more (grep the code for its import), or heavy for the web build when a small import would do.
-2. Write one item for each real problem, with the fix: remove it (unused), replace it ("ask"), or step it up.`
-  },
-  offline: {
-    title: 'Offline and sync safety', every: 'tue', model: 'sonnet',
-    asks: 'Where can a person lose work, or the app hang, after months offline, on a 2 GB phone, or with a big language?',
-    brief: `1. Read PLAN.md section 4 (the invariants) and .agents/skills/event-sourced-sync/SKILL.md. Never recommend what breaks an invariant or a decision in docs/decisions.
-2. Read the code where failures hurt most: packages/sync/src (the outbox, uploads, downloads, the event store), apps/mobile/src/blobs.ts, and the server's side of sync (apps/web/worker, supabase/migrations for validate_payload and event_privilege).
-3. Look for concrete risks: a network call with no time limit, an error caught and dropped, an upload that can repeat or be lost halfway, a read of a whole language into memory, a step that leaves the phone stuck when the disk is full.
-4. Write an item only for what you can show with the exact lines and why it fails. A defect you proved is action "fix" when the change is small and outside sync and the server; anything in sync, the server or an event's shape is action "ask".`
-  },
-  'code-security': {
-    title: 'Code security and privacy', every: 'wed', model: 'sonnet',
-    asks: 'Did the code of the last 7 days open a hole, or send what a person wrote where it must not go?',
-    brief: `1. Read "Changed in the last 8 days" in facts.md, then each changed file under supabase/migrations, supabase/functions, server, apps/web/worker and apps/admin/src.
-2. For each database function: is it security definer with search_path = ''; does it check the caller; is execute revoked from public and anon and granted only where it must be; does each new table have row level security?
-3. For each route of the Worker: does it check who calls; does it put a key, a token or what a person wrote in a log, a reply or GitHub; does it check the size of what it reads?
-4. Diagnostics (packages/sync/src/diagnostics.ts) record counts and codes only, never content: check that no change breaks this.
-5. Write an item for each hole, with the lines. A clear, small fix in apps/admin/src or apps/mobile/src is action "fix"; a change of who may see or do what is action "ask". Never write a working attack: say what is wrong and where.`
-  },
-  speed: {
-    title: 'Speed, size and cost', every: 'thu', model: 'sonnet',
-    asks: 'What makes the app slower, bigger or more costly than it needs to be?',
-    brief: `1. The web build: read scripts/web-budget* and apps/mobile/src for heavy imports (a whole icon set, a big library for one function).
-2. The phone: what a big language costs on a 2 GB phone (memory, disk), and what the first download of a language costs.
-3. The database: the functions each screen and the sync call most; queries that read whole tables, run once for each row, or miss an index.
-4. GitHub Actions: jobs that run when nothing they test changed, and missing caches.
-5. Services: the limits of Supabase, Cloudflare (Workers, R2) and EAS, and which one the app reaches first.
-6. Write an item for each saving worth it, with an estimate (seconds, MB, minutes or dollars a month).`
-  },
-  platform: {
-    title: 'Store and platform rules', every: 'fri', model: 'haiku',
-    asks: 'Which rule, deadline or end of support from Apple, Google Play, Expo, Supabase, Cloudflare or GitHub touches the app in the next 6 months?',
-    brief: `Search the official pages (WebSearch, WebFetch) for rules, deadlines and ends of support in the next 6 months:
-- Google Play: the target API level deadline, policies on data safety and on content.
-- Apple: the Xcode and SDK version that uploads need, privacy manifests, account deletion.
-- Expo: the support window of the SDK the app is on (the version of expo in apps/mobile/package.json), deprecations in the newest SDK.
-- Supabase: Postgres version, Auth and Storage deprecations, price changes. Cloudflare: Workers and R2 changes.
-- GitHub Actions: runner images, the Node version actions run on.
-Read docs/play-store-declarations.md and docs/app-store-declarations.md: say when a new rule makes an answer there untrue.
-Write an item for each one with its date ("deadline") and what we must do. Say "reject" in one line for a rule that does not touch us.`
-  },
-  alternatives: {
-    title: 'Better packages', every: 'sat-even', model: 'sonnet',
-    asks: 'Is there a more reliable, safer or lighter package for something that we use, and is the move worth its cost?',
-    brief: `1. Take the main jobs a package does for us (read apps/mobile/package.json and the root package.json): audio, storage, navigation, translations, tests, the Worker's libraries.
-2. For each one, search for a newer, more reliable, safer or lighter package that many people use now. Compare maintenance, size, security record, and how much of our code a move touches.
-3. Most moves are not worth it: say "reject" with the reason. Recommend (always action "ask") only a move with a clear gain over its cost.`
-  },
-  'supply-chain': {
-    title: 'Supply chain and licenses', every: 'sat-odd', model: 'haiku',
-    asks: 'Can a package or a GitHub Action that we use change under us or be taken over, and does each license fit?',
-    brief: `1. Read "Install scripts" in facts.md: each package there runs code when it is installed. Is each one known and needed?
-2. Read "GitHub Actions": each Action should be pinned to a commit. A third-party Action pinned by a tag is an "ask" item.
-3. For the 15 packages that matter most to the app (expo, react-native, @supabase/supabase-js and the others in apps/mobile/package.json), check on the registry page that the maintainers did not change in the last 90 days.
-4. Read "Licenses": a package in the app with a license that does not fit an app in the stores (GPL, AGPL, none) is high.`
-  }
-};
+import { codeMapMarkdown, repoCodeMap } from './research-codemap.mjs';
+import { BEATS } from './research-topics.mjs';
+
+export { BEATS };
 export const BEAT_IDS = Object.keys(BEATS);
 /** The older search for the same mistake in other places: its own step, every day (docs/agent-team.md). */
 export const TWINS = { id: 'twins', title: 'Same mistake in other places', every: 'day', model: 'opus' };
@@ -110,10 +33,23 @@ export const TEAM = [
   TWINS,
   ...BEAT_IDS.filter((b) => BEATS[b].every !== 'day').map((id) => ({ id, title: BEATS[id].title, every: BEATS[id].every, model: BEATS[id].model }))
 ];
-/** At most this many scouts in one run (the two daily beats and the beat of the day). */
-export const MAX_SCOUTS = 3;
-/** The lead stops the team at this many minutes; the step stops at 55. */
-export const TEAM_MINUTES = 50;
+/**
+ * At most this many topic teams in one run: the two daily topics and the two of the day. The teams work side by
+ * side, so a fourth adds Claude usage but no time.
+ */
+export const MAX_TEAMS = 4;
+/** The old name: at most this many topics in one run. */
+export const MAX_SCOUTS = MAX_TEAMS;
+/**
+ * Each topic team's lead (Opus): it plans the topic's day, then checks its scouts' notes. The editor (Opus) joins
+ * the topics' reports into the day's report. Minutes at most; scripts/research-run.mjs holds them.
+ */
+export const LEAD = { model: 'opus', plan: { effort: 'medium', minutes: 5 }, check: { effort: 'high', minutes: 12 } };
+export const EDITOR = { model: 'opus', effort: 'medium', minutes: 8 };
+/** The whole team step may take this many minutes; the workflow step stops at 65. */
+export const TEAM_MINUTES = 58;
+/** At most this many scouts in one topic team. */
+export const MAX_PARTS = 3;
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -125,27 +61,26 @@ export function isoWeek(date) {
   return Math.ceil(((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
 }
 
-/** Does a beat run on this day (UTC)? */
+/** Does a beat run on this day (UTC)? 'day', a day ('mon'), or a day of even or odd ISO weeks ('sat-even'). */
 export function beatDue(beat, date) {
   const every = BEATS[beat]?.every;
   if (!every) return false;
   if (every === 'day') return true;
-  const dow = DAYS[date.getUTCDay()];
-  if (every === dow) return true;
-  if (every === 'sat-even') return dow === 'sat' && isoWeek(date) % 2 === 0;
-  if (every === 'sat-odd') return dow === 'sat' && isoWeek(date) % 2 === 1;
-  return false;
+  const [day, weeks] = String(every).split('-');
+  if (DAYS[date.getUTCDay()] !== day) return false;
+  if (!weeks) return true;
+  return weeks === (isoWeek(date) % 2 === 0 ? 'even' : 'odd');
 }
 
 /**
  * The beats of one run: the day's schedule, or the ones a person asked for ("security,platform"), at
- * most MAX_SCOUTS, the daily ones first. Unknown names are dropped.
+ * most MAX_TEAMS, the daily ones first. Unknown names are dropped.
  * @returns {string[]}
  */
 export function beatsFor(date, asked = '') {
   const want = String(asked || '').split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
   const list = want.length ? BEAT_IDS.filter((b) => want.includes(b)) : BEAT_IDS.filter((b) => beatDue(b, date));
-  return list.sort((a, b) => Number(BEATS[b].every === 'day') - Number(BEATS[a].every === 'day')).slice(0, MAX_SCOUTS);
+  return list.sort((a, b) => Number(BEATS[b].every === 'day') - Number(BEATS[a].every === 'day')).slice(0, MAX_TEAMS);
 }
 
 // ------------------------------------------------------------------------------------------ the report
@@ -259,8 +194,9 @@ export function checkTeamReport(raw, { beats, isFile, known = new Map() }) {
 }
 
 /**
- * When the lead gives no report (it broke or ran out of time), the scouts' own notes become the report,
- * with a headline that says so. `notes` are [beat, the scout's JSON or null].
+ * When the editor gives no report (it broke or ran out of time), each topic team's own report becomes the day's
+ * report, with a headline that says so. `notes` are [beat, the topic's report (team/scouts/<beat>.json) or null].
+ * A topic's report says whether its lead checked it (`lead: 'ok'`) or it is its scouts' notes alone.
  */
 export function reportFromScouts(notes, { isFile, known = new Map() }) {
   const beats = notes.map(([b]) => b);
@@ -270,13 +206,15 @@ export function reportFromScouts(notes, { isFile, known = new Map() }) {
     const r = isObj(raw) ? raw : null;
     const its = r ? (Array.isArray(r.items) ? r.items : []).map((x) => teamItem(isObj(x) ? { ...x, beat } : x, [beat], isFile)).filter(Boolean) : [];
     for (const it of its) if (!items.some((i) => i.tag === it.tag) && items.length < TEAM_LIMITS.items) items.push(it);
-    lines.push({ id: beat, title: BEATS[beat].title, model: BEATS[beat].model, checked: r ? said(r.checked, TEAM_LIMITS.checked) : '', result: !r ? 'failed' : its.length ? 'found' : 'clear', note: r ? null : 'The scout left no notes.' });
+    const result = !r ? 'failed' : RESULTS.includes(r.result) && r.result !== 'skipped' ? r.result : its.length ? 'found' : 'clear';
+    const note = !r ? 'The topic team left no notes.' : r.lead === 'failed' ? 'The topic lead did not check these notes.' : said(r.note, TEAM_LIMITS.line) || null;
+    lines.push({ id: beat, title: BEATS[beat].title, model: BEATS[beat].model, checked: r ? said(r.checked, TEAM_LIMITS.checked) : '', result, note });
   }
   for (const it of items) {
     const before = known.get(it.tag);
     if (typeof before?.issue === 'string') it.issue = before.issue;
   }
-  return { headline: 'The lead did not finish today, so this report is the scouts\' own notes, not checked a second time.', summary: [], beats: lines.filter((l) => beats.includes(l.id)), items, dropped: [] };
+  return { headline: 'The editor did not finish today, so this report puts the topic teams\' own reports together, with no summary.', summary: [], beats: lines.filter((l) => beats.includes(l.id)), items, dropped: [] };
 }
 
 /** How long Claude's session took and how many turns, from claude-code-action's execution file; nulls when it cannot say. */
@@ -444,8 +382,9 @@ export async function gatherFacts({ root, githubToken = '', fetch: get = globalT
   const licenses = entries.filter(([, p]) => !p.dev && ODD_LICENSE(p.license)).map(([k, p]) => `${nameOf(k)}@${p.version} (${p.license ?? 'no license'})`).sort().slice(0, 40);
   const changed = await soft('git log', async () => run('git', ['log', '--since=8 days ago', '--name-only', '--format=--- %h %ad %s', '--date=short', '--no-merges']).split('\n').slice(0, 1500).join('\n'), '');
 
+  const code = await soft('the code map', async () => repoCodeMap(root, run), null);
   log(`facts: ${direct.size} direct dependencies, ${entries.length} packages in the lockfile, ${audit?.length ?? '?'} audit rows, ${osv?.length ?? '?'} OSV ids, ${outdated.length} with a new version, ${actions.length} Actions`);
-  return { direct: [...direct.values()], lockfile: entries.length, audit, osv, outdated, deprecated, actions, tools, scripts, licenses, changed, notes };
+  return { direct: [...direct.values()], lockfile: entries.length, audit, osv, outdated, deprecated, actions, tools, scripts, licenses, changed, code, notes };
 }
 
 /** The facts as the agents read them (facts.md): short tables, the most useful first. */
@@ -461,6 +400,7 @@ export function factsMarkdown(f) {
   L.push(`## Install scripts (${f.scripts.length})`, '', ...(f.scripts.length ? f.scripts.map((s) => `- ${s}`) : ['None.']), '');
   L.push(`## Licenses that may not fit (${f.licenses.length})`, '', ...(f.licenses.length ? f.licenses.map((s) => `- ${s}`) : ['None.']), '');
   L.push('## Changed in the last 8 days', '', '```', f.changed || '(nothing)', '```', '');
+  L.push(...codeMapMarkdown(f.code));
   if (f.notes.length) L.push('## What code could not find out', '', ...f.notes.map((n) => `- ${n}`), '');
   return `${L.join('\n')}\n`;
 }
@@ -482,7 +422,10 @@ export function contextMarkdown(ctx) {
   ].join('\n');
 }
 
-/** Today's beats with their briefs (beats.md): what the lead hands each scout. */
+/** Today's topics with their questions, parts and briefs (beats.md), for every agent of the team to read. */
 export function beatsMarkdown(beats) {
-  return ['# Today\'s scouts', '', ...beats.flatMap((b) => [`## ${b}: ${BEATS[b].title} (model: ${BEATS[b].model})`, '', `The question: ${BEATS[b].asks}`, '', BEATS[b].brief, ''])].join('\n');
+  return ['# Today\'s topic teams', '', ...beats.flatMap((b) => [
+    `## ${b}: ${BEATS[b].title} (scouts: ${BEATS[b].model})`, '', `The question: ${BEATS[b].asks}`, '',
+    'The parts, one scout each:', ...BEATS[b].parts.map((p, n) => `${n + 1}. ${p}`), '', 'The brief:', BEATS[b].brief, ''
+  ])].join('\n');
 }

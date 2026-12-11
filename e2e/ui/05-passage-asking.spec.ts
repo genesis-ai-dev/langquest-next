@@ -403,3 +403,33 @@ test('PASS-070 TRANS Ask for review on an older version, and the check hears it'
   await expect(text(rev, /^Version 1 · /, false).first()).toBeVisible({ timeout: 30_000 });
   expect(await screenText(rev)).not.toMatch(/Version 2 · recorded/);
 });
+
+test('PASS-071 TRANS A new version can go to a check that an earlier version passed', async ({ browser }) => {
+  // Why: Caleb, in a demo (2026-12-11): Version 1 passed the peer check; Version 2's Done offered only the
+  // back translation, the other check of the same step, and not the peer check again. Edits after review
+  // never force re-review, so the step the passage is at stays picked, and the peer check may be picked instead.
+  const [p] = await sparePassages(world(), 1, 70);
+  await recordOn(world(), 'TRANS', p!, { parts: 2, publish: true });
+  const v1 = (await passageAs(world(), 'TRANS', p!)).latest!.takeId;
+  await actAs(world(), 'REV', (c) => c.recordReview({ commandId: id(), takeIds: [v1], kindId: 'peer', outcome: 'looks_good', via: 'app' }), 'REV passes Version 1');
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await versionsPage(page);
+  await button(page, 'Edit').click();
+  await expect(text(page, 'Recording Version 2')).toBeVisible();
+  await recordOnePart(page);
+  await openDone(page);
+  const radio = (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`) }).locator('visible=true').first();
+  await expect(radio('Back translation')).toBeChecked();
+  await expect(radio('Peer check')).toBeVisible();
+  await expect(radio('Peer check')).not.toBeChecked();
+  await radio('Peer check').click();
+  await expect(radio('Peer check')).toBeChecked();
+  await button(page, /^Say what changed\. /).click();
+  await page.getByPlaceholder('Or type it').fill('Slower in verse 2');
+  await button(page, 'Done').click();
+  await expect(byId(page, 'primary-action')).toBeEnabled();
+  await byId(page, 'primary-action').click();
+  await toast(page, /./);
+  await expect.poll(async () => (await passageAs(world(), 'TRANS', p!)).openRequests.filter((r) => r.what === 'review').map((r) => r.kindId)).toEqual(['peer']);
+  expect((await passageAs(world(), 'TRANS', p!)).versions.map((v) => v.n)).toEqual([1, 2]);
+});
