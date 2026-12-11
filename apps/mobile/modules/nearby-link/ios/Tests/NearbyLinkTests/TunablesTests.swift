@@ -46,4 +46,18 @@ final class TunablesTests: XCTestCase {
     XCTAssertEqual(10_000, FindTunables.links(["byeDrainMs": 60_000.0]).byeDrainMs)
     XCTAssertEqual(LinkTunables().pipeBytes, FindTunables.links([:]).pipeBytes)
   }
+
+  /** Why: a build that hears nothing of them writes as every build before it did, acknowledged and at the phone's own pace. */
+  func testAPipeGoesFasterOnlyWhenToldTo() {
+    let silent = FindTunables.links([:])
+    XCTAssertEqual(0, silent.pipeAckBytes)
+    XCTAssertFalse(silent.pipeLowLatency)
+    let told = FindTunables.links(["pipeAckBytes": 16384.0, "pipeLowLatency": true])
+    XCTAssertEqual(16384, told.pipeAckBytes)
+    XCTAssertTrue(told.pipeLowLatency)
+    // Never so far ahead that it could pass the room a server keeps.
+    XCTAssertEqual(LinkTunables().pipeBytes / 4, FindTunables.links(["pipeAckBytes": 1e9]).pipeAckBytes)
+    XCTAssertEqual(16 * 1024, FindTunables.links(["pipeAckBytes": 1e9, "pipeBytes": 1.0]).pipeAckBytes)
+    XCTAssertEqual(0, FindTunables.links(["pipeAckBytes": -5.0]).pipeAckBytes)
+  }
 }

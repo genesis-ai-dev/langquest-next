@@ -994,10 +994,40 @@ export interface OpsSections {
   userissues: Section; userreports: Section; research: Section; nearby: Section; uploads: Section;
 }
 
+/** What the User issues part is made of, each read on its own. */
+async function userIssueReads(query: Query) {
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons] = await Promise.all([
+    part<UserIssues>(query, `select diag.ops_user_issues() as v`),
+    part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
+    part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
+    part<Record<string, DiagramStep[]>>(query, `select diag.ops_user_issue_diagrams() as v`),
+    part<CardRecord[]>(query, `select diag.ops_card_record('issue') as v`),
+    part<Record<string, string>>(query, `select diag.ops_user_issue_tries() as v`),
+    part<Record<string, UserIssuePlan>>(query, `select diag.ops_user_issue_plans() as v`),
+    part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
+    part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
+    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`)
+  ]);
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons };
+}
+
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+  return build([userissues], USER_ISSUES_MIGRATION, () => {
+    // Before its migration the cards show without the box, and without the agent team's record.
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}) };
+    if (u.fixes) u.issues = withCards(u.issues, u.fixes);
+    return ok(u, userIssueAlerts(u));
+  });
+}
+
+/** The User issues part by itself, the same as in opsSections, for the page's read each minute while Claude owes an answer. */
+export const userIssuesSection = async (query: Query): Promise<Section> => userIssuesOfReads(await userIssueReads(query));
+
 /** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
+  const issueReads = userIssueReads(query);
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests, floors, uploads] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, quiet, research, userreports, nearby, languageRequests, floors, uploads] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -1022,25 +1052,16 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<VerificationRow[]>(query, `select diag.org_verification_requests() as v`),
     part<TutorialsRow>(query, `select diag.ops_tutorials() as v`),
     part<Feedback>(query, `select diag.ops_tutorial_feedback() as v`),
-    part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<QuietAccounts>(query, `select diag.ops_quiet_accounts() as v`),
-    part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
-    part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
     part<Research>(query, `select diag.ops_research() as v`),
-    part<Record<string, DiagramStep[]>>(query, `select diag.ops_user_issue_diagrams() as v`),
-    part<CardRecord[]>(query, `select diag.ops_card_record('issue') as v`),
-    part<Record<string, string>>(query, `select diag.ops_user_issue_tries() as v`),
-    part<Record<string, UserIssuePlan>>(query, `select diag.ops_user_issue_plans() as v`),
-    part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
-    part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
-    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
     part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
     part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`),
     part<Uploads>(query, `select diag.ops_uploads() as v`)
   ]);
 
+  const issues = await issueReads;
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
   const route = (name: string) => routes.find((r) => r.route === name);
   const integrationsValue = integrations.ok ? integrations.value : null;
@@ -1106,19 +1127,14 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       const f = feedbackOf(val(videofeedback));
       return ok(f, feedbackAlerts(f));
     }),
-    userissues: build([userissues], USER_ISSUES_MIGRATION, () => {
-      // Before its migration the cards show without the box, and without the agent team's record.
-      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}) };
-      if (u.fixes) u.issues = withCards(u.issues, u.fixes);
-      return ok(u, userIssueAlerts(u));
-    }),
+    userissues: userIssuesOfReads(issues),
     // No line of its own: each open report is a user issue already, and the User issues part has the lines (alertKinds.ts).
     userreports: build([userreports], USER_REPORTS_MIGRATION, () => {
       const u = val(userreports);
       return ok({ reports: Array.isArray(u.reports) ? u.reports : [], test: num(u.test) }, []);
     }),
     research: build([research], RESEARCH_MIGRATION, () => {
-      const r: Research = { ...val(research), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: userfixes.value } : {}) };
+      const r: Research = { ...val(research), ...(issues.notes.ok ? { notes: issues.notes.value } : {}), ...(issues.fixes.ok ? { fixes: issues.fixes.value } : {}) };
       return ok(r, researchAlerts(r));
     })
   };

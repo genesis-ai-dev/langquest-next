@@ -18,7 +18,7 @@ import {
   checkPeople, highlightsOf, languageName, libraryItemView, unitPlace, unitTitle, upNextOf, waitingOf,
   type Highlight, type KindDef, type LanguageState, type Waiting
 } from '@langquest-next/core';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
@@ -36,6 +36,7 @@ import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
 import { contractsFor } from '../shell/screenContracts';
 import { canGo, mapScreenFor } from '../shell/session';
+import { RecentPassagesContext } from '../shell/stackContexts';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
 import { KeyMark } from '../keyTerms/KeyMarks';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
@@ -167,17 +168,18 @@ export function MyWork(ctx: Ctx) {
   const languageId = ctx.languageId;
   // Read off each passage's line (decisions.md 143), never every passage's record.
   const lines = ctx.language.lines;
+  const opened = useContext(RecentPassagesContext).list;
   const lists = useMemo(() => {
     if (!state) return null;
     const forYou = highlightsOf(lines, state, actorId, { canRecord, canReview });
     const waiting = waitingOf(lines, state, actorId);
     const listed = new Set([...forYou, ...waiting].map((x) => x.unitId));
-    const recent = ctx.recent
+    const recent = opened
       .filter((r) => r.languageId === languageId && state.units[r.unitId] && !listed.has(r.unitId))
       .slice(0, RECENT_CAP)
       .map((r) => ({ ...r, s: lines.get(r.unitId) }));
     return { forYou, waiting, recent, kinds: deriveKinds(state) };
-  }, [state, lines, actorId, canRecord, canReview, ctx.recent, languageId]);
+  }, [state, lines, actorId, canRecord, canReview, opened, languageId]);
 
   // The sidebar names the organization on a desktop; the subtitle then need not.
   const orgName = useOrgInChrome() ? '' : ctx.org.state?.org?.value.name ?? '';

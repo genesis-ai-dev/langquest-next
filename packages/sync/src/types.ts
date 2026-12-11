@@ -149,6 +149,8 @@ export interface EventStore {
    * them (decisions.md 11), so "still to send" is counted per person.
    */
   pendingCountBy(orgId: string, streamId: string, actorId: string): Promise<number>;
+  /** The ids of those events, in no set order: what asks after every change reads only the ones it has not seen. */
+  pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]>;
   /** Every stream holding pending events by one person: where a hand-over courier has work (decisions.md 60). */
   pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]>;
   /** How many events all() returns, without loading them. */

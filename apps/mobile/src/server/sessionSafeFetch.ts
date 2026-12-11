@@ -20,8 +20,8 @@ import { noteRefusal } from '../session/signOutCause';
  *   member". A person who still has a saved sign-in is offline for this,
  *   not refused, so such a request fails as a network failure would.
  *
- * And every request gets its answer within ANSWER_WITHIN_MS, or fails as a
- * lost network does (`answerWithin`); one still out when the network goes or
+ * And every request fails as a lost network does once nothing has come for
+ * ANSWER_WITHIN_MS (`answerWithin`); one still out when the network goes or
  * comes back is stopped (`stopRequestsInFlight`).
  *
  * Pure (no app imports), so the tests run it against supabase-js itself.
@@ -124,13 +124,14 @@ function renewed(watch: RenewalWatch | undefined, result: { failed: 'offline' } 
 export const NOT_RENEWED = 'Network request failed: the sign-in could not be renewed yet';
 
 /**
- * How long a request may wait for its answer. React Native's fetch on
- * Android sets no time limit, and its promise settles only once the whole
- * answer is in: a request whose connection died with the network waited for
- * ever. A sync holds its language's turn while its request is out, so that
- * language sent and fetched nothing more until the app restarted, while the
- * organization's sync and the live channel went on (LAN-339). Long enough
- * for the largest answer, a snapshot's 256 KB piece, on a slow link.
+ * How long a request may go with nothing coming back. React Native's fetch
+ * on Android sets no time limit, and a request whose connection died with
+ * the network waited for ever. A sync holds its language's turn while its
+ * request is out, so that language sent and fetched nothing more until the
+ * app restarted, while the organization's sync and the live channel went on
+ * (LAN-339). An answer that keeps coming is not cut off: at 2 KB a second a
+ * first download's half a megabyte takes four minutes, and stopped at two
+ * it began again for ever.
  */
 export const ANSWER_WITHIN_MS = 120_000;
 
@@ -199,22 +200,39 @@ export function isStoppedRequest(e: unknown): e is TypeError {
   return e instanceof TypeError && (e.message === NO_ANSWER || e.message === NETWORK_CHANGED);
 }
 
-/** The ways a body is read; each is held to the request's time limit (`answerWithin`). */
+/** The slowest link a body is given time for: 4 KB a second (32 kbit/s), more than a weak 2G link. */
+const SLOWEST_BYTES_PER_S = 4_096;
+
+/** How long a body of `bytes` may take to go whole: ANSWER_WITHIN_MS, and its bytes at the slowest link. */
+export function transferLimitMs(bytes: number): number {
+  return ANSWER_WITHIN_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_S) * 1000;
+}
+
+/** The longest a body may take to come when its answer gives no length, however steadily it comes: every request ends. About 19 minutes. */
+const LONGEST_BODY_MS = transferLimitMs(4 * 1024 * 1024);
+
+let heardAt = 0;
+
+/** When any request's answer, or more of one, last came (ms): the sync's own limit reads it (`SyncClientOptions.heardAt`). */
+export function lastHeardAt(): number {
+  return heardAt;
+}
+
+/** The ways a body is read whole; each is held to the request's time limit (`answerWithin`). */
 const BODY_READS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] as const;
 
 /**
- * `base`, failing as a lost network does once a request has waited `ms`
- * for its answer and its body, and stopping the request. The limit holds
- * until the body is read: Expo's fetch answers as soon as the headers come,
- * and a body can stop coming too. An answer that has no body (a HEAD
- * request, a 204) ends the limit when it comes: nothing reads its body, and
- * the limit would fire 2 minutes later on a request that answered (LAN-350).
- * A caller's own signal still stops it.
- * `listed: false` leaves it out of `stopRequestsInFlight`. `bodyMs`, for a
- * download whose size only its answer says: once the answer comes, its body
- * gets that long from then instead (`limitedDownload`).
+ * `base`, failing as a lost network does, and stopping the request, once
+ * `ms` pass with nothing coming: no answer to it (and to what it sends, at
+ * the slowest link), or no more of its body. The limit holds until the body
+ * is read: Expo's fetch answers as soon as the headers come, and a body can
+ * stop coming too. An answer that has no body (a HEAD request, a 204) ends
+ * the limit when it comes: nothing reads its body, and the limit would fire
+ * 2 minutes later on a request that answered (LAN-350). A caller's own
+ * signal still stops it. `listed: false` leaves it out of
+ * `stopRequestsInFlight`.
  */
-export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean; bodyMs?: (res: Response) => number } = {}): typeof fetch {
+export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean } = {}): typeof fetch {
   return (input, init) => {
     const halt = new AbortController();
     const theirs = init?.signal ?? undefined;
@@ -237,8 +255,8 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
         told(why);
       };
     });
-    // A limit set again for a download's body (`bodyMs`) is judged from when it was set: one that fired
-    // SLEPT_MS late fired after the app slept, not on a link that gave no answer (LAN-350).
+    // A limit set again as the body comes is judged from when it was set: one that fired SLEPT_MS late
+    // fired after the app slept, not on a link that gave no answer (LAN-350).
     const limit = (after: number) => {
       clearTimeout(timer);
       const setAt = Date.now();
@@ -247,20 +265,45 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
         request.stop(new TypeError(NO_ANSWER), slept ? 'asleep' : 'no_answer');
       }, after);
     };
-    limit(ms);
+    limit(ms + Math.floor(sizeOf(init?.body) / SLOWEST_BYTES_PER_S) * 1000);
     if (opts.listed !== false) inFlight.add(request);
     // A `base` that throws at once fails this request too, and its timer goes with it.
     const sent = new Promise<Response>((resolve) => resolve(base(input, { ...init, signal: halt.signal })));
     return Promise.race([sent, failed]).then(
       (res) => {
+        heardAt = Date.now();
         // An answer with no body is whole when it comes; nobody reads one (supabase-js's counts are HEAD).
         if (hasNoBody(methodOf(input, init), res.status)) { done(); return res; }
-        if (opts.bodyMs) limit(opts.bodyMs(res));
-        return readWithin(res, failed, done);
+        const length = lengthOf(res);
+        if (!res.body) {
+          // A body that cannot be watched as it comes: its time is its length's.
+          if (length !== null) limit(transferLimitMs(length));
+          return readWithin(res, failed, done);
+        }
+        const end = heardAt + Math.max(LONGEST_BODY_MS, transferLimitMs(length ?? 0));
+        const more = () => {
+          heardAt = Date.now();
+          limit(Math.max(0, Math.min(ms, end - heardAt)));
+        };
+        more();
+        return readWithin(watched(res, more, () => theirs?.aborted === true), failed, done);
       },
       (e: unknown) => { done(); throw e; }
     );
   };
+}
+
+/** The bytes of what a request sends, as far as it says: JSON is nearly all one byte a character. */
+function sizeOf(body: unknown): number {
+  if (typeof body === 'string') return body.length;
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return body.byteLength;
+  return 0;
+}
+
+/** The length an answer gives for its body, or null. */
+function lengthOf(res: Response): number | null {
+  const length = Number((res.headers as Headers | undefined)?.get('content-length') ?? NaN);
+  return Number.isFinite(length) && length >= 0 ? length : null;
 }
 
 function methodOf(input: RequestInfo | URL, init: RequestInit | undefined): string {
@@ -271,6 +314,39 @@ function methodOf(input: RequestInfo | URL, init: RequestInit | undefined): stri
 /** A HEAD request's answer, and 1xx, 204, 205 and 304, carry no body (Fetch standard, "null body status"). */
 function hasNoBody(method: string, status: number): boolean {
   return method === 'HEAD' || (status >= 100 && status < 200) || status === 204 || status === 205 || status === 304;
+}
+
+/**
+ * `res`, read as it comes, `more` told of each piece. A body cut short
+ * fails as a lost network does: the platforms each say it their own way
+ * ("unexpected end of stream"), which read as an answer that made no sense.
+ */
+function watched(res: Response, more: () => void, stoppedByCaller: () => boolean): Response {
+  const read = async (): Promise<Uint8Array<ArrayBuffer>> => {
+    const reader = res.body!.getReader();
+    const parts: Uint8Array[] = [];
+    let length = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        more();
+        parts.push(value);
+        length += value.byteLength;
+      }
+    } catch (e) {
+      if (stoppedByCaller()) throw e;
+      throw new TypeError(`Network request failed: ${e instanceof Error ? e.message : 'the answer was cut short'}`);
+    }
+    const whole = new Uint8Array(length);
+    let at = 0;
+    for (const part of parts) { whole.set(part, at); at += part.byteLength; }
+    return whole;
+  };
+  const text = async () => new TextDecoder().decode(await read());
+  const reads = { arrayBuffer: async () => (await read()).buffer, bytes: read, text, json: async () => JSON.parse(await text()) as unknown };
+  for (const [name, value] of Object.entries(reads)) Object.defineProperty(res, name, { configurable: true, value });
+  return res;
 }
 
 /** `res`, its body reads held to the request's limit: the first read that settles ends the limit. */
@@ -288,37 +364,13 @@ function readWithin(res: Response, failed: Promise<never>, done: () => void): Re
 
 /**
  * The global fetch, held to the same limit: the app's calls to its Worker
- * (nearby.ts, blobTransport.ts), which go through no Supabase client. A file
- * the web sends whole takes `transferLimitMs` instead.
+ * (nearby.ts, blobTransport.ts), which go through no Supabase client, and
+ * the files the web sends and fetches whole. One on a dead connection fails
+ * as a lost network does and is tried again, and a large file on a slow
+ * link has its time.
  */
-export function limitedFetch(input: RequestInfo | URL, init?: RequestInit, ms = ANSWER_WITHIN_MS): Promise<Response> {
-  return answerWithin((i, n) => fetch(i, n), ms)(input, init);
-}
-
-/** The slowest link a whole file is given time for: 4 KB a second (32 kbit/s), more than a weak 2G link. */
-const SLOWEST_BYTES_PER_S = 4_096;
-
-/** How long a file of `bytes` may take to go whole in one request: ANSWER_WITHIN_MS, and its bytes at the slowest link. */
-export function transferLimitMs(bytes: number): number {
-  return ANSWER_WITHIN_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_S) * 1000;
-}
-
-/** The time a body whose answer gives no length may take: as for 4 MB, a long recording or a short film. */
-const UNKNOWN_BODY_MS = transferLimitMs(4 * 1024 * 1024);
-
-/**
- * A file downloaded whole in one request (the web's blob downloads): its
- * answer within ANSWER_WITHIN_MS, then its body within the time its
- * `content-length` takes at the slowest link (`transferLimitMs`), so a
- * download on a dead connection fails as a lost network does and is tried
- * again, and a large file on a slow link still has its time.
- */
-export function limitedDownload(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const bodyMs = (res: Response) => {
-    const length = Number((res.headers as Headers | undefined)?.get('content-length') ?? NaN);
-    return Number.isFinite(length) && length >= 0 ? transferLimitMs(length) : UNKNOWN_BODY_MS;
-  };
-  return answerWithin((i, n) => fetch(i, n), ANSWER_WITHIN_MS, { bodyMs })(input, init);
+export function limitedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return answerWithin((i, n) => fetch(i, n), ANSWER_WITHIN_MS)(input, init);
 }
 
 export function sessionSafeFetch(opts: SessionSafeOptions): typeof fetch {

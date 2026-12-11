@@ -16,4 +16,8 @@ export function useServerDownload(_ctx: Ctx, _what: string): ServerDownloadView 
   return null;
 }
 
+export function useBookDownloadsToWatch(_ctx: Ctx): boolean {
+  return false;
+}
+
 export function useBookDownloadWatch(_ctx: Ctx): void {}

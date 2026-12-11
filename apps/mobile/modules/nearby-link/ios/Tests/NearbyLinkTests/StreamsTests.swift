@@ -123,4 +123,12 @@ final class StreamsTests: XCTestCase {
     XCTAssertTrue(closed)
     XCTAssertEqual(0, try t.read(&buf, 0, 4))
   }
+
+  func testEveryWriteAsksUnlessSomeAreSpared() {
+    var all = AckPace(0)
+    for _ in 0..<5 { XCTAssertTrue(all.asks(1)) }
+    // 512 at a time with one asked for past each 2,000: the fourth, then the fourth after it.
+    var some = AckPace(2_000)
+    XCTAssertEqual([false, false, false, true, false, false, false, true], (0..<8).map { _ in some.asks(512) })
+  }
 }

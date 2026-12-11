@@ -153,10 +153,20 @@ the page loads to exactly one section.
 
 A section without its token says "Not connected" and what to add; one whose
 service fails says "Could not read" and why. Neither holds up the others.
-Provider answers are kept a minute per Worker isolate; Refresh skips that.
+Provider answers are kept a minute per Worker isolate, or 15 minutes for the
+parts whose source changes by the hour or the day (`SLOW_IDS` in `pageOps.ts`:
+Expo, the stores, expiry, storage, capacity, adoption, nightly tests, the
+Claude plan); Refresh skips that. The Worker runs in us-east-2, beside the
+database
+(`docs/decisions/2026-12-11-the-ops-dashboard-runs-beside-the-database.md`).
 
-The page reads everything again every five minutes while its tab is in front,
-and on Refresh. A refresh keeps the page still: each number, chart, status and
+The page reads everything again on Refresh, and every five minutes while its
+tab is in front, except those slow parts until their answer is 15 minutes
+old. The small reads (the Overview's pictures, the questions, the resolves,
+the menu's lines, the claims and replies) come in one call,
+`/ops/api/start`; each also has its own address. While Claude owes an answer
+on a user issue, the page reads `/ops/api/userissues` each minute, that part
+alone. A refresh keeps the page still: each number, chart, status and
 line stays on the page until its new answer comes, and then changes in place
 (`redraw` in `page.ts`, `refreshCharts` in `pageStart.ts`). Nothing empties
 or says "Loading…", so the page does not move under the reader. A box whose

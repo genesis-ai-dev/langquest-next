@@ -2,14 +2,17 @@ import { OfflineError, type Transport } from './types';
 
 /**
  * How long one call to the server may go without an answer before a sync
- * stops waiting for it. A backup: the app's own fetch stops a request at 2
- * minutes (apps/mobile/src/server/sessionSafeFetch.ts, ANSWER_WITHIN_MS), so
- * this fires only when that limit did not, as for a request that goes
- * around it. A sync holds its stream's turn while its call is out, and
+ * stops waiting for it. A backup: the app's own fetch stops a request once
+ * nothing has come for 2 minutes (apps/mobile/src/server/sessionSafeFetch.ts,
+ * ANSWER_WITHIN_MS), so this fires only when that limit did not, as for a
+ * request that goes around it. A sync holds its stream's turn while its call is out, and
  * without an end that stream sent and fetched nothing more until the app
  * restarted (LAN-339).
  */
 export const REQUEST_LIMIT_MS = 150_000;
+
+/** The longest a call may wait however much keeps coming (`heardAt`): longer than the app lets one answer take to come. */
+const LONGEST_MS = 25 * 60_000;
 
 /** The message of a call the sync stopped waiting for: it reads as offline. */
 export const NO_ANSWER_IN_TIME = 'Network request failed: the server did not answer in time';
@@ -20,8 +23,11 @@ export const NO_ANSWER_IN_TIME = 'Network request failed: the server did not ans
  * stopped (nothing here can stop it), only the wait for it: the next sync
  * sends it again, and every call is safe to repeat (appends are idempotent
  * by event id). A call that answers at once (`watch`) is passed on as it is.
+ * `heardAt` says when anything last came from the server: while something
+ * does, a call waits on, up to LONGEST_MS, since a first download's one big
+ * answer may take minutes on a slow link.
  */
-export function withRequestLimit<T extends Transport>(transport: T, ms: number, late: (call: string) => void): T {
+export function withRequestLimit<T extends Transport>(transport: T, ms: number, late: (call: string) => void, heardAt: () => number = () => 0): T {
   return new Proxy(transport, {
     get(target, prop) {
       const value: unknown = Reflect.get(target, prop, target);
@@ -31,10 +37,16 @@ export function withRequestLimit<T extends Transport>(transport: T, ms: number, 
         if (!isPromiseLike(out)) return out;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const waited = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            late(String(prop));
-            reject(new OfflineError(NO_ANSWER_IN_TIME));
-          }, ms);
+          const asked = Date.now();
+          const wait = (after: number) => {
+            timer = setTimeout(() => {
+              const quietFor = Date.now() - Math.max(asked, heardAt());
+              if (quietFor < ms && Date.now() - asked < LONGEST_MS) { wait(ms - quietFor); return; }
+              late(String(prop));
+              reject(new OfflineError(NO_ANSWER_IN_TIME));
+            }, after);
+          };
+          wait(ms);
         });
         return Promise.race([out, waited]).finally(() => { if (timer !== undefined) clearTimeout(timer); });
       };

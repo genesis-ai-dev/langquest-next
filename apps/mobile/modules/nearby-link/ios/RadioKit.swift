@@ -113,7 +113,7 @@ final class RadioKit {
     }
     var key = heldKey
     defer { Bytes.wipe(&key) }
-    let client = GattClientPipe(radio: radio, find: find, central: central, peripheral: phone, kFind: key, salt: saltBytes, pipeBytes: tune().pipeBytes)
+    let client = GattClientPipe(radio: radio, find: find, central: central, peripheral: phone, kFind: key, salt: saltBytes, tune: tune())
     let transport = try client.open(retries: t.connectRetries, timeoutMs: t.connectTimeoutMs)
     return registry.adopt(transport, kind: "bluetooth")
   }

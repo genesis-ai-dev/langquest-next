@@ -183,8 +183,8 @@ const DOT_SAID = { urgent: 'Act now', problem: 'Fix soon', watch: 'Watch', off: 
 
 /** Each page's counts of the last 8 days (diag.ops_nav_counts), or null before the page read them. */
 let navHist = null;
-async function loadNavHist() {
-  try { navHist = (await api('/ops/api/navcounts')) || {}; } catch { if (!navHist) navHist = {}; }
+function takeNavHist(read) {
+  navHist = read === undefined ? navHist || {} : read || {};
   drawNav();
 }
 
