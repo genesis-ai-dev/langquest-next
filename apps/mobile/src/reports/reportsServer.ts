@@ -8,7 +8,7 @@ import { accessToken } from '../server/auth';
  * it, so there it is the page's own origin unless a setting says otherwise;
  * a phone build without the setting shows only what it folds itself.
  */
-export const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || (Platform.OS === 'web' ? '' : null);
+const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || (Platform.OS === 'web' ? '' : null);
 
 export const reportsServer: ReportsServer | null = apiUrl === null ? null : {
   baseUrl: apiUrl,

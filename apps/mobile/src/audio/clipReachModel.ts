@@ -5,7 +5,7 @@
 // and say which of the two reasons it is.
 
 /** One part of a recording: its file is on this device, and the server has confirmed it holds it. */
-export interface PartReach { here: boolean; stored: boolean }
+interface PartReach { here: boolean; stored: boolean }
 
 /**
  * `here`: every part is a file on this device. `server`: the parts that are

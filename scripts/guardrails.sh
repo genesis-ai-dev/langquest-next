@@ -43,7 +43,7 @@ if git fetch -q origin main 2>/dev/null; then
     echo "! origin/main has $behind commit(s) this branch does not. CI runs on the merge, so merge main"
     echo "  first (git merge origin/main) or a check can fail there that passes here."
     echo "  Recent changes to the guardrails themselves:"
-    git log --format='    %h %s' HEAD..origin/main -- .github/workflows .githooks vitest.config.ts e2e/ui.config.ts e2e/web-smoke.config.ts apps/mobile/scripts/export-web.mjs | head -10 || true  # head closes the pipe early (SIGPIPE, 141) on a branch far behind main, such as a release copy
+    git log --format='    %h %s' HEAD..origin/main -- .github/workflows .githooks vitest.config.ts e2e/ui.config.ts e2e/web-smoke.config.ts apps/mobile/scripts/export-web.mjs apps/mobile/webBudget.json | head -10 || true  # head closes the pipe early (SIGPIPE, 141) on a branch far behind main, such as a release copy
   else
     echo "yes"
   fi
@@ -80,10 +80,11 @@ npm run --silent server-calls
 step "Unit, property and model tests, with coverage thresholds"
 npm run --silent test:coverage
 
-step "Push delivery bundle matches its source"
-npm run --silent build:push-delivery
-if ! git diff --quiet -- supabase/functions; then
-  echo "x the bundle was behind its source; it is rebuilt now. Commit supabase/functions."
+step "What the Edge Functions take from server/ matches its source"
+npm run --silent build:edge
+# A file the build writes that git does not have yet is behind too.
+if ! git diff --quiet -- supabase/functions || [ -n "$(git ls-files --others --exclude-standard -- supabase/functions/push-delivery supabase/functions/_shared/server)" ]; then
+  echo "x what supabase/functions builds from server/ was behind its source; it is rebuilt now. Commit supabase/functions."
   exit 1
 fi
 echo "yes"

@@ -5,7 +5,7 @@
 // lit, a note on a verse or a moment, the team's words after the key words
 // when switched on), key words (a tile for each with the team's word, its
 // sheet, add a word), notes, and everything recorded so far.
-import { newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
+import { clockMs, newCommandId, commands, keyTermsFor, keyTermsForUnit, notePart, noteHelp, RECORD_STEP, replyOf, type KeyTermView, type KeyWordDoc, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -14,9 +14,9 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatNumber } from '../i18n/format';
+import { formatNumber, joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
-import { Field, Group, Ico, LinkBtn, PlayGlyph, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
+import { Field, Group, Ico, LinkBtn, PrimaryBtn, Row, SectionLabel, Sheet, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { versionTitle, when, type PassageView } from '../passage/passageView';
 import { markTerms } from '../recording/workspaceModel';
@@ -24,13 +24,12 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { RequestBanner } from '../reviewing/parts';
 import { openContentLink } from '../ui/share';
-import { anchorClock, chipLabel, copyrightLine } from '../sources/sourceText';
+import { copyrightLine } from '../sources/sourceText';
 import { emptyBibleText, type VerseRow } from '../sources/model';
-import { useChipMarks } from '../sources/useSources';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
-import { joinAnd, languageLabel } from '../admin/adminModel';
+import { VoiceNote } from '../recording/voiceNote';
+import { languageLabel } from '../reference/languages';
 import { BibleSheet, type Bible } from './BibleSheet';
 import { OthersSay, WhereItIs, WordChip } from './helps';
 import { keyLabel, keyTouches, othersSay, suggestedWords } from './helpsModel';
@@ -96,7 +95,7 @@ export function BiblePane(props: {
     player.pause();
     const verse = props.selected ?? player.current?.key;
     // Stored in the note's anchor: plain digits, whatever the language showing.
-    const at = player.started && player.current && verse === player.current.key ? anchorClock(player.ms) : undefined;
+    const at = player.started && player.current && verse === player.current.key ? clockMs(player.ms) : undefined;
     setNoting({ ...(verse ? { verse } : {}), ...(at ? { at } : {}) });
   };
   const tap = (row: VerseRow) => {

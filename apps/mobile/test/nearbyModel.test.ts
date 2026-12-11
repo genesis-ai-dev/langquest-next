@@ -1,8 +1,8 @@
 import { applyOrgEvent, emptyOrgState, type OrgState } from '@langquest-next/core';
 import {
   ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdChoiceOf, holdsTeammates, isKey32, languagesToName,
-  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
-  type AskFacts, type FindKeys
+  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passInEffect, revokedSeqsOf,
+  type AskFacts, type FindKeys, type HeldPass
 } from '../src/nearby/nearbyModel';
 
 /**
@@ -12,6 +12,9 @@ import {
 
 const K1 = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w';
 const K2 = '7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E';
+
+/** This person's pass for one language at `now`, or null: what Let someone in offers (14.1, 3). */
+const passFor = (held: readonly HeldPass[], orgId: string, languageId: string, now: number) => passInEffect(passesFor(held, orgId, languageId), now);
 
 describe('the flag, from get_user_state', () => {
   it('reads orgFeatures, and nothing from a server before the field', () => {

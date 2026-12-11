@@ -3,13 +3,13 @@
 // the app shows these instead:
 // - the review states and the shipped kinds of review (a kind an
 //   organization renamed shows its own name),
-// - a passage's one-line state (core's `passageSummary`),
-// - the errors core's commands throw (`CommandError`),
+// - a passage's one-line state (core's `passageSummary` says which, by key),
+// - the errors core's commands throw (`CommandError`, by its `code`),
 // - the licenses, and the books of the Bible by their core ids.
 // Templates, flows and reference material are library documents (decision
 // 36): their names and words are the organization's, shown as written.
 import {
-  type CommandError, DEFAULT_KINDS, deriveKinds as coreKinds, feedbackIsMine, kindOf as coreKindOf,
+  type CommandError, DEFAULT_KINDS, deriveKinds as coreKinds, kindOf as coreKindOf, passageSummary as coreSummary,
   type FlowStep, type KindDef, type KindState, type LanguageState, type License, type PassageGlance
 } from '@langquest-next/core';
 import type { Catalog } from './';
@@ -67,53 +67,55 @@ export function stepName(kinds: KindDef[], step: FlowStep): string {
   return step.kindIds.map((id) => localKind(kinds.find((k) => k.id === id) ?? { id, name: id, description: '', usualReviewer: '' }).name).join(' + ');
 }
 
-/** Core's `passageSummary`: the one-line state of a passage, worded for the person looking. */
+/** Core's `passageSummary` in the language showing: core decides which line it is, this only says it. */
 export function passageSummary(s: PassageGlance, kinds: KindDef[], actorId: string, name: (id: string) => string): string {
-  if (s.done) return s.steps.length === 0 ? t('core.summary.recordedDone') : t('core.summary.done');
-  if (!s.recorded) return s.drafting ? t('core.summary.recording') : t('core.summary.notStarted');
-  if (s.awaitingResponse.length) {
-    return feedbackIsMine(s, actorId) ? t('core.summary.feedbackForYou') : t('core.summary.waitingOnFeedback', { name: name(s.latest?.by ?? '') });
+  const sum = coreSummary(s, actorId);
+  const kind = (kindId: string) => {
+    const found = kinds.find((k) => k.id === kindId);
+    return found ? localKind(found).name : t('core.summary.aReview');
+  };
+  switch (sum.key) {
+    case 'recordedDone': return t('core.summary.recordedDone');
+    case 'done': return t('core.summary.done');
+    case 'recording': return t('core.summary.recording');
+    case 'notStarted': return t('core.summary.notStarted');
+    case 'feedbackForYou': return t('core.summary.feedbackForYou');
+    case 'waitingOnFeedback': return t('core.summary.waitingOnFeedback', { name: name(sum.profileId) });
+    case 'yourTurn': return t('core.summary.yourTurn', { kind: kind(sum.kindId) });
+    case 'waitingOnTeam': return t('core.summary.waitingOnTeam', { team: sum.team ?? t('core.summary.theReviewTeam'), kind: kind(sum.kindId) });
+    case 'waitingOnPerson': return t('core.summary.waitingOnPerson', { name: sum.who ? name(sum.who) : t('core.summary.aReviewer'), kind: kind(sum.kindId) });
+    case 'next': return t('core.summary.next', { step: stepName(kinds, sum.step) });
+    case 'version': return t('core.summary.version', { n: sum.n });
   }
-  const asked = s.steps.flatMap((st) => st.kinds).find((k) => k.state === 'asked');
-  if (asked) {
-    const found = kinds.find((k) => k.id === asked.kindId);
-    const kind = found ? localKind(found).name : t('core.summary.aReview');
-    const r = asked.request;
-    if (r?.profileId === actorId || r?.team?.memberIds.includes(actorId)) return t('core.summary.yourTurn', { kind });
-    if (r?.team) return t('core.summary.waitingOnTeam', { team: r.team.name || t('core.summary.theReviewTeam'), kind });
-    const who = r?.profileId ?? r?.guest?.name;
-    return t('core.summary.waitingOnPerson', { name: who ? name(who) : t('core.summary.aReviewer'), kind });
-  }
-  if (s.next) return t('core.summary.next', { step: stepName(kinds, s.next.step) });
-  return t('core.summary.version', { n: s.latest?.n ?? 1 });
 }
 
-/** What a core command refused, in the language showing (its English message is the key). */
+/** What a core command refused, in the language showing, by its code; one the app made is in that language already. */
 export function commandErrorText(e: CommandError): string {
-  switch (e.message) {
-    case 'Nothing to keep.': return t('core.errors.nothingToKeep');
-    case 'Record something before publishing.': return t('core.errors.recordBeforePublishing');
-    case 'Nothing changed since the last version.': return t('core.errors.nothingChanged');
-    case 'Say what changed.': return t('core.errors.sayWhatChanged');
-    case 'Pick the version that was heard.': return t('core.errors.pickVersionHeard');
-    case 'Only a published version can be reviewed.': return t('core.errors.onlyPublishedReviewed');
-    case 'Say what to change.': return t('core.errors.sayWhatToChange');
-    case 'Record something before saving.': return t('core.errors.recordBeforeSaving');
-    case 'Only a published version can be back-translated.': return t('core.errors.onlyPublishedBackTranslated');
-    case 'Say why.': return t('core.errors.sayWhy');
-    case 'Pick who to ask.': return t('core.errors.pickWhoToAsk');
-    case 'Ask a team or a person, not both.': return t('core.errors.teamOrPerson');
-    case 'A review request names its kind.': return t('core.errors.requestNamesKind');
-    case 'A note needs words, a voice note or a photo.': return t('core.errors.noteNeedsContent');
-    case 'Name the kind of review.': return t('core.errors.nameKind');
-    case 'Every step needs a kind of review.': return t('core.errors.stepNeedsKind');
-    case 'Name the term.': return t('core.errors.nameTerm');
-    case 'Give it a title.': return t('core.errors.giveTitle');
-    case 'Name the version or the review, not both.': return t('core.errors.versionOrReview');
-    case 'That draft is already gone.': return t('core.errors.draftGone');
-    case 'Only whoever recorded a draft can delete it.': return t('core.errors.draftNotYours');
-    case 'That draft is not on this passage.': return t('core.errors.draftNotHere');
-    // The app's own CommandErrors are already in the language showing.
+  switch (e.code) {
+    case 'nothingToKeep': return t('core.errors.nothingToKeep');
+    case 'recordBeforePublishing': return t('core.errors.recordBeforePublishing');
+    case 'nothingChanged': return t('core.errors.nothingChanged');
+    case 'sayWhatChanged': return t('core.errors.sayWhatChanged');
+    case 'pickVersionHeard': return t('core.errors.pickVersionHeard');
+    case 'onlyPublishedReviewed': return t('core.errors.onlyPublishedReviewed');
+    case 'sayWhatToChange': return t('core.errors.sayWhatToChange');
+    case 'recordBeforeSaving': return t('core.errors.recordBeforeSaving');
+    case 'onlyPublishedBackTranslated': return t('core.errors.onlyPublishedBackTranslated');
+    case 'sayWhy': return t('core.errors.sayWhy');
+    case 'pickWhoToAsk': return t('core.errors.pickWhoToAsk');
+    case 'teamOrPerson': return t('core.errors.teamOrPerson');
+    case 'requestNamesKind': return t('core.errors.requestNamesKind');
+    case 'noteNeedsContent': return t('core.errors.noteNeedsContent');
+    case 'nameKind': return t('core.errors.nameKind');
+    case 'stepNeedsKind': return t('core.errors.stepNeedsKind');
+    case 'nameTerm': return t('core.errors.nameTerm');
+    case 'giveTitle': return t('core.errors.giveTitle');
+    case 'versionOrReview': return t('core.errors.versionOrReview');
+    case 'draftGone': return t('core.errors.draftGone');
+    case 'draftNotYours': return t('core.errors.draftNotYours');
+    case 'draftNotHere': return t('core.errors.draftNotHere');
+    // Core's other refusals have no words in the catalog yet and show in English, as before;
+    // the app's own CommandErrors carry no code and are already in the language showing.
     default: return e.message;
   }
 }

@@ -4,8 +4,9 @@
 // command's input. Pure, so the choices are held by tests
 // (test/askModel.test.ts) and the screen only draws and collects them.
 import { checkPeople, questionsForKind, type Commands, type OrgState, type PassageLines, type QuestionSpec } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { t } from '../i18n';
+import { firstName } from '../ui/people';
 import type { PassageView } from './passageView';
 import { sendTargetLabel, type NameFn } from './recordTextModel';
 import { usualTargetFor, type UsualTarget } from './sendTarget';
@@ -14,7 +15,7 @@ import { usualTargetFor, type UsualTarget } from './sendTarget';
 export const TEAM = '\u0000team';
 
 /** A teammate who may be asked, as `askCandidates` gives them. */
-export interface Candidate { profileId: string; sub: string; usual: boolean; onCheck: boolean }
+interface Candidate { profileId: string; sub: string; usual: boolean; onCheck: boolean }
 
 export interface AskPicks {
   /** A teammate, or an outsider reached by WhatsApp or SMS. */
@@ -25,7 +26,7 @@ export interface AskPicks {
   contact: string;
 }
 
-export interface AskModel {
+interface AskModel {
   isRecord: boolean;
   kindId: string | undefined;
   /** The check's one name (decision 91); empty when asking for a recording. */
@@ -79,7 +80,7 @@ export function askModel(o: {
   // Nothing goes to someone without the app: the button says what it does (UI audit, finding 87).
   const buttonLabel = outside ? t('passage.ask.saveRequest')
     : chosen === TEAM && team ? t('passage.published.askTarget', { target })
-    : target ? t('passage.ask.askName', { name: target.split(' ')[0] }) : t('passage.ask.chooseSomeone');
+    : target ? t('passage.ask.askName', { name: firstName(target) }) : t('passage.ask.chooseSomeone');
   return { isRecord, kindId, check, title, usual, others, team, teamPeople, chosen, asked, outside, target, ready, buttonLabel };
 }
 

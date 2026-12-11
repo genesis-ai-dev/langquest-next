@@ -52,3 +52,8 @@ kept in the organization's files (`<org>/_org/<hash>.<ext>`); see
 Amended (2026-12-07, Caleb Koster): words that mean the same thing are now
 one row, not links between two words; old links read as rows of two. See
 `docs/decisions/2026-12-07-key-words-in-rows.md`.
+
+Amended (2026-12-10, Carl Sauder): suggestions are not built yet. No screen
+showed them, so `suggestedSharedLinks` was removed with the code only tests
+called; the rule above stands, and the function comes back with the screen
+that shows suggestions.

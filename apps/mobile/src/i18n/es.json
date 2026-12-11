@@ -1116,7 +1116,6 @@
       "ownList": "Tu propia lista"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Revisión entre compañeros",
@@ -1446,7 +1445,6 @@
       "dictionaryChosen": "{{name}} ahora está en {{language}}"
     },
     "page": {
-      "title": "Qué les ayuda",
       "addMore": "Agregar más",
       "addToOffer": "Agrega más para ofrecer algo",
       "bibles": "Biblias",
@@ -1473,9 +1471,7 @@
       "guideSub": "Sigue una que otros comparten, o escribe la tuya",
       "note": "Una nota para traductores",
       "noteSub": "Algo que hay que saber antes de grabar",
-      "keyWordsSub": "Palabras que se dicen igual cada vez",
-      "library": "Todo lo de tu biblioteca",
-      "librarySub": "Grupos de preguntas, lo compartido y más"
+      "keyWordsSub": "Palabras que se dicen igual cada vez"
     },
     "checks": {
       "onlyChoosers": "Solo quienes eligen quién revisa pueden cambiar esto.",
@@ -2429,11 +2425,6 @@
         "label": "Ver el trabajo de todos",
         "desc": "Ver el mapa y los registros de pasajes, sin cambiarlos, donde se aplica su rol"
       }
-    },
-    "privilegeGroups": {
-      "doTheWork": "Hacer el trabajo",
-      "checkTheWork": "Revisar el trabajo",
-      "runTheTeam": "Dirigir el equipo"
     },
     "referenceKinds": {
       "tmf": {
@@ -3935,7 +3926,6 @@
         "needsChanges": "necesita cambios"
       },
       "outcomeStart": {
-        "recorded": "Grabado",
         "looksGood": "Está bien",
         "needsChanges": "Necesita cambios"
       },
@@ -3968,39 +3958,15 @@
         "voiceNote": "Explicado en una nota de voz."
       },
       "waitingOn": "Esperando a {{name}}",
-      "waiting": "Esperando",
-      "hero": {
-        "done": "Listo",
-        "recording": "Grabación en curso",
-        "notStarted": "Sin empezar",
-        "feedbackForYou": "Comentarios que debes responder",
-        "inReview": "En revisión",
-        "yourTurn": "Tu turno: {{kind}}",
-        "next": "Sigue: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Espera el punto de control de {{step}}.",
         "done": "Este paso está listo.",
         "movedPast": "Se pasó el punto de control dando una razón: los pasos siguientes pueden avanzar. Deshazlo desde el Historial.",
         "checkpoint": "Punto de control: los pasos siguientes esperan a este."
       },
-      "caption": {
-        "latestOf_one": "La más reciente de {{count, number}}",
-        "latestOf_many": "La más reciente de {{count, number}}",
-        "latestOf_other": "La más reciente de {{count, number}}",
-        "recorded": "Grabado",
-        "older_one": "Anterior · {{count, number}} más reciente",
-        "older_many": "Anterior · {{count, number}} más recientes",
-        "older_other": "Anterior · {{count, number}} más recientes"
-      },
       "startsAfter": "Empieza después del punto de control de {{step}}",
       "startsAfterCheckpoint": "Empieza después del punto de control",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Sin revisar",
-      "notReviewedHere": "No se revisó en esta versión",
       "setAsideBecause": "Apartado: {{reason}}",
-      "notYet": "Todavía no",
-      "whoOnVersion": "{{who}} en {{version}}",
       "actions": {
         "reviewNow": "Revisarlo ahora",
         "sendTo": "Enviar a {{target}}",
@@ -4112,7 +4078,6 @@
       "guestMessageNoName": "Hola: ¿podrías escuchar {{passage}} en {{language}} y decirnos qué entendiste?"
     },
     "path": {
-      "theCheck": "la {{check}}",
       "study": "Estudio",
       "studyDone": "{{name}} · listo",
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
@@ -4184,56 +4149,9 @@
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "completo",
-        "answered": "comentarios respondidos",
-        "current": "sigue",
-        "todo": "por hacer",
-        "locked": "bloqueado",
-        "attention": "necesita atención",
-        "waiting": "en espera",
-        "checkpoint": "punto de control",
-        "movedPast": "superado"
-      },
-      "kindOnVersion": "{{kind}} en {{version}}",
-      "recording": "Grabación",
-      "partsNotPublished": "Partes grabadas, todavía sin publicar",
-      "notRecorded": "Todavía no se grabó",
-      "backToLatest": "Volver a la última versión",
-      "pill": {
-        "checkpoint": "Punto de control",
-        "next": "Sigue",
-        "feedback": "Comentarios"
-      },
-      "eitherOrder": "Cualquier orden",
-      "anyOrder": "Cualquier orden",
-      "allOptions": "{{step}}, todas las opciones",
-      "stepOptions": "Opciones de este paso",
-      "done": "Listo",
-      "allStepsDone": "Todos los pasos de {{flow}} están completos.",
-      "hintSteps": "Toca un paso para abrirlo. Sus opciones te permiten pedírselo a alguien, decir que ya ocurrió o apartarlo.",
-      "hintVersions": "Desliza, o toca ‹ ›, para ver qué pasó con cada versión.",
-      "earlier": "Versión anterior",
-      "newer": "Versión más nueva",
-      "versions": "Versiones",
-      "playVersion": "Reproducir {{version}}",
-      "parts_one": "{{count, number}} parte",
-      "parts_many": "{{count, number}} partes",
-      "parts_other": "{{count, number}} partes",
-      "openRecording": "Abrir la grabación",
-      "madeAfter": "Hecha después de",
-      "madeAfterShow": "Hecha después de {{label}}. Mostrar esa versión",
       "voiceFeedback": "Comentarios por voz",
-      "playVoiceFeedback": "Reproducir los comentarios por voz",
-      "theMade": "La {{what}}",
       "playMade": "Reproducir la {{what}}",
-      "captured": "Lo que se anotó",
-      "playCaptured": "Reproducir lo que se anotó",
-      "ledToShow": "Llevó a {{version}}. Mostrarla",
-      "ledTo": "llevó a {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Se dejó igual, con una razón",
-      "showVersionHelp": "Muestra esa versión y qué pasó con ella."
+      "captured": "Lo que se anotó"
     },
     "page": {
       "skipReasons": {
@@ -5295,8 +5213,6 @@
       "notOnDeviceYet": "El audio todavía no está en este dispositivo.",
       "notOnDevice": "El audio todavía no está en este dispositivo",
       "couldNotSeek": "No se pudo mover el audio (código {{code}}).",
-      "rewindSource": "Retroceder la fuente 10 segundos",
-      "forwardSource": "Adelantar la fuente 10 segundos",
       "playAudio": "Reproducir audio",
       "back10Help": "Escucha otra vez los últimos segundos.",
       "note": "Nota",
@@ -5507,55 +5423,6 @@
       "doneAskNobodyHelp": "Termina la {{version}} sin pedírselo a nadie. El equipo puede escucharla, y cualquiera que revise puede comprobarla.",
       "nextCheck": "Siguiente verificación",
       "checkNowHelp": "Termina la {{version}} y abre la siguiente verificación para que la hagas tú ahora."
-    },
-    "tray": {
-      "help": "Ayuda",
-      "helpHint": "Palabras clave, el estudio, notas e historial de este pasaje",
-      "helpSub": "Lo que el equipo sabe sobre este pasaje.",
-      "keyTerms": "Palabras clave",
-      "studyPill": "Estudio de {{pattern}} {{done}}/{{total}}",
-      "notes": "Notas",
-      "history": "Historial",
-      "tied": "Ligado a tu borrador.",
-      "noTerms": "No hay palabras clave en este pasaje.",
-      "noRendering": "Todavía no hay palabra",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Ligado a tu borrador",
-      "noLanguageRendering": "Todavía no hay palabra en {{language}}",
-      "tiedBadge": "Ligado",
-      "tying": "Ligando…",
-      "tie": "Ligar a tu borrador",
-      "recordFirst": "Primero graba una parte; luego podrás ligar términos a tu borrador.",
-      "allTerms": "Todas las palabras clave →",
-      "studyTitle": "Estudio de {{pattern}} · {{passage}}",
-      "openStudy": "Abrir el estudio →",
-      "anchor": {
-        "passage": "Todo el pasaje",
-        "draft": "Un borrador",
-        "verse": "Versículo {{verse}}",
-        "term": "Palabra clave",
-        "study": "Estudio"
-      },
-      "notesEmpty": "Las notas que dejes aquí acompañan al pasaje: los revisores y el próximo traductor las verán.",
-      "noteAdded": "Nota agregada.",
-      "noteSheetSub": "Ligada a todo el pasaje. Acompaña al pasaje en las revisiones y en las versiones siguientes.",
-      "saveNote": "Guardar nota",
-      "firstVersion": "Esta será la primera versión.",
-      "firstRecording": "Primera grabación.",
-      "saidInVoiceNote": "Dicho en una nota de voz.",
-      "playWhatChanged": "Reproducir qué cambió en {{version}}",
-      "helpButtonHelp": "Abre las palabras clave, el estudio, las notas y el historial de este pasaje.",
-      "termsTabHelp": "Muestra las palabras clave de este pasaje y cómo las dice tu idioma.",
-      "studyTabHelp": "Muestra los pasos del estudio. Los números son los pasos hechos de todos los que hay.",
-      "notesTabHelp": "Muestra las notas del equipo sobre este pasaje.",
-      "historyTabHelp": "Muestra cada versión grabada hasta ahora y qué cambió.",
-      "termHelp": "Abre esta palabra clave: qué significa y cómo se dice.",
-      "termTiedHelp": "Ligada a tu borrador. Abre esta palabra clave: qué significa y cómo se dice.",
-      "tieHelp": "Marca esta palabra clave como dicha en tu borrador. Ligarlo no se puede deshacer.",
-      "allTermsHelp": "Abre todas las palabras clave, no solo las de este pasaje.",
-      "studyBarHelp": "Cuánto del estudio está hecho. Se pone verde cuando todos los pasos lo están.",
-      "openStudyHelp": "Abre todo el estudio de este pasaje.",
-      "addNoteHelp": "Deja una nota sobre este pasaje, hablada o escrita. Acompaña al pasaje."
     },
     "vad": {
       "recordedFor": "Grabado durante {{time}}",
@@ -6639,19 +6506,9 @@
     },
     "parts": {
       "yourAnswer": "Tu respuesta",
-      "questions": "Preguntas",
-      "requiredCount_one": "{{count, number}} obligatoria",
-      "requiredCount_many": "{{count, number}} obligatorias",
-      "requiredCount_other": "{{count, number}} obligatorias",
       "leftUnanswered": "Sin responder:",
-      "answer": "Responder",
-      "cantAnswer": "¿No puedes responder esto?",
       "listen": "Escuchar",
-      "firstRecording": "Primera grabación.",
-      "playVersion": "Reproducir la versión {{n}}",
-      "whatChanged": "Qué cambió:",
       "playWhatChanged": "Reproducir qué cambió",
-      "publishedBy": "Publicado por {{name}} · {{when}}",
       "asked": "{{name}} lo pidió",
       "playDirections": "Reproducir sus instrucciones",
       "toCompare": "{{kind}} para comparar",
@@ -6665,48 +6522,16 @@
       "btNote": "Nota del retrotraductor",
       "theirNote": "Su nota",
       "playTheirNote": "Reproducir su nota",
-      "recordings_one": "{{count, number}} grabación",
-      "recordings_many": "{{count, number}} grabaciones",
-      "recordings_other": "{{count, number}} grabaciones",
-      "review": "Revisión",
-      "playRecorded": "Reproducir lo que grabaron",
-      "revised": "Corregido:",
-      "kept": "Se dejó igual:",
-      "newVersionAnswered": "Una versión nueva lo respondió.",
-      "keptAsIs": "Se dejó como estaba.",
-      "nothingElse": "No se dijo nada más.",
-      "earlierReviews": "Revisiones anteriores · {{kinds}}",
-      "fromTranslator": "Del traductor",
       "playNote": "Reproducir nota",
-      "teamStudy": "El estudio del equipo · {{pattern}}",
-      "notStarted": "Sin empezar",
-      "studyIntro": "{{summary}}. Lo que el equipo trabajó antes de hacer el borrador, y lo que dijeron. Toca un paso para ver sus respuestas y notas en su lugar.",
       "openStudy": "Abrir el estudio",
-      "bg": {
-        "source": "la fuente",
-        "terms_one": "{{count, number}} término",
-        "terms_many": "{{count, number}} términos",
-        "terms_other": "{{count, number}} términos",
-        "notes_one": "{{count, number}} nota",
-        "notes_many": "{{count, number}} notas",
-        "notes_other": "{{count, number}} notas",
-        "study": "el estudio del equipo",
-        "earlier_one": "{{count, number}} revisión anterior",
-        "earlier_many": "{{count, number}} revisiones anteriores",
-        "earlier_other": "{{count, number}} revisiones anteriores"
-      },
       "background": "Contexto",
-      "stagesLabel": "Etapas de la revisión",
-      "backToStage": "Volver a {{stage}}",
-      "stageOf": "{{stage}}, etapa {{index, number}} de {{total, number}}",
       "oneFewer": "Una persona menos",
       "oneMore": "Una persona más",
       "people_one": "{{count, number}} persona",
       "people_many": "{{count, number}} personas",
       "people_other": "{{count, number}} personas",
       "howManyListened": "¿Cuántos escucharon?",
-      "counterHelp": "Cambia cuántos escucharon. Queda en el registro con la revisión.",
-      "cantAnswerHelp": "Deja esta pregunta sin responder. Dices por qué."
+      "counterHelp": "Cambia cuántos escucharon. Queda en el registro con la revisión."
     },
     "screen": {
       "notInLanguage": "Este pasaje no está en este idioma",
@@ -6734,7 +6559,6 @@
       "whoIsListening": "¿Quién está escuchando?",
       "addDetails": "Agregar detalles",
       "where": "Dónde",
-      "versionLatest": "Versión {{n}} (la más reciente)",
       "retellingRecorded": "Recuento grabado",
       "retelling": "Recuento",
       "answerIt": "Responderla",
@@ -6925,7 +6749,6 @@
       "hideNotes_other": "Ocultar las notas del versículo {{verse}}",
       "atTime": "en {{time}}",
       "findUnderMore": "Busca una en Más Biblias.",
-      "noteAdded": "Nota agregada: acompaña a este pasaje",
       "noteOnVerse": "Nota en el versículo {{verse}}",
       "noteOnVerseAt": "Nota en el versículo {{verse}} · en {{time}}",
       "playYourNoteAt": "Reproducir tu nota en {{time}}",
@@ -7755,7 +7578,6 @@
       "noAudioForChapter": "No hay audio para este capítulo.",
       "noVerses": "Este pasaje no indica sus versículos, así que no se puede alinear con el texto de ninguna Biblia.",
       "moreBibles": "Más Biblias",
-      "moreBiblesLabel": "Más Biblias: busca y agrega otra Biblia",
       "playIn": "Reproducir el pasaje en {{abbr}}",
       "forwardTen": "Adelantar 10 segundos",
       "playingVerse": "Reproduciendo {{verse}}",
@@ -7771,11 +7593,8 @@
       "missingChapters_many": "No hay audio para los capítulos {{chapters}} en {{abbr}}.",
       "missingChapters_other": "No hay audio para los capítulos {{chapters}} en {{abbr}}.",
       "noBible": "Todavía no hay Biblia para este pasaje.",
-      "findMore": "Busca una en Más Biblias.",
       "verseLabel": "Versículo {{verse}}. {{text}}",
       "playsFromVerse": "Reproduce desde este versículo",
-      "keyTerm": "{{term}}, palabra clave",
-      "keyTermTied": "{{term}}, palabra clave, ligada a tu borrador",
       "builtIn": "Texto incluido, como último recurso hasta que tu organización recomiende Biblias.",
       "sharedBy": "Compartido por {{org}}.",
       "copyright": "{{abbr}}: {{line}}",
@@ -7784,15 +7603,9 @@
       "chipLibrary": "biblioteca",
       "chipBibleBrain": "Bible Brain",
       "copyrightBoth": "Texto {{text}} · Audio {{audio}}",
-      "fromRecommended": "recomendada",
-      "fromMine": "mi Biblia",
-      "fromPassage": "para este pasaje",
       "forwardHelp": "Salta los próximos segundos.",
       "termsHelp": "Abre las condiciones de Faith Comes By Hearing para usar Bible Brain.",
-      "verseHelpNote": "Elige este versículo, para agregarle una nota.",
-      "verseHelpPlays": "Reproduce desde este versículo.",
-      "verseHelpPlaysNote": "Reproduce desde este versículo y lo elige, para agregarle una nota.",
-      "versionHelp": "Muestra el texto y reproduce el pasaje en esta Biblia."
+      "verseHelpPlays": "Reproduce desde este versículo."
     },
     "text": {
       "noBibleBrain": "Bible Brain no está configurado en este dispositivo.",

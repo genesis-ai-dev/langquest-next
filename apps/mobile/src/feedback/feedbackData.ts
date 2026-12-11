@@ -21,7 +21,7 @@ import { parseWaiting, withWaiting, type FeedbackKind, type FeedbackPayload, typ
 
 const WAITING_KEY = 'feedback-before-sign-in';
 
-export interface FeedbackDraft {
+interface FeedbackDraft {
   kind: FeedbackKind;
   body: string;
   shareProfile: boolean;

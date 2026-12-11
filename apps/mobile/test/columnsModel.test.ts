@@ -9,7 +9,7 @@ import {
   applyLanguageSharedLinkEvent, emptyLanguageSharedLinks, emptyOrgState, foldOrg, type AnyEvent, type EventPayloads, type EventType, type KeyTermView
 } from '@langquest-next/core';
 import {
-  addColumn, alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkTarget, pickColumn, pickOptions, placedWords, removeColumn,
+  alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkTarget, pickColumn, pickOptions, placedWords, removeColumn,
   rowIndex, rowKey, rowsMatching, rowsTable, sharedWord, TEAM, teamWord, type ColumnWord
 } from '../src/keyTerms/columnsModel';
 
@@ -70,10 +70,9 @@ describe('Key Words in rows', () => {
     expect(defaultColumns(words, index.rows, null, columnChoices(words, [], ['eng'], false))).toEqual(['eng', 'npi', 'swh']);
   });
 
-  it('a language picked in another column swaps with it; + adds a column; never fewer than two', () => {
+  it('a language picked in another column swaps with it; never fewer than two', () => {
     expect(pickColumn(['eng', 'swh', TEAM], 0, TEAM)).toEqual([TEAM, 'swh', 'eng']);
     expect(pickColumn(['eng', 'swh'], 1, 'npi')).toEqual(['eng', 'npi']);
-    expect(addColumn(['eng', 'swh'], ['eng', 'npi', 'swh'])).toEqual(['eng', 'swh', 'npi']);
     expect(removeColumn(['eng', 'swh', TEAM], 1)).toEqual(['eng', TEAM]);
     expect(removeColumn(['eng', 'swh'], 1)).toEqual(['eng', 'swh']);
   });

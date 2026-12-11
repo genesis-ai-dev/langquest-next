@@ -14,17 +14,17 @@ import { OrgName } from '../verified/VerifiedSeal';
 import { readHelp, type SignInHelp } from '../auth/signInHelp';
 import { lostPhoneRowShown } from '../auth/model';
 import { askResetLink } from '../auth/signInFlow';
-import { decodeHlc, languageName, unitTitle, type Update } from '@langquest-next/core';
+import { decodeHlc, languageName, membershipsOf, unitTitle, type Update } from '@langquest-next/core';
 import * as Updates from 'expo-updates';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { accountOutbox } from '../account/accountData';
-import { groupByRead, outboxErrorText, ownName, remoteTitle, roleWords, updateText } from '../account/accountText';
+import { groupByRead, outboxErrorText, ownName, remoteTitle, updateText } from '../account/accountText';
+import { roleWords } from '../roles/model';
 import { deriveKinds, kindOf } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor } from '../shell/flow';
-import { edgeAllowed, homeScreenFor } from '../shell/session';
+import { canGo, homeScreenFor } from '../shell/session';
 import { Bell } from '../work/home';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
@@ -48,7 +48,7 @@ import { personLook } from '../ui/people';
 import { usePerson } from '../ui/usePerson';
 import { noteExpected, failureMessage } from '../diagnostics/report';
 import { storeBuildParts } from '../diagnostics/storeBuild';
-import { runningBuildLines } from '../shell/updateStatus';
+import { runningBuildLines } from '../appVersion/updateStatus';
 import { ReportActions } from '../moderation/reportSheet';
 import { contractsFor } from '../shell/screenContracts';
 import { FORGETS_ON_SIGN_OUT } from '../web/forgetBrowser';
@@ -111,7 +111,7 @@ const failure = failureMessage;
 function useAccountLine(ctx: Ctx) {
   const org = ctx.org.state;
   const me = ctx.session.actorId;
-  const mine = Object.values(org?.members[me] ?? {}).filter((m) => !m.removed.value);
+  const mine = org ? membershipsOf(org, me) : [];
   const roleName = mine.map((m) => org?.roles[m.roleId.value]?.name.value).find(Boolean)
     ?? (ctx.session.role ? roleWords(ctx.session.role) : t('account.more.noRole'));
   // Before the org's name has synced, a neutral phrase: never its id.
@@ -183,8 +183,7 @@ export function InboxHome(ctx: Ctx) {
   function openUpdate(u: Update) {
     const to = words ? updateTarget(u, words.produces, ctx.session.can('review')) : 'passage';
     const screen = to === 'review' ? 'review_capture' : to === 'back_translation' ? 'back_translation' : null;
-    const edge = screen ? edgeFor('inbox_home', screen) : undefined;
-    if (screen && edge && edgeAllowed(edge, ctx.session) && u.request) {
+    if (screen && canGo(ctx.session, 'inbox_home', screen) && u.request) {
       return ctx.go(screen, { unitId: u.unitId, languageId, requestId: u.request.id, ...(u.request.kindId ? { kindId: u.request.kindId } : {}) });
     }
     ctx.openPassage(u.unitId, languageId);
@@ -416,8 +415,7 @@ export function SettingsHome(ctx: Ctx) {
   // offline has no account yet: no switching, notifications or deleting until first contact (14.1, 5 "Me").
   const notifications = useNotificationsOffered() && !local;
   // The bell, as on My Work, for someone with a My Work, whose Inbox has no tab (2026-11-30).
-  const bellEdge = edgeFor('settings_home', 'inbox_home');
-  const bell = homeScreenFor(s) === 'my_work' && !s.readOnly && bellEdge && edgeAllowed(bellEdge, s)
+  const bell = homeScreenFor(s) === 'my_work' && !s.readOnly && canGo(s, 'settings_home', 'inbox_home')
     ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'settings_home' })} /> : null;
   return (
     <Screen header={<Header title={t('account.me.title')} {...(bell ? { action: bell } : {})} />}>

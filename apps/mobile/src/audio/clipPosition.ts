@@ -1,4 +1,4 @@
-// Where Play starts in a recording made of clips (clipPlayer.tsx). Pure, so it is tested.
+// Where Play starts in a recording made of clips (useClip.ts). Pure, so it is tested.
 
 /**
  * Play pressed with a clip already loaded that cannot simply resume (it is at

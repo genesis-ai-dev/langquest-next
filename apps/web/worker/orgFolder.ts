@@ -25,7 +25,7 @@ export type Source = Pick<Transport, 'pull' | 'snapshotMeta' | 'snapshotChunk'> 
 };
 
 /** Where a language's stored report inputs stand: the stream position they were extracted at, and when (ms). */
-export interface StoredInputs { seq: number; at: number }
+interface StoredInputs { seq: number; at: number }
 
 /**
  * Text the folder keeps across evictions: the object's own SQLite in
@@ -57,9 +57,9 @@ export const STATE_SAVE_EVERY = 500;
  * test/memory). The rest are read back from the cache when they move. One
  * fold is always kept, however large.
  */
-export const STATE_BUDGET_BYTES = 12_000_000;
+const STATE_BUDGET_BYTES = 12_000_000;
 /** A language whose fold is at least this big is refreshed alone; smaller ones run PARALLEL at a time. */
-export const LARGE_STATE_BYTES = 2_000_000;
+const LARGE_STATE_BYTES = 2_000_000;
 const PAGE = 1000;
 /**
  * The most events a language may have for the Worker to fold it for a
@@ -74,7 +74,7 @@ export const FOLD_ON_CATCH_UP_EVENTS = 25_000;
 const PARALLEL = 4;
 
 /** Memory limits; tests set small ones. */
-export interface FolderLimits {
+interface FolderLimits {
   stateBudgetBytes?: number;
   largeStateBytes?: number;
 }

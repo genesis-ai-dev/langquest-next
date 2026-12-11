@@ -90,16 +90,6 @@ export function cachedIdentityOf(
   };
 }
 
-/** `cachedIdentityOf`, when only the person is wanted. */
-export function cachedProfileOf(
-  verify: (token: string) => Promise<Verified>,
-  now: () => number = Date.now,
-  sessionLive?: (sessionId: string) => Promise<boolean>
-) {
-  const identityOf = cachedIdentityOf(verify, now, sessionLive);
-  return async (token: string): Promise<string | null> => (await identityOf(token))?.profileId ?? null;
-}
-
 /**
  * Whether a person may use a file, asking `ask` once per person, stream and
  * mode within 60 s (10 s for a refusal). Errors are not cached.

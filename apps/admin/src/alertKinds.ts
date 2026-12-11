@@ -59,7 +59,7 @@ const COUNTED: Recheck = { everyMin: 10 };
 const JOB_WINDOW: Recheck = { windowH: 48 };
 
 export const KINDS = {
-  // ---- Server jobs (diag.jobs over 2 days; scripts/diagSignals.ts jobSignals) ----
+  // ---- Server jobs (diag.jobs over 2 days; server/diagSignals.ts jobSignals) ----
   'job-stopped': { part: 'jobs', title: 'A server job stopped', recheck: LIVE },
   'job-failing': { part: 'jobs', title: 'A server job fails run after run', recheck: LIVE },
   'job-failures': { part: 'jobs', title: 'A server job fails often', recheck: JOB_WINDOW },
@@ -268,7 +268,7 @@ export function lineIssues(items: readonly { issues?: readonly string[] }[]): st
 export interface WatchLine { key: string; level: string; text: string; title: string; part: string; link?: string; settleMin: number }
 
 /** How long a merge takes to reach what a line's check reads: the deploy on merge (pageFixes.ts DEPLOY_MIN). */
-export const DEPLOY_MIN = 30;
+const DEPLOY_MIN = 30;
 
 /**
  * The most minutes from a merge or a close to the first check that no longer counts what came before it: the

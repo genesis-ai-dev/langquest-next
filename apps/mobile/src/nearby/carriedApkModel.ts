@@ -67,7 +67,7 @@ export function apkStep(o: {
  * numbered from 1. Online it stays a step, from which a newer file is downloaded. Unknown online
  * (null) is not offline, as on Sync's Ready for offline, and a step not yet read stays a step.
  */
-export type InstallFileRow = 'step' | 'ready' | null;
+type InstallFileRow = 'step' | 'ready' | null;
 
 export function installFileRow(o: { shown: boolean; step: ApkStep | null; online: boolean | null }): InstallFileRow {
   if (!o.shown) return null;

@@ -9,7 +9,7 @@ import { CHANGES_PAGE, CHANGES_PAGE_MAX, newWebhookSecret, parseWebhookInput, WE
  * pings or deletes it, and it stops when the token is revoked.
  */
 
-export const webhookOut = (w: WebhookRecord) => ({
+const webhookOut = (w: WebhookRecord) => ({
   id: w.id, url: w.url, events: w.events, languageIds: w.languageIds, createdAt: w.createdAt, disabledAt: w.disabledAt, disabledReason: w.disabledReason
 });
 

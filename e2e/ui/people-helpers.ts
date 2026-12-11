@@ -48,7 +48,7 @@ export async function newPerson(world: UiWorld, name: string, opts: { welcomed?:
   return { id, email, password, name, session: data.session, sb };
 }
 
-/** Ask to join an organization as this person, with a message (invites.ts `requestAccess`). Returns the request's id. */
+/** Ask to join an organization as this person, with a message (the `create_join_request` RPC). Returns the request's id. */
 export async function askToJoin(p: NewPerson, orgId: string, message = ''): Promise<string> {
   const requestId = randomUUID();
   await rpc(p.sb, 'create_join_request', { p_org: orgId, p_request_id: requestId, p_message: message });

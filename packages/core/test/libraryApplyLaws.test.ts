@@ -2,9 +2,9 @@ import fc from 'fast-check';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AnyEvent } from '../src/events';
-import { libraryFlowId, materialApplies, selectFlowSpecs, studyEntriesFor, unitPrefixFor } from '../src/libraryApply';
+import { booksMeet, booksNear, libraryFlowId, materialReach, passageVerseRange, selectFlowSpecs, studyEntriesFor, unitPrefixFor, versesMeet } from '../src/libraryApply';
 import type { CollectionDoc, FlowDoc, MaterialDoc, StudyDoc } from '../src/libraryDocs';
-import { deriveFlow } from '../src/passage';
+import { deriveFlow } from '../src/passageFlow';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState } from '../src/state';
 import { parseRef, sharedVerses, type VersificationDoc } from '../src/versification';
@@ -168,46 +168,108 @@ describe('studyEntriesFor', () => {
   });
 });
 
-describe('materialApplies', () => {
+describe('materialReach', () => {
   const study = (ref: string): StudyDoc => ({
     format: 'study@1', title: 'S', pattern: 'FIA', about: '', source: '', language: 'eng', ref, versification: 'x', steps: [], resources: [], terms: [], deps: [],
   });
-  const material = (links?: MaterialDoc['links']): MaterialDoc => ({ format: 'material@1', kind: 'document', title: 'M', ...(links ? { links } : {}), deps: [] });
+  const material = (links?: MaterialDoc['links'], versification?: string): MaterialDoc =>
+    ({ format: 'material@1', kind: 'document', title: 'M', ...(links ? { links } : {}), ...(versification ? { versification } : {}), deps: [] });
   const at = (ref: string | null, unitId = 'tpl/JOL.2.1-11') => ({ unitId, range: ref ? parseRef(ref)! : null, versification: ref ? eng : null });
+  const has = (hash: string | null | undefined) => (hash === 'x' ? eng : null);
+  const none = () => null;
+  const applies = (passage: ReturnType<typeof at>, doc: StudyDoc | MaterialDoc, get: (h: string | null | undefined) => VersificationDoc | null) => {
+    const r = materialReach(passage, doc, get);
+    return r.book || r.verses || r.node;
+  };
 
-  it('a study guide applies when its passage shares a verse with the passage, and never without a range or versification', () => {
-    expect(materialApplies(at('JOL 2:1-11'), { doc: study('JOL 2:8-14'), versification: eng })).toBe(true);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: study('JOL 2:12-14'), versification: eng })).toBe(false);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: study('nonsense'), versification: eng })).toBe(false);
-    expect(materialApplies(at(null), { doc: study('JOL 2:8-14'), versification: eng })).toBe(false);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: study('JOL 2:8-14'), versification: null })).toBe(false);
+  it('a study guide applies when its passage shares a verse with the passage, and never without a range', () => {
+    expect(materialReach(at('JOL 2:1-11'), study('JOL 2:8-14'), has)).toEqual({ book: false, verses: true, shared: 4, node: false });
+    expect(applies(at('JOL 2:1-11'), study('JOL 2:12-14'), has)).toBe(false);
+    expect(applies(at('JOL 2:1-11'), study('nonsense'), has)).toBe(false);
+    expect(applies(at(null), study('JOL 2:8-14'), has)).toBe(false);
+    // A guide whose numbering is not loaded yet is read in the passage's, as coverage always read it
+    // (core's materialApplies said no; nothing called it).
+    expect(materialReach(at('JOL 2:1-11'), study('JOL 2:8-14'), none)).toMatchObject({ verses: true, shared: 4 });
   });
 
   it('a material with no links applies to nothing', () => {
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material(), versification: null })).toBe(false);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([]), versification: null })).toBe(false);
+    expect(applies(at('JOL 2:1-11'), material(), none)).toBe(false);
+    expect(applies(at('JOL 2:1-11'), material([]), none)).toBe(false);
   });
 
   it('a template link applies to its node and the nodes below it, not to a lookalike', () => {
     const link = (node: string) => material([{ template: 'tpl', node }]);
     expect(unitPrefixFor('tpl')).toBe('tpl');
-    expect(materialApplies(at(null, 'tpl/JOL.2.1-11'), { doc: link('JOL.2.1-11'), versification: null })).toBe(true);
-    expect(materialApplies(at(null, 'tpl/JOL.2.1-11'), { doc: link('JOL'), versification: null })).toBe(true);
-    expect(materialApplies(at(null, 'tpl/JOL.2'), { doc: link('JOL.2'), versification: null })).toBe(true);
-    expect(materialApplies(at(null, 'tpl/JOL.2.1-11'), { doc: link('JOL.2'), versification: null })).toBe(true);
-    expect(materialApplies(at(null, 'tpl/JOL'), { doc: link('JOL.2'), versification: null })).toBe(false);
-    expect(materialApplies(at(null, 'tpl/JOL.2.1'), { doc: link('JOL.2'), versification: null })).toBe(true);
-    expect(materialApplies(at(null, 'tpl/JOL.20'), { doc: link('JOL.2'), versification: null })).toBe(false);
-    expect(materialApplies(at(null, 'other/JOL.2'), { doc: link('JOL.2'), versification: null })).toBe(false);
+    expect(applies(at(null, 'tpl/JOL.2.1-11'), link('JOL.2.1-11'), none)).toBe(true);
+    expect(applies(at(null, 'tpl/JOL.2.1-11'), link('JOL'), none)).toBe(true);
+    expect(applies(at(null, 'tpl/JOL.2'), link('JOL.2'), none)).toBe(true);
+    expect(applies(at(null, 'tpl/JOL.2.1-11'), link('JOL.2'), none)).toBe(true);
+    expect(applies(at(null, 'tpl/JOL'), link('JOL.2'), none)).toBe(false);
+    expect(applies(at(null, 'tpl/JOL.2.1'), link('JOL.2'), none)).toBe(true);
+    expect(applies(at(null, 'tpl/JOL.20'), link('JOL.2'), none)).toBe(false);
+    expect(applies(at(null, 'other/JOL.2'), link('JOL.2'), none)).toBe(false);
+    // A link to an outline folder reaches the parts inside it.
+    expect(materialReach({ ...at(null, 'tpl/x.2'), parts: ['tpl/x'] }, material([{ template: 'tpl', node: 'x' }]), none).node).toBe(true);
   });
 
-  it('a verse link applies by shared verses, read in the material\'s versification or else the passage\'s', () => {
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([{ ref: 'JOL 2:10-12' }]), versification: eng })).toBe(true);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([{ ref: 'JOL 2:12-14' }]), versification: eng })).toBe(false);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([{ ref: 'JOL 2:10-12' }]), versification: null })).toBe(true);
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([{ ref: 'nonsense' }]), versification: null })).toBe(false);
-    expect(materialApplies(at(null), { doc: material([{ ref: 'JOL 2:10-12' }]), versification: null })).toBe(false);
+  it("a verse link applies by shared verses, read in the material's versification or else the passage's", () => {
+    expect(applies(at('JOL 2:1-11'), material([{ ref: 'JOL 2:10-12' }], 'x'), has)).toBe(true);
+    expect(applies(at('JOL 2:1-11'), material([{ ref: 'JOL 2:12-14' }], 'x'), has)).toBe(false);
+    expect(applies(at('JOL 2:1-11'), material([{ ref: 'JOL 2:10-12' }]), none)).toBe(true);
+    expect(applies(at('JOL 2:1-11'), material([{ ref: 'nonsense' }]), none)).toBe(false);
+    expect(applies(at(null), material([{ ref: 'JOL 2:10-12' }]), none)).toBe(false);
     // Any one link is enough.
-    expect(materialApplies(at('JOL 2:1-11'), { doc: material([{ ref: 'AMO 1:1' }, { template: 'tpl', node: 'JOL.2.1-11' }]), versification: null })).toBe(true);
+    expect(applies(at('JOL 2:1-11'), material([{ ref: 'AMO 1:1' }, { template: 'tpl', node: 'JOL.2.1-11' }]), none)).toBe(true);
+  });
+
+  it('meets by plain overlap, and counts nothing, when neither side names a numbering', () => {
+    const plain = (ref: string) => ({ range: parseRef(ref)!, versification: null });
+    expect(versesMeet(plain('JOL 2:1-11'), plain('JOL 2:11-14'))).toEqual({ meets: true, shared: 0 });
+    expect(versesMeet(plain('JOL 2:1-11'), plain('JOL 2:12-14'))).toEqual({ meets: false, shared: 0 });
+    expect(versesMeet(plain('JOL 2:1-11'), plain('AMO 2:1-11'))).toEqual({ meets: false, shared: 0 });
+    expect(booksMeet('DAG', 'SUS') && booksMeet('ESG', 'EST') && !booksMeet('DAN', 'EST')).toBe(true);
+  });
+});
+
+describe('passageVerseRange', () => {
+  it("reads a library unit's verses from its id and an older unit's from its label, in no numbering", () => {
+    const state = emptyLanguageState();
+    state.units['tpl/LUK.15.11-32'] = { label: 'Lukas 15:1-3' } as never;
+    state.units['u1'] = { label: 'Luke 15:11-32' } as never;
+    state.units['u2'] = { label: 'Luke 12:9b-20' } as never;
+    state.units['u3'] = { label: 'Luke' } as never;
+    state.units['u4'] = { label: 'Luke 1-2:3' } as never;
+    expect(passageVerseRange(state, 'tpl/LUK.15.11-32', eng)).toEqual({ range: parseRef('LUK 15:11-32'), versification: eng });
+    expect(passageVerseRange(state, 'u1', eng)).toEqual({ range: parseRef('LUK 15:11-32'), versification: null });
+    // A part letter reads as the whole verse (the study guides' label reader refused it, decision 2026-12-10).
+    expect(passageVerseRange(state, 'u2', null)?.range).toEqual(parseRef('LUK 12:9-20'));
+    // From the start of a chapter into the next (every reader but the content templates' refused or cut it).
+    expect(passageVerseRange(state, 'u4', null)?.range).toEqual(parseRef('LUK 1:1-2:3'));
+    expect(passageVerseRange(state, 'u3', null)).toBeNull();
+    expect(passageVerseRange(state, 'missing', null)).toBeNull();
+  });
+});
+
+describe('versesMeet across books', () => {
+  it('meets where one numbering carries a Greek part into the book it holds (Vulgate DAG 1 is DAN 1), as guides always matched', () => {
+    const vul = load('vul');
+    // Coverage used to refuse two books read in one numbering; guide choice and key words counted the verses.
+    expect(versesMeet({ range: parseRef('DAN 1:1-21')!, versification: vul }, { range: parseRef('DAG 1:5')!, versification: vul })).toEqual({ meets: true, shared: 1 });
+    // English numbers the Greek parts apart: nothing shared.
+    expect(versesMeet({ range: parseRef('DAN 1:1-21')!, versification: eng }, { range: parseRef('DAG 1:5')!, versification: eng })).toEqual({ meets: false, shared: 0 });
+  });
+});
+
+describe('BOOKS_ACROSS', () => {
+  it("holds every pair of books the library's numberings carry verses between, so no meeting is skipped", () => {
+    const dir = path.resolve(__dirname, '../../../library/versifications');
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+      const raw = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) as { mappedVerses?: Record<string, string> };
+      for (const [from, to] of Object.entries(raw.mappedVerses ?? {})) {
+        expect(booksMeet(from.slice(0, 3), to.slice(0, 3)), `${file}: ${from} = ${to}`).toBe(true);
+      }
+    }
+    expect(booksNear('BAR')).toEqual(['BAR', 'LJE']);
+    expect(booksNear('LUK')).toEqual(['LUK']);
   });
 });

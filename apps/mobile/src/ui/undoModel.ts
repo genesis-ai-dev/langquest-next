@@ -10,7 +10,7 @@
  * and what it was, for a screen reader. `key` and `at` let typing in one
  * field join the step before it (didEdit).
  */
-export interface Step<S> { before: S; after: S; what?: string; key?: string; at?: number }
+interface Step<S> { before: S; after: S; what?: string; key?: string; at?: number }
 
 /** What Undo and Redo can do: the changes made, newest last, and the ones undone, most recent last. */
 export interface History<S> { done: Step<S>[]; undone: Step<S>[] }

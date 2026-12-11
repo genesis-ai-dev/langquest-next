@@ -317,7 +317,7 @@ describe('the service paths (the reconciler, the copy from Supabase)', () => {
 describe('through the API router', () => {
   it('routes /api/blobs and /api/blob-urls, and lets a local web app PUT', async () => {
     const { deps } = world();
-    const api = { profileOf: deps.profileOf, reports: async () => null, blobs: deps };
+    const api = { profileOf: deps.profileOf, orgsOf: async () => [], reports: async () => null, blobs: deps };
     const res = await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`, {
       method: 'PUT', body: audio, headers: { authorization: 'Bearer tok-lead', 'content-length': String(audio.byteLength), origin: 'http://localhost:8091' }
     }), api);
@@ -326,7 +326,7 @@ describe('through the API router', () => {
     const pre = await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`, { method: 'OPTIONS', headers: { origin: 'http://localhost:8091' } }), api);
     expect(pre.headers.get('access-control-allow-methods')).toContain('PUT');
     expect((await handleApi(new Request(`${ORIGIN}/api/blob-urls/${key}`, { headers: { authorization: 'Bearer tok-lead' } }), api)).status).toBe(200);
-    expect((await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`), { profileOf: deps.profileOf, reports: async () => null })).status).toBe(503);
+    expect((await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`), { profileOf: deps.profileOf, orgsOf: async () => [], reports: async () => null })).status).toBe(503);
   });
 });
 

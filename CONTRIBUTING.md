@@ -40,10 +40,10 @@ last hour, and the push to `main` runs none for the commit the queue passed
 
 | Job | What fails it | Run it here |
 | --- | --- | --- |
-| `checks` | typecheck; lint (what may import what); a server call that a supported store build makes and this change takes away (`npm run server-calls`, decisions.md 151); the push delivery bundle behind its source | `npm run guardrails` |
+| `checks` | typecheck; lint (what may import what); a server call that a supported store build makes and this change takes away (`npm run server-calls`, decisions.md 151); what the Edge Functions take from `server/` behind its source, or a function importing supabase-js at another version than the lockfile's (`npm run build:edge`) | `npm run guardrails` |
 | `unit`, `coverage` | a unit, property or model test (over its timeout in `vitest.config.ts`), in three shards (`scripts/unit-shards.ts`); coverage under its threshold, on the shards merged | `npm run guardrails` |
 | `server` | SQL smokes, SQL-to-core parity, the client and v2 import integration tests (which fail, not skip, when the stack does not answer) | `npm run guardrails -- --all` (Docker) |
-| `web-smoke` | the release web export (and its JavaScript size budget in `apps/mobile/scripts/export-web.mjs`) in Chromium, Firefox, WebKit | `npm run guardrails -- --web` for the build and budget, `npm run test:web-smoke` for the browsers |
+| `web-smoke` | the release web export (and its JavaScript size budget, `apps/mobile/webBudget.json`, held by `apps/mobile/scripts/export-web.mjs`) in Chromium, Firefox, WebKit | `npm run guardrails -- --web` for the build and budget, `npm run test:web-smoke` for the browsers |
 | `ui-web` | a `@p0` web UI test on the export (zero retries) | `npm run guardrails -- --all`, or one file: `npm run test:ui:web -- e2e/ui/<file>` |
 | `android-native` | the nearby module's Kotlin (`apps/mobile/modules/nearby-link`) in the project `expo prebuild` makes: compile, its JUnit tests (the golden vectors) or Android lint; the http-pings and disguise-launcher modules' the same; the microphone module's Kotlin compile; only when one of those modules, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 234) | Not on a machine without a JDK 17 and the Android SDK, which `npm run guardrails` does not need, so mostly CI only. With them: `npx expo prebuild -p android --no-install` in `apps/mobile`, then `./gradlew :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug` in `apps/mobile/android` |
 | `ios-native` | the nearby module's Swift (`apps/mobile/modules/nearby-link/ios`): its Swift package's tests (the golden vectors) or the iPhone app's simulator build on a Mac, which compiles every module's Swift; only when the nearby module's Swift or what both halves share, the microphone module's Swift, podspec, vendor folder or plugin, the app's plugins or config (`apps/mobile/plugins`, `app.json`, `app.config.js`), `apps/mobile/package.json` or the root lockfile changes (decisions.md 150, 256) | CI only on a machine with no Mac. On a Mac: `swift test` in `apps/mobile/modules/nearby-link/ios`, then `node scripts/maestro-build.mjs --platform ios --build-only` |
@@ -61,19 +61,19 @@ A new job gets its row here.
    touches the server, sync or a screen a `@p0` test covers). It says when
    the branch is behind `main`.
 3. Push without `--no-verify`. The git hooks in `.githooks` (enabled by
-   `npm install`) rebuild the worker bundle and run the fast checks. When
-   step 2 passed with nothing uncommitted or untracked and the push sends
-   that commit's files, the pre-push hook says so and does not run them
-   again (`scripts/guardrails-passed.mjs`); commit after step 2 and it runs
-   them.
+   `npm install`) rebuild what the Edge Functions take from `server/` and
+   run the fast checks. When step 2 passed with nothing uncommitted or
+   untracked and the push sends that commit's files, the pre-push hook says
+   so and does not run them again (`scripts/guardrails-passed.mjs`); commit
+   after step 2 and it runs them.
 
 ### When branches collide, or a check is red
 
 Things parallel branches collide on, which only show on the merge with
 `main`: a migration's 14-digit version (`scripts/migrations.test.ts`), the
 web size budget (two branches can each fit alone and not together), and the
-worker bundle. Decisions do not collide: each new one is a file of its own,
-named by its date (`docs/decisions/README.md`).
+Edge Functions' bundle. Decisions do not collide: each new one is a file of
+its own, named by its date (`docs/decisions/README.md`).
 
 When a check is red, read its log first (`gh run view <run> --log-failed`),
 and find whether the cause is the change, `main`, or a flaky test. A test

@@ -113,7 +113,7 @@ describe('the Overview, what needs you first', () => {
     expect(logic.claudeWork({ issues, notes, fixes, tries }, now).map((i) => [i.issue, i.state, i.pr])).toEqual([
       ['LAN-1', 'working', null], ['LAN-2', 'review', 590], ['LAN-3', 'stopped', null], ['LAN-4', 'queued', null], ['LAN-5', 'merging', 600],
       ['LAN-6', 'working', null], ['LAN-7', 'noanswer', null], ['LAN-8', 'person', null], ['LAN-9', 'working', null]]);
-    expect(logic.claudeWork({ issues: [open('LAN-5')] })[0].state).toBe('queued');
+    expect(logic.claudeWork({ issues: [open('LAN-5')] })[0]!.state).toBe('queued');
     // Linear's state stays on the row, and Claude's reason comes with it.
     const three = logic.claudeWork({ issues, fixes }, now);
     expect(three.find((i) => i.issue === 'LAN-8')?.linear).toBe('In Progress');
@@ -152,7 +152,7 @@ describe('the Overview, what needs you first', () => {
     ];
     // An issue Claude works on now is not in line; one from the research that the dashboard does not list still is.
     expect(logic.claudeLine({ order }, w).map((i) => [i.issue, i.place, i.of])).toEqual([['LAN-9', 1, 4], ['LAN-5', 2, 4], ['LAN-7', 3, 4], ['LAN-3', 4, 4]]);
-    expect(logic.claudeLine({ order }, w)[0].whyFirst).toBe('High · 12 people · 3 kinds · 40 times');
+    expect(logic.claudeLine({ order }, w)[0]!.whyFirst).toBe('High · 12 people · 3 kinds · 40 times');
     expect(logic.whyInOrder(order[3])).toBe('Medium · 2 places with the same mistake');
     expect(logic.whyInOrder({ sent: true, priority: 2 })).toBe('A person sent it · High');
     expect(logic.whyInOrder({ back: true, priority: 4 })).toBe('The failure came back · Low');
@@ -285,7 +285,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
     expect((await get(`/ops/api/nothing/detail?metric=errors&${day}`)).status).toBe(404);
     const bad = await get(`/ops/api/clients/detail?metric=nothing&${day}`);
     expect(bad.status).toBe(400);
-    expect((await bad.json()).error).toContain('errors');
+    expect((await bad.json<{ error: string }>()).error).toContain('errors');
     expect((await get('/ops/api/clients/detail?metric=errors&from=2026-01-01T00:00:00Z&to=2026-11-17T00:00:00Z')).status).toBe(400);
     vi.unstubAllGlobals();
   });

@@ -53,3 +53,13 @@ for the budget, and then the development export its tests serve; guardrails
 builds the production one; `e2e/export-web.sh` reuses an export only when
 it holds the running stack's address. Reverse if: the two exports' sizes
 are made equal, so that one build measures both.
+
+Amended (2026-12-10, Carl Sauder): the two budgets are numbers in bytes in
+`apps/mobile/webBudget.json` (`firstVisitBytes`, `allChunksBytes`), which
+`apps/mobile/scripts/export-web.mjs` reads, and no longer constants in that
+script beneath a comment logging every raise, which had grown to about
+1,000 lines around two numbers. A raise changes the file in the
+same change and gives its reason in the commit message; the raises before
+this date stay in the script's git history. The values are the same budgets
+(4,495,933 and 5,776,711 bytes, the old expressions rounded down to whole
+bytes, which pass and fail the same sizes).

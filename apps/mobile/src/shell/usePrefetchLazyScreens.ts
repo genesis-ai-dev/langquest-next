@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { prefetchLazyScreens } from './lazyModules';
+import { prefetchLazyScreens } from '../ui/lazyModules';
 import { whenIdle } from '../ui/whenIdle';
 
 /**

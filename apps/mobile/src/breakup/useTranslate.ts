@@ -130,7 +130,7 @@ export function useTranslate(ctx: Ctx, forLanguage: string | null, languages?: r
 }
 
 const TRANSLATE_PAGES = ['what', 'why', 'how', 'find', 'quiz', 'list', 'numbered', 'ways'] as const;
-export type TranslatePage = typeof TRANSLATE_PAGES[number];
+type TranslatePage = typeof TRANSLATE_PAGES[number];
 function isTranslatePage(x: string): x is TranslatePage {
   return (TRANSLATE_PAGES as readonly string[]).includes(x);
 }

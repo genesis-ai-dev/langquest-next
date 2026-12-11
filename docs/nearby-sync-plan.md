@@ -1353,18 +1353,18 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | core | `blobs.ts` | A third argument to `lostFilesOf`, and `forScope` exported. `nearbyEvictableOf`, `nearbyShedOf` and `backupsConfirmedOf` are in `nearbyHoldings.ts`, behind the nearby entry, since they take marks and no plan. In phase 4, `filesNamedBy`. |
 | sync | `nearbyLink.ts` | `NearbyLink`, `NearbyRadio`, `NEARBY_MESSAGE_MAX`. |
 | sync | `nearbyWire.ts` | The messages below, `encodeMessage`, `parseMessage`. |
-| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. |
-| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. |
+| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. Since 2026-12-10 its types and options are in `nearbySessionTypes.ts` and `nearbySessionOptions.ts`, Let someone in's ports in `nearbyJoinPorts.ts`, the radio plan and `bringUp` in `nearbyArrange.ts`, and the copy and files steps in `nearbyCopyStep.ts` and `nearbyFilesStep.ts`. |
+| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. The room's options and events are in `nearbyRoomOptions.ts`, its cadence's clock in `nearbyCadence.ts`. |
 | sync | `nearby.ts` | The barrel behind the `./nearby` entry in `packages/sync/package.json`. Absent from `index.ts`. |
 | sync | `nearbyClient.ts` | `nearbyClient(platform)`, `NearbyPort`: signing, receiving, the sender's reads, the door again, attesting, the sweep and settling batches, through a narrow port onto `SyncClient`'s private state. A client takes it as its `nearby` argument, which only the Android app passes. |
-| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. |
+| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. Its options, records and checkpoint rows are in `syncClientOptions.ts`, `syncRecords.ts` and `checkpoints.ts`. |
 | sync | `types.ts`, `sqliteStore.ts`, `memoryStore.ts` | The store below, on both stores. |
 | sync | `languageFiles.ts`, `languageSession.ts`, `nearbyMarks.ts`, `nearbyFiles.ts` | `holdChoice`, `mayUpload`, `fetchFile` and `nearbyFiles` on `LanguageSession`, own-file counts and `holding`, the multi-list `reclaim`. Behind the nearby entry: the marks (a `nearby_files` table in the ledger's database) and `nearbyFiles(platform)`, which holds the wanted list, serving, the third worker, level 2, shedding and a confirmed backup going. |
 | sync | `testing/memoryNearbyLink.ts`, `testing/fleet/nearby.ts` | `memoryNearbyPair`, `fakeSigner`, and the fleet's time and link for the room. |
 | app | `modules/nearby-link/` | Native (section 5.9). `src/wire.ts` and `test-vectors.json` hold the id, mask, frame and pipe formats, and both vitest and JUnit read them. |
 | app | `src/nearby/` | `nearbyLink.ts` and `nearbyLink.android.ts` (the binding, sign, verify, `@noble/curves`), `useNearby.ts`, `useNearbyIdentity.ts` and `.android`, `nearbyModel.ts`, `nearbyPermissionsModel.ts`, `NearbyRow.tsx` and `.android`, and in phase 6 `useFirstContact.ts`. `src/shell/useAppCovered.ts` and `.android`, `src/shell/NearbyCoverNotes.tsx` and `.android`, the disguised phone's words in `src/disguise/i18n`. |
 | app | `src/server/nearby.ts`, `src/server/nearbyKey.ts` | Certificate, attestation, relay and join calls, plain with no hooks; the install key in `secureStorage`. In phase 6, `src/server/localPerson.ts`. |
-| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen. Not split by platform: `screenContracts.test.ts` reads every file there. |
+| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen; their parts are `src/nearby/shareParts.tsx` and `src/nearby/letInParts.tsx`. Not split by platform: `screenContracts.test.ts` reads every file there. |
 | worker | `apps/web/worker/nearby.ts`, `relay.ts` | `POST /api/nearby/certificate`, `POST /api/nearby/attest`, `POST /api/nearby/join`, `POST /api/relay`, written as literals so `server-calls` sees them. In phase 6, `GET /apk/*`. |
 
 `@langquest-next/sync/nearby` needs an exception at `eslint.config.mjs:32`, which refuses
@@ -5609,7 +5609,7 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 
 - **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
   right, with the sync status (`SyncIndicator`), the Share nearby button
-  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  (`nearby/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
   phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
   else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
   Me), and the ?. Both open their screens
@@ -5858,7 +5858,7 @@ meeting, the page's own room after a press.
   `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
   phone with the organization's certificate but no key for the language says `no-key`, where the
   header's sheet said "not here yet".
-- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+- **The header's button** (`nearby/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
   (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
   Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
   the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom

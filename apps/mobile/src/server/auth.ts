@@ -110,11 +110,3 @@ export function signOutLocally(): Promise<void> {
     if (error) throw error;
   });
 }
-
-/** Hold the session still (no renewal) while it is moved, and let it renew again. */
-export function pauseRenewal(): Promise<void> {
-  return supabase.auth.stopAutoRefresh();
-}
-export function resumeRenewal(): Promise<void> {
-  return supabase.auth.startAutoRefresh();
-}

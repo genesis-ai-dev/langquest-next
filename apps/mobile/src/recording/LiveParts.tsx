@@ -24,22 +24,21 @@
 // Stopped, with the switch off, a + sits in room that no box covers, and a
 // tap on it boxes that room as a part (LAN-199). The first time a phone
 // stops, two fingertips spread over the waveform to show the pinch.
+//
+// This file draws; the fingers on the waveform and the player of a box are
+// useLiveParts.ts, and where each box, × and + sits is livePartsModel.ts.
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, PanResponder, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
+import { Animated, Easing, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Ico } from '../ui/kit';
 import { C, radius, type as T, withAlpha } from '../ui/theme';
-import { registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../audio/audioSession';
-import { cutWav, deleteRecorderFile } from '../audio/wavCut';
-import { playable, READY_MS } from '../audio/levelStore';
-import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer } from '../audio/recordingPlayer';
-import { PlaybackError, playerErrorCode } from '../audio/playerErrorModel';
-import { noteRefused } from '../audio/audioTally';
-import { recorderFaultCode } from './recorderFaultModel';
-import { noteExpected } from '../diagnostics/report';
-import { clampFrames, LIVE_BARS, liveBars, liveBoxes, liveClip, liveGaps, liveHeight, type LiveBar, type LiveBox, type LiveGap, type LiveState } from './livePartsModel';
+import {
+  addSpots, boxEdges, boxKey, clampFrames, dropSpot, LIVE_BARS, liveBars, liveBoxes, liveClip, liveGaps, liveHeight, MARK_SIZE, SILENCE_INSET, SILENCE_X_ROOM, visibleWidth,
+  type LiveBar, type LiveBox, type LiveGap, type LiveState
+} from './livePartsModel';
+import { useBoxPlayer, useLiveGestures } from './useLiveParts';
 import type { RecordingSession } from './recordingSession';
 import { usePinchHint } from './usePinchHint';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -69,21 +68,8 @@ const TONES: Record<Tone, { bar: Record<LiveBar['kind'], string>; band: string; 
 const EMPTY: LiveState = { db: [], quiet: [], count: 0, parts: [], open: null, chunks: {}, first: 1, hole: null, insert: null, seams: [], frameMs: 46.4, lastAt: null, silence: false, droppedSilences: [] };
 const noSession = () => () => undefined;
 
-/** The × in a box's corner. */
-const XS = 22;
-/** How near an edge a finger lands to take hold of it. */
-const EDGE_REACH = 16;
-/** A finger that moves this far is sliding, not tapping. */
-const SLOP = 6;
 /** A screen reader's "start earlier" moves an edge this far. */
 const NUDGE_MS = 250;
-/** A silence's box stands this far inside the parts' boxes beside it, so the two borders do not run together. */
-const SILENCE_INSET = 2;
-/** A + shows only in room this wide on screen, so it never covers a box's edge; nearer, smaller room shows its own. */
-const ADD_ROOM = XS + 16;
-/** A silence's × shows only on a box this wide on screen, so it never lands on a part's. */
-const SILENCE_X_ROOM = XS + 8;
-const boxKey = (b: Pick<LiveBox, 'index' | 'silence'>) => `${b.silence ? 's' : 'p'}${b.index}`;
 
 export function LiveParts(props: {
   session: RecordingSession | null; tone: Tone; paused?: boolean;
@@ -124,7 +110,7 @@ export function LiveParts(props: {
   // The gesture handler is made once; it reads what is drawn now from here.
   const now = useRef({ s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint });
   now.current = { s, session, editing, frames, end, bw, size, boxes, adds, silenceXs, props, player, hint };
-  const gestures = useGestures(now, setFrames, setLooked);
+  const gestures = useLiveGestures(now, setFrames, setLooked);
 
   const playing = player.at;
   const headAt = playing ? (playing.from + playing.ms / s.frameMs - (end - frames)) * bw : null;
@@ -162,7 +148,7 @@ export function LiveParts(props: {
       {editing ? boxes.filter((b) => !b.silence).map((b) => <BoxTools key={`tools-${b.index}`} box={b} bw={bw} size={size} ink={ink} />) : null}
       {silenceXs.map((b) => <BoxTools key={`tools-${boxKey(b)}`} box={b} bw={bw} size={size} ink={ink} />)}
       {adds.map((a) => (
-        <View key={`add-${a.gap.chunk}-${a.gap.from}`} testID="live-add" style={[touches.none, styles.add, { left: a.cx - XS / 2, top: a.cy - XS / 2, borderColor: ink.mark }]}>
+        <View key={`add-${a.gap.chunk}-${a.gap.from}`} testID="live-add" style={[touches.none, styles.add, { left: a.cx - MARK_SIZE / 2, top: a.cy - MARK_SIZE / 2, borderColor: ink.mark }]}>
           <Ico name="plus" size={14} color={ink.mark} strokeWidth={3} />
         </View>
       ))}
@@ -209,7 +195,7 @@ function BoxTools(props: { box: LiveBox; bw: number; size: { w: number; h: numbe
   return (
     <>
       {box.silence ? null : [x0, x1].map((ex, i) => ex >= 0 && ex <= size.w ? <View key={i} style={[touches.none, styles.handle, { left: ex - 3.5, top: size.h / 2 - 16, backgroundColor: ink.mark }]} /> : null)}
-      <View style={[touches.none, styles.drop, { left: x.cx - XS / 2, top: x.cy - XS / 2, backgroundColor: ink.mark }]}>
+      <View style={[touches.none, styles.drop, { left: x.cx - MARK_SIZE / 2, top: x.cy - MARK_SIZE / 2, backgroundColor: ink.mark }]}>
         <Ico name="close" size={14} color={ink.markText} strokeWidth={3} />
       </View>
     </>
@@ -251,209 +237,6 @@ function BoxForReader(props: { box: LiveBox; bw: number; s: LiveState; onPlay: (
       accessibilityLabel={t('recording.recorder.partLength', { part: label, length: mmss(((p.toMs ?? 0) - (p.fromMs ?? 0))) })}
       style={[touches.none, styles.reader, { left: Math.max(0, props.box.from * props.bw), width: Math.max(6, (props.box.to - props.box.from) * props.bw) }]} />
   );
-}
-
-/** Where a box's sides are on screen; a silence's stand inside its parts'. */
-function boxEdges(b: LiveBox, bw: number): [number, number] {
-  return b.silence ? [b.from * bw + SILENCE_INSET, b.to * bw - SILENCE_INSET] : [b.from * bw, b.to * bw];
-}
-
-/** How much of a box is on screen. */
-function visibleWidth(b: LiveBox, bw: number, size: { w: number }): number {
-  const [x0, x1] = boxEdges(b, bw);
-  return Math.min(x1, size.w) - Math.max(x0, 0);
-}
-
-type AddSpot = { gap: LiveGap; left: number; right: number; cx: number; cy: number };
-
-/** Where each gap's + sits: in the middle of the gap as far as it is on screen, on the row of the ×s, where there is room for it. */
-function addSpots(gaps: LiveGap[], first: number, bw: number, size: { w: number; h: number }): AddSpot[] {
-  return gaps.flatMap((gap) => {
-    const left = Math.max(0, (gap.from - first) * bw), right = Math.min(size.w, (gap.to - first) * bw);
-    return right - left >= ADD_ROOM ? [{ gap, left, right, cx: (left + right) / 2, cy: size.h - XS / 2 - 4 }] : [];
-  });
-}
-
-/** Where a box's × sits: its bottom-right corner, or under the middle of a box too narrow for that. */
-function dropSpot(x0: number, x1: number, size: { w: number; h: number }): { cx: number; cy: number } {
-  const right = Math.min(x1, size.w), left = Math.max(x0, 0);
-  const wide = right - left >= XS + 8;
-  return { cx: wide ? right - XS / 2 - 4 : (left + right) / 2, cy: size.h - XS / 2 - 4 };
-}
-
-type Hit = { kind: 'drop'; index: number; silence?: boolean } | { kind: 'add'; gap: LiveGap } | { kind: 'box'; index: number; silence?: boolean } | { kind: 'edge'; index: number; edge: 'from' | 'to' } | { kind: 'pan' };
-
-/** What a finger landing at `x`, `y` takes hold of on a stopped waveform: a ×, a +, then a part's edge or box, then a silence's box. */
-function hitTest(x: number, y: number, boxes: LiveBox[], bw: number, size: { w: number; h: number }, s: LiveState, silenceXs: LiveBox[], adds: AddSpot[]): Hit {
-  const done = boxes.filter((b) => !b.open && !b.silence);
-  const near = (cx: number, cy: number) => Math.hypot(x - cx, y - cy) <= XS / 2 + 8;
-  for (const b of [...done, ...silenceXs]) {
-    const { cx, cy } = dropSpot(...boxEdges(b, bw), size);
-    if (near(cx, cy)) return { kind: 'drop', index: b.index, ...(b.silence ? { silence: true } : {}) };
-  }
-  const add = adds.find((a) => near(a.cx, a.cy));
-  if (add) return { kind: 'add', gap: add.gap };
-  let best: { index: number; edge: 'from' | 'to'; d: number } | null = null;
-  for (const b of done) {
-    const reach = Math.min(EDGE_REACH, Math.max(6, ((b.to - b.from) * bw) / 3));
-    for (const edge of ['from', 'to'] as const) {
-      const d = Math.abs(x - (edge === 'from' ? b.from : b.to) * bw);
-      if (d <= reach && (!best || d < best.d) && s.parts[b.index]?.chunk) best = { index: b.index, edge, d };
-    }
-  }
-  if (best) return { kind: 'edge', index: best.index, edge: best.edge };
-  const inside = done.find((b) => x >= b.from * bw && x <= b.to * bw);
-  if (inside) return { kind: 'box', index: inside.index };
-  const silent = boxes.find((b) => b.silence && !b.open && x >= b.from * bw && x <= b.to * bw);
-  return silent ? { kind: 'box', index: silent.index, silence: true } : { kind: 'pan' };
-}
-
-type Now = { current: {
-  s: LiveState; session: RecordingSession | null; editing: boolean; frames: number; end: number; bw: number; size: { w: number; h: number };
-  boxes: LiveBox[]; adds: AddSpot[]; silenceXs: LiveBox[]; player: ReturnType<typeof useBoxPlayer>; hint: { show: boolean; done: () => void };
-  props: { onDrop?: (index: number) => void; onMoved?: (index: number) => void; onDropSilence?: (after: number) => void; onAdd?: (gap: LiveGap) => void };
-} };
-
-/**
- * Two fingers pinch nearer or farther, keeping what is under them in place.
- * Stopped, one finger takes an edge, a box (a tap plays it), its × (a tap
- * drops it), a + (a tap adds a box), or slides the window back and forth
- * over the session.
- */
-function useGestures(now: Now, setFrames: (n: number) => void, setLooked: (f: number) => void) {
-  const drag = useRef<{ hit: Hit; x0: number; moved: number; end0: number; edge0: number } | null>(null);
-  const pinch = useRef<{ d: number; frames: number; mid: number; first: number } | null>(null);
-  const spread = (e: GestureResponderEvent) => {
-    const [a, b] = e.nativeEvent.touches;
-    return a && b ? { d: Math.max(10, Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY)), mid: (a.locationX + b.locationX) / 2 } : null;
-  };
-  const startPinch = (e: GestureResponderEvent) => {
-    const sp = spread(e);
-    const n = now.current;
-    drag.current = null;
-    pinch.current = sp ? { d: sp.d, frames: n.frames, mid: sp.mid, first: n.end - n.frames } : null;
-  };
-  return useRef(PanResponder.create({
-    onStartShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2 || now.current.editing,
-    onMoveShouldSetPanResponder: (e) => e.nativeEvent.touches.length === 2 || now.current.editing,
-    onPanResponderGrant: (e) => {
-      if (now.current.hint.show) now.current.hint.done();
-      if (e.nativeEvent.touches.length >= 2) { startPinch(e); return; }
-      pinch.current = null;
-      const n = now.current;
-      if (!n.editing) { drag.current = null; return; }
-      const hit = hitTest(e.nativeEvent.locationX, e.nativeEvent.locationY, n.boxes, n.bw, n.size, n.s, n.silenceXs, n.adds);
-      const p = 'index' in hit ? n.s.parts[hit.index] : undefined;
-      drag.current = { hit, x0: e.nativeEvent.pageX, moved: 0, end0: n.end, edge0: hit.kind === 'edge' && p ? (hit.edge === 'from' ? p.from : p.to ?? p.from) : 0 };
-    },
-    onPanResponderMove: (e) => {
-      const n = now.current;
-      if (e.nativeEvent.touches.length >= 2) {
-        if (!pinch.current) { startPinch(e); return; }
-        const sp = spread(e);
-        if (!sp) return;
-        const frames = clampFrames(pinch.current.frames * pinch.current.d / sp.d);
-        setFrames(frames);
-        if (n.editing && n.size.w) {
-          const anchor = pinch.current.first + (pinch.current.mid / n.size.w) * pinch.current.frames;
-          setLooked(Math.round(anchor - (pinch.current.mid / n.size.w) * frames + frames));
-        }
-        return;
-      }
-      const d = drag.current;
-      if (!d || !n.editing || !n.bw) return;
-      const dx = e.nativeEvent.pageX - d.x0;
-      d.moved = Math.max(d.moved, Math.abs(dx));
-      if (d.hit.kind === 'edge') n.session?.edge(d.hit.index, d.hit.edge, d.edge0 + dx / n.bw);
-      else if ((d.hit.kind === 'pan' || d.hit.kind === 'box') && d.moved > SLOP) {
-        d.hit = { kind: 'pan' };
-        setLooked(Math.round(d.end0 - dx / n.bw));
-      }
-    },
-    onPanResponderRelease: () => {
-      const d = drag.current;
-      drag.current = null;
-      pinch.current = null;
-      const n = now.current;
-      if (!d || !n.editing) return;
-      if (d.hit.kind === 'drop' && d.moved < 8) {
-        n.player.stop();
-        if (d.hit.silence) n.props.onDropSilence?.(d.hit.index);
-        else n.props.onDrop?.(d.hit.index);
-      } else if (d.hit.kind === 'add' && d.moved < 8) n.props.onAdd?.(d.hit.gap);
-      else if (d.hit.kind === 'box' && d.moved <= SLOP) n.player.play(n.s, d.hit);
-      else if (d.hit.kind === 'edge') n.props.onMoved?.(d.hit.index);
-    },
-    onPanResponderTerminate: () => { drag.current = null; pinch.current = null; },
-    onPanResponderTerminationRequest: () => false
-  })).current;
-}
-
-/**
- * Plays one stopped box: the part (or silence) cut from its chunk where the
- * box is now, so what is heard is what leaving would keep. One at a time,
- * like every other player (audioSession.ts); the cut copy goes when it stops.
- * `at` is where it is playing: the box, the frame it starts on, and how far in.
- */
-function useBoxPlayer(editing: boolean) {
-  const [at, setAt] = useState<{ key: string; from: number; ms: number } | null>(null);
-  const current = useRef<{ player: RecordingPlayer; uri: string } | null>(null);
-  const run = useRef(0);
-  const stop = () => {
-    run.current++;
-    const c = current.current;
-    current.current = null;
-    if (c) {
-      c.player.remove();
-      try { deleteRecorderFile(c.uri); } catch (e) { noteExpected('live parts: delete heard copy', e); }
-    }
-    setAt(null);
-  };
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
-  useEffect(() => registerPlayback(() => stopRef.current()), []);
-  useEffect(() => { if (!editing) stopRef.current(); }, [editing]);
-  useEffect(() => () => stopRef.current(), []);
-  const play = (s: LiveState, box: Pick<LiveBox, 'index' | 'silence'>) => {
-    const clip = liveClip(s, box);
-    if (!clip) return;
-    const key = boxKey(box);
-    const was = at?.key;
-    stopAudioPlayback();
-    if (was === key) return; // a second tap stops it
-    unlockRecordingPlayer();
-    const mine = ++run.current;
-    // A phone's chunk is its file; the web's is a blob once written.
-    const from = clip.uri ?? (Platform.OS === 'web' ? null : clip.chunk);
-    if (!from) return;
-    void (async () => {
-      try {
-        const uri = await cutWav(from, clip.fromMs, clip.toMs);
-        if (run.current !== mine) { deleteRecorderFile(uri); return; }
-        // At even loudness, as the part will play once kept (levelStore.ts, decision 182).
-        const heard = await playable(null, uri, READY_MS);
-        if (run.current !== mine) { deleteRecorderFile(uri); return; }
-        await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true });
-        const player = createRecordingPlayer(heard, { updateInterval: 50 });
-        current.current = { player, uri };
-        player.addListener('playbackStatusUpdate', (status) => {
-          if (current.current?.player !== player) return;
-          // The web's player may stop at the end without saying it just finished.
-          const atEnd = status.duration > 0 && status.currentTime >= status.duration - 0.03 && !status.playing;
-          if (status.error) { const code = playerErrorCode(status); noteExpected('live parts: box load', new PlaybackError(code), code); }
-          else if (status.refused) noteRefused('live parts: box refused'); // i18n-ignore: log label
-          if (status.didJustFinish || status.error || status.refused || atEnd) { stopRef.current(); return; }
-          setAt({ key, from: clip.from, ms: status.currentTime * 1000 });
-        });
-        setAt({ key, from: clip.from, ms: 0 });
-        player.play();
-      } catch (e) {
-        noteExpected('live parts: play a box', e, recorderFaultCode(e));
-        if (run.current === mine) stopRef.current();
-      }
-    })();
-  };
-  return { at, play, stop };
 }
 
 /**
@@ -507,8 +290,8 @@ const styles = StyleSheet.create({
   bar: { width: '70%', borderRadius: 1 },
   seam: { position: 'absolute', top: PILL + 6, bottom: 4, width: 0, borderLeftWidth: 1, borderStyle: 'dashed' },
   handle: { position: 'absolute', width: 7, height: 32, borderRadius: 3.5 },
-  drop: { position: 'absolute', width: XS, height: XS, borderRadius: XS / 2, alignItems: 'center', justifyContent: 'center' },
-  add: { position: 'absolute', width: XS, height: XS, borderRadius: XS / 2, borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  drop: { position: 'absolute', width: MARK_SIZE, height: MARK_SIZE, borderRadius: MARK_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
+  add: { position: 'absolute', width: MARK_SIZE, height: MARK_SIZE, borderRadius: MARK_SIZE / 2, borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   hint: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   tip: { position: 'absolute', width: TIP, height: TIP, borderRadius: TIP / 2, borderWidth: 2 },
   reader: { position: 'absolute', top: 0, bottom: 0 },

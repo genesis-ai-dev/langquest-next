@@ -25,7 +25,7 @@ export function moreBelow(m: ScrollMeasure): boolean {
 }
 
 /** How much of the window a tap on the arrow scrolls: the last lines stay in sight, so the person keeps their place. */
-export const SCROLL_STEP = 0.8;
+const SCROLL_STEP = 0.8;
 
 /** Where a tap on the arrow scrolls the page to: most of a window down, never past the end. */
 export function nextStop(m: ScrollMeasure): number {

@@ -27,7 +27,7 @@ export const NIGHTLIES = [
 /** Each runs once a day: a latest run older than this means its schedule stopped. */
 export const STALE_H = 36;
 
-export interface SuiteNight {
+interface SuiteNight {
   suite: string;
   /** Counts, or null for a suite without them (fleet, mutation) or one that broke. */
   ran: number | null;
@@ -38,7 +38,7 @@ export interface SuiteNight {
   issues: { id: string; url: string | null }[];
 }
 
-export interface NightRun {
+interface NightRun {
   workflow: string;
   title: string;
   run: { number: number; url: string; at: string; sha: string; conclusion: string | null } | null;

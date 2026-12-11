@@ -12,6 +12,12 @@ import {
 import type { SharedItem } from '../library/model';
 import { sameLanguage } from './languages';
 
+/** "FIA study guides (English)" -> "FIA": the short name of a set of guides. */
+export function guideShortName(name: string): string {
+  const short = name.replace(/\(.*?\)/g, '').replace(/study guides?/i, '').replace(/guides?/i, '').trim();
+  return short || name;
+}
+
 /** Where a library item comes from: the organization it follows or was copied from; '' for one made here. */
 export function originOf(it: Pick<LibraryItemView, 'subscription' | 'copiedFrom'>): string {
   return it.subscription?.sourceOrgId ?? it.copiedFrom?.orgId ?? '';

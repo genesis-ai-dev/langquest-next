@@ -23,7 +23,7 @@ export function firstContactOpen(p: LocalPerson | null | undefined, actorId: str
 }
 
 /** Who the app runs as (section 14.1, 5 "Identity"): `signedIn` routes, `serverSession` is what the server would take. */
-export interface Identity {
+interface Identity {
   actorId: string;
   email: string | null;
   /** Someone is on this phone: routing, tabs and the screens behind Sign In. */

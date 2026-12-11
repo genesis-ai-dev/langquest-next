@@ -4,10 +4,10 @@
 // so the rules are tested in test/workspace.test.ts.
 import {
   cleanedFiles, cleanUpOf, commands, derivePartVerses, markForSpan, recordingsOf, withPartMark,
-  type Card, type DraftView, type EventSpec, type Indexes, type KeyTermView, type LanguageState, type PartLabel, type PartMark
+  type Card, type Commands, type DraftView, type EventSpec, type Indexes, type KeyTermView, type LanguageState, type PartLabel, type PartMark, type UsedReference
 } from '@langquest-next/core';
 import { formatClock } from '../i18n/format';
-import { parseHistory, type History, type Step } from '../ui/undoModel';
+import { parseHistory, type History } from '../ui/undoModel';
 import type { Unheard } from '../audio/clipReachModel';
 
 /**
@@ -241,6 +241,26 @@ export function tieTermsSpecs(state: LanguageState, publishSpecs: readonly Event
   return commands(state).linkKeyTerms({ commandId: `${commandId}:tie`, takeId, termIds: ids });
 }
 
+/**
+ * Done's one write (REC-W3, REC-W4; decision 127): the version; the key
+ * terms tied to the draft carried onto it (`tied`, null when the person may
+ * not tie); the reference material used while recording; and, when it is
+ * sent on, the asking for its next check, so it is never published and
+ * forgotten. Throws what the commands refuse.
+ */
+export function publishSpecs(state: LanguageState, idx: Indexes, c: {
+  version: Parameters<Commands['publishVersion']>[0]; tied: Iterable<string> | null; used: UsedReference[]; ask: Parameters<Commands['ask']>[0] | null;
+}): EventSpec[] {
+  const cmd = commands(state, idx);
+  const { commandId, unitId } = c.version;
+  let specs = cmd.publishVersion(c.version);
+  if (c.tied) specs = [...specs, ...tieTermsSpecs(state, specs, c.tied, commandId)];
+  const takeId = specs.find((x) => x.type === 'v1.TakeSubmitted')?.payload as { takeId: string } | undefined;
+  if (takeId) specs = [...specs, ...cmd.referencesUsed({ commandId, unitId, takeId: takeId.takeId, items: c.used })];
+  if (c.ask) specs = [...specs, ...cmd.ask(c.ask)];
+  return specs;
+}
+
 // ---- a back translation in progress (REV-5, decision 30) ----------------------------
 
 /**
@@ -469,17 +489,6 @@ export function marksKeepingLabels(before: { list: readonly string[]; marks: rea
   return next;
 }
 
-/**
- * The verse marks once a part has moved. The moved part loses its verses,
- * so the person labels it again where it is now (Caleb, 2026-10-16); every
- * other part keeps the verses it showed.
- */
-export function marksAfterMove(marks: readonly PartMark[], from: number, to: number, count: number): PartMark[] {
-  const list = marks.map((_, i) => String(i));
-  const moved = movedList(list, from, to);
-  return marksKeepingLabels({ list, marks }, moved, count, new Set([String(from)]));
-}
-
 // ---- undo and redo on the recording screen (Caleb, 2026-10-16) ----------------------------
 
 /**
@@ -552,7 +561,6 @@ export function restoreSpecs(state: LanguageState, idx: Indexes, c: {
   return { specs, cleared: list.length === 0 };
 }
 
-export type PartsStep = Step<PartsSnap>;
 export type PartsHistory = History<PartsSnap>;
 
 /**

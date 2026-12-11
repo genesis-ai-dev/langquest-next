@@ -16,7 +16,7 @@ const CURVE = 0.7;
  * `total` samples (frames: every channel of one moment), so a long part is
  * read a block at a time and never held whole.
  */
-export function barsBuilder(total: number, count = BAR_COUNT) {
+function barsBuilder(total: number, count = BAR_COUNT) {
   const sums = new Float64Array(count);
   const ns = new Float64Array(count);
   let at = 0;

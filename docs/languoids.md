@@ -161,7 +161,6 @@ starts with it, names that contain it, and near spellings; languages come
 before dialects and families, and a languoid's own name before another's
 other name (`20261009210000_search_own_name_first.sql`). It can be narrowed
 to levels and to a nation or macroarea, and says which other name matched.
-`list_nations_with_languages` and `list_nation_names` are v2's.
 
 The app searches online, and phones keep no copy of these tables. Adding a
 language (New language, step 1) searches languages and dialects as its name

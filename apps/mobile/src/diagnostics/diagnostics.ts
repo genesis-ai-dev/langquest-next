@@ -84,7 +84,7 @@ const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
  * journal), streams and events held. Each answers only numbers whose names
  * are `device` fields; a probe that throws or is slow is left out.
  */
-export type DeviceProbe = () => Promise<Record<string, number | undefined>> | Record<string, number | undefined>;
+type DeviceProbe = () => Promise<Record<string, number | undefined>> | Record<string, number | undefined>;
 const probes = new Map<string, DeviceProbe>();
 
 /** Register (or replace) a probe under a name; returns a function that removes it. */
@@ -116,7 +116,7 @@ async function probeAll(): Promise<Record<string, number>> {
  * someone is signed in, and a call that takes the records. The app hands them
  * over at start (shell/wiring.ts); until it does, nothing is delivered.
  */
-export interface DiagnosticsDelivery {
+interface DiagnosticsDelivery {
   signedIn: () => Promise<boolean>;
   send: (context: DiagContext, records: unknown) => PromiseLike<{ error: { message: string; code?: string } | null }>;
 }

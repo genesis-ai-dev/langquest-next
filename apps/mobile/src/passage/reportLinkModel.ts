@@ -4,7 +4,7 @@
  * over its passage. Take and review ids hold colons themselves
  * (`take:<command>`), so only the first colon separates the kind.
  */
-export type ReportLink = { kind: 'version' | 'review'; id: string };
+type ReportLink = { kind: 'version' | 'review'; id: string };
 
 export function reportLink(kind: ReportLink['kind'], id: string): string {
   return `${kind}:${id}`;

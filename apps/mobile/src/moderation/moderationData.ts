@@ -15,7 +15,7 @@ export interface Blocks {
 }
 
 /** Save a report to send; the reporter's name never reaches the organization. */
-export function queueReport(actorId: string, target: ReportTarget, reason: ReportReason, details: string): Promise<string> {
+function queueReport(actorId: string, target: ReportTarget, reason: ReportReason, details: string): Promise<string> {
   return queueAccountAction(actorId, 'report', reportPayload(target, reason, details));
 }
 

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from './diagSignals';
+import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from '../server/diagSignals';
 
 // The hypotheses a report leads with. Each case is a cause we expect to
 // meet in the field, stated as the numbers it leaves behind.

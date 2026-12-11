@@ -365,7 +365,7 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
   }, [option, range, book, bookHash, books.error, bb, bbKeyNow, filesets, get, getTiming, online, store, keptTick, files]); // eslint-disable-line react-hooks/exhaustive-deps -- get, keptTick and files change when documents arrive or a file is kept on this device, which changes what is ready
 }
 
-/** The marks on each version chip for this passage. */
+/** The marks on each version for this passage, as the Bible sheet's rows show them. */
 export function useChipMarks(ctx: Ctx, passage: PassageSources): Record<string, string[]> {
   const store = storeOf(ctx);
   const tick = useKeptRevision();

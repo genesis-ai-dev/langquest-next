@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { referenceState } from '../sources/referenceCounts';
+import { referenceState } from '../sync/referenceCounts';
 import { guideFilesLacking, guideFilesOfUnit } from '../study/guideFilesAhead.native';
 import { studyFolder } from '../study/studyFiles';
 

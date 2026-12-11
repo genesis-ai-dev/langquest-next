@@ -24,7 +24,7 @@ import { readVoiceNote } from './voice';
 export const LINK_DAYS = 14;
 export const LINK_MAX_DAYS = 90;
 
-export const linkOut = (l: ReviewLink, origin?: string, code?: string) => ({
+const linkOut = (l: ReviewLink, origin?: string, code?: string) => ({
   id: l.id, languageId: l.languageId, unitId: l.unitId, takeId: l.takeId, kindId: l.kindId, counts: l.counts, label: l.label,
   createdBy: l.createdBy, createdAt: l.createdAt, expiresAt: l.expiresAt, revokedAt: l.revokedAt,
   ...(origin && code ? { url: `${origin}/r/${code}` } : {})

@@ -44,7 +44,7 @@ export interface Register<V> {
 }
 
 /** A third-party app's value under one key (v1.ExternalValueSet), with who wrote it: a person, through a token's device (`api-<tokenId>`). */
-export interface ExternalValue {
+interface ExternalValue {
   data: Record<string, unknown> | null;
   actorId: string;
   deviceId: string;
@@ -130,7 +130,7 @@ interface TemplateSelection {
 }
 
 /** The book names a language uses (v1.BookNamesSelected): a library item's version and the names it holds. */
-export interface BookNamesSelection {
+interface BookNamesSelection {
   itemId: string;
   docHash: string;
   /** ISO 639-3 code of the language the names are in. */

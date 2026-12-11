@@ -24,7 +24,7 @@ import { compareVersions, versionParts } from '@langquest-next/core';
 
 export { compareVersions, versionParts };
 
-export type Platform = 'ios' | 'android';
+type Platform = 'ios' | 'android';
 
 /** What the server says about one platform (app_versions()). */
 export interface PlatformVersions {
