@@ -17,3 +17,12 @@ appId: com.frontierrnd.langquestnext
             visible: "Open in .*"
           commands:
             - tapOn: "Open"
+            # sleep: after Open, the iPhone gives the app the link only when
+            # SpringBoard is free, and Maestro reading the screen keeps
+            # SpringBoard busy. A flow that looked for the link's screen at
+            # once held the link back for all 30 seconds it looked, and the app
+            # had it 3 seconds after the flow stopped looking (phone-tests run
+            # 167, 2026-12-11; runs 125 and 144 alike). So nothing can be
+            # watched here: the flow waits 5 seconds without reading the
+            # screen, then looks.
+            - evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"

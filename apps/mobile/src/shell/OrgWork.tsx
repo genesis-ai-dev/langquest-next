@@ -46,7 +46,7 @@ import { NearbyWhileOpen } from './NearbyWhileOpen';
 import { paneFor } from './panes';
 import { awaitingFirstScreen } from './routingModel';
 import { deriveSession, foldsSettled, homeScreenFor, tabsFor, type TabId } from './session';
-import { CtxContext, FooterReportContext, PaneKeyContext } from './stackContexts';
+import { CtxContext, FooterReportContext, PaneKeyContext, RecentPassagesContext } from './stackContexts';
 import type { StackHosts } from './stackHosts';
 import { ToastHost } from './ToastHost';
 import { useActions } from './useActions';
@@ -160,7 +160,8 @@ export function OrgWork(props: Who & {
   useTestProbes({ org, language, languageId, orgId: props.orgId, go, openTask });
   const canSwitchPersona = maySwitchPersona(props.email, IS_DEV);
 
-  const home = useCallback(() => nav.reset({ screen: homeScreenFor(session) }), [nav, session]);
+  const navReset = nav.reset;
+  const home = useCallback(() => navReset({ screen: homeScreenFor(session) }), [navReset, session]);
   // Android's Back for the whole app, and a Back arrow with nothing under it: to the first screen (useRootBack.ts).
   // Here, not in a child: this component's effects run after the navigator's, so its listener is asked first.
   const backFromRoot = useRootBack(nav, session, toast);
@@ -176,14 +177,14 @@ export function OrgWork(props: Who & {
   const welcomeView = useMemo(() => (hasWelcome(welcomeData) ? { data: welcomeData, refresh: refreshWelcome } : null), [welcomeData, refreshWelcome]);
   const { markWelcomed } = onboarding;
   const { openOrganization } = props;
-  const params = nav.current.params ?? NO_PARAMS;
   // One object until something a screen reads changes: the sync's ticking status is not in it (useSyncStatus.ts),
-  // and the native stack keeps every screen below the top mounted, so each new `ctx` redraws all of them.
+  // and the native stack keeps every screen below the top mounted, so each new `ctx` redraws all of them. Nor is where
+  // the stack is: a screen's `params` are its own route's (stackHosts.tsx), and opening one redraws no other.
   const ctx: Ctx = useMemo(() => ({
     language,
     org,
     session,
-    params,
+    params: NO_PARAMS,
     go,
     back,
     home,
@@ -193,7 +194,6 @@ export function OrgWork(props: Who & {
     act,
     toast,
     details,
-    recent,
     openPassage,
     name,
     blocks,
@@ -208,7 +208,7 @@ export function OrgWork(props: Who & {
     openDev,
     isDev: IS_DEV,
     canSwitchPersona
-  }), [language, org, session, params, go, back, home, languageId, setLanguage, languages, act, toast, details, recent, openPassage,
+  }), [language, org, session, go, back, home, languageId, setLanguage, languages, act, toast, details, openPassage,
     name, blocks, inboxView, welcomeView, markWelcomed, acceptTerms, invite, firstContact, openOrganization, openDev, canSwitchPersona]);
   // The app lock's Forgot? signs out as Sign Out does (decisions.md 253).
   useAppLockSignOut(ctx);
@@ -276,16 +276,20 @@ export function OrgWork(props: Who & {
   const splitEmpty = split?.empty;
   const paneKey = useMemo(() => (splitKey !== undefined ? { key: splitKey, ...(splitEmpty ? { empty: splitEmpty } : {}) } : null),
     [splitKey, splitEmpty]);
-  const paneCtx: Ctx | null = split ? {
+  // Kept as the detail beside it changes, so opening one row after another does not redraw the list.
+  const { fromRoute } = nav;
+  const paneScreen = split?.list.screen;
+  const paneParams = split?.list.params;
+  const paneCtx = useMemo((): Ctx | null => (paneScreen && splitKey !== undefined ? {
     ...ctx,
-    params: split.list.params ?? {},
-    go: (to, params) => goFrom(split.list.screen, split.list.key, to, params),
-    back: () => nav.fromRoute(split.list.key, 'back', split.list),
+    params: paneParams ?? NO_PARAMS,
+    go: (to, params) => goFrom(paneScreen, splitKey, to, params),
+    back: () => fromRoute(splitKey, 'back', paneParams ? { screen: paneScreen, params: paneParams } : { screen: paneScreen }),
     openPassage: (unitId, inLanguage, extra) => {
       remember(unitId, inLanguage);
-      goFrom(split.list.screen, split.list.key, 'passage_record', { unitId, languageId: inLanguage, ...extra });
+      goFrom(paneScreen, splitKey, 'passage_record', { unitId, languageId: inLanguage, ...extra });
     }
-  } : null;
+  } : null), [ctx, paneScreen, splitKey, paneParams, goFrom, fromRoute, remember]);
   // The toast sits over the content, just above the top screen's footer, so it never covers its buttons.
   const [footers, setFooters] = useState<Record<string, number>>({});
   const reportFooter = useCallback((key: string, height: number) => {
@@ -312,6 +316,7 @@ export function OrgWork(props: Who & {
           <PaneKeyContext.Provider value={paneKey}>
           <FooterReportContext.Provider value={reportFooter}>
           <CtxContext.Provider value={ctx}>
+          <RecentPassagesContext.Provider value={recent}>
             <StudyPrefetch ctx={ctx} />
             {/* A book's download follows its files and the connection on every screen, and says once when one kept for later finished. */}
             <BookDownloadWatch ctx={ctx} />
@@ -349,6 +354,7 @@ export function OrgWork(props: Who & {
             {/* A local person's feedback waits on the phone as a signed-out person's does, and goes as theirs after first contact. */}
             <FeedbackHost ctx={ctx} screen={screen} signedIn={props.serverSession} />
             </View>
+          </RecentPassagesContext.Provider>
           </CtxContext.Provider>
           </FooterReportContext.Provider>
           </PaneKeyContext.Provider>

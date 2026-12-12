@@ -169,7 +169,17 @@ export function checkTeamReport(raw, { beats, isFile, known = new Map() }) {
   const headline = said(raw.headline, TEAM_LIMITS.headline);
   if (!headline) return null;
   const items = [], dropped = [], seen = new Set();
-  for (const [n, x] of (Array.isArray(raw.items) ? raw.items : []).entries()) {
+  // Past the limit, the recommended items stay first, then those to watch, then the rejected, and in each the topics
+  // take turns, so no topic loses all its items (a day's 4 topic teams can find more than TEAM_LIMITS.items). n stays
+  // each item's place in the lead's list.
+  const rank = (x) => ({ recommend: 0, watch: 1, reject: 2 })[isObj(x) ? x.decision : ''] ?? 1;
+  const turn = new Map();
+  const ordered = (Array.isArray(raw.items) ? raw.items : []).map((x, n) => {
+    const key = `${rank(x)} ${isObj(x) ? x.beat : ''}`;
+    turn.set(key, (turn.get(key) ?? -1) + 1);
+    return [n, x, turn.get(key)];
+  }).sort((a, b) => rank(a[1]) - rank(b[1]) || a[2] - b[2] || a[0] - b[0]);
+  for (const [n, x] of ordered) {
     const it = teamItem(x, beats, isFile);
     if (!it) { dropped.push(`items[${n}]: needs a title, found and why`); continue; }
     if (seen.has(it.tag)) { dropped.push(`items[${n}] ${it.tag}: the tag of another item`); continue; }
@@ -244,7 +254,7 @@ export function teamItemDescription(item, run) {
     ...(item.places.length || item.links.length ? ['', '**Evidence:**', ...item.places.map((p) => `- \`${p}\``), ...item.links.map((l) => `- ${l}`)] : []),
     ...(item.ask ? ['', `**Your choice:** ${item.ask.why}`, ...item.ask.choices.map((c, n) => `${n + 1}. ${c.label}${c.then ? `: ${c.then}` : ''}`), '', 'Choose on the ops dashboard (Research), or tell Claude there.'] : []),
     '',
-    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. Its rule decides whether it merges without a person or waits for a developer.' : 'a developer decides first.'}`,
+    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. Its rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs your choice, its card asks you.'}`,
     '',
     `[The run that found it](${run})`
   ].join('\n');

@@ -25,7 +25,8 @@ import { formatNumber, formatPercent } from '../i18n/format';
 import { DownloadKey, FillBanner, GroupDownloadButton, GroupOfflineBar, GroupStatusLine } from '../sync/offline';
 import { useBookOffline } from '../sync/useGroupOffline';
 
-import { keptOfflineMap, type KeptOffline } from '../sync/offlineText';
+import type { KeptOffline } from '../sync/offlineText';
+import { useKeptOffline } from '../sync/useKeptOffline';
 import { indexesFor } from '../sync/indexes';
 import { useOrgSummary } from '../reports/useOrgSummary';
 import { Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, PrimaryBtn, Screen, SearchField, SectionLabel, Sheet, ShowMore } from '../ui/kit';
@@ -573,7 +574,7 @@ function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: strin
 export function BookMap(ctx: Ctx) {
   const languageId = ctx.params['languageId'] ?? ctx.languageId;
   const state = openState(ctx.language, languageId);
-  const offline = keptOfflineMap(ctx);
+  const offline = useKeptOffline(ctx);
   const bookId = ctx.params['bookId'] ?? '';
   const initial = ctx.params['filter'];
   const [filter, setFilter] = useState<MapFilter>(isMapFilter(initial) ? initial : 'all');

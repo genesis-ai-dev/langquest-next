@@ -17,6 +17,7 @@ import { setStudyWanted, STUDY_FILES_OFFLINE, studyUrls } from './studyFiles';
 import { guideStoredFiles, setGuideFilesWanted, type GuideFile } from './guideFilesAhead';
 import { wishListWhole } from './prefetchModel';
 import { useSlowly } from '../ui/useSlowly';
+import { useKeptCounted } from '../sync/useKeptOffline';
 import { useVideosAhead } from './videosAhead';
 import { useVideoChoice } from './useVideoChoice';
 
@@ -26,7 +27,8 @@ const FOLLOW_MS = 3000;
 export function StudyPrefetch(props: { ctx: Ctx }) {
   const { ctx } = props;
   const state = ctx.language.state;
-  const { keptUnits, scope, keptOffline } = ctx.language.blobs;
+  const { keptUnits, scope } = ctx.language.blobs;
+  const counted = useKeptCounted(ctx);
   // Worked out when the scope or the kept units change, not on every render of the app root.
   // The default scope comes worked out from the phone's table too (decisions.md 143).
   const key = useMemo(() => {
@@ -52,7 +54,7 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
   const videosOn = useVideoChoice(ctx).on;
   // The guides' films too: the guides are looked up here already, so the finder does not look them up again.
   const videos = useVideosAhead(ctx, STUDY_FILES_OFFLINE ? unitIds : [], videosOn, guideSet);
-  const complete = wishListWhole({ open: !!state, counted: keptOffline !== null, unitIds, lookedUp }) && videos.ready;
+  const complete = wishListWhole({ open: !!state, counted, unitIds, lookedUp }) && videos.ready;
   useEffect(() => {
     if (!STUDY_FILES_OFFLINE) return;
     const next = new Map<string, string[]>();

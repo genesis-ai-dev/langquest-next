@@ -2,9 +2,9 @@
 // The research team, around Claude (.github/workflows/user-issues.yml job
 // `research`, docs/research-team.md). Plain Node, no packages.
 //
-// One time each day two leads (Claude) work, one after the other:
+// One time each day two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
 // - the search for the same mistake in other places (docs/agent-team.md "The research team"): a lead reads
-//   what the team fixed and what is open, and starts scouts that look in the code for the same mistake;
+//   what the team fixed and each fix's change, and its scouts look in the code for the same mistake;
 // - the team that looks ahead (scripts/research-team.mjs, scripts/research-run.mjs): a team for each topic of the
 //   day (a lead and its scouts) looks at known security holes, new versions and two more topics each day, and an
 //   editor writes the day's report.
@@ -18,7 +18,7 @@
 //                                                  a file of main; a Linear issue for each recommended item that has
 //                                                  none; then tells the Worker, for the dashboard
 //
-// The twins lead never reads what a person wrote and has no network. The team that looks ahead reads public web
+// The twins team never reads what a person wrote and has no web. The team that looks ahead reads public web
 // pages, and so it gets neither the watch's issues nor a shell: only its own items of earlier runs, the code and
 // the facts. So nothing of a person's can reach its report, a Linear issue it files or this public repository's logs.
 import { execFileSync } from 'node:child_process';
@@ -101,7 +101,7 @@ export function itemDescription(item, run) {
     '**Where:**',
     ...item.places.map((p) => `- \`${p}\``),
     '',
-    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'a developer decides what to do first.'}`,
+    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs a choice, its card asks a developer.'}`,
     '',
     `[The run that found it](${run})`
   ].join('\n');
@@ -256,7 +256,7 @@ async function report(dir) {
   // Only counts reach this public log: the words go to the Worker and to Linear.
   const all = [...(twins?.items ?? []), ...(team?.items ?? [])];
   const c = counts(all);
-  console.log(`research: ${c.recommended} recommended (${c.toFix} for the fix team, ${c.toAsk} for a developer), ${c.watching} to watch, ${c.rejected} rejected`);
+  console.log(`research: ${c.recommended} recommended for the fix team (${c.toAsk} need a choice), ${c.watching} to watch, ${c.rejected} rejected`);
   if (failed) throw new Error(`${failed} Linear calls failed; those items are filed by the next run`);
 }
 

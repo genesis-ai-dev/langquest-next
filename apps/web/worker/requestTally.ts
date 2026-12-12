@@ -15,7 +15,7 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  */
 type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
-  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'bible_brain' | 'ops' | 'other';
+  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'bible_brain' | 'source_audio' | 'ops' | 'other';
 
 /**
  * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
@@ -50,18 +50,23 @@ export function routeClass(method: string, path: string): RouteClass | null {
   // Bible Brain through our server (bible.ts): an answer not yet in the cache waits on Faith Comes By Hearing,
   // 0.4 to 8 s a call, and a Bible's details or the list of languages take several calls. Timed in `other`, a
   // person keeping a book's audio offline or looking through Bibles made people's pages look slow (LAN-328).
+  // A Bible request that did call FCBH is counted as `bible_brain` instead (`counted`, LAN-382).
   if (path.startsWith('/api/bible/')) return 'bible';
+  // A library source's audio file passed through to a browser (sourceAudio.ts): every one waits on the source's
+  // own host (OpenBible, Aquifer), with no cache, so its time is that host's, not ours (LAN-382).
+  if (path === '/api/source-audio') return 'source_audio';
   if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
   return null;
 }
 
 /**
- * The route a request is timed under, once it has been answered. A Bible request that had to ask Bible Brain
- * (an answer not yet in our cache, bible.ts `calledBibleBrain`) is `bible_brain`; one our cache answered stays
- * `bible`. Bible Brain answers a call in 0.4 to 8 s, so its wait is counted apart from ours (LAN-382).
+ * The route a request is timed under, once it is answered. A Bible request that waited on Faith Comes By Hearing
+ * (an answer not yet in our cache, or an audio file passed through) is `bible_brain`: 0.4 to 8 s a call, which is
+ * the outside service's time, not ours (LAN-382: a first answer took 1.1 to 1.7 s, the same answer from the
+ * cache 0.1 to 0.2 s). `bible` keeps the answers from our cache, so a slow cache or token check still shows.
  */
-export function timedRoute(route: RouteClass | null, calledBibleBrain: boolean): RouteClass | null {
-  return route === 'bible' && calledBibleBrain ? 'bible_brain' : route;
+export function counted(route: RouteClass, waitedOnBibleBrain: boolean): RouteClass {
+  return route === 'bible' && waitedOnBibleBrain ? 'bible_brain' : route;
 }
 
 /**

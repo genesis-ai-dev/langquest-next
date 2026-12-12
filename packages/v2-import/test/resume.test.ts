@@ -101,3 +101,29 @@ describe('a file v2 did not have', () => {
     expect(looksFor(old, now, true, now - 31 * 24 * HOUR)).toBe(false);
   });
 });
+
+describe('what a 15-minute pass asks v2 for', () => {
+  const at = (hhmm: string) => new Date(`2026-10-21T${hhmm}:00Z`);
+  async function askedSince(lastPass: Date, now: Date) {
+    const asked: Date[] = [];
+    const deps = {
+      target: { plan: async () => ({ placements: [], passes: [], links: [] }), cursor: async (_name: string, value?: Date) => value ?? lastPass },
+      v2: { changedSince: async (since: Date) => { asked.push(since); return new Set<string>(); }, projects: async () => [] },
+      now: () => now.getTime()
+    } as unknown as PassDeps;
+    await sync(deps);
+    return asked;
+  }
+
+  it('is the last hour, so a project changed once is not read whole all day', async () => {
+    expect(await askedSince(at('10:15'), at('10:30'))).toEqual([at('09:15')]);
+    expect(await askedSince(at('10:00'), at('10:45'))).toEqual([at('09:00')]);
+  });
+
+  it('is the last day on the first pass of each hour: a change made on a phone offline carries the phone\'s old time', async () => {
+    expect(await askedSince(at('09:45'), at('10:00'))).toEqual([new Date('2026-10-20T09:45:00Z')]);
+    // However the hour was missed: a pass that failed, or a job that stopped, left the last one's time where it was.
+    expect(await askedSince(at('09:45'), at('10:20'))).toEqual([new Date('2026-10-20T09:45:00Z')]);
+    expect(await askedSince(new Date('2026-10-20T10:15:00Z'), at('10:30'))).toEqual([new Date('2026-10-19T10:15:00Z')]);
+  });
+});

@@ -56,10 +56,10 @@ export function SyncStatus(ctx: Ctx) {
   const { ins, orgIns, refused, rates } = useSyncInspection(language, org, (e) => ctx.toast(failure('sync inspect', e), 'problem'));
   const [busy, setBusy] = useState(false);
   const offline = language.online === false;
-  const offlineSummaryNow = useOfflineSummary(ctx);
+  const offlineSummaryNow = useOfflineSummary();
   const rejected = refusedHere(ins, orgIns, refused);
   // Teammates' work this phone carries that the server refused whole (docs/nearby-sync-plan.md section 6).
-  const deliveries = useDeliveryRefusals(ctx);
+  const { list: deliveries, tryNow: deliverNow } = useDeliveryRefusals(ctx);
   const standing = syncStanding(language, useSignInBlocked());
   const folds = useFolds(foldsOpenAtFirst(ctx.params['open']));
   const { work, moving: movingUp } = useUploadState(ctx);
@@ -81,7 +81,7 @@ export function SyncStatus(ctx: Ctx) {
   const syncNow = async () => {
     setBusy(true);
     // Waits from failures end here, both ways: a person asking to sync means now.
-    try { await Promise.all([language.sync(), org.sync()]); language.triggerUpload(); language.triggerDownload(); }
+    try { await deliverNow(); await Promise.all([language.sync(), org.sync()]); language.triggerUpload(); language.triggerDownload(); }
     catch (e) { ctx.toast(failure('sync now', e), 'problem'); }
     finally { setBusy(false); }
   };

@@ -19,12 +19,13 @@
 // only in their folder (RESEARCH_OUT). This script reads what they wrote as data, and code checks it again in the
 // report step. Locally (no RESEARCH_USER) they run as you.
 
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BEATS, EDITOR, LEAD, MAX_PARTS, TEAM_MINUTES } from './research-team.mjs';
 import { checkPrompt, checkSystem, editorPrompt, editorSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
+import { diffText, fixesOf, TWINS_LEAD, TWINS_MINUTES, TWINS_SCOUT, TWINS_TOOLS, twinsCheckPrompt, twinsCheckSystem, twinsPlanPrompt, twinsPlanSystem, twinsScoutPrompt, twinsScoutSystem, twinsScouts } from './research-twins.mjs';
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -100,7 +101,7 @@ const log = (...a) => console.log(...a);
 let toolsSaid = false;
 
 /** A limit on how many sessions run at the same time. */
-function limiter(max) {
+export function limiter(max) {
   let running = 0;
   const waiting = [];
   return async (fn) => {
@@ -119,10 +120,10 @@ function limiter(max) {
  * One Claude session, as the agents' user when there is one. Resolves { ok, timedOut, minutes, turns }. A session
  * past its minutes gets SIGTERM, and SIGKILL 20 seconds later.
  */
-function claudeSession({ env, model, effort, system, prompt, minutes, label }) {
+function claudeSession({ env, model, effort, system, prompt, minutes, label, tools = TOOLS }) {
   const { token, bin, user, work, out } = env;
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
-    '--tools', TOOLS.join(','), '--allowedTools', ...TOOLS, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--tools', tools.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
     '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', system];
   const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
   const [cmd, cmdArgs, opts] = user
@@ -185,10 +186,8 @@ export function readAgentJson(path) {
 
 // ------------------------------------------------------------------------------------------ the team
 
-async function team(dir) {
-  const run = readAgentJson(join(dir, 'run.json'));
-  const beats = (Array.isArray(run?.beats) ? run.beats : []).filter((b) => Object.hasOwn(BEATS, b));
-  if (!beats.length) throw new Error('no topics today (run.json): the facts step said there is no work');
+/** Where the agents run and write, from the step's environment. */
+function agentsEnv(dir, who) {
   const env = {
     token: process.env.CLAUDE_CODE_OAUTH_TOKEN || '',
     bin: process.env.CLAUDE_BIN || 'claude',
@@ -196,44 +195,66 @@ async function team(dir) {
     work: resolve(process.env.RESEARCH_WORK || process.cwd()),
     out: resolve(process.env.RESEARCH_OUT || join(dir, 'out'))
   };
-  if (!env.token) throw new Error('no CLAUDE_CODE_OAUTH_TOKEN: the topic teams cannot start');
-  const { out, user } = env;
-  // The agents' folder: theirs to write, with today's facts in it.
-  const folders = [out, ...beats.flatMap((b) => [topicDir(out, b), `${topicDir(out, b)}/scouts`])];
-  const files = ['facts.md', 'context.md', 'beats.md'];
+  if (!env.token) throw new Error(`no CLAUDE_CODE_OAUTH_TOKEN: ${who} cannot start`);
+  return env;
+}
+
+/** The agents' folder, made again: `folders` theirs to write, each [from, to] of `files` theirs to read. */
+function prepare({ out, user }, folders, files) {
   if (user) {
     spawnSync('sudo', ['rm', '-rf', out]);
     spawnSync('sudo', ['install', '-d', '-o', user, '-m', '755', ...folders]);
-    for (const f of files) spawnSync('sudo', ['install', '-o', user, '-m', '644', join(dir, f), join(out, f)]);
+    for (const [from, to] of files) spawnSync('sudo', ['install', '-D', '-o', user, '-m', '644', from, to]);
   } else {
     rmSync(out, { recursive: true, force: true });
     for (const f of folders) mkdirSync(f, { recursive: true });
-    for (const f of files) copyFileSync(join(dir, f), join(out, f));
+    for (const [from, to] of files) {
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(from, to);
+    }
   }
+}
+
+async function team(dir) {
+  const run = readAgentJson(join(dir, 'run.json'));
+  const beats = (Array.isArray(run?.beats) ? run.beats : []).filter((b) => Object.hasOwn(BEATS, b));
+  if (!beats.length) throw new Error('no topics today (run.json): the facts step said there is no work');
+  const env = agentsEnv(dir, 'the topic teams');
+  const { out } = env;
+  // The agents' folder: theirs to write, with today's facts in it.
+  prepare(env, [out, ...beats.flatMap((b) => [topicDir(out, b), `${topicDir(out, b)}/scouts`])], ['facts.md', 'context.md', 'beats.md'].map((f) => [join(dir, f), join(out, f)]));
 
   const t0 = Date.now();
   const used = () => (Date.now() - t0) / 60_000;
   const usage = [];
   const slot = limiter(MAX_SESSIONS);
-  const session = (o) => slot(() => claudeSession({ env, ...o }));
+  // A session's options are made when its slot opens, so a session that waited gets the time that is left (LAN-412).
+  const session = (make) => slot(async () => {
+    const o = make();
+    return o ? claudeSession({ env, ...o }) : null;
+  });
 
   async function topic(beat) {
     const b = BEATS[beat];
     const dirOf = topicDir(out, beat);
-    const plan = await session({ model: LEAD.model, effort: LEAD.plan.effort, system: planSystem({ out, beat }), prompt: planPrompt({ out, beat }), minutes: LEAD.plan.minutes, label: `${beat} lead` });
+    const plan = await session(() => ({ model: LEAD.model, effort: LEAD.plan.effort, system: planSystem({ out, beat }), prompt: planPrompt({ out, beat }), minutes: LEAD.plan.minutes, label: `${beat} lead` }));
     usage.push({ role: 'plan', beat, model: LEAD.model, ...plan });
     const scouts = scoutsOf(readAgentJson(`${dirOf}/plan.json`), beat);
     log(`${beat}: ${scouts.length} scouts start (${b.model})${plan.ok ? '' : ', with the parts as written (the lead left no plan)'}`);
     await Promise.all(scouts.map(async (s, i) => {
       const n = i + 1;
-      const minutes = minutesFor('scout', used(), beat);
-      if (minutes < 3) return usage.push({ role: 'scout', beat, model: b.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
-      const r = await session({ model: b.model, effort: b.effort, system: scoutSystem({ out, beat, n, minutes }), prompt: scoutPrompt({ beat, n, part: s.part, focus: s.focus }), minutes, label: `${beat} scout ${n}` });
+      const r = await session(() => {
+        const minutes = minutesFor('scout', used(), beat);
+        return minutes < 3 ? null : { model: b.model, effort: b.effort, system: scoutSystem({ out, beat, n, minutes }), prompt: scoutPrompt({ beat, n, part: s.part, focus: s.focus }), minutes, label: `${beat} scout ${n}` };
+      });
+      if (!r) return usage.push({ role: 'scout', beat, model: b.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
       usage.push({ role: 'scout', beat, model: b.model, ...r, ok: r.ok || !!readAgentJson(`${dirOf}/scouts/${n}.json`) });
     }));
     const missing = scouts.map((_, i) => i + 1).filter((n) => !readAgentJson(`${dirOf}/scouts/${n}.json`));
-    const minutes = minutesFor('check', used());
-    const check = await session({ model: LEAD.model, effort: LEAD.check.effort, system: checkSystem({ out, beat, minutes }), prompt: checkPrompt({ out, beat, missing }), minutes, label: `${beat} lead` });
+    const check = await session(() => {
+      const minutes = minutesFor('check', used());
+      return { model: LEAD.model, effort: LEAD.check.effort, system: checkSystem({ out, beat, minutes }), prompt: checkPrompt({ out, beat, missing }), minutes, label: `${beat} lead` };
+    });
     usage.push({ role: 'check', beat, model: LEAD.model, ...check, ok: check.ok || !!readAgentJson(`${dirOf}/report.json`) });
     log(`${beat}: done at minute ${Math.round(used())}`);
   }
@@ -241,10 +262,12 @@ async function team(dir) {
   log(`topic teams start: ${beats.join(', ')}`);
   await Promise.all(beats.map(topic));
   const missing = beats.filter((b) => !readAgentJson(`${topicDir(out, b)}/report.json`));
-  const minutes = minutesFor('editor', used());
-  const ed = await session({ model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' });
+  const ed = await session(() => {
+    const minutes = minutesFor('editor', used());
+    return { model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' };
+  });
   usage.push({ role: 'editor', beat: null, model: EDITOR.model, ...ed });
-  if (user) spawnSync('sudo', ['pkill', '-KILL', '-u', user]);
+  if (env.user) spawnSync('sudo', ['pkill', '-KILL', '-u', env.user]);
 
   // What the team wrote, for the report step: each topic's report and the day's report.
   mkdirSync(join(dir, 'scouts'), { recursive: true });
@@ -267,7 +290,84 @@ async function team(dir) {
   log(`the topic teams took ${wall} minutes; ${topics.filter(([, t]) => t?.lead === 'ok').length} of ${beats.length} topic reports checked by their lead; editor ${day ? 'ok' : 'failed'}`);
 }
 
-const COMMANDS = { team };
+// ------------------------------------------------------------------------------------------ the twins search
+
+/** The change of pull request `pr` on main, from git, or null when this checkout does not hold its merge. */
+export function fixChange(pr, git = (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })) {
+  try {
+    const sha = git(['log', '-n1', '--format=%H', '-E', `--grep=^Merge pull request #${pr}( |$)`, `--grep=\\(#${pr}\\)$`, 'HEAD']).trim();
+    if (!/^[0-9a-f]{40}$/.test(sha)) return null;
+    return { stat: git(['diff', '--stat', `${sha}^1`, sha]), patch: git(['diff', `${sha}^1`, sha, '--', '.', ':(exclude)package-lock.json']) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The search for the same mistake in other places, as a team: its lead plans, its scouts search side by side,
+ * its lead checks and writes <dir>/report.json for scripts/agent-research.mjs report. <dir> is the facts step's
+ * folder (.research), with facts.json. The agents read facts.json and the change of each fix, and have no web.
+ */
+async function twins(dir) {
+  const facts = readAgentJson(join(dir, 'facts.json'));
+  if (!facts) throw new Error('no facts.json: the facts step said there is no work');
+  const env = agentsEnv(dir, 'the twins search');
+  const { out } = env;
+  // Each fix's change, from git here (the agents have no shell), as files the lead reads.
+  const stage = join(dir, 'twins-in');
+  rmSync(stage, { recursive: true, force: true });
+  mkdirSync(join(stage, 'fixes'), { recursive: true });
+  const shown = [];
+  for (const { issue, pr } of fixesOf(facts)) {
+    const c = fixChange(pr);
+    if (!c) continue;
+    writeFileSync(join(stage, 'fixes', `${issue}.diff`), diffText({ issue, pr, ...c }));
+    shown.push(`- ${issue}: pull request ${pr}, in fixes/${issue}.diff`);
+  }
+  writeFileSync(join(stage, 'fixes.md'), `# The change of each fix\n\n${shown.length ? shown.join('\n') : 'No issue of facts.json has a fix on main in this checkout.'}\n`);
+  const files = [[join(dir, 'facts.json'), join(out, 'facts.json')], [join(stage, 'fixes.md'), join(out, 'fixes.md')],
+    ...shown.map((l) => l.slice(2, l.indexOf(':'))).map((issue) => [join(stage, 'fixes', `${issue}.diff`), join(out, 'fixes', `${issue}.diff`)])];
+  prepare(env, [out, join(out, 'scouts')], files);
+  log(`twins search: ${(facts.issues ?? []).length} issues, the change of ${shown.length} ${shown.length === 1 ? 'fix' : 'fixes'}`);
+
+  const t0 = Date.now();
+  const used = () => (Date.now() - t0) / 60_000;
+  const usage = [];
+  const run = (o) => claudeSession({ env, tools: TWINS_TOOLS, ...o });
+  const plan = await run({ model: TWINS_LEAD.model, effort: TWINS_LEAD.plan.effort, system: twinsPlanSystem({ out }), prompt: twinsPlanPrompt({ out }), minutes: TWINS_LEAD.plan.minutes, label: 'twins lead' });
+  usage.push({ role: 'plan', model: TWINS_LEAD.model, ...plan });
+  const rawPlan = readAgentJson(join(out, 'plan.json'));
+  const scouts = twinsScouts(rawPlan);
+  log(`twins: ${scouts.length} scouts start${rawPlan ? '' : ' (the lead left no plan)'}`);
+  await Promise.all(scouts.map(async (scout, i) => {
+    const n = i + 1;
+    const own = TWINS_SCOUT[scout.model];
+    const minutes = Math.max(0, Math.min(own.minutes, TWINS_MINUTES - used() - TWINS_LEAD.check.minutes - 1));
+    if (minutes < 3) return usage.push({ role: 'scout', model: scout.model, ok: false, timedOut: false, minutes: 0, turns: 0, tools: 0, note: 'no time left' });
+    const r = await run({ model: scout.model, effort: own.effort, system: twinsScoutSystem({ out, n, minutes }), prompt: twinsScoutPrompt({ n, scout }), minutes, label: `twins scout ${n}` });
+    usage.push({ role: 'scout', model: scout.model, ...r, ok: r.ok || !!readAgentJson(join(out, 'scouts', `${n}.json`)) });
+  }));
+  const missing = scouts.map((_, i) => i + 1).filter((n) => !readAgentJson(join(out, 'scouts', `${n}.json`)));
+  // With no plan and no scouts, the check is the whole search: the lead searches itself, with the time left.
+  const minutes = Math.max(5, Math.min(scouts.length ? TWINS_LEAD.check.minutes : TWINS_LEAD.check.minutes + TWINS_SCOUT.sonnet.minutes, TWINS_MINUTES - used()));
+  const check = await run({ model: TWINS_LEAD.model, effort: TWINS_LEAD.check.effort, system: twinsCheckSystem({ out, minutes }), prompt: twinsCheckPrompt({ out, scouts: scouts.length, missing }), minutes, label: 'twins lead' });
+  const report = readAgentJson(join(out, 'report.json'));
+  usage.push({ role: 'check', model: TWINS_LEAD.model, ...check, ok: check.ok || !!report });
+  if (env.user) spawnSync('sudo', ['pkill', '-KILL', '-u', env.user]);
+  // The report, for the report step; the agents' folder goes, so the topic teams with the web never read facts.json.
+  if (report) writeFileSync(join(dir, 'report.json'), JSON.stringify(report));
+  else log('::warning::the twins lead wrote no report.json');
+  if (env.user) spawnSync('sudo', ['rm', '-rf', out]);
+  else rmSync(out, { recursive: true, force: true });
+  rmSync(stage, { recursive: true, force: true });
+  const wall = Math.round(used() * 10) / 10;
+  writeFileSync(join(dir, 'twins-usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
+  // Only counts reach this public log.
+  for (const u of usage) log(`twins ${u.role}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  log(`the twins search took ${wall} minutes; ${scouts.length - missing.length} of ${scouts.length} scouts left notes; report ${report ? 'written' : 'missing'}`);
+}
+
+const COMMANDS = { team, twins };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir] = process.argv.slice(2);

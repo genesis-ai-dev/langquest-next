@@ -18,12 +18,14 @@ export interface LetInHandle {
   daysLeft: { days: number; warn: boolean } | null;
   /** Whether this phone can give a whole starting copy (`copyReadyOf`), and how far a fill has come; null while read. */
   copyReady: LetInCopyReady | null;
+  /** The organization's other languages this phone holds a pass for (`passLanguagesBesides`): the new person joins the open one only. */
+  otherLanguages: string[];
   actions: { choose(roleId: string): void; work(bookId: string | null): void; show(): void; answer(yes: boolean): void; newCode(): void; askPermissions(): void; openSettings(): void };
 }
 
 const NOTHING = (): void => undefined;
 const NOT_HERE: LetInHandle = {
-  whyNot: 'not-in-build', roles: [], state: LET_IN_START, code: null, secondsLeft: 0, worn: false, permit: null, daysLeft: null, copyReady: null,
+  whyNot: 'not-in-build', roles: [], state: LET_IN_START, code: null, secondsLeft: 0, worn: false, permit: null, daysLeft: null, copyReady: null, otherLanguages: [],
   actions: { choose: NOTHING, work: NOTHING, show: NOTHING, answer: NOTHING, newCode: NOTHING, askPermissions: NOTHING, openSettings: NOTHING }
 };
 

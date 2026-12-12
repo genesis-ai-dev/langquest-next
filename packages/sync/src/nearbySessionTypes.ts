@@ -352,6 +352,11 @@ export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
  * must say it; else the documents go where `docs-after-events` puts them, as an older phone expects.
  */
 export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
+/**
+ * This phone reads messages packed for the Bluetooth pipe (2026-12-11, nearbyPack.ts): the long ones come to about half
+ * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.
+ */
+export const PACKED_ABILITY = 'packed';
 /** The characters of documents one session takes over the Bluetooth pipe (20 to 70 KB/s), past which the rest waits for the next. */
 export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
 
@@ -361,7 +366,7 @@ export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
  * recordings. Files go most wanted first, and the rest wait for the next meeting. Share nearby, which
  * the person opened to spend the time, and a join have no limit. Checked against what has moved,
  * never a file's size before it moves (mostly not known), so a session always moves at least one file
- * and can go past it by one.
+ * and can go past it by the few on their way at once (`NEARBY_WORKER.concurrency`).
  */
 export const NEARBY_OPEN_FILE_BYTES = 100 * 1024 * 1024;
 /**

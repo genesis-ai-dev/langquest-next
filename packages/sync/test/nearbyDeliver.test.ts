@@ -1,6 +1,6 @@
 import { emptyLanguageState, foldLanguage, newCommandId, type AnyEvent } from '@langquest-next/core';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
-import { deliveryRefusals } from '../src/nearbyDeliver';
+import { deliverRefusedNow, deliveryRefusals } from '../src/nearbyDeliver';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256 } from '../src/testing/memoryNearbyLink';
 import type { AppendResult, EventStore, RelayAnswer, Transport } from '../src/types';
@@ -152,7 +152,8 @@ describe.each(STORES)('delivery on the %s store', (_name, make) => {
 
   it('leaves every row nearby when the relay says not yet, refuses a batch whole, or the server is too old for this build', async () => {
     const u = unitBy(sam, 'u1');
-    const client = await carrier();
+    const wall = { now: NOW };
+    const client = await carrier({ now: () => wall.now });
     await take(client, sam, 1, [u]);
     server.relayBehind = true;
     await client.sync();
@@ -166,20 +167,75 @@ describe.each(STORES)('delivery on the %s store', (_name, make) => {
     expect((await client.sync()).tooOld).toBe(true);
     expect(await statusOf(store, u.id)).toBe('nearby');
     server.minClientVersion = 0;
+    wall.now += 60_000;
     await client.sync();
     expect(await statusOf(store, u.id)).toBe('confirmed');
   });
 
   it('keeps why the relay refused a batch whole, by batch, for Sync to show, until that batch goes or is gone', async () => {
-    const client = await carrier();
+    const wall = { now: NOW };
+    const client = await carrier({ now: () => wall.now });
     await take(client, sam, 1, [unitBy(sam, 'u1')]);
     await take(client, bob, 1, [unitBy(bob, 'b1')]);
     server.relayCheck = async (_o, _s, b) => (JSON.parse(b.manifest).actorId === 'sam' ? 'chain: unknown certificate key' : null);
     await client.sync();
     expect(await deliveryRefusals(client, { orgId: ORG, streamId: LANG })).toEqual([{ actorId: 'sam', reason: 'chain: unknown certificate key' }]);
     server.relayCheck = null;
+    wall.now += 60_000;
     await client.sync();
     expect(await deliveryRefusals(client, { orgId: ORG, streamId: LANG })).toEqual([]);
+  });
+
+  // Why: a sync can run many times a minute, and each sent a refused batch, up to 512 KB, whole again.
+  it('a batch refused whole waits longer each time before it goes again, and Sync now sends it at once', async () => {
+    const wall = { now: NOW };
+    const client = await carrier({ now: () => wall.now });
+    const u = unitBy(sam, 'u1');
+    await take(client, sam, 1, [u]);
+    server.relayCheck = async () => 'you cannot read this language';
+    const at = { orgId: ORG, streamId: LANG };
+    const goesAt = async (after: number) => {
+      wall.now += after;
+      const before = server.relayCalls;
+      await client.sync();
+      return server.relayCalls > before;
+    };
+    expect(await goesAt(0)).toBe(true);
+    // One minute, five, fifteen, then an hour each time.
+    for (const minutes of [1, 5, 15, 60, 60]) {
+      expect(await goesAt(minutes * 60_000 - 1), `${minutes} min, less a moment`).toBe(false);
+      expect(await goesAt(1), `${minutes} min`).toBe(true);
+    }
+    // Still shown while it waits, and never counted as lost.
+    expect(await deliveryRefusals(client, at)).toEqual([{ actorId: 'sam', reason: 'you cannot read this language' }]);
+    expect(await statusOf(store, u.id)).toBe('nearby');
+    expect(await goesAt(0)).toBe(false);
+    await deliverRefusedNow(client, at);
+    expect(await goesAt(0)).toBe(true);
+    expect(await goesAt(0)).toBe(false);
+    // A clock set back by days does not hold it.
+    wall.now -= 3 * 86_400_000;
+    server.relayCheck = null;
+    expect(await goesAt(0)).toBe(true);
+    expect(await statusOf(store, u.id)).toBe('confirmed');
+  });
+
+  it('refused batches take no turns from the rest, and a wait kept by an older build is none', async () => {
+    const client = await carrier();
+    for (let i = 1; i <= 25; i++) await take(client, sam, i, [unitBy(sam, `r${i}`, { at: NOW + i })]);
+    const last = unitBy(bob, 'b1', { at: NOW + 100 });
+    await take(client, bob, 1, [last]);
+    server.relayCheck = async (_o, _s, b) => (JSON.parse(b.manifest).actorId === 'sam' ? 'chain: unknown certificate key' : null);
+    await client.sync();
+    expect(await statusOf(store, last.id)).toBe('nearby');
+    // The 25 refused wait, so Bob's goes.
+    await client.sync();
+    expect(await statusOf(store, last.id)).toBe('confirmed');
+    // As a build before 2026-12-11 wrote it: no tries, no time.
+    const calls = server.relayCalls;
+    await client.writeNearbyMeta({ [`nearbyRelayRefused:${ORG}/${LANG}`]: JSON.stringify({ [`${sam.key} 1`]: { actorId: 'sam', reason: 'chain: unknown certificate key' } }) });
+    await client.sync();
+    expect(server.relayCalls).toBe(calls + 25);
   });
 
   it('a revoked key\'s earlier work goes up and its later work is refused for good, one by one (Carl\'s answer 4)', async () => {

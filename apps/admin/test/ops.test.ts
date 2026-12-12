@@ -7,7 +7,7 @@ import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
-  tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
@@ -163,10 +163,16 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
-    // A Bible request that had to ask Bible Brain waits on Bible Brain, not on us: its time does not warn, its failures do (LAN-382).
-    expect(workerAlerts(routeRows({ bible_brain_2xx: 100, bible_brain_lt1s: 50, bible_brain_lt10s: 45, bible_brain_over10s: 5 }))).toEqual([]);
-    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => [a.level, a.subject])).toEqual([['problem', 'bible_brain']]);
-    expect(routeRows({ bible_2xx: 60, bible_lt100ms: 60, bible_brain_2xx: 40, bible_brain_lt10s: 40 }).map((r) => [r.route, r.requests])).toEqual([['bible', 60], ['bible_brain', 40]]);
+    // A Bible request that waited on Bible Brain itself is that outside service's time, not ours (LAN-382): no slow
+    // warning, while a slow answer from our cache still warns, and a Bible Brain request that fails still warns.
+    const bibles = routeRows({ bible_2xx: 60, bible_lt100ms: 40, bible_lt1s: 20, bible_brain_2xx: 60, bible_brain_lt1s: 30, bible_brain_lt10s: 28, bible_brain_over10s: 2 });
+    expect(bibles.map((r) => r.route)).toEqual(['bible', 'bible_brain']);
+    expect(bibles[1]).toMatchObject({ requests: 60, lt10s: 28, over10s: 2 });
+    expect(workerAlerts(bibles)).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => a.subject)).toEqual(['bible_brain']);
+    // A library source's audio waits on the source's own host, the same way.
+    expect(workerAlerts(routeRows({ source_audio_2xx: 100, source_audio_lt1s: 50, source_audio_lt10s: 50 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ source_audio_2xx: 90, source_audio_5xx: 10 })).map((a) => a.subject)).toEqual(['source_audio']);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
@@ -356,6 +362,16 @@ describe('reading as diag_reader', () => {
     expect(s.videofeedback).toMatchObject({ state: 'off', setup: expect.stringContaining('20261029120000_tutorial_feedback.sql') });
     expect(s.userissues).toMatchObject({ state: 'off', setup: expect.stringContaining('20261103204500_user_issues_fixed.sql') });
     expect(s.nearby).toMatchObject({ state: 'off', setup: expect.stringContaining('20261124110000_ops_nearby.sql') });
+  });
+
+  it('reads the user issues by themselves as it reads them with the rest, and nothing else', async () => {
+    const asked: string[] = [];
+    const answers = fakeQuery([['ops_user_issues()', { issues: [], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null }], ['ops_user_issue_notes', { 'LAN-9': [] }]]);
+    const alone = await userIssuesSection((async (text: string) => { asked.push(text); return answers(text); }) as Query);
+    const { userissues } = await opsSections(answers);
+    expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
+    expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

@@ -9,7 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { RequestTally, routeClass, timedRoute } from './requestTally';
+import { counted, RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -18,6 +18,7 @@ import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
 import { isOpsPath, toOps } from './ops';
+import { edgeCached, type Edge } from './edgeCache';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
 import { githubOidc } from './githubOidc';
@@ -137,21 +138,18 @@ let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
 /** The app's Worker: `/api/*` here, everything else is the built page. */
 export default {
   async fetch(request, env, ctx) {
-    const kind = routeClass(request.method, new URL(request.url).pathname);
+    const route = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
     const began = Date.now();
-    // Whether this request asked Bible Brain itself, not only our cache (requestTally.ts `timedRoute`).
-    const asked = { bibleBrain: false };
+    const waits: Waits = { bibleBrain: false };
     try {
-      response = await serve(request, env, ctx, asked);
+      response = await serve(request, env, ctx, waits);
     } catch (e) {
-      const route = timedRoute(kind, asked.bibleBrain);
-      if (route) tally.add(route, 500, Date.now() - began);
+      if (route) tally.add(counted(route, waits.bibleBrain), 500, Date.now() - began);
       flushTally(env, ctx);
       throw e;
     }
-    const route = timedRoute(kind, asked.bibleBrain);
-    if (route) tally.add(route, response.status, Date.now() - began);
+    if (route) tally.add(counted(route, waits.bibleBrain), response.status, Date.now() - began);
     flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
@@ -233,9 +231,13 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
+/** What one request waited on outside our own server, for the tally (`counted` in requestTally.ts). */
+interface Waits { bibleBrain: boolean }
+
 /** Everything but the tally: `/api/*` here, everything else is the built page. */
-async function serve(request: Request, env: Env, ctx: ExecutionContext, asked: { bibleBrain: boolean }): Promise<Response> {
+async function serve(request: Request, env: Env, ctx: ExecutionContext, waits: Waits): Promise<Response> {
   const url = new URL(request.url);
+  const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
   if (url.pathname === '/connect' && request.method === 'GET') {
@@ -254,23 +256,25 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, asked: {
     const [{ videosPage, pageVideos }, { pageLanguage }] = await Promise.all([import('./videosPage'), import('./i18n/pages')]);
     const language = pageLanguage(request);
     // A database that cannot say gives the page without its list (tutorialVideoReads logs why).
-    return videosPage(language, await tutorialVideoReads(env).list(language).then(pageVideos, () => null));
+    return edgeCached(`videos/${language}`, edge, async () => videosPage(language, await tutorialVideoReads(env).list(language).then(pageVideos, () => null)));
   }
   // The videos the help page can link, in the app's language (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md): the same list as /videos, as JSON, with each screen's videos.
   if (url.pathname === '/api/tutorial-links' && request.method === 'GET') {
     const [{ pageVideos }, { pageLanguage }, { SCREEN_TUTORIALS }] = await Promise.all([import('./videosPage'), import('./i18n/pages'), import('./tutorialScreens')]);
     const language = pageLanguage(request);
-    let data: unknown;
-    try {
-      data = await tutorialVideoReads(env).list(language);
-    } catch {
-      return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
-    }
     // Only the language asked for: a language with no approved catalog is answered in English, and its people get no English video (docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
     const exact = url.searchParams.get('lang') === language;
-    const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
-    // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
-    return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+    return edgeCached(`tutorial-links/${language}${exact ? '' : '/none'}`, edge, async () => {
+      let data: unknown;
+      try {
+        data = await tutorialVideoReads(env).list(language);
+      } catch {
+        return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
+      }
+      const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
+      // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
+      return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+    });
   }
   // Each platform's lowest version that may still sync (storeReleases.ts): store versions only, so public; scripts/server-calls.mjs reads it.
   if (url.pathname === '/api/version-floor' && request.method === 'GET') {
@@ -334,7 +338,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, asked: {
       });
       return globalViewerOnCached(who.profileId, who.aal);
     },
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p), calledBibleBrain: () => { asked.bibleBrain = true; } },
+    edge,
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, onBibleBrain: () => { waits.bibleBrain = true; } },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),
