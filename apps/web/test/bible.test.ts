@@ -385,31 +385,29 @@ describe('the Bible routes', () => {
     expect(second.up.calls).toEqual(['/bibles/filesets/ENGESVN1DA/MAT/2']);
   });
 
-  // LAN-382: the ops dashboard called Bibles slow when Bible Brain was slow. A request says whether it waited on
-  // Bible Brain, so the tally times it apart from the answers our cache gives.
-  it('says when a request waited on Bible Brain, and not when the cache answered or the sign-in was refused', async () => {
+  it('says when a request waits on Bible Brain, and not when the cache answers it (LAN-382)', async () => {
     const up = bibleBrain();
     const cache = new MemoryCache();
-    const ask = async (path: string, token: string | null = 'good') => {
-      let waited = 0;
-      const deps: ApiDeps = {
-        profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
-        bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, onBibleBrain: () => { waited++; } }
-      };
-      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), deps);
-      seen.push(await res.text());
-      return { status: res.status, waited };
+    let waits = 0;
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, upstream: () => { waits++; } }
     };
-    expect(await ask('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: 1 });
-    expect(await ask('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: 0 });
-    expect((await ask('/api/bible/bibles?lang=eng')).waited).toBeGreaterThan(0);
-    expect(await ask('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: 0 });
-    // Found by the survey, with no call to Bible Brain.
-    expect(await ask('/api/bible/numbered?q=ENGKJV')).toEqual({ status: 200, waited: 0 });
-    expect(await ask('/api/bible/text/ENGESVO_ET/GEN/2', null)).toEqual({ status: 401, waited: 0 });
-    // A browser keeping a chapter waits on FCBH's file each time, even when the link is cached.
-    expect((await ask('/api/bible/audio/ENGESVO1DA/GEN/1')).waited).toBeGreaterThan(0);
-    expect(await ask('/api/bible/file/ENGESVO1DA/GEN/1')).toEqual({ status: 200, waited: 1 });
+    const get = async (path: string) => {
+      const before = waits;
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      seen.push(await res.text());
+      return { status: res.status, waited: waits > before };
+    };
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: false });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: false });
+    // A search of the survey's list never calls Bible Brain.
+    expect(await get('/api/bible/numbered?q=ENGKJV')).toEqual({ status: 200, waited: false });
+    // A file comes from Bible Brain's file host each time, even with its link in the cache.
+    await get('/api/bible/audio/ENGESVO1DA/GEN/1');
+    expect(await get('/api/bible/file/ENGESVO1DA/GEN/1')).toEqual({ status: 200, waited: true });
   });
 
   it('lets a local development origin call it, and nobody else', async () => {

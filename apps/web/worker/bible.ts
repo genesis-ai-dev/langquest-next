@@ -79,10 +79,11 @@ export interface BibleDeps {
   waitUntil?: (p: Promise<unknown>) => void;
   now?: () => number;
   /**
-   * Called each time this request asks Faith Comes By Hearing itself (its API, or an audio file passed through),
-   * so the request tally times it apart from answers our cache gives (requestTally.ts `bible_brain`, LAN-382).
+   * Told each time this request calls Bible Brain (its API or its file host), so the request tally times it
+   * apart from an answer out of our cache (requestTally.ts `bible_brain`, LAN-382): Bible Brain's own time
+   * is not our server being slow.
    */
-  onBibleBrain?: () => void;
+  upstream?: () => void;
 }
 
 /** One fileset as FCBH lists it under a Bible. */
@@ -316,11 +317,10 @@ class BibleBrain {
   private readonly now: () => number;
 
   constructor(private readonly key: string, private readonly deps: BibleDeps) {
-    const upstream = deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
-    // Every call to FCBH goes through here (dbp, and the audio file in `file`): the one place a request starts to wait on it.
+    const call = deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
     this.fetchImpl = (u, i) => {
-      deps.onBibleBrain?.();
-      return upstream(u, i);
+      deps.upstream?.();
+      return call(u, i);
     };
     this.now = deps.now ?? Date.now;
   }
