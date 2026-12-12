@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { changedFiles, eventRange, JOBS, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
+import { changedFiles, eventRange, JOBS, ontoRelease, releaseScope, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
+import { releaseBranch } from './server-calls.mjs';
 
 /**
  * Which guardrails jobs a pull request needs, from the files that it
@@ -9,6 +10,8 @@ import { changedFiles, eventRange, JOBS, RULES, scopeFor, SHARED, workerServerFi
  * any shared code, runs every shared job. Only the nearby module and what it
  * compiles against compile its Kotlin (docs/nearby-sync-plan.md section 7).
  */
+
+const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
 
 const needs = (...files: string[]) => JOBS.filter((job) => scopeFor(files)[job]);
 
@@ -119,7 +122,8 @@ describe('the jobs that changed files need', () => {
     expect(needs('server/inviteChecksSmoke.sql', 'apps/mobile/App.tsx')).toEqual(SHARED);
   });
 
-  it('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
+  // A copy onto a release branch takes this test from main and keeps its own, older Worker (decisions.md 155).
+  it.skipIf(releaseBranch(process.env, branch))('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
     const imported = workerServerFiles() as string[];
     // apps/web/worker/jobs.ts imports server/jobRuns; cardQuestions.ts imports server/cardQuestions, which imports more.
     expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/linear.ts']));
@@ -152,6 +156,31 @@ describe('the jobs that changed files need', () => {
       'android-native': null,
       'ios-native': null,
     });
+  });
+});
+
+describe('a copy onto a release branch', () => {
+  const pull = (ref: string) => ({ pull_request: { base: { ref }, head: { sha: 'abc' } } });
+
+  it('is a pull request whose base is a release branch, and nothing else', () => {
+    expect(ontoRelease('pull_request', pull('release/ios'))).toBe(true);
+    expect(ontoRelease('pull_request', pull('release/android'))).toBe(true);
+    for (const ref of ['main', 'develop', 'claude/release/ios', 'releases']) expect(ontoRelease('pull_request', pull(ref)), ref).toBe(false);
+    expect(ontoRelease('merge_group', { merge_group: {} })).toBe(false);
+    expect(ontoRelease('schedule', {})).toBe(false);
+  });
+
+  it('runs the browser tests of the phone app\'s code, and none of what its branch never ships', () => {
+    const jobs = (...files: string[]) => JOBS.filter((job) => releaseScope(scopeFor(files))[job]);
+    expect(jobs('apps/mobile/src/screens/home.tsx')).toEqual(['ui-web']);
+    expect(jobs('packages/core/src/reducer.ts', 'supabase/migrations/x.sql')).toEqual(['ui-web']);
+    expect(jobs('apps/mobile/package.json', 'package-lock.json', 'apps/mobile/app.json')).toEqual(['ui-web']);
+    expect(jobs('apps/mobile/modules/nearby-link/ios/Frames.swift')).toEqual(['ui-web']);
+    expect(jobs('server/v2.ts', 'docs/testing.md')).toEqual([]);
+  });
+
+  it('that is still empty, waiting for Claude, runs none of them', () => {
+    expect(releaseScope(scopeFor([]))).toEqual(Object.fromEntries(JOBS.map((job) => [job, null])));
   });
 });
 
