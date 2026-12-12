@@ -56,12 +56,22 @@ enum Paths {
  * when the disk would fall under `minFreeBytes`, syncs before it reports, deletes the file on any
  * failure, and never renames: JavaScript compares the hash and renames. Pure, with free space
  * passed in, so XCTest runs its limits.
+ *
+ * What the disk has free is asked once each `freeEvery` bytes, not at every write: on an iPhone the
+ * question (`volumeAvailableCapacityForImportantUsage`) took 15 ms where it was timed, a Mac, which
+ * at 64 KB a write is a quarter of a second for each megabyte. Between, what the disk last said less
+ * what this file wrote since stands in, and the disk is asked again before that would refuse a
+ * write. So the floor can be passed only by what something else wrote within `freeEvery` bytes.
  */
 final class PartWriter {
   let target: URL
   private let maxBytes: Int64
   private let minFreeBytes: Int64
   private let freeBytes: (URL) -> Int64
+  private let freeEvery: Int64
+  /** What the disk last said it has free, and what this file wrote since. Under `lock`. */
+  private var freeHeard: Int64 = 0
+  private var sinceHeard: Int64 = 0
   private var out: FileHandle?
   private var digest = SHA256()
   private var announced: Int64 = -1
@@ -69,8 +79,11 @@ final class PartWriter {
   /** A cancel on another thread discards while the reader writes: each waits for the other. */
   private let lock = NSLock()
 
-  init(_ target: URL, roots: [URL], maxBytes: Int64, minFreeBytes: Int64, freeBytes: @escaping (URL) -> Int64 = Paths.freeBytes) throws {
+  init(
+    _ target: URL, roots: [URL], maxBytes: Int64, minFreeBytes: Int64, freeBytes: @escaping (URL) -> Int64 = Paths.freeBytes, freeEvery: Int64 = 0
+  ) throws {
     self.target = target
+    self.freeEvery = freeEvery
     self.maxBytes = maxBytes
     self.minFreeBytes = minFreeBytes
     self.freeBytes = freeBytes
@@ -94,7 +107,9 @@ final class PartWriter {
     if size < 0 || size > maxBytes { throw NearbyError(NearbyCode.FILE_TOO_BIG, "over the size limit") }
     // A folder that does not exist has no free space to read.
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    if freeBytes(folder) - size < minFreeBytes { throw NearbyError(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor") }
+    freeHeard = freeBytes(folder)
+    sinceHeard = 0
+    if freeHeard - size < minFreeBytes { throw NearbyError(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor") }
     announced = size
     guard FileManager.default.createFile(atPath: target.path, contents: nil), let handle = try? FileHandle(forWritingTo: target) else {
       throw NearbyError(NearbyCode.FILE_WRITE_FAILED, "could not open the staging file")
@@ -110,7 +125,7 @@ final class PartWriter {
     if written + Int64(n) > maxBytes || (announced >= 0 && written + Int64(n) > announced) {
       throw NearbyError(NearbyCode.FILE_TOO_BIG, "past the size limit")
     }
-    if freeBytes(folder) - Int64(n) < minFreeBytes { throw NearbyError(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor") }
+    if freeNow(Int64(n)) - Int64(n) < minFreeBytes { throw NearbyError(NearbyCode.FILE_NO_SPACE, "the disk would fall under its floor") }
     let part = bytes[from..<(from + n)]
     do {
       try o.write(contentsOf: part)
@@ -119,6 +134,16 @@ final class PartWriter {
     }
     digest.update(data: part)
     written += Int64(n)
+    sinceHeard += Int64(n)
+  }
+
+  /** Under `lock`. What the disk has free before a write of `n` bytes: asked when `freeEvery` bytes have gone since, or when the reckoning would refuse. */
+  private func freeNow(_ n: Int64) -> Int64 {
+    if freeEvery <= 0 || sinceHeard + n > freeEvery || freeHeard - sinceHeard - n < minFreeBytes {
+      freeHeard = freeBytes(folder)
+      sinceHeard = 0
+    }
+    return freeHeard - sinceHeard
   }
 
   /** Synced to the disk, then the size and hash. */

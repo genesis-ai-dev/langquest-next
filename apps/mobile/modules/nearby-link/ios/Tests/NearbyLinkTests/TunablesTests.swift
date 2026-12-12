@@ -60,4 +60,17 @@ final class TunablesTests: XCTestCase {
     XCTAssertEqual(16 * 1024, FindTunables.links(["pipeAckBytes": 1e9, "pipeBytes": 1.0]).pipeAckBytes)
     XCTAssertEqual(0, FindTunables.links(["pipeAckBytes": -5.0]).pipeAckBytes)
   }
+
+  /** Why: a build that hears neither keeps the system's own times on a link and asks the disk at every write, as every build before it. */
+  func testALinkDropsADeadPhoneSoonerAndAsksTheDiskLessOnlyWhenToldTo() {
+    let silent = FindTunables.links([:])
+    XCTAssertEqual(0, silent.deadAfterMs)
+    XCTAssertEqual(0, silent.freeCheckBytes)
+    let told = FindTunables.links(["deadAfterMs": 30_000.0, "freeCheckBytes": 4_194_304.0])
+    XCTAssertEqual(30_000, told.deadAfterMs)
+    XCTAssertEqual(4 * 1024 * 1024, told.freeCheckBytes)
+    XCTAssertEqual(600_000, FindTunables.links(["deadAfterMs": 1e12]).deadAfterMs)
+    XCTAssertEqual(64 * 1024 * 1024, FindTunables.links(["freeCheckBytes": 1e12]).freeCheckBytes)
+    XCTAssertEqual(0, FindTunables.links(["deadAfterMs": -1.0, "freeCheckBytes": -1.0]).deadAfterMs)
+  }
 }

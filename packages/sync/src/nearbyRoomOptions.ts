@@ -105,6 +105,14 @@ export interface NearbyRoomTunables {
   tapAfterAloneMs: number;
   /** The higher tag waits this long for the lower to connect, then may connect itself. */
   waitToConnectMs: number;
+  /**
+   * An iPhone waits this long for an Android to connect to it, then connects itself (2026-12-11). An Android connects
+   * to an iPhone, since the other way round made some Androids pair and the link died; the iPhone connecting is for an
+   * Android that could not read its name. An iPhone cannot tell that Android from one in a session with someone else,
+   * or listening in bursts with LangQuest open (six seconds each minute), so it waits longer than one such minute
+   * before it takes the Android for one that will not come.
+   */
+  waitForAndroidMs: number;
   /** A failed connect backs off from this, doubling, so a replay cannot hold off "Up to date". */
   retryMs: number;
   retryMaxMs: number;
@@ -128,11 +136,17 @@ export interface NearbyRoomTunables {
    * that keeps going goes on while it moves, and a pair whose link never holds does not try for ever.
    */
   cutAgainMax: number;
+  /**
+   * Connections to this phone whose opening has not checked yet, held at once. Anyone in range may connect and say
+   * nothing, and each such holds a session waiting out its reply time: past this many, a new one is closed unanswered.
+   * A teammate turned away so finds the pipe gone and tries again after its back-off, as after any pipe that failed.
+   */
+  strangersMax: number;
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000, cutAgainMax: 3
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, waitForAndroidMs: 90_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  partnerGapMs: 150_000, cutAgainMax: 3, strangersMax: 8
 };
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */

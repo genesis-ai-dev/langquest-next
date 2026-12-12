@@ -5,6 +5,9 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
@@ -18,6 +21,36 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+
+/** Linux's numbers for keepalive's own times (`tcp(7)`), which `OsConstants` does not name. */
+private const val TCP_KEEPIDLE = 4
+private const val TCP_KEEPINTVL = 5
+private const val TCP_KEEPCNT = 6
+
+/**
+ * Keepalive's own times on a link's socket (`LinkTunables.deadAfterMs`): a phone that went (out of
+ * range, switched off) ends a quiet link within about that long, where the system's times wait two
+ * hours. Keepalive asks only while nothing is on its way, so a reader that is slow ends nothing, and
+ * a sender whose bytes go unanswered still waits on the system. At 0, or on a phone that will not
+ * take the options, the system's times stay.
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+internal fun keepAliveWithin(socket: Socket, deadAfterMs: Long) {
+  if (deadAfterMs <= 0) return
+  val seconds = (deadAfterMs / 1000).coerceIn(3, 3_600).toInt()
+  try {
+    val held = ParcelFileDescriptor.fromSocket(socket) ?: return
+    try {
+      Os.setsockoptInt(held.fileDescriptor, OsConstants.IPPROTO_TCP, TCP_KEEPIDLE, (seconds / 3).coerceAtLeast(1))
+      Os.setsockoptInt(held.fileDescriptor, OsConstants.IPPROTO_TCP, TCP_KEEPINTVL, (seconds / 6).coerceAtLeast(1))
+      Os.setsockoptInt(held.fileDescriptor, OsConstants.IPPROTO_TCP, TCP_KEEPCNT, 4)
+    } finally {
+      held.close()
+    }
+  } catch (_: Exception) {
+    // The system's own times stay.
+  }
+}
 
 /** What the radios tell JavaScript, through the module's events. */
 interface RadioEvents {
@@ -192,7 +225,10 @@ class RadioKit(
   private fun hostClaimed(kind: String, opts: Map<String, Any?>, deadlineMs: Long): Hosted {
     val id = "host-${hostIds.incrementAndGet()}"
     // The link's end takes its group down; a hotspot candidate that never proved the keys does not.
-    val adopt = { socket: Socket, hosted: Hosted -> registry.adopt(SocketTransport(socket), kind) { s -> if (hosted.endTakesDown(s)) takeDown(hosted.id) } }
+    val adopt = { socket: Socket, hosted: Hosted ->
+      keepAliveWithin(socket, tune().deadAfterMs)
+      registry.adopt(SocketTransport(socket), kind) { s -> if (hosted.endTakesDown(s)) takeDown(hosted.id) }
+    }
     val refused = { hosted: Hosted -> events.refused(hosted.id) }
     val hosted = when (kind) {
       "wifi-direct" -> {
@@ -239,6 +275,7 @@ class RadioKit(
         try { down() } finally { releaseNearby() }
       }
     }
+    keepAliveWithin(socket, tune().deadAfterMs)
     try {
       return registry.adopt(SocketTransport(socket), kind) { end() }
     } catch (e: Exception) {
@@ -409,7 +446,10 @@ class RadioKit(
     val id = "host-${hostIds.incrementAndGet()}"
     val hosted = group.host(
       id, server,
-      adopt = { socket, gone -> registry.adopt(SocketTransport(socket), "wifi-direct") { s -> gone(s) } },
+      adopt = { socket, gone ->
+        keepAliveWithin(socket, tune().deadAfterMs)
+        registry.adopt(SocketTransport(socket), "wifi-direct") { s -> gone(s) }
+      },
       // The link's end takes its host down, as for any Wi-Fi Direct link; the group goes once nothing holds it.
       linkEnded = { h, s -> if (h.endTakesDown(s)) takeDown(h.id) },
       refused = { h -> events.refused(h.id) },

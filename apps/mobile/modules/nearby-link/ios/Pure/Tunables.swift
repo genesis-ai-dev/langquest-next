@@ -21,6 +21,13 @@ struct LinkTunables {
   var pipeLowLatency = false
   /** A pipe's client writes without an acknowledgement but for one each this many bytes (`AckPace`); 0 asks for every one. */
   var pipeAckBytes = 0
+  /**
+   * How long a Wi-Fi link's other phone may give no sign of life before the link counts as gone (`NetLinks.tcp`);
+   * 0 leaves the system's own times, which wait two hours.
+   */
+  var deadAfterMs: Int64 = 0
+  /** A file being received asks the disk what it has free once each this many bytes (`PartWriter`); 0 asks at every write. */
+  var freeCheckBytes: Int64 = 0
 }
 
 /**
@@ -102,7 +109,9 @@ struct FindTunables {
       byeDrainMs: n("byeDrainMs", d.byeDrainMs, 0, 10_000),
       pipeLowLatency: map["pipeLowLatency"] as? Bool == true,
       // Well inside the half of its room a server fills before it holds an answer back.
-      pipeAckBytes: Int(n("pipeAckBytes", Int64(d.pipeAckBytes), 0, pipeBytes / 4))
+      pipeAckBytes: Int(n("pipeAckBytes", Int64(d.pipeAckBytes), 0, pipeBytes / 4)),
+      deadAfterMs: n("deadAfterMs", d.deadAfterMs, 0, 600_000),
+      freeCheckBytes: n("freeCheckBytes", d.freeCheckBytes, 0, 64 * 1024 * 1024)
     )
   }
 

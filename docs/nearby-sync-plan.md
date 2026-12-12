@@ -1473,6 +1473,20 @@ never wait for one. A phone says by its GATT characteristic that it takes such w
 one fails its frame's tag and so ends the link (`TAG_FAILED`); no two real phones have tried it
 yet, and 0 in an app update takes it back.
 
+The same call says two things of a Wi-Fi link (`NEARBY_LINKS`, from the first store build after
+2026-12-11; section 15.25). `deadAfterMs`, 30 seconds: a link whose other phone gives no sign of
+life for about that long counts as gone. Both phones set TCP keepalive's own times from it (a
+third of it idle, then four probes a sixth of it apart: `NetLinks.tcp`, `keepAliveWithin`), and
+an iPhone also drops a link whose sent bytes go unacknowledged that long
+(`connectionDropTime`). An Android that is sending to a phone that went still waits on the
+system, since Linux asks nothing of a link with bytes on their way, and the limit that would
+end it (`TCP_USER_TIMEOUT`) can end a healthy link whose reader is slow on some kernels; for it
+the session's stall clock is the limit, as before. At 0, and in a build from before it, the
+system's times stay, which wait two hours. `freeCheckBytes`, 4 MB: a file being received asks
+the disk what it has free once each that many bytes and not at every 64 KB write, and between
+reckons from what it last heard less what it wrote (`PartWriter`); the disk is asked again
+before that reckoning refuses a write.
+
 **A session, in order.** Both sides send at once wherever the table says "each". Both
 directions stream at the same time, so nothing waits for an acknowledgement. A message a
 phone does not know is ignored. A malformed one ends the session with `bye`. Before `secure`
@@ -3679,6 +3693,14 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. |
 | How do the Bluetooth, Local Network and Wi-Fi prompts read, in what order do they come, and does Local Network's come back once refused? | Each needs a line before it, and a refused Local Network prompt stops every Wi-Fi link to an iPhone. |
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
+| With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
+| On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
+| With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
+| What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
+| When "wants to join Wi-Fi network" is up and the person waits, what does the join answer and when: `pending`, a timeout at 25 seconds, and does the question stay up after the attempt has moved on? And does Cancel answer `userDenied` on every iOS version in the field? | A no is remembered for ten minutes only if it arrives as `userDenied` (section 15.25). A question left up after its attempt ended would join a network nobody is waiting on. |
+| Does that question, or Local Network's, ever take LangQuest to `background` rather than `inactive`? | The app treats only `background` as leaving. If a question does it, a join would stop itself. |
+| With an Android gone mid-file (switched off, walked away), how long until the iPhone's link ends, receiving and sending; and the same for the Android when the iPhone goes? | `deadAfterMs` asks for about 30 seconds (section 5.12). An Android that is sending is expected to wait for the stall clock. |
+| How long does `volumeAvailableCapacityForImportantUsage` take on an iPhone, and what does a 50 MB file deliver over direct Wi-Fi with `freeCheckBytes` at 0 and at 4 MB? | It took 15 ms on a Mac, which at one question for each 64 KB would have been most of a file's time. Not timed on an iPhone. |
 | Does Core Bluetooth on an iPhone report an Android's advert and scan response as two service UUIDs and nothing else, and an iPhone's advert as one? | The Swift matcher refuses a record with a name or other data, as the Kotlin does, so a phone whose stack adds either would never be heard. |
 
 ## 12. Decisions this touches
@@ -5676,14 +5698,17 @@ supersedes decision 256 in part. What changed:
   sends as its second UUID (`r` and the masked tag, summary and echo), in base64url, 22 characters
   (`FindCodec.nameOf`, `FindCodec.kt` and `Pure/FindCodec.swift`). Each new `r` puts a new name on
   the air: `BleFind.swift`'s `update` takes the advert off and on again under the same salt, and a
-  start that is a rename is no rotation's (`renaming`).
+  start that is a rename is no rotation's. One start is asked of Core Bluetooth at a time
+  (`starting`, since 2026-12-11; section 15.25): a new name or a rotation that comes due while
+  one waits for its answer runs once that answer is in.
 - **Heard.** `FindMatcher.hear` takes the record's name apart from its other data: one advert UUID
   under a key and a name that decodes to a version 4 UUID is a match `viaName`; any other name, or
   none, leaves the advert alone (section 7, phase 5); a second UUID and a name besides is not this
   form. Both scanners hand `viaName` up (`SeenPhone.viaName`).
 - **Who connects** (`NearbyRoom`'s `connectsFirstTo`). An Android connects to an iPhone heard by
   name once its echo names the Android's salt; an iPhone leaves an Android to connect and connects
-  itself after `waitToConnectMs`; two iPhones heard by name, and two Androids, go by tag. An iPhone
+  itself after `waitForAndroidMs` (90 seconds since 2026-12-11, section 15.25; before, the 20 of
+  `waitToConnectMs`); two iPhones heard by name, and two Androids, go by tag. An iPhone
   heard by its advert alone keeps 256's rules and the tap.
 - **Tests.** The room's simulation hears an iPhone by name unless its knob `noName` says the name
   does not come whole, or a listener's `noNameRead` says it cannot read one; the tests that use
@@ -5870,7 +5895,8 @@ meeting, the page's own room after a press.
   ends it during a session. It is checked at its time, at each tick of the room and as LangQuest
   comes back to the front. `shell/NearbyWhileOpen.native.tsx` ends it under a cover and for another
   person. Android's own questions and the hotspot's join, which take LangQuest to the back for a
-  moment, do not stop the room (`askingForNearby`, `joiningHotspot`).
+  moment, do not stop the room (`askingForNearby`, `joiningHotspot`); since 2026-12-11 the app
+  looks again once the join has ended, and a person who left meanwhile has left (section 15.25).
 - **What the room sees** goes into `sharingRunNow.ts` through `nearbyRunReducer`, for the page,
   the header's button and Sync's row (`useSharingRun`, `useMeeting`, `useSharingNoted` in
   `useSharingRun.ts`). As the room stops, who is in range and the session under way go and the
@@ -5921,8 +5947,9 @@ was (decision 231): no switch, no card, the page's own room after a press.
   runs the one room while it is on, in mode `open`, or `run` while a share a person tapped for is under
   way (`SharingMode`); the way changes only between sessions. Turning it on asks the phone's questions
   and then, on an iPhone, Local Network (`askLocalNetwork`, `LocalNetwork.swift`): the phone advertises
-  a one-time `_nlink._tcp` service and browses for it, a yes when it sees itself, a no when iOS refuses
-  the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
+  a one-time `_nlink._tcp` service and browses for it (since 2026-12-11 over Apple's direct Wi-Fi too,
+  as a phone on no Wi-Fi network has nowhere else to look; section 15.25), a yes when it sees itself, a
+  no when iOS refuses the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
   as each room starts, so a change in Settings is seen; a yes lets two iPhones use Apple's Wi-Fi under
   the switch (`awdlAnswered`). Android answers `granted` and is never asked.
 - **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
@@ -6023,6 +6050,65 @@ was (decision 231): no switch, no card, the page's own room after a press.
   taking longer, or, where the room rests after a failed start (`useWhileOpenHeld`), that it stopped for
   a moment and tries again within a minute (`startingLookModel.ts`, `startingLookModel.test.ts`). The
   room's wait records already say what held it for a minute or more.
+
+### 15.25 The audit of the iPhone links (2026-12-11)
+
+The decision is `docs/decisions/2026-12-11-nearby-links-end-sooner-and-ask-less.md`. Carl asked for
+an audit of Share nearby between two iPhones and between an iPhone and an Android, and then for
+everything it found to be fixed. Nothing here was run on a phone: the Swift and Kotlin compile and
+their unit tests pass, and section 11 has a question for each thing only two phones can show.
+
+- **Find's starts on an iPhone** (`BleFind.swift`). A new name every two seconds takes the advert
+  off and on again, and a rotation does the same under a new salt. One flag said which of the two
+  an answer from Core Bluetooth was for, so two starts close together could each be read as the
+  other's: a rotation left waiting for good (no `onSalt`, a name that never changed again), or
+  `ADVERTISE_FAILED` for a start that worked. Now one start is asked for at a time and it carries
+  what it is for (`starting`); a name or rotation that comes due meanwhile waits for its answer; an
+  answer that has not come in ten seconds counts as a failure; Bluetooth going off drops the wait;
+  and a rotation runs even after a name that would not start, so it is never left unscheduled.
+- **A phone that went** ends a Wi-Fi link in about half a minute, not ten (`deadAfterMs`, section
+  5.12).
+- **Local Network.** The check looks over Apple's direct Wi-Fi too, and its service is named as
+  an awdl host's is (`Awdl.oneTimeName`; it was `lq-` and eight hex digits, which marked the app
+  to anyone browsing). A link attempt that iOS refuses for want of Local Network ends at once
+  with `NO_PERMISSION`, on both the hosting and the joining iPhone, where it waited out its
+  20 or 25 seconds.
+- **"Wants to join Wi-Fi network".** An iPhone answers its person's Cancel as `NO_PERMISSION`
+  (`WifiJoin.swift`), apart from a network that would not be joined (`JOIN_FAILED`). The radio
+  adapter (`nearbyLink.native.ts`) then asks nothing more for ten minutes (`joinDeclinedMs`): a
+  join that would ask ends at once the same way, so one Cancel is not followed by the question for
+  the group on any band and then the hotspot, and the next session's. Their own tap on a card
+  asks again (`forgetDeclined`). No new code: the diagnostics allowlist is unchanged, and a
+  session's `upCode` reads `NO_PERMISSION` with the link kind beside it.
+- **Leaving during a join.** The background during a join with a system dialog is still not
+  leaving, but once every such join has ended, and two seconds for the dialog to go
+  (`whenJoinsEnd`), the two hooks read whether LangQuest is still in the background, and stop the
+  room if so. Before, a person who left then was never seen to leave until they came back.
+- **Strangers.** The room holds at most eight connections whose opening has not checked
+  (`strangersMax`) and closes a ninth unanswered; an awdl host brings up at most four connections
+  at once (`Awdl.comingMax`), as many as it would hold as candidates.
+- **Receiving a file on an iPhone** asks the disk for room once each 4 MB (`freeCheckBytes`,
+  section 5.12), and a read copies each run of bytes once, not a byte at a time
+  (`NetTransport.read`).
+- **Already done by 2026-12-11:** the short connection interval on a pipe (`pipeLowLatency`).
+- **An iPhone waits longer for an Android** (Carl's choice, 2026-12-11; the amendment to
+  `docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md`). It connected to
+  an Android itself after `waitToConnectMs` (20 seconds), whether the Android could not read its
+  name or was only busy, which is the pairing that 15.18 moved away from. Now the room waits
+  `waitForAndroidMs` (90 seconds, `NEARBY_ROOM_DEFAULTS`) for an Android that echoes it
+  (`NearbyRoom.waitFor`): longer than the minute between the listening bursts of an Android with
+  LangQuest open. Two iPhones, two Androids, and an Android the person tapped for that has not
+  echoed, keep the 20 seconds. The time a phone began to wait (`waitingOn`) is forgotten when a
+  session with that teammate ends, when it is no longer heard and at "Up to date": before, it was
+  kept until this phone connected, so an iPhone that had once waited for an Android connected to
+  it with no wait at every later meeting. An iPhone whose name does not come whole now also waits
+  the 90 seconds for an Android, since it cannot know.
+- **Tests.** `StreamsTests`/`PartWriterTests`/`TunablesTests` in Swift and their JUnit
+  counterparts (the disk asked each so many bytes with the floor still held, the two new
+  settings), `nearbyLink.test.ts` (a no remembered, an Android's missing permission not taken
+  for one, joins ended), `nearbyRoom.test.ts` (connections held unopened, the longer wait for an Android, the
+  shorter one for two iPhones, a wait begun afresh after the Android connected), and
+  `nearbyNative.test.ts` (one start at a time, the check's name and parameters, a no told apart).
 
 ## 16. Sources
 

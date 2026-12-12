@@ -562,6 +562,7 @@ export class NearbyRoom {
 
   private forget(): void {
     for (const [tag, h] of this.heard) if (this.now - h.lastAt >= this.tune.heardForMs) this.heard.delete(tag);
+    for (const tag of this.waitingOn.keys()) if (!this.heard.has(tag)) this.waitingOn.delete(tag);
     this.formSalts = this.formSalts.filter((f) => this.now - f.at < this.tune.heardForMs);
     this.timing.forget(this.now);
     this.showTeammates();
@@ -696,9 +697,11 @@ export class NearbyRoom {
       } else {
         const since = this.waitingOn.get(partner.tag) ?? this.now;
         this.waitingOn.set(partner.tag, since);
-        if (this.now - since >= this.tune.waitToConnectMs) choice = choosePartner(me, inRange, { waited: true });
+        if (this.now - since >= this.waitFor(partner.tag)) choice = choosePartner(me, inRange, { waited: true });
       }
     }
+    // Nobody is waited on at "Up to date": a wait begins again when there is next something to meet for.
+    if (choice === null) this.waitingOn.clear();
     if (choice?.partner !== this.chosen) this.echoTurn = 0;
     this.chosen = choice?.partner ?? null;
     return choice;
@@ -708,7 +711,7 @@ export class NearbyRoom {
    * Who opens the link (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md). An iPhone sends its
    * scan response as its name, so phones know it by tag, summary and echo as they know an Android (`viaName`). An
    * Android connects to an iPhone it hears so: an iPhone connecting to an Android 16 KB1004S is made to pair, and the
-   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitToConnectMs` (an Android
+   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitForAndroidMs` (an Android
    * that could not read its name). Two iPhones heard by name, and two Androids, go by tag (`choosePartner`). An iPhone
    * heard by its advert alone, its name not come whole, as before: an Android leaves it to connect, and of two iPhones
    * the lower salt.
@@ -719,6 +722,17 @@ export class NearbyRoom {
       return h.seen.viaName ? {} : { connectsFirst: false };
     }
     return h.seen.viaName ? { connectsFirst: true } : {};
+  }
+
+  /**
+   * How long this phone waits for a teammate that is to connect before it connects itself: an iPhone longer for an
+   * Android that echoes it (`waitForAndroidMs`) than two phones that go by tag or by salt. An Android the person tapped
+   * for, which has not echoed this salt, has not heard it and will not come: the shorter wait, as before.
+   */
+  private waitFor(tag: string): number {
+    const h = this.heard.get(tag);
+    const android = h !== undefined && this.advertAlone() && !h.alone && !h.seen.viaName;
+    return android && h.echoed ? this.tune.waitForAndroidMs : this.tune.waitToConnectMs;
   }
 
   /** Before this session began, someone else in range had something to swap: backups may be cut. */
@@ -775,6 +789,12 @@ export class NearbyRoom {
   /** Someone connected. Nothing is trusted, and nothing is held, until the opening checks. */
   private piped(pipe: NearbyLink, salt: string): void {
     if (!this.running || !this.caps || this.heldForAudio) {
+      void pipe.close().catch(() => undefined);
+      return;
+    }
+    // As many unchecked as it will hold (`strangersMax`): counted with the openings that never checked.
+    if (this.strangers.size >= this.tune.strangersMax) {
+      this.tally.strangers += 1;
       void pipe.close().catch(() => undefined);
       return;
     }
@@ -850,6 +870,8 @@ export class NearbyRoom {
     }
     const { ended } = report;
     this.tally.sessions += 1;
+    // A wait for this teammate to connect ends with any session with it, whoever connected: the next begins afresh.
+    if (tag !== null) this.waitingOn.delete(tag);
     if (tag !== null) await this.noteSettled(tag, report);
     if (ended.how === 'done') this.tally.done += 1;
     if (ended.how === 'no-answer') this.tally.noAnswer += 1;
