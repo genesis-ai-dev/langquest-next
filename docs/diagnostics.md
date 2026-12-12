@@ -256,8 +256,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `overdue_<job>` and `failed_<job>`; its class is the first failure's,
   `<job>:not_configured`, `<job>:max_instances` or the error's class), push
   delivery (`push_delivery`, every minute: claimed, sent, no token, failed
-  by cause, receipts; a partial run's class is the commonest failure or
-  `receipts_unread`, and a call with the wrong secret leaves an
+  by cause, receipts, and failed receipts by Expo's code as
+  `receipt_<code>`; a partial run's class is the commonest failure, else
+  the commonest failed receipt's `receipt_<code>` (a send Expo accepted
+  failed later), else `receipts_unread`, and a call with the wrong secret leaves an
   `unauthorized` run, at most one a minute), the v2 import (`v2_import`),
   the app's Worker's cron (`worker_cron`, its class from the first part
   that failed, in a fixed order), webhook delivery per batch

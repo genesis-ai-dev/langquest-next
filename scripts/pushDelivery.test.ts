@@ -90,6 +90,14 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
   });
 
+  it('names the code most failed receipts gave, so sends that Expo accepted and then lost are not a clean pass (LAN-406)', () => {
+    expect(pushFailureClass({ ...none, receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_MessageRateExceeded: 1 }))
+      .toBe('receipt_InvalidCredentials');
+    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error');
+    // A send that failed outright still names the pass first.
+    expect(pushFailureClass({ ...none, claimed: 1, failed: 1, failTicket: 1, receiptErrors: 1, receipt_InvalidCredentials: 1 })).toBe('ticket_error');
+  });
+
   it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {
     const at = 9_000_000_000_000;
     expect(unauthorizedRunDue(at)).toBe(true);
@@ -235,6 +243,23 @@ describe('a notification that one of a person\'s phones refused', () => {
     store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
     await deliverPushes(store.service, at.fetcher);
     expect(at.sent).toEqual(['one', 'two', 'two']);
+  });
+
+  it('keeps Expo\'s code for each failed receipt, and the pass is not clean (LAN-406)', async () => {
+    // Why: every push to one phone failed in its receipt for a day, and each run said ok with no reason.
+    const store = pushStore({ a: ['refused'], b: ['odd'] });
+    const at = expo(new Set(), {
+      refused: { status: 'error', message: 'free text from Expo', details: { error: 'InvalidCredentials' } },
+      odd: { status: 'error', details: { error: 'not a code!' } }
+    });
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 }, { id: 'n2', profile_id: 'a', push_attempts: 0 }, { id: 'n3', profile_id: 'b', push_attempts: 0 });
+    await deliverPushes(store.service, at.fetcher);
+    store.age(20 * MINUTE);
+    store.claim();
+    const counts = await deliverPushes(store.service, at.fetcher);
+    expect(counts).toMatchObject({ receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_Unknown: 1 });
+    expect(pushFailureClass(counts)).toBe('receipt_InvalidCredentials');
+    expect(Object.keys(counts).join(' ')).not.toContain('free text');
   });
 
   it('asks for each receipt until it is read or a day old, and not again', async () => {
