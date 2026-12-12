@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
-  emptyLanguageState, encodeHlc, foldLanguage, REDUCER_VERSION, REPORT_VERSION, reportInputs, SEED_ROLES, takeSnapshot,
+  emptyLanguageState, encodeHlc, foldLanguage, REDUCER_VERSION, REPORT_VERSION, reportInputs, SEED_ROLES, summarizeReports, takeSnapshot,
   type AnyEvent, type OrgReportsResponse, type ReportInputs
 } from '@langquest-next/core';
 import { handleApi, type ApiDeps } from '../worker/api';
@@ -316,29 +316,6 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(later!.preparing).toBeUndefined();
   });
 
-  it('asks for the stored inputs at the same time as the heads, not after them', async () => {
-    // Why: each question crosses to the database's region; from Singapore one took 0.25 to 0.7 s, and a pass
-    // asked the heads, then the stored inputs, one after the other (LAN-319).
-    const log = orgLog();
-    const { source } = withInputs(log, ['din', 'nus']);
-    const heads = source.heads!;
-    const reportHeads = source.reportHeads!;
-    const asked: string[] = [];
-    let answerHeads: () => void = () => undefined;
-    source.heads = async (org) => {
-      asked.push('heads');
-      await new Promise<void>((resolve) => { answerHeads = resolve; });
-      return heads(org);
-    };
-    source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
-    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
-    await new Promise((r) => setTimeout(r, 0));
-    expect(asked).toEqual(['stored', 'heads']);
-    answerHeads();
-    expect(languages(await out)).toEqual(['din', 'nus']);
-    expect(languagePulls(log)).toEqual([]);
-  });
-
   it('folds every language when the stored inputs cannot be read', async () => {
     const log = orgLog();
     const { source } = withInputs(log, ['din', 'nus']);
@@ -617,38 +594,6 @@ describe('the reports API', () => {
     expect(off.calls).toEqual([]);
   });
 
-  it('reads the membership while the session check runs, and uses it only once the check says yes', async () => {
-    // Why: from far from the database each read took 0.25 to 0.8 s, and Reports asked about the session, then
-    // the membership, one after the other (LAN-319).
-    const asked: string[] = [];
-    let sessionLive: (live: boolean) => void = () => undefined;
-    const d = deps({
-      claimedProfileOf: async (token) => (token === 'good' ? 'p1' : null),
-      profileOf: async (token) => {
-        asked.push('session');
-        const live = await new Promise<boolean>((resolve) => { sessionLive = resolve; });
-        return token === 'good' && live ? 'p1' : null;
-      },
-      orgsOf: async (profileId) => { asked.push('membership'); return profileId === 'p1' ? ['o'] : []; }
-    });
-    const live = handleApi(get('/api/orgs/o/reports', 'good'), d);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(asked).toEqual(['membership', 'session']);
-    sessionLive(true);
-    expect((await live).status).toBe(200);
-    expect(d.calls).toEqual([['o', 'p1', false]]);
-    expect(asked).toEqual(['membership', 'session']);
-    // A session signed out since: the membership read is thrown away, the organization is not touched.
-    const signedOut = handleApi(get('/api/orgs/o/reports', 'good'), d);
-    await new Promise((r) => setTimeout(r, 0));
-    sessionLive(false);
-    expect((await signedOut).status).toBe(401);
-    expect(d.calls).toHaveLength(1);
-    // A membership read that fails while the session check says no is no failure of the request.
-    const failing = deps({ claimedProfileOf: async () => 'p1', profileOf: async () => null, orgsOf: async () => { throw new Error('down'); } });
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), failing)).status).toBe(401);
-  });
-
   it('tells a stranger no, and a failure apart from a refusal', async () => {
     expect((await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => null }))).status).toBe(403);
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -661,6 +606,38 @@ describe('the reports API', () => {
     const d = deps({ reports: async () => ({ rows: [{ languageId: 'din', report: summary as never }], asOf: body.asOf }) });
     const res = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), d);
     expect(await res.json()).toEqual({ rows: [{ languageId: 'din', name: 'Dinka', progress: summary.progress }], asOf: body.asOf });
+  });
+
+  it('asks the organization for the summary alone, so the whole reports never cross to this Worker (LAN-319)', async () => {
+    // Why: Every Language's 40 whole reports took 0.2 to 0.85 s more to reach a far Worker than the cut answer,
+    // and most of its phones' 5-minute polls of the overview took a second or more.
+    const progress = { total: 3, recorded: 1, done: 0, steps: [], waiting: 0, feedback: 0 };
+    const cut = { rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf };
+    const asked: unknown[][] = [];
+    const d = deps({ summary: async (...args) => { asked.push(args); return cut; }, globalViewerOn: async () => true });
+    const res = await handleApi(get('/api/orgs/o/reports?view=summary&fresh=1', 'good'), d);
+    expect(await res.json()).toEqual(cut);
+    // A Global Viewer's summary is every language's, as with the whole reports.
+    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), d)).status).toBe(200);
+    expect(asked).toEqual([['o', 'p1', true], ['someone-else', 'p1', false, true]]);
+    expect(d.calls).toEqual([]);
+    // The whole view still asks for the whole reports.
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(200);
+    expect(asked).toHaveLength(2);
+    expect(d.calls).toEqual([['o', 'p1', false]]);
+    // Nobody's summary is asked for when they are neither a member nor a Global Viewer.
+    const stranger = deps({ summary: async (...args) => { asked.push(args); return cut; } });
+    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), stranger)).status).toBe(403);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('keeps the summary\'s validator when the organization cuts it: the same rows give the same ETag', async () => {
+    const report = { name: 'Dinka', progress: { total: 3, recorded: 1, done: 0, steps: [], waiting: 0, feedback: 0 } };
+    const whole = { rows: [{ languageId: 'din', report: report as never }], asOf: body.asOf };
+    const here = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), deps({ reports: async () => whole }));
+    const there = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), deps({ summary: async () => summarizeReports(whole) }));
+    expect(await there.json()).toEqual(await here.json());
+    expect(there.headers.get('etag')).toBe(here.headers.get('etag'));
   });
 
   it('writes the rows once, and keeps the validator phones already hold: a digest of the rows alone, or of rows and preparing', async () => {

@@ -234,6 +234,7 @@
       "rowHelp": "Binubuksan ang Magpapasok ng isang tao, kung saan sasali sa pangkat mo ang isang bagong teleponong walang internet mula sa teleponong ito.",
       "intro": "Ang isang bagong tao na may LangQuest sa telepono niya ay sasali sa pangkat mo mula sa teleponong ito, nang walang internet. Piliin ang tungkulin niya, ipakita sa kanya ang code, at papasukin siya kapag magkapareho ang mga larawan.",
       "needsApp": "Kailangang may naka-install na LangQuest muna ang bagong telepono.",
+      "otherLanguage": "Sasali siya sa {{language}}. Para papasukin siya sa ibang wika, lumipat muna sa wikang iyon sa Mapa.",
       "why": {
         "loading": "Sinusuri ang teleponong ito…",
         "notInBuild": "Mga Android na telepono lang ang makapagpapapasok ng tao.",

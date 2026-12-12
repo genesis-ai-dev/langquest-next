@@ -234,6 +234,7 @@
       "rowHelp": "Hufungua Mruhusu mtu aingie, ambapo simu mpya isiyo na intaneti inajiunga na timu yako kupitia simu hii.",
       "intro": "Mtu mpya mwenye LangQuest kwenye simu yake anajiunga na timu yako kupitia simu hii, bila intaneti. Chagua jukumu lake, mwonyeshe msimbo, na umruhusu aingie picha zikifanana.",
       "needsApp": "Simu mpya inahitaji LangQuest iwe imesakinishwa kwanza.",
+      "otherLanguage": "Atajiunga na {{language}}. Ili umruhusu aingie lugha nyingine, kwanza badilisha hadi lugha hiyo kwenye Ramani.",
       "why": {
         "loading": "Inaangalia simu hii…",
         "notInBuild": "Simu za Android pekee ndizo zinaweza kumruhusu mtu aingie.",

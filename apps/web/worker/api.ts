@@ -1,4 +1,4 @@
-import { summarizeReports, type OrgReportsResponse } from '@langquest-next/core';
+import { summarizeReports, type OrgReportsResponse, type OrgSummaryResponse } from '@langquest-next/core';
 import { handleBible, type BibleDeps } from './bible';
 import { handleSourceAudio } from './sourceAudio';
 import { handleBlobs, type BlobDeps } from './blobs';
@@ -20,14 +20,6 @@ import { handleJoin, JOIN_PATH, type JoinDeps } from './nearbyJoin';
 export interface ApiDeps {
   /** The profile a Supabase access token belongs to, or null when it is not valid. */
   profileOf(token: string): Promise<string | null>;
-  /**
-   * Whom the token's signature names, before the check that its session is
-   * still live (isolateCache.ts `claimed`). The reports route reads that
-   * person's memberships while the session check runs, and uses them only
-   * when `profileOf` gives the same person. Without it, the reads run one
-   * after the other.
-   */
-  claimedProfileOf?(token: string): Promise<string | null>;
   /** The organizations a profile is an active member of (agent/store.ts). */
   orgsOf(profileId: string): Promise<string[]>;
   /**
@@ -35,6 +27,15 @@ export interface ApiDeps {
    * it; with `everyLanguage`, all of them (a Global Viewer, decisions.md 158).
    */
   reports(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgReportsResponse | null>;
+  /**
+   * The same languages as `reports`, each with its name and progress alone
+   * (`view=summary`), cut down where the reports are kept: only that crosses
+   * to this Worker. The whole reports of Every Language's 40 languages took
+   * 0.2 to 0.85 s more to reach a Worker far from the organization's object
+   * than the cut answer, which put most of its polls past a second (LAN-319).
+   * Without it, the summary is cut here from `reports`.
+   */
+  summary?(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgSummaryResponse | null>;
   /**
    * Is this token a Global Viewer's whose access is on (granted, not revoked,
    * an aal2 session)? Without it, nobody is.
@@ -158,32 +159,29 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  // The membership read starts with the session check, not after it: each
-  // crosses to the database's region, 0.25 to 0.8 s from Singapore, and one
-  // after the other they made Reports slow far from it (LAN-319). Its answer
-  // counts only when the full check gives the same person.
-  const claimed = token && deps.claimedProfileOf ? await deps.claimedProfileOf(token).catch(() => null) : null;
-  const early = claimed ? deps.orgsOf(claimed) : null;
-  void early?.catch(() => undefined);
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
-  let out: OrgReportsResponse | null;
+  let body: OrgReportsResponse | OrgSummaryResponse | null;
   try {
     // Membership first, as the token routes do, so nobody wakes an
     // organization's object, or makes it read the database again with
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    const orgs = await (early && claimed === profileId ? early : deps.orgsOf(profileId));
-    out = orgs.includes(orgId) ? await deps.reports(orgId, profileId, fresh)
-      : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
-      : null;
+    const member = (await deps.orgsOf(profileId)).includes(orgId);
+    const viewer = !member && !!(await deps.globalViewerOn?.(token!));
+    const ask = <T>(read: (orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean) => Promise<T>): Promise<T> =>
+      viewer ? read(orgId, profileId, fresh, true) : read(orgId, profileId, fresh);
+    const summary = deps.summary;
+    body = !member && !viewer ? null
+      : url.searchParams.get('view') !== 'summary' ? await ask((...a) => deps.reports(...a)).then((out) => out && withOverdueZero(out))
+      : summary ? await ask((...a) => summary(...a))
+      : await ask((...a) => deps.reports(...a)).then((out) => out && summarizeReports(out));
   } catch (e) {
     console.error(`reports ${orgId}:`, e);
     return json(502, { error: 'The server could not read this organization just now. Try again.' });
   }
-  if (!out) return json(403, { error: 'You are not a member of this organization.' });
-  const body = url.searchParams.get('view') === 'summary' ? summarizeReports(out) : withOverdueZero(out);
+  if (!body) return json(403, { error: 'You are not a member of this organization.' });
   // A language moving out of "being prepared" changes the answer, not only its rows.
   const preparing = 'preparing' in body ? body.preparing ?? [] : [];
   // The rows are the big part: written out once, for the validator and for the answer.
