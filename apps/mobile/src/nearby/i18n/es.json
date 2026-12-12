@@ -234,6 +234,7 @@
       "rowHelp": "Abre Dejar entrar a alguien, donde un teléfono nuevo sin internet se une a tu equipo desde este teléfono.",
       "intro": "Una persona nueva con LangQuest en su teléfono se une a tu equipo desde este teléfono, sin internet. Elige su rol, muéstrale el código y déjala entrar cuando las imágenes coincidan.",
       "needsApp": "El teléfono nuevo necesita tener LangQuest instalado primero.",
+      "otherLanguage": "Se une a {{language}}. Para dejarla entrar en otro idioma, cambia primero a ese idioma en el Mapa.",
       "why": {
         "loading": "Revisando este teléfono…",
         "notInBuild": "Solo los teléfonos Android pueden dejar entrar a alguien.",

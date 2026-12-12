@@ -72,22 +72,16 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-12, the agent team for LAN-300): the developer who merges
-it confirms it. English first, then French, now holds only for a video with
-nothing on its channel yet. Each morning's run ends at YouTube's day of
-units after about 23 uploads (`youtube_quotaExceeded`, each day from 1 to
-11 December), not at 100, and English, French and Spanish are filmed each
-night (183, amended). Nights that filmed many English videos again took
-every upload of the next days: from 1 to 4 December all 92 uploads were
-English, and no Spanish film went up from 9 to 11 December while 47 waited,
-the oldest chosen on 1 December. Now a new film of a video already up goes
-after every video with nothing up yet, and the languages take turns among
-those new films: each language's longest-waiting one, then each language's
-next (migration `*_tutorial_new_films_take_turns.sql`). A first video
-still goes up first, English first, since a channel without it shows
-people nothing; a new film only replaces a video they can already watch.
-Rejected: the oldest choice first across all languages (a night's films are
-chosen minutes apart by language, so the language whose intake ran first
-would still take the day). Reverse if: the team wants English's new films
-up before the other languages' again (then English takes the day whenever
-it is filmed again in bulk).
+Amended (2026-12-12, the agent team for LAN-300; waits for the developer
+who merges it): English first, then French, holds only for a video not on
+YouTube yet. A new version of a video already up takes turns: one English,
+one French, one Spanish and so on, each language's own in the plan's order
+(`inTurns` in `server/tutorialPublisher.ts`). In December YouTube's day held
+about 23 uploads, not 100: each run stopped at `quotaExceeded` after 23.
+Nights that filmed about 50 English videos again took every upload from
+2026-12-01 to 12-04, and no Spanish film went up from 12-09 to 12-11 while
+47 waited, so the ops dashboard counted them as stuck. A first version
+still goes first, so a viewer finds every video in English and French
+soonest; a newer film of a video already up replaces one people can
+already watch. Reverse if: the team wants English's new films up first
+again, even when the other channels wait for days.

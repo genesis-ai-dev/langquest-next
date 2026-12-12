@@ -234,6 +234,7 @@
       "rowHelp": "Abre Deixar alguém entrar, onde um celular novo sem internet entra na sua equipe por este celular.",
       "intro": "Uma pessoa nova com o LangQuest no celular entra na sua equipe por este celular, sem internet. Escolha a função dela, mostre o código e deixe-a entrar quando as imagens forem iguais.",
       "needsApp": "O celular novo precisa ter o LangQuest instalado primeiro.",
+      "otherLanguage": "Ela entra em {{language}}. Para deixá-la entrar em outro idioma, mude antes para esse idioma no Mapa.",
       "why": {
         "loading": "Verificando este celular…",
         "notInBuild": "Só celulares Android podem deixar alguém entrar.",

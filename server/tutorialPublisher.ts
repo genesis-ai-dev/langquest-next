@@ -116,6 +116,27 @@ const DAY_UPLOADS = 100;
 /** How many due versions are asked for at once: enough to reach every language past the channels that are full. */
 const ASKED = 500;
 
+/**
+ * The order a run tries the due versions in. `ops_tutorials_due` gives
+ * English, then French, then the rest by place (decisions.md 180): right for
+ * a video not on YouTube yet, which still goes first in that order. A new
+ * version of a video already up takes turns instead, one language at a time
+ * in that same order, each language's own in the order it was given: YouTube's
+ * day holds about 23 uploads (2026-12), and a night that filmed 50 English
+ * videos again took every day's uploads, so no Spanish film went up for days
+ * (LAN-300, decisions.md 180 amended 2026-12-12).
+ */
+export function inTurns(due: Due[]): Due[] {
+  const first = due.filter((v) => v.replaces === null);
+  const byLanguage = new Map<string, Due[]>();
+  for (const v of due) if (v.replaces !== null) byLanguage.set(v.language, [...(byLanguage.get(v.language) ?? []), v]);
+  const turns: Due[] = [];
+  for (let round = 0; turns.length + first.length < due.length; round += 1) {
+    for (const versions of byLanguage.values()) if (round < versions.length) turns.push(versions[round]!);
+  }
+  return [...first, ...turns];
+}
+
 /** A code that fits the database's columns, from anything thrown. */
 export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code : e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown');
 
@@ -128,7 +149,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
-    const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
+    const due = inTurns((await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId)));
     if (!due.length) break;
     await publishSome(deps, run, due, report);
   }
