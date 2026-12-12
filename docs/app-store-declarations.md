@@ -78,6 +78,11 @@ merges:
 
 ## App Privacy
 
+The server keeps the caller's IP address for about an hour to limit password
+resets and v2 sign-ins (the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so it is not Coarse
+Location, and App Privacy has no other type for it: no answer changes.
+
 Share nearby sends the team's work straight to teammates' phones, and a phone
 that reaches the internet uploads teammates' unsent work for them (delivery,
 phase 4), as the work the app already sends to our server. What phase 5 adds

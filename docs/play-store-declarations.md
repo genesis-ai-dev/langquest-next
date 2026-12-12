@@ -160,6 +160,15 @@ already declared collected (the server gets it too). Whether a phone holds
 teammates' recordings (on unless it wears a cover; a row until 2026-11-30)
 changes how much it keeps, not who may read it, so it changes no answer. **Processed ephemerally: No** for every type.
 
+The server keeps the caller's IP address, with the time and the typed email
+(only its hash for a password reset), for about an hour, to limit password
+resets and v2 sign-ins (`public.password_reset_tries`,
+`v2_import.sign_in_failures`; the privacy policy says so since 2026-12-12,
+LAN-433). It is never used to tell where someone is, so Play counts it under
+no data type (an IP address is declared only as Approximate location when it
+is used for that), and the typed email falls under Email address, already
+declared. It changes no answer.
+
 | Category | Data type | Collected | Shared | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
 | Personal info | Email address (an account's; and the work address at its website that an organization's admin types to ask for a blue check, decisions.md 173) | Yes | No | Optional (someone joining by invite may have none) | App functionality, Account management |
