@@ -13,7 +13,7 @@ import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
-import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache, type Identity } from './isolateCache';
+import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache } from './isolateCache';
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
@@ -128,7 +128,7 @@ function flushTally(env: Env, ctx: ExecutionContext): void {
 /** One per isolate, so its answers outlive a request. */
 let sessionLive: ((sessionId: string) => Promise<boolean>) | null = null;
 /** This isolate's token and file-access caches (isolateCache.ts); an isolate's secrets do not change, so the first request's env serves them all. */
-let identityOfCached: ((token: string) => Promise<Identity | null>) | null = null;
+let identityOfCached: ReturnType<typeof cachedIdentityOf> | null = null;
 let globalViewerOnCached: ((profileId: string, aal: string | undefined) => Promise<boolean>) | null = null;
 let orgsOfCached: ((profileId: string) => Promise<string[]>) | null = null;
 const tokenCache = new TtlCache<TokenRecord>(MAX_ENTRIES);
@@ -321,6 +321,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
   return handleApi(request, {
     profileOf,
+    claimedProfileOf: (token) => identityOf.claimed(token),
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
     reports: (orgId, profileId, fresh, everyLanguage) => orgObject(orgId).reports(orgId, profileId, fresh, everyLanguage),
     // A Global Viewer reads every organization's reports, on an aal2 session only (decisions.md 158).

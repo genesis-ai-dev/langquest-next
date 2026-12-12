@@ -100,6 +100,19 @@ describe('cachedIdentityOf', () => {
     expect(await identityOf('tok')).toEqual({ profileId: 'p1', aal: 'aal2' });
     expect(calls).toBe(1);
   });
+
+  it('names whom the signature claims without the session check, and the full call still asks it (LAN-319)', async () => {
+    let verifies = 0;
+    let checks = 0;
+    const identityOf = cachedIdentityOf(async (tok) => { verifies++; return tok === 'good' ? { sub: 'p1', sessionId: 's1' } : null; }, () => 0, async () => { checks++; return false; });
+    expect(await identityOf.claimed('good')).toBe('p1');
+    expect(await identityOf.claimed('forged')).toBeNull();
+    expect(checks).toBe(0);
+    // Signed out: the full call says no, from the same verified token.
+    expect(await identityOf('good')).toBeNull();
+    expect(checks).toBe(1);
+    expect(verifies).toBe(2);
+  });
 });
 
 describe('cachedBlobAccess', () => {

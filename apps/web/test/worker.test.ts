@@ -316,6 +316,29 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(later!.preparing).toBeUndefined();
   });
 
+  it('asks for the stored inputs at the same time as the heads, not after them', async () => {
+    // Why: each question crosses to the database's region; from Singapore one took 0.25 to 0.7 s, and a pass
+    // asked the heads, then the stored inputs, one after the other (LAN-319).
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    const asked: string[] = [];
+    let answerHeads: () => void = () => undefined;
+    source.heads = async (org) => {
+      asked.push('heads');
+      await new Promise<void>((resolve) => { answerHeads = resolve; });
+      return heads(org);
+    };
+    source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toEqual(['stored', 'heads']);
+    answerHeads();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
   it('folds every language when the stored inputs cannot be read', async () => {
     const log = orgLog();
     const { source } = withInputs(log, ['din', 'nus']);
@@ -592,6 +615,38 @@ describe('the reports API', () => {
     const off = deps({ globalViewerOn: async () => false });
     expect((await handleApi(get('/api/orgs/someone-else/reports', 'good'), off)).status).toBe(403);
     expect(off.calls).toEqual([]);
+  });
+
+  it('reads the membership while the session check runs, and uses it only once the check says yes', async () => {
+    // Why: from far from the database each read took 0.25 to 0.8 s, and Reports asked about the session, then
+    // the membership, one after the other (LAN-319).
+    const asked: string[] = [];
+    let sessionLive: (live: boolean) => void = () => undefined;
+    const d = deps({
+      claimedProfileOf: async (token) => (token === 'good' ? 'p1' : null),
+      profileOf: async (token) => {
+        asked.push('session');
+        const live = await new Promise<boolean>((resolve) => { sessionLive = resolve; });
+        return token === 'good' && live ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { asked.push('membership'); return profileId === 'p1' ? ['o'] : []; }
+    });
+    const live = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toEqual(['membership', 'session']);
+    sessionLive(true);
+    expect((await live).status).toBe(200);
+    expect(d.calls).toEqual([['o', 'p1', false]]);
+    expect(asked).toEqual(['membership', 'session']);
+    // A session signed out since: the membership read is thrown away, the organization is not touched.
+    const signedOut = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await new Promise((r) => setTimeout(r, 0));
+    sessionLive(false);
+    expect((await signedOut).status).toBe(401);
+    expect(d.calls).toHaveLength(1);
+    // A membership read that fails while the session check says no is no failure of the request.
+    const failing = deps({ claimedProfileOf: async () => 'p1', profileOf: async () => null, orgsOf: async () => { throw new Error('down'); } });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), failing)).status).toBe(401);
   });
 
   it('tells a stranger no, and a failure apart from a refusal', async () => {

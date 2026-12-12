@@ -20,6 +20,14 @@ import { handleJoin, JOIN_PATH, type JoinDeps } from './nearbyJoin';
 export interface ApiDeps {
   /** The profile a Supabase access token belongs to, or null when it is not valid. */
   profileOf(token: string): Promise<string | null>;
+  /**
+   * Whom the token's signature names, before the check that its session is
+   * still live (isolateCache.ts `claimed`). The reports route reads that
+   * person's memberships while the session check runs, and uses them only
+   * when `profileOf` gives the same person. Without it, the reads run one
+   * after the other.
+   */
+  claimedProfileOf?(token: string): Promise<string | null>;
   /** The organizations a profile is an active member of (agent/store.ts). */
   orgsOf(profileId: string): Promise<string[]>;
   /**
@@ -150,6 +158,13 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
+  // The membership read starts with the session check, not after it: each
+  // crosses to the database's region, 0.25 to 0.8 s from Singapore, and one
+  // after the other they made Reports slow far from it (LAN-319). Its answer
+  // counts only when the full check gives the same person.
+  const claimed = token && deps.claimedProfileOf ? await deps.claimedProfileOf(token).catch(() => null) : null;
+  const early = claimed ? deps.orgsOf(claimed) : null;
+  void early?.catch(() => undefined);
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;
@@ -159,7 +174,8 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    out = (await deps.orgsOf(profileId)).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
+    const orgs = await (early && claimed === profileId ? early : deps.orgsOf(profileId));
+    out = orgs.includes(orgId) ? await deps.reports(orgId, profileId, fresh)
       : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
       : null;
   } catch (e) {
