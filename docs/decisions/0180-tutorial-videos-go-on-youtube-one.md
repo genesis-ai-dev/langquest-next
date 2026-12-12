@@ -72,18 +72,14 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-12, Caleb Koster): the job puts up the video that has
-waited longest first, in every language, then by its place in the plan
-(migration `*_tutorial_longest_wait_first.sql`, LAN-295). This replaces
-"English first, then French" of 2026-10-29. That order suited the first full
-set. Once every video was up, the nightly films (183) made more new English
-and French versions each night than YouTube's day lets the project put up
-(about 23 a morning, `quotaExceeded`), so from 2026-12-09 no Spanish video
-went up, and half of the Spanish videos that waited were three weeks behind
-the app. A video waits from the first choice of a version made since the one
-on YouTube, not from its newest film's, since a video that changes each
-night has a new newest film each night. Considered: English and French
-first with a few uploads kept for each other language each morning, which
-still lets a language's changes wait while the first two have more than
-their share. Reverse if: a new language's first full set must go up before
-the changes of the languages already up.
+Amended (2026-12-12, Caleb Koster): the video whose YouTube copy has been
+behind the app longest goes up first, in every language; English, then
+French, then the plan's order only break a tie (`ops_tutorials_due`,
+migration `*_tutorial_longest_wait_first.sql`). English first, then French,
+starved the other languages once the nightly films changed often: a
+morning's run puts up about 23 videos before the project's day runs out,
+each night from 2026-12-08 filmed 12 to 28 new English and French videos
+each, and no Spanish video went up from 2026-12-09 to 2026-12-12, with 47
+waiting and half of them over three weeks behind (LAN-295). A video waits
+from the first film its channel lacks, so one filmed again every night keeps
+its place, and every video catches up within about a week of runs.
