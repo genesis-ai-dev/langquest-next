@@ -583,9 +583,8 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migrations *_tutorial_publish_order.sql and
--- *_tutorial_longest_wait_first.sql): among videos that waited as long, English, then French, then the
--- other languages' videos in turn, by their place in the plan.
+-- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
+-- then the other languages' videos in turn, by their place in the plan.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -595,31 +594,6 @@ do $$ declare v jsonb; begin
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
     = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
-end $$;
-reset role;
-
--- The video behind the app longest goes first, in any language (LAN-295, decisions.md 180 amended
--- 2026-12-12): YouTube's day ran out on English and French each morning, and Spanish videos waited for weeks.
-update ops.tutorial_videos set made_at = now() - interval '20 days' where sha256 = repeat('f', 64);
-update ops.tutorial_videos set made_at = now() - interval '3 days' where sha256 = repeat('c', 64);
-set local role service_role;
-do $$ declare v jsonb; begin
-  v := public.ops_tutorials_due(10);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'es key-words, fr record-a-passage, en record-a-passage, es record-a-passage', 'the longest wait first: %', v;
-end $$;
--- A newer film of a waiting video keeps its place in the line: the video waits since the first film its
--- channel lacks, so a video filmed again every night still reaches the front.
-select public.ops_tutorial_made('key-words', 'es', repeat('8', 64), 'Palabras clave', 'Cómo marcar las palabras.', 'Traductores', 5, 60, 9000000);
-reset role;
-update ops.tutorial_videos set made_at = now() - interval '2 days' where sha256 = repeat('8', 64);
-set local role service_role;
-do $$ declare v jsonb; begin
-  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('key-words', 'es', repeat('8', 64))), '0d000000-0000-0000-0000-0000000000aa');
-  v := public.ops_tutorials_due(10);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial') || ' ' || left(x->>'sha256', 1), ', ' order by n)
-          from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'es key-words 8, fr record-a-passage c, en record-a-passage e, es record-a-passage b', 'the newer film keeps the older one''s place: %', v;
 end $$;
 reset role;
 
@@ -634,6 +608,17 @@ do $$ declare v jsonb; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('key-words', 'es', repeat('7', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'key-words' and x->>'sha256' = repeat('7', 64)), 'the newest goes up once chosen: %', v;
+end $$;
+reset role;
+
+-- The video that waited the most days goes up first, in any language (migration *_tutorial_longest_wait_first.sql,
+-- LAN-295): Spanish's Key words waits from its first film a day ago, though its newest film is today's, so it goes
+-- before today's English and French; on the same day English, then French, go first, as above.
+set local role service_role;
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(10);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es key-words, en record-a-passage, fr record-a-passage, es record-a-passage', 'the longest wait first, then English and French: %', v;
 end $$;
 reset role;
 

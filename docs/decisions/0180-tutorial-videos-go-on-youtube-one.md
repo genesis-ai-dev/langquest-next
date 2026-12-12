@@ -72,15 +72,14 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-12, Caleb Koster): the video whose YouTube copy has been
-behind the app longest goes up first, in every language; English, then
-French, then the plan's order only break a tie (`ops_tutorials_due`,
-migration `*_tutorial_longest_wait_first.sql`). English first, then French,
-starved the other languages once the nightly films changed often: a
-morning's run puts up about 23 videos before the project's day runs out,
-each night from 2026-12-08 filmed 53 to 100 new versions in English, French
-and Spanish, and no Spanish video went up from 2026-12-09 to 2026-12-12,
-with 47 waiting and half of them over three weeks behind (LAN-295). A video
-waits from the first film its channel lacks, so one filmed again every night
-keeps its place. With 51 videos in each of the three languages filmed each
-night, at most 153 wait, so every video goes up within about seven runs.
+Amended (2026-12-12, the admin who chose the order on LAN-295): the video
+that waited the most whole days goes up first, in any language; among videos
+that waited as many days, English, then French, then the others, as before.
+A video waits from its first film made after the version that is up, so a
+newer film does not start its wait again (migration
+`*_tutorial_longest_wait_first.sql`). The project's day of units let the job
+put up about 23 videos each morning, and each night filmed more new English
+and French versions than that, so with English and French always first no
+Spanish video went up from 2026-12-09 to 12-12, and the 47 Spanish videos
+waiting were a median 23 days behind the app. Reverse if: the day's uploads
+again cover every night's new films in all languages.
