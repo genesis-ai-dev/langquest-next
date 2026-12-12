@@ -74,6 +74,30 @@ class PartWriterTest {
     assertFalse(target().exists())
   }
 
+  /** Why: the disk is asked once each so many bytes, and the floor must still hold against the file's own bytes. */
+  @Test fun asksTheDiskOnlyEachSoManyBytesAndStillHoldsItsFloor() {
+    var free = 30_000L
+    var asked = 0
+    val w = PartWriter(target(), listOf(root()), 100_000, 500, 4_000) { asked += 1; free }
+    w.begin(20_000)
+    assertEquals(1, asked)
+    repeat(3) { w.write(ByteArray(1_000)) }
+    assertEquals(1, asked)
+    // Past it: asked again. Something else has filled the disk meanwhile.
+    free = 3_000
+    w.write(ByteArray(2_000))
+    assertEquals(2, asked)
+    // The reckoning would refuse: the disk is asked before a write is refused.
+    free = 1_000
+    expectCode(NearbyCode.FILE_NO_SPACE) { w.write(ByteArray(1_000)) }
+    assertEquals(3, asked)
+    // And it is believed when it has more than the reckoning (something else was deleted).
+    free = 50_000
+    w.write(ByteArray(1_000))
+    assertEquals(4, asked)
+    w.discard()
+  }
+
   @Test fun refusesAFileThatIsNotTheSizeAnnounced() {
     val w = PartWriter(target(), listOf(root()), 100, 0)
     w.begin(10)

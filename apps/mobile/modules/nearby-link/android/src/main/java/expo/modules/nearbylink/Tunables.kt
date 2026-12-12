@@ -70,6 +70,8 @@ data class FindTunables(
         pipeLowLatency = map["pipeLowLatency"] == true,
         // Well inside the half of its room a server fills before it holds an answer back.
         pipeAckBytes = n("pipeAckBytes", d.pipeAckBytes.toLong()).coerceIn(0, pipeBytes / 4L).toInt(),
+        deadAfterMs = n("deadAfterMs", d.deadAfterMs).coerceIn(0, 600_000),
+        freeCheckBytes = n("freeCheckBytes", d.freeCheckBytes).coerceIn(0, 64L * 1024 * 1024),
       )
     }
 

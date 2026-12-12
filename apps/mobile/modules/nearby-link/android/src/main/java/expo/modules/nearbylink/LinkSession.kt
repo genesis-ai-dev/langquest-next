@@ -33,6 +33,13 @@ data class LinkTunables(
   val pipeLowLatency: Boolean = false,
   /** A pipe's client writes without an acknowledgement but for one each this many bytes (`AckPace`); 0 asks for every one. */
   val pipeAckBytes: Int = 0,
+  /**
+   * How long a Wi-Fi link's other phone may give no sign of life before the link counts as gone (`keepAliveWithin`);
+   * 0 leaves the system's own times, which wait two hours.
+   */
+  val deadAfterMs: Long = 0,
+  /** A file being received asks the disk what it has free once each this many bytes (`PartWriter`); 0 asks at every write. */
+  val freeCheckBytes: Long = 0,
 )
 
 /**
@@ -220,7 +227,7 @@ class LinkSession(
   /** Into `staging` (a `.part` name in the app's folders); the size and SHA-256 once it is whole. */
   fun receiveFile(transferId: String, staging: File, maxBytes: Long, minFreeBytes: Long): PartWriter.Result {
     sealedOnly()
-    val writer = PartWriter(staging, roots, maxBytes, minFreeBytes, freeBytes)
+    val writer = PartWriter(staging, roots, maxBytes, minFreeBytes, tune.freeCheckBytes, freeBytes)
     val held = Incoming(writer)
     state.withLock {
       ended?.let { throw endedError() }

@@ -58,3 +58,23 @@ Reverse if: iOS does not put the name on the air whole or often enough (then
 the iPhone falls back to its advert alone, and the taps come back), Androids
 cannot read it reliably, or the KB1004S's stack is fixed and an iPhone
 connecting is fine again (then the plain tag rule could hold for every pair).
+
+Amended (2026-12-11, Carl Sauder): an iPhone waits longer for an Android than
+two phones that go by tag wait for each other: `waitForAndroidMs`, 90 seconds,
+not the 20 of `waitToConnectMs`. The audit of 2026-12-11
+(docs/nearby-sync-plan.md 15.25) found that an iPhone cannot tell an Android
+that could not read its name from one in a session with someone else, or one
+listening in bursts with LangQuest open, so after 20 seconds it often
+connected to an Android that was about to connect to it, which is the pairing
+this decision moved away from. Asked whether the iPhone should still connect
+at all, Carl chose to keep that and wait longer first. 90 seconds is longer
+than the minute between such an Android's bursts; it was picked in that
+session and not measured on phones, and it is a setting in JavaScript. The
+time a phone began to wait is also forgotten once a session with that
+teammate ends: before, an iPhone that had waited once for an Android connected
+to it with no wait at every later meeting. What it costs: an iPhone whose name
+does not come whole, and any pair where one phone's build is from before this
+decision, meet 90 seconds after they hear each other, not 20. A tap still
+connects after the shorter wait. Reverse if: Androids that cannot read a name
+are common enough that people wait (then a shorter wait), or iPhones still
+open links to Androids that read names (then a longer one, or none).

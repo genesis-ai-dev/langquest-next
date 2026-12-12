@@ -12,6 +12,15 @@ import Network
 enum Awdl {
   /** The service type, fixed in `Info.plist`'s `NSBonjourServices`. */
   static let serviceType = "_nlink._tcp"
+  /** Connections that may be coming up at once, each on a thread of its own: as many candidates as a `Hosted` holds. */
+  static let comingMax = 4
+
+  /** A Bonjour name for one use, as JavaScript's `awdlOptions` makes one: 12 of a to z and 0 to 9, so nothing in it marks the phone or the app. */
+  static func oneTimeName() -> String {
+    let letters = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+    var random = SystemRandomNumberGenerator()
+    return String((0..<12).map { _ in letters.randomElement(using: &random)! })
+  }
 
   /** A Bonjour name: 1 to 63 bytes of UTF-8. */
   static func check(_ name: String?) throws -> String {
@@ -24,11 +33,11 @@ enum Awdl {
    * own. The details are what JavaScript sends in `host`: the name, and the port the listener got.
    */
   static func host(
-    id: String, name: String, deadlineMs: Int64, adopt: @escaping (Transport, Hosted) -> LinkSession, refused: @escaping (Hosted) -> Void
+    id: String, name: String, deadlineMs: Int64, deadAfterMs: Int64, adopt: @escaping (Transport, Hosted) -> LinkSession, refused: @escaping (Hosted) -> Void
   ) throws -> (Hosted, [String: Any]) {
     let listener: NWListener
     do {
-      listener = try NWListener(using: NetLinks.tcp(peerToPeer: true))
+      listener = try NWListener(using: NetLinks.tcp(peerToPeer: true, deadAfterMs: deadAfterMs))
     } catch {
       throw NearbyError(NearbyCode.GROUP_FAILED, "could not listen")
     }
@@ -39,7 +48,10 @@ enum Awdl {
     listener.stateUpdateHandler = { state in
       switch state {
       case .ready: up.complete(())
-      case let .waiting(error): lastError.set(error)
+      case let .waiting(error):
+        lastError.set(error)
+        // Local Network access is off: waiting longer brings nothing, so the attempt ends now.
+        if NetLinks.refused(error) { up.fail(NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off")) }
       case let .failed(error):
         lastError.set(error)
         up.fail(NearbyError(NetLinks.refused(error) ? NearbyCode.NO_PERMISSION : NearbyCode.GROUP_FAILED, "the service did not start"))
@@ -48,9 +60,18 @@ enum Awdl {
       }
     }
     let hostedBox = Locked<Hosted?>(nil)
+    // Connections coming up, not yet handed to `hosted`: anyone nearby may connect, so no more wait at once than it would take.
+    let coming = Locked(0)
     listener.newConnectionHandler = { connection in
+      let room = coming.with { (n: inout Int) -> Bool in
+        if n >= comingMax { return false }
+        n += 1
+        return true
+      }
+      if !room { return connection.cancel() }
       // Each connection comes up on a thread of its own, so a slow one holds up no other.
       Thread {
+        defer { coming.with { $0 -= 1 } }
         guard let hosted = hostedBox.get else { return connection.cancel() }
         let ready = Future<Void>()
         connection.stateUpdateHandler = { state in
@@ -98,8 +119,8 @@ enum Awdl {
   }
 
   /** Connects to the service named `name`, trying again until the deadline. */
-  static func join(name: String, deadlineMs: Int64, stopped: @escaping () -> Bool) throws -> NetTransport {
+  static func join(name: String, deadlineMs: Int64, deadAfterMs: Int64, stopped: @escaping () -> Bool) throws -> NetTransport {
     let endpoint = NWEndpoint.service(name: name, type: serviceType, domain: "local.", interface: nil)
-    return try NetLinks.connectBy(nowMs() + deadlineMs, { [endpoint] }, NetLinks.tcp(peerToPeer: true), stopped: stopped)
+    return try NetLinks.connectBy(nowMs() + deadlineMs, { [endpoint] }, NetLinks.tcp(peerToPeer: true, deadAfterMs: deadAfterMs), stopped: stopped)
   }
 }

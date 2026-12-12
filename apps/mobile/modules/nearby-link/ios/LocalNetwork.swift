@@ -9,11 +9,15 @@ import Network
  * declares and browses for that type. Seeing its own service is a yes; a browse or listener refused by policy is a no;
  * nothing by the deadline is not known (the question still up, or no network to browse on). Nothing is connected to:
  * the listener refuses every connection.
+ *
+ * Both look over Apple's direct Wi-Fi too (`includePeerToPeer`), as the link itself does (`Awdl`): a phone in the field
+ * is on no Wi-Fi network, and with none to browse on the answer would stay not known, which keeps two iPhones off
+ * direct Wi-Fi under the switch. The name is as an awdl host's (`Awdl.oneTimeName`), so the two cannot be told apart.
  */
 enum LocalNetwork {
   static func ask(deadlineMs: Int64) -> String {
     let queue = DispatchQueue(label: "nearby-link.local-network")
-    let name = "lq-" + String(UUID().uuidString.prefix(8)).lowercased()
+    let name = Awdl.oneTimeName()
     let answer = Locked<String?>(nil)
     let done = DispatchSemaphore(value: 0)
     let finish: (String) -> Void = { a in
@@ -26,7 +30,7 @@ enum LocalNetwork {
     }
     let listener: NWListener
     do {
-      listener = try NWListener(using: .tcp)
+      listener = try NWListener(using: NetLinks.tcp(peerToPeer: true))
     } catch {
       return "unknown"
     }
@@ -36,7 +40,9 @@ enum LocalNetwork {
       if case let .failed(error) = state, NetLinks.refused(error) { finish("denied") }
       if case let .waiting(error) = state, NetLinks.refused(error) { finish("denied") }
     }
-    let browser = NWBrowser(for: .bonjour(type: Awdl.serviceType, domain: nil), using: NWParameters())
+    let browsing = NWParameters()
+    browsing.includePeerToPeer = true
+    let browser = NWBrowser(for: .bonjour(type: Awdl.serviceType, domain: nil), using: browsing)
     browser.stateUpdateHandler = { state in
       switch state {
       case let .waiting(error), let .failed(error):
