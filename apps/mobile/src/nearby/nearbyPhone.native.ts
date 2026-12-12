@@ -10,7 +10,7 @@ import { fileLedgerDriver, getStore } from '../storage/store';
 import type { BlobStore } from '../sync/blobs';
 import { currentHoldChoice, nearbyOrg } from './holdChoice';
 import { nobleSha256, nobleVerify, phoneCryptoOf } from './nearbyCryptoModel';
-import { parseCertKeys, parseChains, parsePasses, passesFor, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
+import { parseCertKeys, parseChains, parsePasses, passesFor, passLanguagesBesides, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
 import type { NearbyFilesOptions } from './nearbyPhone';
 import { wornNow } from '../shell/appCovered';
 import { askedLibraryFor, askedUnitsFor } from './nearbySave.native';
@@ -103,6 +103,12 @@ export async function keepPasses(profileId: string, next: readonly HeldPass[]): 
 export async function joinPassesFor(profileId: string, orgId: string, languageId: string): Promise<JoinPass[]> {
   if (!(await readChains(profileId))[orgId]) return [];
   return passesFor(await readPasses(profileId), orgId, languageId) as unknown as JoinPass[];
+}
+
+/** The organization's other languages this person can let people into from this phone (`passLanguagesBesides`); none without a chain for it. */
+export async function joinPassLanguagesBesides(profileId: string, orgId: string, languageId: string): Promise<string[]> {
+  if (!(await readChains(profileId))[orgId]) return [];
+  return passLanguagesBesides(await readPasses(profileId), orgId, languageId);
 }
 
 /** Does this phone hold this person's certificate for this organization? Only then is there anyone to claim to. */
