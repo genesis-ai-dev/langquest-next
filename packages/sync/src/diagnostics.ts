@@ -194,7 +194,11 @@ export const DIAG_SCHEMA = {
   }
 } as const;
 
-/** Describes the phone and build; sent once per delivery, not per record. */
+/**
+ * Describes the phone and build; sent once per delivery, not per record. It
+ * is the build that sends: each record names the update it was made on
+ * (`DiagRecord.updateId`), which the server prefers.
+ */
 export const DIAG_CONTEXT = [
   'installId', 'os', 'osVersion', 'model', 'appVersion', 'runtimeVersion', 'updateId', 'channel',
   'embedded', 'reducerVersion', 'protocolVersion'
@@ -224,6 +228,13 @@ export interface DiagRecord {
   at: number;
   orgId?: string;
   streamId?: string;
+  /**
+   * The OTA update the app ran when it made the record (LAN-425). A record
+   * can wait on the phone past a restart into another update: a fatal error
+   * goes out on the next launch. The delivery's context names the update
+   * that sends it, so the server prefers this one.
+   */
+  updateId?: string;
   n: Record<string, number>;
   t: Record<string, string>;
   /** Error records only: stack frames, no message line, file names without paths. */
@@ -286,6 +297,7 @@ export function sanitizeDiag(input: unknown, more: Readonly<Record<string, DiagS
   const out: DiagRecord = { id: r.id, kind, at: Math.round(r.at), n, t };
   if (typeof r.orgId === 'string' && DIAG_TOKEN.test(r.orgId)) out.orgId = r.orgId;
   if (out.orgId && typeof r.streamId === 'string' && DIAG_TOKEN.test(r.streamId)) out.streamId = r.streamId;
+  if (typeof r.updateId === 'string' && DIAG_TOKEN.test(r.updateId)) out.updateId = r.updateId;
   if (kind === 'error' && typeof r.stack === 'string') {
     const frames = stackFrames(r.stack);
     if (frames) out.stack = frames;
@@ -345,6 +357,8 @@ interface DiagnosticsOptions {
   store: DiagStore;
   newId: () => string;
   now?: () => number;
+  /** The OTA update the app runs now, stamped on each record (`DiagRecord.updateId`); none on the web. */
+  updateId?: () => string | null | undefined;
   /** Records kept on the phone before the oldest are dropped. Sized for weeks offline. */
   maxRecords?: number;
   /** A transfer tally closes after this long or this many files. */
@@ -544,7 +558,10 @@ export class Diagnostics {
   /** Record something. Never throws, never blocks the caller. */
   record(kind: DiagKind, input: DiagInput = {}): void {
     if (!this.enabled) return;
-    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: input.at ?? this.now() }, this.more);
+    // A tally closes in the run that opened it, so the update now is the one it counted under.
+    let updateId: string | null | undefined;
+    try { updateId = this.opts.updateId?.(); } catch { updateId = undefined; }
+    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: input.at ?? this.now(), updateId }, this.more);
     if (!clean) return;
     this.writes = this.writes
       .then(async () => { this.droppedSinceTaken += (await this.opts.store.addDiag(clean, this.max)) || 0; })

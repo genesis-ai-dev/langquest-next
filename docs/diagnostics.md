@@ -36,6 +36,15 @@ version and the build number, `2026.1030.1319 (48)`, since 2026-11-03),
 runtime version, EAS update id and channel, whether the embedded bundle is
 running, reducer and protocol versions. Feedback carries the same.
 
+**The update a record was made on:** each record also names the EAS update
+the app ran when it made it (`updateId`, none on the web), and the server
+files the record under that update, else under the delivery's. A record can
+wait on the phone past a restart into another update: a fatal error goes
+out on the next launch, which may run a newer update or a rolled-back one.
+Before 2026-12-12 every record took the update of the delivery that sent
+it, so crashes and installs by update could name the next update (LAN-425,
+migration `20261212140000_diag_record_update.sql`).
+
 **Sign-in records on the ops dashboard:** the database gives each `auth`
 record one class (`diag.sign_in_class`, migration
 `20261119192147_sign_in_trouble.sql`), and the chart, its table, the records
