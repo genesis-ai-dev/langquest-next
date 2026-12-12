@@ -2,6 +2,7 @@ import { summarizeReports, type OrgReportsResponse } from '@langquest-next/core'
 import { handleBible, type BibleDeps } from './bible';
 import { handleSourceAudio } from './sourceAudio';
 import { handleBlobs, type BlobDeps } from './blobs';
+import type { Edge } from './edgeCache';
 import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
 import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
@@ -17,12 +18,16 @@ import { handleRelay, RELAY_PATH, type RelayDeps } from './relay';
 import { handleJoin, JOIN_PATH, type JoinDeps } from './nearbyJoin';
 
 export interface ApiDeps {
+  /** The profile a Supabase access token belongs to, or null when it is not valid. */
+  profileOf(token: string): Promise<string | null>;
   /**
-   * The profile a Supabase access token belongs to, or null when it is not
-   * valid. `early` hears the verified profile while its session is still
-   * being checked (isolateCache.ts `cachedIdentityOf`).
+   * Whom the token's signature names, before the check that its session is
+   * still live (isolateCache.ts `claimed`). The reports route reads that
+   * person's memberships while the session check runs, and uses them only
+   * when `profileOf` gives the same person. Without it, the reads run one
+   * after the other.
    */
-  profileOf(token: string, early?: (profileId: string) => void): Promise<string | null>;
+  claimedProfileOf?(token: string): Promise<string | null>;
   /** The organizations a profile is an active member of (agent/store.ts). */
   orgsOf(profileId: string): Promise<string[]>;
   /**
@@ -41,6 +46,8 @@ export interface ApiDeps {
   blobs?: Omit<BlobDeps, 'profileOf'>;
   /** The access-token API for apps and agents (`/api/v1/*`, agent/http.ts); without it those routes answer 503. */
   agent?: AgentDeps;
+  /** Where answers that are the same for everyone are kept (edgeCache.ts); without it each is made again. */
+  edge?: Edge;
   /** The language explorer's data (`/api/languoids`, languoids.ts); without it that route answers 503. */
   languoids?: LanguoidDeps;
   /** Claude's nightly look at the tutorial videos' feedback (`/api/tutorial-review`, tutorialReview.ts); without it that route answers 503. */
@@ -120,7 +127,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === '/api/blobs' || url.pathname.startsWith('/api/blobs/') || url.pathname.startsWith('/api/blob-urls/')) {
     return deps.blobs ? handleBlobs(request, { ...deps.blobs, profileOf: deps.profileOf }) : json(503, { error: 'File storage is not set up here.' });
   }
-  if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket);
+  if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket, deps.edge);
   if (url.pathname.startsWith('/api/tutorials/')) return handleTutorialVideo(request, deps.blobs);
   if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname.startsWith(PICTURES_PATH)) {
     return deps.tutorialReview ? handleTutorialReview(request, { ...deps.tutorialReview, pictures: deps.blobs?.bucket }) : json(503, { error: 'The tutorial review is not set up here.' });
@@ -151,15 +158,14 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  // The person's organizations are asked for while their session is checked, not after it: asked one after the
-  // other, far from the database, the two made Reports take a second or more (LAN-319). The answer is used only
-  // once the session is live.
-  const early: { profileId?: string; orgs?: Promise<string[]> } = {};
-  const profileId = token ? await deps.profileOf(token, (id) => {
-    early.profileId = id;
-    early.orgs = deps.orgsOf(id);
-    early.orgs.catch(() => undefined);
-  }) : null;
+  // The membership read starts with the session check, not after it: each
+  // crosses to the database's region, 0.25 to 0.8 s from Singapore, and one
+  // after the other they made Reports slow far from it (LAN-319). Its answer
+  // counts only when the full check gives the same person.
+  const claimed = token && deps.claimedProfileOf ? await deps.claimedProfileOf(token).catch(() => null) : null;
+  const early = claimed ? deps.orgsOf(claimed) : null;
+  void early?.catch(() => undefined);
+  const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;
   try {
@@ -168,8 +174,8 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    const orgs = early.profileId === profileId && early.orgs ? early.orgs : deps.orgsOf(profileId);
-    out = (await orgs).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
+    const orgs = await (early && claimed === profileId ? early : deps.orgsOf(profileId));
+    out = orgs.includes(orgId) ? await deps.reports(orgId, profileId, fresh)
       : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
       : null;
   } catch (e) {

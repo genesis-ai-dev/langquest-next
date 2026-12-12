@@ -2,11 +2,12 @@
 // The research team, around Claude (.github/workflows/user-issues.yml job
 // `research`, docs/research-team.md). Plain Node, no packages.
 //
-// One time each day two leads (Claude) work, one after the other:
+// One time each day two kinds of team (Claude) work, one after the other (scripts/research-run.mjs runs both):
 // - the search for the same mistake in other places (docs/agent-team.md "The research team"): a lead reads
-//   what the team fixed and what is open, and starts scouts that look in the code for the same mistake;
-// - the team that looks ahead (scripts/research-team.mjs): a lead and its scouts look at known security holes,
-//   new versions and one more subject each weekday, and write the day's report.
+//   what the team fixed and each fix's change, and its scouts look in the code for the same mistake;
+// - the team that looks ahead (scripts/research-team.mjs, scripts/research-run.mjs): a team for each topic of the
+//   day (a lead and its scouts) looks at known security holes, new versions and two more topics each day, and an
+//   editor writes the day's report.
 // The script presents what both found to the developers on the ops dashboard's Research page.
 //
 //   node scripts/agent-research.mjs facts <dir>    what each lead reads, from the app's Worker (the watch's issues
@@ -17,7 +18,7 @@
 //                                                  a file of main; a Linear issue for each recommended item that has
 //                                                  none; then tells the Worker, for the dashboard
 //
-// The twins lead never reads what a person wrote and has no network. The team that looks ahead reads public web
+// The twins team never reads what a person wrote and has no web. The team that looks ahead reads public web
 // pages, and so it gets neither the watch's issues nor a shell: only its own items of earlier runs, the code and
 // the facts. So nothing of a person's can reach its report, a Linear issue it files or this public repository's logs.
 import { execFileSync } from 'node:child_process';
@@ -100,7 +101,7 @@ export function itemDescription(item, run) {
     '**Where:**',
     ...item.places.map((p) => `- \`${p}\``),
     '',
-    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'a developer decides what to do first.'}`,
+    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs a choice, its card asks a developer.'}`,
     '',
     `[The run that found it](${run})`
   ].join('\n');
@@ -139,7 +140,7 @@ async function facts(dir) {
     writeFileSync(join(team, 'beats.md'), beatsMarkdown(beats));
     writeFileSync(join(team, 'run.json'), JSON.stringify({ beats, startedAt: Date.now(), facts: { packages: found.lockfile, advisories: (found.audit?.length ?? 0) + (found.osv?.length ?? 0), outdated: found.outdated.length, actions: found.actions.length } }));
     for (const n of found.notes) console.log(`::warning::facts: ${n}`);
-    console.log(`research team: today's scouts ${beats.map((b) => `${b} (${BEATS[b].model})`).join(', ')}`);
+    console.log(`research team: today's topic teams ${beats.map((b) => `${b} (${BEATS[b].parts.length} scouts, ${BEATS[b].model})`).join(', ')}`);
   } catch (e) {
     console.log(`::warning::the research team cannot start today: ${e instanceof Error ? e.message : e}`);
     beats = [];
@@ -202,9 +203,13 @@ async function report(dir) {
     const beats = Array.isArray(run?.beats) ? run.beats.filter((b) => Object.hasOwn(BEATS, b)) : [];
     const checked = checkTeamReport(readJson(join(dir, 'team', 'report.json')), { beats, isFile, known });
     const notes = beats.map((b) => [b, readJson(join(dir, 'team', 'scouts', `${b}.json`))]);
-    if (checked) team = { ...checked, lead: 'ok', run };
-    else if (notes.some(([, n]) => n)) {
-      console.log('::warning::the research lead gave no report: the scouts\' notes are the report');
+    if (checked) {
+      // A topic the editor wrote no line for takes the line of its own team's report.
+      const own = new Map(reportFromScouts(notes, { isFile, known }).beats.map((b) => [b.id, b]));
+      checked.beats = checked.beats.map((b) => (b.result === 'skipped' && own.has(b.id) && notes.some(([id, n]) => id === b.id && n) ? own.get(b.id) : b));
+      team = { ...checked, lead: 'ok', run };
+    } else if (notes.some(([, n]) => n)) {
+      console.log('::warning::the editor gave no report: the topic teams\' own reports are the report');
       team = { ...reportFromScouts(notes, { isFile, known }), lead: 'failed', run };
     } else console.log('::warning::the research team left no report and no notes; the dashboard keeps the last report');
     for (const d of team?.dropped ?? []) console.log(`::warning::team/report.json ${d}`);
@@ -236,7 +241,12 @@ async function report(dir) {
   // An item whose issue has no address here keeps the one the database has: it sends neither.
   const send = (i) => (i.issue && urls.has(i.issue) ? { ...i, issueUrl: urls.get(i.issue) } : { ...i, issue: null, issueUrl: null });
   const research = [...(twins?.items ?? []), ...(team?.items ?? [])].map(send);
-  const session = sessionOf(process.env.TEAM_EXECUTION_FILE && existsSync(process.env.TEAM_EXECUTION_FILE) ? readFileSync(process.env.TEAM_EXECUTION_FILE, 'utf8') : '');
+  // The topic teams' time and turns (scripts/research-run.mjs writes usage.json); the old single lead's, from
+  // claude-code-action's execution file, when a run still has one.
+  const usage = readJson(join(dir, 'team', 'usage.json'));
+  const session = usage && Number.isFinite(usage.minutes)
+    ? { minutes: usage.minutes, turns: Number.isInteger(usage.turns) ? usage.turns : null }
+    : sessionOf(process.env.TEAM_EXECUTION_FILE && existsSync(process.env.TEAM_EXECUTION_FILE) ? readFileSync(process.env.TEAM_EXECUTION_FILE, 'utf8') : '');
   const day = new Date(team?.run?.startedAt ?? Date.now()).toISOString().slice(0, 10);
   const reportOut = dayReport(team, twins, { day, run: team?.run, session });
   if (research.length || reportOut) {
@@ -246,7 +256,7 @@ async function report(dir) {
   // Only counts reach this public log: the words go to the Worker and to Linear.
   const all = [...(twins?.items ?? []), ...(team?.items ?? [])];
   const c = counts(all);
-  console.log(`research: ${c.recommended} recommended (${c.toFix} for the fix team, ${c.toAsk} for a developer), ${c.watching} to watch, ${c.rejected} rejected`);
+  console.log(`research: ${c.recommended} recommended for the fix team (${c.toAsk} need a choice), ${c.watching} to watch, ${c.rejected} rejected`);
   if (failed) throw new Error(`${failed} Linear calls failed; those items are filed by the next run`);
 }
 

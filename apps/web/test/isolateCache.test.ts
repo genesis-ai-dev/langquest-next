@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AUTH_TTL_MS, cachedBlobAccess, cachedOrgsOf, ORGS_TTL_MS, cachedGlobalViewerOn, cachedIdentityOf, DENIAL_TTL_MS, MAX_ENTRIES, TtlCache } from '../worker/isolateCache';
 
 describe('TtlCache', () => {
@@ -101,23 +101,17 @@ describe('cachedIdentityOf', () => {
     expect(calls).toBe(1);
   });
 
-  it('names the verified person before the session check answers, and nobody for a bad token (LAN-319)', async () => {
-    // Why: the reports route asks for the person's organizations alongside the session check, not after it.
-    const session: { answer?: (live: boolean) => void } = {};
-    const heard: string[] = [];
-    const identityOf = cachedIdentityOf(
-      async (tok) => (tok === 'good' ? { sub: 'p1', sessionId: 's1' } : null),
-      () => 0,
-      () => new Promise<boolean>((resolve) => { session.answer = resolve; })
-    );
-    const pending = identityOf('good', (p) => heard.push(p));
-    await vi.waitFor(() => expect(session.answer).toBeDefined());
-    expect(heard).toEqual(['p1']);
-    session.answer!(false);
-    // Heard early, but a signed-out session is still nobody.
-    expect(await pending).toBeNull();
-    expect(await identityOf('bad', (p) => heard.push(p))).toBeNull();
-    expect(heard).toEqual(['p1']);
+  it('names whom the signature claims without the session check, and the full call still asks it (LAN-319)', async () => {
+    let verifies = 0;
+    let checks = 0;
+    const identityOf = cachedIdentityOf(async (tok) => { verifies++; return tok === 'good' ? { sub: 'p1', sessionId: 's1' } : null; }, () => 0, async () => { checks++; return false; });
+    expect(await identityOf.claimed('good')).toBe('p1');
+    expect(await identityOf.claimed('forged')).toBeNull();
+    expect(checks).toBe(0);
+    // Signed out: the full call says no, from the same verified token.
+    expect(await identityOf('good')).toBeNull();
+    expect(checks).toBe(1);
+    expect(verifies).toBe(2);
   });
 });
 

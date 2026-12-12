@@ -70,11 +70,10 @@ export type Identity = { profileId: string; aal?: string | undefined };
  * (`sessionLive`, decisions.md 118): remembering the token skips verifying
  * it again, never the check that it was signed out.
  *
- * `early` hears the verified person before the session check answers, so a
- * caller can start its own lookup for them alongside it (the reports route
- * asks for their organizations): far from the database each is a round trip
- * of 0.25 to 0.75 s (LAN-319). What it starts must answer nobody until this
- * returns the person.
+ * `claimed` is who the token's signature says, before the session check:
+ * only for starting a read whose answer is used once the full call has
+ * said yes (the reports route's membership read, LAN-319). Never an answer
+ * to who may do what by itself.
  */
 export function cachedIdentityOf(
   verify: (token: string) => Promise<Verified>,
@@ -82,19 +81,24 @@ export function cachedIdentityOf(
   sessionLive?: (sessionId: string) => Promise<boolean>
 ) {
   const cache = new TtlCache<NonNullable<Verified>>(MAX_ENTRIES, now);
-  return async (token: string, early?: (profileId: string) => void): Promise<Identity | null> => {
+  const claims = async (token: string): Promise<NonNullable<Verified> | null> => {
     const key = await sha256Hex(token);
-    let verified: Verified = cache.get(key) ?? null;
-    if (!verified) {
-      verified = await verify(token);
-      if (!verified?.sub) return null;
-      const until = Math.min(now() + AUTH_TTL_MS, verified.exp !== undefined ? verified.exp * 1000 : Infinity);
-      cache.set(key, verified, until);
-    }
-    early?.(verified.sub);
+    const known = cache.get(key);
+    if (known) return known;
+    const verified = await verify(token);
+    if (!verified?.sub) return null;
+    const until = Math.min(now() + AUTH_TTL_MS, verified.exp !== undefined ? verified.exp * 1000 : Infinity);
+    cache.set(key, verified, until);
+    return verified;
+  };
+  const identityOf = async (token: string): Promise<Identity | null> => {
+    const verified = await claims(token);
+    if (!verified) return null;
     if (verified.sessionId && sessionLive && !(await sessionLive(verified.sessionId))) return null;
     return { profileId: verified.sub, aal: verified.aal };
   };
+  const claimed = async (token: string): Promise<string | null> => (await claims(token))?.sub ?? null;
+  return Object.assign(identityOf, { claimed });
 }
 
 /**

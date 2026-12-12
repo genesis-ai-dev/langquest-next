@@ -2,7 +2,14 @@ name: Playwright browsers
 description: >
   Install Playwright's browsers and the system packages that they need,
   from a cache when there is one, retrying a slow package mirror instead of
-  waiting on it (scripts/ci-playwright.sh). Needs npm ci first.
+  waiting on it (scripts/ci-playwright.sh). Each runner image has a cache of
+  its own, since the images differ in the packages they come with; a job on
+  an image that has none yet takes another image's, or one with more browsers
+  than it needs, and installs from the network only when that does not work.
+  Two images run side by side for days after each release, and main fills
+  only the one it runs on. Main saves these caches and pull requests read
+  them: what a pull request saves, no other run can read, and it fills the
+  space (10 GB) that main's need. Needs npm ci first.
 
 inputs:
   browsers:
@@ -22,7 +29,9 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
       run: |
         version="$(node -p "require('playwright/package.json').version")"
-        echo "key=playwright-${ImageOS:-linux}-${ImageVersion:-0}-${version}-${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+        prefix="playwright-${ImageOS:-linux}-${version}-${BROWSERS// /-}-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix${ImageVersion:-0}" >> "$GITHUB_OUTPUT"
     - name: Restore the cached browsers and packages
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -31,15 +40,18 @@ runs:
           ~/.cache/ms-playwright
           ${{ runner.temp }}/playwright-debs
         key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
         lookup-only: ${{ inputs.warm == 'true' }}
     - name: Install them (retrying a slow mirror)
       if: inputs.warm != 'true' || steps.restore.outputs.cache-hit != 'true'
       shell: bash
       env:
-        PLAYWRIGHT_CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+        PLAYWRIGHT_CACHED: ${{ steps.restore.outputs.cache-matched-key != '' }}
       run: bash scripts/ci-playwright.sh "$RUNNER_TEMP/playwright-debs" ${{ inputs.browsers }}
     - name: Save them for the next run
-      if: steps.restore.outputs.cache-hit != 'true'
+      # A pull request saves one only when there was none at all, so that one that moves Playwright to a new
+      # version installs it from the network once, not on every push.
+      if: steps.restore.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || steps.restore.outputs.cache-matched-key == '')
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |

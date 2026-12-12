@@ -13,11 +13,12 @@ import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
-import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache, type Identity } from './isolateCache';
+import { cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache } from './isolateCache';
 import type { TokenRecord } from './agent/store';
 import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue, versionFloors } from './storeReleases';
 import { isOpsPath, toOps } from './ops';
+import { edgeCached, type Edge } from './edgeCache';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch, tutorialVideoReads } from './tutorialVideos';
 import { githubOidc } from './githubOidc';
@@ -127,7 +128,7 @@ function flushTally(env: Env, ctx: ExecutionContext): void {
 /** One per isolate, so its answers outlive a request. */
 let sessionLive: ((sessionId: string) => Promise<boolean>) | null = null;
 /** This isolate's token and file-access caches (isolateCache.ts); an isolate's secrets do not change, so the first request's env serves them all. */
-let identityOfCached: ((token: string, early?: (profileId: string) => void) => Promise<Identity | null>) | null = null;
+let identityOfCached: ReturnType<typeof cachedIdentityOf> | null = null;
 let globalViewerOnCached: ((profileId: string, aal: string | undefined) => Promise<boolean>) | null = null;
 let orgsOfCached: ((profileId: string) => Promise<string[]>) | null = null;
 const tokenCache = new TtlCache<TokenRecord>(MAX_ENTRIES);
@@ -232,6 +233,7 @@ export default {
 /** Everything but the tally: `/api/*` here, everything else is the built page. */
 async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
+  const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
   if (isOpsPath(url.pathname)) return toOps(request, env.OPS);
   if (url.pathname === '/connect' && request.method === 'GET') {
@@ -250,23 +252,25 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     const [{ videosPage, pageVideos }, { pageLanguage }] = await Promise.all([import('./videosPage'), import('./i18n/pages')]);
     const language = pageLanguage(request);
     // A database that cannot say gives the page without its list (tutorialVideoReads logs why).
-    return videosPage(language, await tutorialVideoReads(env).list(language).then(pageVideos, () => null));
+    return edgeCached(`videos/${language}`, edge, async () => videosPage(language, await tutorialVideoReads(env).list(language).then(pageVideos, () => null)));
   }
   // The videos the help page can link, in the app's language (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md): the same list as /videos, as JSON, with each screen's videos.
   if (url.pathname === '/api/tutorial-links' && request.method === 'GET') {
     const [{ pageVideos }, { pageLanguage }, { SCREEN_TUTORIALS }] = await Promise.all([import('./videosPage'), import('./i18n/pages'), import('./tutorialScreens')]);
     const language = pageLanguage(request);
-    let data: unknown;
-    try {
-      data = await tutorialVideoReads(env).list(language);
-    } catch {
-      return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
-    }
     // Only the language asked for: a language with no approved catalog is answered in English, and its people get no English video (docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
     const exact = url.searchParams.get('lang') === language;
-    const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
-    // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
-    return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+    return edgeCached(`tutorial-links/${language}${exact ? '' : '/none'}`, edge, async () => {
+      let data: unknown;
+      try {
+        data = await tutorialVideoReads(env).list(language);
+      } catch {
+        return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
+      }
+      const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
+      // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
+      return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+    });
   }
   // Each platform's lowest version that may still sync (storeReleases.ts): store versions only, so public; scripts/server-calls.mjs reads it.
   if (url.pathname === '/api/version-floor' && request.method === 'GET') {
@@ -310,13 +314,14 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   sessionLive ??= liveSessions(sessionLiveCheck(serviceClient(env)));
   // A verified token is remembered for up to a minute (decisions.md 121); its session is asked about every time (118).
   const identityOf = identityOfCached ??= cachedIdentityOf(claimsVerifier(serviceClient(env)), Date.now, (sessionId) => sessionLive!(sessionId));
-  const profileOf = async (token: string, early?: (profileId: string) => void) => (await identityOf(token, early))?.profileId ?? null;
+  const profileOf = async (token: string) => (await identityOf(token))?.profileId ?? null;
   const orgObject = (orgId: string) => env.ORG_SNAPSHOTS.get(env.ORG_SNAPSHOTS.idFromName(orgId));
   const agentStore = supabaseAgentStore(serviceClient(env));
   // GitHub's signing keys, kept in the isolate (githubOidc.ts): the doors GitHub Actions knock on.
   const github = githubOidcCached ??= githubOidc((input, init) => fetch(input, init));
   return handleApi(request, {
     profileOf,
+    claimedProfileOf: (token) => identityOf.claimed(token),
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
     reports: (orgId, profileId, fresh, everyLanguage) => orgObject(orgId).reports(orgId, profileId, fresh, everyLanguage),
     // A Global Viewer reads every organization's reports, on an aal2 session only (decisions.md 158).
@@ -330,7 +335,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       });
       return globalViewerOnCached(who.profileId, who.aal);
     },
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) },
+    edge,
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),

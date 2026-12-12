@@ -462,6 +462,16 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     return Number(rows[0]?.n ?? 0);
   }
 
+  async pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]> {
+    // One string for the whole list: a row each would cross from native code once for every unsent event.
+    const rows = await this.db.all<{ ids: string }>(
+      `select json_group_array(id) as ids from events where org_id = ? and stream_id = ? and status = 'pending'
+       and json_extract(json, '$.actorId') = ?`,
+      [orgId, streamId, actorId]
+    );
+    return JSON.parse(rows[0]?.ids ?? '[]') as string[];
+  }
+
   async count(orgId: string, streamId: string): Promise<number> {
     const rows = await this.db.all<{ n: number }>(
       `select count(*) as n from events where org_id = ? and stream_id = ? and status <> 'rejected'`,

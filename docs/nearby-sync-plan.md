@@ -780,6 +780,12 @@ The list a phone asks for follows the purposes in section 1, in order:
    go first, then `plan.order`. No file has an age, and adding one would change kept rows
    for everyone. Only with that row on.
 
+A phone asks for three files at a time (`NEARBY_WORKER`, 2026-12-11), so the next is on its way
+while one is checked and kept; the teammate sends them one after another, as it always could.
+Files whose size no event says, a library's, keep to one at a time where they share the room left.
+What is wanted, held and left is worked out again a second after a file came, once for all that
+came in it, not once for each.
+
 Library files (2026-11-24, section 5.12, Library files) come between 2 and 3: small, and
 what makes a guide show as it does on a teammate's phone (Carl: small files first).
 
@@ -1455,6 +1461,18 @@ GATT chunks carry only sealed bytes, in order. A failed tag closes the link. Nat
 sees a key but `kFind` and the link's two frame keys, and never logs them. Native error
 codes are an enumerated list, because the diagnostics allowlist holds them.
 
+How a pipe sends is JavaScript's to say (`configureLinks`, from the first store build after
+2026-12-11; docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md), in `NEARBY_PIPE`
+(`apps/mobile/src/nearby/nearbyLink.native.ts`). `pipeLowLatency`, on, asks for the short
+connection interval while a pipe is open: the connecting Android by its connection's priority,
+the advertising iPhone by its connection's latency, so each value waits less for its turn on the
+air. `pipeAckBytes`, 16 KB, lets the connecting phone write without an acknowledgement but for
+one each that many bytes (`AckPace`); at 0, and between phones that are not both on that store
+build, it waits for one after every value of at most 512 bytes. The other phone's notifications
+never wait for one. A phone says by its GATT characteristic that it takes such writes. A lost
+one fails its frame's tag and so ends the link (`TAG_FAILED`); no two real phones have tried it
+yet, and 0 in an app update takes it back.
+
 **A session, in order.** Both sides send at once wherever the table says "each". Both
 directions stream at the same time, so nothing waits for an acknowledgement. A message a
 phone does not know is ignored. A malformed one ends the session with `bye`. Before `secure`
@@ -1540,7 +1558,13 @@ and takes library files in step 7 (Library files, below); both must say it. `joi
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
 it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
 whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
-it, and a phone that says it keeps an empty list for one that does not. `wallMs` lets each side warn about a clock over 5 minutes
+it, and a phone that says it keeps an empty list for one that does not. `packed` (2026-12-11) says
+a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
+size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
+the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
+`copy-part` of 1 KB or more, none of which carries a key, because how small a sealed message packs
+says a little about what is in it. A packed message is at most 1 MiB unpacked, as any message is,
+and one that does not come out at the size it says is malformed. `wallMs` lets each side warn about a clock over 5 minutes
 off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
 steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
@@ -2852,7 +2876,9 @@ so partners get the first release only with this phase (section 7).
 - **Route.** `POST /api/relay` on the Worker checks the caller's token, that the caller
   may read that language (`can_read_stream`), and each batch's chain, signature and event
   digests (section 5.12), with expiry skipped. If the caller may not, the batch is refused
-  with a reason the phone keeps and shows, and the signed events stay for a later try. It
+  with a reason the phone keeps and shows, and the signed events stay for a later try: after a
+  minute, then 5, 15 and 60, the batch waiting out of the way of the others until then
+  (`REFUSED_WAIT_MS`, 2026-12-11; before, it went whole at every sync). Sync now tries at once. It
   does not check `org_features`, because the flag gates only the way in (section 5.10). It
   makes one call per author and signer's key, at most 500 events each, because `append_events`
   requires `actorId` to equal the caller and raises above 500, and `relay_append_events` takes one

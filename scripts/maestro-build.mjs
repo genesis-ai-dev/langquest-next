@@ -4,13 +4,16 @@
  *
  *   npm run test:ui:build -- --platform ios --device <simulator udid>
  *   npm run test:ui:build -- --platform android --device <avd name, e.g. Pixel_6>
- *   npm run test:ui:build -- --platform android|ios --build-only [--abi x86_64]
+ *   npm run test:ui:build -- --platform android|ios --build-only [--abi x86_64] [--compile-cache <folder>]
  *
  * --build-only builds the app without a device and prints where it is (an
  * .apk, or a simulator .app), for a machine that starts its emulator or
  * simulator after the build: the nightly phone tests (.github/workflows/
  * phone-tests.yml, decision 208). --abi builds Android's native code for one
  * processor only (the emulator's), which takes a quarter of the time.
+ * --compile-cache keeps what Xcode compiled for the iPhone in a folder, by
+ * what went into it, so a later build there compiles only what changed
+ * (guardrails' ios-native, which keeps the folder between runs).
  *
  * A release build with its JavaScript inside, pointed at the local stack
  * (.env.development): no Metro, no dev launcher and no developer menu, so a
@@ -40,6 +43,7 @@ const platform = value('platform', 'ios');
 const device = value('device', '');
 const buildOnly = args.includes('--build-only');
 const abi = value('abi', '');
+const compileCache = value('compile-cache', '');
 if (!['ios', 'android'].includes(platform)) throw new Error('--platform is ios or android');
 if (!device && !buildOnly) throw new Error('--device is required (a simulator udid, or an Android Virtual Device name), or --build-only');
 
@@ -113,7 +117,8 @@ if (platform === 'android') {
     run('pod', ['install'], join(app, 'ios'));
     run('node', ['scripts/with-env.mjs', 'development', 'xcodebuild', '-workspace', 'ios/LangQuestNext.xcworkspace', '-scheme', 'LangQuestNext',
       '-configuration', 'Release', '-sdk', 'iphonesimulator', '-destination', 'generic/platform=iOS Simulator',
-      '-derivedDataPath', 'ios/build', ...(abi ? [`ARCHS=${abi}`, 'ONLY_ACTIVE_ARCH=NO'] : []), '-quiet', 'build']);
+      '-derivedDataPath', 'ios/build', ...(abi ? [`ARCHS=${abi}`, 'ONLY_ACTIVE_ARCH=NO'] : []),
+      ...(compileCache ? ['COMPILATION_CACHE_ENABLE_CACHING=YES', `COMPILATION_CACHE_CAS_PATH=${compileCache}`] : []), '-quiet', 'build']);
     built(join(app, 'ios/build/Build/Products/Release-iphonesimulator/LangQuestNext.app'));
   } else {
     run('node', ['scripts/with-env.mjs', 'development', 'npx', 'expo', 'run:ios', '--configuration', 'Release', '--device', device, '--no-bundler']);

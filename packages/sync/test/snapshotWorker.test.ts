@@ -55,6 +55,29 @@ describe('runSnapshotWorker (the projection pass, against a fake service client)
     expect(observed.map((s) => s.serverSeq)).toEqual([2]);
   });
 
+  it('asks for a snapshot\'s pieces a few at a time, and never more than six', async () => {
+    const server = new FakeServer();
+    await language(server, 'a', 5);
+    const fake = fakeSupabase(server);
+    await runSnapshotWorker(fake.client);
+    server.chunkChars = 100;
+    let now = 0;
+    let most = 0;
+    let pieces = 0;
+    const rpc = fake.client.rpc.bind(fake.client) as (fn: string, args: unknown) => PromiseLike<unknown>;
+    fake.client.rpc = ((fn: string, args: unknown) => {
+      if (fn !== 'get_snapshot_chunk') return rpc(fn, args);
+      most = Math.max(most, (now += 1));
+      pieces += 1;
+      return new Promise((r) => { setTimeout(r, 2); }).then(() => rpc(fn, args)).finally(() => { now -= 1; });
+    }) as typeof fake.client.rpc;
+    const observed: Snapshot[] = [];
+    await runSnapshotWorker(fake.client, 1000, async (s) => { observed.push(s); });
+    expect(pieces).toBeGreaterThan(6);
+    expect(most).toBe(6);
+    expect(Object.keys(observed[0]!.state.units)).toHaveLength(5);
+  });
+
   it('pages the log by page size, including a stream that fills its last page exactly', async () => {
     const server = new FakeServer();
     await language(server, 'a', 5);

@@ -39,6 +39,7 @@ import { playable, prepare, READY_MS } from './levelStore';
 import { clearNowPlaying, pauseNowPlaying, tellNowPlaying } from './nowPlaying';
 import { PlayWait } from './playWait';
 import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer, type RecordingStatus } from './recordingPlayer';
+import { useFilesHere } from './useFilesHere';
 
 // ---- the core ---------------------------------------------------------------------------------
 
@@ -275,6 +276,8 @@ export interface ClipOptions {
   letGo?: boolean | undefined;
 }
 
+const NO_FILES: readonly string[] = [];
+
 export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOptions = {}): Clip {
   const uriProp = opts.uri;
   const where = opts.where ?? 'simple clip'; // i18n-ignore: log label
@@ -282,7 +285,6 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   const [index, setIndex] = useState(0);
   const [at, setAt] = useState(0);
   const [clipLength, setClipLength] = useState(0);
-  const [, refresh] = useState(0);
   /** Who says what plays (nowPlaying.ts): this clip, the same object while it is on screen. */
   const [owner] = useState(() => ({}));
   const indexRef = useRef(0);
@@ -295,7 +297,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
     language, listen: opts.listen, disabled: opts.disabled, unlock: !opts.published, afterMic: opts.published, letGo: opts.letGo,
     onHalt: () => pauseNowPlaying(owner)
   });
-  useEffect(() => language.blobs.store?.onChange(() => refresh((n) => n + 1)), [language.blobs.store]);
+  useFilesHere(language.blobs.store, uriProp ? NO_FILES : hashes);
   useEffect(() => {
     pb.reset();
     setIndex(0); indexRef.current = 0;

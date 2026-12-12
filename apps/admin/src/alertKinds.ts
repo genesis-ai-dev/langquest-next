@@ -115,6 +115,10 @@ export const KINDS = {
   'nearby-carried-ahead': { part: 'nearby', title: 'Work carried for a teammate was refused as stamped ahead', recheck: DAY_PHONES },
   'nearby-revoked-near': { part: 'nearby', title: 'A revoked phone tried to share with a team', recheck: WEEK_PHONES, person: true },
 
+  // ---- Uploads (diag.ops_uploads, counted every 10 minutes; docs/decisions/2026-12-11-ops-dashboard-uploads-page.md) ----
+  'uploads-language-dropped': { part: 'uploads', title: 'A language sent under half its usual week', recheck: { everyMin: 10, windowH: 168 }, person: true },
+  'uploads-language-quiet': { part: 'uploads', title: 'A language sent nothing for 7 days', recheck: { everyMin: 10, windowH: 168 }, person: true },
+
   // ---- Releases ----
   'version-json-down': { part: 'code', title: 'The web app did not answer', recheck: LIVE },
   'deploy-behind': { part: 'code', title: 'The web app is behind main', recheck: LIVE },

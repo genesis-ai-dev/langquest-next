@@ -92,11 +92,14 @@ interface Held<S> {
 /**
  * What a language answers with, small enough to keep for every language.
  * Its name, country and target come from the organization stream, so a
- * summary is good for one organization cursor as well as one day.
+ * summary is good for as long as they stay what they were (`info`), and for
+ * one day. The organization's other events (a role, an invite, another
+ * language) leave it as it is.
  */
 interface Summary {
   cursor: number;
-  orgCursor: number;
+  /** What the organization said of the language when the report was made, as text (`infoText`). Absent in a summary from before it was kept: made again. */
+  info?: string;
   day: string;
   report: LanguageReport | null;
   /** Serialized size of the fold when the summary was made; decides whether a pass refreshes the language alone. Absent in summaries written before it existed (treated as large). */
@@ -111,21 +114,8 @@ interface Summary {
 
 const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** The cache's key for the last pass that finished. */
-const PASS_KEY = 'pass';
-
-/**
- * When the last pass finished its work, for a woken object (`wake`): when it
- * started (ms), the organization cursor it saw, and each language's `asOf`,
- * which a pass changes in memory without writing the summary again.
- */
-interface PassRecord {
-  v: number;
-  rv: number;
-  at: number;
-  orgCursor: number;
-  asOf: Record<string, number>;
-}
+/** All a report takes from its organization, as text to compare. */
+const infoText = (org: OrgState, languageId: string): string => JSON.stringify(languageInfo(org, languageId));
 
 /**
  * One organization's reports, kept by the app's Worker (decision 44):
@@ -219,42 +209,8 @@ export class OrgFolder {
   }
 
   private start(force: boolean): Promise<void> {
-    this.running = this.exclusive(async () => {
-      if (!force && !this.restored && (await this.wake())) return;
-      await this.pass(force);
-    }).finally(() => { this.running = null; });
+    this.running = this.exclusive(() => this.pass(force)).finally(() => { this.running = null; });
     return this.running;
-  }
-
-  /**
-   * A woken object (a new instance on the same storage) takes up what its
-   * last pass left in the cache when that pass is younger than `maxAgeMs`, as
-   * the object it replaced would have, rather than ask the database again.
-   * Cloudflare puts an idle object to sleep within seconds, so without this
-   * nearly every Reports request paid a whole pass: far from the database, a
-   * second or more (LAN-319). Only when every language of the organization
-   * has its kept report, from the organization the pass saw; otherwise false,
-   * and the caller passes.
-   */
-  private async wake(): Promise<boolean> {
-    this.org = await this.restore<OrgState>('org');
-    this.restored = true;
-    const text = await this.cache.get(PASS_KEY);
-    if (!text || !this.org) return false;
-    const last = JSON.parse(text) as PassRecord;
-    const age = this.now() - last.at;
-    if (last.v !== REDUCER_VERSION || last.rv !== REPORT_VERSION || last.orgCursor !== this.org.cursor || age < 0 || age >= this.maxAgeMs) return false;
-    const kept = new Map<string, Summary>();
-    for (const { languageId } of orgLanguages(this.org.state)) {
-      const summary = this.summaries.get(languageId) ?? (await this.restoreSummary(languageId));
-      if (!summary) return false;
-      const asOf = last.asOf[languageId];
-      if (asOf !== undefined) summary.asOf = asOf;
-      kept.set(languageId, summary);
-    }
-    for (const [id, summary] of kept) this.summaries.set(id, summary);
-    this.refreshedAt = last.at;
-    return true;
   }
 
   /**
@@ -329,10 +285,11 @@ export class OrgFolder {
   private async pass(force: boolean): Promise<void> {
     const startedAt = this.now();
     const day = isoDay(startedAt);
-    // What the projection pass stored (decisions.md 142), asked for with the heads rather than after them: neither
-    // needs the other, and far from the database each is a round trip of 0.25 to 0.75 s (LAN-319). Before its
-    // table exists, or when the read fails, every language is folded as before.
-    const storedRead = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : null;
+    // What the projection pass stored (decisions.md 142). Before its table
+    // exists, or when the read fails, every language is folded as before.
+    // Asked with the heads, not after them: each question crosses to the
+    // database's region, and from Singapore one took 0.25 to 0.7 s (LAN-319).
+    const storedAsk = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : null;
     const heads = (await this.source.heads?.(this.orgId)) ?? null;
     await this.catchUpOrg(heads);
     const ids = orgLanguages(this.org!.state).map((l) => l.languageId);
@@ -346,7 +303,7 @@ export class OrgFolder {
       const restored = await this.restoreSummary(id);
       if (restored) this.summaries.set(id, restored);
     }
-    const stored = await storedRead;
+    const stored = await storedAsk;
     const run = (id: string) => this.refreshLanguage(id, heads ? (heads[id] ?? 0) : undefined, day, startedAt, stored?.[id], force);
     let batch: string[] = [];
     const flush = async () => {
@@ -366,13 +323,6 @@ export class OrgFolder {
     }
     await flush();
     this.refreshedAt = startedAt;
-    const org = this.org!;
-    if (org.cursor === 0) return; // nothing in the log, nothing worth keeping
-    const asOf: Record<string, number> = {};
-    for (const [id, summary] of this.summaries) if (summary.asOf !== undefined) asOf[id] = summary.asOf;
-    const record: PassRecord = { v: REDUCER_VERSION, rv: REPORT_VERSION, at: startedAt, orgCursor: org.cursor, asOf };
-    // A write that fails costs the next woken object one pass, never this answer.
-    await this.cache.put(PASS_KEY, JSON.stringify(record)).catch(() => undefined);
   }
 
   private isLarge(id: string): boolean {
@@ -382,13 +332,14 @@ export class OrgFolder {
 
   /**
    * Bring one language's summary up to date. With inputs the projection pass
-   * stored, render the report from them (decisions.md 142), reading them
-   * again only when they moved, the day turned or the organization changed;
-   * otherwise fold, only when the language moved, the day turned or the
-   * organization changed.
+   * stored, render the report from them (decisions.md 142), only when they
+   * moved, the day turned or what the organization says of the language
+   * changed, and reading them from the server only when they moved;
+   * otherwise fold, on the same three.
    */
   private async refreshLanguage(id: string, head: number | undefined, day: string, at: number, stored?: StoredInputs, force = false): Promise<void> {
     const org = this.org!;
+    const said = infoText(org.state, id);
     const summary = this.summaries.get(id) ?? (await this.restoreSummary(id));
     if (summary) this.summaries.set(id, summary);
     // Stored inputs serve unless a fold here is newer than they are, or a
@@ -401,15 +352,18 @@ export class OrgFolder {
     const catchUp = force && !!stored && head !== undefined && stored.seq < head && head <= FOLD_ON_CATCH_UP_EVENTS;
     if (stored && this.source.reportInputs && !foldedFurther && !catchUp) {
       const asOf = (s: StoredInputs) => (head !== undefined && s.seq >= head ? at : s.at);
-      if (summary?.fromInputs && summary.day === day && summary.orgCursor === org.cursor && summary.cursor === stored.seq) {
+      const unmoved = !!summary?.fromInputs && summary.cursor === stored.seq;
+      if (unmoved && summary.day === day && summary.info === said) {
         summary.asOf = asOf(stored);
         return;
       }
-      const read = await this.source.reportInputs(this.orgId, id);
+      const kept = unmoved ? await this.keptInputs(id, stored.seq) : null;
+      const read = kept ? { ...stored, inputs: kept } : await this.source.reportInputs(this.orgId, id);
       if (read) {
+        if (!kept) await this.cache.put(`inputs:${id}`, JSON.stringify({ rv: REPORT_VERSION, seq: read.seq, inputs: read.inputs }));
         const info = languageInfo(org.state, id);
         const next: Summary = {
-          cursor: read.seq, orgCursor: org.cursor, day, report: info ? renderLanguageReport(read.inputs, info, at) : null,
+          cursor: read.seq, info: said, day, report: info ? renderLanguageReport(read.inputs, info, at) : null,
           fromInputs: true, asOf: asOf(read)
         };
         this.summaries.set(id, next);
@@ -420,12 +374,12 @@ export class OrgFolder {
     if (big) {
       // No stored inputs for this REPORT_VERSION yet (the pass has not reached the language, or not since a new
       // version): say the report is being prepared rather than fold a language the isolate cannot hold.
-      this.summaries.set(id, { cursor: summary?.cursor ?? 0, orgCursor: org.cursor, day, report: null, preparing: true });
+      this.summaries.set(id, { cursor: summary?.cursor ?? 0, info: said, day, report: null, preparing: true });
       this.states.delete(id);
       return;
     }
     let peeked: AnyEvent[] | undefined;
-    if (summary && !summary.fromInputs && summary.day === day && summary.orgCursor === org.cursor) {
+    if (summary && !summary.fromInputs && summary.day === day && summary.info === said) {
       if (head !== undefined && head <= summary.cursor) return;
       if (head === undefined) {
         peeked = await this.pullAll(id, summary.cursor);
@@ -438,7 +392,7 @@ export class OrgFolder {
       : known && head !== undefined && head <= known.cursor ? [] : undefined;
     const held = await this.catchUp(id, known, emptyLanguageState, foldLanguage, tail);
     const info = languageInfo(org.state, id);
-    const next: Summary = { cursor: held.cursor, orgCursor: org.cursor, day, report: info ? languageReport(held.state, info, at) : null };
+    const next: Summary = { cursor: held.cursor, info: said, day, report: info ? languageReport(held.state, info, at) : null };
     if (held.cursor === 0) { // nothing in the log yet, nothing worth keeping
       this.summaries.set(id, next);
       this.keep(id, held);
@@ -533,6 +487,14 @@ export class OrgFolder {
     if (!text) return null;
     const { v, rv, ...summary } = JSON.parse(text) as Summary & { v: number; rv: number };
     return v === REDUCER_VERSION && rv === REPORT_VERSION ? summary : null;
+  }
+
+  /** The report inputs read for this stream position before, so a new day or a new name renders them without asking the server. */
+  private async keptInputs(id: string, seq: number): Promise<ReportInputs | null> {
+    const text = await this.cache.get(`inputs:${id}`);
+    if (!text) return null;
+    const kept = JSON.parse(text) as { rv: number; seq: number; inputs: ReportInputs };
+    return kept.rv === REPORT_VERSION && kept.seq === seq ? kept.inputs : null;
   }
 
   /**

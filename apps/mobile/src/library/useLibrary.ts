@@ -3,12 +3,12 @@ import {
   type FlowDoc, type LibraryDoc, type LibraryItemView, type LibraryKind, type LanguageState, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
 import * as server from '../server/library';
-import { cachedDoc, flushOutbox, heldDoc, keepNewDoc, loadDocs, onDocs, prepareDoc } from './docStore';
+import { cachedDoc, docsTold, flushOutbox, heldDoc, keepNewDoc, loadDocs, onDocs, prepareDoc } from './docStore';
 import { adoptError, uploadRefusal } from './failureModel';
 import { LibraryWaitContext } from './libraryWaitContext';
 import { copyOps, followOps, mayWriteLibrary, newItemId, publishOps, readRetryMs, subscribeOps, type LibraryOp, type SharedItem } from './model';
@@ -160,14 +160,17 @@ export function useLibrary(ctx: Ctx) {
 export function useLibraryDocs(orgId: string, hashes: (string | null | undefined)[], opts: { deps?: boolean; first?: boolean; again?: string | number | boolean } = {}) {
   const waiting = useContext(LibraryWaitContext);
   const key = [...new Set(hashes.filter(Boolean))].sort().join(',');
-  const [revision, bump] = useState(0);
+  // Documents that arrived since this was first drawn, and those read from this phone here (0 until then).
+  const told = useSyncExternalStore(onDocs, docsTold, docsTold);
+  const [before] = useState(told);
+  const [own, bump] = useState(0);
+  const revision = told - before + own;
   const [error, setError] = useState('');
   // The key still being fetched (asked again after a failure), '' once settled.
   const [pendingKey, setPendingKey] = useState('');
   // The hashes a read here has finished for, with their deps. They stay answered when the list grows.
   const answered = useRef(new Set<string>());
   const [answers, setAnswers] = useState(0);
-  useEffect(() => onDocs(() => bump((n) => n + 1)), []);
   // A teammate's phone may hand over a guide this screen waits for, kept on disk only (docStore's
   // `READ_WHEN_NEEDED`): when documents arrive, read from this phone what the screen still lacks.
   useEffect(() => {

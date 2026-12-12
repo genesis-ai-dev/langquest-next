@@ -66,7 +66,7 @@ export function AskVersionPage(props: {
         </HelpRow>
         <SectionLabel label={t('passage.published.nextAsk')} />
         {checks.map((c) => {
-          const who = c.request ? (c.request.profileId ? ctx.name(c.request.profileId) : c.request.team?.name ?? c.request.guest?.name) : undefined;
+          const who = c.request ? (c.request.profileId ? ctx.name(c.request.profileId, true) : c.request.team?.name ?? c.request.guest?.name) : undefined;
           const note = c.state === 'locked' ? t('core.states.locked')
             : c.state === 'asked' ? (who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked')) : null;
           return (

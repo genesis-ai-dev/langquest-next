@@ -1,5 +1,5 @@
 import {
-  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, indexesOf, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
   LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks,
   type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
@@ -228,9 +228,20 @@ export type Receipts = (keys: readonly string[]) => Promise<ReadonlyMap<string, 
  * What one answer asks `Receipts` for: each item is built with its times
  * null, named here by its keys, and stamped once every passage of the page
  * is built, with one question for them all.
+ *
+ * A page is held whole until that question, so what it holds grows with the
+ * keys it asks, not with how often they are named: the import's versions of
+ * a chapter name the same recordings again and again (up to 79 versions of
+ * a chapter in one language), and a use for each name outgrew the object's
+ * 128 MB (LAN-399). Every use is made by a helper of this module, never by a
+ * closure inside `passageOut`, so no use keeps a slice's LanguageState alive
+ * after the slice is read.
  */
-class Arrivals {
+export class Arrivals {
+  private readonly keys = new Set<string>();
   private readonly wants: [string, (at: string) => void][] = [];
+  private readonly afters: ((at: ReadonlyMap<string, string>) => void)[] = [];
+  private readonly shared = new Map<string, string>();
 
   /** The item's `uploadedAt`, from the key's time. */
   want(key: string, item: { uploadedAt: string | null }): void {
@@ -239,16 +250,47 @@ class Arrivals {
 
   /** The key's time, if it has one, to `use`. */
   on(key: string, use: (at: string) => void): void {
+    this.ask(key);
     this.wants.push([key, use]);
   }
 
+  /** Ask for the key's time with no use of its own: an `after` reads it. A key asked again costs nothing. */
+  ask(key: string): void {
+    this.keys.add(key);
+  }
+
+  /** Once the times are in, `use` reads those it asked for: one entry for a list, however many parts it has. */
+  after(use: (at: ReadonlyMap<string, string>) => void): void {
+    this.afters.push(use);
+  }
+
+  /**
+   * One copy of each part's hash for the page. Each slice's records are read
+   * apart, so every version brings its own copies of the same hashes; an
+   * `after` keeps these, never a version's own list.
+   */
+  parts(hashes: readonly string[]): string[] {
+    return hashes.map((h) => {
+      const kept = this.shared.get(h);
+      if (kept !== undefined) return kept;
+      this.shared.set(h, h);
+      return h;
+    });
+  }
+
+  /** Entries held until the page is stamped: its distinct keys and parts, and its uses. */
+  get held(): number {
+    return this.keys.size + this.shared.size + this.wants.length + this.afters.length;
+  }
+
   async stamp(received: Receipts): Promise<void> {
-    if (!this.wants.length) return;
-    const at = await received([...new Set(this.wants.map(([key]) => key))]);
+    if (!this.keys.size) return;
+    const at = await received([...this.keys]);
     for (const [key, use] of this.wants) {
       const t = at.get(key);
       if (t !== undefined) use(t);
     }
+    for (const use of this.afters) use(at);
   }
 }
 
@@ -256,14 +298,25 @@ class Arrivals {
 const V2_IMPORT = 'v2import';
 const byImport = (hlc: string) => decodeHlc(hlc).nodeId === V2_IMPORT;
 
-/** A version the import brought over: when v2 had all of it, the newest of v2's stamps on its parts' segments and audio. */
-function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: string | null }): void {
+const v2Keys = (hash: string) => [`v2:segment:${hash}`, `v2:file:${hash}`];
+
+/**
+ * A version the import brought over: when v2 had all of it, the newest of
+ * v2's stamps on its parts' segments and audio. Each part is asked once per
+ * page, and the version read back from the answer once.
+ */
+export function wantV2Version(arrivals: Arrivals, ver: Pick<Version, 'hlc' | 'cardHashes'>, item: { v2UploadedAt: string | null }): void {
   if (!byImport(ver.hlc)) return;
-  for (const hash of ver.cardHashes) {
-    for (const key of [`v2:segment:${hash}`, `v2:file:${hash}`]) {
-      arrivals.on(key, (at) => { if (!item.v2UploadedAt || at > item.v2UploadedAt) item.v2UploadedAt = at; });
+  const hashes = arrivals.parts(ver.cardHashes);
+  for (const hash of hashes) for (const key of v2Keys(hash)) arrivals.ask(key);
+  arrivals.after((at) => {
+    for (const hash of hashes) {
+      for (const key of v2Keys(hash)) {
+        const t = at.get(key);
+        if (t !== undefined && (!item.v2UploadedAt || t > item.v2UploadedAt)) item.v2UploadedAt = t;
+      }
     }
-  }
+  });
 }
 
 /**
@@ -271,15 +324,40 @@ function wantV2Version(arrivals: Arrivals, ver: Version, item: { v2UploadedAt: s
  * (`v2:upload:<hash>`); a part without that mark was recorded. Asked only in
  * a passage the import brought over.
  */
-function wantOrigin(arrivals: Arrivals, ver: Version, item: { origin: VersionOrigin }): void {
-  const parts = new Set(ver.cardHashes);
-  let uploaded = 0;
-  for (const hash of parts) {
-    arrivals.on(`v2:upload:${hash}`, () => {
-      uploaded += 1;
-      item.origin = uploaded === parts.size ? 'web_upload' : 'mixed';
-    });
+export function wantOrigin(arrivals: Arrivals, ver: Pick<Version, 'cardHashes'>, item: { origin: VersionOrigin }): void {
+  const hashes = arrivals.parts(ver.cardHashes);
+  for (const hash of hashes) arrivals.ask(`v2:upload:${hash}`);
+  arrivals.after((at) => {
+    const parts = new Set(hashes);
+    let uploaded = 0;
+    for (const hash of parts) if (at.get(`v2:upload:${hash}`) !== undefined) uploaded += 1;
+    if (uploaded) item.origin = uploaded === parts.size ? 'web_upload' : 'mixed';
+  });
+}
+
+/**
+ * A list of audio the import brought over: each part's v2 stamp on its file,
+ * and `web_upload` for a part uploaded to v2. Each part is asked once per
+ * page, and the whole list read back from the answer with one entry.
+ */
+export function wantV2Audio(arrivals: Arrivals, items: readonly Pick<AudioCard, 'hash' | 'v2UploadedAt' | 'origin'>[]): void {
+  if (!items.length) return;
+  for (const item of items) {
+    arrivals.ask(`v2:file:${item.hash}`);
+    arrivals.ask(`v2:upload:${item.hash}`);
   }
+  arrivals.after((at) => {
+    for (const item of items) {
+      const t = at.get(`v2:file:${item.hash}`);
+      if (t !== undefined) item.v2UploadedAt = t;
+      if (at.get(`v2:upload:${item.hash}`) !== undefined) item.origin = 'web_upload';
+    }
+  });
+}
+
+/** A review the import brought over: when v2's server had it. */
+export function wantV2Review(arrivals: Arrivals, r: { id: string; hlc: string }, review: { v2UploadedAt: string | null }): void {
+  if (byImport(r.hlc)) arrivals.on(`v2:review:${r.id}`, (at) => { review.v2UploadedAt = at; });
 }
 
 /** A whole chapter has null verses; a whole book, null chapters too. A range may end in a later chapter. */
@@ -476,11 +554,9 @@ export async function passagesFor(
   const passages: PassageListItem[] = [];
   const arrivals = new Arrivals();
   let nextAfter: string | null = null;
-  // A language held whole hands back the same state for every slice: index it once.
-  const indexes = new WeakMap<LanguageState, ReturnType<typeof buildIndexes>>();
+  // Once for every slice: it sorts all the language's units (digestOfRecords).
+  const idx = indexesOf(records.shared);
   scan: for await (const { unitIds, state } of inSlices(records, order.slice(start + 1).filter((u) => !wanted || wanted.has(u)))) {
-    let idx = indexes.get(state);
-    if (!idx) indexes.set(state, (idx = buildIndexes(state)));
     for (const unitId of unitIds) {
       const s = derivePassage(state, unitId, idx);
       if (!visible(grant, s)) continue;
@@ -545,13 +621,9 @@ async function passageOut(
     for (const hash of ver?.cardHashes ?? []) {
       const card = recordedCard(state, hash);
       const format = card?.format ?? 'wav';
-      const item: AudioCard = { hash, format, durationMs: card?.durationMs ?? 0, ...(await link(hash, format)), uploadedAt: fileUploadedAt(state, hash), v2UploadedAt: null, origin: 'app_recording' };
-      if (fromV2) {
-        arrivals.on(`v2:file:${hash}`, (at) => { item.v2UploadedAt = at; });
-        arrivals.on(`v2:upload:${hash}`, () => { item.origin = 'web_upload'; });
-      }
-      audio.push(item);
+      audio.push({ hash, format, durationMs: card?.durationMs ?? 0, ...(await link(hash, format)), uploadedAt: fileUploadedAt(state, hash), v2UploadedAt: null, origin: 'app_recording' });
     }
+    if (fromV2) wantV2Audio(arrivals, audio);
     return audio;
   };
   if (include.has('audio')) out.audio = await audioOf(v);
@@ -565,7 +637,7 @@ async function passageOut(
       if (!all && (r.kindId !== LISTENER_KIND || r.takeId !== v?.takeId)) continue;
       const review: ReviewOut = { reviewId: r.id, kindId: r.kindId, kind: kindOf(state, r.kindId).name, outcome: r.outcome, via: r.via, versionN: r.versionN, at: iso(r.hlc), uploadedAt: null, v2UploadedAt: null };
       arrivals.want(`review:${r.id}`, review);
-      if (byImport(r.hlc)) arrivals.on(`v2:review:${r.id}`, (at) => { review.v2UploadedAt = at; });
+      wantV2Review(arrivals, r, review);
       if (r.comment !== undefined) review.comment = r.comment;
       if (r.givenBy !== undefined) review.givenBy = r.givenBy;
       // Voice notes: one in commentBlobHash (the app's; m4a unless the log says otherwise, decisions.md 77), and

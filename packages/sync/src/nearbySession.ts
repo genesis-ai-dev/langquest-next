@@ -15,10 +15,12 @@ import { isJoinOnlyKeep, type NearbyJoinGranted, type NearbyJoinInviter, type Ne
 import { nearbyDayOf, nearbyFirstDayWithin } from './nearbyKeep';
 import type { NearbyCrypto, NearbyLink } from './nearbyLink';
 import { checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOfI, sessionKeysOfR, type NearbySessionKeys } from './nearbyOpening';
+import { packable, packMessage } from './nearbyPack';
 import { NEARBY_HOST_FOR_RUN_MS, NEARBY_SESSION_DEFAULTS, type NearbySessionOptions, type NearbySessionTunables } from './nearbySessionOptions';
 import {
   COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, FILES_WHEN_WANTED_ABILITY, JOIN_DIRECT_ABILITY,
-  JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP, UNITS_HELD_ABILITY,
+  JOIN_EXCHANGE_ABILITY, JOIN_WORK_SET_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, NEARBY_NAMES_REPORTED, NEARBY_PASS_USED_UP, PACKED_ABILITY,
+  UNITS_HELD_ABILITY,
   type ByeReason, type HaveMessage, type HelloMessage, type HoldingsMessage, type NearbyAttempt, type NearbyRole, type NearbySessionEnd, type NearbySessionReport,
   type NearbyTapNeed, type Radios
 } from './nearbySessionTypes';
@@ -423,7 +425,29 @@ export class NearbySession {
   // ---- messages ----------------------------------------------------------------
 
   private async send(m: Message): Promise<void> {
-    await this.link.send(encodeMessage(m));
+    await this.sendBytes(m.t, encodeMessage(m));
+  }
+
+  /** The last send still being packed, which the next waits for: what one task sends stays in order with another's. */
+  private packing: Promise<void> | null = null;
+
+  /** Packed when it goes over the Bluetooth pipe to a phone that reads that: over Wi-Fi it would cost time, not save any. */
+  private async sendBytes(t: Message['t'], bytes: Uint8Array): Promise<void> {
+    const packs = !this.link.canMoveFiles && packable(t, bytes) && this.myCan.includes(PACKED_ABILITY) && !!this.theirHello?.can.includes(PACKED_ABILITY);
+    if (!packs && !this.packing) {
+      await this.link.send(bytes);
+      return this.moved();
+    }
+    const { link, packing: before } = this;
+    const mine = (async () => {
+      const packed = packs ? await packMessage(t, bytes, () => this.opt.time.sleep(0)) : bytes;
+      await before;
+      await link.send(packed);
+    })();
+    const settled = mine.then(() => undefined, () => undefined);
+    this.packing = settled;
+    void settled.then(() => { if (this.packing === settled) this.packing = null; });
+    await mine;
     this.moved();
   }
 
@@ -527,7 +551,7 @@ export class NearbySession {
     const files = !join ? !!opt.files : newcomer ? exchange : !!opt.files;
     const libraryFiles = !join ? !!(opt.files?.reference && opt.library) : newcomer ? !!newcomer.exchange?.library : !!(opt.files?.reference && opt.library);
     return [
-      ...(files ? ['files'] : []), ...(join?.as === 'inviter' ? ['let-in'] : []), ...(opt.copy ? ['starting-copy'] : []), JOIN_DIRECT_ABILITY,
+      ...(files ? ['files'] : []), ...(join?.as === 'inviter' ? ['let-in'] : []), ...(opt.copy ? ['starting-copy'] : []), JOIN_DIRECT_ABILITY, PACKED_ABILITY,
       ...(opt.copy || (opt.library && !join) ? [COPY_LIBRARY_ABILITY] : []),
       ...(opt.copy?.labels || (opt.library?.labels && !join) ? [COPY_LABELS_ABILITY] : []),
       ...(opt.copy?.shared || (opt.library?.shared && !join) ? [COPY_SHARED_ABILITY] : []),
@@ -1019,7 +1043,9 @@ export class NearbySession {
   }
 
   /** Brings up the plan's faster link over the pipe, or keeps the pipe (`bringUp` in nearbyArrange.ts). */
-  private bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
+  private async bringUp(pipe: NearbyLink, plan: readonly NearbyAttempt[]): Promise<NearbyLink> {
+    // What is still being packed goes first: nothing but the arrangement may reach a teammate that is arranging.
+    await this.packing;
     return bringUp({
       role: this.opt.role, crypto: this.crypto, wifi: this.keys!.wifi, arrange: this.opt.arrange, time: this.opt.time, attemptMs: this.tune.attemptMs, report: this.report,
       readyWithin: (link) => this.readyWithin(link), readOne: (link) => this.readOne(link), closeQuietly: (link) => this.closeQuietly(link),
@@ -1206,8 +1232,7 @@ export class NearbySession {
       this.report.sent.skipped += 1;
       return false;
     }
-    await this.link.send(bytes);
-    this.moved();
+    await this.sendBytes(page.t, bytes);
     return true;
   }
 

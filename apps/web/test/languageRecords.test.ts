@@ -123,6 +123,20 @@ describe('a language read as records in the object\'s SQLite (decisions.md 147)'
     expect(server.rowsCalls).toBeGreaterThan(0);
   });
 
+  it('indexes the language once for the digest and the passage list, not once for each slice', async () => {
+    const server = new FakeServer();
+    await language(server);
+    const state = foldLanguage([...server.stream('org1', 'p1')] as AnyEvent[], emptyLanguageState());
+    for (let i = 0; i < 200; i++) state.units[`n${i}`] = { ...state.units['u00']!, label: `N${i}`, order: `b${String(i).padStart(3, '0')}` };
+    let listed = 0;
+    const units = new Proxy(state.units, { ownKeys: (t) => { listed += 1; return Reflect.ownKeys(t); } });
+    // Each slice its own copy, as the object reads them from disk.
+    const records = { ...wholeRecords(state), view: async () => ({ ...state, units }) };
+    expect(await digestOfRecords(records)).toEqual(digestOf(state));
+    await passagesFor(grant, 'org1', 'p1', records, { filter: {}, include: [], limit: PASSAGES_PAGE_MAX }, sign, received);
+    expect(listed).toBe(0);
+  });
+
   it('pulls on a read only when the head is past what is kept, and always when no head is given', async () => {
     const server = new FakeServer();
     server.serverCut = true;

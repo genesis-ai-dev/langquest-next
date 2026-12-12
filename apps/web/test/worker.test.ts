@@ -200,47 +200,9 @@ describe('OrgFolder across evictions (decision 44, amended 2026-10-03)', () => {
     await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
     log.add('din', 'v1.UnitAdded', unit('d2'));
     log.pulls.length = 0;
-    const out = await new OrgFolder(log, ORG, cache, () => at + 61_000).reportsFor('admin');
+    const out = await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
     expect(log.pulls).toEqual([{ streamId: 'din', after: 1 }]);
     expect(report(out).progress.total).toBe(2);
-  });
-
-  it('a woken object answers from its cache within a minute of its last pass, and asks the database after it (LAN-319)', async () => {
-    // Why: Cloudflare puts an idle object to sleep within seconds. Each woken object passed again: from an object
-    // far from the database, two round trips of 0.25 to 0.75 s, and Reports took a second or more.
-    const log = orgLog();
-    const cache = new MemoryCache();
-    const first = await new OrgFolder(log, ORG, cache, () => at).reportsFor('admin');
-    log.pulls.length = 0;
-    log.headCalls = 0;
-    log.add('din', 'v1.UnitAdded', unit('d2'));
-    const woken = await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('admin');
-    expect(log.headCalls).toBe(0);
-    expect(log.pulls).toEqual([]);
-    // The same answer, as a phone receives it, that a warm object gives for that minute, as fresh as it says.
-    expect(JSON.stringify(woken)).toBe(JSON.stringify(first));
-    expect(languages(await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('dinka'))).toEqual(['din']);
-    // A fresh request, or a minute after the pass, asks again.
-    expect(report(await new OrgFolder(log, ORG, cache, () => at + 30_000).reportsFor('admin', true)).progress.total).toBe(2);
-    expect(log.headCalls).toBe(1);
-    expect(report(await new OrgFolder(log, ORG, cache, () => at + 91_000).reportsFor('admin')).progress.total).toBe(2);
-    expect(log.headCalls).toBe(2);
-  });
-
-  it('a woken object passes when the organization moved since its last pass', async () => {
-    const log = orgLog();
-    const cache = new MemoryCache();
-    let now = at;
-    const folder = new OrgFolder(log, ORG, cache, () => now);
-    await folder.reportsFor('admin');
-    // An access check catches the organization up between passes, and writes it to the cache.
-    log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Renamed' });
-    now += 10_000;
-    await folder.orgOnly(true);
-    log.headCalls = 0;
-    const woken = await new OrgFolder(log, ORG, cache, () => at + 20_000).reportsFor('admin');
-    expect(log.headCalls).toBe(1);
-    expect(report(woken).name).toBe('Renamed');
   });
 
   it('refolds the reports of a language that did not move when the day turns', async () => {
@@ -354,6 +316,29 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(later!.preparing).toBeUndefined();
   });
 
+  it('asks for the stored inputs at the same time as the heads, not after them', async () => {
+    // Why: each question crosses to the database's region; from Singapore one took 0.25 to 0.7 s, and a pass
+    // asked the heads, then the stored inputs, one after the other (LAN-319).
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    const asked: string[] = [];
+    let answerHeads: () => void = () => undefined;
+    source.heads = async (org) => {
+      asked.push('heads');
+      await new Promise<void>((resolve) => { answerHeads = resolve; });
+      return heads(org);
+    };
+    source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toEqual(['stored', 'heads']);
+    answerHeads();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
   it('folds every language when the stored inputs cannot be read', async () => {
     const log = orgLog();
     const { source } = withInputs(log, ['din', 'nus']);
@@ -362,48 +347,43 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
-  it('asks for the stored inputs while it asks for the heads, not after them (LAN-319)', async () => {
-    // Why: each is a round trip to the database, 0.25 to 0.75 s far from it, and neither needs the other's answer.
+  it('renders again when the day turns or the language is renamed, from the inputs it has, and reads only the ones that moved', async () => {
+    // Why: every organization event, and each new day, read every language's inputs again while a phone waited.
     const log = orgLog();
-    const { source } = withInputs(log, ['din', 'nus']);
-    const asked: string[] = [];
-    const gate: { open?: () => void } = {};
-    const heads = source.heads!;
-    const reportHeads = source.reportHeads!;
-    source.heads = async (org) => {
-      asked.push('heads');
-      await new Promise<void>((resolve) => { gate.open = resolve; });
-      return heads(org);
-    };
-    source.reportHeads = async (org) => { asked.push('stored'); return reportHeads(org); };
-    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
-    await vi.waitFor(() => expect(gate.open).toBeDefined());
-    // The heads have not answered, and the stored inputs are already asked for.
-    expect(asked.sort()).toEqual(['heads', 'stored']);
-    gate.open!();
-    expect(languages(await out)).toEqual(['din', 'nus']);
-    expect(languagePulls(log)).toEqual([]);
-  });
-
-  it('renders again when the day turns or the organization changes, reading the inputs and never the stream', async () => {
-    const log = orgLog();
-    const { source, reads } = withInputs(log, ['din', 'nus']);
+    const { source, reads, store } = withInputs(log, ['din', 'nus']);
     const cache = new MemoryCache();
     let now = at;
     const folder = new OrgFolder(source, ORG, cache, () => now);
     await folder.reportsFor('admin');
     expect(reads()).toBe(2);
-    now += 61_000;
-    await folder.reportsFor('admin');
-    expect(reads()).toBe(2);
     log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
     expect(report(await folder.reportsFor('admin', true)).name).toBe('Thuɔŋjäŋ');
-    expect(reads()).toBe(4);
     now += 86_400_000;
-    const tomorrow = await folder.reportsFor('admin');
-    expect(reads()).toBe(6);
+    // Read back from the cache, as after the object was let go.
+    const tomorrow = await new OrgFolder(source, ORG, cache, () => now).reportsFor('admin');
+    expect(report(tomorrow).name).toBe('Thuɔŋjäŋ');
     expect(report(tomorrow).activity.at(-1)!.weekStart <= '2026-10-20').toBe(true);
+    expect(reads()).toBe(2);
+    log.add('din', 'v1.UnitAdded', unit('d2'));
+    store('din');
+    expect(report(await folder.reportsFor('admin', true)).progress.total).toBe(2);
+    expect(reads()).toBe(3);
     expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('leaves every report as it is when the organization changes in another way', async () => {
+    const log = orgLog();
+    const { source, reads } = withInputs(log, ['din', 'nus']);
+    const cache = new MemoryCache();
+    const folder = new OrgFolder(source, ORG, cache, () => at);
+    const before = await folder.reportsFor('admin');
+    const written = new Map([...cache.data].filter(([key]) => key !== 'org'));
+    log.add('_org', 'v1.LanguageCountrySet', { languageId: 'nus', country: 'ET' });
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Thok Naath' });
+    const after = await folder.reportsFor('admin', true);
+    expect(reads()).toBe(2);
+    expect(cache.data.get('summary:din')).toBe(written.get('summary:din'));
+    expect(after!.rows.find((r) => r.languageId === 'din')).toEqual(before!.rows.find((r) => r.languageId === 'din'));
   });
 
   it('a catch-up folds a small language whose stored inputs are behind, and a plain read after it keeps the newer figures', async () => {
@@ -624,35 +604,6 @@ describe('the reports API', () => {
     expect(d.calls).toEqual([]);
   });
 
-  it('asks for the organizations while the session is checked, and answers only once it is live (LAN-319)', async () => {
-    // Why: far from the database each question is a round trip of 0.25 to 0.75 s; asked one after the other,
-    // Reports took a second or more.
-    const order: string[] = [];
-    const session: { live?: (yes: boolean) => void } = {};
-    const d = deps({
-      profileOf: async (token, early) => {
-        if (token !== 'good') return null;
-        early?.('p1');
-        const live = await new Promise<boolean>((resolve) => { session.live = resolve; });
-        order.push('session');
-        return live ? 'p1' : null;
-      },
-      orgsOf: async (profileId) => { order.push('orgs'); return profileId === 'p1' ? ['o'] : []; }
-    });
-    const pending = handleApi(get('/api/orgs/o/reports', 'good'), d);
-    await vi.waitFor(() => expect(session.live).toBeDefined());
-    expect(order).toEqual(['orgs']);
-    expect(d.calls).toEqual([]);
-    session.live!(true);
-    expect((await pending).status).toBe(200);
-    expect(order).toEqual(['orgs', 'session']);
-    expect(d.calls).toEqual([['o', 'p1', false]]);
-    // Signed out meanwhile: nobody, and the organization is not woken.
-    const out = deps({ profileOf: async (_token, early) => { early?.('p1'); return null; } });
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), out)).status).toBe(401);
-    expect(out.calls).toEqual([]);
-  });
-
   it('answers a Global Viewer whose access is on for any organization, every language (decisions.md 158)', async () => {
     const d = deps({ globalViewerOn: async (token) => token === 'good' });
     expect((await handleApi(get('/api/orgs/someone-else/reports', 'good'), d)).status).toBe(200);
@@ -664,6 +615,38 @@ describe('the reports API', () => {
     const off = deps({ globalViewerOn: async () => false });
     expect((await handleApi(get('/api/orgs/someone-else/reports', 'good'), off)).status).toBe(403);
     expect(off.calls).toEqual([]);
+  });
+
+  it('reads the membership while the session check runs, and uses it only once the check says yes', async () => {
+    // Why: from far from the database each read took 0.25 to 0.8 s, and Reports asked about the session, then
+    // the membership, one after the other (LAN-319).
+    const asked: string[] = [];
+    let sessionLive: (live: boolean) => void = () => undefined;
+    const d = deps({
+      claimedProfileOf: async (token) => (token === 'good' ? 'p1' : null),
+      profileOf: async (token) => {
+        asked.push('session');
+        const live = await new Promise<boolean>((resolve) => { sessionLive = resolve; });
+        return token === 'good' && live ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { asked.push('membership'); return profileId === 'p1' ? ['o'] : []; }
+    });
+    const live = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked).toEqual(['membership', 'session']);
+    sessionLive(true);
+    expect((await live).status).toBe(200);
+    expect(d.calls).toEqual([['o', 'p1', false]]);
+    expect(asked).toEqual(['membership', 'session']);
+    // A session signed out since: the membership read is thrown away, the organization is not touched.
+    const signedOut = handleApi(get('/api/orgs/o/reports', 'good'), d);
+    await new Promise((r) => setTimeout(r, 0));
+    sessionLive(false);
+    expect((await signedOut).status).toBe(401);
+    expect(d.calls).toHaveLength(1);
+    // A membership read that fails while the session check says no is no failure of the request.
+    const failing = deps({ claimedProfileOf: async () => 'p1', profileOf: async () => null, orgsOf: async () => { throw new Error('down'); } });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), failing)).status).toBe(401);
   });
 
   it('tells a stranger no, and a failure apart from a refusal', async () => {

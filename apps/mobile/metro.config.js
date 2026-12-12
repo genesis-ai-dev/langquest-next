@@ -1,5 +1,6 @@
-// Expo's defaults, with two changes: the app's env files are not bundled, and
-// modules are required where they are first used (inline requires).
+// Expo's defaults, with these changes: the app's env files are not bundled,
+// modules are required where they are first used (inline requires), and a web
+// export numbers its modules by their paths (at the end).
 //
 // `npm start` and `npm run ios` decrypt the committed dotenvx files into
 // process.env and turn off Expo's own .env loading (EXPO_NO_DOTENV=1). In a
@@ -72,6 +73,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'react-freeze') return { type: 'sourceFile', filePath: FREEZE };
   return (resolveBefore ?? context.resolveRequest)(context, moduleName, platform);
 };
+
+// A web export numbers its modules by their paths, so a file of it changes
+// only when what is in it does (scripts/lastingModules.cjs).
+if (process.env.WEB_EXPORT === '1') {
+  const { moduleIds } = require('./scripts/lastingModules.cjs');
+  config.serializer.createModuleIdFactory = () => moduleIds(path.resolve(__dirname, '../..'));
+}
 
 // A build of its own cache: Expo writes EXPO_PUBLIC_* values into each file
 // as Metro transforms it, and Metro's cache does not know a value changed,
