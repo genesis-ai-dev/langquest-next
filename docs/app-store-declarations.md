@@ -126,6 +126,18 @@ that App Privacy lists it (collected, linked to the user, used for App
 Functionality, not for tracking), as it does for reviews and notes, before the
 first iPhone build with it goes to review.
 
+Two more kinds of data were in the app before the privacy policy named them
+(LAN-431; the policy names them from 2026-12-12). An organization's admin who
+asks for a blue check types an email address at the organization's website
+(decisions.md 173): Apple counts it under **Contact Info → Email Address**,
+the type of the account's own email. Someone who asks to add a language the
+language list lacks types its name, its other names and where people speak it
+(docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md),
+which the public language list shows at once without who asked: Apple counts
+it under **User Content → Other User Content**, as for reviews and notes.
+Neither adds a type: check that App Privacy lists both types (collected,
+linked to the user, used for App Functionality, not for tracking).
+
 ## Encryption (export compliance)
 
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was
