@@ -589,8 +589,9 @@ their ids are in `server/youtube.ts`.
   starts at once, after each intake, and at five past midnight in California
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
-  channel at its own limit waits for the next run while the others go on. English goes first, then French, then the other
-  languages in turn (decision 180). A new version of a video already up takes
+  channel at its own limit waits for the next run while the others go on. A video with nothing on its channel yet goes
+  first: English, then French, then the other languages in turn. New films of videos already up come after those, one
+  of each language at a time, each language's longest-waiting first (decision 180, amended 2026-12-12). A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
   new. The job's runs are in Server jobs (`tutorial_publish`).
 - **How each channel looks** is the publish job's too: before any video,
