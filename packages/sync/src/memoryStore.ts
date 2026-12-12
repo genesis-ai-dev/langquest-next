@@ -252,6 +252,10 @@ export class MemoryStore implements EventStore {
     return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).length;
   }
 
+  async pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]> {
+    return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).map((e) => e.event.id);
+  }
+
   async count(orgId: string, streamId: string): Promise<number> {
     return this.stream(orgId, streamId).filter((e) => e.status !== 'rejected').length;
   }

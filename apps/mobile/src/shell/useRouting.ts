@@ -10,6 +10,7 @@ import { useWebHistory } from '../web/useWebHistory';
 import { addressSection, leaveLateWelcome, routeOutcome } from './routingModel';
 import type { Arrival } from './useOpenOrganization';
 import { routeReached } from '../diagnostics/authDiag';
+import { useKeepOpenPage } from './useKeepOpenPage';
 
 /**
  * Where a person is sent, as a rule rather than a move. Auth routing is an
@@ -116,17 +117,23 @@ export function useRouting(o: {
     const s = takeUrlSection();
     if (s && s !== nav.current.screen) nav.reset({ screen: s });
   }, [loaded, signedIn, cachedHome]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once loading, sign-in and the home are settled, not on every navigation; nav and the address are read as they are then
-  // Back from an update's restart: the page that was open when the update line was tapped, once the person is home (shell/reopen.ts).
+  // Back from a restart (a store update, an app update, a crash, the phone turned off): the page
+  // that was open, once the person is home (shell/reopen.ts, reopenModel.ts says which pages and how long).
   const reopenLooked = useRef(false);
+  const [reopenDone, setReopenDone] = useState(false);
   useEffect(() => {
     if (reopenLooked.current || !loaded || !signedIn || !ready || session.isFirstTime || AUTH_SCREENS.includes(nav.current.screen)) return;
     reopenLooked.current = true;
     // Only here, once: the first visit does not carry it.
-    void import('./reopenTake').then((m) => m.takeKeptPage()).catch(() => null).then((routes) => {
+    void import('./reopenTake').then((m) => m.takeKeptPage(o.actorId)).catch(() => null).then((routes) => {
       // Moved on already (a link, a push): that wins.
       if (routes && navRef.isReady() && navRef.getRootState()?.routes.length === 1) nav.restore(routes);
+      setReopenDone(true);
     });
   });
+  // Phones keep the open page from then on, on each move (useKeepOpenPage.ts); not before the look, which would write
+  // over it. Signing out forgets it.
+  useKeepOpenPage({ looked: reopenDone, signedIn, firstTime: session.isFirstTime, actorId: o.actorId, stack: nav.stack });
   // Opened from another organization's Inbox row or push: its passage, or its language, once this organization is in.
   const arrived = useRef(false);
   useEffect(() => {

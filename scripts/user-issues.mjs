@@ -52,19 +52,19 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
-import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, modeHere, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
+import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, modeHere, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
 import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
 export { LINEAR_DAYS, linearClient, statusFor } from './user-issues-linear.mjs';
 export { API, AUDIENCE, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, phoneFacts, PHONES_PER_KIND, privateOf, quotedBySomeone, withEvidence } from './user-issues-evidence.mjs';
 export { askOf, BUILD_LINE, buildReads, kindLogs, LOGS_BATCH, LOGS_DAY, LOGS_KINDS, LOGS_MINUTES, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs } from './user-issues-logs.mjs';
-export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
+export { branchComment, cardInLinear, cardOf, cardText, checkFix, checkResults, CHOICES, choicesOf, dropMergeClaims, dueToTake, FIX_LIMITS, FIX_MAX, FIX_REFUSED, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, ISSUE_OF_BRANCH, lessonOf, LINEAR_CHANGES, linearChanges, noFixComment, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, PRIORITY_NAMES, READ_CELL, READ_ROWS, refusedWhy, repairOf, repairsOf, retryComment, researchToTake, untriedToTake, updateComment, WATCH_SCRIPTS, whyInOrder } from './user-issues-fix.mjs';
 
 export { oldPathsOf, pathsOf };
 
@@ -657,12 +657,12 @@ async function fixOpen(dir, id) {
   const probe = existsSync(probePath) ? readFileSync(probePath, 'utf8') : '';
   // Whether the Worker has this try's result: every try ends with one on its card.
   let told = false;
-  const tell = async ({ record = null, result = null, pr = null, extra = '', planFix = null }) => {
+  const tell = async ({ record = null, result = null, pr = null, extra = '', planFix = null, probeText = probe }) => {
     // The rule the manager learned from the admin's words goes with the first answer, once (ops.agent_lessons).
     const answers = noteIds.length && result ? noteIds.map((n, i) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr, ...(i === 0 && fix.lesson ? { lesson: fix.lesson } : {}) })) : [];
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
-    const plans = record ? [planRecord(id, planFix ?? fix, probe, record.reason)] : [];
+    const plans = record ? [planRecord(id, planFix ?? fix, probeText, record.reason)] : [];
     const done = await call('POST', { sha: headSha(), runUrl: run, looked: [], grew: [], states: [], notes: answers, fixes: record ? [record] : [], plans });
     told = true;
     console.log(`${id}: told the Worker${record ? ` the fix ${record.decision === 'merge' ? 'merges without a person' : record.decision === 'waits' ? `waits (${record.reason})` : `has no change (${record.reason})`}` : ''}${answers.length ? `${record ? ' and' : ''} Claude's answer to ${plural(done.answered ?? 0, 'instruction')} (${result})` : ''}`);
@@ -709,6 +709,21 @@ async function fixOpen(dir, id) {
       }
       console.log(`${id}: no fix (${reason.slice(0, 200)})`);
       return;
+    }
+    // A new fix that a check, its proof or the reviewer stopped: Claude writes it again with the reasons, up to
+    // TRIES tries, before it waits for a developer (retryOf; Caleb Koster, 2026-12-11). No pull request yet.
+    if (!noteIds.length && !decision.merge && RETRY_REASONS.includes(decision.reason)) {
+      const last = await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null);
+      const tryNo = fixTryOf(last);
+      const again = retryOf({ decision, verdict: input.verdict, claimed: input.claimed, tryNo });
+      if (again) {
+        const failed = existsSync(join(dir, 'check', 'checks.txt')) ? readFileSync(join(dir, 'check', 'checks.txt'), 'utf8') : '';
+        await api.comment(issue.id, retryComment(decision.why, run, again, checks));
+        await tell({ record: fixRecord(id, { decision: 'none', reason: decision.reason, why: `Try ${tryNo} of ${TRIES}. ${decision.why}` }, fix, plan, input.vet, shots), planFix: { ...fix, next: again }, probeText: failed || probe });
+        console.log(`${id}: try ${tryNo} of ${TRIES} did not pass the gate (${decision.reason}); Claude writes the fix again`);
+        return;
+      }
+      if (tryNo >= TRIES) decision.why = cut(`Claude wrote this fix ${TRIES} times, and it still does not pass. ${decision.why}`, 600);
     }
     const branch = fixBranch(id);
     const title = `${id}: ${String(issue.title ?? '').replace(ISSUE_PREFIX, '').slice(0, 120)}`;

@@ -32,6 +32,14 @@ interface NearbyRadioOptions {
 
 const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, joinDeadlineMs: 25_000 };
 
+/**
+ * How a Bluetooth pipe sends (docs/nearby-sync-plan.md 5.12), from the store build that reads these on: with the short
+ * connection interval, and asking for an acknowledgement once each 16 KB, not of every 512 bytes. A phone that loses a
+ * write nobody acknowledges loses the whole session (`TAG_FAILED`). Should phones turn out to, `pipeAckBytes` 0 in an
+ * app update asks for every one again (docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md).
+ */
+export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 16 * 1024 };
+
 /** What the app reads beside sync's radio: the module's own facts and Find's errors. */
 export interface PhoneRadio extends NearbyRadio {
   /** Everything `capabilities()` says, with the two facts the screen's disabled row needs (`bluetoothLe`, `granted`). */
@@ -245,7 +253,11 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
     capabilities: () => call(async () => capabilitiesOf(await read())),
     facts: () => call(read),
     startFind: (args: { kFind: Uint8Array; scanKeys: Uint8Array[]; payload: Uint8Array; r: Uint8Array; tunables: FindTunables }) =>
-      call(() => native.startFind(bytes(args.kFind), joinedKeys(args.scanKeys), bytes(args.payload), bytes(args.r), { ...args.tunables })),
+      call(() => {
+        // Every pipe comes of finding, so this comes before any. A phone that will not take it sends as before.
+        native.configureLinks({ ...NEARBY_PIPE }).catch(() => undefined);
+        return native.startFind(bytes(args.kFind), joinedKeys(args.scanKeys), bytes(args.payload), bytes(args.r), { ...args.tunables });
+      }),
     updateFind: (args) => call(() => native.updateFind(bytes(args.payload), bytes(args.r))),
     stopFind: () => call(() => native.stopFind()),
     holdScan: (held) => call(() => native.holdScan(held)),

@@ -106,6 +106,10 @@ describe('the passage path (decision 71)', () => {
     expect(pathSteps(l.input('akol', { latestSeconds: 84, latestVerses: null }))[0]!.sub).toBe('Version 1 · 1:24');
     expect(steps[1]!.sub).toBe('Published Tuesday · asked Ayen');
     expect(teamSteps(l.input('akol'))[0]).toMatchObject({ state: 'waiting', status: 'asked Ayen' });
+    // Whoever was asked is "you" in the middle of the line, never "You".
+    const name = (id: string, lower = false) => (id !== 'ayen' ? id : lower ? 'you' : 'You');
+    expect(pathSteps(l.input('ayen', { name }))[1]!.sub).toBe('Published Tuesday · asked you');
+    expect(teamSteps(l.input('ayen', { name }))[0]).toMatchObject({ status: 'asked you' });
   });
 
   it('feedback that needs changes lights Hear the feedback, then Fix it, and the check says needs changes', () => {

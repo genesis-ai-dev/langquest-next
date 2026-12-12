@@ -6,7 +6,7 @@ import {
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn } from '../src/nearbyArrange';
-import { NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { NEARBY_OPEN_FILE_BYTES, PACKED_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR } from '../src/nearbyOpening';
 import type { NearbyCrypto } from '../src/nearbyLink';
@@ -854,6 +854,47 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       for (const t of ['holdings', 'holdings-end', 'file-ask', 'files-done']) expect(said).not.toContain(t);
       expect(said).toContain('host');
       expect(ra.linkKind).toBe('bluetooth');
+    });
+
+    // 2026-12-11: at 20 to 70 KB a second, a page of work sent as it is spelled took two or three times as long as it had to.
+    describe('packs the long messages', () => {
+      const PACKED = 1;
+      async function withWork(kind: NearbyLink['kind'], older: ('a' | 'b')[] = []) {
+        const [a, b] = await two();
+        for (let i = 0; i < 30; i++) await unit(a, `a${i}`);
+        const pair = pairOf({ kind });
+        for (const side of older) {
+          const link = pair[side];
+          const send = link.send.bind(link);
+          // An older build: its Hello says nothing of it, and it never unpacks.
+          link.send = (bytes) => {
+            const p = parseMessage(bytes);
+            return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, can: p.message.can.filter((c) => c !== PACKED_ABILITY) }) : bytes);
+          };
+        }
+        const [ra, rb] = await run(a, b, pair);
+        expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+        expect(rb.got.events).toBe(30);
+        expect(await idsOf(b.store)).toEqual(await idsOf(a.store));
+        return { packed: pair.sent.a.frames.filter((f) => f[0] === PACKED), frames: pair.sent.a.frames };
+      }
+
+      it('over the pipe, and they are read as they were', async () => {
+        const { packed, frames } = await withWork('bluetooth');
+        expect(typesOf(packed)).toContain('batch');
+        expect(new Set(typesOf(packed))).not.toContain('malformed');
+        const { frames: plain } = await withWork('bluetooth', ['a', 'b']);
+        const size = (all: readonly Uint8Array[]) => all.reduce((n, f) => n + f.length, 0);
+        expect(size(frames)).toBeLessThan(size(plain) * 0.7);
+      });
+
+      it('but not to a phone that does not say it reads them', async () => {
+        expect((await withWork('bluetooth', ['b'])).packed).toEqual([]);
+      });
+
+      it('nor over Wi-Fi, where packing takes longer than sending', async () => {
+        expect((await withWork('wifi-direct')).packed).toEqual([]);
+      });
     });
 
     // Review P3: every session formed a Wi-Fi Direct group first, even one that moved a few KB of events.

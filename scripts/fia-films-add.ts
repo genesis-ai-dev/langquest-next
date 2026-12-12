@@ -18,6 +18,7 @@
  * even with `--dry-run`, and publishes only from a checkout with main's seed (scripts/seed-guards.ts).
  */
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -203,32 +204,45 @@ export function filmCollection(
 const AUTH_URL = 'https://auth.fiaproject.org/token';
 const API_URL = 'https://api.fiaproject.org/graphql';
 
-/** Every media item, a page at a time, with its assets' film sizes and the passages it belongs to. */
-const MEDIA_ITEMS = `query FiaFilms($after: String) {
-  mediaItems(first: 25, after: $after) {
-    pageInfo { hasNextPage endCursor }
-    edges { node {
+/**
+ * Every pericope's id, a page at a time. FIA's API answered one query for every media item with
+ * their passages with "An internal error occurred" (2026-12-10), and this one too (2026-12-11), so
+ * the ids come from the names of a download's files (`--pericopes-from`) where one is given, and the
+ * films are read a pericope at a time, in the shape FIA's own tool asks for a pericope
+ * (genesis-ai-dev/fia get_pericope.py), which answers.
+ */
+const PERICOPE_IDS = `query FiaPericopeIds($after: String) {
+  pericopes(first: 100, after: $after) { pageInfo { hasNextPage endCursor } edges { node { id } } }
+}`;
+
+/** One pericope's range and media items, in the shape get_pericope.py asks for them. */
+const PERICOPE_FILMS = `query FiaPericopeFilms($id: ID!) {
+  pericope(id: $id) {
+    id startChapter startVerse startPortion endChapter endVerse endPortion
+    book { id }
+    mediaItems(first: 100) { edges { node {
       id
       mediaItemTranslations(first: 50) { edges { node { title description language { id } } } }
       mediaAssets(first: 50) { edges { node {
         id
         assetType { id }
-        attachment { ... on VideoAttachment { url720p url480p urlOriginal } }
+        attachment {
+          ... on ImageAttachment { urlOriginal sizeOriginal url500 size500 }
+          ... on VideoAttachment { urlOriginal sizeOriginal url720p size720p }
+        }
         mediaAssetTranslations(first: 50) { edges { node { title description language { id } } } }
       } } }
-      pericopes(first: 100) { edges { node { startChapter startVerse startPortion endChapter endVerse endPortion book { id } } } }
-    } }
+    } } }
   }
 }`;
 
-/**
- * FIA's media items now, from its API. The access key is swapped for a token that lasts 15 minutes
- * (auth.fiaproject.org), so a token is asked for again after 10.
- */
-export async function fiaMediaItems(key: string, opts: { get?: typeof fetch; log?: (line: string) => void } = {}): Promise<FiaMediaItem[]> {
-  const get = opts.get ?? fetch;
+type Gql = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
+
+/** A GraphQL caller with FIA's token, asked for again after 10 of its 15 minutes. */
+export function fiaGraphql(key: string, get: typeof fetch = fetch): Gql {
   let token = '';
   let since = 0;
+  let asking: Promise<void> | null = null;
   const auth = async () => {
     const res = await get(AUTH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: key }) });
     const body = (await res.json().catch(() => ({}))) as { access_token?: string };
@@ -236,32 +250,85 @@ export async function fiaMediaItems(key: string, opts: { get?: typeof fetch; log
     token = body.access_token;
     since = Date.now();
   };
-  const out: FiaMediaItem[] = [];
-  let after: string | null = null;
-  for (;;) {
-    if (!token || Date.now() - since > 10 * 60_000) await auth();
+  return async <T>(query: string, variables: Record<string, unknown>): Promise<T> => {
+    if (!token || Date.now() - since > 10 * 60_000) {
+      asking ??= auth().finally(() => { asking = null; });
+      await asking;
+    }
     const res = await get(API_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ query: MEDIA_ITEMS, variables: { after } })
+      body: JSON.stringify({ query, variables })
     });
-    const body = (await res.json().catch(() => ({}))) as {
-      data?: { mediaItems: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; edges: { node: FiaMediaItem }[] } };
-      errors?: { message: string }[];
-    };
+    const body = (await res.json().catch(() => ({}))) as { data?: T; errors?: { message: string }[] };
     if (!res.ok || body.errors?.length || !body.data) {
-      throw new Error(`FIA's API answered HTTP ${res.status}${body.errors?.length ? `: ${body.errors.map((e) => e.message).join('; ')}` : ''}; nothing was published`);
+      throw new Error(`FIA's API answered HTTP ${res.status}${body.errors?.length ? `: ${body.errors.map((e) => e.message).join('; ')}` : ''}`);
     }
-    out.push(...body.data.mediaItems.edges.map((e) => e.node));
-    opts.log?.(`  FIA: ${out.length} media items read`);
-    const page = body.data.mediaItems.pageInfo;
-    if (!page.hasNextPage || !page.endCursor) return out;
-    after = page.endCursor;
+    return body.data;
+  };
+}
+
+/** The pericope ids a download names in its files (`pericope_luk-p40.json`). */
+export function pericopeIdsIn(dir: string): string[] {
+  if (!existsSync(dir)) throw new Error(`no FIA directory at ${dir}; nothing was read`);
+  const ids = readdirSync(dir).flatMap((n) => /^pericope_(.+)\.json$/.exec(n)?.[1] ?? []).sort();
+  if (!ids.length) throw new Error(`${dir} has no pericope_*.json; nothing was read`);
+  return ids;
+}
+
+/** The pericope ids FIA has now. */
+export async function fiaPericopeIds(gql: Gql): Promise<string[]> {
+  const out: string[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const data: { pericopes: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; edges: { node: { id: string } }[] } } =
+      await gql(PERICOPE_IDS, { after });
+    out.push(...data.pericopes.edges.map((e) => e.node.id));
+    if (!data.pericopes.pageInfo.hasNextPage || !data.pericopes.pageInfo.endCursor) return out;
+    after = data.pericopes.pageInfo.endCursor;
   }
+}
+
+/**
+ * Each pericope's media items with its passage, `atOnce` at a time, each pericope tried twice. A
+ * pericope FIA's API cannot give (it errored on three of Numbers' in December) is named in `failed`,
+ * and its published guides stay as they are.
+ */
+export async function fiaPericopeFilms(
+  gql: Gql, ids: readonly string[], opts: { atOnce?: number; log?: (line: string) => void } = {}
+): Promise<{ items: FiaMediaItem[]; failed: { id: string; error: string }[] }> {
+  const items: FiaMediaItem[] = [];
+  const failed: { id: string; error: string }[] = [];
+  let next = 0;
+  let done = 0;
+  await Promise.all(Array.from({ length: Math.min(opts.atOnce ?? 4, ids.length) }, async () => {
+    while (next < ids.length) {
+      const id = ids[next++]!;
+      let error = '';
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await gql<{ pericope: (FiaRange & { mediaItems: { edges: { node: Omit<FiaMediaItem, 'pericopes'> }[] } }) | null }>(PERICOPE_FILMS, { id });
+          const p = data.pericope;
+          if (p) {
+            const range: FiaRange = { book: p.book, startChapter: p.startChapter, startVerse: p.startVerse, startPortion: p.startPortion ?? null, endChapter: p.endChapter, endVerse: p.endVerse, endPortion: p.endPortion ?? null };
+            for (const { node } of p.mediaItems.edges) items.push({ ...node, pericopes: { edges: [{ node: range }] } });
+          }
+          error = '';
+          break;
+        } catch (e) {
+          error = e instanceof Error ? e.message : String(e);
+        }
+      }
+      if (error) failed.push({ id, error });
+      if (++done % 200 === 0) opts.log?.(`  FIA: ${done} of ${ids.length} pericopes read`);
+    }
+  }));
+  failed.sort((x, y) => (x.id < y.id ? -1 : 1));
+  return { items, failed };
 }
 
 // ---- running it ---------------------------------------------------------------------------
 
-const WITH_VALUE = ['fia-dir', 'files', 'only'];
+const WITH_VALUE = ['fia-dir', 'pericopes-from', 'files', 'only'];
 const SWITCHES = ['dry-run', 'hosted'];
 
 /** What in the arguments this would not read; null when it reads all of them. */
@@ -309,7 +376,18 @@ async function main(argv: string[]) {
   } else {
     const key = process.env['FIA_ACCESS_KEY'];
     if (!key) throw new Error('give FIA_ACCESS_KEY to read FIA\'s films from its API now, or --fia-dir with FIA\'s download; nothing was read');
-    byRef = filmsOfMediaItems(await fiaMediaItems(key, { log: (l) => console.log(l) }));
+    const gql = fiaGraphql(key);
+    const from = values('pericopes-from')[0];
+    const ids = from ? pericopeIdsIn(from) : await fiaPericopeIds(gql).catch((e: unknown) => {
+      throw new Error(`FIA's API did not list its pericopes (${e instanceof Error ? e.message : String(e)}); give --pericopes-from with a folder of FIA's pericopes; nothing was published`);
+    });
+    console.log(`FIA: ${ids.length} pericopes`);
+    const read = await fiaPericopeFilms(gql, ids, { log: (l) => console.log(l) });
+    if (read.failed.length) {
+      console.warn(`FIA's API did not give ${read.failed.length} pericopes; their guides stay as published: ${read.failed.slice(0, 10).map((f) => `${f.id} (${f.error})`).join(', ')}${read.failed.length > 10 ? ', …' : ''}`);
+    }
+    if (read.failed.length > ids.length / 10) throw new Error(`FIA's API did not give ${read.failed.length} of ${ids.length} pericopes; nothing was published. Run it again later.`);
+    byRef = filmsOfMediaItems(read.items);
   }
   console.log(`FIA: ${filmsNamed(byRef).size} films in ${byRef.size} passages`);
 

@@ -11,9 +11,6 @@
     "rowSubJoin": "Shiriki kazi na wenzako wa timu, au mruhusu mtu mpya aingie, bila intaneti",
     "rowHelp": "Hufungua Shiriki karibu, ambapo simu zilizo karibu hushiriki kazi bila intaneti.",
     "rowHelpJoin": "Hufungua Shiriki karibu, ambapo simu zilizo karibu hushiriki kazi bila intaneti, na ambapo unampa mtu mpya programu na kumruhusu ajiunge na timu.",
-    "giveRow": "Mpe mtu mpya LangQuest",
-    "giveRowSub": "Weka LangQuest kwenye simu yake, kisha umruhusu aingie, bila intaneti",
-    "giveRowHelp": "Hufungua Mpe mtu programu, ambapo simu hii hutuma LangQuest kwenye simu ya mtu mpya kupitia Wi-Fi yake yenyewe, kisha humruhusu ajiunge na timu yako.",
     "why": {
       "loading": "Inakagua simu hii…",
       "notInBuild": "Toleo hili la programu haliwezi kushiriki karibu. Lisasishe kutoka dukani.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Imetoka kwenye simu ya mwenzako"
     },
     "sync": {
-      "holding": "Inahifadhi kwa ajili ya wenzako",
-      "holdingHelp": "Rekodi za wenzako kwenye simu hii ambazo seva bado haina. Zinapakiwa simu hii ikiwa mtandaoni.",
       "deliveryRefused": "Seva haikupokea kazi ya {{name}} kutoka simu hii: {{reason}}. Inabaki hapa na itatumwa tena kila unaposawazisha."
     },
     "letIn": {
@@ -239,6 +234,7 @@
       "rowHelp": "Hufungua Mruhusu mtu aingie, ambapo simu mpya isiyo na intaneti inajiunga na timu yako kupitia simu hii.",
       "intro": "Mtu mpya mwenye LangQuest kwenye simu yake anajiunga na timu yako kupitia simu hii, bila intaneti. Chagua jukumu lake, mwonyeshe msimbo, na umruhusu aingie picha zikifanana.",
       "needsApp": "Simu mpya inahitaji LangQuest iwe imesakinishwa kwanza.",
+      "otherLanguage": "Atajiunga na {{language}}. Ili umruhusu aingie lugha nyingine, kwanza badilisha hadi lugha hiyo kwenye Ramani.",
       "why": {
         "loading": "Inaangalia simu hii…",
         "notInBuild": "Simu za Android pekee ndizo zinaweza kumruhusu mtu aingie.",

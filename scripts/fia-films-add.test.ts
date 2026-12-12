@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateDoc, type CollectionDoc, type LibraryDoc, type StudyDoc2 } from '@langquest-next/core';
-import { addFilms, filmArgsProblem, filmCollection, filmsNamed, filmsOfMediaItems, filmsOfPericopes, type FiaMediaItem } from './fia-films-add';
+import { addFilms, pericopeIdsIn, fiaGraphql, fiaPericopeFilms, fiaPericopeIds, filmArgsProblem, filmCollection, filmsNamed, filmsOfMediaItems, filmsOfPericopes, type FiaMediaItem } from './fia-films-add';
 import { fiaFilmOf, filmUrl } from './fia-films';
 
 const H = (c: string) => c.repeat(64);
@@ -121,8 +121,56 @@ describe('adding FIA\'s films to the published guides', () => {
   });
 
   it('refuses options it does not know', () => {
-    expect(filmArgsProblem(['--dry-run', '--hosted', '--only', 'langquest.fia.eng'])).toBeNull();
+    expect(filmArgsProblem(['--dry-run', '--hosted', '--only', 'langquest.fia.eng', '--pericopes-from', 'x'])).toBeNull();
     expect(filmArgsProblem(['--fia-files', 'x'])).toMatch(/does not know --fia-files/);
     expect(filmArgsProblem(['--only'])).toMatch(/--only needs a value/);
+  });
+});
+
+describe('reading FIA\'s films from its API', () => {
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const luke = { id: 'luk-p40', book: { id: 'luk' }, startChapter: 13, startVerse: 10, startPortion: null, endChapter: 13, endVerse: 17, endPortion: null };
+  const { pericopes: _, ...synagogueNode } = synagogue;
+
+  it('lists the pericopes a page at a time, and reads each one\'s films with its passage', async () => {
+    const asked: string[] = [];
+    let tokens = 0;
+    let numbersTries = 0;
+    const get = (async (url: string, init: RequestInit) => {
+      if (url.includes('auth.')) { tokens++; return answer({ access_token: 't' }); }
+      const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: { after?: string; id?: string } };
+      expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer t');
+      if (query.includes('FiaPericopeIds')) {
+        return answer({ data: { pericopes: variables.after
+          ? { pageInfo: { hasNextPage: false, endCursor: null }, edges: [{ node: { id: 'num-p17' } }] }
+          : { pageInfo: { hasNextPage: true, endCursor: 'c1' }, edges: [{ node: { id: 'luk-p40' } }, { node: { id: 'gen-p2' } }] } } });
+      }
+      asked.push(variables.id!);
+      if (variables.id === 'num-p17') { numbersTries++; return answer({ errors: [{ message: 'An internal error occurred' }] }); }
+      if (variables.id === 'gen-p2') return answer({ data: { pericope: { ...luke, id: 'gen-p2', book: { id: 'gen' }, startChapter: 2, startVerse: 4, endChapter: 2, endVerse: 25, mediaItems: { edges: [] } } } });
+      return answer({ data: { pericope: { ...luke, mediaItems: { edges: [{ node: synagogueNode }, { node: (({ pericopes: __, ...n }) => n)(trees) }] } } } });
+    }) as unknown as typeof fetch;
+    const gql = fiaGraphql('key', get);
+    const ids = await fiaPericopeIds(gql);
+    expect(ids).toEqual(['luk-p40', 'gen-p2', 'num-p17']);
+    const read = await fiaPericopeFilms(gql, ids, { atOnce: 2 });
+    expect(tokens).toBe(1);
+    expect(numbersTries).toBe(2);
+    expect(read.failed).toEqual([{ id: 'num-p17', error: expect.stringMatching(/internal error/) }]);
+    const byRef = filmsOfMediaItems(read.items);
+    expect([...byRef.keys()]).toEqual(['LUK 13:10-17']);
+    expect([...filmsNamed(byRef)]).toEqual([A186]);
+    expect(asked.sort()).toEqual(['gen-p2', 'luk-p40', 'num-p17', 'num-p17']);
+  });
+
+  it('takes the pericope ids from a download\'s file names', () => {
+    const dir = join(__dirname, '..', 'library', 'fia');
+    expect(pericopeIdsIn(dir)).toEqual(['gen-p2']);
+    expect(() => pericopeIdsIn(join(dir, 'none'))).toThrow(/no FIA directory/);
+  });
+
+  it('stops when FIA gives no token for the key', async () => {
+    const gql = fiaGraphql('bad', (async () => answer({ error: 'no' }, 401)) as unknown as typeof fetch);
+    await expect(fiaPericopeIds(gql)).rejects.toThrow(/did not give a token/);
   });
 });

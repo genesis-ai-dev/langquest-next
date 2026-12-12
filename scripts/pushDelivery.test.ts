@@ -6,10 +6,7 @@ import { deliverPushes, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRun
  * and what it records. `recordFails` stands for a database where
  * record_notification_pushes does not exist yet.
  */
-function fakeService(o: {
-  claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean;
-  receipts?: { ticket_id: string; token: string; notification_id: string }[];
-}) {
+function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean }) {
   const recorded: unknown[] = [];
   const updates: { values: Record<string, unknown>; id: unknown }[] = [];
   const query = (table: string) => {
@@ -20,7 +17,7 @@ function fakeService(o: {
     q['upsert'] = async () => ({ error: null });
     q['delete'] = () => q;
     q['update'] = (values: Record<string, unknown>) => { update = values; return q; };
-    q['lt'] = () => q;
+    for (const step of ['lt', 'gt', 'is', 'order']) q[step] = () => q;
     // Every claimed person's phones in one query (deliverPushes).
     q['in'] = async (col: string, values: unknown[]) => {
       if (table === 'push_tokens' && col === 'profile_id') {
@@ -28,7 +25,7 @@ function fakeService(o: {
       }
       return { data: [], error: null };
     };
-    q['limit'] = async () => ({ data: table === 'push_receipts' ? o.receipts ?? [] : [], error: null });
+    q['limit'] = async () => ({ data: [], error: null });
     q['eq'] = async (col: string, value: unknown) => {
       filter = { col, value };
       if (update) updates.push({ values: update, id: value });
@@ -78,28 +75,6 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
     });
     expect(updates).toEqual([{ values: { pushed_at: expect.any(String), push_lease_until: null }, id: 'n1' }]);
   });
-
-  it('keeps Expo\'s code for each failed receipt, so a phone that never gets a push is not a clean run (LAN-406)', async () => {
-    // Expo accepted the sends; 15 minutes later its receipts say Apple refused them.
-    const { service, recorded } = fakeService({
-      claimed: [], tokens: {},
-      receipts: [
-        { ticket_id: 'k1', token: 'ta', notification_id: 'n1' },
-        { ticket_id: 'k2', token: 'ta', notification_id: 'n2' },
-        { ticket_id: 'k3', token: 'tb', notification_id: 'n3' }
-      ]
-    });
-    const counts = await deliverPushes(service, async () => Response.json({ data: {
-      k1: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } },
-      k2: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } },
-      k3: { status: 'error', message: 'refused', details: { error: 'not a code!' } }
-    } }));
-    expect(recorded).toEqual([
-      { id: 'n1', error: 'receipt_error' }, { id: 'n2', error: 'receipt_error' }, { id: 'n3', error: 'receipt_error' }
-    ]);
-    expect(counts).toMatchObject({ receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_Unknown: 1 });
-    expect(pushFailureClass(counts)).toBe('receipt_InvalidCredentials');
-  });
 });
 
 describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
@@ -113,8 +88,14 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(pushFailureClass({ ...none, claimed: 4, sent: 1, failed: 3, failTimeout: 1, failHttp5xx: 2 })).toBe('http_5xx');
     expect(pushFailureClass({ ...none, claimed: 2, sent: 1, failed: 1, failUnreachable: 1 })).toBe('unreachable');
     expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
-    expect(pushFailureClass({ ...none, receipts: 2, receiptErrors: 2, receipt_MismatchSenderId: 2 })).toBe('receipt_MismatchSenderId');
+  });
+
+  it('names the code most failed receipts gave, so sends that Expo accepted and then lost are not a clean pass (LAN-406)', () => {
+    expect(pushFailureClass({ ...none, receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_MessageRateExceeded: 1 }))
+      .toBe('receipt_InvalidCredentials');
     expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error');
+    // A send that failed outright still names the pass first.
+    expect(pushFailureClass({ ...none, claimed: 1, failed: 1, failTicket: 1, receiptErrors: 1, receipt_InvalidCredentials: 1 })).toBe('ticket_error');
   });
 
   it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {
@@ -159,5 +140,141 @@ describe('push delivery (performance-audit-app.md V9)', () => {
     expect(queries).toEqual(['tokens for a,b,c']);
     // n1 and n3 (person a) go to both of a's phones, n2 to b's; n4 has no phone yet.
     expect(sent.sort()).toEqual(['t1', 't1', 't2', 't2', 't3']);
+  });
+});
+
+/**
+ * The two push tables, kept as deliverPushes writes them, for what one pass
+ * leaves to the next. `age` moves the receipts back, as time passing does.
+ */
+function pushStore(phones: Record<string, string[]>) {
+  type Row = Record<string, unknown>;
+  const tables: Record<string, Row[]> = {
+    push_tokens: Object.entries(phones).flatMap(([profile_id, tokens]) => tokens.map((token) => ({ token, profile_id }))),
+    push_receipts: []
+  };
+  const recorded: { id: string; error: string | null }[] = [];
+  let claimed: Row[] = [];
+  const from = (name: string) => {
+    const tests: ((r: Row) => boolean)[] = [];
+    let act: (rows: Row[]) => void = () => undefined;
+    const q: Record<string, unknown> = {
+      select: () => q, order: () => q, limit: () => q,
+      eq: (c: string, v: unknown) => { tests.push((r) => r[c] === v); return q; },
+      in: (c: string, vs: unknown[]) => { tests.push((r) => vs.includes(r[c])); return q; },
+      is: (c: string, v: unknown) => { tests.push((r) => (r[c] ?? null) === v); return q; },
+      lt: (c: string, v: string) => { tests.push((r) => String(r[c]) < v); return q; },
+      gt: (c: string, v: string) => { tests.push((r) => String(r[c]) > v); return q; },
+      upsert: async (row: Row) => { tables[name]!.push({ created_at: new Date().toISOString(), ...row }); return { error: null }; },
+      delete: () => { act = (rows) => { tables[name] = tables[name]!.filter((r) => !rows.includes(r)); }; return q; },
+      update: (values: Row) => { act = (rows) => { for (const r of rows) Object.assign(r, values); }; return q; },
+      then: (resolve: (v: unknown) => void) => {
+        const data = tables[name]!.filter((r) => tests.every((t) => t(r)));
+        act(data);
+        resolve({ data, error: null });
+      }
+    };
+    return q;
+  };
+  const service = {
+    from,
+    rpc: async (name: string, args: { p_results: { id: string; error: string | null }[] }) => {
+      if (name === 'claim_notification_pushes') return { data: claimed, error: null };
+      recorded.push(...args.p_results);
+      return { data: 1, error: null };
+    }
+  } as unknown as SupabaseClient;
+  return {
+    service, recorded, tables,
+    claim: (...rows: { id: string; profile_id: string; push_attempts: number }[]) => { claimed = rows; },
+    age: (ms: number) => { for (const r of tables['push_receipts']!) r['created_at'] = new Date(Date.parse(String(r['created_at'])) - ms).toISOString(); }
+  };
+}
+
+describe('a notification that one of a person\'s phones refused', () => {
+  const MINUTE = 60_000;
+  /** Expo: `refuses` phones get a 503, and each receipt says what `receipts` says of its phone, or nothing yet. */
+  function expo(refuses: Set<string>, receipts: Record<string, unknown> = {}) {
+    const sent: string[] = [];
+    const tokenOf = new Map<string, string>();
+    const asked: string[][] = [];
+    const fetcher = (async (url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      if (url.endsWith('/getReceipts')) {
+        asked.push(body.ids);
+        return Response.json({ data: Object.fromEntries((body.ids as string[]).map((id) => [id, receipts[tokenOf.get(id)!]]).filter(([, r]) => r)) });
+      }
+      sent.push(body.to);
+      if (refuses.has(body.to)) return new Response('busy', { status: 503 });
+      const id = `ticket-${sent.length}`;
+      tokenOf.set(id, body.to);
+      return Response.json({ data: { status: 'ok', id } });
+    }) as unknown as typeof fetch;
+    return { sent, asked, fetcher, refuses };
+  }
+
+  it('is sent again to that phone only, even after the other\'s receipt has been read', async () => {
+    // Why: every five minutes, for as long as one phone refused, the others were told again.
+    const store = pushStore({ a: ['good', 'bad'] });
+    const at = expo(new Set(['bad']), { good: { status: 'ok' } });
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 });
+    await deliverPushes(store.service, at.fetcher);
+    expect(at.sent).toEqual(['good', 'bad']);
+
+    store.age(20 * MINUTE);
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 1 });
+    await deliverPushes(store.service, at.fetcher);
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
+    at.refuses.clear();
+    await deliverPushes(store.service, at.fetcher);
+    expect(at.sent).toEqual(['good', 'bad', 'bad', 'bad']);
+    expect(store.recorded.map((r) => r.error)).toEqual(['http_5xx', 'http_5xx', null]);
+  });
+
+  it('is sent again to a phone whose receipt says the send failed after all, and to no other', async () => {
+    const store = pushStore({ a: ['one', 'two'] });
+    const at = expo(new Set(), { one: { status: 'ok' }, two: { status: 'error', details: { error: 'MessageRateExceeded' } } });
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 });
+    await deliverPushes(store.service, at.fetcher);
+    store.age(20 * MINUTE);
+    store.claim();
+    await deliverPushes(store.service, at.fetcher);
+    expect(store.recorded).toEqual([{ id: 'n1', error: null }, { id: 'n1', error: 'receipt_error' }]);
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
+    await deliverPushes(store.service, at.fetcher);
+    expect(at.sent).toEqual(['one', 'two', 'two']);
+  });
+
+  it('keeps Expo\'s code for each failed receipt, and the pass is not clean (LAN-406)', async () => {
+    // Why: every push to one phone failed in its receipt for a day, and each run said ok with no reason.
+    const store = pushStore({ a: ['refused'], b: ['odd'] });
+    const at = expo(new Set(), {
+      refused: { status: 'error', message: 'free text from Expo', details: { error: 'InvalidCredentials' } },
+      odd: { status: 'error', details: { error: 'not a code!' } }
+    });
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 }, { id: 'n2', profile_id: 'a', push_attempts: 0 }, { id: 'n3', profile_id: 'b', push_attempts: 0 });
+    await deliverPushes(store.service, at.fetcher);
+    store.age(20 * MINUTE);
+    store.claim();
+    const counts = await deliverPushes(store.service, at.fetcher);
+    expect(counts).toMatchObject({ receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_Unknown: 1 });
+    expect(pushFailureClass(counts)).toBe('receipt_InvalidCredentials');
+    expect(Object.keys(counts).join(' ')).not.toContain('free text');
+  });
+
+  it('asks for each receipt until it is read or a day old, and not again', async () => {
+    const store = pushStore({ a: ['heard', 'unheard'] });
+    const at = expo(new Set(), { heard: { status: 'ok' } });
+    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 });
+    await deliverPushes(store.service, at.fetcher);
+    store.claim();
+    await deliverPushes(store.service, at.fetcher);
+    expect(at.asked, 'too soon').toEqual([]);
+    store.age(20 * MINUTE);
+    await deliverPushes(store.service, at.fetcher);
+    await deliverPushes(store.service, at.fetcher);
+    store.age(24 * 60 * MINUTE);
+    await deliverPushes(store.service, at.fetcher);
+    expect(at.asked).toEqual([['ticket-1', 'ticket-2'], ['ticket-2']]);
   });
 });
