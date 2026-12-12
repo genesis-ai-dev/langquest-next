@@ -41,6 +41,10 @@ on 2026-11-24, though their logs are public (the repository is) and they
 read what strangers write
 (`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
 Migration `20261124223000_agent_reader_all_but_personal.sql` makes it so.
+The privacy policy says so in section 4, under Anthropic
+(`apps/mobile/public/privacy.html`, since 2026-12-12, LAN-427), and
+`docs/play-store-declarations.md` under Data safety: a change to what
+agent_reader reads of people's typed text changes both in the same change.
 A table made later is readable by agent_reader too; a migration that adds a
 personal column revokes it there, and the smoke test fails on a readable
 column whose name looks like one.

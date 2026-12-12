@@ -134,7 +134,15 @@ Expected rating: about Teen / 12+ with "Users Interact".
 Data types. **Shared: No for every type.** Our processors (Supabase,
 Expo, Cloudflare, and Anthropic and Linear for the watch for user issues,
 which read diagnostics and feedback, with its screenshots and pictures, to
-find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
+find, track and suggest fixes for problems for us; decisions.md 202; and
+Anthropic also for the agent teams, which read what people typed in an
+organization's work (notes, review comments, join request messages, report
+details) with emails, phone numbers and IP addresses taken out, to find the
+cause of a problem and answer the team's questions, never a profile's name,
+picture or voice; `docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`,
+privacy policy section 4 since 2026-12-12) are service providers, not sharing in Play's terms.
+The agent teams' reads are for app functionality, as the feedback's are, so
+no Data safety answer changes.
 Work an organization chooses to list publicly or release under an open
 license is the organization's own action. So is connecting another app or an
 AI agent with an access token (docs/agent-api.md, decisions.md 72): a person
