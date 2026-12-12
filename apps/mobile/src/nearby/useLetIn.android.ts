@@ -17,7 +17,7 @@ import { nearbyRadio } from './nearbyLink.native';
 import { nearbyFlag } from './nearbyFlag';
 import { androidSdk, askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings } from './nearbyPermissions.android';
 import { afterPrompt, permissionsStateOf, type PermissionAnswers } from './nearbyPermissionsModel';
-import { joinPassesFor } from './nearbyPhone.native';
+import { joinPassesFor, joinPassLanguagesBesides } from './nearbyPhone.native';
 import { useFocus } from './useNearby.native';
 import { nearbyOwner } from './nearbyOwner';
 import { useRadioClaim } from './useRadioClaim';
@@ -54,6 +54,8 @@ export function useLetIn(ctx: Ctx): LetInHandle {
   const [used, setUsed] = useState<ReadonlyMap<string, number>>(() => new Map());
   /** Null until first read; undefined while the language's or organization's session is not open (`readCopyReady`). */
   const [copyReady, setCopyReady] = useState<LetInCopyReady | null | undefined>(null);
+  /** The organization's other languages this phone can let people into: the screen says how to choose one. */
+  const [otherLanguages, setOtherLanguages] = useState<string[]>([]);
   const nearbyLanguage = ctx.language.nearby;
   const orgClientOf = useRef(ctx.org.client);
   orgClientOf.current = ctx.org.client;
@@ -77,6 +79,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
       setUsed(counts);
       setPasses(held);
     }).catch((e: unknown) => { noteExpected('let in: pass', e); setPasses([]); });
+    joinPassLanguagesBesides(actorId, orgId, languageId).then(setOtherLanguages).catch((e: unknown) => { noteExpected('let in: other languages', e); setOtherLanguages([]); });
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('let in: permissions', e));
     radio?.facts().then(setFacts).catch((e: unknown) => noteExpected('let in: capabilities', e));
     readCopy();
@@ -274,8 +277,8 @@ export function useLetIn(ctx: Ctx): LetInHandle {
   const warn = daysLeft?.warn ?? false;
   return useMemo(() => ({
     whyNot, roles, state, code: codeShown(state.stage, now), secondsLeft: state.stage.t === 'showing' ? Math.max(0, Math.ceil((state.stage.until - now) / 1000)) : 0,
-    worn, permit, actions, daysLeft: days === null ? null : { days, warn }, copyReady: copyReady ?? null
-  }), [whyNot, roles, state, now, worn, permit, actions, days, warn, copyReady]);
+    worn, permit, actions, daysLeft: days === null ? null : { days, warn }, copyReady: copyReady ?? null, otherLanguages
+  }), [whyNot, roles, state, now, worn, permit, actions, days, warn, copyReady, otherLanguages]);
 }
 
 /** What Hello checks a certificate and a pass against (`nearbyHelloNow`): the open language's clock, or the wall's before it is open. */
