@@ -44,7 +44,8 @@ export async function importBiblesLanguage(sb: SupabaseClient, deps: ImportDeps,
  * books as kept (each book's document is kept again with its chapters'
  * timings once they are all made), its numbering, its timing files a book
  * each, the next one to read, and the timings of that book's chapters made
- * so far (by chapter; '' for one whose recording did not come).
+ * so far (by chapter; '' for one whose recording did not come), with each
+ * recording read for them (`[SHA-256, bytes]`, by chapter).
  */
 export interface BibleTimings {
   code: string;
@@ -54,6 +55,7 @@ export interface BibleTimings {
   files: string[];
   next: number;
   times?: Record<string, string>;
+  audio?: Record<string, [string, number]>;
 }
 
 /** How much of the recordings a step reads to time a Bible's chapters: about a minute's share of the source (`IMPORT_BYTES`). */
@@ -139,10 +141,16 @@ async function finishBible(sb: SupabaseClient, e: BibleEdition, metadata: Aquife
  * (`timingDoc`, `mp3DurationMs`). About 30 MB of recordings a step; a book
  * whose chapters are all timed is kept again naming them. Once every book
  * is, the Bible's source is made.
+ *
+ * The chapter names that recording's SHA-256 and size beside Aquifer's
+ * address too, as the seed does for the BSB, so a phone that keeps it can
+ * pass it to another by Share nearby and a download can say how large it is
+ * (docs/offline-content-plan.md section 8). Nothing is copied: the recording
+ * stays on Aquifer's server.
  */
 async function timeBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: BibleEdition, metadata: AquiferMetadata, t: BibleTimings): Promise<{ item: ImportedItem | null } | { timings: BibleTimings }> {
   const docs = new RunDocs(sb, run.id);
-  const state: BibleTimings = { ...t, kept: t.kept.map((k) => ({ ...k })), ...(t.times ? { times: { ...t.times } } : {}) };
+  const state: BibleTimings = { ...t, kept: t.kept.map((k) => ({ ...k })), ...(t.times ? { times: { ...t.times } } : {}), ...(t.audio ? { audio: { ...t.audio } } : {}) };
   let bytes = 0;
   let chapters = 0;
   while (state.next < state.files.length) {
@@ -151,11 +159,12 @@ async function timeBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: 
     const at = state.kept.findIndex((k) => k.book === book);
     const times = at < 0 ? new Map() : chapterTimes(await getJson<unknown>(deps, raw(run.source, e.resource_code, `${e.language}/${file}`)), book);
     const made = state.times ?? {};
+    const read = state.audio ?? {};
     for (const [chapter, c] of [...times].sort((a, b) => a[0] - b[0])) {
       if (String(chapter) in made) continue;
       if (bytes >= TIMING_BYTES || chapters >= TIMING_CHAPTERS) {
         await docs.flush();
-        return { timings: { ...state, times: made } };
+        return { timings: { ...state, times: made, audio: read } };
       }
       const res = await deps.fetch(c.url);
       if (res.status === 429) throw new SourceBusy(`${c.url}: HTTP 429`);
@@ -168,7 +177,9 @@ async function timeBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: 
         deps.meter.requests = (deps.meter.requests ?? 0) + 1;
       }
       const durationMs = mp3DurationMs(audio) ?? c.segments[c.segments.length - 1]!.endMs;
-      made[String(chapter)] = await docs.put(timingDoc(book, chapter, state.v11n, c, { sha256: await sha256Hex(audio), durationMs, bytes: audio.length }));
+      const sha256 = await sha256Hex(audio);
+      made[String(chapter)] = await docs.put(timingDoc(book, chapter, state.v11n, c, { sha256, durationMs, bytes: audio.length }));
+      if (audio.length > 0) read[String(chapter)] = [sha256, audio.length];
     }
     // The book's chapters are all timed: its document again, each chapter whose recording is the one timed naming its timing.
     if (at >= 0 && Object.values(made).some(Boolean)) {
@@ -176,12 +187,15 @@ async function timeBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: 
       if (!prior) throw new Error(`aquifer-bibles: ${e.resource_code} ${book} is not among the run's documents`);
       const doc = withDeps({ ...prior, chapters: prior.chapters.map((ch) => {
         const hash = made[String(ch.chapter)];
-        return hash && ch.audio?.url === times.get(ch.chapter)?.url ? { ...ch, timing: hash } : ch;
+        if (!hash || !ch.audio || ch.audio.url !== times.get(ch.chapter)?.url) return ch;
+        const file = read[String(ch.chapter)];
+        return { ...ch, audio: { ...ch.audio, ...(file ? { hash: file[0], bytes: file[1] } : {}) }, timing: hash };
       }) });
       state.kept[at]!.doc = await docs.put(doc);
     }
     state.next++;
     delete state.times;
+    delete state.audio;
   }
   return finishBible(sb, e, metadata, docs, state.v11n, state.kept, state.withAudio);
 }

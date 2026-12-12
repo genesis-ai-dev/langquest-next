@@ -44,8 +44,9 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   // Names from the language list for codes the app cannot name (reference/useListNames.ts, 2026-12-09).
   'languageListNames.v1': { server: 'language names are read from the language list once online; until then a code shows' },
   // The person's own, which every new phone starts without.
-  // Whether videos download on this phone, where the admin lets each person choose (study/videoChoice.ts).
-  'videos-download:': 'own',
+  // What this person includes in a download, and the choice kept with each passage they downloaded (sync/contentChoice.ts);
+  // the videos switch from before the list had a row for each type is read once into it.
+  'content-choice:': 'own', 'content-kept:': 'own', 'videos-download:': 'own',
   'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'inbox-seen:': 'own', 'language:': 'own',
   'hand-overs': 'own', 'hand-over-session:': 'own', 'held-ask': 'own', 'held-invite': 'own', 'feedback-before-sign-in': 'own',
   'guide-draft:v1:': 'own', 'locked-find-keys:': 'own', 'app-lock-people': 'own', 'disguise-code': 'own', 'disguise-look': 'own',
@@ -57,6 +58,10 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   // This phone's own nearby and app state.
   'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyAwdl': 'own', 'nearbyLocalNet': 'own', 'nearbyCertAsked:': 'own',
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',
+  // What each teammate's phone said of the documents this phone lacks (nearby/nearbySizes.native.ts): each phone asks for its own.
+  'nearbySizes:': 'own',
+  // The passages a join gave, until the newcomer's download list for them was shown (nearby/joinList.ts): the join writes it.
+  'join-list:': 'join',
   'app-versions:below-days': 'own', 'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',

@@ -84,6 +84,7 @@ export const GROUPS = [
       v2: 'the LangQuest v2 import: the board, a sync, a dry run',
       'library:seed': "publish the LangQuest organization's library",
       'library:fia-films': "add FIA's films to the FIA guides published now",
+      'library:sizes': 'work out the size of every library document that has none, for a download\'s sizes',
       'library:bsb-audio': "hash each BSB chapter's MP3 for the library seed (library/bsb-audio.json; about 5 GB of downloads)",
       'bibles:survey': "which numbering each of Bible Brain's Bibles uses (needs its key)",
       'sample:org': 'a sample organization the team can join',

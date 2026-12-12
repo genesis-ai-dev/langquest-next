@@ -4798,7 +4798,6 @@
       "keepTitle": "I-download ang {{name}} para sa offline?",
       "keepWhat_one": "Mga rekording ng {{count, number}} sipi",
       "keepWhat_other": "Mga rekording ng {{count, number}} sipi",
-      "keepReference": "Kasama ring darating ang sanggunian ng mga ito. Hindi alam ang laki nito hangga’t hindi dumarating.",
       "keepRoom": "May puwang ang device na ito para sa {{room}}.",
       "keepSizeUnknown": "Hindi makalkula ang laki ng mga ito ngayon.",
       "keepHereAlready": "Nasa device na ito na ang mga rekording ng mga ito.",
@@ -4837,12 +4836,6 @@
         "someStay_one": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo.",
         "someStay_other": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo."
       }
-    },
-    "videos": {
-      "title": "Mga video",
-      "sub_one": "{{count, number}} video · {{minutes}} min",
-      "sub_other": "{{count, number}} na video · {{minutes}} min",
-      "switchHelp": "Dina-download din ang mga video. Itinatago ng device na ito ang pinili mo. Ang mga video na hindi na-download ay napapatugtog kapag may koneksyon."
     },
     "room": {
       "free": "Device na ito: {{room}} bakante",
@@ -8571,16 +8564,62 @@
     "other": "Ibang mga wika",
     "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   },
-  "videoDownloads": {
-    "section": "Mga video",
-    "title": "Mga video sa telepono",
-    "person": "Bawat tao ang pipili",
-    "personSub": "Bukas hanggang patayin ng tao",
-    "always": "Laging i-download",
-    "alwaysSub": "Dina-download ng bawat telepono ang mga video ng mga talatang itinatago nito",
-    "never": "Huwag kailanman i-download",
-    "neverSub": "Napapatugtog lang ang mga video kapag may koneksyon",
-    "help": "Pinipili kung ida-download ng mga telepono ng team ang mga video kasama ng mga talatang itinatago nila.",
-    "saved": "Mga video sa telepono: {{choice}}"
+  "contentTypes": {
+    "section": "Mga download",
+    "title": "Ang maaaring i-download ng mga telepono",
+    "none": "Wala",
+    "helpOrg": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono sa bawat wika.",
+    "helpLanguage": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono ng team na ito.",
+    "subOrg": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang uring pinatay dito ay patay sa bawat wika.",
+    "subLanguage": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang pagpatay ng isang uri ay humihinto sa mga bagong download; nananatili ang nasa telepono na.",
+    "offByOrg": "Pinatay ng {{organization}}",
+    "lockedHelp": "Pinatay ng organisasyon ang uring ito, kaya hindi ito mabubuksan ng isang wika.",
+    "switchHelp": "Pinapayagan ang mga telepono na i-download ang uring ito, o inihihinto ang mga bagong download nito. Nananatili ang nasa telepono na.",
+    "savedOn": "{{type}}: maaaring i-download ng mga telepono",
+    "savedOff": "{{type}}: walang bagong download",
+    "name": {
+      "bibleText": "Teksto ng Bibliya",
+      "bibleAudio": "Audio ng Bibliya",
+      "guides": "Mga gabay sa pag-aaral",
+      "helps": "Mga tala at diksiyonaryo",
+      "videos": "Mga video"
+    },
+    "holds": {
+      "bibleText": "Mga Bibliyang babasahin",
+      "bibleAudio": "Mga Bibliyang pakikinggan",
+      "guides": "Mga gabay kasama ang mga larawan at recording nito",
+      "helps": "Mga tala sa pag-aaral, tanong, diksiyonaryo at mahahalagang salita",
+      "videos": "Mga video sa mga gabay at diksiyonaryo"
+    }
+  },
+  "contentList": {
+    "title": "Sangguniang isasama",
+    "working": "Kinukuwenta kung ano pa ang puwedeng dumating…",
+    "none": "Walang sangguniang mada-download ang mga siping ito.",
+    "onlineOnly": "Online lang napapatugtog",
+    "notThere": "Wala sa telepono ni {{name}}",
+    "partThere": "May {{there}} sa {{size}} ang telepono ni {{name}}",
+    "needsConnection": "Kailangan ng koneksyon",
+    "here": "Nasa device na ito",
+    "unknown": "Hindi pa alam ang laki",
+    "atLeast": "{{size}} o higit pa",
+    "switchHelp": "Isinasama ang {{name}} sa download, o iniiwan ito. Tinatandaan ng device na ito ang pinili mo.",
+    "change": {
+      "button": "Ano ang kasama",
+      "help": "Binubuksan ang listahan ng itinatago ng mga siping ito sa device na ito, para magdagdag o mag-alis.",
+      "title": "Ano ang kasama sa {{name}}",
+      "body": "Ang binuksan mo ay dina-download ngayon. Ang pinatay mo ay hindi na itinatago, at maaari itong burahin ng device na ito.",
+      "saveHelp": "Sine-save ang listahan. Dina-download ang idinagdag mo, at hindi na itinatago ang inalis mo.",
+      "saved": "Na-save. Ina-update ng device na ito ang itinatago nito."
+    },
+    "mine": {
+      "title": "Ano ang kasama ng mga sipi mo",
+      "body": "Dina-download ang mga siping ginagawa mo kasama ang: {{types}}.",
+      "bodyNone": "Dina-download ang mga siping ginagawa mo kasama lang ang mga recording nito.",
+      "change": "Baguhin ang darating",
+      "help": "Binubuksan ang mga switch para sa dina-download kasama ng mga siping ginagawa mo.",
+      "sub": "Kusang dina-download ang mga siping hiniling sa iyo at ang mga ginawa mo. Dala nito ang nakabukas dito, at dito nagsisimula ang listahan ng susunod na download.",
+      "note": "May sariling listahan ang aklat na na-download mo na. Baguhin ito sa aklat."
+    }
   }
 }

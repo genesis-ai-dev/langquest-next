@@ -1,4 +1,4 @@
-import { mayWriteFiles, privilegesFor, type OrgState } from '@langquest-next/core';
+import { choiceIncludes, mayWriteFiles, privilegesFor, type OrgState } from '@langquest-next/core';
 import { parseRevocationList, peopleWithChains, type ChainLink, type JoinPass, type RevocationList } from '@langquest-next/core/nearby';
 import {
   nearbyClient, nearbyFiles, SqliteNearbyMarks, type NearbyCrypto, type NearbyFetchFile, type NearbyGate, type NearbyMaker, type NearbyMarks, type NearbySigner
@@ -238,9 +238,11 @@ export function nearbyFetchFileOf(store: BlobStore): NearbyFetchFile {
 
 export async function nearbyFilesFor(orgId: string, actorId: string, languageId: string, files: BlobStore): Promise<NearbyFilesOptions> {
   // The study folder's nearby part and the sources' wanted chapters, read when a language's file moves are made, not with this module.
-  const [held, crypto, { nearbyStudyLinks }, { sourceAudioWanted, sourceAudioKept }, { guideFilesWanted, guideFilesKeptAnywhere }, origins] = await Promise.all([
+  const [held, crypto, { nearbyStudyLinks }, { sourceAudioWanted, sourceAudioKept }, { guideFilesWanted, guideFilesKeptAnywhere }, origins, choices] = await Promise.all([
     nearbyMarks(), phoneCrypto(), import('../study/nearbyStudyFiles.native'), import('../sources/offline'), import('../study/guideFilesAhead'),
-    import('../library/libraryOrigins.native').then((m) => m.libraryOrigins()).catch(() => undefined)
+    import('../library/libraryOrigins.native').then((m) => m.libraryOrigins()).catch(() => undefined),
+    // Read before any session asks: what a join brings follows the person's choice (`joinIncludes`).
+    import('../sync/contentChoice').then(async (m) => { await m.readContentChoices(orgId, languageId); return m; })
   ]);
   return {
     fetchFile: nearbyFetchFileOf(files),
@@ -255,6 +257,13 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
       // FIA's study files, by address, on a teammate's word (2026-11-24).
       studyLinks: nearbyStudyLinks,
       worn: wornNow,
+      // On a join offline, the kinds of library file the person chose; until they choose on their list, every kind but
+      // Bible audio and videos, the largest, which wait for it (docs/offline-content-plan.md section 7).
+      joinIncludes: () => {
+        const made = choices.hasChosen(orgId, languageId);
+        const now = choices.contentChoices(orgId, languageId)?.choice;
+        return (type) => (made ? choiceIncludes(now, type) : type !== 'bible-audio' && type !== 'videos');
+      },
       // A source's chapter audio only for chapters this phone's kept passages want (2026-11-24).
       sourceAudioWanted,
       // Kept passages' guide files first, and spare library files bounded and first to go (2026-11-24 review, items 20 and 24).

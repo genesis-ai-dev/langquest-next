@@ -2,7 +2,7 @@ import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { HlcClock } from '../src/hlc';
 import type { DocHead, LibraryDoc } from '../src/libraryDocs';
 import { docHeadOf, mediaFileOf } from '../src/libraryDocs';
-import { docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
+import { docsChoiceLeavesOut, docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
 import { foldOrg } from '../src/org';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 
@@ -334,7 +334,7 @@ describe('mayGoInStartingCopy: an allowlist that fails closed', () => {
 // 2026-11-24: the files a team's guide and key-word list name go between teammates' phones, the same file the app reads.
 describe('libraryFilesOf: the files a document names that may go between phones', () => {
   const H = (c: string) => c.repeat(64).slice(0, 64);
-  it('takes a guide\'s step and word audio and the phone\'s copy of each picture, never a film', () => {
+  it('takes a guide\'s step and word audio, the phone\'s copy of each picture, and a film\'s phone copy marked as a film\'s', () => {
     const guide = {
       format: 'study@2', steps: [{ id: 's', title: 'T', text: 't', audio: { hash: H('1') } }, { id: 'u', title: 'U', text: 'u', audio: { url: 'https://fia.bible/a.mp3' } }],
       resources: [{ ref: 'MRK 1:1', kind: 'media', title: 'R', media: [
@@ -345,18 +345,39 @@ describe('libraryFilesOf: the files a document names that may go between phones'
       terms: [{ id: 't', term: 'water', body: '', audio: { hash: H('7'), format: 'mp3' } }]
     } as unknown as LibraryDoc;
     expect(libraryFilesOf(guide)).toEqual([
-      { hash: H('1'), format: 'm4a' }, { hash: H('3'), format: 'jpg' }, { hash: H('4'), format: 'jpg' }, { hash: H('7'), format: 'mp3' }
+      { hash: H('1'), format: 'm4a' }, { hash: H('3'), format: 'jpg' }, { hash: H('4'), format: 'jpg' }, { hash: H('6'), format: 'mp4', kind: 'film' }, { hash: H('7'), format: 'mp3' }
     ]);
     expect(nearbyDocHeadOf(guide).files).toEqual(libraryFilesOf(guide));
     expect(docHeadOf(guide).files).toBeUndefined();
   });
 
-  it('takes a key word\'s audio only when it has no address, as the app plays it', () => {
+  // 2026-12-11 (docs/offline-content-plan.md section 8): LangQuest's copy by hash is kept and passed on, whether or not
+  // FIA's address stands beside it. Before, a word with an address played from it and was never kept.
+  it('takes a key word\'s audio by its hash, with or without an address beside it, never one named only by address', () => {
     const words = { format: 'material@1', kind: 'key_terms', terms: [
       { id: 'a', term: 'a', gloss: '', audio: { hash: H('8'), format: 'm4a' } },
-      { id: 'b', term: 'b', gloss: '', audio: { hash: H('9'), url: 'https://fia.bible/t.mp3' } }
+      { id: 'b', term: 'b', gloss: '', audio: { hash: H('9'), format: 'mp3', url: 'https://fia.bible/t.mp3' } },
+      { id: 'c', term: 'c', gloss: '', audio: { url: 'https://fia.bible/u.mp3' } }
     ] } as unknown as LibraryDoc;
-    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a', kind: 'words' }]);
+    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a', kind: 'words' }, { hash: H('9'), format: 'mp3', kind: 'words' }]);
+  });
+
+  // 2026-12-11: films pass between phones as the phone copies phones keep, with their still pictures.
+  it('takes a film\'s phone copy and its still picture, a guide\'s and a dictionary article\'s, never a film with no phone copy', () => {
+    const guide = {
+      format: 'study@2', steps: [], terms: [],
+      resources: [{ ref: 'MRK 1:1', kind: 'media', title: 'R', media: [
+        { id: 'v', kind: 'video', title: 'V', caption: '', file: { url: 'https://x.test/720p.mp4', lowHash: H('6'), lowBytes: 3_200_000, poster: H('a') } },
+        { id: 'w', kind: 'video', title: 'W', caption: '', file: { hash: H('5'), format: 'mp4', poster: 'https://x.test/still.jpg' } },
+        { id: 'x', kind: 'video', title: 'X', caption: '', file: { url: 'https://x.test/only.mp4' } }
+      ] }]
+    } as unknown as LibraryDoc;
+    expect(libraryFilesOf(guide)).toEqual([{ hash: H('6'), format: 'mp4', kind: 'film' }, { hash: H('a'), format: 'jpg', kind: 'film' }]);
+    const part = { format: 'dictionaryPart@1', entries: [
+      { id: 'e1', video: { lowHash: H('b'), lowBytes: 1_000_000, poster: H('c'), seconds: 40 } }, { id: 'e2', video: { url: 'https://x.test/v.mp4' } }, { id: 'e3' }
+    ] } as unknown as LibraryDoc;
+    expect(libraryFilesOf(part)).toEqual([{ hash: H('b'), format: 'mp4', kind: 'film' }, { hash: H('c'), format: 'jpg', kind: 'film' }]);
+    expect(nearbyDocHeadOf(part).files).toEqual(libraryFilesOf(part));
   });
 
   it('takes a source book\'s chapter audio by its hash, as the app keeps it, marked as a source\'s', () => {
@@ -416,8 +437,18 @@ describe('libraryLinksOf: the addresses a guide names that a phone keeps', () =>
     for (const url of ['http://fia.bible/a.mp3', 'file:///sdcard/a.mp3', 'https://x/LangQuest.apk', 'https://x/build.carried', 'https://x/film.mp4', 'https://x/noext', 'https://x/a b.mp3']) {
       expect(libraryLinkFormat(url), url).toBeNull();
     }
-    const team = { format: 'study@2', steps: [{ id: 's', title: 'T', text: 't', audio: { url: 'https://team.org/s.m4a', hash: h('1') } }], resources: [], terms: [] } as unknown as LibraryDoc;
-    expect(libraryLinksOf(team)).toEqual(['https://team.org/s.m4a']);
+    // An address beside a file named by hash is not a link (2026-12-11): the file goes by its hash, which is checked.
+    // One beside a file phones do not pass by hash, or with no file, still is.
+    const team = { format: 'study@2', steps: [
+      { id: 's', title: 'T', text: 't', audio: { url: 'https://team.org/s.m4a', hash: h('1') } },
+      { id: 'u', title: 'U', text: 'u', audio: { url: 'https://team.org/u.mp3' } },
+      { id: 'w', title: 'W', text: 'w', audio: { url: 'https://team.org/w.mp3', hash: h('2'), format: 'flac' } }
+    ], resources: [{ ref: 'MRK 1:1', kind: 'media', title: 'R', media: [
+      { id: 'p', kind: 'photo', title: 'P', caption: '', file: { url: 'https://team.org/p.jpg', hash: h('3'), lowHash: h('4') } },
+      { id: 'q', kind: 'photo', title: 'Q', caption: '', file: { url: 'https://team.org/q.jpg' } }
+    ] }], terms: [{ id: 't', term: 'water', body: '', audio: { url: 'https://team.org/t.mp3', hash: h('5'), format: 'mp3' } }] } as unknown as LibraryDoc;
+    expect(libraryLinksOf(team)).toEqual(['https://team.org/q.jpg', 'https://team.org/u.mp3', 'https://team.org/w.mp3']);
+    expect(libraryFilesOf(team).map((f) => f.hash)).toEqual([h('1'), h('4'), h('5')]);
     expect(libraryLinksOf(docs.get(h('8'))!)).toEqual([]);
   });
 });
@@ -443,5 +474,77 @@ describe('older versions a phone serves a teammate whose organization data is be
     expect(olderVersionsOf(many, [h('7')], 1)).toEqual([h('6')]);
     // A followed item records only its newest pin.
     expect(olderVersionsOf(library, [h('e')])).toEqual([]);
+  });
+});
+
+// A person's choice of what downloads (docs/offline-content-plan.md section 6): a teammate's phone is not asked for
+// the text of an item the choice leaves out, only for its head, so the download's list can still name it.
+describe('docsChoiceLeavesOut', () => {
+  const numbering = h('f1');
+  const otherNumbering = h('f2');
+  const bible = h('b1');
+  const notes = h('b2');
+  const guides = h('b3');
+  const words = h('b4');
+  const secondBible = h('b5');
+  const lib = org((emit) => {
+    item(emit, 'tpl', 'template', h('1'));
+    item(emit, 'bsb', 'material', bible);
+    item(emit, 'ulb', 'material', secondBible);
+    item(emit, 'notes', 'material', notes);
+    item(emit, 'fia', 'material', guides);
+    item(emit, 'words', 'material', words);
+    for (const itemId of ['bsb', 'ulb', 'notes', 'fia', 'words']) emit('v1.ReferenceRecommended', { itemId, recommended: true });
+  });
+  const heads = new Map<string, DocHead>([
+    [h('1'), { format: 'template@2', refs: [numbering] }],
+    [numbering, { format: 'versification@1', refs: [] }],
+    [otherNumbering, { format: 'versification@1', refs: [] }],
+    [bible, { format: 'source@1', refs: [numbering, h('c1'), h('c2')] }],
+    [h('c1'), { format: 'sourceBook@1', refs: [h('c3')] }],
+    [h('c3'), { format: 'timing@1', refs: [numbering] }],
+    // The second Bible has its own numbering, and shares a book with the first.
+    [secondBible, { format: 'source@1', refs: [otherNumbering, h('c1'), h('c4')], always: [otherNumbering] }],
+    [notes, { format: 'helps@1', refs: [numbering, h('d1')] }],
+    [guides, { format: 'collection@1', refs: [numbering, h('e1'), h('e2')] }],
+    [h('e1'), { format: 'study@2', refs: [numbering] }],
+    [words, { format: 'material@1', refs: [] }]
+  ]);
+  const get = (x: string) => heads.get(x) ?? null;
+  const state = () => {
+    const s = emptyLanguageState();
+    s.template = reg({ itemId: 'tpl', docHash: h('1'), unitPrefix: 'x' });
+    return s;
+  };
+  const list = () => docsThisLanguageUses(lib, state(), get);
+  const leftOut = (includes: Parameters<typeof docsChoiceLeavesOut>[4]) => [...docsChoiceLeavesOut(lib, state(), list(), get, includes)].sort();
+
+  it('leaves nothing out of the first choice, where everything with text is on', () => {
+    expect(leftOut(() => true)).toEqual([]);
+  });
+
+  it('leaves out what lies below an excluded item, held or not, and never its head or the language\'s own numbering', () => {
+    const out = leftOut((type) => type !== 'guides');
+    // Both guides, the one this phone holds and the one it does not.
+    expect(out).toEqual([h('e1'), h('e2')].sort());
+    expect(out).not.toContain(guides);
+    expect(out).not.toContain(numbering);
+  });
+
+  it('asks about each item by its id: one Bible is left out and another stays, with a book they share', () => {
+    const asked: [string, string | undefined][] = [];
+    const out = leftOut((type, itemId) => { asked.push([type, itemId]); return itemId !== 'ulb'; });
+    // The second Bible's own book goes. Its numbering comes whatever is left out, so the list can still say which of
+    // its books some passages need; the book the first Bible names too stays, with its timing.
+    expect(out).toEqual([h('c4')]);
+    expect(asked).toContainEqual(['bible-text', 'bsb']);
+    expect(asked).toContainEqual(['helps', 'notes']);
+    expect(asked).toContainEqual(['guides', 'fia']);
+    // A list of key words is one document: nothing lies below it to ask about.
+    expect(asked.map(([, itemId]) => itemId)).not.toContain('words');
+  });
+
+  it('leaves out everything below when every type is off', () => {
+    expect(leftOut(() => false)).toEqual([h('c1'), h('c2'), h('c3'), h('c4'), h('d1'), h('e1'), h('e2')].sort());
   });
 });

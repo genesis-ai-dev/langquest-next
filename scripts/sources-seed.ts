@@ -255,7 +255,7 @@ function bsbDocuments(text: ParsedText, eng: string, timings: Map<string, Timing
       }
       // Named by hash too when the MP3 was hashed (`library/bsb-audio.json`): a phone then checks what it downloads, and a
       // teammate's phone may pass the chapter on (2026-11-24-library-files-move-between-teammates-as-reference-files).
-      return { chapter, verses, audio: { url, ...(known ? { hash: known.sha256 } : {}), format: 'mp3' }, ...(timing ? { timing } : {}) };
+      return { chapter, verses, audio: { url, ...(known ? { hash: known.sha256, bytes: known.bytes } : {}), format: 'mp3' }, ...(timing ? { timing } : {}) };
     });
     books.push(withDeps({ format: 'sourceBook@1', book, chapters, deps: [] } satisfies SourceBookDoc));
   }

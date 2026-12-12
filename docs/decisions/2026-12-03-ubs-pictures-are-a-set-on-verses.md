@@ -52,3 +52,7 @@ in every language. What was chosen:
 Reverse if: Aquifer gives each language's pictures or verses that English
 has not; teams ask to see pictures offline (keep them for kept passages);
 or a language's set passes the 4 MB document limit.
+
+Amended (2026-12-11, Carl Sauder): the pictures will be kept for kept passages and passed between phones, the reversal named above: LangQuest keeps a copy of each, named by hash, and they are part of Notes and dictionaries on the download sheet (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Until phase 7 of docs/offline-content-plan.md is built they load from the web as above.
+
+Amended (2026-12-11, Carl Sauder): phase 7 is built. The `aquifer-ubs` importer copies each picture into LangQuest's files (`langquest/_org/<sha256>.<ext>`), 40 a step, after it reads the English pictures and before it builds a set, and each language's set names the copy beside the picture's address (a row's `pictureFile`). A phone keeps the copies of the pictures on a kept passage's chapters where its download includes the set, shows a picture from its copy, and passes it to a teammate's phone. Sets imported before this name addresses alone and load from the web until the import is run again.

@@ -4798,7 +4798,6 @@
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
       "keepWhat_one": "Naɗe-naɗen nassi {{count, number}}",
       "keepWhat_other": "Naɗe-naɗen nassosi {{count, number}}",
-      "keepReference": "Kayan binciken su ma suna zuwa. Ba a san girmansu ba sai sun iso.",
       "keepRoom": "Wannan na'ura tana da wuri na {{room}}.",
       "keepSizeUnknown": "Ba a iya lissafa girmansu yanzu ba.",
       "keepHereAlready": "Naɗe-naɗensu suna kan wannan na'ura tuni.",
@@ -4837,12 +4836,6 @@
         "someStay_one": "Ba a adana su yanzu, sai dai nassi {{count, number}} da yake aikinku.",
         "someStay_other": "Ba a adana su yanzu, sai dai nassosi {{count, number}} da suke aikinku."
       }
-    },
-    "videos": {
-      "title": "Bidiyo",
-      "sub_one": "Bidiyo {{count, number}} · minti {{minutes}}",
-      "sub_other": "Bidiyo {{count, number}} · minti {{minutes}}",
-      "switchHelp": "Yana sauke bidiyoyin ma. Wannan na’urar tana adana zaɓinka. Bidiyon da ba a sauke ba suna kunnuwa da haɗi."
     },
     "room": {
       "free": "Wannan na’urar: {{room}} babu komai",
@@ -8571,16 +8564,62 @@
     "other": "Wasu harsuna",
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   },
-  "videoDownloads": {
-    "section": "Bidiyo",
-    "title": "Bidiyo a wayoyi",
-    "person": "Kowane mutum ya zaɓa",
-    "personSub": "A kunne har sai mutum ya kashe shi",
-    "always": "A sauke koyaushe",
-    "alwaysSub": "Kowace waya tana sauke bidiyon nassosin da take ajiyewa",
-    "never": "Kada a taɓa saukewa",
-    "neverSub": "Bidiyo suna kunnuwa ne kawai da haɗi",
-    "help": "Yana zaɓar ko wayoyin ƙungiyar za su sauke bidiyo tare da nassosin da suke ajiyewa.",
-    "saved": "Bidiyo a wayoyi: {{choice}}"
+  "contentTypes": {
+    "section": "Saukewa",
+    "title": "Abin da wayoyi za su iya saukewa",
+    "none": "Babu",
+    "helpOrg": "Yana buɗe nau'o'in kayan bincike da wayoyin kowane harshe za su iya saukewa.",
+    "helpLanguage": "Yana buɗe nau'o'in kayan bincike da wayoyin wannan tawaga za su iya saukewa.",
+    "subOrg": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Nau'in da aka kashe a nan, an kashe shi a kowane harshe.",
+    "subLanguage": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Kashe nau'i yana dakatar da sababbin saukewa; abin da ke kan waya yana nan.",
+    "offByOrg": "{{organization}} ta kashe shi",
+    "lockedHelp": "Ƙungiya ta kashe wannan nau'in, don haka harshe ba zai iya kunna shi ba.",
+    "switchHelp": "Yana barin wayoyi su sauke wannan nau'in, ko ya dakatar da sababbin saukewarsa. Abin da ke kan waya tuni yana nan.",
+    "savedOn": "{{type}}: wayoyi za su iya saukewa",
+    "savedOff": "{{type}}: babu sababbin saukewa",
+    "name": {
+      "bibleText": "Rubutun Littafi Mai Tsarki",
+      "bibleAudio": "Sautin Littafi Mai Tsarki",
+      "guides": "Jagororin nazari",
+      "helps": "Bayanai da ƙamus",
+      "videos": "Bidiyo"
+    },
+    "holds": {
+      "bibleText": "Littattafai Masu Tsarki na karantawa",
+      "bibleAudio": "Littattafai Masu Tsarki na saurare",
+      "guides": "Jagorori tare da hotunansu da rikodinsu",
+      "helps": "Bayanan nazari, tambayoyi, ƙamus da muhimman kalmomi",
+      "videos": "Bidiyon da ke cikin jagorori da ƙamus"
+    }
+  },
+  "contentList": {
+    "title": "Kayan bincike da za a haɗa",
+    "working": "Ana lissafin abin da kuma zai iya zuwa…",
+    "none": "Waɗannan sassan ba su da kayan bincike da za a sauke.",
+    "onlineOnly": "Yana kunnawa ne kawai a kan layi",
+    "notThere": "Babu shi a wayar {{name}}",
+    "partThere": "Wayar {{name}} tana da {{there}} daga cikin {{size}}",
+    "needsConnection": "Yana buƙatar haɗi",
+    "here": "A kan wannan na'ura",
+    "unknown": "Ba a san girmansa ba tukuna",
+    "atLeast": "{{size}} ko fiye",
+    "switchHelp": "Yana haɗa {{name}} a cikin saukewa, ko ya bar shi. Wannan na'ura tana tuna zaɓinka.",
+    "change": {
+      "button": "Abin da ya ƙunsa",
+      "help": "Yana buɗe jerin abin da waɗannan sassan suke ajiyewa a kan wannan na'ura, don ƙarawa ko cirewa.",
+      "title": "Abin da {{name}} ya ƙunsa",
+      "body": "Abin da kuka kunna zai sauka yanzu. Abin da kuka kashe ba za a ƙara ajiye shi ba, kuma wannan na'ura na iya goge shi.",
+      "saveHelp": "Yana adana jerin. Abin da kuka ƙara zai sauka, abin da kuka cire kuma ba za a ƙara ajiye shi ba.",
+      "saved": "An adana. Wannan na'ura tana sabunta abin da take ajiyewa."
+    },
+    "mine": {
+      "title": "Abin da sassanka suke tafiya da shi",
+      "body": "Sassan da kake aiki a kansu suna saukewa tare da: {{types}}.",
+      "bodyNone": "Sassan da kake aiki a kansu suna saukewa da rikodinsu kawai.",
+      "change": "Canza abin da yake zuwa",
+      "help": "Yana buɗe makunnai na abin da yake saukewa tare da sassan da kake aiki a kansu.",
+      "sub": "Sassan da aka nema daga gare ka, da waɗanda ka yi aiki a kansu, suna saukewa da kansu. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan.",
+      "note": "Littafin da ka riga ka sauke yana riƙe da nasa jerin. Canza shi a kan littafin."
+    }
   }
 }

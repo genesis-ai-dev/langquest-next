@@ -152,7 +152,8 @@ export interface GroupLook {
  * every passage's own count says so, "downloading" only while a file of one
  * is coming down. Before anything is kept it says how much audio its
  * recordings are (`cost`; null where it could not be worked out); their
- * reference material comes too, and its size is not known before it comes.
+ * reference material is the sheet's list, with a size for each type
+ * (study/ContentRows.tsx).
  * A download that would leave no room for recording (`room`, null where the
  * device cannot say) does not run: its button is dimmed, and a tap asks again.
  * `sizing`: the size is still being worked out; the button is there already,
@@ -223,7 +224,7 @@ export function groupLook(
       return { kind: 'noRoom', title: here, tone, sub, help: t('offline.group.noRoomHelp'), tap: 'keep', ...none, size: formatBytes(bytes), blocked: sub };
     }
     // How much of the recordings would come, or that there are none yet, so a book nobody has recorded does not look
-    // like a download that never starts. Their reference material comes too; its size is not known before it does.
+    // like a download that never starts. Their reference material is the sheet's list (study/ContentRows.tsx).
     // Nothing to fetch with files here is not "no recordings": a book let go keeps its files until room is needed.
     // The line does not say they are here either, under "0 of 97 ready" (Carl, 2026-11-23): it says what comes.
     const sub = bytes > 0 ? t('offline.group.sizeLine', { size: formatBytes(bytes) })
@@ -280,8 +281,8 @@ export interface KeepAsk {
  * What a book's sheet says before its passages download (Carl, 2026-11-25:
  * say how much data will come, and let the person confirm or cancel), from
  * what the tap just asked: the recordings' size for the passages not kept
- * yet, that their reference material comes too though its size is not known
- * before it does, and the room this device has for it. Offline where Share
+ * yet, and the room this device has for it. Their reference material is the
+ * list under it, which the sheet adds (docs/offline-content-plan.md section 2). Offline where Share
  * nearby can run it says a teammate's phone brings them.
  */
 export function keepAsk(name: string, count: number, cost: GroupCost, fromTeammate: boolean): KeepAsk {
@@ -293,9 +294,9 @@ export function keepAsk(name: string, count: number, cost: GroupCost, fromTeamma
     : bytes > 0 || cost.files ? null
     : cost.here ? t('offline.group.keepHereAlready')
     : t('offline.group.keepNoneYet');
+  // Their reference material is the sheet's list, each type with its size and a switch (study/ContentRows.tsx).
   const lines = [
     why,
-    t('offline.group.keepReference'),
     cost.room === null ? null : t('offline.group.keepRoom', { room: formatBytes(cost.room) }),
     fromTeammate ? t('offline.group.keepTeammate') : null
   ].filter((l): l is string => !!l);

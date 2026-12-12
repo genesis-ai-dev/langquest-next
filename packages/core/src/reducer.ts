@@ -389,6 +389,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.ReferenceLanguageSet':
     case 'v1.ReferenceLanguageAdded':
     case 'v1.VideoDownloadsSet':
+    case 'v1.ContentTypeOffered':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
       applyReferenceEvent(state, event);
@@ -436,6 +437,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.LanguageClusterSet':
     case 'v1.LanguageRemoved':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgContentTypeOffered':
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':
     case 'v1.OrgKeyTermFieldShown':

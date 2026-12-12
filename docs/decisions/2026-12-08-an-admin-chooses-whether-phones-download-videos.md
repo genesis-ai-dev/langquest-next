@@ -1,6 +1,6 @@
 # An admin chooses whether the team's phones download videos; where each person chooses, it is on until they turn it off
 
-Date: 2026-12-08 · By: Caleb Koster · Status: accepted
+Date: 2026-12-08 · By: Caleb Koster · Status: partly superseded by 2026-12-11-reference-material-downloads-by-type-and-each-person-chooses
 
 Reason: videos are large. A passage's films are 3 MB a minute even in
 LangQuest's small copies (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md,
@@ -66,3 +66,5 @@ A team with FIA guides does not start downloading films when the films come
 into its guides; its admin turns them on with "Always download" or "Each
 person chooses". Where each person chooses, the phone's switch is still on
 until the person turns it off.
+
+Amended (2026-12-11, Carl Sauder): the three settings, and the choice against an organization's setting, are superseded (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Every type of reference material, videos among them, is on or off at the organization and at the language, and a person switches each on their own download sheet; "always" goes, since nothing downloads without that switch. `always` and `person` will read as Videos on, `never` and nothing written as off. What stays: the sheet says what comes and its size, a person's choice is the phone's, and kept passages take their videos along. Until phase 2 of docs/offline-content-plan.md is built the app still writes and reads this setting as above.

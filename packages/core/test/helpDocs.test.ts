@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { helpBooksFor, helpPlace, helpRowCount, rowsByVerse, rowsOnPassage, type HelpBookDoc, type HelpsDoc } from '../src/helpDocs';
+import { helpBooksFor, helpDocError, helpPlace, helpRowCount, rowsByVerse, rowsOnPassage, type HelpBookDoc, type HelpsDoc } from '../src/helpDocs';
 import { guideSetOf, kindOfDoc, referencedDocs, validateDoc, withDeps } from '../src/libraryDocs';
 import { formatMayGoInStartingCopy } from '../src/libraryInUse';
 import { parseRef, type VerseRange, type VersificationDoc } from '../src/versification';
@@ -130,5 +130,22 @@ describe('helps: a set of books', () => {
     expect(validateDoc({ ...john, rows: [{ id: 'a', ref: 'JHN 1:1', text: '' }] })).toMatch(/does not read/);
     expect(validateDoc({ ...john, rows: [{ id: 'a', ref: '1:1', text: 'x' }, { id: 'a', ref: '1:2', text: 'y' }] })).toMatch(/repeated/);
     expect(validateDoc({ ...john, rows: [{ id: 'a', ref: '1:1' }] })).toMatch(/its text/);
+  });
+});
+
+// docs/offline-content-plan.md section 8: LangQuest's copy of a picture on verses, named by hash beside its address.
+describe('a row\'s copy of its picture', () => {
+  const H = 'c'.repeat(64);
+  const book = (row: Record<string, unknown>) => ({ format: 'helpBook@1', book: 'JHN', deps: [], rows: [{ id: 'a', ref: '1:1', text: 'A lamp', ...row }] });
+  it('is a hash and a format beside the address, with or without its size', () => {
+    expect(helpDocError(book({ picture: 'https://ubs.example/lamp.jpg', pictureFile: { hash: H, format: 'jpg', bytes: 120_000 } }))).toBeNull();
+    expect(helpDocError(book({ picture: 'https://ubs.example/lamp.jpg', pictureFile: { hash: H, format: 'png' } }))).toBeNull();
+    expect(helpDocError(book({ picture: 'https://ubs.example/lamp.jpg' }))).toBeNull();
+  });
+  it('is refused with a name that is not a hash, no format, a size that is not a count, or no address', () => {
+    for (const file of [{ hash: 'lamp', format: 'jpg' }, { hash: H }, { hash: H, format: 'jpg', bytes: -1 }, 'lamp.jpg']) {
+      expect(helpDocError(book({ picture: 'https://ubs.example/lamp.jpg', pictureFile: file }))).toMatch(/copy/);
+    }
+    expect(helpDocError(book({ pictureFile: { hash: H, format: 'jpg' } }))).toMatch(/does not name/);
   });
 });

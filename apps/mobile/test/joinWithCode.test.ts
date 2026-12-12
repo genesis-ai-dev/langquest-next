@@ -51,6 +51,8 @@ vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test', DEV_LAUN
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/library/docStore', () => ({ docText: async () => null, heldDoc: async () => null, heldDocHead: async () => null, keepFetchedDoc: async () => undefined }));
 vi.mock('../src/server/auth', () => ({ savedSignIn: async () => null }));
+// The phone's file stores (expo-file-system) are no part of how a join is built: sizes are asked only between teammates.
+vi.mock('../src/nearby/nearbySizes.native', () => ({ phoneSizesFor: () => undefined }));
 vi.mock('../src/server/localPerson', () => ({
   keepLocalPerson: async (p: { stage: string }) => { fake.kept.push(p); fake.order.push(`kept ${p.stage}`); return true; }, readLocalPerson: async () => null
 }));

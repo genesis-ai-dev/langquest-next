@@ -1,6 +1,6 @@
 import type { AnyEvent, EventEnvelope, EventType, Role } from './events';
 import { decodeHlc, type Hlc } from './hlc';
-import { applyOrgRecommendation, type ReferenceOrgEvents } from './references';
+import { applyOrgContentType, applyOrgRecommendation, type ReferenceOrgEvents } from './references';
 import { applyOrgSharedKeyTermEvent, emptyOrgSharedKeyTerms, type OrgSharedKeyTerms, type SharedKeyTermOrgEvents } from './sharedKeyTerms';
 import { applyOrgKeyTermFieldEvent, emptyOrgKeyTermFields, type KeyTermFieldOrgEvents, type OrgKeyTermFields } from './keyTermFields';
 import { applyLibraryEvent, LIBRARY_EVENT_TYPES, type LibraryEvents, type LibraryItemState } from './library';
@@ -106,7 +106,7 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
-  'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
+  'v1.ReferenceRecommended', 'v1.OrgContentTypeOffered', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
   'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed',
   'v1.OrgKeyTermRowJoined', 'v1.OrgKeyTermRowNoted', ...LIBRARY_EVENT_TYPES
 ];
@@ -153,6 +153,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.ClusterNamed': 'manage_structure',
   'v1.LanguageClusterSet': 'manage_structure',
   'v1.ReferenceRecommended': 'manage_reference',
+  // Which types of reference material the organization's phones may download: whoever manages its reference material, at org scope.
+  'v1.OrgContentTypeOffered': 'manage_reference',
   // The fields every language's key words have, and which show (decision 2026-11-30-key-word-fields): org scope.
   'v1.OrgKeyTermFieldDefined': 'manage_reference',
   'v1.OrgKeyTermFieldOptionSet': 'manage_reference',
@@ -241,6 +243,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.ReferenceSet': 'manage_reference',
   'v1.ReferenceLanguageAdded': 'manage_reference',
   'v1.VideoDownloadsSet': 'manage_reference',
+  'v1.ContentTypeOffered': 'manage_reference',
   'v1.ReferenceLanguageSet': 'manage_reference',
   'v1.PassageReferenceLinked': 'manage_reference',
   // Whoever publishes a version (translate) or records a review (review, or translate for a logged check).
@@ -455,6 +458,8 @@ export interface OrgState {
   license: Register<License> | null;
   /** itemId -> recommended to every language (`v1.ReferenceRecommended`, references.ts). */
   recommendations: Record<string, Register<boolean>>;
+  /** A type's id -> whether the organization offers it to its phones (`v1.OrgContentTypeOffered`, references.ts); absent until one is set, and in older states. */
+  contentTypes?: Record<string, Register<boolean>>;
   /** clusterId -> the cluster (`orgClusters`); absent in states folded before clusters existed. */
   clusters?: Record<string, OrgCluster>;
   /** The organization's key-word fields and which show (keyTermFields.ts); absent until one is set, and in older states. */
@@ -636,6 +641,9 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     }
     case 'v1.ReferenceRecommended':
       applyOrgRecommendation(state.recommendations, event);
+      break;
+    case 'v1.OrgContentTypeOffered':
+      applyOrgContentType((state.contentTypes ??= {}), event);
       break;
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':

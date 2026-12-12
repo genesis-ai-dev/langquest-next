@@ -4798,7 +4798,6 @@
       "keepTitle": "Download {{name}} for offline?",
       "keepWhat_one": "Recordings for {{count, number}} passage",
       "keepWhat_other": "Recordings for {{count, number}} passages",
-      "keepReference": "Their reference material comes too. Its size isn't known until it arrives.",
       "keepRoom": "This device has room for {{room}}.",
       "keepSizeUnknown": "Their size couldn't be worked out now.",
       "keepHereAlready": "Their recordings are on this device already.",
@@ -4837,12 +4836,6 @@
         "someStay_one": "No longer kept, except {{count, number}} passage that is your work.",
         "someStay_other": "No longer kept, except {{count, number}} passages that are your work."
       }
-    },
-    "videos": {
-      "title": "Videos",
-      "sub_one": "{{count, number}} video · {{minutes}} min",
-      "sub_other": "{{count, number}} videos · {{minutes}} min",
-      "switchHelp": "Downloads the videos too. This device keeps your choice. Videos that are not downloaded play with a connection."
     },
     "room": {
       "free": "This device: {{room}} free",
@@ -8571,16 +8564,62 @@
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   },
-  "videoDownloads": {
-    "section": "Videos",
-    "title": "Videos on phones",
-    "person": "Each person chooses",
-    "personSub": "On until a person turns it off",
-    "always": "Always download",
-    "alwaysSub": "Every phone downloads the videos of the passages it keeps",
-    "never": "Never download",
-    "neverSub": "Videos play only with a connection",
-    "help": "Chooses whether the team's phones download videos with the passages they keep.",
-    "saved": "Videos on phones: {{choice}}"
+  "contentTypes": {
+    "section": "Downloads",
+    "title": "What phones may download",
+    "none": "Nothing",
+    "helpOrg": "Opens the types of reference material that phones in every language may download.",
+    "helpLanguage": "Opens the types of reference material that this team's phones may download.",
+    "subOrg": "People choose from these types when they download. A type turned off here is off in every language.",
+    "subLanguage": "People choose from these types when they download. Turning a type off stops new downloads; what a phone has stays.",
+    "offByOrg": "Turned off by {{organization}}",
+    "lockedHelp": "The organization turned this type off, so a language cannot turn it on.",
+    "switchHelp": "Lets phones download this type, or stops new downloads of it. What a phone already has stays.",
+    "savedOn": "{{type}}: phones may download",
+    "savedOff": "{{type}}: no new downloads",
+    "name": {
+      "bibleText": "Bible text",
+      "bibleAudio": "Bible audio",
+      "guides": "Study guides",
+      "helps": "Notes and dictionaries",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Bibles to read",
+      "bibleAudio": "Bibles to listen to",
+      "guides": "Guides with their pictures and recordings",
+      "helps": "Study notes, questions, dictionaries and key words",
+      "videos": "Videos in guides and dictionaries"
+    }
+  },
+  "contentList": {
+    "title": "Reference material to include",
+    "working": "Working out what else can come…",
+    "none": "These passages have no reference material to download.",
+    "onlineOnly": "Plays online only",
+    "notThere": "Not on {{name}}'s phone",
+    "partThere": "{{name}}'s phone has {{there}} of {{size}}",
+    "needsConnection": "Needs a connection",
+    "here": "On this device",
+    "unknown": "Size not known yet",
+    "atLeast": "{{size}} or more",
+    "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
+    "change": {
+      "button": "What it includes",
+      "help": "Opens the list of what these passages keep on this device, to add to it or remove from it.",
+      "title": "What {{name}} includes",
+      "body": "What you turn on downloads now. What you turn off is no longer kept, so this device can clear it.",
+      "saveHelp": "Saves the list. What you added downloads, and what you removed is no longer kept.",
+      "saved": "Saved. This device is updating what it keeps."
+    },
+    "mine": {
+      "title": "What your passages take along",
+      "body": "Passages you work on download with: {{types}}.",
+      "bodyNone": "Passages you work on download with their recordings only.",
+      "change": "Change what comes",
+      "help": "Opens the switches for what downloads with the passages you work on.",
+      "sub": "Passages asked of you, and those you worked on, download by themselves. They take along what is on here, and the next download's list starts from it.",
+      "note": "A book you already downloaded keeps its own list. Change it on the book."
+    }
   }
 }

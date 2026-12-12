@@ -4956,7 +4956,6 @@
       "keepWhat_one": "Enregistrements de {{count, number}} passage",
       "keepWhat_many": "Enregistrements de {{count, number}} passages",
       "keepWhat_other": "Enregistrements de {{count, number}} passages",
-      "keepReference": "Leurs documents de référence viennent aussi. Leur taille n’est connue qu’à leur arrivée.",
       "keepRoom": "Cet appareil a de la place pour {{room}}.",
       "keepSizeUnknown": "Leur taille n’a pas pu être calculée pour l’instant.",
       "keepHereAlready": "Leurs enregistrements sont déjà sur cet appareil.",
@@ -4999,13 +4998,6 @@
         "someStay_many": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail.",
         "someStay_other": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail."
       }
-    },
-    "videos": {
-      "title": "Vidéos",
-      "sub_one": "{{count, number}} vidéo · {{minutes}} min",
-      "sub_many": "{{count, number}} vidéos · {{minutes}} min",
-      "sub_other": "{{count, number}} vidéos · {{minutes}} min",
-      "switchHelp": "Télécharge aussi les vidéos. Cet appareil garde votre choix. Les vidéos non téléchargées se lisent avec une connexion."
     },
     "room": {
       "free": "Cet appareil : {{room}} libres",
@@ -8942,16 +8934,62 @@
     "other": "Autres langues",
     "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   },
-  "videoDownloads": {
-    "section": "Vidéos",
-    "title": "Vidéos sur les téléphones",
-    "person": "Chacun choisit",
-    "personSub": "Activé jusqu'à ce qu'une personne le désactive",
-    "always": "Toujours télécharger",
-    "alwaysSub": "Chaque téléphone télécharge les vidéos des passages qu’il garde",
-    "never": "Ne jamais télécharger",
-    "neverSub": "Les vidéos se lisent seulement avec une connexion",
-    "help": "Choisit si les téléphones de l'équipe téléchargent les vidéos avec les passages qu'ils gardent.",
-    "saved": "Vidéos sur les téléphones : {{choice}}"
+  "contentTypes": {
+    "section": "Téléchargements",
+    "title": "Ce que les téléphones peuvent télécharger",
+    "none": "Rien",
+    "helpOrg": "Ouvre les types de documents de référence que les téléphones de toutes les langues peuvent télécharger.",
+    "helpLanguage": "Ouvre les types de documents de référence que les téléphones de cette équipe peuvent télécharger.",
+    "subOrg": "Chacun choisit parmi ces types quand il télécharge. Un type désactivé ici l’est dans toutes les langues.",
+    "subLanguage": "Chacun choisit parmi ces types quand il télécharge. Désactiver un type arrête les nouveaux téléchargements ; ce que le téléphone a déjà reste.",
+    "offByOrg": "Désactivé par {{organization}}",
+    "lockedHelp": "L’organisation a désactivé ce type : une langue ne peut pas l’activer.",
+    "switchHelp": "Permet aux téléphones de télécharger ce type, ou arrête ses nouveaux téléchargements. Ce qu’un téléphone a déjà reste.",
+    "savedOn": "{{type}} : téléchargement permis",
+    "savedOff": "{{type}} : plus de nouveaux téléchargements",
+    "name": {
+      "bibleText": "Texte de la Bible",
+      "bibleAudio": "Audio de la Bible",
+      "guides": "Guides d’étude",
+      "helps": "Notes et dictionnaires",
+      "videos": "Vidéos"
+    },
+    "holds": {
+      "bibleText": "Bibles à lire",
+      "bibleAudio": "Bibles à écouter",
+      "guides": "Guides avec leurs images et leurs enregistrements",
+      "helps": "Notes d’étude, questions, dictionnaires et mots clés",
+      "videos": "Vidéos des guides et des dictionnaires"
+    }
+  },
+  "contentList": {
+    "title": "Documents de référence à inclure",
+    "working": "Calcul de ce qui peut venir en plus…",
+    "none": "Ces passages n’ont pas de documents de référence à télécharger.",
+    "onlineOnly": "Se lit seulement en ligne",
+    "notThere": "Pas sur le téléphone de {{name}}",
+    "partThere": "Le téléphone de {{name}} a {{there}} sur {{size}}",
+    "needsConnection": "Nécessite une connexion",
+    "here": "Sur cet appareil",
+    "unknown": "Taille pas encore connue",
+    "atLeast": "{{size}} ou plus",
+    "switchHelp": "Inclut {{name}} dans le téléchargement, ou le laisse de côté. Cet appareil retient ce choix.",
+    "change": {
+      "button": "Ce qu’il inclut",
+      "help": "Ouvre la liste de ce que ces passages gardent sur cet appareil, pour en ajouter ou en retirer.",
+      "title": "Ce que {{name}} inclut",
+      "body": "Ce que vous activez se télécharge maintenant. Ce que vous désactivez n'est plus conservé, et cet appareil peut l'effacer.",
+      "saveHelp": "Enregistre la liste. Ce que vous avez ajouté se télécharge, et ce que vous avez retiré n'est plus conservé.",
+      "saved": "Enregistré. Cet appareil met à jour ce qu’il garde."
+    },
+    "mine": {
+      "title": "Ce qui accompagne vos passages",
+      "body": "Les passages sur lesquels vous travaillez se téléchargent avec : {{types}}.",
+      "bodyNone": "Les passages sur lesquels vous travaillez se téléchargent avec leurs seuls enregistrements.",
+      "change": "Changer ce qui vient",
+      "help": "Ouvre les interrupteurs de ce qui se télécharge avec les passages sur lesquels vous travaillez.",
+      "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là.",
+      "note": "Un livre déjà téléchargé garde sa propre liste. Changez-la sur le livre."
+    }
   }
 }

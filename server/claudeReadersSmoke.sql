@@ -53,6 +53,8 @@ begin
      and format('%s.%s', c.table_name, c.column_name) not in (
        -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
        'library_document_files.doc_hash', 'library_document_files.file_hash',
+       -- a library document's hash again, beside how much it brings with it (docs/offline-content-plan.md section 5)
+       'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key');
@@ -78,7 +80,7 @@ begin
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
        -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
-       'library_document_files.doc_hash', 'library_document_files.file_hash',
+       'library_document_files.doc_hash', 'library_document_files.file_hash', 'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',

@@ -26,8 +26,9 @@ export { COPY_PART_BODY_BYTES, COPY_TEXT_MAX_CHARS, CopyRefused, sliceEnd, type 
 export { COPY_LABELS_MAX_CHARS, COPY_LABELS_MAX_COUNT, parseLabels, takeLabels, type NearbyLabel, type NearbyLabels } from './nearbyCopyLabels';
 export { COPY_SHARED_MAX_CHARS, COPY_SHARED_MAX_COUNT, parseShared, takeShared, type NearbyShared, type NearbySharedRow } from './nearbyCopyShared';
 export {
-  admitDoc, COPY_DOC_MAX_CHARS, COPY_DOCS_MAX_CHARS, COPY_DOCS_MAX_COUNT, COPY_HELD_MAX_CHARS, DOCS_AT_ONCE, docsLackingOf, docsListOf, HELD_WORTH_ASKING,
-  LibraryDocsSender, libraryFilesNamed, takeLibraryDocs, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyDocs, type NearbyLibrary, type NearbyListedDocs
+  admitDoc, COPY_DOC_MAX_CHARS, COPY_DOCS_MAX_CHARS, COPY_DOCS_MAX_COUNT, COPY_HELD_MAX_CHARS, COPY_SIZES_MAX_CHARS, COPY_SIZES_MAX_COUNT, DOCS_AT_ONCE, docsLackingOf, docsLeftOutOf, docsListOf,
+  docSizesText, HELD_WORTH_ASKING, LibraryDocsSender, libraryFilesNamed, parseDocSizes, takeDocSizes, takeLibraryDocs,
+  type ContentIncludes, type DocOffer, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyDocs, type NearbyLibrary, type NearbyListedDocs, type NearbySizes
 } from './nearbyCopyDocs';
 
 /** The most a `names` answer may be, and one name: tens of thousands of people, each as long as a profile lets a name be. */

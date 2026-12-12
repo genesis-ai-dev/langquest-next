@@ -1,5 +1,6 @@
 import { encodeHlc, foldOrg, type AnyEvent, type LanguageProgress, type PassageState } from '@langquest-next/core';
 import {
+  joinListBook,
   agoWords, bookEntries, bookRowWords, chapterRows, chapterTiles, chaptersAreWhole, clusterView, filterEntries, funnelLayers, funnelRows, inFilter, isOutline,
   mapSearch, mapShelf, openState, OTHER, outlineSections, searchLanguages, stageRamp, statusTotals, summarizeBooks, tileLabel,
   type BookSummary, type Entry, type StatusLanguage
@@ -314,5 +315,24 @@ describe('one book', () => {
       expect(tileLabel(tile({ list: two }), [{ ready: true }], false)).toContain('1 of 2 parts on this device');
       expect(tileLabel(tile({}), [{ ready: false }], false)).toContain('kept on this device (downloading)');
     });
+  });
+});
+
+// docs/offline-content-plan.md section 7: the list a newcomer's phone shows after a join offline is named by one book.
+describe('the book a join\'s list is for', () => {
+  const all = [entry('m1', 'mat', [1]), entry('l1', 'luk', [1]), entry('l2', 'luk', [2]), entry('l3', 'luk', [3]), entry('x', null, [])];
+
+  it('is the book most of the given passages are in, with only that book\'s passages', () => {
+    expect(joinListBook(all, ['l2', 'm1', 'l1'])).toEqual({ bookId: 'luk', unitIds: ['l1', 'l2'] });
+  });
+
+  it('takes the first in the Map\'s order on a tie, and puts a passage in no book under Other', () => {
+    expect(joinListBook(all, ['l1', 'm1'])).toEqual({ bookId: 'mat', unitIds: ['m1'] });
+    expect(joinListBook(all, ['x'])?.unitIds).toEqual(['x']);
+  });
+
+  it('is nothing when none of the passages is on the Map', () => {
+    expect(joinListBook(all, ['gone'])).toBeNull();
+    expect(joinListBook(all, [])).toBeNull();
   });
 });

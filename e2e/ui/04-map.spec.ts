@@ -541,11 +541,14 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
     expect(Math.max(...heights), seen).toBe(heights[0]);
   }
   // The rest, with the button at the line's end. It asks first, saying how much data the recordings of the 96 passages
-  // not kept yet are and what else comes, and Cancel downloads nothing (Carl, 2026-11-25).
+  // not kept yet are, with a list of the reference material that can come (docs/offline-content-plan.md section 2),
+  // and Cancel downloads nothing (Carl, 2026-11-25).
   await byId(page, 'book-offline-download').click();
   await expect(text(page, 'Download Luke for offline?')).toBeVisible();
   await expect(byId(page, 'keep-size')).toHaveAttribute('aria-label', /^(.+\. )?Recordings for 96 passages$/);
-  await expect(text(page, "Their reference material comes too. Its size isn't known until it arrives.")).toBeVisible();
+  await expect(text(page, 'Reference material to include')).toBeVisible();
+  // The list is worked out when the sheet opens: its rows, or that these passages have none.
+  await expect(page.locator('[data-testid="keep-list"], [data-testid="keep-list-none"]')).toBeVisible();
   await button(page, 'Cancel').click();
   await expect(text(page, 'Download Luke for offline?')).toHaveCount(0);
   await expect(byId(page, 'book-offline-download')).toHaveAttribute('aria-label', DOWNLOAD_ALL);
@@ -560,6 +563,9 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
     .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
   // Kept: coming down, waiting its turn, or here; never "Not on this device" as if nothing had been asked (Carl, 2026-11-23).
   await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
+  // What the book includes can be changed from the same row once nothing is coming: beside a download's bar it would not
+  // fit a phone's row (docs/offline-content-plan.md section 2).
+  await expect.poll(async () => (await progress.count()) + (await byId(page, 'book-offline-change').count())).toBe(1);
   await wholeBook(page);
   await expect.poll(async () => (await labels(page)).filter((l) => /^Download for offline/.test(l))).toHaveLength(0);
   // One kind of kept passage: a book's passages take their reference material too, with no switch to give it up.

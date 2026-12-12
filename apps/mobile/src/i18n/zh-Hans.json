@@ -4640,7 +4640,6 @@
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
       "keepWhat_other": "{{count, number}} 个经段的录音",
-      "keepReference": "参考资料也会一起下载。它的大小要到下载后才知道。",
       "keepRoom": "本设备还有 {{room}} 空间。",
       "keepSizeUnknown": "现在无法算出它们的大小。",
       "keepHereAlready": "它们的录音已经在本设备上。",
@@ -4675,11 +4674,6 @@
         "letGo": "不再保存。它们的音频可能会被删除以腾出空间。",
         "someStay_other": "不再保存，但属于你工作的 {{count, number}} 个经段除外。"
       }
-    },
-    "videos": {
-      "title": "视频",
-      "sub_other": "{{count, number}} 个视频 · {{minutes}} 分钟",
-      "switchHelp": "同时下载视频。本设备会记住你的选择。未下载的视频在联网时播放。"
     },
     "room": {
       "free": "本设备：可用 {{room}}",
@@ -8200,16 +8194,62 @@
     "other": "其他语言",
     "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
   },
-  "videoDownloads": {
-    "section": "视频",
-    "title": "手机上的视频",
-    "person": "每个人自己选",
-    "personSub": "开启，直到本人关闭",
-    "always": "始终下载",
-    "alwaysSub": "每部手机都下载其保存经文的视频",
-    "never": "从不下载",
-    "neverSub": "视频只能在联网时播放",
-    "help": "选择团队的手机是否随保存的经文下载视频。",
-    "saved": "手机上的视频：{{choice}}"
+  "contentTypes": {
+    "section": "下载",
+    "title": "手机可以下载的内容",
+    "none": "无",
+    "helpOrg": "打开各语言的手机可以下载的参考资料类型。",
+    "helpLanguage": "打开本团队的手机可以下载的参考资料类型。",
+    "subOrg": "大家下载时从这些类型中选择。在这里关闭的类型，在所有语言中都关闭。",
+    "subLanguage": "大家下载时从这些类型中选择。关闭一个类型会停止新的下载；手机上已有的内容会保留。",
+    "offByOrg": "已由{{organization}}关闭",
+    "lockedHelp": "机构关闭了这个类型，所以语言无法打开它。",
+    "switchHelp": "允许手机下载这个类型，或停止它的新下载。手机上已有的内容会保留。",
+    "savedOn": "{{type}}：手机可以下载",
+    "savedOff": "{{type}}：不再有新下载",
+    "name": {
+      "bibleText": "圣经文本",
+      "bibleAudio": "圣经音频",
+      "guides": "学习指南",
+      "helps": "注释和词典",
+      "videos": "视频"
+    },
+    "holds": {
+      "bibleText": "供阅读的圣经",
+      "bibleAudio": "供聆听的圣经",
+      "guides": "指南及其图片和录音",
+      "helps": "学习注释、问题、词典和关键词",
+      "videos": "指南和词典中的视频"
+    }
+  },
+  "contentList": {
+    "title": "要包含的参考资料",
+    "working": "正在计算还能下载什么…",
+    "none": "这些经文段落没有可下载的参考资料。",
+    "onlineOnly": "只能在线播放",
+    "notThere": "{{name}}的手机上没有",
+    "partThere": "{{name}}的手机上有 {{there}}（共 {{size}}）",
+    "needsConnection": "需要联网",
+    "here": "已在本设备上",
+    "unknown": "大小尚不清楚",
+    "atLeast": "{{size}}或更多",
+    "switchHelp": "把{{name}}包含在下载中，或不包含。本设备会记住你的选择。",
+    "change": {
+      "button": "包含的内容",
+      "help": "打开这些经文段落在本设备上保存内容的列表，可以添加或移除。",
+      "title": "{{name}}包含的内容",
+      "body": "您打开的内容现在下载。您关闭的内容不再保留，此设备可以清除它。",
+      "saveHelp": "保存列表。您添加的内容会下载，您移除的内容不再保留。",
+      "saved": "已保存。本设备正在更新保存的内容。"
+    },
+    "mine": {
+      "title": "随你的经文段落下载的内容",
+      "body": "你处理的经文段落会连同这些内容一起下载：{{types}}。",
+      "bodyNone": "你处理的经文段落只连同录音一起下载。",
+      "change": "更改下载内容",
+      "help": "打开开关，选择哪些内容随你处理的经文段落一起下载。",
+      "sub": "分配给你的经文段落和你处理过的经文段落会自动下载。它们会带上这里打开的内容，下一次下载的列表也从这里开始。",
+      "note": "已经下载的书卷保留自己的列表。请在该书卷上更改。"
+    }
   }
 }

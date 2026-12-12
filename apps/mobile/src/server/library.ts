@@ -10,6 +10,14 @@ export function getDocuments(orgId: string, hashes: string[]) {
   return supabase.rpc('library_get_documents', { p_org: orgId, p_hashes: hashes });
 }
 
+/**
+ * How much each of these documents brings with it, by type (core `DocumentSize`), for those the server has
+ * worked out: at most 2,000 hashes a call. One with no row is left out, and the phone works it out from the document.
+ */
+export function documentSizes(orgId: string, hashes: string[]) {
+  return supabase.rpc('library_sizes', { p_org: orgId, p_hashes: hashes });
+}
+
 /** Take another organization's shared item into this one's library. */
 export function adopt(orgId: string, sourceOrgId: string, sourceItemId: string, hash: string | null) {
   return supabase.rpc('library_adopt', { p_org: orgId, p_source_org: sourceOrgId, p_source_item: sourceItemId, p_hash: hash });

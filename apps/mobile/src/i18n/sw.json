@@ -4798,7 +4798,6 @@
       "keepTitle": "Pakua {{name}} kwa matumizi nje ya mtandao?",
       "keepWhat_one": "Rekodi za kifungu {{count, number}}",
       "keepWhat_other": "Rekodi za vifungu {{count, number}}",
-      "keepReference": "Nyenzo zake za marejeo huja pia. Ukubwa wake haujulikani hadi zifike.",
       "keepRoom": "Kifaa hiki kina nafasi ya {{room}}.",
       "keepSizeUnknown": "Ukubwa wake haukuweza kuhesabiwa sasa.",
       "keepHereAlready": "Rekodi zake tayari ziko kwenye kifaa hiki.",
@@ -4837,12 +4836,6 @@
         "someStay_one": "Havihifadhiwi tena, isipokuwa kifungu {{count, number}} ambacho ni kazi yako.",
         "someStay_other": "Havihifadhiwi tena, isipokuwa vifungu {{count, number}} ambavyo ni kazi yako."
       }
-    },
-    "videos": {
-      "title": "Video",
-      "sub_one": "Video {{count, number}} · dakika {{minutes}}",
-      "sub_other": "Video {{count, number}} · dakika {{minutes}}",
-      "switchHelp": "Inapakua video pia. Kifaa hiki kinahifadhi chaguo lako. Video ambazo hazijapakuliwa zinacheza ukiwa na mtandao."
     },
     "room": {
       "free": "Kifaa hiki: {{room}} wazi",
@@ -8571,16 +8564,62 @@
     "other": "Lugha nyingine",
     "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   },
-  "videoDownloads": {
-    "section": "Video",
-    "title": "Video kwenye simu",
-    "person": "Kila mtu anachagua",
-    "personSub": "Imewashwa hadi mtu aizime",
-    "always": "Pakua kila wakati",
-    "alwaysSub": "Kila simu inapakua video za vifungu inavyohifadhi",
-    "never": "Usipakue kamwe",
-    "neverSub": "Video zinacheza tu ukiwa na mtandao",
-    "help": "Huchagua kama simu za timu zinapakua video pamoja na vifungu zinavyohifadhi.",
-    "saved": "Video kwenye simu: {{choice}}"
+  "contentTypes": {
+    "section": "Vipakuliwa",
+    "title": "Simu zinaweza kupakua nini",
+    "none": "Hakuna",
+    "helpOrg": "Hufungua aina za nyenzo za marejeo ambazo simu za lugha zote zinaweza kupakua.",
+    "helpLanguage": "Hufungua aina za nyenzo za marejeo ambazo simu za timu hii zinaweza kupakua.",
+    "subOrg": "Watu huchagua kati ya aina hizi wanapopakua. Aina iliyozimwa hapa imezimwa katika lugha zote.",
+    "subLanguage": "Watu huchagua kati ya aina hizi wanapopakua. Kuzima aina kunasimamisha upakuaji mpya; kilichopo kwenye simu kinabaki.",
+    "offByOrg": "Imezimwa na {{organization}}",
+    "lockedHelp": "Shirika limezima aina hii, kwa hiyo lugha haiwezi kuiwasha.",
+    "switchHelp": "Huruhusu simu kupakua aina hii, au husimamisha upakuaji wake mpya. Kilichopo tayari kwenye simu kinabaki.",
+    "savedOn": "{{type}}: simu zinaweza kupakua",
+    "savedOff": "{{type}}: hakuna upakuaji mpya",
+    "name": {
+      "bibleText": "Maandishi ya Biblia",
+      "bibleAudio": "Sauti ya Biblia",
+      "guides": "Miongozo ya kujifunza",
+      "helps": "Maelezo na kamusi",
+      "videos": "Video"
+    },
+    "holds": {
+      "bibleText": "Biblia za kusoma",
+      "bibleAudio": "Biblia za kusikiliza",
+      "guides": "Miongozo pamoja na picha na rekodi zake",
+      "helps": "Maelezo ya kujifunza, maswali, kamusi na maneno muhimu",
+      "videos": "Video zilizo katika miongozo na kamusi"
+    }
+  },
+  "contentList": {
+    "title": "Nyenzo za marejeo za kujumuisha",
+    "working": "Inahesabu nini kingine kinaweza kuja…",
+    "none": "Vifungu hivi havina nyenzo za marejeo za kupakua.",
+    "onlineOnly": "Huchezwa mtandaoni tu",
+    "notThere": "Haipo kwenye simu ya {{name}}",
+    "partThere": "Simu ya {{name}} ina {{there}} kati ya {{size}}",
+    "needsConnection": "Inahitaji mtandao",
+    "here": "Kwenye kifaa hiki",
+    "unknown": "Ukubwa bado haujulikani",
+    "atLeast": "{{size}} au zaidi",
+    "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
+    "change": {
+      "button": "Kinajumuisha nini",
+      "help": "Hufungua orodha ya vitu ambavyo vifungu hivi huhifadhi kwenye kifaa hiki, ili kuongeza au kuondoa.",
+      "title": "{{name}} inajumuisha nini",
+      "body": "Unachowasha kinapakuliwa sasa. Unachozima hakihifadhiwi tena, na kifaa hiki kinaweza kukifuta.",
+      "saveHelp": "Huhifadhi orodha. Ulichoongeza kinapakuliwa, na ulichoondoa hakihifadhiwi tena.",
+      "saved": "Imehifadhiwa. Kifaa hiki kinasasisha kinachohifadhi."
+    },
+    "mine": {
+      "title": "Vinavyokuja na vifungu vyako",
+      "body": "Vifungu unavyofanyia kazi hupakuliwa pamoja na: {{types}}.",
+      "bodyNone": "Vifungu unavyofanyia kazi hupakuliwa na rekodi zake tu.",
+      "change": "Badilisha vinavyokuja",
+      "help": "Hufungua swichi za vitu vinavyopakuliwa pamoja na vifungu unavyofanyia kazi.",
+      "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa.",
+      "note": "Kitabu ulichokwisha kupakua huhifadhi orodha yake. Ibadilishe kwenye kitabu."
+    }
   }
 }

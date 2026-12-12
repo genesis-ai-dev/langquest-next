@@ -103,3 +103,7 @@ its address, as before. The Hindi Indian Revised Version and the Nepali
 Unlocked Literal Bible are the Bibles this brings timings to; the Berean
 Standard Bible and the Open Hindi Contemporary Version are LangQuest's own
 and keep theirs.
+
+Amended (2026-12-11, Carl Sauder): the recordings of the two Bibles with audio will be named by hash in LangQuest's own copies, as the Berean Standard Bible's are, so that they pass between phones and can take verse timings (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Until phase 7 of docs/offline-content-plan.md is built they are named by address as above.
+
+Amended (2026-12-11, Carl Sauder): phase 7 is built, as the Berean Standard Bible's recordings are in fact kept: the pass that makes the verse timings (above, 2026-12-09) already reads each chapter's MP3 and hashes it, and the chapter now names that SHA-256 and the size beside Aquifer's address (`timeBible`). LangQuest stores no copy of the recording: a phone still downloads it from Aquifer's server, and may pass it to a teammate's phone by its hash. Reverse to stored copies if Aquifer moves or removes recordings, as FIA did. A Bible imported before this names addresses alone until its import is run again.

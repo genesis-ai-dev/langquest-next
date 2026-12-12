@@ -63,6 +63,34 @@ reference material review and design" (2026-10-05).
   says what each Bible holds by testament ("Audio only · Old Testament
   only"). In a passage's Bible list, a Bible with nothing for the passage's
   book says "nothing for this passage" (LAN-381).
+- **Every document and file has a type** (`packages/core/src/contentTypes.ts`,
+  `docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`):
+  Bible text, Bible audio, Study guides, Notes and dictionaries, or Videos,
+  by what the material is for; a language's own setup (template, flow,
+  numbering, book names, labels) has none. `contentTypeOfFormat` gives a
+  document's, `contentFilesOf` every file a document names with its type
+  (films, files named only by address and a set's pictures included), and
+  `contentRightsOf` what a licence allows: Bible Brain is kept only where
+  FCBH allows and never passed on, and a DBL Bible stays in its
+  organization. The table is the one place a type is named, so a type is
+  added there.
+- **Admins turn each type on or off for their phones' downloads**, at two
+  levels (`contentTypeSwitches`, `packages/core/src/references.ts`): the
+  organization (`v1.OrgContentTypeOffered`) and a language
+  (`v1.ContentTypeOffered`), each written with Manage Reference at its
+  level. A type is offered to a language's phones only when both are on:
+  the organization limits and a language narrows, so a type the
+  organization turned off shows off in the language and says who turned it
+  off. Until an admin chooses, a type is on, except videos in a language.
+  The switches are the row "What phones may download" on Reference
+  material, at the organization and in a language
+  (`apps/mobile/src/reference/ContentTypesRow.tsx`). A switch stops new
+  downloads and removes nothing a phone keeps. It takes the place of
+  "Videos on phones" (`v1.VideoDownloadsSet`), which the app reads until a
+  language writes its own switch for videos (`always` and `person` as on,
+  `never` as off) and no longer writes. Only videos read the switches so
+  far (`apps/mobile/src/study/useVideoChoice.ts`): the download's list by
+  type is `docs/offline-content-plan.md`'s phase 4.
 - **Coordinates place material on passages.** A library passage's verse
   range comes from its unit id (`libraryUnitRange`), never its label; an
   older unit's, for its guides and text, from its label (`unitLabelVerses`),
@@ -173,6 +201,187 @@ reference material review and design" (2026-10-05).
   opened or played. It is the record, not the work, so it never leaves the
   organization (decision 38).
 
+## Sizes
+
+A download says how large each type is before it fetches anything
+(`docs/offline-content-plan.md`, section 5). A book's guides are a document
+a passage and each names about a dozen files, so a phone cannot afford to
+read the documents first.
+
+- **One function says a document's size** (`documentSizeOf`,
+  `packages/core/src/contentSizes.ts`): the bytes of its own text under its
+  type, and the files it names by type, a source book's recordings a chapter
+  at a time. A file counts with its size where the document names one
+  (`bytes` on a file, `lowBytes` on a film) and as "no size" where it does
+  not, so a sum can say "at least". `sizeByType` sums a request's documents.
+- **The server keeps each document's size** (`library_document_sizes`). A
+  document is named by its hash and never changes, so it is worked out once.
+  The Worker's ten-minute run takes a batch of documents with no size
+  (`server/librarySizes.ts`), and for a file the document names by hash
+  without a size it looks in the file store, under each organization that
+  reads the document and then LangQuest's copy. `npm run library:sizes` does
+  the same at once without the file store, after a seed. A new version of
+  `SIZES_VERSION` has every document worked out again.
+- **A phone asks once for a request's documents** (`library_sizes`, at most
+  2,000 hashes) and works out itself, with the same function, any the server
+  has not reached: the team's own guide published a minute ago, say.
+- **New documents name each file's size.** The guide editor writes the size
+  of the copy a phone keeps (`apps/mobile/src/guides/files.ts`), the FIA
+  seed the size of LangQuest's copy (`scripts/fia-files.ts`), and the BSB
+  seed each chapter's MP3 (`library/bsb-audio.json`). The next seed
+  therefore publishes a new version of each FIA guide and each BSB book:
+  the text is the same and so are the files, by hash.
+
+## What a download includes
+
+A person chooses what comes with a download, by type and, where a type has
+several items, by item (`docs/offline-content-plan.md`, section 2;
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+
+- **The choice** (`ContentChoice`, `packages/core/src/contentChoice.ts`) is
+  a switch for a type and switches for items. An item follows its own
+  switch, then its type's, then the type a new type was split from, then
+  whether the type starts on (every type but videos). A switch on a type
+  clears its items' switches.
+- **A phone keeps two things for each language**
+  (`apps/mobile/src/sync/contentChoice.ts`, in the phone's own storage and
+  never synced): the choice it remembers, which fills the next sheet and
+  speaks for the person's own work, and the choice each downloaded passage
+  was kept with (`KeptChoices`). `choiceOfUnit` gives a passage its own
+  choice, or the remembered one. The old videos switch is read into the
+  remembered choice once.
+- **The list** is worked out when the sheet opens, not before
+  (`apps/mobile/src/study/useContentList.ts`). `askedItems`
+  (`contentListModel.ts`) names the documents the passages need: each of the
+  person's Bibles a book at a time with the chapters asked, each passage's
+  guide, and of the items recommended to the language the part of a book of
+  notes the passages are in, a dictionary's index and the articles on their
+  verses, and a list of key words whole. It reads the items' own small
+  documents first (four rounds at most). `listParts` sums the sizes by item
+  and type, from the server's table for documents the phone lacks and with
+  `documentSizeOf` for those it holds, leaving out the files already here.
+  `listRows` makes the rows: a type with one item is one row, a type with
+  several a row each under it, videos always one row, and only the types
+  the admins offer.
+- **A row without a switch** is a Bible a licence keeps online ("Plays
+  online only"). A Bible Brain recording FCBH lets phones keep has a switch
+  and no size, since its size is not known before it comes; the total then
+  says "or more".
+- **What follows the choice.** Each fetcher asks, a passage at a time,
+  whether the type is offered (`contentTypeOffered`) and the passage's
+  choice includes it: reference audio and Bible text
+  (`apps/mobile/src/sources/offline.ts`), guides and their files and videos
+  (`apps/mobile/src/study/StudyPrefetch.tsx`), and notes, dictionary
+  articles, key words and Bible Brain text
+  (`apps/mobile/src/helps/helpsAhead.ts`, new with the list: until then
+  these came only when a screen opened them).
+- **A kept book's line opens the same list** ("What it includes") to add an
+  item or remove one. On a phone the button is there once nothing of the
+  book is left to download and nothing is coming: a third button beside
+  "Download" and "Stop keeping" wrapped the row and moved the passages
+  under it. A wide screen always shows it
+  (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
+  recordings no kept passage on the phone wants any more (`askToFree`,
+  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  kept passage needs are cleared by the rule they already had
+  (`docs/blobs.md`, Cache eviction).
+- **Sync and offline** shows the remembered choice and changes it
+  (`apps/mobile/src/sync/ContentMineRow.tsx`). A book already downloaded
+  keeps its own list.
+- **A browser** keeps no guide files and plays no kept videos, so its list
+  has neither row.
+
+### From a teammate's phone
+
+Offline, "Download from Sam's phone" on a book or a section opens the same
+list (`apps/mobile/src/map/TeammateListSheet.native.tsx`), and the download
+starts from it: the choice is kept with the book's passages and remembered,
+as a download from the server's is (`useNearbySaveStart`). Nothing is asked
+of Sam's phone when the sheet opens. `teammateListParts`
+(`apps/mobile/src/nearby/teammateList.native.ts`) works the same items out
+twice, once for what this phone lacks and once for what of that Sam's phone
+holds, and `fromTeammate` joins them:
+
+- A document this phone holds names its files. Those not here are still to
+  fetch, and Sam's phone has the ones its last `lib-held` named
+  (`nearbyLibHeld`, `docs/nearby-sync-plan.md` 5.12).
+- A document this phone lacks, because its person left the item out, is
+  known by what Sam's phone said of it in an earlier session (`doc-sizes`,
+  `docs/nearby-sync-plan.md`, What a person left out).
+
+A row then says its size when Sam's phone has all of it, "Sam's phone has
+60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
+it has none, and "Needs a connection" for what a licence keeps from passing
+between phones (Bible Brain's recordings). A part nothing here can size (the
+two phones met only over Bluetooth) keeps its switch and says "Size not
+known yet". The button's size is what Sam's phone will bring. A chapter's
+or a passage's own mark still saves at one tap, with the remembered choice.
+
+### After a join offline
+
+A person let in offline chooses on their own phone
+(`docs/offline-content-plan.md`, section 7). The join brings what they need
+to begin: the language, the team's names, the part of the organization the
+language needs with the types the admins offer (`newcomerOrgState`), every
+document the language uses, the recordings of the passages they were given,
+and those passages' guide files and key words' audio. A Bible's recorded
+chapters, the largest part, wait (`joinIncludes`,
+`apps/mobile/src/nearby/nearbyPhone.native.ts`; a phone whose person has
+answered a list before takes what that choice includes).
+
+The join notes the passages given (`join-list:<org>/<language>`,
+`apps/mobile/src/nearby/joinList.ts`). When the newcomer's Map opens while a
+teammate's phone in range holds files those passages lack, it shows the
+list for the book most of them are in (`joinListBook`,
+`apps/mobile/src/map/JoinList.native.tsx`), from that teammate's phone as
+above. Download keeps the choice with the passages and brings what was
+included while the two are together. Closed, nothing is recorded: the
+passages keep the remembered choice, what the join left comes with a later
+sharing or a connection, and the book's line still offers "Download from
+Sam's phone". The list is shown by itself once.
+
+Share nearby while LangQuest is open follows the same choices with no
+sheet: it asks a teammate for the files the kept passages' choices want
+(`nearbyLibraryNeeds.native.ts` reads the same want lists the fetchers
+write), and not for the documents below an item nobody on the phone
+included.
+
+Not in the list yet: an item an admin linked to single passages without
+recommending it to the language, which comes when its passage opens, as
+before.
+
+### What comes with a kept passage that no guide names
+
+Since 2026-12-11 (`docs/offline-content-plan.md` section 8) a kept passage's download also
+takes, where its choice includes them, files that before came only when someone opened them
+online, and a teammate's phone passes each of them on by hash:
+
+- **Key words' recordings** (Notes and dictionaries). Of each key-word list the passage's
+  download includes, the recordings of the words the list links to the passage's chapters
+  (`apps/mobile/src/keyTerms/wordFilesModel.ts`, found by `useWordFilesAhead.ts`), by the hash of
+  LangQuest's copy. By chapter, not by verse: reading every link of every word against every kept
+  passage's verses was too slow for something that runs with the app. Before, a word's recording
+  came on its first tap.
+- **Pictures on verses** (Notes and dictionaries; UBS's). LangQuest's copy of each picture on the
+  passage's chapters (`helpBook@1` rows' `pictureFile`, `apps/mobile/src/helps/helpPictures.ts`,
+  worked out by the helps pass from the books the phone holds). The reader shows the phone's copy
+  when it is here, fetches it when it is not, and falls back to the picture's address
+  (`AddressPicture`). A set imported before 2026-12-11 names addresses alone and shows from the
+  web as before, until LangQuest's import of UBS's pictures is run again.
+- **Shared key words' recordings** (the team's work). The recordings of the organization's shared
+  words that share a row with one of the language's own words (`sharedRecordingsLinked`), while
+  the phone keeps any passage of the language. They are the organization's own, so no switch
+  leaves them out.
+- **Films** (Videos) were already kept where the passage's choice includes videos; since
+  2026-12-11 a teammate's phone passes a film's phone copy and still picture on too.
+
+All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
+`setGuideFilesWanted`), so the Map counts them in the passage's files, they are fetched from
+the organization's files (LangQuest's copy where the organization has none), and Share nearby
+treats them as files a kept passage needs. The list's size for a key-word list or a set of
+pictures is still that of the whole document's files, so a download of a few passages takes
+less than its row says.
+
 ## Bibles from Bible Aquifer
 
 Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
@@ -189,6 +398,14 @@ in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
   (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
   passage plays or is kept; a browser plays it through the Worker
   (`/api/source-audio`, decision 201). Verse timings are not made yet.
+- Since 2026-12-11 (`docs/offline-content-plan.md` section 8) the pass that
+  makes a Bible's verse timings, which reads and hashes each chapter's
+  recording (`timeBible` in `server/aquiferBiblesImport.ts`), also names
+  that SHA-256 and the size on the chapter, beside the address, as the seed
+  does for the BSB: the download's list says its size, and a teammate's
+  phone may pass a chapter on. The recording itself stays on Aquifer's
+  server. A Bible imported before names addresses alone until its import is
+  run again; a recording that does not come is named by address alone.
 - Add a Bible's **From LangQuest** list shows the Bibles in the team's
   languages first, then the rest by language and name; with more than eight,
   a field finds one by its name, language or language code
@@ -341,9 +558,15 @@ material has. Web first; on a phone it edits text and records step audio.
 | Part | Where |
 | --- | --- |
 | Formats, events, derivations | `packages/core/src/libraryDocs.ts`, `references.ts` |
+| The five types material downloads under, the files a document names by type, and what a licence allows | `packages/core/src/contentTypes.ts` |
+| A person's choice, the list a download shows, and what fetches by it | `packages/core/src/contentChoice.ts`, `apps/mobile/src/sync/contentChoice.ts`, `apps/mobile/src/study/contentListModel.ts`, `contentList.ts`, `useContentList.ts`, `ContentRows.tsx`, `apps/mobile/src/helps/helpsAhead.ts` |
+| The list from a teammate's phone, and the sizes phones tell each other | `apps/mobile/src/map/TeammateListSheet.native.tsx`, `useBookTeammate.native.ts`, `apps/mobile/src/nearby/teammateList.native.ts`, `nearbySizes.native.ts`, `nearbySizesModel.ts`, `packages/sync/src/nearbyCopyDocs.ts` (`takeDocSizes`, `docSizesText`), `packages/core/src/libraryInUse.ts` (`docsChoiceLeavesOut`) |
+| The list after a join offline | `apps/mobile/src/map/JoinList.native.tsx`, `mapModel.ts` (`joinListBook`), `apps/mobile/src/nearby/joinList.ts`, `nearbyPhone.native.ts` (`joinIncludes`), `packages/core/src/nearbyJoin.ts` (`newcomerOrgState`) |
+| A document's size by type, and the pass that keeps it | `packages/core/src/contentSizes.ts`, `server/librarySizes.ts`, `supabase/migrations/20261211190000_library_document_sizes.sql` |
 | SQL | `supabase/migrations/20261005200000_reference_material.sql` |
 | Bible Brain routes | `apps/web/worker/bible.ts` |
 | Reader, sources, explore, record of use | `apps/mobile/src/sources/` |
 | Admin: recommendations, coverage, passage links, timings | `apps/mobile/src/screens/config.tsx`, `apps/mobile/src/reference/` |
 | Guide editor | `apps/mobile/src/guides/`; reading `study@2` in `apps/mobile/src/study/` |
+| What comes with a kept passage that no guide names | `apps/mobile/src/keyTerms/wordFilesModel.ts`, `useWordFilesAhead.ts`, `WordFilesFinder.tsx`, `apps/mobile/src/helps/helpPictures.ts`, `helpPicturesModel.ts`, `apps/mobile/src/study/StudyPrefetch.tsx`, `packages/core/src/sharedKeyTerms.ts` (`sharedRecordingsLinked`), `packages/core/src/libraryInUse.ts` (`libraryFilesOf`) |
 | Seeding LangQuest's sources | `scripts/library-seed.ts`, `scripts/sources-seed.ts` |

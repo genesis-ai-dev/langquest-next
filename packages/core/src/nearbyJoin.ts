@@ -195,7 +195,9 @@ const copied = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify
 /**
  * What a starting copy carries of the organization (section 14.1, 4): it starts empty and copies
  * an allowlist, so a field added later stays out until someone adds it here. The organization's
- * name, `roles`, `license`, `library`, `recommendations`, this language, and the live members at
+ * name, `roles`, `license`, `library`, `recommendations`, the content types it offers
+ * (`contentTypes`, 2026-12-11: the newcomer's download list shows only what the admins offer,
+ * docs/offline-content-plan.md section 7), this language, and the live members at
  * organization scope or at this language. `invites`, `joinDecisions`, `clusters`, redactions,
  * other languages and anyone removed stay out. Idempotent, since a newcomer may pass on a copy
  * they were given. The newcomer's first pull from 0 replaces it.
@@ -207,6 +209,8 @@ export function newcomerOrgState(state: OrgState, languageId: string): OrgState 
   out.license = copied(state.license);
   out.library = copied(state.library);
   out.recommendations = copied(state.recommendations);
+  // Absent in a state where no admin set one: the copy then has none either, as the fold would.
+  if (state.contentTypes) out.contentTypes = copied(state.contentTypes);
   if (!OBJECT_MEMBER_NAMES.includes(languageId) && Object.prototype.hasOwnProperty.call(state.languages, languageId)) {
     out.languages[languageId] = copied(state.languages[languageId]!);
   }

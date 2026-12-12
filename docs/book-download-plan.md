@@ -27,7 +27,7 @@ bring the files now:
 | Situation | The button | What a tap does |
 |---|---|---|
 | Online | Download · 240 MB | The size sheet as today, then **the download screen** |
-| Offline, a teammate in range holds files this book lacks | Download from Sam's phone | **The download screen** at once (no size sheet: no data is spent) |
+| Offline, a teammate in range holds files this book lacks | Download from Sam's phone | The list of what Sam's phone can bring (2026-12-11, `docs/reference-material.md`, From a teammate's phone), then **the download screen** |
 | Offline, no teammate in range holds any of them | Get when possible | Keeps the passages, says so on the book's line, and no screen |
 
 "A teammate in range holds files this book lacks" uses what the phone already keeps of each
