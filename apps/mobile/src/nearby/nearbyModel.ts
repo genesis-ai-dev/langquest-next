@@ -305,6 +305,15 @@ export function passesFor(held: readonly HeldPass[], orgId: string, languageId: 
 }
 
 /**
+ * The organization's other languages this person holds a pass for, besides the open one, each once.
+ * Let someone in lets the new person into the open language only, so with any of these it says how
+ * to choose another (2026-12-11).
+ */
+export function passLanguagesBesides(held: readonly HeldPass[], orgId: string, languageId: string): string[] {
+  return [...new Set(held.filter((p) => p.orgId === orgId && p.languageId !== languageId).map((p) => p.languageId))];
+}
+
+/**
  * The pass Let someone in offers at `now` (14.1, 3), or null with none held: of those not past their
  * expiry the one that ends soonest, so this window's uses go first; with none still good, the last to
  * expire, so the screen says it ran out. `now` is the clock Hello checks with (`nearbyHelloNow`).

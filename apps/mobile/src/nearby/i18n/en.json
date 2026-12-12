@@ -234,6 +234,7 @@
       "rowHelp": "Opens Let someone in, where a new phone without internet joins your team from this phone.",
       "intro": "A new person with LangQuest on their phone joins your team from this phone, without internet. Choose their role, show them the code, and let them in once the pictures match.",
       "needsApp": "The new phone needs LangQuest installed first.",
+      "otherLanguage": "They join {{language}}. To let them into another language, switch to it on the Map first.",
       "why": {
         "loading": "Checking this phone…",
         "notInBuild": "Only Android phones can let someone in.",
