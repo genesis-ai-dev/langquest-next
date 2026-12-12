@@ -90,9 +90,7 @@ async function importTurn(env: Env): Promise<JobRun | null> {
       await blobRecorder(env)(orgId, ORG_STREAM, hash, size);
     },
     hasFile: async (orgId, hash, format) => !!(await r2Bucket(env.BLOBS).head(`${orgId}/${ORG_STREAM}/${hash}.${format}`)),
-    ...(env.VIDEO_COPIES_URL ? { videoCopies: env.VIDEO_COPIES_URL } : {}),
-    // An open Bible's recordings are hashed before it is built, so phones check them and pass them on (docs/offline-content-plan.md section 8).
-    hashAudio: true
+    ...(env.VIDEO_COPIES_URL ? { videoCopies: env.VIDEO_COPIES_URL } : {})
   }, IMPORT_BUDGET_MS).then((r) => {
     n.importSteps = r.steps;
     // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".

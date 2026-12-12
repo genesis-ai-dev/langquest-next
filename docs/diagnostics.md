@@ -245,7 +245,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   `rows` counted, every 10 minutes in the database, `diag.daily_fill`,
   decision 254), the ops dashboard's phone counts (`ops_counts`: `updates`
   and `devices` added, `clientsMs` and `fleetMs`, every 10 minutes in the
-  database, `diag.ops_cache_fill`, docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md), each account deletion
+  database, `diag.ops_cache_fill`, docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md), the
+  ops dashboard's upload counts (`ops_uploads`: `events`, `streams`,
+  `recordings` and `files` counted, every 10 minutes in the database,
+  `diag.ops_uploads_fill`, docs/decisions/2026-12-11-ops-dashboard-uploads-page.md), each account deletion
   (`account_delete`, written by `_delete_account` with no id at all), the
   Worker's job tick (`job_starts`: jobs `started`, found `running`, found
   running past their time limit, `overdue`, switched off, or that could not
@@ -288,7 +291,7 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   (`server/jobCrash.ts`), and one whose process ended in a way it did not
   record leaves one from the job runner (`crashed`, `killed:137`, `exit:<n>`,
   docs/server-jobs.md). The database's own jobs (`snapshot_purge`,
-  `daily_totals`, `ops_counts`) leave an `error` run with the SQLSTATE when
+  `daily_totals`, `ops_counts`, `ops_uploads`) leave an `error` run with the SQLSTATE when
   they fail, and an `ok` run with `skipped: 1` when another run held their
   lock (migration `20261204110000_job_runs_tell_more.sql`). The fold canary
   is `partial` (`no_snapshot` or `no_languages`) when it compared nothing;

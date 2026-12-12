@@ -254,7 +254,7 @@ export function teamItemDescription(item, run) {
     ...(item.places.length || item.links.length ? ['', '**Evidence:**', ...item.places.map((p) => `- \`${p}\``), ...item.links.map((l) => `- ${l}`)] : []),
     ...(item.ask ? ['', `**Your choice:** ${item.ask.why}`, ...item.ask.choices.map((c, n) => `${n + 1}. ${c.label}${c.then ? `: ${c.then}` : ''}`), '', 'Choose on the ops dashboard (Research), or tell Claude there.'] : []),
     '',
-    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. Its rule decides whether it merges without a person or waits for a developer.' : 'a developer decides first.'}`,
+    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. Its rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs your choice, its card asks you.'}`,
     '',
     `[The run that found it](${run})`
   ].join('\n');

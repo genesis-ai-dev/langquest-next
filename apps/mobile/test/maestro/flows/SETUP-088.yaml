@@ -66,7 +66,12 @@ tags:
 - tapOn:
     id: "new-language-name"
 - inputText: "Reopen Kilo"
-- hideKeyboard
+# iOS hideKeyboard failed here once ("Couldn't hide the keyboard", run
+# 48856548420): tap the step's header and press Return, as other flows do.
+- runFlow:
+    file: ../common/dismiss-keyboard.yaml
+    env:
+      LABEL: "1 of 6.*"
 - tapOn:
     id: "primary-action"
 - extendedWaitUntil:

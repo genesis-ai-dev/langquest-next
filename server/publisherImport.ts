@@ -37,7 +37,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { aquiferNews } from './aquiferSource';
-import { importBiblesLanguage } from './aquiferBiblesImport';
+import { importBiblesLanguage, type BibleTimings } from './aquiferBiblesImport';
 import { importDictLanguage } from './aquiferDictImport';
 import { importNotesLanguage } from './aquiferNotesImport';
 import type { KeptPicture } from './aquiferUbs';
@@ -89,13 +89,8 @@ export interface Cursor {
     part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null>;
     /** A DBL Bible with a recording: its books' names, numbering, releases, language and each chapter's recording kept so far (`[hash, format]`, by "BOOK chapter"). */
     names?: Record<string, string>; v11n?: string; ids?: string[]; language?: string; audio?: Record<string, KeptChapter>;
-    /**
-     * An open Bible with a recording (`aquifer-bibles`): each chapter's recording hashed so far (`[hash, bytes]`, by
-     * "BOOK chapter"; `['', 0]` for one that did not come), the books whose chapters are all tried, and whether every
-     * book is. The Bible is built once they are, each chapter named by hash beside its address
-     * (docs/offline-content-plan.md section 8).
-     */
-    hashed?: { bible: string; chapters: Record<string, [hash: string, bytes: number]>; books: string[]; done?: boolean };
+    /** An Aquifer Bible whose books are kept and whose chapters' verse timings are being made (`BibleTimings`). */
+    bible?: BibleTimings;
   };
   /**
    * The English set of UBS's pictures the run built first, by hash: every
@@ -134,12 +129,6 @@ export interface ImportDeps {
   hasFile?: (orgId: string, hash: string, format: string) => Promise<boolean>;
   /** Where LangQuest's small copies of films are (`VIDEO_COPIES_RELEASE` unless set: a test's, or the local stack's). */
   videoCopies?: string;
-  /**
-   * Hash each chapter's recording of an open Bible before it is built (`aquifer-bibles`), a few a step, so the Bible
-   * names each by SHA-256 beside its address, as the seed does for the BSB: a phone checks what it downloads and may
-   * pass a chapter to a teammate's phone. The Worker and a local run say so; off, a Bible names addresses alone.
-   */
-  hashAudio?: boolean;
 }
 
 /** A file kept as it arrives, its length known first (R2 needs it): a film's copy is too big to hold whole in a Worker. */

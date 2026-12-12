@@ -398,11 +398,11 @@ in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
   (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
   passage plays or is kept; a browser plays it through the Worker
   (`/api/source-audio`, decision 201). Verse timings are not made yet.
-- Since 2026-12-11 (`docs/offline-content-plan.md` section 8) the importer
-  hashes each chapter's recording before it builds a Bible, ten a step
-  (`hashChapters`, `ImportDeps.hashAudio`), and the Bible names the SHA-256
-  and size beside the address, as the seed does for the BSB: a phone checks
-  what it downloads, the download's list says its size, and a teammate's
+- Since 2026-12-11 (`docs/offline-content-plan.md` section 8) the pass that
+  makes a Bible's verse timings, which reads and hashes each chapter's
+  recording (`timeBible` in `server/aquiferBiblesImport.ts`), also names
+  that SHA-256 and the size on the chapter, beside the address, as the seed
+  does for the BSB: the download's list says its size, and a teammate's
   phone may pass a chapter on. The recording itself stays on Aquifer's
   server. A Bible imported before names addresses alone until its import is
   run again; a recording that does not come is named by address alone.
