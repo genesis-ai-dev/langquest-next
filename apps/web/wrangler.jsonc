@@ -19,7 +19,10 @@
     { "pattern": "next.langquest.org", "custom_domain": true },
     { "pattern": "app.langquest.org", "custom_domain": true }
   ],
+  // With this on, a deploy uploads the source maps too, so the log's stack
+  // traces name our own lines though the script is minified.
   "observability": { "enabled": true },
+  "minify": true,
   // Every ten minutes: verse timings asked for LangQuest's own sources
   // (worker/timings.ts), expired device grants, webhook catch-up. Every five:
   // the job tick, which starts the projection pass and the v2 import in the

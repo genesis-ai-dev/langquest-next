@@ -29,6 +29,10 @@ data class LinkTunables(
    * with bytes unread is reset, and a reset can lose the goodbye on the other side.
    */
   val byeDrainMs: Long = 1_000,
+  /** A pipe's client asks for the short connection interval, so each value waits less for its turn on the air. */
+  val pipeLowLatency: Boolean = false,
+  /** A pipe's client writes without an acknowledgement but for one each this many bytes (`AckPace`); 0 asks for every one. */
+  val pipeAckBytes: Int = 0,
 )
 
 /**

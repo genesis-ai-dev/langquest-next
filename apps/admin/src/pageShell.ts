@@ -14,7 +14,7 @@ type GroupId = (typeof GROUPS)[number]['id'];
 
 /** The menu's groups, in order. Every section but Look up (the top line has it) is in exactly one (test/shell.test.ts). */
 export const NAV: readonly { title: string; ids: readonly GroupId[] }[] = [
-  { title: 'The product', ids: ['releases', 'phones', 'people', 'safety', 'stores', 'roadmap'] },
+  { title: 'The product', ids: ['releases', 'phones', 'people', 'uploads', 'safety', 'stores', 'roadmap'] },
   { title: 'Care', ids: ['userreports', 'userissues', 'research', 'support', 'tutorials', 'nightly'] },
   { title: 'Behind the scenes', ids: ['jobs', 'database', 'traffic', 'storage', 'access'] }
 ];
@@ -25,6 +25,7 @@ export const ICONS: Readonly<Record<string, string>> = {
   releases: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   phones: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.6.8 2.6 2.4 3 5.2"/>',
+  uploads: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/>',
   safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   stores: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>',
   userissues: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
@@ -182,8 +183,8 @@ const DOT_SAID = { urgent: 'Act now', problem: 'Fix soon', watch: 'Watch', off: 
 
 /** Each page's counts of the last 8 days (diag.ops_nav_counts), or null before the page read them. */
 let navHist = null;
-async function loadNavHist() {
-  try { navHist = (await api('/ops/api/navcounts')) || {}; } catch { if (!navHist) navHist = {}; }
+function takeNavHist(read) {
+  navHist = read === undefined ? navHist || {} : read || {};
   drawNav();
 }
 

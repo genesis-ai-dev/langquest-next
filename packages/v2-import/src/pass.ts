@@ -70,8 +70,18 @@ export const WAYS = {
 /** FIA's study guides, one library item per language (`langquest.fia.fra`); a team gets them in the language it reads, else English. */
 const FIA_GUIDES = 'langquest.fia';
 
-/** v2's own clocks are phones'; look this far back for rows that arrived late. */
-const OVERLAP_MS = 24 * 3600_000;
+/**
+ * How far back a pass looks for what v2 changed. A new row has v2's own clock,
+ * and an hour covers one that was still being written. A changed row has only
+ * the phone's, so one sent hours after it was made, or by a phone whose clock
+ * is behind, needs a day; but a project changed in the last day is then read
+ * whole each time, so only the first pass of each hour looks that far. Later
+ * still is the nightly whole read's.
+ */
+const LOOK_BACK_MS = 3600_000;
+const LATE_MS = 24 * 3600_000;
+const lookBack = (since: Date, started: Date): number =>
+  Math.floor(since.getTime() / 3600_000) === Math.floor(started.getTime() / 3600_000) ? LOOK_BACK_MS : LATE_MS;
 /** A file v2 did not have is looked for again for this long. */
 const RECHECK_MS = 7 * 24 * 3600_000;
 /** For this long a missing file is looked for on every pass: a phone's upload can trail its rows. */
@@ -104,7 +114,7 @@ export async function sync(deps: PassDeps, opts: { all?: boolean; projects?: str
   else if (opts.all) ids = await wholeRead(deps, plan.passes, confirmed, started);
   else {
     const since = await deps.target.cursor('changes');
-    const changed = since ? await deps.v2.changedSince(new Date(since.getTime() - OVERLAP_MS)) : null;
+    const changed = since ? await deps.v2.changedSince(new Date(since.getTime() - lookBack(since, started))) : null;
     // One that came over again since its last pass is read whole now, whatever v2 says changed.
     const lastPass = new Map(plan.passes.map((p) => [p.project_id, Date.parse(p.finished_at)]));
     const moved = new Set(plan.placements.filter((p) => p.moved_at && Date.parse(p.moved_at) > (lastPass.get(p.project_id) ?? 0)).map((p) => p.project_id));

@@ -202,11 +202,13 @@ weeks ago, so a wait counted from the recording was over before it began.
 ## 5. Keeping up with v2
 
 - **Which projects to read.** Each pass asks v2 which confirmed projects
-  have rows inserted or changed since the last pass started, minus a day
-  (v2's `uploaded_at` is the server's clock but only set on insert;
-  `last_updated` is the phone's), or audio that arrived. Those projects are
-  read whole and reconciled. Once a night every confirmed project is read
-  whole anyway: that catches server-side changes that leave no timestamp
+  have rows inserted or changed since the last pass started, or audio that
+  arrived, looking back an hour before that, and a day on the first pass of
+  each hour (v2's `uploaded_at` is the server's clock but only set on insert;
+  `last_updated` is the phone's, so a change sent late carries an old time).
+  Those projects are read whole and reconciled. Until 2026-12-11 every pass
+  looked back a day, so a project changed once was read whole on every pass
+  for a day. Once a night every confirmed project is read whole anyway: that catches server-side changes that leave no timestamp
   and rows that were deleted outright.
 - **Deletes.** Nothing v2 deletes or turns off is taken back here (Caleb,
   2026-10-14: "the point of an event log is that nothing disappears"). A
@@ -320,7 +322,9 @@ weeks ago, so a wait counted from the recording was over before it began.
 A schema of its own, `v2_import`, reachable only by the service role
 through `v2_import_*` functions, holding the plan (section 2), the ledger
 (one row per fact: its last event id, digest and clock), the file map,
-v2's server stamps on the work (section 5) and one row per pass. Nothing in `public` changes except `profiles` names and
+v2's server stamps on the work (section 5) and one row per pass. A pass and
+its log lines are deleted after 60 days (`langquest-purge-v2-import`, 04:05
+UTC), except each project's latest and its latest good one. Nothing in `public` changes except `profiles` names and
 `user_blocks`, which the import fills like any account would.
 
 ## 7. People who come over (demo ADR-043)

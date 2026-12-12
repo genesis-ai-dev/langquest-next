@@ -78,7 +78,7 @@ export interface SyncClientOptions<S = LanguageState> {
   now?: () => number;
   newId?: () => string;
   pullPageSize?: number;
-  /** Pending events per append call. Small so a weak link makes progress. */
+  /** Pending events per append call, at most: no more than PUSH_BATCH_BYTES of them. Small so a weak link makes progress. */
   pushBatchSize?: number;
   /** Push batches per `sync()` before turning to pull, so an offline backlog cannot starve incoming work. */
   pushBatchesPerRun?: number;
@@ -109,6 +109,8 @@ export interface SyncClientOptions<S = LanguageState> {
    * (`withRequestLimit`). REQUEST_LIMIT_MS when left out; short in tests.
    */
   requestLimitMs?: number;
+  /** When anything last came from the server (ms): a call waits on past its limit while a long answer is coming. */
+  heardAt?: () => number;
   /**
    * Nearby sharing, from `nearbyClient(platform)` in `@langquest-next/sync/nearby`: only the
    * Android app passes it, so the web app does not carry that code. Without it the client
@@ -137,10 +139,10 @@ export interface SyncClientOptions<S = LanguageState> {
   /** Events of this device's that the server just accepted: the device's own record of what went up (sentLog.ts). */
   onSent?: (events: readonly AnyEvent[]) => void;
   /**
-   * The build of the app this runs in. A language kept on disk keeps a line
-   * per passage that this code works out, so a line kept by another build is
-   * worked out again: a change to what a passage's status means reaches
-   * every passage after an update, with no migration (decisions.md 143).
+   * A name for this launch, given in development only. A language kept on
+   * disk (`keepOnDisk`) keeps a line per passage, and opens on those kept
+   * under this code's `LINES_VERSION` and settings; given a launch, only on
+   * those the same launch kept, so code being changed is seen at once.
    */
   build?: string;
   /**

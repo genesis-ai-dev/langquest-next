@@ -80,3 +80,17 @@ it counts as failed until the app restarts, as a failed link does, so a host
 that is down cannot keep a download waiting for ever. A Bible Brain chapter
 that fails in any other way is named as one that cannot come now, so a
 book's download ends rather than waiting on it.
+
+Amended (2026-12-11, Carl Sauder): the limit is 2 minutes with nothing
+coming, not 2 minutes for the whole answer. A first download's head is half
+a megabyte in one answer (decision 147), four minutes at 2 KB a second: it
+was stopped at two and began again, so the language never opened. The app
+now reads an answer as it comes and the 2 minutes start again at each piece
+(`answerWithin`), so a dead connection still ends as soon as it did. Every
+request still ends: an answer may take 19 minutes at most, the time 4 MB
+takes at 4 KB a second. The sync package's backup waits on while anything
+comes from the server (`SyncClientOptions.heardAt`), 25 minutes at most. A
+request's limit grows by 1 second per 4 KB it sends, as a web file's did,
+and a push sends at most 64 KB of events at once, where 200 events of long
+feedback were some hundreds of kilobytes. A web download, left without a
+limit above, has had one since and keeps it.

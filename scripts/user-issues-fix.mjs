@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-team|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -210,6 +210,11 @@ export function noFixComment(reason, run, next = null, now = Date.now()) {
   if (!next) return [`**Claude looked for a fix and wrote none.** ${reason}`, '', `The watch for user issues: ${run}`].join('\n');
   const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
   return [`**The cause is not proven yet. Claude goes on.** ${reason}`, '', `**Next (at about ${at} UTC):** ${next.do}`, ...(next.steps ? ['', `The plan: ${next.steps}`] : []), '', `The watch for user issues: ${run}`].join('\n');
+}
+/** What the issue is told when a new fix did not pass the gate and Claude writes it again (agent-team.mjs retryOf). */
+export function retryComment(why, run, next, checks, now = Date.now()) {
+  const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return [`**Claude's fix did not pass its checks yet. Claude writes it again.** ${why}`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', `**Next (at about ${at} UTC):** ${next.do}`, '', `The watch for user issues: ${run}`].join('\n');
 }
 export function branchComment(branch, run) {
   return [`**Claude wrote a draft fix**, on the branch \`${branch}\`, but GitHub did not let the workflow open its pull request.`, '', `[Open it](https://github.com/${REPO}/compare/main...${branch}?expand=1) as a draft, or turn on Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (\`npm run github:rules -- --apply\`).`, '', `The watch for user issues: ${run}`].join('\n');

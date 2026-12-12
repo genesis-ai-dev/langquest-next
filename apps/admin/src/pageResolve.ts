@@ -106,8 +106,9 @@ function withoutResolved(s) {
   return Object.assign({}, s, { alerts: split.shown });
 }
 /** Reads the resolves again and draws every section and the Overview. A failed read keeps what the page shows. */
-async function loadResolves() {
-  try { RESOLVES = (await api('/ops/api/resolves')) || []; } catch { if (!RESOLVES) RESOLVES = []; }
+async function loadResolves() { takeResolves(await api('/ops/api/resolves').catch(() => undefined)); }
+function takeResolves(read) {
+  RESOLVES = read === undefined ? RESOLVES || [] : read || [];
   for (const id of Object.keys(RAW)) results[id] = withoutResolved(RAW[id]);
   for (const g of SECTIONS) { const p = g.parts.find((x) => RAW[x]); if (p) show(p, RAW[p]); }
   renderStart();

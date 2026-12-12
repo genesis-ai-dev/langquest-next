@@ -186,7 +186,8 @@ the job keeps the file as `lines-<language>`, to commit), and `nightly.ts`:
    is wrong in each: a line or a box's edge left outside the lit part or cut
    through, words cut off or on top of each other, a heading that does not
    agree with what the voice says, a blank, loading or error screen, words
-   not in the language. A film with something
+   not in the language. With each still goes the part the film lit then, where
+   it made sure that it was lit (`litWords` in `film.ts`). A film with something
    wrong, or whose stills could not be looked at, is held: it is not put in
    the release, the video keeps its last film, and the job fails, with what
    is wrong under "Held by the frame check" on the run's summary and the
@@ -299,7 +300,7 @@ person chooses it again. Connecting the channels and publishing are in `docs/adm
 ("Tutorial videos on YouTube").
 
 YouTube's day of units ends a run after about 23 uploads, so the order
-matters (`ops_tutorials_due`, decision 180 amended 2026-12-11): a video with
+matters (`ops_tutorials_due`, decision 180 amended 2026-12-12): a video with
 nothing on its channel yet goes first, English, then French, then the other
 languages' in turn by their place in the plan; then the new films of videos
 already up, the languages taking turns, each language's longest-waiting

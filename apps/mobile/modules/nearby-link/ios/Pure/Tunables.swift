@@ -17,6 +17,10 @@ struct LinkTunables {
    * with bytes unread is reset, and a reset can lose the goodbye on the other side.
    */
   var byeDrainMs: Int64 = 1_000
+  /** The short connection interval is asked for while a pipe is open, so each value waits less for its turn on the air. */
+  var pipeLowLatency = false
+  /** A pipe's client writes without an acknowledgement but for one each this many bytes (`AckPace`); 0 asks for every one. */
+  var pipeAckBytes = 0
 }
 
 /**
@@ -88,13 +92,17 @@ struct FindTunables {
       let v = number(map[name]).flatMap(int64) ?? fallback
       return Swift.min(Swift.max(v, low), high)
     }
+    let pipeBytes = n("pipeBytes", Int64(d.pipeBytes), 64 * 1024, 16 * 1024 * 1024)
     return LinkTunables(
       queueMessages: Int(n("queueMessages", Int64(d.queueMessages), 1, 256)),
       fileChunk: Int(n("fileChunk", Int64(d.fileChunk), 1024, 512 * 1024)),
       fileWaitMs: n("fileWaitMs", d.fileWaitMs, 0, 120_000),
-      pipeBytes: Int(n("pipeBytes", Int64(d.pipeBytes), 64 * 1024, 16 * 1024 * 1024)),
+      pipeBytes: Int(pipeBytes),
       byeWaitMs: n("byeWaitMs", d.byeWaitMs, 0, 10_000),
-      byeDrainMs: n("byeDrainMs", d.byeDrainMs, 0, 10_000)
+      byeDrainMs: n("byeDrainMs", d.byeDrainMs, 0, 10_000),
+      pipeLowLatency: map["pipeLowLatency"] as? Bool == true,
+      // Well inside the half of its room a server fills before it holds an answer back.
+      pipeAckBytes: Int(n("pipeAckBytes", Int64(d.pipeAckBytes), 0, pipeBytes / 4))
     )
   }
 

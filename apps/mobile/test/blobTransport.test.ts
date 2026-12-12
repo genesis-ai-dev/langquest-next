@@ -10,6 +10,7 @@ const env = vi.hoisted(() => ({
   token: 'tok' as string | null,
   saved: false,
   uploads: [] as { url: string; options: Record<string, unknown> }[],
+  downloads: [] as { url: string; options: Record<string, unknown> | undefined }[],
   tallied: [] as { dir: string; where: Record<string, string>; failed: boolean }[]
 }));
 
@@ -18,7 +19,10 @@ vi.mock('../src/server/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: env.token ? { access_token: env.token } : null }, error: null }) } },
   hasSavedSignIn: async () => env.saved
 }));
-vi.mock('expo-file-system', () => ({ File: class {}, UploadType: { BINARY_CONTENT: 0 } }));
+vi.mock('expo-file-system', () => ({
+  File: class { static async downloadFileAsync(url: string, _to: unknown, options?: Record<string, unknown>) { env.downloads.push({ url, options }); } },
+  UploadType: { BINARY_CONTENT: 0 }
+}));
 // The diagnostics recorder, with its tally seen here: what streamed play counts.
 vi.mock('../src/diagnostics/diagnostics', () => ({
   timedTransfer: async (dir: string, where: Record<string, string>, run: (t: object) => Promise<unknown>) => {
@@ -59,6 +63,7 @@ describe('blob transport', () => {
   beforeEach(() => {
     calls.length = 0;
     env.uploads.length = 0;
+    env.downloads.length = 0;
     env.tallied.length = 0;
     env.token = 'tok';
     env.saved = false;
@@ -110,6 +115,20 @@ describe('blob transport', () => {
     expect(store.rechecks).toBe(2);
   });
 
+  it.each(['ios', 'web'])('a download is one request to the Worker, with the person\'s token (%s)', async (os) => {
+    // Why: it asked for a link first, a second trip to the server for every file of a language.
+    const { downloadBlob } = await load(os);
+    const kept: string[] = [];
+    const staged = { exists: false, delete: () => {}, bytes: async () => new Uint8Array([1]) };
+    const into = { stagingFor: () => staged, commitStaged: () => { kept.push('disk'); }, putVerified: async () => { kept.push('web'); } };
+    await downloadBlob('o', 'L1', { hash: 'h'.repeat(64), format: 'wav' }, into as never);
+    const asked = os === 'web' ? calls.map((c) => ({ url: c.url, options: c.init })) : env.downloads;
+    expect(asked.map((d) => d.url)).toEqual([`https://next.example/api/blobs/o/L1/${'h'.repeat(64)}.wav`]);
+    expect((asked[0]!.options as { headers: Record<string, string> }).headers['Authorization']).toBe('Bearer tok');
+    expect(calls).toHaveLength(os === 'web' ? 1 : 0);
+    expect(kept).toEqual([os === 'web' ? 'web' : 'disk']);
+  });
+
   it('a read link is the Worker\'s signed path on the Worker\'s address', async () => {
     const { streamUrl } = await load('ios');
     expect(await streamUrl('o', 'L1', ref)).toBe(`https://next.example/api/blobs/o/L1/${HASH}.wav?expires=1&sig=s`);
@@ -151,8 +170,7 @@ describe('blob transport', () => {
     const { downloadBlob } = await load('web');
     vi.useFakeTimers();
     try {
-      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-        if (url.includes('/api/blob-urls/')) return Promise.resolve(new Response(JSON.stringify({ path: `/api/blobs/o/L1/${HASH}.wav?sig=s` })));
+      vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
         // The file's answer never comes; the stop is the only way out.
         return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
       });
@@ -163,8 +181,7 @@ describe('blob transport', () => {
 
       // A 4 MB file whose body comes slowly is given the time its length needs, not two minutes.
       let release: (bytes: Uint8Array) => void = () => {};
-      vi.stubGlobal('fetch', (url: string) => {
-        if (url.includes('/api/blob-urls/')) return Promise.resolve(new Response(JSON.stringify({ path: `/api/blobs/o/L1/${HASH}.wav?sig=s` })));
+      vi.stubGlobal('fetch', () => {
         const body = new Promise<Uint8Array>((resolve) => { release = resolve; });
         const res = new Response(null, { status: 200, headers: { 'content-length': String(4 * 1024 * 1024) } });
         Object.defineProperty(res, 'arrayBuffer', { configurable: true, value: async () => (await body).buffer });

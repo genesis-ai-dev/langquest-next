@@ -63,7 +63,9 @@ final class GattServerPipes {
   func serve(_ m: CBPeripheralManager, _ kFind: [UInt8], _ newSalt: [UInt8], _ done: @escaping (Bool) -> Void) {
     let svc = CBMutableService(type: CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 0))), primary: true)
     let write = CBMutableCharacteristic(
-      type: CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 1))), properties: [.write], value: nil, permissions: [.writeable]
+      type: CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 1))),
+      // Both kinds of write: which one a central uses is its own choice (`pipeAckBytes`).
+      properties: [.write, .writeWithoutResponse], value: nil, permissions: [.writeable]
     )
     let notify = CBMutableCharacteristic(
       type: CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 2))), properties: [.notify], value: nil, permissions: [.readable]
@@ -145,10 +147,13 @@ final class GattServerPipes {
       lock.unlock()
       return
     }
-    let queue = ByteQueue(tune().pipeBytes) { [weak self] in self?.drained(address) }
+    let t = tune()
+    let queue = ByteQueue(t.pipeBytes) { [weak self] in self?.drained(address) }
     let end = End(central, notify, queue, current)
     ends.put(address, end)
+    let m = manager
     lock.unlock()
+    if t.pipeLowLatency { m?.setDesiredConnectionLatency(.low, for: central) }
     let transport = PipeTransport(
       queue: queue, mtu: { end.mtu.get }, send: { [weak self] value in
         guard let self else { throw TransportError.broken("the pipe went") }
@@ -286,7 +291,8 @@ final class GattServerPipes {
 /**
  * The connecting side of a pipe, as `GattClientPipe` in `GattPipes.kt`: connect to the phone heard,
  * find the service worked out from the key it matched and its salt, turn on notifications, then
- * write the stream one acknowledged value at a time. Values are cut to what one write request holds
+ * write the stream one value at a time, each acknowledged unless `pipeAckBytes` spares some and the
+ * other phone takes such writes. Values are cut to what one write request holds
  * (`maximumWriteValueLength(for: .withoutResponse)`), because a longer one would go as a prepared
  * write, which an Android's server refuses. A failed attempt is tried again `retries` times.
  */
@@ -296,6 +302,8 @@ final class GattClientPipe: NSObject, CBPeripheralDelegate {
   private let central: CBCentralManager
   private let peripheral: CBPeripheral
   private let pipeBytes: Int
+  /** Under `writeLock`. */
+  private var acks: AckPace
   private let serviceUuid: CBUUID
   private let writeUuid: CBUUID
   private let notifyUuid: CBUUID
@@ -310,12 +318,13 @@ final class GattClientPipe: NSObject, CBPeripheralDelegate {
   /** A new one for each attempt, since a failed attempt ends its own. */
   private let queue = Locked(ByteQueue(1))
 
-  init(radio: DispatchQueue, find: BleFind, central: CBCentralManager, peripheral: CBPeripheral, kFind: [UInt8], salt: [UInt8], pipeBytes: Int) {
+  init(radio: DispatchQueue, find: BleFind, central: CBCentralManager, peripheral: CBPeripheral, kFind: [UInt8], salt: [UInt8], tune: LinkTunables) {
     self.radio = radio
     self.find = find
     self.central = central
     self.peripheral = peripheral
-    self.pipeBytes = pipeBytes
+    pipeBytes = tune.pipeBytes
+    acks = AckPace(tune.pipeAckBytes)
     serviceUuid = CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 0)))
     writeUuid = CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 1)))
     notifyUuid = CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 2)))
@@ -435,7 +444,7 @@ final class GattClientPipe: NSObject, CBPeripheralDelegate {
     queue.get.end()
   }
 
-  /** Off `radio`, on the link's writer: one value, once the other phone acknowledged it. */
+  /** Off `radio`, on the link's writer: one value, once the other phone acknowledged it, or this phone's own radio took a quick one. */
   private func write(_ value: [UInt8]) throws {
     writeLock.lock()
     defer { writeLock.unlock() }
@@ -446,10 +455,18 @@ final class GattClientPipe: NSObject, CBPeripheralDelegate {
     cond.unlock()
     guard let characteristic, !gone else { throw TransportError.broken("the pipe went") }
     let data = Data(value)
-    radio.sync {
+    let quick = !acks.asks(value.count) && characteristic.properties.contains(.writeWithoutResponse)
+    let taken: Bool = radio.sync {
       mtu.set(peripheral.maximumWriteValueLength(for: .withoutResponse) + 3)
+      // With no room left in its queue the phone would drop a quick one: an acknowledged one waits its turn.
+      if quick && peripheral.canSendWriteWithoutResponse {
+        peripheral.writeValue(data, for: characteristic, type: .withoutResponse)
+        return true
+      }
       peripheral.writeValue(data, for: characteristic, type: .withResponse)
+      return false
     }
+    if taken { return }
     let deadline = dateIn(ackMs)
     cond.lock()
     defer { cond.unlock() }

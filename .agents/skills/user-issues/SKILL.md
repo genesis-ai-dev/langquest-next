@@ -504,7 +504,7 @@ by its task:
 | --- | --- | --- |
 | Finder | Read-only. Follow one question into the code ("what runs when Record is pressed", "where is this error thrown") and say the files and lines. Start two or three at once for different questions. | `haiku` for a search, `sonnet` to follow logic |
 | Fixer | Write the change and its test, from the cause you proved. Only when the change is larger than a few lines; a small one you write yourself. | `sonnet`, or `opus` when the logic is hard |
-| Twin finder | Read-only, after the fix. Look for the same mistake in other places of the code, and say each file and line. | `sonnet` |
+| Twin finder | Read-only, after the fix. Look for the same mistake in other places of the code, and say each file and line. You then fix each place you confirm in the same change. | `sonnet` |
 
 A simple issue needs no worker. You check what each worker says against the
 code before you use it: a worker's word is not proof. You write `fix.json`
@@ -611,9 +611,16 @@ With the verdict, `fix.json` also holds:
   goes on the card under "Claude needs your choice" or the gate's reason,
   so it follows "Words on a card" below: never a read, a token or a file
   path, and never a step that Claude can do itself.
-- `twins` (at most 1000): the other places with the same mistake, each with
-  its file and line, or left out when there are none. Do not fix them in
-  this change: the team's research presents them to the developers.
+- `twins` (at most 1000): the other places with the same mistake that you
+  did not fix, each with its file and line and why you left it, or left out
+  when there are none. Fix each place your twin finder found in this same
+  change, when you confirmed it in the code, it is the same mistake with
+  the same repair, and the test covers it (add a case for it). Leave a place
+  out of the change only when it needs another repair or is in a place that
+  always waits for a developer: the team's research reads `twins` the next
+  day and sends each one it confirms to the fix team (Caleb Koster,
+  2026-12-11: a team that finds an issue fixes it, it does not only report
+  it).
 - `card`: the issue's card, written again now that you know the cause
   (part "The card" below).
 
@@ -795,6 +802,21 @@ Their answers are in `.user-issues/reads.json`: for each statement,
   records, a new build): at most 6, each a statement (`select` or `with`,
   at most 1500 characters, no `;`) or a log (`--logs <source> name=value
   ...`, values without spaces).
+
+### When your last fix did not pass
+
+A fix that a check, its proof or the reviewer stopped does not wait for a
+developer at once. The watch hands the issue back to you at the next run,
+up to 3 tries in all (`retryOf` in `scripts/agent-team.mjs`; Caleb Koster,
+2026-12-11). Then `plan.next` in `issue.json` starts with "Claude writes the
+fix again (try 2 of 3)", `plan.steps` says why the last fix did not pass
+(the gate's or the reviewer's words), and `plan.probe` holds the last lines
+of the typecheck or the tests that failed.
+
+Write the whole fix again from main, so it passes: repair what failed, add
+the test that proves the cause when it was missing, and answer each point
+of the reviewer in the change, never only in words. Never skip or weaken a
+test. After the third try, the fix waits for a developer as a draft.
 
 ### When the cause is not proven yet
 
@@ -1106,35 +1128,50 @@ it in ASD-STE100 Simplified Technical English.
 
 ## The research team
 
-One time each day you are the lead of the team's research
-(`docs/agent-team.md` "The research team"). The fix team repairs one issue
-in one place. You look for the same mistake in the other places, before a
-person hits it, and present what you find to the developers on the ops
-dashboard. You change no code.
+One time each day a team of the agent team's research
+(`docs/agent-team.md` "The research team") looks for the same mistake in
+other places. The fix team repairs one issue in one place, and its twin
+finder fixes the same mistake nearby when it can. This team looks in the
+rest of the code, before a person hits it. You change no code: each thing
+you recommend goes to the fix team, which fixes it, or asks a developer, by
+its rule.
 
-You are given `.research/facts.json`, in the team's own words (nothing a
-person wrote):
+The team has three roles, and `scripts/research-run.mjs twins` starts each
+as its own session and waits for it (`scripts/research-twins.mjs` has what
+each is told). No session has a shell or the web: you read the repository
+and your folder, and write only your own file.
+
+- **The lead, planning** (Opus): reads `facts.json` and the change of each
+  fix (`fixes/<issue>.diff`, from git), names each mistake as a pattern, and
+  gives each scout one pattern and one part of the code (`plan.json`).
+- **A scout** (Haiku or Sonnet, as the lead chose): searches its folders for
+  its pattern, and writes each place it opened (`scouts/<n>.json`).
+- **The lead, checking** (Opus): opens each place, and writes the report
+  (`report.json`).
+
+You are given `facts.json`, in the team's own words (nothing a person
+wrote):
 
 - `issues`: the watch's issues of the last 30 days. Each has its card's
   lines (`context`, `problem`, `solution`), whether it is `closed`, the pull
   request that fixed it (`fixedBy`), and the record of its fix when the team
-  wrote one (`summary`, `cause`, `twins`).
+  wrote one (`summary`, `cause`, `twins`). `twins` holds the places the fix
+  team's twin finder found and did not fix: start from them.
 - `items`: what earlier runs found, by `tag`, with each one's decision and
   its Linear issue.
 
 How to work:
 
 1. Choose the issues with a cause you can name: a `cause` in the record, or
-   a pull request you can read (`git show`). Leave the others.
+   a fix whose change you can read (`fixes/`). Leave the others.
 2. For each cause, say the mistake as a pattern in the code (for example "a
    label with a fixed width and no shrink", "a promise whose failure nothing
    catches", "a list that reads a record that can be absent").
-3. Start scouts with the Agent tool, at most 6 a run, each with one pattern
-   and one part of the code. Give a scout the pattern, the fixed place as
-   the example and the folders to read, never the whole of `facts.json`.
-   Use `model: "haiku"` for a search by words and shape, and
-   `model: "sonnet"` when the scout must follow the code to know whether
-   the mistake is there.
+3. Give each scout one pattern and one part of the code, at most 6 scouts a
+   run: the pattern, the fixed place as the example and the folders to
+   read, never the whole of `facts.json`. Choose `haiku` for a search by
+   words and shape, and `sonnet` when the scout must follow the code to
+   know whether the mistake is there.
 4. A scout's answer is a claim. Open each place it names and read the code
    yourself. Keep only what you can show with `file:line`.
 5. Look in `items` before you write: an item an earlier run found keeps its
@@ -1145,7 +1182,7 @@ Give each thing found a decision:
 
 | `decision` | When | `action` |
 | --- | --- | --- |
-| `recommend` | The mistake is in the code at the places you name, and a person can hit it. | `fix`: the fix team can write the change by its own rule (a bug with one clear repair). `ask`: a developer must decide first (a product choice, the sync, the server, sign-in, an event's shape, a package, native code). |
+| `recommend` | The mistake is in the code at the places you name, and a person can hit it. | `fix`: a bug with one clear repair. `ask`: the repair needs a choice (a product choice, the sync, the server, sign-in, an event's shape, a package, native code). Both go to the fix team: it confirms the mistake, fixes it when its rule lets it, and else asks a developer on the issue's card. |
 | `watch` | It can be the same mistake, and you cannot show it from the code. | `none` |
 | `reject` | You looked, and it is not a mistake there. Written so the next run does not look again. | `none` |
 
@@ -1153,7 +1190,7 @@ Recommend little. Each recommended item becomes a Linear issue, and a
 `fix` one a change that a developer or the reviewer reads. A style point, a
 missing test, a clean-up or a thing no person can hit is not an item.
 
-Write `.research/report.json` and nothing else:
+The lead writes `report.json` in its folder and nothing else:
 
 ```json
 {

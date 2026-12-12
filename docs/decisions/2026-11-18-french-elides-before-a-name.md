@@ -27,3 +27,28 @@ touched: the fault was found in French only.
 Reverse if: the elision changes a sentence that was right (then it acts only
 on keys that ask for it), or another app language needs a rule of this kind
 (then the rules move into a table for each language).
+
+Amended (2026-12-11, Carl Sauder): the same post-processor (now `frenchNames`)
+also takes the capital off the app's own words inside a French sentence. The
+tutorial videos' frame check found "demandé à Vous" and "en Anglais", and Carl
+asked for the French capitals to be fixed. The catalog writes "Vous" and each
+language's name with a capital because they also stand alone, as a button or a
+row in a list. "Vous" and "Quelqu’un" are lowered after a word in small
+letters; a language's name after "en", "vers", "le" and "l’", and only a name
+the app itself gives (`uiLanguage.names`, `admin.languageNames`,
+`imports.languages`): a name a team typed ("Kabwa", "LSF") stays as they wrote
+it. Not after "de", where the name is a team's ("l’équipe de Swahili").
+Rejected: a second key for each language's name, which about 40 sentences
+would each have to choose. Spanish and Portuguese write a language's name
+small too, and are not touched yet.
+
+Amended (2026-12-11, Carl Sauder): Spanish and Portuguese too. They write
+"en inglés" and "em inglês" as French writes "en anglais", and Carl asked for
+the same capitals to be fixed there. The small letters moved to
+`apps/mobile/src/i18n/ownWords.ts`, whose table has, for each app language
+that needs it, the words that come before a language's name; the
+post-processor is there as `fitNames`. "l’" stays French's alone, in
+`elision.ts`. Spanish "You" after a preposition is "ti", not "tú" ("se pidió
+a ti", "Grabado por ti"): its in-sentence word is "ti", which every caller
+asking for it puts after one, and the same table names the prepositions
+after which the post-processor writes "ti" for a "Tú" given alone.

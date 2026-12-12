@@ -599,46 +599,6 @@ do $$ declare v jsonb; begin
 end $$;
 reset role;
 
--- New films of videos already up take turns, one of each language at a time, each language's longest
--- waiting first (LAN-300): a night that films many English videos again no longer keeps French and
--- Spanish off YouTube for days, as YouTube's day of units ends a run after about 23 uploads.
-savepoint new_films_take_turns;
-set local role service_role;
-do $$ declare t text; l text; begin
-  foreach l in array array['en', 'fr', 'es'] loop
-    foreach t in array case l when 'en' then array['turn-a', 'turn-b', 'turn-c'] else array['turn-a'] end loop
-      perform public.ops_tutorial_made(t, l, repeat('0', 64), 'Turn', 'One.', 'Todos', ascii(right(t, 1)) - 96, 40, 4000000, true);
-      perform public.ops_tutorial_published(t, l, repeat('0', 64), 'Turn' || l || right(t, 1) || '0000', null);
-    end loop;
-  end loop;
-end $$;
-reset role;
-update ops.tutorial_videos set made_at = now() - interval '1 day' where tutorial like 'turn-%';
-set local role service_role;
-do $$ declare t text; l text; begin
-  foreach l in array array['en', 'fr', 'es'] loop
-    foreach t in array case l when 'en' then array['turn-a', 'turn-b', 'turn-c'] else array['turn-a'] end loop
-      perform public.ops_tutorial_made(t, l, repeat('2', 64), 'Turn', 'Two.', 'Todos', ascii(right(t, 1)) - 96, 40, 4000000, true);
-    end loop;
-  end loop;
-end $$;
-reset role;
--- English's turn-c has waited longest: it goes before English's turn-a, whose place in the plan comes first.
-update ops.tutorial_videos set chosen_at = now() - interval '2 days' where tutorial = 'turn-c' and sha256 = repeat('2', 64);
-set local role service_role;
-do $$ declare v jsonb; begin
-  v := public.ops_tutorials_due(20);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'fr record-a-passage, es key-words, es record-a-passage, en turn-c, fr turn-a, es turn-a, en turn-a, en turn-b, en record-a-passage',
-    'new films of videos already up take turns by language: %', v;
-  assert (select x->>'replaces' from jsonb_array_elements(v) x where x->>'language' = 'es' and x->>'tutorial' = 'turn-a') = 'Turnesa0000',
-    'a new film replaces its language''s video: %', v;
-  v := public.ops_tutorials_due(4);
-  assert jsonb_array_length(v) = 4 and v->3->>'tutorial' = 'turn-c', 'the limit keeps the same order: %', v;
-end $$;
-reset role;
-rollback to savepoint new_films_take_turns;
-
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.
 update ops.tutorial_videos set made_at = now() - interval '1 day' where sha256 = repeat('f', 64);
@@ -755,6 +715,51 @@ do $$ begin
   perform public.ops_tutorials_up();
   raise exception 'a signed-in person read what is up';
 exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- New films of videos already up take turns, one of each language at a time, each language's longest-waiting
+-- first (migration *_tutorial_new_films_take_turns.sql, decision 180 amended 2026-12-12, LAN-300): YouTube's day
+-- of units ends a run after about 23 uploads, and a night that filmed many English videos again kept French and
+-- Spanish off YouTube for days. A video with nothing up yet still goes before them.
+set local role service_role;
+do $$ begin
+  -- What waits from above goes up, so only the films below are due.
+  perform public.ops_tutorial_published(x->>'tutorial', x->>'language', x->>'sha256', 'Up' || lpad(n::text, 9, '0'), null)
+    from jsonb_array_elements(public.ops_tutorials_due(500)) with ordinality t(x, n);
+  assert public.ops_tutorials_due(500) = '[]'::jsonb, 'nothing waits: %', public.ops_tutorials_due(500);
+  -- Two more English videos, up.
+  perform public.ops_tutorial_made('key-words', 'en', repeat('1', 64), 'Key words', 'How to mark words.', 'Translators', 5, 60, 9000000, true);
+  perform public.ops_tutorial_made('join-your-team', 'en', repeat('2', 64), 'Join your team', 'How to join.', 'Everyone', 2, 40, 4000000, true);
+  perform public.ops_tutorial_published('key-words', 'en', repeat('1', 64), 'K3yW0rds_en', null);
+  perform public.ops_tutorial_published('join-your-team', 'en', repeat('2', 64), 'J01nT34m_en', null);
+end $$;
+reset role;
+update ops.tutorial_videos set made_at = made_at - interval '2 days' where youtube_id is not null;
+-- A night films each English video again, and some French and Spanish ones; Spanish also makes its first of a video.
+set local role service_role;
+select public.ops_tutorial_made('key-words', 'en', repeat('0', 62) || 'a1', 'Key words', 'How to mark words.', 'Translators', 5, 60, 9000000, true);
+select public.ops_tutorial_made('join-your-team', 'en', repeat('0', 62) || 'a2', 'Join your team', 'How to join.', 'Everyone', 2, 40, 4000000, true);
+select public.ops_tutorial_made('record-a-passage', 'en', repeat('0', 62) || 'a3', 'Record a passage', 'How to record.', 'Translators', 29, 75, 12000000, true);
+select public.ops_tutorial_made('key-words', 'es', repeat('0', 62) || 'a4', 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000, true);
+select public.ops_tutorial_made('record-a-passage', 'es', repeat('0', 62) || 'a5', 'Grabar un pasaje', 'Cómo grabar.', 'Traductores', 29, 80, 13000000, true);
+select public.ops_tutorial_made('record-a-passage', 'fr', repeat('0', 62) || 'a6', 'Enregistrer un passage', 'Comment enregistrer.', 'Traducteurs', 29, 81, 13000000, true);
+select public.ops_tutorial_made('stay-in-sync', 'es', repeat('0', 62) || 'a7', 'Sincroniza', 'Cómo sincronizar.', 'Todos', 3, 40, 4000000, true);
+reset role;
+-- English's were chosen first, days before the others.
+update ops.tutorial_videos set chosen_at = now() - case right(sha256, 2)
+    when 'a1' then interval '3 days' when 'a2' then interval '71 hours' when 'a3' then interval '70 hours'
+    when 'a4' then interval '1 day' when 'a5' then interval '2 hours' else interval '1 hour' end
+  where sha256 like repeat('0', 62) || 'a_';
+set local role service_role;
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(500);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es stay-in-sync, en key-words, fr record-a-passage, es key-words, en join-your-team, es record-a-passage, en record-a-passage',
+    'the first of a video, then one new film of each language in turn, the longest-waiting first: %', v;
+  v := public.ops_tutorials_due(3);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es stay-in-sync, en key-words, fr record-a-passage', 'a short day takes the same first ones: %', v;
 end $$;
 reset role;
 

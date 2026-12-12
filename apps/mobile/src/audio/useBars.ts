@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { audioFormat } from './audioFormat';
 import { barsKnown, loadBars, onBars } from './barsStore';
+import { useFilesHere } from './useFilesHere';
 
 export function useBars(language: LanguageHandle, hash: string): number[] | null {
   const state = language.state;
+  useFilesHere(language.blobs.store, [hash]);
   const format = state ? audioFormat(state, hash) : 'wav';
   const uri = language.blobs.uriFor({ hash, format });
   const [, bump] = useState(0);

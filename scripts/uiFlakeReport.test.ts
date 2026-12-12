@@ -43,6 +43,19 @@ describe('which runs are counted', () => {
     expect((await recentRuns(get, 'o/r', 2)).map((r: { id: number }) => r.id)).toEqual([1, 4]);
   });
 
+  it("counts a finished run that GitHub's finished filter leaves out, and skips a run still going (LAN-402)", async () => {
+    const all = [
+      { id: 3, event: 'pull_request', status: 'in_progress', conclusion: null },
+      { id: 2, event: 'pull_request', status: 'completed', conclusion: 'failure' },
+      { id: 1, event: 'push', status: 'completed', conclusion: 'success' }
+    ];
+    // Under status=completed, GitHub lists run 1 but not run 2.
+    const get = async (path: string) => ({
+      workflow_runs: /&page=1\b/.test(path) ? (path.includes('status=completed') ? all.filter((r) => r.id === 1) : all) : []
+    });
+    expect((await recentRuns(get, 'o/r', 10)).map((r: { id: number }) => r.id)).toEqual([2, 1]);
+  });
+
   it('takes only the ui-web report artifacts that have not expired', async () => {
     const artifacts = [
       { name: 'ui-web-p0-results-1', expired: false },

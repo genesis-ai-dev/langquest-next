@@ -30,6 +30,25 @@ enum GattChunks {
   }
 }
 
+/**
+ * Which of a pipe's writes ask for an acknowledgement (`LinkTunables.pipeAckBytes`). One that does is
+ * sent only once those before it have gone and answered only once the reader has room, so a sender
+ * is never more than `every` bytes ahead of that; at 0 every write asks. Used under its owner's lock.
+ */
+struct AckPace {
+  private let every: Int
+  private var since = 0
+
+  init(_ every: Int) { self.every = every }
+
+  mutating func asks(_ bytes: Int) -> Bool {
+    since += bytes
+    if since <= every { return false }
+    since = 0
+    return true
+  }
+}
+
 /** How a stream under a link fails: a read past its timeout, or a stream that broke. */
 enum TransportError: Error {
   case timeout

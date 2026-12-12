@@ -61,18 +61,24 @@
 #    39360456537 failed with toomanyrequests). A start the registry turns
 #    away is retried (scripts/ci-retry-pull.sh), and the Supabase CLI pulls
 #    the same images from ghcr.io when ECR refuses. `server` and the nightly
-#    jobs also restore the images from actions/cache first and save them when
-#    the cache was not complete (.github/actions/docker-images); the browser
+#    jobs also restore the images from actions/cache first, and on main save
+#    them when the cache was not complete (.github/actions/docker-images); the browser
 #    jobs pull instead, which was a minute faster than loading the 1.2 GB
 #    archive (decisions.md 164). Optional secrets DOCKERHUB_USERNAME and
 #    DOCKERHUB_TOKEN sign in to Docker Hub for a higher limit; without them
 #    pulls are anonymous.
+#  - Downloads: a Gradle plugin or the Android NDK that did not come is
+#    asked for again (scripts/ci-retry-download.sh).
 #  - Package mirror: Playwright's browsers need system packages, and the
 #    runners' Ubuntu mirror has sent them at 20 kB/s (15 MB in 12 minutes on
 #    a ui-web shard, and web-smoke's whole 30 minutes on 2026-10-22). Each
 #    job installs them through .github/actions/playwright, which caches the
 #    browsers and the packages, and stops a slow try after 4 minutes and
 #    tries again (scripts/ci-playwright.sh).
+#  - Cache space: a repository's caches may take 10 GB, GitHub drops the
+#    oldest past that, and one that a pull request saves is read by that pull
+#    request alone (those were half of all held on 2026-12-11). So the big ones, the
+#    images, the browsers, Gradle's and Xcode's, are saved on main only.
 #  - Load: the stack is about a dozen containers, and wrangler dev, the job
 #    container and the browsers share a 4-vCPU runner. The stack leaves out
 #    what the tests do not use (SUPABASE_EXCLUDE), ui-web runs two browsers
@@ -403,14 +409,18 @@ jobs:
         run: bash scripts/ci-load.sh start "$RUNNER_TEMP/load"
       - name: Keep the stack's ports out of the outbound port range
         run: bash scripts/ci-reserve-ports.sh
-      # As in web-smoke: the job container's images (with retries) and the
-      # stack's are pulled and the stack starts in the background, while the
-      # export builds.
-      - name: Start the local stack in the background (pulls, migrations, library, push delivery)
+      # The job container's images (with retries), and then its system
+      # packages: Playwright waited 51 s (the median of 60 shards, 2026-12-10)
+      # for wrangler dev to install those, with everything else ready.
+      - name: Start on the job container's image in the background
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+        run: bash scripts/ci-background.sh start image bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-docker-images.sh layers'
+      # As in web-smoke: the stack's images are pulled and the stack starts in
+      # the background, while the export builds.
+      - name: Start the local stack in the background (pulls, migrations, library, push delivery)
+        run: bash scripts/ci-background.sh start stack bash scripts/ci-retry-pull.sh npm run db:start
       # Without the size budget: web-smoke's production export holds it, and
       # is the bigger of the two, so a bundle over it fails one job there
       # instead of these four shards as well, and the shards still say
@@ -423,6 +433,8 @@ jobs:
         run: bash scripts/ci-background.sh wait export
       - name: Wait for the local stack
         run: bash scripts/ci-background.sh wait stack
+      - name: Wait for the job container's image
+        run: bash scripts/ci-background.sh wait image
       - name: P0 web UI tests on the export (shard ${{ matrix.shard }} of 4)
         shell: bash
         env:
@@ -465,15 +477,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      # Gradle's caches, keyed by the files that decide what it downloads.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            package-lock.json
-            apps/mobile/modules/*/android/build.gradle
+      # What Gradle downloaded for the nightly phone tests' Android build on
+      # main (phone-tests.yml, which saves it), the newest there is when the
+      # pull request changes the lockfile, as most that run this job do. This
+      # job saves none of its own: each was 1.8 GB of the 10 GB that a
+      # repository's caches may take, readable by one pull request alone, and
+      # pushed out the ones that every pull request reads.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: phone-tests-gradle-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          restore-keys: phone-tests-gradle-
       - name: The Android project (expo prebuild)
         working-directory: apps/mobile
         run: npx expo prebuild -p android --no-install
@@ -487,7 +507,10 @@ jobs:
       # 2026-12-09), whose JUnit tests hold what an update turns on and off.
       - name: Compile the nearby, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
+        # Expo's own C++ is compiled on the way, for one processor and not all
+        # four: these modules have none of their own. A download that failed
+        # (a Gradle plugin, the NDK) is tried again.
+        run: bash "$GITHUB_WORKSPACE/scripts/ci-retry-download.sh" ./gradlew --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -522,12 +545,36 @@ jobs:
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - name: Xcode
-        run: xcodebuild -version
-      - name: The pure Swift against the golden vectors
-        working-directory: apps/mobile/modules/nearby-link/ios
-        run: swift test
+        id: xcode
+        run: |
+          xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+      # A minute, while the app's pods download.
+      - name: The pure Swift against the golden vectors, in the background
+        run: bash scripts/ci-background.sh start swift bash -c 'cd apps/mobile/modules/nearby-link/ios && swift test'
+      # What Xcode compiled in the nightly run on main, each file by what
+      # went into it, so a pull request compiles only what it changes. The
+      # nightly saves one for each lockfile, made from nothing so that it
+      # holds nothing old; a pull request that changes the lockfile takes the
+      # newest there is.
+      - name: What Xcode compiled before
+        id: compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xcode-compiled
+          key: ios-compiled-${{ steps.xcode.outputs.build }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('ios-compiled-{0}-', steps.xcode.outputs.build) || '' }}
       - name: The iPhone app, nearby module included, for the simulator
-        run: node scripts/maestro-build.mjs --platform ios --build-only --abi arm64
+        run: node scripts/maestro-build.mjs --platform ios --build-only --abi arm64 --compile-cache "$RUNNER_TEMP/xcode-compiled"
+      - name: The pure Swift's tests
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-background.sh wait swift
+      - name: Keep what Xcode compiled
+        if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xcode-compiled
+          key: ios-compiled-${{ steps.xcode.outputs.build }}-${{ hashFiles('package-lock.json') }}
 
   gate:
     # The one check that main requires. A job that the changed files do not
