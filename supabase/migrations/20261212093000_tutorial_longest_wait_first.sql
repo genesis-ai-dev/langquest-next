@@ -1,11 +1,11 @@
 -- The order the publish job puts the chosen tutorial videos up in
--- (server/tutorialPublisher.ts, decisions.md 180 amended 2026-12-11): the
+-- (server/tutorialPublisher.ts, decisions.md 180 amended 2026-12-12): the
 -- video that has waited longest goes first, in every language. It went
 -- English, then French, then the rest (migration *_tutorial_publish_order.sql).
--- The nightly films give English and French more new versions each night than
--- YouTube's day allows (about 23 uploads), so from 2026-12-08 no Spanish video
--- went up, and the Spanish videos that waited showed the app of three weeks
--- before (LAN-295).
+-- The nightly films (183) give English and French more new versions each night
+-- than YouTube's day lets the project put up (about 23 uploads a morning, then
+-- `quotaExceeded`), so from 2026-12-09 no Spanish video went up, and half of
+-- the Spanish videos that waited were three weeks behind the app (LAN-295).
 --
 -- A video waits from the first choice of a version made since the one up on
 -- YouTube (or of any version, while none is up), not from its newest version's
@@ -25,7 +25,7 @@ language sql stable security definer set search_path = '' as $$
       (select min(w.chosen_at) from ops.tutorial_videos w
        where w.tutorial = v.tutorial and w.language = v.language and w.youtube_id is null
          and w.chosen_at >= ops.tutorial_ticks_from()
-         and (up.made_at is null or w.made_at >= up.made_at)) as waiting_since
+         and (up.made_at is null or w.made_at > up.made_at)) as waiting_since
     from ops.tutorial_videos v
     join ops.youtube_channels c on c.language = v.language
     left join lateral (
@@ -40,5 +40,3 @@ language sql stable security definer set search_path = '' as $$
     limit greatest(1, least(coalesce(p_limit, 100), 500))
   ) d
 $$;
-revoke all on function public.ops_tutorials_due from public, anon, authenticated;
-grant execute on function public.ops_tutorials_due to service_role;

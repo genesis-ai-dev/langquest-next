@@ -3865,7 +3865,11 @@ it does today (decision 54).
    tries that too.
 3. **Letting them in.** The inviter opens a new Let someone in screen, from Share nearby
    or from Invite someone, and chooses a role. It is hidden for a local person, who holds
-   no pass. The inviter's phone makes its opening for this link, hosts a Wi-Fi Direct group
+   no pass. It lets the new person into the open language only, whose pass it uses, and names
+   that language under its title; where the inviter holds a pass for another of the
+   organization's languages, a line says to switch to it on the Map first (Carl, 2026-12-11:
+   there was no way to tell which language a newcomer joined). The inviter's phone makes its
+   opening for this link, hosts a Wi-Fi Direct group
    and shows a QR code holding only how to connect, a one-time secret and a pin on that
    opening: `langquestnext://join?v=1&t=<kind>&s=<network name>&p=<passphrase>&h=<port>&k=<16
    random bytes>&c=<first 16 bytes of SHA-256(eph_r || nonce_r)>`, about 120 characters. The

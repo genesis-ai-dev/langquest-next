@@ -234,6 +234,7 @@
       "rowHelp": "Ouvre Faire entrer quelqu’un, où un nouveau téléphone sans Internet rejoint votre équipe depuis ce téléphone.",
       "intro": "Une nouvelle personne qui a LangQuest sur son téléphone rejoint votre équipe depuis ce téléphone, sans Internet. Choisissez son rôle, montrez-lui le code, et faites-la entrer quand les images sont les mêmes.",
       "needsApp": "Le nouveau téléphone doit d’abord avoir LangQuest installé.",
+      "otherLanguage": "Elle rejoint {{language}}. Pour la faire entrer dans une autre langue, passez d’abord à cette langue sur la Carte.",
       "why": {
         "loading": "Vérification de ce téléphone…",
         "notInBuild": "Seuls les téléphones Android peuvent faire entrer quelqu’un.",

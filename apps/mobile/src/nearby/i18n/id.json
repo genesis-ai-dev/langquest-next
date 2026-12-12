@@ -234,6 +234,7 @@
       "rowHelp": "Membuka Izinkan seseorang masuk, tempat ponsel baru tanpa internet bergabung dengan tim Anda dari ponsel ini.",
       "intro": "Orang baru yang punya LangQuest di ponselnya bergabung dengan tim Anda dari ponsel ini, tanpa internet. Pilih perannya, tunjukkan kodenya, dan izinkan dia masuk jika gambarnya sama.",
       "needsApp": "Ponsel baru perlu LangQuest terpasang terlebih dahulu.",
+      "otherLanguage": "Dia bergabung dengan {{language}}. Untuk mengizinkan dia masuk ke bahasa lain, beralih dulu ke bahasa itu di Peta.",
       "why": {
         "loading": "Memeriksa ponsel ini…",
         "notInBuild": "Hanya ponsel Android yang bisa mengizinkan seseorang masuk.",

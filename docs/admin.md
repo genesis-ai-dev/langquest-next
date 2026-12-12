@@ -590,7 +590,7 @@ their ids are in `server/youtube.ts`.
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
   channel at its own limit waits for the next run while the others go on. The video that has waited longest goes first,
-  in every language, so each language gets its turn each morning (decision 180, amended 2026-12-11). A new version of a video already up takes
+  in every language, so each language gets its turn each morning (decision 180, amended 2026-12-12). A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
   new. The job's runs are in Server jobs (`tutorial_publish`).
 - **How each channel looks** is the publish job's too: before any video,
