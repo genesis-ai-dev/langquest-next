@@ -464,7 +464,7 @@ interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'source_audio', 'ops', 'other'] as const;
 
 interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -486,8 +486,12 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * 2 to 19 s a page in the nightly bulk read of 2026-11-17 (making it faster: LAN-292).
  * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
  * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
+ * `bible_brain`, a Bible request that waited on Faith Comes By Hearing, an outside service (an answer not yet in
+ * our cache): 1.1 to 1.7 s for a first answer on 2026-12-12, 0.1 to 0.2 s for the same from our cache (LAN-382).
+ * `bible`, the answers from our cache, still warns when slow. `source_audio`, a library source's audio file passed
+ * through to a browser: each one waits on the source's own host (OpenBible, Aquifer), with no cache (LAN-382).
  */
-const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain', 'source_audio']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];

@@ -9,7 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { RequestTally, routeClass } from './requestTally';
+import { counted, RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -141,14 +141,15 @@ export default {
     const route = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
     const began = Date.now();
+    const waits: Waits = { bibleBrain: false };
     try {
-      response = await serve(request, env, ctx);
+      response = await serve(request, env, ctx, waits);
     } catch (e) {
-      if (route) tally.add(route, 500, Date.now() - began);
+      if (route) tally.add(counted(route, waits.bibleBrain), 500, Date.now() - began);
       flushTally(env, ctx);
       throw e;
     }
-    if (route) tally.add(route, response.status, Date.now() - began);
+    if (route) tally.add(counted(route, waits.bibleBrain), response.status, Date.now() - began);
     flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
@@ -230,8 +231,11 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
+/** What one request waited on outside our own server, for the tally (`counted` in requestTally.ts). */
+interface Waits { bibleBrain: boolean }
+
 /** Everything but the tally: `/api/*` here, everything else is the built page. */
-async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function serve(request: Request, env: Env, ctx: ExecutionContext, waits: Waits): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
@@ -335,7 +339,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       return globalViewerOnCached(who.profileId, who.aal);
     },
     edge,
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, onBibleBrain: () => { waits.bibleBrain = true; } },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),

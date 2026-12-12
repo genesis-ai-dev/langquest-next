@@ -1,7 +1,7 @@
 import { CRASHED, CRASHED_RECORDED, errorClassOf, jobRunSink, postJobRun, type JobRun } from '../../../server/jobRuns';
 import { recordCrashes, type CrashDeps } from '../../../server/jobCrash';
 import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS } from '../../../supabase/functions/_shared/jobRun';
-import { RequestTally, routeClass } from '../worker/requestTally';
+import { counted, RequestTally, routeClass } from '../worker/requestTally';
 
 const run: JobRun = { job: 'push_delivery', startedAt: Date.parse('2026-10-15T12:00:00Z'), ms: 1234.6, outcome: 'partial', n: { sent: 3, failed: 1 } };
 
@@ -244,8 +244,22 @@ describe('the Worker request tally', () => {
     expect(routeClass('GET', '/api/bible/audio/ENGESVO1DA/EXO/1')).toBe('bible');
     expect(routeClass('GET', '/api/bible/languages/all')).toBe('bible');
     expect(routeClass('GET', '/api/bible-x')).toBe('other');
+    // A library source's audio waits on the source's own host each time: apart from people's pages (LAN-382).
+    expect(routeClass('GET', '/api/source-audio')).toBe('source_audio');
+    expect(routeClass('GET', '/api/source-audio-x')).toBe('other');
     expect(routeClass('GET', '/api/help-audio/en/index.json')).toBe('other');
     expect(routeClass('GET', '/index.html')).toBeNull();
+  });
+
+  it('times a Bible request that waited on Bible Brain apart from answers our cache gave (LAN-382)', () => {
+    expect(counted('bible', true)).toBe('bible_brain');
+    expect(counted('bible', false)).toBe('bible');
+    // Only a Bible request moves: no other route calls Bible Brain.
+    expect(counted('other', true)).toBe('other');
+    const tally = new RequestTally(() => 0, 0);
+    tally.add(counted('bible', true), 200, 1_600);
+    tally.add(counted('bible', false), 200, 150);
+    expect(tally.take()?.n).toEqual({ bible_brain_2xx: 1, bible_brain_lt10s: 1, bible_2xx: 1, bible_lt1s: 1 });
   });
 
   it('becomes a job run at most once a minute, counts only', () => {

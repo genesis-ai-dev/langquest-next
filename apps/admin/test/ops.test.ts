@@ -163,6 +163,16 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
+    // A Bible request that waited on Bible Brain itself is that outside service's time, not ours (LAN-382): no slow
+    // warning, while a slow answer from our cache still warns, and a Bible Brain request that fails still warns.
+    const bibles = routeRows({ bible_2xx: 60, bible_lt100ms: 40, bible_lt1s: 20, bible_brain_2xx: 60, bible_brain_lt1s: 30, bible_brain_lt10s: 28, bible_brain_over10s: 2 });
+    expect(bibles.map((r) => r.route)).toEqual(['bible', 'bible_brain']);
+    expect(bibles[1]).toMatchObject({ requests: 60, lt10s: 28, over10s: 2 });
+    expect(workerAlerts(bibles)).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => a.subject)).toEqual(['bible_brain']);
+    // A library source's audio waits on the source's own host, the same way.
+    expect(workerAlerts(routeRows({ source_audio_2xx: 100, source_audio_lt1s: 50, source_audio_lt10s: 50 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ source_audio_2xx: 90, source_audio_5xx: 10 })).map((a) => a.subject)).toEqual(['source_audio']);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
