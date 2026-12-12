@@ -78,8 +78,9 @@ French, then the plan's order only break a tie (`ops_tutorials_due`,
 migration `*_tutorial_longest_wait_first.sql`). English first, then French,
 starved the other languages once the nightly films changed often: a
 morning's run puts up about 23 videos before the project's day runs out,
-each night from 2026-12-08 filmed 12 to 28 new English and French videos
-each, and no Spanish video went up from 2026-12-09 to 2026-12-12, with 47
-waiting and half of them over three weeks behind (LAN-295). A video waits
-from the first film its channel lacks, so one filmed again every night keeps
-its place, and every video catches up within about a week of runs.
+each night from 2026-12-08 filmed 53 to 100 new versions in English, French
+and Spanish, and no Spanish video went up from 2026-12-09 to 2026-12-12,
+with 47 waiting and half of them over three weeks behind (LAN-295). A video
+waits from the first film its channel lacks, so one filmed again every night
+keeps its place. With 51 videos in each of the three languages filmed each
+night, at most 153 wait, so every video goes up within about seven runs.

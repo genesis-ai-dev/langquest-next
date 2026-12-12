@@ -21,9 +21,9 @@ language sql stable security definer set search_path = '' as $$
   from (
     select v.*, c.channel_id, u.youtube_id as replaces,
       case v.language when 'en' then 0 when 'fr' then 1 else 2 end as priority,
-      (select min(w.made_at) from ops.tutorial_videos w
-       where w.tutorial = v.tutorial and w.language = v.language and w.youtube_id is null
-         and w.made_at > coalesce(u.made_at, '-infinity'::timestamptz)) as waiting_since
+      coalesce((select min(w.made_at) from ops.tutorial_videos w
+                where w.tutorial = v.tutorial and w.language = v.language and w.youtube_id is null
+                  and w.made_at > coalesce(u.made_at, '-infinity'::timestamptz)), v.made_at) as waiting_since
     from ops.tutorial_videos v
     join ops.youtube_channels c on c.language = v.language
     left join lateral (
@@ -38,3 +38,5 @@ language sql stable security definer set search_path = '' as $$
     limit greatest(1, least(coalesce(p_limit, 100), 500))
   ) d
 $$;
+revoke all on function public.ops_tutorials_due from public, anon, authenticated;
+grant execute on function public.ops_tutorials_due to service_role;

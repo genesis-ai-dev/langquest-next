@@ -598,8 +598,8 @@ do $$ declare v jsonb; begin
 end $$;
 reset role;
 
--- The video behind the app longest goes first, in any language (LAN-295): YouTube's day ran out
--- on English and French each morning, and Spanish videos waited for weeks.
+-- The video behind the app longest goes first, in any language (LAN-295, decisions.md 180 amended
+-- 2026-12-12): YouTube's day ran out on English and French each morning, and Spanish videos waited for weeks.
 update ops.tutorial_videos set made_at = now() - interval '20 days' where sha256 = repeat('f', 64);
 update ops.tutorial_videos set made_at = now() - interval '3 days' where sha256 = repeat('c', 64);
 set local role service_role;
@@ -608,17 +608,20 @@ do $$ declare v jsonb; begin
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
     = 'es key-words, fr record-a-passage, en record-a-passage, es record-a-passage', 'the longest wait first: %', v;
 end $$;
+-- A newer film of a waiting video keeps its place in the line: the video waits since the first film its
+-- channel lacks, so a video filmed again every night still reaches the front.
+select public.ops_tutorial_made('key-words', 'es', repeat('8', 64), 'Palabras clave', 'Cómo marcar las palabras.', 'Traductores', 5, 60, 9000000);
 reset role;
--- A newer film of a waiting video keeps its place in the line: it waits since the first film the channel lacks.
+update ops.tutorial_videos set made_at = now() - interval '2 days' where sha256 = repeat('8', 64);
 set local role service_role;
-select public.ops_tutorial_made('key-words', 'es', repeat('8', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000, true);
 do $$ declare v jsonb; begin
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('key-words', 'es', repeat('8', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
-  assert v->0->>'tutorial' = 'key-words' and v->0->>'sha256' = repeat('8', 64), 'the newest film, at the front: %', v;
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial') || ' ' || left(x->>'sha256', 1), ', ' order by n)
+          from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es key-words 8, fr record-a-passage c, en record-a-passage e, es record-a-passage b', 'the newer film keeps the older one''s place: %', v;
 end $$;
 reset role;
-update ops.tutorial_videos set made_at = now() where sha256 in (repeat('c', 64), repeat('8', 64));
-delete from ops.tutorial_videos where sha256 = repeat('8', 64);
 
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.
