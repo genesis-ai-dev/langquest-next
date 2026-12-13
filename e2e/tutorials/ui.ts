@@ -153,6 +153,17 @@ function oneOf(choices: string[]): string | RegExp {
   return r;
 }
 
+// The places where a sentence is given a language's name, and the film languages that write the app's
+// own name of a language small there ("Biblias y guías en inglés", "en anglais"): ownWords.ts in
+// apps/mobile/src/i18n (LANGUAGE_KEYS, BEFORE_LANGUAGE) lowers it after i18next puts it in.
+const LANGUAGE_PLACES = new Set(['language', 'languages', 'into', 'wanted', 'shown']);
+const NAMES_SMALL_IN_SENTENCE = new Set(['fr', 'es', 'pt']);
+/** A value's pattern, or the same with each choice's first letter small. */
+function orSmall(source: string): string {
+  const small = source.replace(/(^|\(\?:|\|)(\p{Lu})/gu, (_, at: string, letter: string) => at + letter.toLowerCase());
+  return small === source ? source : `(?:${source}|${small})`;
+}
+
 /** A line of the film's catalog as a pattern, with these values in their places and anything in the others. */
 function filmPattern(line: Line, values: Record<string, string | RegExp>): string {
   let film = line.film;
@@ -170,7 +181,8 @@ function filmPattern(line: Line, values: Record<string, string | RegExp>): strin
     if (v === undefined) return '.+?';
     // A number is written in the film language's digits, perhaps grouped ("1.234").
     if (typeof v === 'string' && /^\d[\d.,]*$/.test(v)) return [...v.replace(/[.,]/g, '')].map((d) => `${DIGIT_OF(d)}[.,\\s\u00a0\u202f\u066c\u200e\u200f\u061c]?`).join('');
-    return typeof v === 'string' ? escape(v) : `(?:${unanchored(v.source)})`;
+    const place = typeof v === 'string' ? escape(v) : `(?:${unanchored(v.source)})`;
+    return LANGUAGE_PLACES.has(n) && NAMES_SMALL_IN_SENTENCE.has(FILM_LANGUAGE) ? orSmall(place) : place;
   }).join('');
 }
 

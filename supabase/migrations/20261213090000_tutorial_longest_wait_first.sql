@@ -1,5 +1,5 @@
 -- The order the publish job puts the chosen tutorial videos up in (LAN-295,
--- decisions.md 180 amended): the video that waited the most whole days goes
+-- decision 180 amended): the video that waited the most whole days goes
 -- first, in any language; among videos that waited as many days, English,
 -- then French, then the others, as before (migration
 -- *_tutorial_old_ticks.sql). A video waits from its first film made after
@@ -9,8 +9,8 @@
 -- Why: YouTube's day of units lets the job put up about 23 videos each
 -- morning, and each night films more new English and French versions than
 -- that. With English and French always first, no Spanish video went up from
--- Dec 9 to Dec 12, and the Spanish videos waiting were a median 23 days behind
--- the app. Counting whole days keeps a night's English films ahead of the same
+-- 2026-12-09 to 2026-12-12, and 47 Spanish videos waited, the oldest 12 days.
+-- Counting whole days keeps a night's English films ahead of the same
 -- night's French and Spanish ones.
 
 create or replace function public.ops_tutorials_due(p_limit int default 100) returns jsonb
@@ -27,11 +27,13 @@ language sql stable security definer set search_path = '' as $$
     left join lateral (
       select p.youtube_id as replaces, p.made_at as up_made_at from ops.tutorial_videos p
       where p.tutorial = v.tutorial and p.language = v.language and p.youtube_id is not null
-      order by p.published_at desc limit 1) r on true
+      order by p.published_at desc limit 1
+    ) r on true
     cross join lateral (
       select coalesce(min(o.made_at), v.made_at) as waiting_since from ops.tutorial_videos o
       where o.tutorial = v.tutorial and o.language = v.language and o.youtube_id is null
-        and (r.up_made_at is null or o.made_at > r.up_made_at)) w
+        and (r.up_made_at is null or o.made_at > r.up_made_at)
+    ) w
     where v.chosen_at >= ops.tutorial_ticks_from() and v.youtube_id is null
       and not exists (select 1 from ops.tutorial_videos n where n.tutorial = v.tutorial and n.language = v.language
                       and n.made_at > v.made_at)
