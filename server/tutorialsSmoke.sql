@@ -583,8 +583,9 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- The order the job puts them up in (migrations *_tutorial_publish_order.sql, *_tutorial_publish_turns.sql):
+-- a video with nothing up yet first, English, then French, then the other languages' videos in turn, by their
+-- place in the plan; English's new version of a video already up after them.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -593,9 +594,44 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage', 'new videos first, then new versions: %', v;
 end $$;
 reset role;
+
+-- New versions of videos already up take turns by language (migration *_tutorial_publish_turns.sql, decisions.md 180
+-- amended 2026-12-13, LAN-300): YouTube takes about 23 a day, and a night that filmed many English videos again
+-- had put every English one up before any Spanish one, so Spanish waited for days.
+savepoint turns;
+set local role service_role;
+-- Up: three English videos and two Spanish ones, at places 1 to 3 in the plan.
+do $$ declare vid text; lang text; begin
+  foreach lang in array array['en', 'es'] loop
+    foreach vid in array case lang when 'en' then array['turn-one', 'turn-two', 'turn-three'] else array['turn-one', 'turn-two'] end loop
+      perform public.ops_tutorial_made(vid, lang, md5(vid || lang || 'old') || md5(vid || lang || 'old'), vid, 'd', 'Translators',
+        array_position(array['turn-one', 'turn-two', 'turn-three'], vid), 40, 4000000, true);
+      perform public.ops_tutorial_published(vid, lang, md5(vid || lang || 'old') || md5(vid || lang || 'old'), left(md5(vid || lang), 11), null);
+    end loop;
+  end loop;
+end $$;
+reset role;
+update ops.tutorial_videos set made_at = now() - interval '1 day' where tutorial like 'turn-%';
+set local role service_role;
+-- A night films each of them again: the intake chooses each new film.
+do $$ declare v jsonb; vid text; lang text; begin
+  foreach lang in array array['en', 'es'] loop
+    foreach vid in array case lang when 'en' then array['turn-one', 'turn-two', 'turn-three'] else array['turn-one', 'turn-two'] end loop
+      perform public.ops_tutorial_made(vid, lang, md5(vid || lang || 'new') || md5(vid || lang || 'new'), vid, 'd', 'Translators',
+        array_position(array['turn-one', 'turn-two', 'turn-three'], vid), 40, 4000000, true);
+    end loop;
+  end loop;
+  v := public.ops_tutorials_due(20);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'fr record-a-passage, es key-words, es record-a-passage, en turn-one, es turn-one, en turn-two, es turn-two, en turn-three, en record-a-passage',
+    'a video with nothing up first, then one new version of each language in turn: %', v;
+  assert (select count(*) from jsonb_array_elements(v) x where x->>'tutorial' like 'turn-%' and x->>'replaces' is not null) = 5, 'each replaces the one up: %', v;
+end $$;
+reset role;
+rollback to savepoint turns;
 
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.

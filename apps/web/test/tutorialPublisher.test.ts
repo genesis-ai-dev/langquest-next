@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inTurns, publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
+import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
 import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
@@ -193,27 +193,6 @@ describe('the publish job', () => {
     const d = deps([video('a'), video('b'), video('c')], yt);
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 1, failed: 1, outOfQuota: true, firstError: 'youtube_quotaExceeded' });
     expect(d.marks).toEqual(['a video000001', 'b failed youtube_quotaExceeded']);
-  });
-
-  it('puts a video not on YouTube yet up first, then new versions one language at a time, so English does not take the whole day (LAN-300)', async () => {
-    // From 2026-12-01 the day held about 23 uploads, every one went to English's new versions, and Spanish's waited for days.
-    const yt = youtube({ uploads: 5 });
-    const of = (language: 'en' | 'fr' | 'es', tutorial: string, replaces: string | null = `old-${language}-${tutorial}`) =>
-      video(`${language}-${tutorial}`, { language, channelId: CHANNELS[language], replaces });
-    // As the database gives them: English, then French, then the rest.
-    const d = deps([of('en', 'a'), of('en', 'b'), of('en', 'c'), of('en', 'new', null), of('fr', 'a'), of('fr', 'b'), of('es', 'a')], yt,
-      { [CHANNELS.en]: '1//en', [CHANNELS.fr]: '1//fr', [CHANNELS.es]: '1//es' });
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 5, failed: 1, outOfQuota: true });
-    expect(d.marks).toEqual(['en-new video000001', 'en-a video000002', 'fr-a video000003', 'es-a video000004', 'en-b video000005', 'fr-b failed youtube_quotaExceeded']);
-  });
-
-  it('keeps the order it was given when every video is new, or only one language waits', () => {
-    const en = (tutorial: string, replaces: string | null = null) => video(tutorial, { language: 'en', channelId: CHANNELS.en, replaces });
-    const allNew = [en('a'), en('b'), video('c')];
-    expect(inTurns(allNew)).toEqual(allNew);
-    const english = [en('a', 'x'), en('b', 'y'), en('c', 'z')];
-    expect(inTurns(english)).toEqual(english);
-    expect(inTurns([])).toEqual([]);
   });
 
   it('leaves a channel at its own day\'s limit to wait, with its videos not failed, and goes on with the others', async () => {
