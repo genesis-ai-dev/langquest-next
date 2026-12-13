@@ -63,7 +63,8 @@ const SMOKES = [
   'server/snapshotPurgeSmoke.sql',
   'server/versionFloorSmoke.sql',
   'server/cronSmoke.sql',
-  'server/claudeReadersSmoke.sql'
+  'server/claudeReadersSmoke.sql',
+  'server/sessionLiveSmoke.sql'
 ];
 /** Smokes that need something a reset leaves out, set up first: the cron jobs exist only where the Vault secrets do. */
 const PREPARE = {

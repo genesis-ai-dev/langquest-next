@@ -203,7 +203,7 @@ Caleb Koster on 2026-10-12.
 | Enforce single session per user | off | A second device would end the first |
 | Time-box user sessions | 0 (never) | Would sign everyone out a set time after signing in |
 | Inactivity timeout | 0 (never) | Would sign out exactly the people who are offline longest |
-| Access token expiry time | 3600 seconds | The app no longer depends on it offline (87) |
+| Access token expiry time | 3600 seconds | The app no longer depends on it offline (87); the database refuses a token whose session ended at once (118, amended 2026-12-13) |
 | Detect and revoke potentially compromised refresh tokens | on | A renewal whose reply was lost is still accepted |
 | Refresh token reuse interval | 10 seconds | Supabase's recommendation |
 

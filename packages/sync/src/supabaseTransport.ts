@@ -16,6 +16,13 @@ interface EventRow {
   payload: unknown;
 }
 
+/**
+ * What the database answers, before any RPC runs, to an access token whose
+ * sign-in the server has ended (`request_session_live`, migration
+ * 20261213150000).
+ */
+const SIGN_IN_ENDED = 'LQ002';
+
 /** Transport over the Postgres RPCs in supabase/migrations. */
 export class SupabaseTransport implements Transport {
   constructor(private readonly supabase: SupabaseClient) {}
@@ -27,10 +34,16 @@ export class SupabaseTransport implements Transport {
    * ask once more; every RPC here is safe to repeat (appends are idempotent
    * by event id). A second PGRST303 is left for `toError`: the sign-in could
    * not be renewed, which reads as offline, not as a server error.
+   *
+   * LQ002 is the database's answer to a token whose sign-in the server ended
+   * (decision 118, amended 2026-12-13): a phone reported lost and signed out
+   * from another. Renewing asks Supabase Auth, which refuses an ended
+   * sign-in, and supabase-js then signs the phone out (decision 87). A
+   * renewal that fails for want of a network leaves LQ002 for `toError`.
    */
   private async call(fn: string, args: Record<string, unknown>): Promise<{ data: unknown; error: { message: string; code?: string } | null; status: number }> {
     const first = await this.supabase.rpc(fn, args);
-    if (first.error?.code !== 'PGRST303') return first;
+    if (first.error?.code !== 'PGRST303' && first.error?.code !== SIGN_IN_ENDED) return first;
     try {
       await this.supabase.auth.refreshSession();
     } catch {
@@ -219,6 +232,9 @@ function toError(error: { message: string; code?: string }, status?: number): Er
   // woke with the old token. The next request carries a renewed one, so it
   // is the same as a sign-in not yet renewed: queued, retried, not an error.
   if (error.code === 'PGRST303') return new UnrenewedError(error.message);
+  // The server ended this sign-in and the renewal in `call` did not reach
+  // Supabase Auth: the work stays queued until a renewal gets Auth's answer.
+  if (error.code === SIGN_IN_ENDED) return new UnrenewedError(error.message);
   // insufficient_privilege: every `raise ... using errcode = '42501'` in
   // supabase/migrations, which is how the RPCs refuse a non-member.
   if (error.code === '42501' || /not a member|permission denied|service role only|not authorized/i.test(error.message)) {
