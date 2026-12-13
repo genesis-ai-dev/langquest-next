@@ -5,7 +5,9 @@ const disk = new Map<string, string>();
 const sizes = new Map<string, number>();
 const times = new Map<string, number>();
 const room = { free: 10 * 1024 * 1024 * 1024 };
-const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void> };
+const net = { down: new Set<string>(), refused: new Map<string, number>(), failWith: new Map<string, Error>(), fetched: [] as string[], hold: null as null | Promise<void> };
+/** What the folder counted as expected (`noteExpected`): where, and the code. */
+const noted: { where: string; code?: string }[] = [];
 // What the phone keeps between runs: each language's wish list, and when the lists were first kept.
 const kv = new Map<string, string>();
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -18,7 +20,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, code?: string) => { noted.push({ where, code }); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('expo-file-system', () => {
   class File {
@@ -36,6 +38,8 @@ vi.mock('expo-file-system', () => {
       net.fetched.push(url);
       if (net.hold) await net.hold;
       if (net.down.has(url)) throw new Error('offline');
+      const failure = net.failWith.get(url);
+      if (failure) throw failure;
       // What expo-file-system says when the server answers with an error status.
       const status = net.refused.get(url);
       if (status) throw new Error(`Unable to download a file: response has status: ${status}`);
@@ -67,7 +71,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('study files kept for offline (decisions.md 61)', () => {
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
   });
 
   // Matthew 13 stayed amber at "Only 19 of 23 files": its guide named files FIA's file store answers 403 for (Carl, 2026-11-20).
@@ -137,6 +141,24 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.refusedBy(new Error('Unable to download a file: response has status 403'))).toBe(true);
     expect(f.refusedBy(new Error('Unable to download a file: response has status: 500'))).toBe(false);
     expect(f.refusedBy(new Error('timed out'))).toBe(false);
+  });
+
+  // LAN-440: 224 failed downloads in a month were counted only under Expo's catch-all ERR_UNEXPECTED, which names no cause.
+  it('a failed download is counted under its cause: refused, its class, or the platform\'s own name for it', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    net.refused.set('https://x/gone.jpg', 404);
+    net.down.add('https://x/offline.jpg');
+    // How Android's file download rejects: Expo's catch-all code, and the native exception after "Caused by:".
+    net.failWith.set('https://x/closed.jpg', Object.assign(new Error('Unable to download a file: → Caused by: java.io.IOException: closed'), { code: 'ERR_UNEXPECTED' }));
+    // The one with no connection last: it stops the pass, and the others are tried first.
+    f.setStudyWanted(new Map([['mat17', ['https://x/gone.jpg', 'https://x/closed.jpg', 'https://x/offline.jpg']]]), true, null, ['mat17']);
+    await vi.advanceTimersByTimeAsync(10);
+    const codes = noted.filter((n) => n.where === 'study file download').map((n) => n.code);
+    expect(codes).toContain('refused');
+    expect(codes).toContain('offline');
+    expect(codes).toContain('IOException');
+    expect(codes).not.toContain('ERR_UNEXPECTED');
   });
 
   it('takes step audio, pictures and glossary audio along, but not films', async () => {
@@ -480,7 +502,7 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
   const flush = async () => { for (let i = 0; i < 8; i++) await settle(); };
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.failWith.clear(); noted.length = 0; net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
   });
 
   it('clears a let-go passage\'s files when the device is short of room, and keeps the kept passage\'s', async () => {

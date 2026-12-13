@@ -22,7 +22,7 @@
 // (reviewing/reviewVoice.tsx), and the parts', words' and notes' buttons.
 // Where they play differently, an option of ClipOptions says how.
 import { isStored, type BlobRef } from '@langquest-next/core';
-import { classifyTransferFailure, type AudioCounter } from '@langquest-next/sync';
+import { transferFailureCode, type AudioCounter } from '@langquest-next/sync';
 import { createAudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '../i18n';
@@ -340,7 +340,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
       uri = (ref && lang.blobs.uriFor(ref)) || undefined;
       if (!uri && ref && !o.hereOnly && lang.state && isStored(lang.state, hash)) {
         try { uri = await pb.link(lang.blobs.streamUri(ref)); } catch (err) {
-          noteExpected(`${where} stream`, err, classifyTransferFailure(err));
+          noteExpected(`${where} stream`, err, transferFailureCode(err));
           pb.count('streamFail');
           if (pb.current(run)) pb.stopped(t('common.audioCouldNotLoad'));
           return;
