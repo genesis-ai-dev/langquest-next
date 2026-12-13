@@ -21,14 +21,14 @@ import type { StudyResource } from './guides';
 import { inlineParts, studySections } from './text';
 
 /** Where one step shows pictures and maps: under parts of its text, and after the last part. */
-export interface StepPictures {
+interface StepPictures {
   /** By section id: the ones the part links, then the ones it names. */
   bySection: Record<string, StudyResource[]>;
   /** After the step's text: the guide's pictures and maps that no step links or names, or all the step does not show when it asks for one it cannot match. */
   end: StudyResource[];
 }
 
-export interface GuidePictures {
+interface GuidePictures {
   /** A link's picture, map or term; null when the guide has nothing for it. */
   resolve: (ref: string, label: string) => StudyResource | null;
   /** One step's pictures and maps; `read: false` when the step is heard, not read, so its text (and the cards under it) do not show. */

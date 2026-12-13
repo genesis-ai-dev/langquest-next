@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import { SWITCH_WORDS, type SwitchLine } from './shareNearbyModel';
 
 /**
- * The Share nearby switch's line in words (`switchLineOf`), for its row in the header's sheet and Sync's Share nearby row:
+ * What Share nearby's switches are doing, in words (`switchLineOf`), for Sync's Share nearby row:
  * a teammate by name where the phone can name them, else "A teammate".
  */
 export function switchWords(line: SwitchLine, name: (profileId: string) => string): string {

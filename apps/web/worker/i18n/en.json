@@ -35,6 +35,8 @@
     "stopAt": "■ Stop · at {{at}} · {{length}}",
     "clipAt": "🎙 At {{at}} · {{seconds}} s",
     "removeClip": "Remove the clip at {{at}}",
+    "verse": "Verse {{verse}}",
+    "clipComment": "Comment on the clip at {{at}}",
     "chooseFirst": "Choose Good or Needs changes first.",
     "nameFirst": "Type your name first. Any name will do.",
     "sendingClip": "Sending voice clip {{n}} of {{total}}…",

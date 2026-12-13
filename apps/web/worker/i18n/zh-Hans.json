@@ -35,6 +35,8 @@
     "stopAt": "■ 停止 · 在 {{at}} 处 · {{length}}",
     "clipAt": "🎙 在 {{at}} 处 · {{seconds}} 秒",
     "removeClip": "删除 {{at}} 处的语音片段",
+    "verse": "第 {{verse}} 节",
+    "clipComment": "对 {{at}} 处语音片段的评论",
     "chooseFirst": "请先选择“很好”或“需要修改”。",
     "nameFirst": "请先输入你的名字。什么名字都可以。",
     "sendingClip": "正在发送语音片段 {{n}}/{{total}}……",

@@ -10,7 +10,7 @@ import { NEARBY_PROTOCOL } from './version';
  * organization. One function names it for `scripts/carried-build.mjs`, the Worker's `/apk/*`
  * route and Let someone in, so the three always agree.
  */
-export interface CarriedVersions {
+interface CarriedVersions {
   reducer: number;
   lines: number;
   protocol: { min: number; max: number };

@@ -364,6 +364,8 @@ begin
   -- The language's audio and the audio no language claimed.
   if (v->'audio'->>'takes')::int <> 4 or (v->'audio'->>'micRefused')::int <> 1 then raise exception 'audio: %', v->'audio'; end if;
   if (v->'load'->>'staleCheckpoints')::int <> 1 or (v->'load'->>'readMs')::int <> 10 then raise exception 'load: %', v->'load'; end if;
+  -- Sync timings come from syncs that reached the server (2026-12-04): the one here failed, so it has none.
+  if (v->'sync'->>'okCount')::int <> 0 or v->'sync'->>'p95Ms' is not null or (v->'sync'->>'phoneBound')::int <> 0 then raise exception 'sync timings: %', v->'sync'; end if;
   if (v->>'diagDropped')::int <> 7 or (v->'device'->>'lostFiles')::int <> 1 then raise exception 'device: %', v; end if;
   if jsonb_array_length(v->'auth') <> 2 or (v->'expected'->0->>'count')::int <> 12 then raise exception 'auth and expected: %', v; end if;
 end $$;
@@ -386,6 +388,9 @@ begin
   if not exists (select 1 from jsonb_array_elements(v->'silent') x where x->>'profileId' = 'dg_lead') then
     raise exception 'org_summary should name members never heard from: %', v->'silent';
   end if;
+  if jsonb_typeof(v->'quiet') is distinct from 'array' then raise exception 'org_summary should list members quiet in the window: %', v; end if;
+  -- Our own accounts, by id only, for the report to mark ("Who hit it").
+  perform * from diag.our_accounts();
   v := diag.person('dg_t1', interval '1 day');
   if jsonb_typeof(v->'dg_dT2'->'auth') is distinct from 'array' or jsonb_typeof(v->'dg_dT2'->'orgs') is distinct from 'array' then raise exception 'person: %', v; end if;
 end $$;
@@ -567,6 +572,28 @@ reset role;
 delete from v2_import.placements where project_id in ('dg_v2b', 'dg_v2c');
 delete from v2_import.arrivals where profile_id = 'dg_v2p';
 delete from v2_import.orgs where org_id = 'dg_v2org';
+
+-- The v2 import's transfers and their log go after 60 days, all but each project's latest and its latest good one.
+insert into v2_import.passes (project_id, started_by, started_at, finished_at, error) values
+  ('dg_v2log', 'old', now() - interval '90 days', now() - interval '90 days', null),
+  ('dg_v2log', 'old, good', now() - interval '80 days', now() - interval '80 days', null),
+  ('dg_v2log', 'old, failed', now() - interval '75 days', now() - interval '75 days', 'x'),
+  ('dg_v2log', 'old, latest', now() - interval '70 days', now() - interval '70 days', 'x'),
+  ('dg_v2new', 'recent', now() - interval '50 days', now() - interval '50 days', 'x'),
+  ('dg_v2new', 'latest', now(), null, null);
+insert into v2_import.log (pass_id, project_id, message, at)
+  select id, project_id, started_by, started_at from v2_import.passes where project_id like 'dg\_v2%';
+insert into v2_import.log (project_id, message, at) values
+  ('dg_v2log', 'no transfer, old', now() - interval '61 days'), ('dg_v2log', 'no transfer, recent', now() - interval '59 days');
+do $$ declare kept text; begin
+  execute (select command from cron.job where jobname = 'langquest-purge-v2-import');
+  select string_agg(started_by, '; ' order by started_by) into kept from v2_import.passes where project_id like 'dg\_v2%';
+  if kept is distinct from 'latest; old, good; old, latest; recent' then raise exception 'v2 transfers kept: %', kept; end if;
+  select string_agg(message, '; ' order by message) into kept from v2_import.log where project_id like 'dg\_v2%';
+  if kept is distinct from 'latest; no transfer, recent; old, good; old, latest; recent' then raise exception 'v2 log kept: %', kept; end if;
+end $$;
+delete from v2_import.log where project_id like 'dg\_v2%';
+delete from v2_import.passes where project_id like 'dg\_v2%';
 
 select set_config('request.jwt.claim.sub', '', false);
 \echo 'diag-smoke ok'

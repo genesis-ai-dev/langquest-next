@@ -7,11 +7,10 @@
 // book, read as verse ranges; FIA's breaks are read from core's bundled
 // pericope list.
 import {
-  bookIdOf, bookOrder, canonicalJson, languagePassages, templateBooks, libraryUnitRange, followerItemId, unitPlace, unitPrefixOf, USFM_BOOKS,
+  bookIdOf, bookOrder, canonicalJson, languagePassages, templateBooks, libraryUnitRange, followerItemId, parseVerseSpan, unitPlace, unitPrefixOf, USFM_BOOKS,
   type Indexes, type LevelDisplay, type LibraryItemState, type LibraryItemView, type OutlineNode, type LanguageState,
   type PassageLines, type TemplateBook, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
-import { latinDigits } from '../ui/textMatch';
 import { BIBLE_BOOKS, FIA_PERICOPES, type BibleBook } from '@langquest-next/core';
 import { bookName } from '../i18n/coreText';
 import { currentLanguage, t } from '../i18n';
@@ -43,27 +42,16 @@ function lastVerse(book: BibleBook): VerseRef {
 }
 
 /**
- * A reference within a book as a verse range: "15" is the whole chapter,
- * "15-16" two chapters, "15:11-32", "1:1-2:3", "12:9b-20" (partial verses
- * count as the whole verse). Hyphen or en dash. Null when it does not parse.
+ * A reference within a book as a verse range, read by core's
+ * `parseVerseSpan`: "15" is the whole chapter, "15-16" two chapters,
+ * "15:11-32", "1:1-2:3", "12:9b-20" (partial verses count as the whole
+ * verse). Null when it does not parse or runs past the book's last chapter.
  */
 export function parseRange(ref: string, book: BibleBook): { from: VerseRef; to: VerseRef } | null {
-  const m = /^(\d+)(?::(\d+)[a-z]?)?(?:\s*[-–]\s*(\d+)[a-z]?(?::(\d+)[a-z]?)?)?$/.exec(latinDigits(ref).trim());
-  if (!m) return null;
-  const c1 = Number(m[1]);
-  let from: VerseRef;
-  let to: VerseRef;
-  if (m[2] === undefined) {
-    const c2 = m[3] ? Number(m[3]) : c1;
-    from = { c: c1, v: 1 };
-    to = { c: c2, v: versesIn(book, c2) };
-  } else {
-    from = { c: c1, v: Number(m[2]) };
-    if (m[3] === undefined) to = from;
-    else if (m[4] !== undefined) to = { c: Number(m[3]), v: Number(m[4]) };
-    else to = { c: c1, v: Number(m[3]) };
-  }
-  if (from.c < 1 || to.c > book.verses.length || verseKey(to) < verseKey(from)) return null;
+  const span = parseVerseSpan(ref);
+  if (!span || span.end.chapter > book.verses.length) return null;
+  const from = { c: span.start.chapter, v: span.start.verse };
+  const to = { c: span.end.chapter, v: span.end.verse ?? versesIn(book, span.end.chapter) };
   return { from, to };
 }
 
@@ -332,6 +320,13 @@ export function bookNameOf(usfm: string): string {
   const id = bookIdOf(usfm);
   const name = bookName(id);
   return name === id ? usfm : name;
+}
+
+/** "LUK 15:1-7" as people read it: "Luke 15:1–7". */
+export function readableRef(ref: string): string {
+  const m = /^([1-3A-Z]{3})\s+(.*)$/.exec(ref.trim());
+  if (!m) return ref;
+  return t('admin.reference', { book: bookNameOf(m[1]!), place: m[2]!.replace(/-/g, '–') });
 }
 
 /** Every book a versification has, in canon order. */

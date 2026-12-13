@@ -118,6 +118,24 @@ describe('study@2 guides', () => {
     const luke = bestGuide({ unitId: 'b/LUK.15', range: parseRef('LUK 15:11-32')!, versification: V11N }, [own, shared], get(docs));
     expect(luke).toMatchObject({ id: 'lq.fia~LUK.15.11-32', hash: H('2') });
   });
+
+  it('picks the guide in the first language a person knows, else the next, else any that fits (Caleb, 2026-12-08)', () => {
+    const fra: StudyDoc = withDeps({ ...fiaDoc, language: 'fra', source: 'fia.bible · Français' });
+    const swh: StudyDoc = withDeps({ ...fiaDoc, language: 'swh', source: 'fia.bible · Kiswahili' });
+    const docs: Record<string, unknown> = { [H('a')]: V11N, [H('3')]: fra, [H('4')]: swh };
+    const luke = { unitId: 'b/LUK.15', range: parseRef('LUK 15:11-32')!, versification: V11N };
+    const both = [[{ key: 'fia.fra', hash: H('3') }, { key: 'fia.swh', hash: H('4') }]];
+    // Trevor knows Swahili, and the team's language is French.
+    expect(bestGuide(luke, both, get(docs), ['swh', 'fra'])?.hash).toBe(H('4'));
+    // Rita knows French.
+    expect(bestGuide(luke, both, get(docs), ['fra'])?.hash).toBe(H('3'));
+    // A macrolanguage code counts as its usual language.
+    expect(bestGuide(luke, both, get(docs), ['swa', 'fra'])?.hash).toBe(H('4'));
+    // No Swahili guide for this passage: the French one shows.
+    expect(bestGuide(luke, [[{ key: 'fia.fra', hash: H('3') }]], get(docs), ['swh', 'fra'])?.hash).toBe(H('3'));
+    // One language, as before.
+    expect(bestGuide(luke, both, get(docs), 'fra')?.hash).toBe(H('3'));
+  });
 });
 
 describe('the guide editor draft', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
+import { SLOW_IDS } from '../src/pageOps';
 import { OVERVIEW_SCRIPT } from '../src/pageOverview';
 import { START_SCRIPT } from '../src/pageStart';
 import { SYSMAP_SCRIPT } from '../src/pageSysMap';
@@ -37,5 +38,53 @@ describe('the five-minute refresh keeps the page still', async () => {
     expect(between(SYSMAP_SCRIPT, 'function smBuild() {', '\nfunction ')).toContain('if (!canvas || sm.built) return;');
     expect(SYSMAP_SCRIPT).toContain('function drawSysMap() { smBuild(); smLive(); }');
     expect(between(START_SCRIPT, 'function drawPart(part, hst) {', '\nfunction bucketLabel')).toMatch(/redraw\(box,/);
+  });
+});
+
+describe('what a load asks the Worker for', async () => {
+  const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+  const script = between(html, 'const SLOW = ', '\nasync function start()');
+
+  /** The page's load, with each call's path kept, and every part's answer given as read at `now`. */
+  function loader(now: () => number) {
+    const calls: string[] = [];
+    const answer = (path: string) => {
+      calls.push(path);
+      const part = () => ({ state: 'ok', alerts: [], checkedAt: new Date(now()).toISOString() });
+      return Promise.resolve(path.startsWith('/ops/api/ops') || path.startsWith('/ops/api/diag') ? new Proxy({}, { get: part }) : part());
+    };
+    const results: Record<string, unknown> = {};
+    const nothing = () => {};
+    const load = new Function('api', 'results', 'show', '$', 'refreshCharts', 'rlineLoad', 'rlineRedraw', 'renderStart', 'attention',
+      'takeNavHist', 'takeResolves', 'takeQuestions', 'takeMine', 'Date',
+      `let loading = false, loadAgain = false, glanceData = null, fixData = null;\n${script}\nreturn load;`)(
+      answer, results, (id: string, s: unknown) => { results[id] = s; }, () => ({}), nothing, nothing, nothing, nothing, nothing,
+      nothing, nothing, nothing, nothing, Object.assign(function () { return { toLocaleTimeString: () => '' }; }, { now, parse: Date.parse })) as (fresh: boolean) => Promise<void>;
+    return async (fresh = false) => { calls.length = 0; await load(fresh); return calls.map((c) => c.replace('/ops/api/', '')); };
+  }
+
+  it('leaves a part that changes by the hour or the day until its answer is 15 minutes old, and reads every part on Refresh', async () => {
+    // Why: one load made 27 calls, again every five minutes for each open tab, most of them for answers that had not changed.
+    let now = Date.UTC(2026, 11, 11, 12);
+    const load = loader(() => now);
+    const first = await load();
+    expect(first).toContain('start');
+    for (const id of SLOW_IDS) expect(first).toContain(id);
+    now += 5 * 60_000;
+    const later = await load();
+    expect(first.filter((c) => !later.includes(c))).toEqual(expect.arrayContaining([...SLOW_IDS]));
+    expect(first.length - later.length).toBe(SLOW_IDS.length);
+    for (const id of ['diag', 'ops', 'start', 'code', 'cloudflare', 'supabase', 'pipeline', 'container', 'videos', 'fixes']) expect(later).toContain(id);
+    expect((await load(true)).sort()).toEqual(first.map((c) => (c === 'start' ? c : `${c}?fresh=1`)).sort());
+    now += 15 * 60_000;
+    expect(await load()).toHaveLength(first.length);
+  });
+
+  it('reads a part again on a computer whose clock is wrong, and after a failure', () => {
+    const at = Date.UTC(2026, 11, 11, 12);
+    const stands = new Function('results', 'Date', `${script.slice(0, script.indexOf('/** The small reads'))}\nreturn stands;`)(
+      { expo: { state: 'ok', checkedAt: new Date(at + 3 * 3_600_000).toISOString() }, appstore: { state: 'ok', checkedAt: new Date(at).toISOString() }, storage: { state: 'error', checkedAt: new Date(at).toISOString() } },
+      { now: () => at, parse: Date.parse }) as (id: string) => boolean;
+    expect([stands('expo'), stands('appstore'), stands('storage'), stands('code')]).toEqual([false, true, false, false]);
   });
 });

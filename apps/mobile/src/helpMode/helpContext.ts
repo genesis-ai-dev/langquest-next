@@ -159,7 +159,7 @@ export function clipRect(r: HelpRect, clip: HelpRect | undefined): HelpRect | nu
 }
 
 /** How far a lit place reaches past the part. */
-export const LIT_PAD = 4;
+const LIT_PAD = 4;
 
 /** How wide a part's number is drawn. */
 export const MARK_SIZE = 26;

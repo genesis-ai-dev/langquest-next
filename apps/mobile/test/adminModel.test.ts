@@ -7,12 +7,14 @@ import {
   DEFAULT_KINDS, FLOWS, foldOrg, HlcClock, ORG_STREAM, PRIVILEGES,
   type AnyEvent, type EventPayloads, type EventType, type OrgState, type Privilege, type TemplateDoc
 } from '@langquest-next/core';
-import {
-  sameChecks,
-  askedAgo, dropIndex, firstName, flipSwitch, flowShort, flowSub, flowTitle, flowWho, guideShortName, helpsSummary, invitedTo, joinAnd,
-  languageLabel, languageTranslators, moveTo, plainRoleChoices, readableRef, readiness, recordExamples, recordKind, recordSummary,
-  ROLE_SWITCHES, scopeLabel, scopeOfBooks, stepTitle, stepWho, switchState, translatorsOf
-} from '../src/admin/adminModel';
+import { askedAgo, helpsSummary, invitedTo, languageTranslators, readiness, recordKind, recordSummary, scopeLabel, scopeOfBooks, translatorsOf } from '../src/admin/adminModel';
+import { sameChecks, flowSub, flowTitle, flowWho, stepTitle, stepWho } from '../src/flows/kindsModel';
+import { dropIndex, moveTo } from '../src/ui/reorderModel';
+import { flipSwitch, plainRoleChoices, ROLE_SWITCHES, switchState } from '../src/roles/model';
+import { guideShortName } from '../src/reference/guideSets';
+import { joinAnd } from '../src/i18n/format';
+import { languageLabel } from '../src/reference/languages';
+import { readableRef } from '../src/templates/contentTemplatesModel';
 
 let seq = 0;
 const clock = new HlcClock('dev1', () => 1_700_000_000_000 + seq * 1000);
@@ -86,13 +88,7 @@ describe('what they record, in plain words', () => {
     expect(recordKind(null)).toBeNull();
   });
 
-  it('shows a few examples, the lost sheep first when the set has it', () => {
-    const doc = bible('passages', [{ ref: 'GEN 1:1-2:3' }, { ref: 'LUK 15:1-7', name: 'The lost sheep' }, { ref: 'LUK 15:8-10', name: 'The lost coin' }]);
-    expect(recordExamples(doc)).toEqual(['The lost sheep · Luke 15:1–7', 'The lost coin · Luke 15:8–10']);
-    expect(recordExamples(bible('passages', [{ ref: 'LUK 15:1-10' }, { ref: 'LUK 15:11-32' }]))).toEqual(['Luke 15:1–10', 'Luke 15:11–32']);
-    expect(recordExamples(bible('chapters'))).toEqual(['Luke 15', 'Luke 16']);
-    expect(recordExamples({ ...bible('books'), structure: 'outline', outline: [{ id: 'a', title: 'Washing hands' }, { id: 'b', title: 'Clean water' }] }))
-      .toEqual(['Washing hands', 'Clean water']);
+  it('reads a reference as a person would', () => {
     expect(readableRef('1CO 13:1-13')).toBe('1 Corinthians 13:1–13');
   });
 
@@ -116,7 +112,6 @@ describe('who checks, in plain words', () => {
   const steps = (id: string) => FLOWS.find((f) => f.id === id)!.steps;
   it('says the shipped flows as an admin would', () => {
     expect(flowTitle(steps('standard_bible'), DEFAULT_KINDS)).toBe('Team, back translation, community, then a consultant');
-    expect(flowShort(steps('standard_bible'), DEFAULT_KINDS)).toBe('Team, back translation, community, consultant');
     // Checks made at the same time are each named and counted (decision 91).
     expect(flowTitle(steps('oral_review'), DEFAULT_KINDS)).toBe('Community, then retelling');
     expect(flowSub(steps('oral_review'))).toBe('2 checks');
@@ -210,8 +205,7 @@ describe('small words', () => {
     expect(askedAgo(undefined, now)).toBe('Asked to join');
   });
 
-  it('name people, languages and guides briefly', () => {
-    expect(firstName('Deng Garang')).toBe('Deng');
+  it('name languages and guides briefly', () => {
     expect(languageLabel('amh')).toBe('Amharic');
     // Bible Aquifer's codes for Chinese in each script.
     expect(languageLabel('zhs')).toBe('Chinese (Simplified)');

@@ -2,10 +2,12 @@ import { summarizeReports, type OrgReportsResponse } from '@langquest-next/core'
 import { handleBible, type BibleDeps } from './bible';
 import { handleSourceAudio } from './sourceAudio';
 import { handleBlobs, type BlobDeps } from './blobs';
+import type { Edge } from './edgeCache';
 import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
 import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
+import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
@@ -36,6 +38,8 @@ export interface ApiDeps {
   blobs?: Omit<BlobDeps, 'profileOf'>;
   /** The access-token API for apps and agents (`/api/v1/*`, agent/http.ts); without it those routes answer 503. */
   agent?: AgentDeps;
+  /** Where answers that are the same for everyone are kept (edgeCache.ts); without it each is made again. */
+  edge?: Edge;
   /** The language explorer's data (`/api/languoids`, languoids.ts); without it that route answers 503. */
   languoids?: LanguoidDeps;
   /** Claude's nightly look at the tutorial videos' feedback (`/api/tutorial-review`, tutorialReview.ts); without it that route answers 503. */
@@ -44,6 +48,8 @@ export interface ApiDeps {
   tutorialFilmed?: FilmedDeps;
   /** The organization export's door (`/api/orgs/:org/exports`, `/api/org-exports/`, orgExports.ts, decisions.md 206); without it those routes answer 503. */
   orgExports?: ExportDeps;
+  /** The Digital Bible Library door (`/api/orgs/:org/dbl/`, dbl.ts): an organization's key and the Bibles it opens; without it those routes answer 503. */
+  dbl?: DblDoorDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
@@ -113,7 +119,7 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === '/api/blobs' || url.pathname.startsWith('/api/blobs/') || url.pathname.startsWith('/api/blob-urls/')) {
     return deps.blobs ? handleBlobs(request, { ...deps.blobs, profileOf: deps.profileOf }) : json(503, { error: 'File storage is not set up here.' });
   }
-  if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket);
+  if (url.pathname.startsWith('/api/help-audio/')) return handleHelpAudio(request, deps.blobs?.bucket, deps.edge);
   if (url.pathname.startsWith('/api/tutorials/')) return handleTutorialVideo(request, deps.blobs);
   if (url.pathname === REVIEW_PATH || url.pathname === FIXES_PATH || url.pathname.startsWith(PICTURES_PATH)) {
     return deps.tutorialReview ? handleTutorialReview(request, { ...deps.tutorialReview, pictures: deps.blobs?.bucket }) : json(503, { error: 'The tutorial review is not set up here.' });
@@ -127,6 +133,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === RELAY_PATH) return deps.relay ? handleRelay(request, deps.relay) : json(503, { error: 'Nearby sync is not set up here yet.' });
   if (url.pathname === '/api/languoids') {
     return deps.languoids ? handleLanguoids(request, deps.languoids) : json(503, { error: 'The language list is not set up here.' });
+  }
+  if (/^\/api\/orgs\/[^/]+\/dbl\//.test(url.pathname)) {
+    return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
   }
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {
     return deps.orgExports ? handleOrgExports(request, deps.orgExports) : json(503, { error: 'Exports are not set up here.' });

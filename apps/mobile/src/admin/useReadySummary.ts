@@ -9,9 +9,11 @@ import { useJoinRequestList } from '../invites/useJoinRequestList';
 import { useLibraryDocs } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
-import { guideSets, setReach } from '../reference/guideSets';
-import { docLanguage } from '../reference/languages';
-import { checksLine, guideShortName, helpsSummary, invitedTo, languageLabel, languageTranslators, plainRoleChoices, readiness, recordSummary, translatorsOf, type Readiness, type RoleInfo } from './adminModel';
+import { guideSets, setReach, guideShortName } from '../reference/guideSets';
+import { docLanguage, languageLabel } from '../reference/languages';
+import { helpsSummary, invitedTo, languageTranslators, readiness, recordSummary, translatorsOf, type Readiness } from './adminModel';
+import { checksLine } from '../flows/kindsModel';
+import { plainRoleChoices, type RoleInfo } from '../roles/model';
 
 export interface ReadySummary {
   languageId: string;
@@ -63,7 +65,7 @@ export function useReadySummary(ctx: Ctx): ReadySummary {
       else if (doc.format === 'study@1' || doc.format === 'study@2' || doc.format === 'collection@1') guides.push(language ? { name: guideShortName(it.name), language: languageLabel(language) } : guideShortName(it.name));
       else if (doc.format === 'material@1' && doc.kind === 'note') notes++;
       // A set of notes on verses reaches the team only when chosen for it (reference/helpItemsModel.ts `reachesWhenChosen`).
-      else if (doc.format === 'helps@1' && offered.has(id)) notes++;
+      else if ((doc.format === 'helps@1' || doc.format === 'dictionary@1') && offered.has(id)) notes++;
     }
     const flow = state?.flow ? deriveFlow(state) : null;
     const team = translatorsOf(org, languageId);

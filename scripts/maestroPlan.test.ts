@@ -10,15 +10,21 @@ const FLOWS = join(__dirname, '../apps/mobile/test/maestro/flows');
 const flows = readdirSync(FLOWS).filter((f) => f.endsWith('.yaml')).map((f) => ({ name: f.replace(/\.yaml$/, ''), body: readFileSync(join(FLOWS, f), 'utf8') }));
 
 describe('plannedSkips', () => {
-  it('an unattended iOS run skips voice, android-only and wrapped flows', () => {
-    expect(plannedSkips({ platform: 'ios' }).map((s) => s.tag)).toEqual(['voice', 'android-only', 'wrapped']);
+  it('an unattended iOS run skips voice, android-only, wrapped and quarantined flows', () => {
+    expect(plannedSkips({ platform: 'ios' }).map((s) => s.tag)).toEqual(['voice', 'android-only', 'wrapped', 'quarantine']);
   });
   it('--voice or --mic runs the microphone flows', () => {
-    expect(plannedSkips({ platform: 'ios', voice: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped']);
-    expect(plannedSkips({ platform: 'ios', mic: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped']);
+    expect(plannedSkips({ platform: 'ios', voice: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped', 'quarantine']);
+    expect(plannedSkips({ platform: 'ios', mic: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped', 'quarantine']);
   });
-  it('Android with --voice and --wrapped skips nothing', () => {
-    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true })).toEqual([]);
+  it('a quarantined flow runs only with --quarantine, as the nightly issues tell people to tag it', () => {
+    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true }).map((s) => s.tag)).toEqual(['quarantine']);
+    expect(skippedFlows(plannedSkips({ platform: 'android' }), [{ name: 'SYNC-015', tags: ['sync', 'quarantine'] }])).toEqual([
+      { flow: 'SYNC-015', tag: 'quarantine', why: expect.stringMatching(/quarantined.*Linear issue/) }
+    ]);
+  });
+  it('Android with --voice, --wrapped and --quarantine skips nothing', () => {
+    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true, quarantine: true })).toEqual([]);
   });
   it('flows named with --flow are run as asked', () => {
     expect(plannedSkips({ platform: 'ios', flows: ['flows/REC-026.yaml'] })).toEqual([]);
@@ -35,17 +41,17 @@ describe('flowTags', () => {
 describe('skipReport', () => {
   it('names the flows each rule skips and says nothing for a rule that skips none', () => {
     const lines = skipReport(plannedSkips({ platform: 'ios' }), [
-      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-043', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
+      { name: 'REC-026', tags: ['rec', 'voice'] }, { name: 'REC-027', tags: ['rec', 'voice'] }, { name: 'ACCT-008', tags: ['acct'] }
     ]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-043\): they need a microphone signal/);
+    expect(lines[0]).toMatch(/^Skipping 2 flows tagged voice \(REC-026, REC-027\): they need a microphone signal/);
   });
 });
 
 describe('the flows carry the tags the rules need', () => {
   // A flow that waits for the recorder to hear voice (parts made, or
   // "Recording…" while the voice plays) cannot pass on a silent input.
-  const hearsVoice = (body: string) => /Parts 1–\d|"Recording…"/.test(body.split(/^---\s*$/m)[1] ?? '');
+  const hearsVoice = (body: string) => /Parts 1–\d|\d parts so far|"Recording…/.test(body.split(/^---\s*$/m)[1] ?? '');
   for (const f of flows) {
     it(`${f.name}: tagged voice if and only if it listens for voice`, () => {
       expect(flowTags(f.body).includes('voice')).toBe(hearsVoice(f.body));

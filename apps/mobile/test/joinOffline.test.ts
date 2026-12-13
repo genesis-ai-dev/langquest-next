@@ -258,6 +258,20 @@ describe('the progress screen', () => {
     expect(joinGuideFilesCame({ ended: { how: 'dropped' }, libraryFiles: { got: 2 } })).toBe(false);
     expect(joinGuideFilesCame({ ended: { how: 'said' }, libraryFiles: { got: 2 } })).toBe(false);
     expect(joinGuideFilesCame(null)).toBe(false);
+    // Start now stopped it once backups were next (2026-12-09): the guide files, which come before them, came.
+    expect(joinGuideFilesCame({ ended: { how: 'said' }, files: { backupsBegan: true }, libraryFiles: { got: 2 } })).toBe(true);
+    expect(joinGuideFilesCame({ ended: { how: 'said' }, files: { backupsBegan: true }, libraryFiles: { got: 0 } })).toBe(false);
+  });
+
+  // Carl, 2026-12-09: the join brings backups too, after what the person needs, and the person may start without them.
+  it('says the person may start once backups are next, and keeps saying so', () => {
+    const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }, { t: 'granted' }];
+    const part = (files: number, ready?: boolean): JoinAction => ({ t: 'part', rest: true, files, ...(ready === undefined ? {} : { ready }) });
+    expect(run(...granted, part(4))).toEqual({ t: 'copying', parts: 0, rest: true, files: 4 });
+    expect(run(...granted, part(4), part(4, true))).toEqual({ t: 'copying', parts: 0, rest: true, files: 4, ready: true });
+    expect(run(...granted, part(4, true), part(6, false))).toEqual({ t: 'copying', parts: 0, rest: true, files: 6, ready: true });
+    const ready = run(...granted, part(4, true));
+    expect(joinReducer(ready, part(4, true))).toBe(ready);
   });
 
   it('says why a phone that holds someone\'s work cannot join, and asks for a code when none was scanned', () => {

@@ -24,14 +24,14 @@ import { plainTitle } from './prs';
  */
 
 /** busy: on its way; wait: waits for something; bad: needs a person; live: what people get. */
-export type Tone = 'busy' | 'wait' | 'bad' | 'live';
+type Tone = 'busy' | 'wait' | 'bad' | 'live';
 
 /**
  * An over-the-air update a build takes: one published on the production
  * branch for the build's platform and runtime after the build was made. One
  * update reaches every build with that runtime, so it can show under several.
  */
-export interface UpdateCard {
+interface UpdateCard {
   id: string;
   /** The pull request whose merge published it, from the merge commit's message or GitHub; for a copy, the one on main whose change it carries. */
   pr: number | null;
@@ -59,7 +59,7 @@ export interface UpdateCard {
 }
 
 /** One build, in the stage it is in now. */
-export interface Card {
+interface Card {
   /** "build 51". */
   title: string;
   /** The store build number, when known. */
@@ -75,25 +75,37 @@ export interface Card {
   updates: UpdateCard[];
 }
 
-export interface Stage {
+interface Stage {
   id: string; title: string; cards: Card[];
   /** Why this stage cannot be seen now (its store is not connected): shown in place of "none", which would claim it is empty. */
   unseen?: string;
 }
 
-export interface StoreLane { id: 'ios' | 'android'; title: string; stages: Stage[]; notes: string[] }
+export interface StoreLane {
+  id: 'ios' | 'android'; title: string; stages: Stage[]; notes: string[];
+  /** The newest finished run of the hourly step that sends this platform's builds to review, when it could be read. */
+  step?: StepRun;
+}
 
-export interface Pipeline { lanes: StoreLane[]; activeDays: number; repo: string }
+/**
+ * One finished run of the hourly App Store step's iPhone job
+ * (apps/mobile/.eas/workflows/app-store-review.yml): when it ended, whether it
+ * passed, and the word it gave as its output `action` (scripts/app-store-review.mjs,
+ * stepOutput): null from a run made before the step gave one.
+ */
+export interface StepRun { at: string; ok: boolean; action: string | null }
+
+interface Pipeline { lanes: StoreLane[]; activeDays: number; repo: string }
 
 // ---- what each source answers, as the pipeline uses it ------------------------------
 
-export interface EasBuild { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; version: string | null; build: string | null; runtime: string | null }
-export interface EasSubmission { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; track: string | null; version: string | null; build: string | null }
-export interface EasUpdate { id: string; platform: 'ios' | 'android'; at: string; runtime: string | null; commit: string | null; message: string | null; rollBack: boolean }
-export interface AppleVersion { version: string; state: string; at: string | null; build: string | null }
-export interface AppleBuild { version: string | null; build: string | null; state: string; uploadedAt: string | null }
-export interface PlayRelease { name: string | null; status: string; versionCodes: string[] }
-export interface PlayTracks { internal: PlayRelease[]; production: PlayRelease[] }
+interface EasBuild { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; version: string | null; build: string | null; runtime: string | null }
+interface EasSubmission { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; track: string | null; version: string | null; build: string | null }
+interface EasUpdate { id: string; platform: 'ios' | 'android'; at: string; runtime: string | null; commit: string | null; message: string | null; rollBack: boolean }
+interface AppleVersion { version: string; state: string; at: string | null; build: string | null }
+interface AppleBuild { version: string | null; build: string | null; state: string; uploadedAt: string | null }
+interface PlayRelease { name: string | null; status: string; versionCodes: string[] }
+interface PlayTracks { internal: PlayRelease[]; production: PlayRelease[] }
 
 export interface PipelineInputs {
   builds: EasBuild[];
@@ -106,6 +118,8 @@ export interface PipelineInputs {
   playLive: string | null;
   installs: InstallCount[] | null;
   notes: { ios: string[]; android: string[] };
+  /** The newest finished run of the hourly App Store step; null or absent when EAS did not say. */
+  iosStep?: StepRun | null;
 }
 
 // ---- the stages ------------------------------------------------------------------------
@@ -178,7 +192,7 @@ export function iosLane(i: PipelineInputs): StoreLane {
       else if (s.status === 'FINISHED') stage(stages, 'waiting').cards.push(buildCard(s.build, s.version, 'uploaded to TestFlight', 'wait', s.doneAt ?? s.at));
       else if (s.status === 'ERRORED') stage(stages, 'waiting').cards.push(buildCard(s.build, s.version, 'upload to TestFlight failed', 'bad', s.doneAt ?? s.at));
     }
-    return { id: 'ios', title: 'iPhone store builds', stages, notes };
+    return { id: 'ios', title: 'iPhone store builds', stages, notes, ...(i.iosStep ? { step: i.iosStep } : {}) };
   }
   // Versions from the newest down to the one on the App Store; older ones are behind it.
   const versions = i.apple.versions;
@@ -218,7 +232,7 @@ export function iosLane(i: PipelineInputs): StoreLane {
     waiting.cards.push(buildCard(failedUpload.build, failedUpload.version, 'upload to TestFlight failed', 'bad', failedUpload.doneAt ?? failedUpload.at));
   }
   if (waiting.cards.filter((c) => c.tone === 'wait').length > 1) notes.push('Only the newest build in TestFlight goes to review; the older ones are passed over.');
-  return { id: 'ios', title: 'iPhone store builds', stages, notes };
+  return { id: 'ios', title: 'iPhone store builds', stages, notes, ...(i.iosStep ? { step: i.iosStep } : {}) };
 }
 
 /**
@@ -294,7 +308,7 @@ export function androidLane(i: PipelineInputs): StoreLane {
 }
 
 /** What an update's message says it carries. */
-export type Named = Pick<UpdateCard, 'title' | 'copy' | 'also' | 'more'> & { pr: number };
+type Named = Pick<UpdateCard, 'title' | 'copy' | 'also' | 'more'> & { pr: number };
 
 /** A merge's line, "Merge pull request #332 from …" (a squash's list starts it with "* "), and the title on the line after. */
 const MERGE_LINE = /^(?:\* )?Merge pull request #(\d+) from \S+[^\n]*(?=(?:\r?\n\s*([^\n]+))?)/gm;
@@ -323,13 +337,13 @@ export function prFromMessage(message: string | null): Named | null {
 }
 
 /** An open pull request onto a release branch, as GitHub lists it; `failed` when its guardrails gate failed. */
-export interface OpenCopy { number: number; title: string; body: string | null; created_at: string; labels?: { name: string }[]; head?: { sha: string }; failed?: boolean }
+interface OpenCopy { number: number; title: string; body: string | null; created_at: string; labels?: { name: string }[]; head?: { sha: string }; failed?: boolean }
 
 /** What a copy waits for when the copy workflow did not let Claude run the tests (scripts/release-branches.mjs, BLOCKED_LABEL). */
-export const BLOCKED_WAIT = 'is stuck: the copy workflow refused Claude\'s commands, so Claude could not test it';
+const BLOCKED_WAIT = 'is stuck: the copy workflow refused Claude\'s commands, so Claude could not test it';
 
 /** How long a copy may stay open before it needs a person: Claude's step has an hour, the checks under one. */
-export const COPY_HOURS = 3;
+const COPY_HOURS = 3;
 
 /**
  * What a copy waits for, from its labels (scripts/release-branches.mjs):
@@ -385,7 +399,7 @@ export function pendingCopies(lane: StoreLane, open: OpenCopy[], now = Date.now(
 }
 
 /** How many updates a card lists; older ones are on EAS. */
-export const UPDATES_PER_BUILD = 3;
+const UPDATES_PER_BUILD = 3;
 
 /**
  * Each built card's updates: those published on the production branch for
@@ -421,12 +435,34 @@ export function attachUpdates(i: PipelineInputs, lanes: StoreLane[]): void {
 }
 
 /** How long a build may wait with nothing ahead of it before it is worth a look. */
-export const STUCK_HOURS = 3;
+const STUCK_HOURS = 3;
+
+/** How long the hourly step's last run counts: it runs at 7 past each hour, so an older one means the schedule missed a run. */
+const STEP_FRESH_MIN = 90;
+
+/** What a run of the step did when the review ahead was still on its way, or when it sent a build itself. */
+const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace']);
+
+/**
+ * Whether the step's last run holds back the line about a build that waits
+ * with nothing in review (LAN-356). Apple gives no time at which the review
+ * ahead ended, so a build that waited behind it showed as stuck from that
+ * moment until the next hourly run sent it. A recent run that passed and
+ * waited for that review, or sent a build, says the next run sends it. A
+ * run that failed, said there was nothing to send, waits for a person, has
+ * no key, gave no word, or is too old does not hold the line back.
+ */
+function stepHolds(step: StepRun | undefined, now = Date.now()): boolean {
+  if (!step?.ok || !step.action || !STEP_ON_ITS_WAY.has(step.action)) return false;
+  const hours = hoursAgo(step.at, now);
+  return hours !== null && hours * 60 <= STEP_FRESH_MIN;
+}
 
 /**
  * A build that waits in TestFlight or internal testing while nothing of its
  * platform is in review or approved: the step that sends it is not working
- * (no key, or a failure), or it waits for a person.
+ * (no key, or a failure), or it waits for a person. Not while the step's
+ * last run waited for the review that just ended (stepHolds).
  */
 export function pipelineAlerts(p: Pipeline, now = Date.now()): Alert[] {
   const out: Alert[] = [];
@@ -435,7 +471,7 @@ export function pipelineAlerts(p: Pipeline, now = Date.now()): Alert[] {
     const ahead = lane.stages.filter((s) => s.id === 'review' || s.id === 'approved').some((s) => s.cards.length > 0 || s.unseen);
     const waiting = stage(lane.stages, 'waiting').cards.find((c) => c.tone === 'wait');
     const hours = hoursAgo(waiting?.at, now);
-    if (!waiting || ahead || hours === null || hours < STUCK_HOURS) continue;
+    if (!waiting || ahead || hours === null || hours < STUCK_HOURS || stepHolds(lane.step, now)) continue;
     const where = lane.id === 'ios' ? 'TestFlight' : 'internal testing';
     const fix = lane.id === 'ios'
       ? 'Check the hourly App Store step (app-store-review.yml) on EAS.'
@@ -466,7 +502,7 @@ const changeName = (pr: number | null, title: string | null) => (title ? `"${pla
  * have yet, what a copy is (the same change, sent to the public build as an
  * update), why it waits, and what to do.
  */
-export function copyLine(platform: 'ios' | 'android', build: string, u: Pick<UpdateCard, 'pr' | 'title' | 'also' | 'more' | 'copy' | 'waiting'>): string {
+function copyLine(platform: 'ios' | 'android', build: string, u: Pick<UpdateCard, 'pr' | 'title' | 'also' | 'more' | 'copy' | 'waiting'>): string {
   const store = platform === 'ios' ? 'App Store' : 'Google Play';
   const phone = platform === 'ios' ? 'iPhone' : 'Android';
   const others = u.also.length + u.more;
@@ -483,7 +519,7 @@ export function pipelineFrom(i: PipelineInputs, repo = 'genesis-ai-dev/langquest
 }
 
 /** The commits of shown updates whose message did not name their pull request and title. */
-export const unnamed = (p: Pipeline, commitOf: Map<string, string>): string[] =>
+const unnamed = (p: Pipeline, commitOf: Map<string, string>): string[] =>
   [...new Set(p.lanes.flatMap((l) => l.stages.flatMap((s) => s.cards.flatMap((c) => c.updates)))
     .filter((u) => (u.pr === null || u.title === null) && u.copy === null && !u.also.length).map((u) => commitOf.get(u.id)).filter((c): c is string => !!c))];
 
@@ -547,9 +583,40 @@ export function expoInputs(answer: ExpoAnswer): Pick<PipelineInputs, 'builds' | 
   return { builds, submissions, updates };
 }
 
+/**
+ * The last runs of each EAS workflow, newest first, with each job's output.
+ * Expo filters workflows by nothing but a git ref, so the step's file is
+ * found in the answer. Asked on its own: when it fails, the page still shows
+ * the pipeline, and the line about a waiting build works as it did before.
+ */
+export const STEP_QUERY = `query ($id: String!) {
+  app { byId(appId: $id) {
+    workflows { fileName runsPaginated(first: 3) { edges { node { createdAt jobs { key status outputs updatedAt } } } } }
+  } }
+}`;
+
+interface StepAnswer {
+  data?: { app?: { byId?: { workflows?: {
+    fileName?: string | null;
+    runsPaginated?: { edges?: { node?: { createdAt: string; jobs?: { key?: string | null; status: string; outputs?: Record<string, unknown> | null; updatedAt?: string | null }[] | null } | null }[] | null } | null;
+  }[] | null } | null } | null };
+  errors?: { message: string }[];
+}
+
+/** The newest finished run of the iPhone job of the hourly App Store step, or null when EAS lists none. */
+export function stepRunFrom(answer: StepAnswer, file = 'app-store-review.yml', job = 'review_ios'): StepRun | null {
+  const runs = answer.data?.app?.byId?.workflows?.find((w) => w.fileName === file)?.runsPaginated?.edges ?? [];
+  const finished = runs.map((e) => ({ at: e.node?.createdAt ?? '', job: e.node?.jobs?.find((j) => j.key === job) }))
+    .filter((r) => r.job && (r.job.status === 'SUCCESS' || r.job.status === 'FAILURE'))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  if (!finished?.job) return null;
+  const action = finished.job.outputs?.['action'];
+  return { at: finished.job.updatedAt ?? finished.at, ok: finished.job.status === 'SUCCESS', action: typeof action === 'string' && action ? action : null };
+}
+
 interface Resource<A> { id: string; type?: string; attributes?: A; relationships?: Record<string, { data?: { id: string; type: string } | null }> }
 
-export function appleInputs(
+function appleInputs(
   versions: { data: Resource<{ versionString?: string; appVersionState?: string; appStoreState?: string; createdDate?: string }>[]; included?: Resource<{ version?: string }>[] },
   builds: { data: Resource<{ version?: string; uploadedDate?: string; processingState?: string }>[]; included?: Resource<{ version?: string }>[] }
 ): { versions: AppleVersion[]; builds: AppleBuild[] } {
@@ -575,7 +642,7 @@ export function appleInputs(
 const PLAY_API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 
 /** Play's internal and production tracks (never alpha, which holds carried builds), read in an edit that is then deleted, so nothing changes. */
-export async function playTracks(key: string, pkg: string, fetcher: typeof fetch, now = Date.now()): Promise<PlayTracks> {
+async function playTracks(key: string, pkg: string, fetcher: typeof fetch, now = Date.now()): Promise<PlayTracks> {
   const account = jsonSecret<{ client_email: string; private_key: string }>(key, 'ADMIN_GOOGLE_PLAY_KEY', ['client_email', 'private_key']);
   const headers = { authorization: `Bearer ${await googleToken(account, fetcher, now)}` };
   const base = `${PLAY_API}/${encodeURIComponent(pkg)}/edits`;
@@ -606,7 +673,7 @@ const PLAY_PAGE_REQUEST: RequestInit = {
 };
 
 /** The version people can download from Google Play, from its public page; null when the page shows none. */
-export async function playLiveVersion(pkg: string, fetcher: typeof fetch): Promise<string | null> {
+async function playLiveVersion(pkg: string, fetcher: typeof fetch): Promise<string | null> {
   const res = await fetcher(`https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=US`, { ...PLAY_PAGE_REQUEST, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Google Play's page answered ${res.status}`);
   // The page carries its data as JSON; the current version is the only string in a [[["…"]] of its own.
@@ -647,12 +714,13 @@ export async function pipelineSection(
       return null;
     }
   };
-  const [answer, apple, play, playLive, installs] = await Promise.all([
-    getJson<ExpoAnswer>(fetcher, 'https://api.expo.dev/graphql', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.ADMIN_EXPO_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ query: PIPELINE_QUERY, variables: { id: env.EXPO_PROJECT_ID } })
-    }, 'Expo'),
+  const expo = <T>(query: string, what: string) => getJson<T>(fetcher, 'https://api.expo.dev/graphql', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.ADMIN_EXPO_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables: { id: env.EXPO_PROJECT_ID } })
+  }, what);
+  const [answer, apple, play, playLive, installs, iosStep] = await Promise.all([
+    expo<ExpoAnswer>(PIPELINE_QUERY, 'Expo'),
     appleRead(),
     playRead(),
     playLiveVersion(env.GOOGLE_PLAY_PACKAGE, fetcher).catch((e) => { notes.android.push(why(e)); return null; }),
@@ -661,10 +729,13 @@ export async function pipelineSection(
         for (const n of [notes.ios, notes.android]) n.push(`Phones on each update could not be counted (${why(e)}).`);
         return null;
       })
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    expo<StepAnswer>(STEP_QUERY, 'Expo workflows')
+      .then((a) => (a.errors?.length ? null : stepRunFrom(a)))
+      .catch(() => null)
   ]);
   if (answer.errors?.length) throw new Error(`Expo: ${answer.errors[0]!.message.slice(0, 200)}`);
-  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes };
+  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes, iosStep };
   const p = pipelineFrom(inputs, env.GITHUB_REPO);
   // An update whose message does not name its pull request: GitHub's pull request for its merge commit, a few at most.
   const commitOf = new Map(inputs.updates.filter((u) => u.commit).map((u) => [u.id, u.commit!]));

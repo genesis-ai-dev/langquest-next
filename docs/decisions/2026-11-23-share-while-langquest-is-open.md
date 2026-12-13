@@ -122,3 +122,20 @@ Amended (2026-11-30, Carl Sauder): until when this phone shares with each
 teammate, and the nudge from three days before, are a line under that
 teammate's row in Share nearby's Teammates list, not in a fold on Sync and
 offline (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-12-04, Carl Sauder): the room now keeps the screen awake while it
+shares with a teammate, up to ten minutes a session, and two iPhones use
+Apple's direct Wi-Fi once such a link has come up on the phone, which asks
+nothing more; an iPhone still joins no Android's Wi-Fi
+(docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-04, Carl Sauder): a meeting, turned on with Share nearby's
+Meeting switch, resets the 14-day window where opening Share nearby did, on a
+phone with Automatically on; opening the page alone runs nothing now. The
+teammates' lines ask the two to turn on Meeting together
+(docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): a tap on one of Share nearby's cards (Share
+recordings, Keep sharing) renews the 14-day window for the teammates it names,
+on the phone that tapped, in place of a meeting; every other teammate is held
+to the window as before (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

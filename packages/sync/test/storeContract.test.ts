@@ -72,6 +72,9 @@ describe.each(impls)('%s contract', (_name, make) => {
     expect(await s.pendingCountBy('o', 'p', 'a')).toBe(1);
     expect(await s.pendingCountBy('o', 'p', 'b')).toBe(1);
     expect(await s.pendingCountBy('o', 'p', 'c')).toBe(0);
+    expect(await s.pendingIdsBy('o', 'p', 'a')).toEqual(['a1']);
+    expect(await s.pendingIdsBy('o', 'p', 'b')).toEqual(['b1']);
+    expect(await s.pendingIdsBy('o', 'p', 'c')).toEqual([]);
     await s.put({ event: { ...ev('b4', '5'), actorId: 'b', streamId: 'q' }, status: 'pending' });
     expect(await s.pendingStreamsBy('b')).toEqual([{ orgId: 'o', streamId: 'p' }, { orgId: 'o', streamId: 'q' }]);
     expect(await s.pendingStreamsBy('c')).toEqual([]);

@@ -88,3 +88,22 @@ Reverse if: a push the hook skipped fails `checks`, `unit` or `coverage` in
 its pull request's run where the same commit's guardrails passed and main
 had not moved (then something outside the tree decides a result, and the
 hook runs every time again).
+
+Amended (2026-12-04, Carl Sauder): Deploy to testers on EAS takes the same
+evidence as the push. Its first job ran the typecheck and the whole unit
+suite again on every merge into main: 6.6 minutes of a 10.2-minute
+over-the-air deploy on 2026-12-04 (pull request 910), 5.4 of them vitest's
+599 files in one process on a 4-vCPU machine, after the merge queue had
+passed the same commit. Carl asked (2026-12-04) to stop running them again.
+The job now asks GitHub, without a key since the repository is public, for
+a green `gate` from a guardrails merge_group or push run of the commit it
+ships (`scripts/deploy-tested.mjs`, through `alreadyTested` in
+`scripts/ci-tested.mjs`), and runs nothing more when there is one.
+Otherwise, or when GitHub does not answer, it installs and runs them as
+before, so a deploy is never checked less than it was. Main's ruleset lets
+no one bypass the queue, so every merge has that gate before its push
+reaches EAS. `scripts/deployTested.test.ts` holds the job's order.
+Reverse if: a deploy that skipped them ships a commit whose typecheck or
+unit tests fail on main (then the gate is not the evidence it seems, and the
+job runs them every time again), or GitHub's limit on requests without a key
+makes the job fall back on most merges (then give it a token).

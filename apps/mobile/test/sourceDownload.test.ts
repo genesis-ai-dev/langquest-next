@@ -15,6 +15,10 @@ const fake = vi.hoisted(() => {
     served: new Map<string, string>(),
     /** URLs whose download stops coming, as Android's file download says when its 10 seconds pass. */
     dropped: new Set<string>(),
+    /** URLs whose download fails with this error. */
+    failWith: new Map<string, Error>(),
+    /** What the pass noted as expected failures: where, and the code counted. */
+    noted: [] as { where: string; code?: string }[],
     staged: new Map<string, { content: string; deleted: boolean; movedTo?: string }>(),
     events: [] as string[],
     /** Library documents the server sends, and those this phone holds; `away`: the server cannot be asked. */
@@ -45,6 +49,8 @@ vi.mock('expo-file-system', () => {
     constructor(_dir: unknown, name: string) { this.name = name; }
     static async downloadFileAsync(url: string, f: File) {
       if (fake.dropped.has(url)) throw new Error('java.net.SocketTimeoutException: timeout');
+      const failure = fake.failWith.get(url);
+      if (failure) throw failure;
       const content = fake.served.get(url);
       if (content === undefined) throw new Error(`no such file ${url}`);
       fake.staged.set(f.name, { content, deleted: false });
@@ -66,7 +72,9 @@ vi.mock('../src/library/docStore', () => ({
   },
   heldDoc: async (h: string) => fake.held.get(h) ?? null
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({
+  noteExpected: (where: string, _e: unknown, code?: string) => { fake.noted.push({ where, code }); }
+}));
 vi.mock('../src/diagnostics/diagnostics', () => ({
   diagnostics: { record: () => undefined, audio: () => undefined, expected: () => undefined },
   flushDiagnostics: async () => undefined,
@@ -116,6 +124,8 @@ beforeEach(() => {
   fake.storage.clear();
   fake.served.clear();
   fake.dropped.clear();
+  fake.failWith.clear();
+  fake.noted.length = 0;
   fake.staged.clear();
   fake.docs.clear();
   fake.held.clear();
@@ -284,7 +294,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
   /** One pass while connected. */
   const run = async (store = fakeStore()) => {
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(store) as never, org as never, session as never)).toBe('done');
     return { o, r, store };
   };
@@ -303,7 +313,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe('done');
     expect(r.referenceKnown(BOTH)).toBe(true);
@@ -322,7 +332,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     for (const [h, d] of [[H('1'), sourceDoc], [H('b'), hashed]] as const) { fake.docs.set(h, d); fake.held.set(h, d); }
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = Object.assign(fakeStore(), { sizeOf: (h: string) => (h === H('c') ? 7 : undefined) });
     store.present.set(H('c'), 7);
     // It came from the library (a teammate's library file); a recording a document named would not have.
@@ -363,7 +373,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.held.delete(H('b'));
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(ONE)).toBe(false);
   });
@@ -377,6 +387,48 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.away = true;
     await o.pass(language(store, false) as never, org as never, session as never);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 1, full: 0, unavailable: 1 });
+  });
+
+  // LAN-220, 2026-12-04: two Android phones each lost two chapters to a failure the records called only `other`.
+  // Such a failure is now counted under the platform's own name for it, else the error's own code; one with neither is
+  // still `other`.
+  const rejected = "Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: ";
+  it("a failure no class places is counted under the native exception's name, never the message's words", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', Object.assign(new Error(`${rejected}java.io.IOException: closed`), { code: 'ERR_UNEXPECTED' }));
+    fake.served.delete('https://x/gen2.mp3');
+    await run();
+    expect(fake.noted).toEqual([
+      { where: 'sources offline: download', code: 'IOException' },
+      { where: 'sources offline: download', code: 'other' }
+    ]);
+  });
+
+  it("a failure that names no native exception is counted under the error's own code", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', Object.assign(new Error(`${rejected}Unable to download a file: the destination already exists`), { code: 'ERR_DESTINATION_ALREADY_EXISTS' }));
+    await run();
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'ERR_DESTINATION_ALREADY_EXISTS' }]);
+  });
+
+  // LAN-220: OkHttp's "unexpected end of stream" is a connection that dropped mid-answer, not a link that failed: the
+  // chapter is still to come, and the pass asks to run again a little later.
+  it("OkHttp's end of stream is a dropped connection: the chapter is still to come", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', new Error(`${rejected}java.io.IOException: unexpected end of stream on https://x/gen1.mp3`));
+    const o = await offline();
+    const r = await import('../src/sync/referenceCounts');
+    expect(await o.pass(language(fakeStore()) as never, org as never, session as never)).toBe('later');
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'offline' }]);
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
+  });
+
+  it('a dropped connection is still counted as offline', async () => {
+    serveAll();
+    fake.dropped.add('https://x/gen1.mp3');
+    const o = await offline();
+    expect(await o.pass(language(fakeStore()) as never, org as never, session as never)).toBe('later');
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'offline' }]);
   });
 
   // 2026-12-01: a newcomer let in offline, its reference Bible the World English Bible, whose audio comes from Bible
@@ -393,13 +445,13 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.bibleBrain = { audio: async () => { throw new TypeError('Network request failed'); } };
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
     // Online, or before the phone knows, it is a file to come again.
     fake.away = false;
-    const r2 = await import('../src/sources/referenceCounts');
+    const r2 = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
     expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
   });
@@ -411,7 +463,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.dropped.add('https://x/gen1.mp3');
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     expect(await o.pass(language(store) as never, org as never, session as never)).toBe('later');
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
@@ -428,7 +480,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.dropped.add('https://x/gen1.mp3');
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     const once = () => o.pass(language(store) as never, org as never, session as never);
     for (let i = 1; i < o.DROPS_ALLOWED; i++) {
@@ -458,7 +510,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     const acts = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set([G1, G2, G3]) } };
     const o = await offline();
     const { BibleError } = (await import('../src/sources/bibleBrain')) as unknown as { BibleError: new (message: string, kind: string) => Error };
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const asked: number[] = [];
     let link = (chapter: number): Promise<object> => Promise.resolve({ url: `https://cdn/${chapter}`, offline: true });
     fake.bibleBrain = { audio: (_fileset: string, _book: string, chapter: number) => { asked.push(chapter); return link(chapter); } };
@@ -498,7 +550,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     const { store } = await run();
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     expect(r.referenceKnown(BOTH)).toBe(false);
     await o.restoreReference('org1', 'gen', store as never);
     expect(r.referenceKnown(BOTH)).toBe(true);

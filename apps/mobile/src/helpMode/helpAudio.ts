@@ -8,7 +8,7 @@
 // recorded yet is only shown as words, and the browser reads it aloud on the
 // web.
 import { ORG_STREAM } from '@langquest-next/core';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -34,7 +34,7 @@ const timedTransfer: typeof TimedTransfer = (dir, where, run) => reporting ? rep
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || (Platform.OS === 'web' ? '' : null);
 
 /** The file name of a line's recording: the first 16 hex digits of SHA-256 over "<language>\n<words>". */
-export async function lineHash(language: string, words: string): Promise<string> {
+async function lineHash(language: string, words: string): Promise<string> {
   const hex = await digestStringAsync(CryptoDigestAlgorithm.SHA256, `${language}\n${words.trim()}`);
   return hex.slice(0, 16);
 }
@@ -174,7 +174,7 @@ async function localCopy(language: string, hash: string): Promise<string> {
     const orgId = tallyOrg;
     return (await (orgId ? timedTransfer('down', { orgId, streamId: ORG_STREAM, src: 'help' }, fetchLine) : fetchLine())).uri;
   } catch (e) {
-    noteExpected('help audio download', e, classifyTransferFailure(e));
+    noteExpected('help audio download', e, transferFailureCode(e));
     return url;
   }
 }

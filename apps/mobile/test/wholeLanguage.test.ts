@@ -45,13 +45,13 @@ describe('the app never reads every passage from memory (decisions.md 143)', () 
     expect(lint('for (const id in state.notes!) {}')).toEqual(['notes reads every passage']);
     expect(lint("import { languageLines } from '@langquest-next/core';")).toEqual(['languageLines reads every passage']);
     // Types are fine, and so are maps that are not passage records.
-    expect(lint("import { type languageLines } from '@langquest-next/core'; import type { upNext } from '@langquest-next/core';")).toEqual([]);
+    expect(lint("import { type languageLines } from '@langquest-next/core'; import type { highlightsFor } from '@langquest-next/core';")).toEqual([]);
     expect(lint('Object.values(state.units); Object.keys(other.recordings[id]);')).toEqual([]);
   });
 
   it('lets a listed file read what it is listed for, and only that, and says when a listed read is gone', () => {
     expect(lint("import { usualTarget } from '@langquest-next/core';", 'src/passage/sendTarget.ts')).toEqual([]);
-    expect(lint("import { usualTarget, upNext } from '@langquest-next/core';", 'src/passage/sendTarget.ts')).toEqual(['upNext reads every passage']);
+    expect(lint("import { usualTarget, highlightsFor } from '@langquest-next/core';", 'src/passage/sendTarget.ts')).toEqual(['highlightsFor reads every passage']);
     expect(lint('export const x = 1;', 'src/passage/sendTarget.ts')[0]).toMatch(/ALLOWED lists this file as reading usualTarget, and it no longer does/);
   });
 });

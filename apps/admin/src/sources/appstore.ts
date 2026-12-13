@@ -7,7 +7,7 @@ import { getJson, many, ok, off, type Alert, type Section } from '../section';
  * and recent customer reviews. Reviewers' nicknames are left out.
  */
 
-export interface AppStore {
+interface AppStore {
   appId: string;
   /** TestFlight testers' crash reports over the last 7 days: device and system only (the API also has the tester and their comment, never asked for). */
   testflightCrashes: { week: number; recent: { device: string | null; os: string | null; at: string }[] } | null;

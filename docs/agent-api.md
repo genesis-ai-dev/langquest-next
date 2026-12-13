@@ -149,6 +149,19 @@ curl -X POST -H "$T" -H 'content-type: application/json' \
   1. `PUT …/languages/LANG/voice-notes` for each, with the audio as the body and a `Content-Length`. It must be AAC in MP4 (`.m4a`) or WAV, up to 20 MB, and counts as an upload. It returns `{ "voiceNote": { hash, format, durationMs } }`. Attach it within six hours: audio the server stored earlier, or audio already in the language, is refused.
   2. Send them as `"voiceNotes": [{ …voiceNote, "durationMs": 4200, "atMs": 41500 }]`. `atMs` is where in the version the note is about, in whole milliseconds from the start; leave it out for the whole version.
 - Reading a passage, each review's `voiceNotes` come back in order, each with a playable `url`, `durationMs` and `atMs` if it has one.
+- Notes, up to 20, each on what it is about (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). The translator sees each one on its part and verse, key word or study step, as a note made in the app, with a button that opens it. Each note has `on` and `text`, a `voiceNote` (from `PUT …/voice-notes`, without `atMs`), or both:
+  ```json
+  "notes": [
+    { "on": { "kind": "part", "atMs": 41500, "verse": "15:20" }, "text": "\"ran to him\" is missing" },
+    { "on": { "kind": "part", "part": 2 }, "voiceNote": { "hash": "…", "format": "m4a", "durationMs": 3100 } },
+    { "on": { "kind": "keyWord", "termId": "kt-…" }, "text": "Is this the team's word?" },
+    { "on": { "kind": "studyStep", "guideId": "…", "stepId": "…" }, "text": "This answer fits" },
+    { "on": { "kind": "passage" }, "text": "Clear overall" }
+  ]
+  ```
+  - `part`: a moment (`atMs`, from the start of the version; LangQuest finds the part it falls in and how far into it) or a part (`part`, from 1), not both, with one of its verses (`verse`, chapter:verse) or not.
+  - `keyWord`: a `termId` of the language's key words. `studyStep`: the study guide's and step's ids.
+  - Reading a passage, each review's `notes` come back with `on` (`part` with `takeId`, `part`, `at` and `verse`; `keyWord` with `term`; `studyStep`; `help`; `bibleVerse`; `version`; or `passage`), `text`, a playable `voiceNote`, and `replyTo` for a reply to another note.
 - The answer has the review's `reviewId`, as `reviewId` in the passage's `reviews`, beside `eventId`, `duplicate` and the `passage`.
 
 ### Following your review stage, round by round
@@ -185,6 +198,7 @@ Someone who may send work to reviewers, and may review or translate, shares a li
 - The page is one column with nothing else on it:
   - play, with a scrubber;
   - **Comment here**, which pauses and records a voice clip pinned to that moment (up to 10, shown as marks on the scrubber; tap one to jump there);
+  - under each clip, the verses of the part it is in, when the passage's id names its verses within one chapter (tap one to put the clip on that verse; it starts on the verse when the part holds only one), and a box for words. A clip with a verse or words is sent as a note on its part (`notes`, above); a bare clip as a voice note at its moment;
   - Good or Needs changes;
   - an optional written comment;
   - any name (the browser remembers it);
@@ -402,16 +416,16 @@ The device endpoints use OAuth's error codes.
 | Routes, device flow, signed-in routes | `apps/web/worker/agent/http.ts` |
 | Webhooks and the change feed: routes, what changed, sending | `apps/web/worker/agent/webhookRoutes.ts`, `webhooks.ts`, `dispatch.ts` (in the `OrgSnapshot` Durable Object, with its alarm) |
 | Review links | `apps/web/worker/agent/links.ts`, page `reviewPage.ts` |
-| What a token or link sees and writes | `apps/web/worker/agent/view.ts` |
+| What a token or link sees and writes | `apps/web/worker/agent/view.ts`, which names the four parts: reads `viewReads.ts`, reviews and releases `viewWrites.ts`, third-party values `externalValues.ts`, review links `reviewLinks.ts`; what each event holds is core's `outsideWrites.ts` |
 | Per-organization reads and writes, limits | `apps/web/worker/agent/org.ts`, in the `OrgSnapshot` Durable Object |
 | MCP | `apps/web/worker/agent/mcp.ts` |
-| Admin controls: the operations, their schemas, what each does, what they answer | `apps/web/worker/agent/adminOps.ts`, `adminSchemas.ts` (checked by `adminSchema.ts`), `adminBuild.ts`, `adminView.ts` |
+| Admin controls: the operations, their schemas, what each does, what they answer | `apps/web/worker/agent/adminOps.ts`, `adminSchemas.ts` (checked by `adminSchema.ts`), `adminBuild.ts`, `adminView.ts`; organization events from core's `orgCommands.ts`, as the app builds them |
 | Admin controls: scopes, and writing a change (ids, clock, pages, refusals) | `apps/web/worker/agent/adminScopes.ts`, `admin.ts`; `adminStore` in `store.ts` |
 | Admin controls in the database: scopes, the end date, the token's door | `supabase/migrations/20261201010000_api_admin.sql` (`append_events_for_token`, `library_put_document_for_token`, `library_documents_for_token`), `server/apiAdminSmoke.sql` |
 | `/connect` | `apps/web/worker/agent/connectPage.ts` |
 | Voice note checks | `apps/web/worker/agent/voice.ts` |
 | Tables (service role only) | `supabase/migrations/20261008000000_api_tokens.sql`, `20261008140000_review_links_releases.sql`, `20261013120000_api_webhooks.sql` (also the poke) |
 | When the server received it (`uploadedAt`, `v2UploadedAt`) | `received_times` in `supabase/migrations/20261029160000_received_times.sql`, asked once a page (`receivedTimes` in `apps/web/worker/agent/store.ts`) and remembered by the organization's object (`agent/org.ts`); v2's stamps kept by the import (`v2_import.stamps`, `Fact.stamps` in `packages/v2-import`) |
-| Recorded or uploaded (`origin`) | `wantOrigin` in `apps/web/worker/agent/view.ts`, from the import's `upload:<hash>` stamps (`webUploaded` in `packages/v2-import/src/rows.ts`) |
+| Recorded or uploaded (`origin`) | `wantOrigin` in `apps/web/worker/agent/viewReads.ts`, from the import's `upload:<hash>` stamps (`webUploaded` in `packages/v2-import/src/rows.ts`) |
 | Approved version, releases, links per step | core `approvedVersion`, `releasesOf`, `stepAllowsLinks`; events `v1.VersionReleased`, `v1.FlowStepLinksSet` |
 | Tests | `apps/web/test/agentApi.test.ts`, `apps/web/test/agentAdmin.test.ts` (the admin controls), `packages/core/test/externalReview.test.ts` |

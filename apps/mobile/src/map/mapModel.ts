@@ -77,7 +77,7 @@ export function filterLabel(f: MapFilter): string {
 }
 
 /** How many passages match a filter, as a book's spoken label says it: "3 with feedback". */
-export function matchingWords(f: MapFilter, count: number): string {
+function matchingWords(f: MapFilter, count: number): string {
   switch (f) {
     case 'all': return t('map.passages', { count });
     case 'feedback': return t('map.matching.feedback', { count });
@@ -89,7 +89,7 @@ export function matchingWords(f: MapFilter, count: number): string {
 }
 
 /** What each tone is called, for a tile's spoken label. */
-export function toneLabel(tone: ChapterTone): string {
+function toneLabel(tone: ChapterTone): string {
   switch (tone) {
     case 'done': return t('map.tones.done');
     case 'feedback': return t('map.tones.feedback');
@@ -128,7 +128,7 @@ export function languageEntries(state: LanguageState, lines: PassageLines): Entr
 }
 
 /** What this person may do on a language, as the highlights ask for it. */
-export interface MapCaps { canRecord: boolean; canReview: boolean }
+interface MapCaps { canRecord: boolean; canReview: boolean }
 
 /** Passages with something for this person on My Work: marked on the map, not listed (ADR-017). */
 export function forYouIds(state: LanguageState | null, lines: PassageLines, actorId: string, caps: MapCaps): Set<string> {
@@ -152,7 +152,7 @@ export function flowLabel(state: LanguageState): string {
   return flow.steps.length ? flow.name : t('map.noFlow');
 }
 
-export function languageCode(org: OrgState | null, languageId: string): string {
+function languageCode(org: OrgState | null, languageId: string): string {
   return (languageInfo(org, languageId)?.code || languageId).slice(0, 3).toUpperCase();
 }
 
@@ -251,7 +251,7 @@ export function stageRamp(n: number): string[] {
   });
 }
 
-export interface FunnelRow { label: string; n: number; color: string; checkpoint: boolean }
+interface FunnelRow { label: string; n: number; color: string; checkpoint: boolean }
 
 /** The funnel's rows, in flow order: recorded, each step cleared, then done (when there are steps). `doneColor` is the green of done. */
 export function funnelRows(p: LanguageProgress, stepNames: string[] | undefined, doneColor: string): FunnelRow[] {

@@ -15,8 +15,8 @@ const OPEN = '0d000000-0000-4000-8000-000000000002';
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const part = (o: unknown) => b64(new TextEncoder().encode(JSON.stringify(o)));
 const params = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' } as const;
-const github = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
-const stranger = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
+const github = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
+const stranger = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
 const jwk = { ...(await crypto.subtle.exportKey('jwk', github.publicKey)), kid: 'k1' };
 
 const goodClaims = {
@@ -236,6 +236,13 @@ describe('handleTutorialReview', () => {
     expect((await handleTutorialReview(req('POST', 'good', review({ runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/999' })), d)).status).toBe(400);
     expect(sent).toEqual([]);
     expect(runs).toEqual([{ job: 'tutorial_review', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'bad_review' }]);
+  });
+
+  it('records a look the database failed to keep as the review\'s error run, by its class and code', async () => {
+    const failure = Object.assign(new Error('ops_tutorial_reviewed: deadlock detected'), { name: 'DbError', op: 'ops_tutorial_reviewed', code: '40P01' });
+    const { d, runs } = deps({ reviewed: async () => { throw failure; } });
+    await expect(handleTutorialReview(req('POST', 'good', review()), d)).rejects.toBe(failure);
+    expect(runs).toEqual([{ job: 'tutorial_review', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_tutorial_reviewed:40P01' }]);
   });
 
   it('records a look with ids the database did not know as partial', async () => {

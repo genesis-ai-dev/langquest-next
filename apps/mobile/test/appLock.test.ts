@@ -50,7 +50,7 @@ vi.mock('expo-sqlite/kv-store', () => ({
   }
 }));
 vi.mock('react-native', () => ({ Keyboard: { dismiss: () => { fake.dismissed++; } } }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/server/lock', () => ({
   lockWays: async () => fake.ways,
   checkPattern: async (_actorId: string, dots: number[]) => { fake.checked.push(dots.join('-')); return dots.length >= 5 ? { kind: 'ok' } : { kind: 'wrong' }; },

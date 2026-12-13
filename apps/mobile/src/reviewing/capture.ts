@@ -5,12 +5,12 @@
 // the screen walks through (REV-0, ADR-029). No React and
 // no I/O here, so it is tested directly (test/reviewCapture.test.ts).
 import {
-  notePart, noteHelp, replyOf,
+  clockMs, notePart, noteHelp, replyOf,
   type Card, type KindDef, type NoteAnchor, type PassageState,
   type RequestView, type ReviewView, type SourcedQuestion, type Version
 } from '@langquest-next/core';
 import { currentLanguage, t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, nameInSentence } from '../i18n/format';
 import { partLabel } from '../recording/model';
 import type { Unheard } from '../audio/clipReachModel';
 
@@ -24,7 +24,7 @@ export function cantAnswerReasons(): string[] {
 }
 
 /** A yes/no answer as the record keeps it ("Yes", "No"): stored words, shown through `yesNoLabel`. */
-export type YesNo = 'Yes' | 'No';
+type YesNo = 'Yes' | 'No';
 // i18n-ignore: the values a yes/no answer is stored with in the event log; yesNoLabel shows them
 export const YES_NO: readonly YesNo[] = ['Yes', 'No'];
 
@@ -166,24 +166,11 @@ export function nextLabel(stage: Stage): string {
 }
 
 /**
- * A kind's name as the simple screens say it under the passage: "Community
- * check", "Peer review". Words after the first lose their capital unless
- * they are an abbreviation ("FIA check" stays). That is English's title
- * case undone; other languages write their names as they are said, so the
- * name is shown as it is.
- */
-export function kindLabel(name: string): string {
-  if (currentLanguage() !== 'en') return name;
-  const words = name.trim().split(/\s+/);
-  return words.map((w, i) => (i === 0 || w.length < 2 || w === w.toUpperCase() ? w : w.charAt(0).toLowerCase() + w.slice(1))).join(' ');
-}
-
-/**
  * A kind's name inside an English sentence ("For a peer review that
  * happened..."): lower case in English, as it is in other languages.
  */
 export function kindInSentence(name: string): string {
-  return currentLanguage() === 'en' ? name.toLowerCase() : name;
+  return currentLanguage() === 'en' ? nameInSentence(name) : name;
 }
 
 /** The question the Decide stage asks, by kind (the shipped kinds; anything else asks whether it is clear). */
@@ -219,11 +206,8 @@ export function firstOpenAt(questions: SourcedQuestion[], answers: Answers, skip
   return questions.findIndex((q) => !canLeave(q, answers, skipped, voice));
 }
 
-/** "0:14", as the record writes it (stored answers and note anchors); screens show formatClock. */
-export function clockMs(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
+/** "0:14", as the record writes it (stored answers and note anchors); screens show formatClock. Core holds it, for the server too. */
+export { clockMs, partAt } from '@langquest-next/core';
 
 /** Typed words, a clip said aloud, or both, as the record keeps them: the clip is recording `n` of the review. */
 function namedClip(typed: string | undefined, clip: VoiceAnswer, n: number): string {
@@ -345,12 +329,16 @@ export interface AnchorLook {
   help?: (key: string) => string | undefined;
   /** Who wrote the note a reply answers. */
   author?: (noteId: string) => string | undefined;
+  /** A verse ("15:20") as the passage names it ("20"); docs/decisions/2026-12-03-a-note-says-what-it-is-on.md. */
+  verse?: (key: string) => string | undefined;
+  /** A study step's title. */
+  step?: (guideId: string, stepId: string) => string | undefined;
 }
 
 /**
  * What a note is about, as the demo says it: "Verse 4", "Key term · Shepherd",
  * "Whole passage", and for what a check shows (decisions.md 149) "Part 2 · 0:04",
- * a help's name, or "Reply to Tom".
+ * "Part 2 · 0:04 · Verse 20", a help's name, "Study · Step 1", or "Reply to Tom".
  */
 export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
   const reply = replyOf(anchor);
@@ -361,7 +349,7 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
   const part = notePart(anchor);
   if (part) {
     const n = look.partN?.(part.takeId, part.part);
-    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at]);
+    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at, part.verse && verseText(part.verse, look)]);
   }
   const help = noteHelp(anchor);
   if (help) return t('review.capture.anchor.help', { help: look.help?.(help) ?? t('review.capture.anchor.aHelp') });
@@ -373,8 +361,16 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
       const n = look.versionN(anchor.takeId);
       return n ? t('review.capture.anchor.version', { n }) : t('review.capture.anchor.aVersion');
     }
-    case 'study': return t('review.capture.anchor.study');
+    case 'study': {
+      const step = look.step?.(anchor.guideId, anchor.stepId);
+      return step ? t('review.capture.anchor.studyStep', { step }) : t('review.capture.anchor.study');
+    }
   }
+}
+
+/** "Verse 20" for the verse of a part a note is on. */
+function verseText(key: string, look: Pick<AnchorLook, 'verse'>): string {
+  return t('review.capture.anchor.verse', { verse: look.verse?.(key) ?? key });
 }
 
 /** A reply to a note (decisions.md 149): on what the note is on, answering it, so an app from before replies shows it there. */
@@ -383,42 +379,6 @@ export function replyAnchor(n: { id: string; anchor: NoteAnchor }): NoteAnchor {
   return { ...on, replyTo: n.id };
 }
 
-/** "0:14" or "1:02:05" as written by `clockMs`, in milliseconds; null when it is not a clock. */
-export function clockToMs(clock: string): number | null {
-  const m = /^(?:(\d+):)?(\d+):(\d{2})$/.exec(clock.trim());
-  if (!m) return null;
-  return ((Number(m[1] ?? 0) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000;
-}
-
-/**
- * Where a note on a part sits in the whole version (decisions.md 149): the
- * parts before it, then how far into it. Null when the part is not one of
- * the version's. The reviewer hears and names the whole; the note keeps the
- * part, so whoever fixes it records over that part.
- */
-export function momentIn(hashes: readonly string[], lengths: ReadonlyMap<string, number>, part: string, at: string | undefined): number | null {
-  const i = hashes.indexOf(part);
-  if (i < 0) return null;
-  const before = hashes.slice(0, i).reduce((n, h) => n + (lengths.get(h) ?? 0), 0);
-  return before + (at ? clockToMs(at) ?? 0 : 0);
-}
-
-/**
- * The part playing `ms` into a version whose parts last `lengths` (in order),
- * and how far into that part: where a note from the big player goes
- * (decisions.md 149). Past the end is the last part; lengths not known yet
- * put it on the first.
- */
-export function partAt(lengths: readonly number[], ms: number): { index: number; atMs: number } {
-  if (lengths.length === 0 || lengths.every((l) => !(l > 0))) return { index: 0, atMs: Math.max(0, ms) };
-  let start = 0;
-  for (let i = 0; i < lengths.length; i++) {
-    const end = start + Math.max(0, lengths[i] ?? 0);
-    if (ms < end || i === lengths.length - 1) return { index: i, atMs: Math.max(0, Math.min(ms, end) - start) };
-    start = end;
-  }
-  return { index: 0, atMs: 0 };
-}
 
 // ---- a session that already happened (REV-6) ------------------------------------------------------
 

@@ -13,11 +13,11 @@ type PushError = 'no_token' | 'http_4xx' | 'http_5xx' | 'timeout' | 'unreachable
 /** What one push delivery pass did, for its job run. */
 export interface PushCounts {
   claimed: number;
-  /** Every phone of the person accepted it. */
+  /** Every phone of the person has accepted it, in this pass or an earlier one. */
   sent: number;
   /** The person's phones were unregistered between the claim and the send. */
   noToken: number;
-  /** A send was refused or never answered; the row is tried again when its lease runs out. */
+  /** A send was refused or never answered; the phones that did not accept it are tried again later, ten times at most. */
   failed: number;
   /** Failed rows by their code. */
   failHttp4xx: number;
@@ -32,6 +32,34 @@ export interface PushCounts {
   receiptErrors: number;
   /** 1 when Expo's receipts could not be read this pass (they are read again next time). */
   receiptsError: number;
+}
+
+/**
+ * What a pass that did not do all its work says went wrong: the failure most
+ * of its sends ended in, or `receipts_unread` when every send went and only
+ * Expo's receipts could not be read. Null for a pass with nothing wrong.
+ */
+export function pushFailureClass(p: PushCounts): string | null {
+  if (p.failed > 0) {
+    const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
+    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+  }
+  return p.receiptsError ? 'receipts_unread' : null;
+}
+
+/**
+ * A call without the right secret leaves an `unauthorized` run, at most one a
+ * minute per isolate: when the secret pg_cron sends and the function's differ
+ * (a rotation half done), every pass is refused, and the job looked only
+ * stale; but anyone may call the function, so a stranger's calls cannot fill
+ * diag.job_runs.
+ */
+export const UNAUTHORIZED_EVERY_MS = 60_000;
+let unauthorizedAt = -Infinity;
+export function unauthorizedRunDue(now: number): boolean {
+  if (now - unauthorizedAt < UNAUTHORIZED_EVERY_MS) return false;
+  unauthorizedAt = now;
+  return true;
 }
 
 const FAIL_COUNT = {
@@ -57,6 +85,17 @@ async function recordPushes(service: SupabaseClient, results: { id: string; erro
   }
 }
 
+/** The phones Expo has already taken this notification for, so a try for one that refused it does not reach the others again. */
+async function phonesThatHave(service: SupabaseClient, notificationId: string): Promise<ReadonlySet<string>> {
+  const found = await service.from('push_receipts').select('token').eq('notification_id', notificationId);
+  check(found, 'push_receipts');
+  return new Set(((found.data ?? []) as { token: string }[]).map((r) => r.token));
+}
+
+/** A receipt is read once Expo has had a quarter of an hour to reach the phone, and not after the day Expo keeps it. */
+const RECEIPT_AFTER_MS = 15 * 60_000;
+const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
+
 /** Push contains no language name or personal content on the lock screen. */
 export async function deliverPushes(service: SupabaseClient, fetcher = fetch): Promise<PushCounts> {
   const counts: PushCounts = {
@@ -68,7 +107,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
   const results: { id: string; error: PushError | null }[] = [];
   try {
     // Every claimed person's phones in one query, not one per row.
-    const rows: { id: string; profile_id: string }[] = claimed.data ?? [];
+    const rows: { id: string; profile_id: string; push_attempts?: number }[] = claimed.data ?? [];
     const tokensOf = new Map<string, { token: string }[]>();
     if (rows.length) {
       const found = await service.from('push_tokens').select('token,profile_id')
@@ -89,7 +128,9 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         continue;
       }
       let error: keyof typeof FAIL_COUNT | null = null;
+      const had = row.push_attempts ? await phonesThatHave(service, row.id) : null;
       for (const { token } of tokens.data) {
+        if (had?.has(token)) continue;
         // One phone that does not answer is that row's failure, not the pass's.
         let response: Response;
         try {
@@ -130,8 +171,10 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
     // What went out is marked even when the pass stops part way, so it is not sent again.
     await recordPushes(service, results);
   }
-  const receipts = await service.from('push_receipts').select('*')
-    .lt('created_at', new Date(Date.now() - 15 * 60_000).toISOString()).limit(100);
+  const receipts = await service.from('push_receipts').select('*').is('read_at', null)
+    .lt('created_at', new Date(Date.now() - RECEIPT_AFTER_MS).toISOString())
+    .gt('created_at', new Date(Date.now() - RECEIPT_UNTIL_MS).toISOString())
+    .order('created_at').limit(100);
   check(receipts, 'push_receipts');
   if (!receipts.data?.length) return counts;
   let response: Response;
@@ -152,7 +195,9 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
   }
   const result = await response.json();
   const back: { id: string; error: PushError }[] = [];
-  const read: string[] = [];
+  /** Receipts that say the phone has it, kept so it is not sent again; and those that say it has not. */
+  const has: string[] = [];
+  const hasNot: string[] = [];
   for (const receipt of receipts.data) {
     const status = result.data?.[receipt.ticket_id];
     if (!status) continue;
@@ -160,14 +205,16 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
     if (status.details?.error === 'DeviceNotRegistered') {
       check(await service.from('push_tokens').delete().eq('token', receipt.token), 'push_tokens');
       counts.unregistered += 1;
+      hasNot.push(receipt.ticket_id);
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
-    }
-    read.push(receipt.ticket_id);
+      hasNot.push(receipt.ticket_id);
+    } else has.push(receipt.ticket_id);
   }
   // Back to pending before the receipts go, so a failure here leaves them to be read again.
   await recordPushes(service, back);
-  for (const ticketId of read) check(await service.from('push_receipts').delete().eq('ticket_id', ticketId), 'push_receipts');
+  if (hasNot.length) check(await service.from('push_receipts').delete().in('ticket_id', hasNot), 'push_receipts');
+  if (has.length) check(await service.from('push_receipts').update({ read_at: new Date().toISOString() }).in('ticket_id', has), 'push_receipts');
   return counts;
 }

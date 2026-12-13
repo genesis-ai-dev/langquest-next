@@ -63,6 +63,10 @@ export function cardWordProblems(text, { max = LIMITS.line } = {}) {
   if (passive) out.push(`Uses the passive voice ("${passive}"). Say who does the action first ("The filming draws the light").`);
   const first = /^(it|this|that|these|those|they)\b/i.exec(t);
   if (first) out.push(`Starts with "${first[1]}". Start with the name of the thing, so a person who reads only this line knows what it is about.`);
+  // "It" and "they" as the one who acts, past the first word: a reader cannot tell which thing it is (Caleb Koster,
+  // 2026-12-04, LAN-381: "does 'it' mean the Swahili Bible or the team?"). As the object ("people see it") it may stay.
+  const actor = sentencesOf(t).slice(first ? 1 : 0).map((s) => /^(it|they)\b/i.exec(s)?.[1] ?? /(?:,|;|\b(?:and|but|so|because|when|if|until|while|then|after|before))\s+(it|they)\b/i.exec(s)?.[1]).find(Boolean);
+  if (actor) out.push(`Says "${actor}" for the thing that acts. Say its name again ("the Swahili Bible", "the team"), so a reader knows which thing it is.`);
   for (const [n, s] of sentencesOf(t).entries()) {
     const w = wordsOf(s).length;
     if (w > LIMITS.sentence) out.push(`Sentence ${n + 1} has ${w} words. Use ${LIMITS.sentence} or fewer: one fact in each sentence.`);
@@ -102,7 +106,7 @@ export const WHY_STOPPED = {
   noAccess: { label: 'Claude did not have access', says: 'Claude made the change, but GitHub did not let Claude open the pull request. A key or a permission is missing.',
     youCan: 'Ask Claude in a project thread to repair the access. Then press "Try again".', act: 'retry' },
   broke: { label: 'The job stopped with an error', says: 'The job that writes the change stopped with an error before the end.',
-    youCan: 'Press "Try again". If it stops again, ask Claude in a project thread to look at the job.', act: 'retry' },
+    youCan: 'Press "Try again". If the job stops again, ask Claude in a project thread to look at the job.', act: 'retry' },
   unknown: { label: 'No reason recorded', says: 'Claude did not record why it stopped. Its last note is under Details.',
     youCan: 'Read Details. Then press "Try again", or tell Claude what to do instead.', act: 'retry' }
 };

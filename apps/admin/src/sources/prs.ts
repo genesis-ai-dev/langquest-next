@@ -9,7 +9,7 @@ import { githubApi, type GitHubEnv } from './githubApi';
  * Only numbers, titles, text and times are kept, never a login.
  */
 
-export interface PrInfo {
+interface PrInfo {
   number: number;
   /** The title without "release/ios: ", "(#565)", "LAN-12: " or "(LAN-12)". */
   title: string;

@@ -514,7 +514,7 @@ describe('nearby files: serving and the third worker (5.6)', () => {
     session.close();
   });
 
-  it('takes a session\'s files one at a time on link up, and stops when room runs out or the session says so', async () => {
+  it('takes a session\'s files in their order on link up, and stops when room runs out or the session says so', async () => {
     const { session, moves, disk } = await setUp();
     session.start();
     const got: string[] = [];
@@ -541,6 +541,162 @@ describe('nearby files: serving and the third worker (5.6)', () => {
   });
 });
 
+// 2026-12-11: each file waited for the one before to be asked for, sent, checked and written down, with the link idle between.
+describe('nearby files: three asked for at once', () => {
+  /** A teammate that answers when told: `fetch` waits in `out` until `land` or `drop` settles it. */
+  function teammatesPhone(moves: Awaited<ReturnType<typeof setUp>>['moves']) {
+    const out = new Map<string, { land(): Promise<void>; drop(error: Error): void }>();
+    const asked: string[] = [];
+    const fetch = (file: WantedFile, stage: { stagingUri: string }) => new Promise<void>((resolve, reject) => {
+      asked.push(file.hash);
+      out.set(file.hash, {
+        land: async () => { out.delete(file.hash); await moves.landed(file, stage.stagingUri, MB); resolve(); },
+        drop: (error) => { out.delete(file.hash); reject(error); }
+      });
+    });
+    return { out, asked, fetch };
+  }
+  const recordings = (chars: string): WantedFile[] => [...chars].map((c) => ({ hash: H(c), format: 'm4a', group: 'review' }));
+  const soon = () => new Promise((r) => setTimeout(r, 20));
+  const going = { linkUp: () => true, stop: () => false };
+
+  it('asks for three and one more as each lands, in order, and ends once the last has landed', async () => {
+    const { session, moves } = await setUp();
+    session.start();
+    const them = teammatesPhone(moves);
+    let ended = false;
+    const took = moves.take!({ list: recordings('12345'), fetch: them.fetch, ...going }).then((r) => { ended = true; return r; });
+    await until(() => them.asked.length === 3);
+    await soon();
+    expect(them.asked).toEqual([H('1'), H('2'), H('3')]);
+    await them.out.get(H('1'))!.land();
+    await until(() => them.asked.length === 4);
+    await them.out.get(H('2'))!.land();
+    await until(() => them.asked.length === 5);
+    // Every file is asked for, and the first to land of the last three must not end the job.
+    await them.out.get(H('4'))!.land();
+    await soon();
+    expect(ended).toBe(false);
+    await them.out.get(H('3'))!.land();
+    await soon();
+    expect(ended).toBe(false);
+    await them.out.get(H('5'))!.land();
+    expect(await took).toEqual({ noRoom: false, short: 0 });
+    expect(them.asked).toEqual(['1', '2', '3', '4', '5'].map(H));
+    session.close();
+  });
+
+  it('once the session says stop, or room runs out, asks for no more and waits for those it asked for', async () => {
+    for (const why of ['stop', 'room'] as const) {
+      const { session, moves, disk } = await setUp();
+      session.start();
+      const them = teammatesPhone(moves);
+      const stopped = { now: false };
+      let ended = false;
+      const took = moves.take!({ list: recordings('123456'), fetch: them.fetch, linkUp: () => true, stop: () => stopped.now }).then((r) => { ended = true; return r; });
+      await until(() => them.asked.length === 3);
+      if (why === 'stop') stopped.now = true;
+      else disk.free = 100 * MB;
+      await them.out.get(H('1'))!.land();
+      await soon();
+      expect(them.asked).toHaveLength(3);
+      expect(ended).toBe(false);
+      await them.out.get(H('2'))!.land();
+      await them.out.get(H('3'))!.land();
+      expect(await took).toEqual({ noRoom: why === 'room', short: 0 });
+      expect(them.asked).toHaveLength(3);
+      session.close();
+    }
+  });
+
+  it('a link that drops with three on the way ends the job once, with the drop, and the next session asks afresh', async () => {
+    const { session, moves } = await setUp();
+    session.start();
+    const them = teammatesPhone(moves);
+    const took = moves.take!({ list: recordings('1234'), fetch: them.fetch, ...going });
+    await until(() => them.asked.length === 3);
+    const drop = new Error('dropped');
+    for (const out of [...them.out.values()]) out.drop(drop);
+    await expect(took).rejects.toBe(drop);
+    const again = teammatesPhone(moves);
+    const next = moves.take!({ list: recordings('5'), fetch: again.fetch, ...going });
+    await until(() => again.asked.length === 1);
+    expect(again.asked).toEqual([H('5')]);
+    await again.out.get(H('5'))!.land();
+    expect(await next).toEqual({ noRoom: false, short: 0 });
+    expect(them.asked).toHaveLength(3);
+    session.close();
+  });
+
+  it('a file named twice in the list is asked for once: both would be written to one place', async () => {
+    const { session, moves } = await setUp();
+    session.start();
+    const them = teammatesPhone(moves);
+    const took = moves.take!({ list: [...recordings('1'), ...recordings('1')], fetch: them.fetch, ...going });
+    await until(() => them.asked.length === 1);
+    await soon();
+    expect(them.asked).toEqual([H('1')]);
+    await them.out.get(H('1'))!.land();
+    expect(await took).toEqual({ noRoom: false, short: 0 });
+    session.close();
+  });
+
+  it('keeps room for those on the way: none of the three may be written yet', async () => {
+    const { session, moves, reclaims, disk, samRecords } = await setUp();
+    for (const [i, c] of [...'123'].entries()) await samRecords(`r${i}`, 'Luke 2', H(c));
+    await session.sync();
+    session.start();
+    const them = teammatesPhone(moves);
+    // Short of twice the room kept free, so each file's own room is worked out.
+    disk.free = 900 * MB;
+    const before = reclaims.length;
+    const took = moves.take!({ list: recordings('123'), fetch: them.fetch, ...going });
+    await until(() => them.asked.length === 3);
+    const asks = reclaims.slice(before).filter((r) => r.lists.length === 1).map((r) => r.limits.minFreeBytes);
+    expect(asks).toHaveLength(3);
+    // Each is at least what the one before kept free.
+    expect(asks).toEqual([...asks].sort((a, b) => a - b));
+    for (const c of '123') await them.out.get(H(c))!.land();
+    await took;
+    session.close();
+  });
+
+  it('library files sharing the spare room come one at a time, so two never count on the same room', async () => {
+    const { session, moves } = await setUp({ libraryFilesKept: () => new Set(), guideFilesWanted: () => new Set([H('7'), H('8'), H('9')]) });
+    session.start();
+    const spare = (c: string): WantedFile => ({ hash: H(c), format: 'jpg', group: 'reference' });
+    const them = teammatesPhone(moves);
+    const took = moves.take!({ list: ['1', '2', '3'].map(spare), fetch: them.fetch, ...going });
+    for (const c of '123') {
+      await until(() => them.out.has(H(c)));
+      await soon();
+      expect([...them.out.keys()]).toEqual([H(c)]);
+      await them.out.get(H(c))!.land();
+    }
+    expect(await took).toEqual({ noRoom: false, short: 0 });
+    // A kept passage's need no spare room, so they go three at a time.
+    const needed = moves.take!({ list: ['7', '8', '9'].map(spare), fetch: them.fetch, ...going });
+    await until(() => them.out.size === 3);
+    for (const c of '789') await them.out.get(H(c))!.land();
+    await needed;
+    session.close();
+  });
+
+  it('counts "Holding" once for files that land together, not once each', async () => {
+    const { session, land, store, samRecords } = await setUp({ upload: NO_UPLOAD });
+    for (const [i, c] of [...'12345'].entries()) await samRecords(`r${i}`, 'Luke 2', H(c));
+    await session.sync();
+    const counts: number[] = [];
+    let last = session.status.holding;
+    session.subscribe(() => { if (session.status.holding !== last) { last = session.status.holding; counts.push(last); } });
+    for (const c of '12345') await land(H(c), MB);
+    await until(() => session.status.holding === 5);
+    expect(counts).toEqual([5]);
+    expect(store).toBeDefined();
+    session.close();
+  });
+});
+
 // 2026-11-24: a team's guides' pictures and audio go between teammates' phones, never a recording a document names.
 describe('nearby files: library files (5.12, 2026-11-24)', () => {
   const GUIDE = H('d');
@@ -560,7 +716,7 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     // A document naming this language's recording, or another's, gets nothing.
     expect(await reference.serve({ hash: MINE, format: 'm4a' })).toBeNull();
     expect(await reference.serve({ hash: OTHER_LANGUAGE, format: 'm4a' })).toBeNull();
-    expect(reference.lacking([{ hash: GUIDE, format: 'jpg' }, { hash: H('7'), format: 'jpg' }])).toEqual([{ hash: H('7'), format: 'jpg' }]);
+    expect(reference.lacking([{ hash: GUIDE, format: 'jpg' }, { hash: H('7'), format: 'm4a', kind: 'words' }])).toEqual([{ hash: H('7'), format: 'm4a', kind: 'words' }]);
     session.close();
   });
 
@@ -585,15 +741,33 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     session.close();
   });
 
-  it('a phone under a cover takes no team guide file (decision 171), and still serves what it holds', async () => {
+  // Carl, 2026-12-09: a phone that keeps one book is not filled with the others' guides; under a cover since decision 171.
+  it('no phone takes a guide file its kept passages do not need; key words\' audio only without a cover; it still serves what it holds', async () => {
     const worn = { now: true };
     const { session, moves, files, origins } = await setUp({ worn: () => worn.now });
     files.put(GUIDE, MB);
     await origins.add([GUIDE]);
-    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }])).toEqual([]);
+    const words = { hash: H('8'), format: 'm4a', kind: 'words' as const };
+    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }, words])).toEqual([]);
     expect(await moves.reference!.serve({ hash: GUIDE, format: 'jpg' })).not.toBeNull();
     worn.now = false;
-    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }])).toEqual([{ hash: H('7'), format: 'jpg' }]);
+    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }, words])).toEqual([words]);
+    session.close();
+  });
+
+  it('on a newcomer\'s join it takes every file the inviter offered, the work\'s as its kept passages\' and key words within the spare room', async () => {
+    const { session, moves, files, origins } = await setUp({ libraryFilesKept: () => new Set() });
+    files.put(H('6'), LIBRARY_SPARE_BYTES);
+    await origins.add([H('6')]);
+    const offered = [{ hash: H('7'), format: 'jpg' }, { hash: H('9'), format: 'mp3', kind: 'source' as const }, { hash: H('8'), format: 'm4a', kind: 'words' as const }, { hash: H('6'), format: 'jpg' }];
+    expect(moves.reference!.lacking(offered, { join: true })).toEqual(offered.slice(0, 3));
+    // The spare room is full: the work's files still come, as a kept passage's; key words wait.
+    expect(await moves.fetchFile({ hash: H('7'), format: 'jpg', group: 'reference' })).not.toBeNull();
+    expect(await moves.fetchFile({ hash: H('9'), format: 'mp3', group: 'reference' })).not.toBeNull();
+    expect(await moves.fetchFile({ hash: H('8'), format: 'm4a', group: 'reference' })).toBeNull();
+    // The next session is no join: the work's files are spare again until the app says a kept passage needs them.
+    expect(moves.reference!.lacking(offered)).toEqual([offered[2]]);
+    expect(await moves.fetchFile({ hash: H('7'), format: 'jpg', group: 'reference' })).toBeNull();
     session.close();
   });
 
@@ -609,13 +783,14 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
   });
 
   // The 2026-11-24 review (item 20): a team's guide files are known by passage now.
-  it('a kept passage\'s guide files are asked for first, and are the only ones a phone under a cover takes', async () => {
+  it('a kept passage\'s guide files are asked for first, and are the only guide files any phone takes', async () => {
     const worn = { now: false };
     const { session, moves } = await setUp({ guideFilesWanted: () => new Set([H('7')]), worn: () => worn.now });
-    const files = [{ hash: H('6'), format: 'jpg' }, { hash: H('7'), format: 'jpg' }];
-    expect(moves.reference!.lacking(files)).toEqual([files[1], files[0]]);
+    const words = { hash: H('5'), format: 'm4a', kind: 'words' as const };
+    const files = [{ hash: H('6'), format: 'jpg' }, words, { hash: H('7'), format: 'jpg' }];
+    expect(moves.reference!.lacking(files)).toEqual([files[2], words]);
     worn.now = true;
-    expect(moves.reference!.lacking(files)).toEqual([files[1]]);
+    expect(moves.reference!.lacking(files)).toEqual([files[2]]);
     session.close();
   });
 

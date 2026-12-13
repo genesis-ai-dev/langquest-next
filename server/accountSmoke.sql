@@ -2,10 +2,11 @@
 \set ON_ERROR_STOP on
 begin;
 select set_config('request.jwt.claim.sub','audit-admin',true);
+-- The admin holds translate: an invitation grants only privileges its issuer holds.
 do $$ declare r record; begin
   for r in select * from public.append_events('[
     {"id":"audit-o1","type":"v1.OrgCreated","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000001:000000:dU","payload":{"name":"Audit test"}},
-    {"id":"audit-o2","type":"v1.RoleDefined","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000002:000000:dU","payload":{"roleId":"admin","name":"Admin","privileges":["invite_members","manage_structure"]}},
+    {"id":"audit-o2","type":"v1.RoleDefined","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000002:000000:dU","payload":{"roleId":"admin","name":"Admin","privileges":["invite_members","manage_structure","translate"]}},
     {"id":"audit-o3","type":"v1.RoleDefined","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000003:000000:dU","payload":{"roleId":"translator","name":"Translator","privileges":["translate"]}},
     {"id":"audit-o4","type":"v1.MemberAdded","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000004:000000:dU","payload":{"profileId":"audit-admin","roleId":"admin","scope":{"level":"org"}}},
     {"id":"audit-o5","type":"v1.LanguageAdded","orgId":"audit-test-org","streamId":"_org","actorId":"audit-admin","deviceId":"dU","hlc":"000000000000005:000000:dU","payload":{"languageId":"L1","name":"Audit language","code":"aud","sourceCode":"eng"}}
@@ -43,8 +44,8 @@ end $$;
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','Please admit me');
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','Please admit me');
 select set_config('request.jwt.claim.sub','audit-admin',true);
-select public.decide_join_request('10000000-0000-0000-0000-000000000003',true,'translator');
-select public.decide_join_request('10000000-0000-0000-0000-000000000003',true,'translator');
+select public.decide_join_request_v2('10000000-0000-0000-0000-000000000003',true,'translator');
+select public.decide_join_request_v2('10000000-0000-0000-0000-000000000003',true,'translator');
 select set_config('request.jwt.claim.sub','audit-stranger',true);
 select public.create_join_request('audit-test-org','10000000-0000-0000-0000-000000000003','retry after lost response');
 -- Account ownership and cross-account privacy.
@@ -56,10 +57,23 @@ do $$ begin
   if not (public.get_user_state()->>'visionSeen')::boolean then raise exception 'vision missing'; end if;
   if (select count(*) from public.events where id='audit-stranger:vision') <> 1 then raise exception 'duplicate user event'; end if;
 end $$;
+-- Languages I know (20261208043000): the latest list comes back; the same list again is done; a bad code is refused.
+select public.record_user_event('audit-stranger:reads:1','v1.LanguagesKnownSet','{"languages":["eng","fra"]}');
+select public.record_user_event('audit-stranger:reads:2','v1.LanguagesKnownSet','{"languages":["eng","fra"]}');
+select public.record_user_event('audit-stranger:reads:3','v1.LanguagesKnownSet','{"languages":["hau"]}');
+do $$ begin
+  if public.get_user_state()->'languagesKnown' <> '["hau"]'::jsonb then raise exception 'known languages not read back'; end if;
+  if exists (select 1 from public.events where id='audit-stranger:reads:2') then raise exception 'same known languages kept twice'; end if;
+  begin
+    perform public.record_user_event('audit-stranger:reads:4','v1.LanguagesKnownSet','{"languages":["Not A Code"]}');
+    raise exception 'bad known language kept';
+  exception when sqlstate '22023' then null; end;
+end $$;
 select set_config('request.jwt.claim.sub','audit-outsider',true);
 set local role authenticated;
 do $$ begin
   if (public.get_user_state()->>'visionSeen')::boolean then raise exception 'private state leaked'; end if;
+  if public.get_user_state()->'languagesKnown' <> 'null'::jsonb then raise exception 'known languages leaked'; end if;
   if exists(select 1 from public.profiles where id='audit-stranger') then raise exception 'profile leaked'; end if;
   begin
     perform public._append_event_as('forged','audit-test-org','_org','v1.MemberAdded','service','server','{}');

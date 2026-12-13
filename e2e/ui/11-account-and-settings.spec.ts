@@ -27,11 +27,13 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, label: string) => button(page, new RegExp(`^${esc(label)}`));
 /** The screen's title. */
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, exact: typeof name === 'string' }).locator('visible=true').first();
+/** Me's Language row, not Languages I know under it. */
+const LANGUAGE_ROW = /^Language(?!s)/;
 /** A sheet's ✕ (the last Close on screen: the sheet is drawn over the screen). */
 const closeSheet = (page: Page) => button(page, 'Close');
 
 /** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
-const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English',
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I know', 'English',
   'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
 /** The running build, last on Me: a browser has the update line alone. */
 const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;
@@ -139,7 +141,7 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
   await expect(text(page, /^1 of \d+$/)).toBeVisible();
   await back(page).click();
   await backToMe();
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await expect(text(page, 'Choose the language LangQuest speaks to you in.')).toBeVisible();
   await expect(heading(page, 'Me')).toBeVisible();
   await closeSheet(page).click();
@@ -534,7 +536,7 @@ const LANGUAGES: [string, string | null][] = UI_LANGUAGES.map((l) => [
 
 async function openLanguageSheet(page: Page) {
   await openMe(page);
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await expect(text(page, 'Choose the language LangQuest speaks to you in.')).toBeVisible();
 }
 
@@ -633,6 +635,21 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
   await waitForApp(page);
   expect(loads).toBe(1);
   expect(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir])).toEqual(['ar', 'rtl']);
+  // Each switch's knob on its track: react-native-web drew an on knob past the track, over the row's words (the
+  // Arabic film of choose-the-app-language, 2026-12-09). The drawn switch is an input (a row that is a switch is
+  // not), whose first two siblings are the track and the knob.
+  await tab(page, 'me').click();
+  const switches = await page.locator('input[role="switch"]').locator('visible=true').all();
+  expect(switches.length).toBeGreaterThan(0);
+  for (const sw of switches) {
+    await sw.scrollIntoViewIfNeeded();
+    const [track, knob] = await sw.evaluate((el) => [...el.parentElement!.children].slice(0, 2).map((k) => {
+      const b = k.getBoundingClientRect();
+      return [b.left, b.right];
+    }));
+    expect(knob![0]).toBeGreaterThanOrEqual(track![0]! - 1);
+    expect(knob![1]).toBeLessThanOrEqual(track![1]! + 1);
+  }
   // The French catalog cannot be fetched: the app opens in English, with no raw keys.
   // The export asks for /i18n/fr.json?v=<build> (catalogs.web.ts), so the query is matched too.
   const french = /\/i18n\/fr\.json(\?|$)/;
@@ -648,7 +665,7 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
   expect(all).not.toMatch(/account\.me\.|\{\{/);
   await expectNoCrash(page);
   await page.unroute(french);
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await page.getByRole('radio', { name: /^Same as this browser/ }).click();
   await page.waitForLoadState('load');
   await waitForApp(page);

@@ -12,12 +12,10 @@ import { t } from '../i18n';
 import { Text } from '../ui/text';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
-import { GhostBtn, Ico, SearchField, type IconName } from '../ui/kit';
-import { ChoiceCard, Question, RadioRow } from '../admin/admin';
+import { GhostBtn, Ico, SearchField, type IconName, ChoiceCard, Question, RadioRow } from '../ui/kit';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
-import { readModule, registerLoader } from '../shell/lazyModules';
-import { languageLabel } from '../admin/adminModel';
-import { sameCodes } from '../reference/languages';
+import { readModule, registerLoader } from '../ui/lazyModules';
+import { sameCodes, languageLabel } from '../reference/languages';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { useNumberedBibles } from '../sources/useNumberedBibles';
 import {
@@ -37,7 +35,7 @@ export interface NumberingChoice {
 }
 
 /** Three facts side by side: how many books, Malachi's chapters, and whether psalm headings are numbered. */
-export function FactTiles(props: { facts: NumberingFacts | null }) {
+function FactTiles(props: { facts: NumberingFacts | null }) {
   const f = props.facts;
   if (!f) return null;
   return (

@@ -14,7 +14,7 @@ import { isSourceAudioUrl } from '@langquest-next/core';
  * Brain's files come through `/api/bible/file/...` (bible.ts), which checks
  * that FCBH lets us download them.
  */
-export interface SourceAudioDeps {
+interface SourceAudioDeps {
   /** The profile a Supabase access token belongs to, or null. */
   profileOf(token: string): Promise<string | null>;
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;

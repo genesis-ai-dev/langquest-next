@@ -26,3 +26,20 @@ Reverse if: a shard runs out of time (then measure again and split the
 slow file's tests, or give it its own runner), or Stryker learns to keep
 partial results, so one job could carry on from where the last night
 stopped.
+
+Amended (2026-12-04, Carl Sauder): the merged score now fails the night.
+From 2026-11-11, when Stryker's vitest runner went to 10.1.1, every scored
+night read 0% (16,970 mutants survived, none killed) and passed: 10.1 joins
+test names with `' > '` for vitest 5 itself, and the shim that had made 10.0
+match them (`stryker-names.ts`) turned every test filter into one that
+matched nothing, so no mutant ran a test. Nothing read the score, so three
+weeks went by. The shim is gone, and so is the setup file this config listed
+for 10.0; 10.1 adds its own. `nightly-mutation`'s merge now fails when no
+mutant was killed, and when the score over all of core is under
+`thresholds.break` in `stryker.config.json`, which a whole run on a laptop
+obeys too; no shard breaks alone. The floor, 68%, is about four points under
+the score a whole run on a laptop measured that day without the shim (71.86%:
+13,269 of 18,540 mutants killed, 54 timed out, in 42 minutes), and rises with
+it, as coverage's thresholds do. The
+shards' cache key names the Stryker and vitest versions and both configs, so
+results a broken setup recorded are not carried into a night that works.

@@ -6,15 +6,23 @@
  */
 const env = vi.hoisted(() => ({
   platform: { OS: 'web' as string },
+  /** The session supabase-js answers (null: none), and whether a sign-in is still saved. */
+  token: 'tok' as string | null,
+  saved: false,
   uploads: [] as { url: string; options: Record<string, unknown> }[],
+  downloads: [] as { url: string; options: Record<string, unknown> | undefined }[],
   tallied: [] as { dir: string; where: Record<string, string>; failed: boolean }[]
 }));
 
 vi.mock('react-native', () => ({ Platform: env.platform }));
 vi.mock('../src/server/supabase', () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } }, error: null }) } }
+  supabase: { auth: { getSession: async () => ({ data: { session: env.token ? { access_token: env.token } : null }, error: null }) } },
+  hasSavedSignIn: async () => env.saved
 }));
-vi.mock('expo-file-system', () => ({ File: class {}, UploadType: { BINARY_CONTENT: 0 } }));
+vi.mock('expo-file-system', () => ({
+  File: class { static async downloadFileAsync(url: string, _to: unknown, options?: Record<string, unknown>) { env.downloads.push({ url, options }); } },
+  UploadType: { BINARY_CONTENT: 0 }
+}));
 // The diagnostics recorder, with its tally seen here: what streamed play counts.
 vi.mock('../src/diagnostics/diagnostics', () => ({
   timedTransfer: async (dir: string, where: Record<string, string>, run: (t: object) => Promise<unknown>) => {
@@ -26,6 +34,10 @@ vi.mock('../src/storage/storedFile', () => ({
   mimeOf: () => 'audio/wav',
   hashOf: async () => 'h'.repeat(64)
 }));
+
+import { classifyTransferFailure } from '@langquest-next/sync';
+import { errorCode } from '../src/diagnostics/errorCode';
+import { ANSWER_WITHIN_MS } from '../src/server/sessionSafeFetch';
 
 const HASH = 'a'.repeat(64);
 const ref = { hash: HASH, format: 'wav' as const };
@@ -51,7 +63,10 @@ describe('blob transport', () => {
   beforeEach(() => {
     calls.length = 0;
     env.uploads.length = 0;
+    env.downloads.length = 0;
     env.tallied.length = 0;
+    env.token = 'tok';
+    env.saved = false;
     vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://next.example/');
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push({ url, init });
@@ -100,6 +115,20 @@ describe('blob transport', () => {
     expect(store.rechecks).toBe(2);
   });
 
+  it.each(['ios', 'web'])('a download is one request to the Worker, with the person\'s token (%s)', async (os) => {
+    // Why: it asked for a link first, a second trip to the server for every file of a language.
+    const { downloadBlob } = await load(os);
+    const kept: string[] = [];
+    const staged = { exists: false, delete: () => {}, bytes: async () => new Uint8Array([1]) };
+    const into = { stagingFor: () => staged, commitStaged: () => { kept.push('disk'); }, putVerified: async () => { kept.push('web'); } };
+    await downloadBlob('o', 'L1', { hash: 'h'.repeat(64), format: 'wav' }, into as never);
+    const asked = os === 'web' ? calls.map((c) => ({ url: c.url, options: c.init })) : env.downloads;
+    expect(asked.map((d) => d.url)).toEqual([`https://next.example/api/blobs/o/L1/${'h'.repeat(64)}.wav`]);
+    expect((asked[0]!.options as { headers: Record<string, string> }).headers['Authorization']).toBe('Bearer tok');
+    expect(calls).toHaveLength(os === 'web' ? 1 : 0);
+    expect(kept).toEqual([os === 'web' ? 'web' : 'disk']);
+  });
+
   it('a read link is the Worker\'s signed path on the Worker\'s address', async () => {
     const { streamUrl } = await load('ios');
     expect(await streamUrl('o', 'L1', ref)).toBe(`https://next.example/api/blobs/o/L1/${HASH}.wav?expires=1&sig=s`);
@@ -115,6 +144,58 @@ describe('blob transport', () => {
     expect(env.tallied[1]).toEqual({ dir: 'down', where: { orgId: 'o', streamId: 'L1', src: 'stream' }, failed: true });
     await expect(downloadBlob('o', 'L1', ref, store as never)).rejects.toThrow();
     expect(env.tallied).toHaveLength(2);
+  });
+
+  // Why: while renewing failed (offline, Supabase Auth busy) an expired token made every transfer
+  // fail as "Not signed in.", which the transfer tally files as a refused sign-in (401/403), so
+  // support went looking at sign-in for what was a phone with no connection.
+  it('while a saved sign-in waits to renew, a transfer fails as offline, not as signed out', async () => {
+    const { uploadBlob, streamUrl } = await load('web');
+    env.token = null;
+    env.saved = true;
+    const waiting = await uploadBlob('o', 'L1', ref, store as never).catch((e: unknown) => e);
+    expect(waiting).toBeInstanceOf(TypeError);
+    expect(classifyTransferFailure(waiting)).toBe('offline');
+    expect(errorCode(waiting)).toBe('unrenewed');
+    expect(calls).toHaveLength(0);
+    await expect(streamUrl('o', 'L1', ref)).rejects.toBeInstanceOf(TypeError);
+    // No sign-in saved at all: signed out, as before.
+    env.saved = false;
+    const out = await uploadBlob('o', 'L1', ref, store as never).catch((e: unknown) => e);
+    expect(classifyTransferFailure(out)).toBe('auth');
+  });
+
+  // Why: the web's download had no time limit, so one on a dead connection waited for ever and was never tallied.
+  it('a web download that gets no answer fails as a lost network does, in time, and a big file has its time', async () => {
+    const { downloadBlob } = await load('web');
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+        // The file's answer never comes; the stop is the only way out.
+        return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      });
+      const silent = downloadBlob('o', 'L1', ref, store as never).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS + 1);
+      const failed = await silent;
+      expect(classifyTransferFailure(failed)).toBe('offline');
+
+      // A 4 MB file whose body comes slowly is given the time its length needs, not two minutes.
+      let release: (bytes: Uint8Array) => void = () => {};
+      vi.stubGlobal('fetch', () => {
+        const body = new Promise<Uint8Array>((resolve) => { release = resolve; });
+        const res = new Response(null, { status: 200, headers: { 'content-length': String(4 * 1024 * 1024) } });
+        Object.defineProperty(res, 'arrayBuffer', { configurable: true, value: async () => (await body).buffer });
+        return Promise.resolve(res);
+      });
+      const slow = downloadBlob('o', 'L1', ref, { putVerified: async () => undefined } as never).then(() => 'done', (e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS * 2);
+      release(new Uint8Array([1]));
+      await vi.advanceTimersByTimeAsync(0);
+      // It came whole in time; its hash is the test's stand-in, so it is refused for that, not for time.
+      expect(String(await slow)).toMatch(/hash mismatch/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a refusal is a refusal, and a server fault is worth retrying', async () => {

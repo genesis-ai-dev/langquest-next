@@ -27,6 +27,14 @@ describe('validateEvent guards the append-only log', () => {
     expect(validateEvent({ ...role, payload: { roleId: 'r', name: 'R', privileges: ['rule_the_world'] } } as never)).toMatch(/privileges/);
   });
 
+  it('refuses sharing a Bible from the Digital Bible Library, and takes not sharing it', () => {
+    const e = [...buildFixture(), ...buildOrgFixture()].find((x) => x.type === 'v1.LibrarySharingSet')!;
+    const share = (itemId: string, shared: boolean) => validateEvent({ ...e, payload: { ...(e.payload as object), itemId, shared, subscribable: shared } } as never);
+    expect(share('dbl.swh.0123456789abcdef', true)).toMatch(/Digital Bible Library/);
+    expect(share('dbl.swh.0123456789abcdef', false)).toBeNull();
+    expect(share('aquifer-bible.hin.irv', true)).toBeNull();
+  });
+
   it('accepts only an org scope or a language scope that names its language', () => {
     // Why: privileges are computed per scope; a scope the fold cannot read
     // (a retired partition or lane scope, a language with no id) would grant

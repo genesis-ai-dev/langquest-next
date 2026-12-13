@@ -25,7 +25,7 @@ export interface SplitSpec {
 }
 
 /** Beside a list with nothing open: an icon and what tapping a row will show. Read in the language showing. */
-export interface PaneEmpty {
+interface PaneEmpty {
   icon: IconName;
   readonly title: string;
   readonly sub: string;

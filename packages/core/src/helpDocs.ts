@@ -17,6 +17,7 @@
  * Pure: shapes, validation and placement, like libraryDocs.ts.
  */
 import { mapRange, type VerseRange, type VersificationDoc } from './versification';
+import type { LanguoidRef } from './libraryDocs';
 
 /** One note, question or picture, on one place in a book. */
 export interface HelpRow {
@@ -44,8 +45,8 @@ export interface HelpBookDoc {
   deps: string[];
 }
 
-export type HelpsKind = 'notes' | 'questions' | 'pictures';
-export const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
+type HelpsKind = 'notes' | 'questions' | 'pictures';
+const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
 
 /**
  * A set of notes, questions or pictures, book by book, placed in `versification`. Each
@@ -60,6 +61,8 @@ export interface HelpsDoc {
   description?: string;
   /** ISO 639-3 language its words are in. */
   language: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   /** The work it is, the same in every language ("AOSN"): one set chosen with its language, as FIA's guides are (decision 84). */
   pattern?: string;
   /** Who it is from and its licence, as readers see it. */
@@ -71,12 +74,10 @@ export interface HelpsDoc {
   deps: string[];
 }
 
-export type HelpDoc = HelpsDoc | HelpBookDoc;
-
 // ---- places -------------------------------------------------------------------------
 
 /** A row's place, read: a verse range, a whole chapter, or an introduction. */
-export type HelpPlace =
+type HelpPlace =
   | { kind: 'verses'; chapter: number; verse: number; endChapter: number; endVerse: number }
   | { kind: 'chapter'; chapter: number }
   | { kind: 'intro'; chapter: number | 'front' };

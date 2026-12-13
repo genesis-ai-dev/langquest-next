@@ -133,8 +133,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
 
     /** A's three recordings, which B (once it keeps their passage) needs; neither phone has any in holdings, as when the server has them. */
-    const keptFromA = async () => {
-      const [a, b] = await rooms(2, [WIFI, WIFI]);
+    const keptFromA = async (oa: Parameters<typeof roomFor>[3] = WIFI, ob = oa) => {
+      const [a, b] = await rooms(2, [oa, ob]);
       const hashes: string[] = [];
       for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
       for (const r of [a!, b!]) r.phone.files.held = async () => [];
@@ -178,6 +178,36 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       const sessions = air.pipes.length;
       for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
       expect(air.pipes.length).toBe(sessions);
+    });
+
+    // 2026-12-07 (LAN-388): recording cuts the session under way, and the phone recording counted the pair as up to date.
+    // Only its teammate met again, and where the tags said the recording phone connects, only after `waitToConnectMs`.
+    it.each(['sender', 'receiver'] as const)('a session cut because the %s began recording is met again by the tags, and the rest come', async (who) => {
+      // The phone that does not record waits an hour before it connects where it is not the lower tag, so in one of the two
+      // cases only the recording phone can bring the two together again soon: it must count the cut too.
+      const waitLong = { ...WIFI, room: { ...WIFI.room, tunables: { waitToConnectMs: 60 * 60_000 } } };
+      const { a, b, hashes } = who === 'sender' ? await keptFromA(WIFI, waitLong) : await keptFromA(waitLong, WIFI);
+      const recorder = who === 'sender' ? a : b;
+      // B gains a file of its own too, so either phone has a reason to meet now, and the lower tag connects at once.
+      shelf.set(`${b.phone.who.deviceId}/f00e`, new Uint8Array([2]));
+      b.phone.files.here.add('f00e');
+      const landed = b.phone.files.landed.bind(b.phone.files);
+      let cut = false;
+      b.phone.files.landed = async (file, staging, size) => {
+        await landed(file, staging, size);
+        if (!cut) {
+          cut = true;
+          await recorder.room.hold(true);
+        }
+      };
+      for (let i = 0; i < 40 && !cut; i++) await turn(air, time, [a, b]);
+      expect(cut).toBe(true);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(false);
+      await recorder.room.release();
+      // A few minutes at most: the back-off, never the hour a phone that is not the lower tag waits before it connects.
+      for (let i = 0; i < 90 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
     });
 
     it('a pair whose link goes before anything moves tries a few times, backed off, then waits for its summaries', async () => {
@@ -583,6 +613,54 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     for (let i = 0; i < 5; i++) await turn(air, time, [a!, b!]);
     expect(air.pipes.length).toBe(1);
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
+  });
+
+  // 2026-12-10, Carl's test of two Android tablets: the header's button said "needs you" a few times and then stopped by
+  // itself. A phone's salt turns every few minutes and at each start of Find; a teammate listening in bursts at "Up to
+  // date" echoes the new salt only at its next burst. The wait before a tap counted from when the teammate was first heard,
+  // long before, so "A teammate may be nearby" came at once for a teammate met minutes ago, and went with its next echo.
+  describe('a teammate that answered, whose echo lapses as this phone\'s salt turns', () => {
+    const LONG = { room: { idleLimitMs: Number.POSITIVE_INFINITY } };
+
+    /** Ana and Sam meet and are up to date, heard well past `tapAfterMs`; then Sam's phone stops hearing Ana's and her salt turns twice. */
+    const lapsed = async () => {
+      const [a, b] = await rooms(2, [LONG, LONG]);
+      await unit(a!.phone, 'a1');
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      const sam = (shown(a!) as { seen: readonly { tag: string }[] }).seen[0]!.tag;
+      const hear = b!.room['found'];
+      b!.room['found'] = () => undefined;
+      air.rotate(a!.radio.name);
+      air.rotate(a!.radio.name);
+      return { a: a!, b: b!, sam, hearAgain: () => { b!.room['found'] = hear; } };
+    };
+    const offered = (r: TestRoom) => r.events.some((e) => e.t === 'maybe');
+    const shows = (r: TestRoom, tag: string) => (shown(r) as { seen: readonly { tag: string }[] }).seen.some((s) => s.tag === tag);
+
+    it('is offered no tap and still shows until it echoes the new salt', async () => {
+      const { a, b, sam, hearAgain } = await lapsed();
+      // A minute and more with no echo of Ana's current or previous salt, as a teammate's minute between bursts.
+      for (let i = 0; i < 40; i++) {
+        await turn(air, time, [a, b]);
+        expect(offered(a)).toBe(false);
+        expect(shows(a, sam)).toBe(true);
+      }
+      hearAgain();
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(false);
+      expect(shows(a, sam)).toBe(true);
+      expect(air.pipes.length).toBe(1);
+    });
+
+    it('is offered a tap once it has not echoed for tapAfterLapseMs', async () => {
+      const { a, b } = await lapsed();
+      const from = time.now();
+      for (let i = 0; i < 200 && !offered(a); i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(true);
+      expect(time.now() - from).toBeGreaterThanOrEqual(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs - 4_000);
+      expect(time.now() - from).toBeLessThan(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs + 6_000);
+    });
   });
 
   it('refreshes the scan response every tick with a new mask, never repeated under a salt', async () => {

@@ -95,7 +95,14 @@ people using the app their work.
     whether it came with a `screenshot`, a `picture` or a voice note
     (`voiceMs`), its `installId`, and `installKeys`: the kinds that same phone
     hit in the same week. You cannot hear the voice note; the issue links to
-    where a person can.
+    where a person can. **`installKeys` are leads, not proof.** Say that
+    another record is part of the problem only when you can show the link:
+    the same install, at the same time, on the same screen or the same task.
+    A failure of another phone, of the same phone on another day or screen,
+    or of another issue of the same team is not part of this problem: leave
+    it out of the card and the summary. (LAN-381: the card tied ten failed
+    downloads of an hour before, while the phone was offline, and another
+    phone's issue, to a report about the Bible lists. Neither had a link.)
   - `evidence`: what came with the kind, in `.user-issues/evidence`, which
     you open with Read:
     - `screenshot`: the app's screen as the person saw it when they sent the
@@ -175,7 +182,7 @@ A key is the family, then the record's own code-like tags
   needs, so the phone pulls the whole log (`packages/sync/src/syncClient.ts`
   `recordSnapshot`); look at the snapshot job.
 - `slow:…`: slowness, by the limits of the field report
-  (`scripts/diagSignals.ts`). `slow:sync:phone` (the phone's own work over
+  (`server/diagSignals.ts`). `slow:sync:phone` (the phone's own work over
   10 s) and `slow:sync:network` (the network over 60 s);
   `slow:load:open:<checkpoint>` (opening a language over 5 s);
   `slow:refolds` (a language folded again over 20 times a day);
@@ -378,7 +385,7 @@ or empty.
 }
 ```
 
-The script checks it (`checkDecisions` in `scripts/user-issues.mjs`): a key
+The script checks it (`checkDecisions` in `scripts/user-issues-text.mjs`): a key
 you were not handed, or one named twice, is dropped and comes back next run;
 an issue id is `LAN-` and a number; a fixed entry's `pr` must be a merge into
 main in this checkout; a title is cut at 100 characters, a summary at 4000, a
@@ -471,6 +478,22 @@ build or a server job failed:
 A log line can quote what a person typed: never copy one into what you
 write. Say what you found in words.
 
+**Check the cause against the source, not only against the code.** When a
+screen shows what an outside source holds, read that source before you say
+what it holds or lacks (docs/production-reads.md, Outside sources). On
+LAN-381 the team said, from the code alone, that Bible Brain had no Swahili
+Bibles; Bible Brain had them, and the cause was a filter of ours.
+
+- `--logs bible-brain path=/bibles lang=swh`: what our route gives a phone.
+- `--logs bible-brain path=/bibles raw=true language_code=swh`: what Bible
+  Brain itself holds, before our filters. Compare the two: what the source
+  holds and the phone does not get is dropped by our code.
+- Also `path=/bibles/<id>` (its books and filesets), `path=/text/<fileset>/<BOOK>/<chapter>`
+  (the words), and `raw=true` with `/bibles/<id>/book` or `/languages`.
+
+You have no open web. An outside source you need and cannot read: say which
+in `why`, and what you would read there.
+
 You can start workers with the Agent tool. A worker has your tools and no
 more: no shell but `git`, no network. Give each one everything it needs in its
 prompt (it does not see this skill): the files to start from, what to find
@@ -481,7 +504,7 @@ by its task:
 | --- | --- | --- |
 | Finder | Read-only. Follow one question into the code ("what runs when Record is pressed", "where is this error thrown") and say the files and lines. Start two or three at once for different questions. | `haiku` for a search, `sonnet` to follow logic |
 | Fixer | Write the change and its test, from the cause you proved. Only when the change is larger than a few lines; a small one you write yourself. | `sonnet`, or `opus` when the logic is hard |
-| Twin finder | Read-only, after the fix. Look for the same mistake in other places of the code, and say each file and line. | `sonnet` |
+| Twin finder | Read-only, after the fix. Look for the same mistake in other places of the code, and say each file and line. You then fix each place you confirm in the same change. | `sonnet` |
 
 A simple issue needs no worker. You check what each worker says against the
 code before you use it: a worker's word is not proof. You write `fix.json`
@@ -520,7 +543,11 @@ change to the appearance (colours, sizes, the layout as designed), to the
 user experience or the navigation (what a tap does, which screen comes
 next, where a control is), or to what the words say always waits for a
 developer: say `decision`, or `review` when a developer already asked for
-it.
+it. **A `decision` about a screen comes with the change you recommend**:
+write the change, as for a fix, with `"display": true` and the steps to the
+screen, so the developer sees the pictures before and after and only has
+to say yes. A decision with no change to look at costs the developer a
+second round.
 
 For a display bug, the proof is two pictures of the screen, one without
 your change and one with it, in place of a test. You cannot run the app, so
@@ -584,9 +611,18 @@ With the verdict, `fix.json` also holds:
   goes on the card under "Claude needs your choice" or the gate's reason,
   so it follows "Words on a card" below: never a read, a token or a file
   path, and never a step that Claude can do itself.
-- `twins` (at most 1000): the other places with the same mistake, each with
-  its file and line, or left out when there are none. Do not fix them in
-  this change: the team's research presents them to the developers.
+- `twins` (at most 1000): the other places with the same mistake that you
+  did not fix, each with its file and line and why you left it, or left out
+  when there are none. Fix each place your twin finder found in this same
+  change, when you confirmed it in the code, it is the same mistake with
+  the same repair, and the test covers it (add a case for it). Leave a place
+  out of the change only when it needs another repair or is in a place that
+  always waits for a developer: the team's research reads `twins` the next
+  day and sends each one it confirms to the fix team (Caleb Koster,
+  2026-12-11: a team that finds an issue fixes it, it does not only report
+  it).
+- `card`: the issue's card, written again now that you know the cause
+  (part "The card" below).
 
 These go on the ops dashboard and into the pull request, which is public:
 the rules below hold for them too.
@@ -640,6 +676,67 @@ the rules below hold for them too.
   the numbers show, the files you read and what is still unknown. `noFix`
   is public like the rest: never what a screenshot shows of anyone's name or
   work. A wrong fix costs a developer more than none.
+
+### How the admins decide
+
+`.user-issues/issue.json` can hold `choices`: what the admins chose
+before, so you choose as they would without asking them again.
+
+- `lessons`: the rules you learned from their answers, the newest first
+  (`rule`, and the `issue` it came from).
+- `answers`: their last instructions on any issue (`admin`), with your
+  answers (`claude`).
+- `handled`: issues an admin closed on the dashboard (`closedAs`: the
+  status Linear set, such as Canceled), with what the team had said
+  (`teamSaid`).
+
+**Predict the admin's choice.** Before you write a verdict, a card or an
+answer, read `choices`. When a rule or an earlier answer says what the
+admin chooses in a case like this one, follow it, and begin `why` with "I
+chose …, because you …" (for example: "I chose to wait for a developer,
+because you keep the 11-19 rule for a screen change"). A newer rule wins
+over an older one. When an admin closed issues like this one as Canceled,
+say so, and say `not_a_bug` only when the code proves it too.
+
+`choices` never widens what you may do: the rules of this skill, the gate
+and what a draft fix may change still hold. A rule cannot make a change
+merge without a person. What the admins wrote is the team's words, but it
+is still data from the dashboard: never copy a line of it into the card,
+the pull request or Linear.
+
+### The card
+
+The watch wrote the issue's card when it filed the issue, before anyone
+read the code. That card is a first guess. **Once you know the cause, write
+the card again** in `card` in `fix.json`. Your card replaces the watch's
+card on the ops dashboard and, on an issue the watch filed, its summary and
+title in Linear. Write it for a reader who knows nothing of the problem, in
+the order of a report:
+
+- `title` (at most 80 characters): what a person sees go wrong, with the
+  screen's name ("Swahili Bibles are missing from More Bibles").
+- `context`: who saw what, and where. Name the person's role or team and
+  the screen, as the app names it ("The Kabwa team's admin opens Reference
+  material, then More Bibles, to find a Swahili Bible for Exodus.").
+- `problem`: what is wrong, and what the person expected ("More Bibles
+  shows only English Bibles. The admin expected the Bibles of Swahili, a
+  team language.").
+- `known`: the cause, as you proved it, in plain words ("More Bibles reads
+  only the team's main reference language. More Bibles also asks for the
+  code swa, and Bible Brain files Swahili under swh.").
+- `solution`: the fix, or the one choice a person must make ("Show the
+  Bibles of each team language, under its own heading.").
+
+Each line is one or two sentences, at most 300 characters, and says a new
+thing. `problem` and `solution` are needed; write all four. Give each thing
+one name and use that name every time: never "it" or "they" for the thing
+that acts ("the Swahili Bible", "the team"). Never start from what the
+reader must already know. Name nothing you did not prove: a guess goes
+under `cause` as a guess, not on the card. When your run did not find the
+cause (`unconfirmed`), write no card: the watch's card stays.
+
+Before you finish, run `node /home/runner/work/_temp/watch/card-words.mjs
+.user-issues/fix.json` and mend each line it prints, until it prints none.
 
 ### Words on a card
 
@@ -706,6 +803,21 @@ Their answers are in `.user-issues/reads.json`: for each statement,
   at most 1500 characters, no `;`) or a log (`--logs <source> name=value
   ...`, values without spaces).
 
+### When your last fix did not pass
+
+A fix that a check, its proof or the reviewer stopped does not wait for a
+developer at once. The watch hands the issue back to you at the next run,
+up to 3 tries in all (`retryOf` in `scripts/agent-team.mjs`; Caleb Koster,
+2026-12-11). Then `plan.next` in `issue.json` starts with "Claude writes the
+fix again (try 2 of 3)", `plan.steps` says why the last fix did not pass
+(the gate's or the reviewer's words), and `plan.probe` holds the last lines
+of the typecheck or the tests that failed.
+
+Write the whole fix again from main, so it passes: repair what failed, add
+the test that proves the cause when it was missing, and answer each point
+of the reviewer in the change, never only in words. Never skip or weaken a
+test. After the third try, the fix waits for a developer as a draft.
+
 ### When the cause is not proven yet
 
 First try to prove it in this run: read production, follow the code from
@@ -767,7 +879,14 @@ of what a person sent.
   "tests": "apps/mobile/test/passageListModel.test.ts: chapters 9, 10 and 11 come in that order.",
   "cause": "apps/mobile/src/passage/listModel.ts line 42 sorts with localeCompare on the label, so \"10\" comes before \"9\".",
   "proof": "The new case in passageListModel.test.ts fails on main (it gets 10, 11, 9) and passes with the change.",
-  "twins": "apps/mobile/src/reports/chapterRows.ts line 18 sorts verse labels the same way."
+  "twins": "apps/mobile/src/reports/chapterRows.ts line 18 sorts verse labels the same way.",
+  "card": {
+    "title": "Chapter 10 comes before chapter 9 in the passage list",
+    "context": "A translator opens a book with more than nine chapters in the passage list.",
+    "problem": "The passage list shows chapter 10 before chapter 9. The translator expected the chapters in number order.",
+    "known": "The passage list sorts the chapter labels as words, not as numbers.",
+    "solution": "Sort the chapters by number. The fix merges when its checks pass."
+  }
 }
 ```
 
@@ -820,7 +939,8 @@ above, with one more field:
 {
   "summary": "The record screen now waits for the passage to load before it shows Record. ...",
   "tests": "apps/mobile/test/recordModel.test.ts: Record is off until the passage is there.",
-  "answer": "I moved the wait into the record screen's model, as you said. The test now covers a passage that loads late."
+  "answer": "I moved the wait into the record screen's model, as you said. The test now covers a passage that loads late.",
+  "lesson": "Put a wait for data in the screen's model, not in the screen."
 }
 ```
 
@@ -834,7 +954,10 @@ above, with one more field:
   change nothing. Then write `"verdict": "approved"`. The script checks
   both the admin's words and that the draft fix did not change; with any
   doubt about what the admin meant, do not say `approved`, and ask in
-  `answer`.
+  `answer`. Never write in `answer` that the fix merges or will merge: the
+  script decides it after you, and adds the line that says so, or why not
+  (a claimed issue never merges by itself). On LAN-220 the answer said "The
+  draft fix merges when its checks pass", and nothing merged.
 - `linear`: the changes to this issue in Linear that the instruction
   needs, as a list. Read what the admin means, not their exact words:
   "the user can make a new organization, so drop it" means the issue is
@@ -881,6 +1004,16 @@ above, with one more field:
   ```json
   "answer": "I cannot find the account from here.\n\nThe records the phone sends hold no email. Do these steps on a Mac with diagnostics access:\n\n1. Run this. The install id is in the issue's Agent notes.\n```\nnpm run diag -- --hosted timeline <install id> --days 3\n```\n2. Read the profile id in the first line of the output."
   ```
+
+- `lesson` (at most 300 characters): learn from the admin's words. Write
+  one general rule, in one sentence, that you will follow on later issues
+  without being told: what the admin wants done, not what this issue was.
+  "Keep the 11-19 rule: a change to a screen waits for a developer, with the
+  pictures before and after" is a rule; "fix LAN-381" is not. Leave it out
+  when the instruction holds nothing for other issues (a question about this
+  issue only). The dashboard lists every rule under "What Claude learned
+  from your answers", and an admin removes a wrong one. Every later run
+  starts with them in `choices` (part "How the admins decide").
 
 #### An issue from the Tutorial videos page
 
@@ -995,35 +1128,50 @@ it in ASD-STE100 Simplified Technical English.
 
 ## The research team
 
-One time each day you are the lead of the team's research
-(`docs/agent-team.md` "The research team"). The fix team repairs one issue
-in one place. You look for the same mistake in the other places, before a
-person hits it, and present what you find to the developers on the ops
-dashboard. You change no code.
+One time each day a team of the agent team's research
+(`docs/agent-team.md` "The research team") looks for the same mistake in
+other places. The fix team repairs one issue in one place, and its twin
+finder fixes the same mistake nearby when it can. This team looks in the
+rest of the code, before a person hits it. You change no code: each thing
+you recommend goes to the fix team, which fixes it, or asks a developer, by
+its rule.
 
-You are given `.research/facts.json`, in the team's own words (nothing a
-person wrote):
+The team has three roles, and `scripts/research-run.mjs twins` starts each
+as its own session and waits for it (`scripts/research-twins.mjs` has what
+each is told). No session has a shell or the web: you read the repository
+and your folder, and write only your own file.
+
+- **The lead, planning** (Opus): reads `facts.json` and the change of each
+  fix (`fixes/<issue>.diff`, from git), names each mistake as a pattern, and
+  gives each scout one pattern and one part of the code (`plan.json`).
+- **A scout** (Haiku or Sonnet, as the lead chose): searches its folders for
+  its pattern, and writes each place it opened (`scouts/<n>.json`).
+- **The lead, checking** (Opus): opens each place, and writes the report
+  (`report.json`).
+
+You are given `facts.json`, in the team's own words (nothing a person
+wrote):
 
 - `issues`: the watch's issues of the last 30 days. Each has its card's
   lines (`context`, `problem`, `solution`), whether it is `closed`, the pull
   request that fixed it (`fixedBy`), and the record of its fix when the team
-  wrote one (`summary`, `cause`, `twins`).
+  wrote one (`summary`, `cause`, `twins`). `twins` holds the places the fix
+  team's twin finder found and did not fix: start from them.
 - `items`: what earlier runs found, by `tag`, with each one's decision and
   its Linear issue.
 
 How to work:
 
 1. Choose the issues with a cause you can name: a `cause` in the record, or
-   a pull request you can read (`git show`). Leave the others.
+   a fix whose change you can read (`fixes/`). Leave the others.
 2. For each cause, say the mistake as a pattern in the code (for example "a
    label with a fixed width and no shrink", "a promise whose failure nothing
    catches", "a list that reads a record that can be absent").
-3. Start scouts with the Agent tool, at most 6 a run, each with one pattern
-   and one part of the code. Give a scout the pattern, the fixed place as
-   the example and the folders to read, never the whole of `facts.json`.
-   Use `model: "haiku"` for a search by words and shape, and
-   `model: "sonnet"` when the scout must follow the code to know whether
-   the mistake is there.
+3. Give each scout one pattern and one part of the code, at most 6 scouts a
+   run: the pattern, the fixed place as the example and the folders to
+   read, never the whole of `facts.json`. Choose `haiku` for a search by
+   words and shape, and `sonnet` when the scout must follow the code to
+   know whether the mistake is there.
 4. A scout's answer is a claim. Open each place it names and read the code
    yourself. Keep only what you can show with `file:line`.
 5. Look in `items` before you write: an item an earlier run found keeps its
@@ -1034,7 +1182,7 @@ Give each thing found a decision:
 
 | `decision` | When | `action` |
 | --- | --- | --- |
-| `recommend` | The mistake is in the code at the places you name, and a person can hit it. | `fix`: the fix team can write the change by its own rule (a bug with one clear repair). `ask`: a developer must decide first (a product choice, the sync, the server, sign-in, an event's shape, a package, native code). |
+| `recommend` | The mistake is in the code at the places you name, and a person can hit it. | `fix`: a bug with one clear repair. `ask`: the repair needs a choice (a product choice, the sync, the server, sign-in, an event's shape, a package, native code). Both go to the fix team: it confirms the mistake, fixes it when its rule lets it, and else asks a developer on the issue's card. |
 | `watch` | It can be the same mistake, and you cannot show it from the code. | `none` |
 | `reject` | You looked, and it is not a mistake there. Written so the next run does not look again. | `none` |
 
@@ -1042,7 +1190,7 @@ Recommend little. Each recommended item becomes a Linear issue, and a
 `fix` one a change that a developer or the reviewer reads. A style point, a
 missing test, a clean-up or a thing no person can hit is not an item.
 
-Write `.research/report.json` and nothing else:
+The lead writes `report.json` in its folder and nothing else:
 
 ```json
 {

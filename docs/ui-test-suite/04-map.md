@@ -500,7 +500,11 @@ A book has its own download button, and so has a section of a language with
 its own outline (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`,
 LAN-316). It keeps each passage as a passage's own button does, with its
 reference material (its study guide's files, reference audio). The fixture
-has no outline language, so a section's button is checked by hand on one.
+has no outline language, so a section's button is checked by hand on one:
+since 2026-12-09 its round mark takes a book's flow, so a tap opens the same
+size sheet as a book's "Download", then the sheet that follows the download,
+and offline it offers a teammate's phone in range or "Get when possible" as a
+book does.
 Step 6 needs a phone short of storage and is also checked by hand;
 `apps/mobile/test/offlineTruth.test.ts` holds its words.
 

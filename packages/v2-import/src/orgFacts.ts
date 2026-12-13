@@ -11,7 +11,7 @@ import type { Fact, Said } from './reconcile';
 
 export const LIBRARY_ORG = { id: 'langquest', name: 'LangQuest' } as const;
 
-export interface OrgPlan {
+interface OrgPlan {
   orgId: string;
   name: string;
   /** People made it here; the import only adds to it. */

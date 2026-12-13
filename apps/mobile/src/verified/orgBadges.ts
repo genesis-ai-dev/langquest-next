@@ -2,9 +2,12 @@
 // that shows an organization's name: asked of the server for the names on
 // screen, a few at a time, and kept on the phone so the checks show offline.
 // A check is public, so it is kept across sign-outs; it is asked again after
-// ten minutes.
+// ten minutes. The server answers only signed-in people, so a newcomer's
+// invite card takes its check from the invite's preview (`learnOrgBadge`,
+// decisions.md 173 as amended 2026-12-10).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
+import { currentSession } from '../server/auth';
 import { orgBadges } from '../server/verification';
 
 export interface OrgBadge { domain: string; grantedAt: string }
@@ -41,6 +44,11 @@ function save() {
 
 async function ask() {
   timer = null;
+  if (!wanted.size) return;
+  // Not signed in (a newcomer holding an invite, or a sign-in that cannot be renewed offline): org_badges
+  // would refuse it (42501). The ids wait for the next screen that asks once there is a sign-in.
+  if (!(await currentSession().catch(() => null))) return;
+  // Another ask may have taken them while this one waited.
   const ids = [...wanted];
   wanted.clear();
   if (!ids.length) return;
@@ -52,6 +60,20 @@ async function ask() {
   for (const r of rows) known.set(r.org_id, { badge: { domain: r.domain, grantedAt: r.granted_at }, at: now });
   save();
   changed();
+}
+
+/**
+ * A check the server gave with something else: an invite's preview, which
+ * a newcomer with no sign-in may read. Kept as if asked just now, so the
+ * card shows it and nothing asks org_badges for it.
+ */
+export function learnOrgBadge(orgId: string, badge: OrgBadge | null): void {
+  void restore().then(() => {
+    known.set(orgId, { badge, at: Date.now() });
+    wanted.delete(orgId);
+    save();
+    changed();
+  });
 }
 
 /** Ask the server about these organizations soon, unless it was asked lately. `force` asks now (after a grant). */

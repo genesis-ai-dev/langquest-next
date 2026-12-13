@@ -12,10 +12,14 @@ executionOrder:
   # still asked of REV with no feedback ("Then the team…"), which the P0
   # reviewer flow answers ("Needs changes"). NAV-061 and SYNC-016 leave the
   # world as they found it, so they go before the rest; PASS-068 asks P-ASIDE,
-  # so it goes after NAV-061.
+  # so it goes after NAV-061. REV-008 also needs P-SUBMITTED's Peer check
+  # still REV's turn; it keeps its "Needs changes" as a draft on the phone,
+  # which the next flow's clean start clears (Android ran it after the
+  # reviewer flow and found the check answered, run of 2026-12-10).
   flowsOrder:
     - "P0 A coordinator asks someone and overrides a checkpoint"
     - "JRN-006 A coordinator moves a passage past a checkpoint and signs it off"
     - "NAV-061 Android's back button"
     - "SYNC-016 Keep a passage offline, and stop keeping it"
     - "PASS-068 Asking, setting aside and noting offline"
+    - "REV-008 Back from \"What should change?\" returns to Decide"

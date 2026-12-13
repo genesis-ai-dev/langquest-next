@@ -1,5 +1,5 @@
 import { encodeHlc, foldOrg, type AnyEvent } from '@langquest-next/core';
-import { clusterEvents, clusterNamed, filterByCluster, inCluster, languageGroups, languagesOutsideClusters, newClusterId, ungroupEvents } from '../src/clusters/model';
+import { clusterEvents, clusterNamed, filterByCluster, inCluster, languageGroups, languagesOutsideClusters, liveClusterLanguages, newClusterId, ungroupEvents } from '../src/clusters/model';
 
 // Clusters (decision 108, demo ADR-045): a name on some of an organization's
 // languages. The screens append what these return; nothing else changes.
@@ -36,6 +36,19 @@ describe('clusters', () => {
     expect(inCluster(after, 'dinka', 'dip')).toBe(false);
     expect(languagesOutsideClusters(after, ['dip', 'diw', 'nus'])).toEqual(['dip', 'diw', 'nus']);
     expect(Object.keys(after.languages).sort()).toEqual(['dip', 'diw', 'nus']);
+  });
+
+  it('a cluster\'s page leaves out a removed language, and a restore brings it back', () => {
+    // Why: Manage and Map leave a removed language out (docs/decisions/2026-12-03-an-admin-removes-a-language.md); its cluster's page must too.
+    const both = [...base, ev('v1.LanguageClusterSet', { languageId: 'diw', clusterId: 'dinka', inCluster: true })];
+    const removed = foldOrg([...both, ev('v1.LanguageRemoved', { languageId: 'diw', removed: true })]);
+    expect(liveClusterLanguages(foldOrg(both), 'dinka')).toEqual(['dip', 'diw']);
+    expect(liveClusterLanguages(removed, 'dinka')).toEqual(['dip']);
+    // Removing takes it out of no cluster: a restore lists it under its cluster again.
+    expect(inCluster(removed, 'dinka', 'diw')).toBe(true);
+    const restored = foldOrg([...both, ev('v1.LanguageRemoved', { languageId: 'diw', removed: true }), ev('v1.LanguageRemoved', { languageId: 'diw', removed: false })]);
+    expect(liveClusterLanguages(restored, 'dinka')).toEqual(['dip', 'diw']);
+    expect(liveClusterLanguages(removed, 'gone')).toEqual([]);
   });
 
   it('lists the languages in no cluster, and filters progress by cluster', () => {

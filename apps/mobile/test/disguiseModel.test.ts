@@ -73,7 +73,7 @@ describe('codes', () => {
 describe('the looks', () => {
   const ROOT = join(import.meta.dirname, '..');
   type Plugin = ((config: object) => { mods?: { android?: { manifest?: (c: object) => Promise<{ modResults: Manifest }> } } }) & { ICONS: { name: string; android: { foregroundImage: string } }[] };
-  type Filter = { action?: { $: Record<string, string> }[]; data?: { $: Record<string, string> }[] };
+  type Filter = { action?: { $: Record<string, string> }[]; category?: { $: Record<string, string> }[]; data?: { $: Record<string, string> }[] };
   type Manifest = { manifest: { application: { $: Record<string, string>; activity: { $: Record<string, string>; 'intent-filter': Filter[] }[]; 'activity-alias'?: { $: Record<string, string>; 'intent-filter': Filter[] }[] }[] } };
   const plugin = createRequire(import.meta.url)('../plugins/withAndroidAppIcons.js') as Plugin;
   const declared = plugin.ICONS;
@@ -101,18 +101,30 @@ describe('the looks', () => {
     }
   });
 
-  it("are named under the icon on Android and keep the app's links, after the package makes them", async () => {
-    // The manifest change the plugin adds, run on a manifest with one link filter: the package's
-    // step makes the ten aliases first, then the plugin's own names them and copies the link.
+  it("are named under the icon on Android, beside LangQuest's own entry, and leave every link to .MainActivity", async () => {
+    // The manifest change the plugin adds, run on a manifest whose .MainActivity has the launcher
+    // and one link filter, with app.json's link filter in the config as Expo has it: the package's
+    // step makes LangQuest's own entry and the ten aliases first, then the plugin's own names them
+    // and leaves each its launcher filter alone (decisions.md 171, amended 2026-12-09).
+    const launcher: Filter = { action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }], category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }] };
     const link: Filter = { action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }], data: [{ $: { 'android:scheme': 'langquestnext' } }] };
-    const manifest: Manifest = { manifest: { application: [{ $: { 'android:name': '.MainApplication' }, activity: [{ $: { 'android:name': '.MainActivity' }, 'intent-filter': [link] }] }] } };
-    const run = plugin({ name: 'LangQuest Next', slug: 'langquest-next' }).mods?.android?.manifest;
-    const out = await run!({ name: 'LangQuest Next', slug: 'langquest-next', modResults: manifest, modRequest: { platform: 'android', modName: 'manifest', projectRoot: ROOT, platformProjectRoot: join(ROOT, 'android'), introspect: true } });
-    const aliases = out.modResults.manifest.application[0]!['activity-alias'] ?? [];
-    expect(aliases.map((a) => a.$['android:name'])).toEqual(LOOKS.map((l) => `.MainActivity${l.icon}`));
-    for (const alias of aliases) {
+    const manifest: Manifest = { manifest: { application: [{ $: { 'android:name': '.MainApplication' }, activity: [{ $: { 'android:name': '.MainActivity' }, 'intent-filter': [launcher, link] }] }] } };
+    const config = { name: 'LangQuest Next', slug: 'langquest-next', android: { intentFilters: [{ action: 'VIEW', data: [{ scheme: 'https', host: 'app.langquest.org', pathPrefix: '/invite' }], category: ['BROWSABLE', 'DEFAULT'] }] } };
+    const run = plugin(config).mods?.android?.manifest;
+    const out = await run!({ ...config, modResults: manifest, modRequest: { platform: 'android', modName: 'manifest', projectRoot: ROOT, platformProjectRoot: join(ROOT, 'android'), introspect: true } });
+    const application = out.modResults.manifest.application[0]!;
+    const aliases = application['activity-alias'] ?? [];
+    expect(aliases.map((a) => a.$['android:name'])).toEqual(['.MainActivityDefault', ...LOOKS.map((l) => `.MainActivity${l.icon}`)]);
+    // LangQuest's own entry is on from the start, with the app's own name and icon; each disguise's is off until chosen.
+    const [own, ...disguises] = aliases;
+    expect([own!.$['android:enabled'], own!.$['android:label'], own!.$['android:icon']]).toEqual(['true', undefined, undefined]);
+    for (const alias of disguises) {
+      expect(alias.$['android:enabled']).toBe('false');
       expect(alias.$['android:label']).toBe(alias.$['android:name']!.includes('Calculator') ? '@string/disguise_calculator' : '@string/disguise_notes');
-      expect(alias['intent-filter']).toContainEqual(link);
     }
+    // Every entry is a launcher icon and nothing else: a link two of them answered would open a chooser naming LangQuest.
+    for (const alias of aliases) expect(alias['intent-filter']).toEqual([launcher]);
+    // .MainActivity, never turned off, keeps the links and shows no icon of its own.
+    expect(application.activity[0]!['intent-filter']).toEqual([link]);
   });
 });

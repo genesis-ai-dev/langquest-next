@@ -1,5 +1,5 @@
 import { WriteQueue } from './writeQueue';
-import type { AnyEvent } from '@langquest-next/core';
+import { UNDO_TARGETS, UNDO_TYPES, type AnyEvent } from '@langquest-next/core';
 import type { NearbyVia } from '@langquest-next/core/nearby';
 import type { EventStore, KeptKind, KeptRecord, LocalEvent, NearbyAttestRow, NearbyBatchRow, NearbyClaimableBound, NearbyUse, WriteBatch } from './types';
 
@@ -21,6 +21,20 @@ export interface SqlDriver {
   transaction?(fn: (tx: SqlDriver) => Promise<void>): Promise<void>;
 }
 
+/**
+ * Write through `db.transaction` when the driver has one, in place when it has none. On a phone a
+ * transaction is the database's write connection, which waits its turn behind the one before (and
+ * five seconds for any other); a statement outside one runs on the main connection, which waits for
+ * no lock and fails as "database is locked" while a transaction holds it. So every write to a
+ * database the app also writes in transactions, a `create table if not exists` included, goes
+ * through here: the file ledger's database, where a download marks its file kept while a language
+ * opens and creates its tables (LAN-377; 2026-12-04, a new phone stuck on "Loading…").
+ */
+export async function inTransaction(db: SqlDriver, fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
+  if (db.transaction) await db.transaction(fn);
+  else await fn(db);
+}
+
 interface Row {
   id: string;
   status: string;
@@ -35,6 +49,10 @@ interface Row {
  * duplicated beside it exist only for indexing and ordering. Sync status is
  * a column on this table (PLAN.md invariant 7), never on state tables.
  */
+/** The undo types and the payload fields naming their targets, as SQL, from core's one table (`UNDO_TARGETS`). Constants, never input. */
+const UNDO_TYPE_LIST = UNDO_TYPES.map((t) => `'${t}'`).join(', ');
+const UNDO_FIELD_LIST = [...new Set(UNDO_TYPES.map((t) => UNDO_TARGETS[t].field))].map((f) => `json_extract(json, '$.payload.${f}')`).join(', ');
+
 export class SqliteStore implements EventStore {
   private readonly writer = new WriteQueue();
   private constructor(private readonly db: SqlDriver) {}
@@ -160,10 +178,7 @@ export class SqliteStore implements EventStore {
       }
       await this.nearbyTablesOn(tx, batch);
     };
-    await this.writer.run(async () => {
-      if (this.db.transaction) await this.db.transaction(write);
-      else await write(this.db);
-    });
+    await this.writer.run(() => inTransaction(this.db, write));
   }
 
   async put(local: LocalEvent): Promise<void> {
@@ -310,9 +325,8 @@ export class SqliteStore implements EventStore {
     for (let i = 0; i < unique.length; i += KEPT_SLICE) {
       const rows = await this.db.all<Row>(
         `select * from events where org_id = ? and stream_id = ? and status = 'nearby'
-           and json_extract(json, '$.type') in ('v1.ReviewWithdrawn', 'v1.NoteWithdrawn', 'v1.DepartureUndone')
-           and coalesce(json_extract(json, '$.payload.reviewId'), json_extract(json, '$.payload.noteId'), json_extract(json, '$.payload.departureId'))
-             in (select value from json_each(?))`,
+           and json_extract(json, '$.type') in (${UNDO_TYPE_LIST})
+           and coalesce(${UNDO_FIELD_LIST}) in (select value from json_each(?))`,
         [orgId, streamId, JSON.stringify(unique.slice(i, i + KEPT_SLICE))]
       );
       for (const r of rows) out.push(toLocal(r));
@@ -446,6 +460,16 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
       [orgId, streamId, actorId]
     );
     return Number(rows[0]?.n ?? 0);
+  }
+
+  async pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]> {
+    // One string for the whole list: a row each would cross from native code once for every unsent event.
+    const rows = await this.db.all<{ ids: string }>(
+      `select json_group_array(id) as ids from events where org_id = ? and stream_id = ? and status = 'pending'
+       and json_extract(json, '$.actorId') = ?`,
+      [orgId, streamId, actorId]
+    );
+    return JSON.parse(rows[0]?.ids ?? '[]') as string[];
   }
 
   async count(orgId: string, streamId: string): Promise<number> {

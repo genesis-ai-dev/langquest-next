@@ -62,7 +62,11 @@ function setup() {
   };
   let now = T0 + 10_000_000;
   const folder = new OrgFolder(source, ORG, new MemoryCache(), () => now);
-  const agent = new AgentOrg(folder, ORG, { append: async () => [], sign: async (key) => ({ url: key, expiresAt: now }), now: () => now });
+  const agent = new AgentOrg(folder, ORG, {
+    append: async () => [], sign: async (key) => ({ url: key, expiresAt: now }), now: () => now,
+    // What a language's records answer is not what this test reads.
+    records: async () => { throw new Error('no language records here'); }, received: async () => new Map()
+  });
   return { agent, events, languageReads, later: (ms: number) => { now += ms; } };
 }
 

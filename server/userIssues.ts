@@ -1,3 +1,4 @@
+import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT } from '../scripts/watch-model.mjs';
 import { REPOSITORY } from './tutorialFeedback';
 
 /**
@@ -12,21 +13,14 @@ import { REPOSITORY } from './tutorialFeedback';
  */
 
 /**
- * Where a kind comes from: the first part of its key. `ops`: a line of the
- * ops dashboard the records do not hold (apps/admin/src/alertKinds.ts), which
- * the app Worker reads from the dashboard's Worker for each watch.
+ * Where a kind comes from (FAMILIES), and a kind's key (KEY): its family, then
+ * the record's code-like tags. Both, with the other rules the watch's scripts
+ * share with this file (an issue's label and title, DIAGRAM, LESSON_MAX,
+ * PLAN_TEXT, EMAIL, maskLogLine), are scripts/watch-model.mjs's, so the script
+ * and the Worker read one copy.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops'] as const;
+export { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT };
 export type Family = (typeof FAMILIES)[number];
-
-/**
- * A kind of problem, as the database names it: its family, then the record's
- * code-like tags (`error:TypeError@sign in:-`, `transfer:down:source:failOther`,
- * `job:projection:failing`, `feedback:<id>`). Diagnostics tags are code-like
- * tokens (packages/sync/src/diagnostics.ts DIAG_TOKEN), so a key never holds
- * what someone typed.
- */
-export const KEY = new RegExp(`^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]{1,290}$`);
 
 /**
  * What the look decided about a kind. `filed`: a new Linear issue. `known`:
@@ -190,6 +184,19 @@ export interface IssueNotes {
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). Absent before migration 20261124023000.
    */
   claimed?: boolean;
+  /**
+   * How the admins decide, for every run of the manager: the newest rules the manager learned from their answers,
+   * and the newest instructions on any issue with Claude's answers
+   * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
+   */
+  choices?: AgentChoices;
+}
+
+export interface AgentChoices {
+  lessons: { at: string; issue: string | null; text: string }[];
+  answers: { at: string; issue: string; text: string; result: NoteResult; answer: string | null }[];
+  /** Issues an admin closed on the dashboard (`closed`: `state:<status>` as Linear set it), with what the team had said of each. */
+  handled?: { at: string; issue: string; closed: string | null; decision: string | null; reason: string | null; verdict: string | null }[];
 }
 
 /** What a run did with an instruction: changed the draft fix (or wrote one), answered in words only, or neither. */
@@ -198,15 +205,6 @@ export type NoteResult = (typeof NOTE_RESULTS)[number];
 /** The longest answer a run sends back for an instruction. */
 export const ANSWER_MAX = 1000;
 
-/** At most this many kinds are handed to one look; the rest wait for the next run. */
-export const LOOK_MAX = 20;
-/** A kind filed or judged noise is looked at again once at least this many times the people hit it, and two more. */
-export const GROWTH = 2;
-
-/** The first line of a Linear issue's title the workflow files, so the team can tell them apart. */
-export const ISSUE_PREFIX = 'User issue: ';
-/** The Linear label every such issue carries (scripts/user-issues.mjs makes it when missing). */
-export const ISSUE_LABEL = 'User issue';
 
 // ---- what the workflow sends back (POST /api/user-issues) ----------------------------------------
 
@@ -214,8 +212,6 @@ const SHA = /^[0-9a-f]{40}$/;
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 const ISSUE_URL = /^https:\/\/linear\.app\/[A-Za-z0-9/_.-]{1,300}$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
-/** No address may ride along in a note: the database keeps none (docs/diagnostics.md). */
-export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
 
 // ---- what the agent team did with an issue (docs/agent-team.md, scripts/agent-team.mjs) -----------
@@ -249,7 +245,15 @@ export interface FixRecord {
    * base64. Both are a display fix's proof; `before` alone shows the problem of an issue with no fix. Never `after` alone.
    */
   before: string | null; after: string | null;
+  /**
+   * The issue's card, as the manager writes it once it knows the cause (2026-12-04, LAN-381): a title and the
+   * four lines. They replace the lines the watch wrote when it filed the issue, before anyone looked, on the
+   * dashboard and in Linear. The writer that read the code wins. Null keeps the card as it is.
+   */
+  card: IssueCard | null;
 }
+/** An issue's title and its four lines (`context`, `problem`, `known`, `solution`), each at most LINE_MAX characters. */
+export interface IssueCard { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
  * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
@@ -260,9 +264,8 @@ export interface PlanRecord { issue: string; next: string | null; steps: string 
 /** The reads of production a plan may name, run before the next try's Claude starts (scripts/agent-team.mjs READS_LIMITS). */
 export const PLAN_READS = { count: 6, sql: 1500 } as const;
 /** A log a plan reads, as prod-read.mjs takes it: `--logs <source> name=value ...` (scripts/agent-team.mjs READS_LOGS). */
-export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
-/** The longest of a plan's words, and its hours (scripts/agent-team.mjs NEXT_LIMITS and NEXT_HOURS). */
-export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 } as const;
+export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
+/** A plan's hours (scripts/agent-team.mjs NEXT_HOURS); the longest of its words is PLAN_TEXT (agent-team.mjs NEXT_LIMITS). */
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
 /** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 export const PLAN_TRIES = 10;
@@ -272,8 +275,6 @@ export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;
 
 // ---- a small diagram on an issue's card (docs/agent-team.md "An image on each card") ----------------
 
-/** How many steps a diagram has, and the longest of a step's words. */
-export const DIAGRAM = { min: 2, max: 6, text: 90, where: 20 } as const;
 /**
  * One step of an issue's diagram: where it happens (Phone, Server), what
  * happens, and whether this is the step that goes wrong. Claude's words about
@@ -310,7 +311,11 @@ export const RESEARCH_TEXT = { title: 200, found: 600, why: 600, places: 8, link
  * The research team that looks ahead (docs/research-team.md, scripts/research-team.mjs BEATS): the subject of
  * each scout, what kind of thing it found and how bad. scripts/agentResearch.test.ts holds these to the script's.
  */
-export const RESEARCH_BEATS = ['security', 'versions', 'packages', 'offline', 'code-security', 'speed', 'platform', 'alternatives', 'supply-chain'] as const;
+/** The research team's topics (scripts/research-topics.mjs; the database checks only a name's shape). */
+export const RESEARCH_BEATS = [
+  'security', 'versions', 'packages', 'offline', 'code-security', 'speed', 'platform', 'alternatives', 'supply-chain',
+  'tests', 'cleanup', 'react', 'pen-auth', 'pen-server', 'pen-web', 'data-safety', 'privacy', 'plain-words'
+] as const;
 export const RESEARCH_KINDS = ['vulnerability', 'upgrade', 'replace', 'bug', 'risk', 'cost', 'deadline', 'other'] as const;
 export const RESEARCH_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 export const RESEARCH_RESULTS = ['clear', 'found', 'failed', 'skipped'] as const;
@@ -380,7 +385,7 @@ export interface Looked {
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
    */
-  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null })[];
+  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null })[];
   /** What the agent team did with each issue this run wrote a fix for. Absent from a run before the team. */
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
@@ -528,6 +533,15 @@ function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', whe
   return v;
 }
 
+/** The manager's card for an issue: a title and the four lines, or null when it sent none. A card needs `problem` and `solution`. */
+function cardOf(v: unknown, where: string): IssueCard | null {
+  if (absent(v)) return null;
+  if (!isObj(v)) throw new LookedError(`${where}: an object`);
+  const card = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
+  return card;
+}
+
 function oneOf<T extends string>(o: Obj, field: string, values: readonly T[], where: string): T | null {
   const v = o[field];
   if (absent(v)) return null;
@@ -672,7 +686,10 @@ export function parseLooked(input: unknown): Looked {
     if (typeof result !== 'string' || !(NOTE_RESULTS as readonly string[]).includes(result)) throw new LookedError(`${where}.result: one of ${NOTE_RESULTS.join(', ')}, or taken: true`);
     const answer = absent(x['answer']) || x['answer'] === '' ? null : x['answer'];
     if (answer !== null && (typeof answer !== 'string' || answer.length > ANSWER_MAX || EMAIL.test(answer))) throw new LookedError(`${where}.answer: at most ${ANSWER_MAX} characters, no address`);
-    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where) };
+    // One general rule the manager learned from the admin's words, for later runs (ops.agent_lessons).
+    const lesson = absent(x['lesson']) || x['lesson'] === '' ? null : x['lesson'];
+    if (lesson !== null && (typeof lesson !== 'string' || lesson.length > LESSON_MAX || EMAIL.test(lesson))) throw new LookedError(`${where}.lesson: at most ${LESSON_MAX} characters, no address`);
+    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null };
   });
   const fixed = new Set<string>();
   const fixes = list(input, 'fixes', LOOKED_MAX.fixes).map((f, n): FixRecord => {
@@ -700,7 +717,8 @@ export function parseLooked(input: unknown): Looked {
       before, after,
       issue, decision, reason, why: words(f, 'why', where), pr: number, verdict: oneOf(f, 'verdict', FIX_VERDICTS, where),
       model: oneOf(f, 'model', FIX_MODELS, where), effort: oneOf(f, 'effort', FIX_EFFORTS, where),
-      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where)
+      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where),
+      card: cardOf(f['card'], `${where}.card`)
     };
   });
   const tags = new Set<string>();
@@ -833,24 +851,9 @@ export interface SavedLogs { runUrl: string; logs: SavedLog[] }
 /** How much one run saves: kinds, reads for each kind, lines for each read, characters for each line, and bytes for each kind. */
 export const SAVED_LOGS_MAX = { kinds: 20, reads: 8, lines: 200, line: 600, bytes: 50_000 } as const;
 
-const EMAIL_ALL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
-const PHONE = /\+\d[\d ().-]{6,}\d/g;
-
-/**
- * A saved log line with personal data taken out once more: the log gate already did it for agent_reader
- * (apps/admin/src/logsShared.ts redact); this is the second lock, as the lines stay 30 days. Emails, IP
- * addresses, phone numbers, JWTs and bearer tokens go. Ids, codes and times stay.
- */
-export function maskLogLine(line: string): string {
-  return line
-    .replace(EMAIL_ALL, '[email]')
-    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
-    .replace(/\bbearer\s+[^\s"',}]+/gi, 'Bearer [hidden]')
-    .replace(IPV4, '[ip]').replace(IPV6, '[ip]')
-    .replace(PHONE, '[number]');
-}
+// Each saved line is masked once more (maskLogLine, scripts/watch-model.mjs): the log gate already did it for
+// agent_reader (apps/admin/src/logsShared.ts redact), and the watch before it sent them; this is the last lock,
+// as the lines stay 30 days.
 
 /** The logs a run saves, checked, each line masked and cut. Throws a LookedError for what is wrong. */
 export function parseSavedLogs(input: unknown): SavedLogs {

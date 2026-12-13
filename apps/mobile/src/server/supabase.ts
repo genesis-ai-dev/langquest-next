@@ -48,6 +48,7 @@ export const SESSION_KEY = sessionStorageKey(supabaseUrl);
  */
 function clientAt(storageKey: string, autoRefreshToken: boolean, main = false) {
   const watch: RenewalWatch = { failedAt: null };
+  const hasSavedSession = async () => (await secureStorage.getItem(storageKey)) !== null;
   const client = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { storage: secureStorage, storageKey, autoRefreshToken, persistSession: true, detectSessionInUrl: false },
     // Every answer to the heartbeat says the server is still there (reachability.ts):
@@ -55,13 +56,26 @@ function clientAt(storageKey: string, autoRefreshToken: boolean, main = false) {
     realtime: { heartbeatIntervalMs: 15_000 },
     global: {
       fetch: sessionSafeFetch({
-        anonKey: supabaseAnonKey, watch, hasSavedSession: async () => (await secureStorage.getItem(storageKey)) !== null,
+        anonKey: supabaseAnonKey, watch, hasSavedSession,
         ...(main ? { localPersonHolds } : {})
       })
     }
   });
   answerAtOnceWhileOffline(client.auth, { watch, readSaved: () => secureStorage.getItem(storageKey) });
+  savedSessions.set(client, hasSavedSession);
   return client;
+}
+
+/** Each client's question "is a sign-in still saved?", for a call that finds no token (`hasSavedSignIn`). */
+const savedSessions = new WeakMap<object, () => Promise<boolean>>();
+
+/**
+ * Whether this client's storage still holds a sign-in. A client that finds no
+ * session while this says yes is waiting to renew one, which is offline, not
+ * signed out (accessToken.ts, as sessionSafeFetch.ts says for the database).
+ */
+export function hasSavedSignIn(client: object): Promise<boolean> {
+  return savedSessions.get(client)?.() ?? Promise.resolve(false);
 }
 
 // A placeholder keeps `createClient` from throwing when the config is

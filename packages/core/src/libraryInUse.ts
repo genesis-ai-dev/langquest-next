@@ -22,7 +22,7 @@ import type { LanguageState } from './state';
 const STARTING_COPY_FORMAT_TABLE: Record<LibraryDoc['format'], true> = {
   'template@1': true, 'template@2': true, 'flow@1': true, 'material@1': true, 'versification@1': true, 'names@1': true,
   'study@1': true, 'study@2': true, 'collection@1': true, 'source@1': true, 'sourceBook@1': true, 'timing@1': true, 'labels@1': true,
-  'helps@1': true, 'helpBook@1': true
+  'helps@1': true, 'helpBook@1': true, 'dictionary@1': true, 'dictionaryPart@1': true, 'dictionaryBook@1': true
 };
 
 export const STARTING_COPY_FORMATS = Object.keys(STARTING_COPY_FORMAT_TABLE) as readonly LibraryDoc['format'][];
@@ -42,7 +42,7 @@ export function mayGoInStartingCopy(doc: LibraryDoc | null | undefined): boolean
  * which is large and which phones show from its address, and never a name that is not media, so a
  * carried build's file can never be one (Carl, 2026-11-24).
  */
-export const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
+const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
 /**
  * Formats a library file may take only where a document names audio: the web guide editor keeps
  * recorded step audio as webm, which phones play. A webm elsewhere may be a film, so it never moves
@@ -72,7 +72,7 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
       for (const t of doc.terms ?? []) add(mediaFileOf(t.audio, 'audio', true), true);
       break;
     case 'material@1':
-      for (const w of doc.terms ?? []) if (!w.audio?.url) add(mediaFileOf(w.audio, 'audio', false), true);
+      for (const w of doc.terms ?? []) if (!w.audio?.url) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
       break;
     case 'sourceBook@1':
       // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
@@ -134,9 +134,9 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
 /**
  * The shape of `nearbyDocHeadOf`'s heads, which a phone keeps on disk (review P6): raised whenever
  * what it or `docHeadOf` puts in a head changes, so heads kept by an older build are read again.
- * 2: a guide set's `set` (review P13).
+ * 2: a guide set's `set` (review P13). 3: a key-word list's audio says `kind: 'words'` (2026-12-09).
  */
-export const NEARBY_HEAD_VERSION = 2;
+export const NEARBY_HEAD_VERSION = 3;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];
@@ -193,7 +193,7 @@ export function docsThisLanguageNames(org: OrgLibrary, state: LanguageState): st
 }
 
 /** The formats a study guide comes in: what the app shows from the rest of the organization's library. */
-export const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
+const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
 
 /**
  * What the app offers a passage's study guide from beyond what the language chose
@@ -289,6 +289,43 @@ export function docsThisLanguageUses(
 }
 
 /**
+ * The documents whose references a screen reads one passage or one book at a time, as the app fetches them online
+ * (apps/mobile/src/library/docStore.ts `loadDocs`): a guide collection's guides, a Bible's books and timings, a set of
+ * study notes' books, a dictionary's parts. What lies below them is most of a language's list: FIA's English guides
+ * alone are over 1,500 documents.
+ */
+const READ_A_PASSAGE_AT_A_TIME: ReadonlySet<string> = new Set(['collection@1', 'source@1', 'helps@1', 'dictionary@1']);
+
+/**
+ * The few documents a language is set up with (2026-12-07): what it names (`docsThisLanguageNames`: its templates,
+ * flow and book names, and the items it chose) and what those refer to, such as a template's numbering, but nothing
+ * below a guide collection, a Bible, study notes or a dictionary (`READ_A_PASSAGE_AT_A_TIME`). Every one is on
+ * `docsThisLanguageUses`' list. A session asks for these right after the events, which may name a new one, and for the
+ * rest of the list after the files. A hash `get` cannot answer stays, with nothing to walk. Sorted, with no repeats.
+ */
+export function docsThisLanguageSetsUp(org: OrgLibrary, state: LanguageState, get: (hash: string) => DocHead | null | undefined): string[] {
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  const queue = [...docsThisLanguageNames(org, state)];
+  while (queue.length > 0) {
+    const hash = queue.pop()!;
+    if (seen.has(hash)) continue;
+    seen.add(hash);
+    const head = get(hash);
+    if (head === null || head === undefined) {
+      out.add(hash);
+      continue;
+    }
+    // As `docsThisLanguageUses` walks: a format this build cannot read through is left out, with what only it names.
+    if (!formatMayGoInStartingCopy(head.format) || head.refs === null) continue;
+    out.add(hash);
+    if (READ_A_PASSAGE_AT_A_TIME.has(head.format)) continue;
+    for (const r of head.refs) if (isHash(r) && !seen.has(r)) queue.push(r);
+  }
+  return [...out].sort();
+}
+
+/**
  * What a `labels@1` set names of this language's library (decision 195; 2026-11-24, review item
  * 13): each item of the organization's library that follows another organization's item and
  * whose current version, or any version it recorded, is among `used` (`docsThisLanguageUses`'
@@ -309,7 +346,7 @@ export function labelKeysOf(org: Pick<OrgState, 'library'>, used?: Iterable<stri
 }
 
 /** The older versions of one item a phone serves a teammate at most: a few, since a teammate behind is behind by one or two (review item 17). */
-export const OLDER_VERSIONS_SERVED = 4;
+const OLDER_VERSIONS_SERVED = 4;
 
 /**
  * The older versions of the items on a language's list (`docsThisLanguageUses`), as the

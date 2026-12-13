@@ -325,6 +325,16 @@ describe('the nearby module\'s JavaScript face equals its Kotlin', () => {
     for (const m of kotlinCode.matchAll(/NearbyCode\.([A-Z0-9_]+)/g)) expect(codes).toContain(m[1]);
   });
 
+  it('reads every link setting JavaScript may send, on both phones, under one name', () => {
+    // Why: a name misspelled on one side is a setting that quietly never changes, and the store build that reads it is out by then.
+    const face = /interface NativeLinkTunables \{([\s\S]*?)\n\}/.exec(code(ts))![1]!;
+    const names = [...face.matchAll(/^\s+(\w+)\?:/gm)].map((m) => m[1]!).sort();
+    expect(names.length).toBeGreaterThan(5);
+    const read = (text: string) => [...new Set([...text.matchAll(/(?:\bn\(|\bmap\[)"(\w+)"/g)].map((m) => m[1]!))].sort();
+    expect(read(/fun links\([\s\S]*?\n    \}\n/.exec(code(kotlin.get('Tunables.kt')!))![0])).toEqual(names);
+    expect(read(/static func links\([\s\S]*?\n  \}\n/.exec(swiftOf('Pure/Tunables.swift'))![0])).toEqual(names);
+  });
+
   it('calls the same codes a drop as the adapter does', () => {
     // Why: a call on a link that went rejects with one of these, which the adapter must read as OfflineError.
     const set = /val DROP_CODES: Set<NearbyCode> = setOf\(([\s\S]*?)\)/.exec(code(kotlin.get('NearbyError.kt')!))![1]!;

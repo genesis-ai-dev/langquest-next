@@ -6,12 +6,12 @@ import { getJson, ok, off, type Alert, type Section } from '../section';
  * left out.
  */
 
-export interface ExpoBuild { platform: string; profile: string | null; status: string; at: string; appVersion: string | null; runtime: string | null }
-export interface ExpoUpdate { branch: string; platform: string | null; runtime: string | null; group: string | null; at: string }
-export interface ExpoSubmission { platform: string; status: string; at: string; error: string | null; version: string | null }
-export interface Expo { builds: ExpoBuild[]; submissions: ExpoSubmission[]; updates: ExpoUpdate[] }
+interface ExpoBuild { platform: string; profile: string | null; status: string; at: string; appVersion: string | null; runtime: string | null }
+interface ExpoUpdate { branch: string; platform: string | null; runtime: string | null; group: string | null; at: string }
+interface ExpoSubmission { platform: string; status: string; at: string; error: string | null; version: string | null }
+interface Expo { builds: ExpoBuild[]; submissions: ExpoSubmission[]; updates: ExpoUpdate[] }
 
-export const EXPO_QUERY = `query ($id: String!) {
+const EXPO_QUERY = `query ($id: String!) {
   app { byId(appId: $id) {
     builds(offset: 0, limit: 12) { id status platform createdAt buildProfile appVersion runtime { version } }
     submissions(filter: {}, offset: 0, limit: 8) { status platform createdAt error { errorCode message } submittedBuild { appVersion } }

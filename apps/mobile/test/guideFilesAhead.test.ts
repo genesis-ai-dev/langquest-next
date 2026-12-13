@@ -14,6 +14,11 @@ const fetched: string[] = [];
 const noted: string[] = [];
 /** Files whose fetch finds no connection. */
 const down = new Set<string>();
+/** Files refused less than a minute ago, for a reason of their own: the fetch asks nothing. */
+const waiting = new Set<string>();
+/** Failures noted, as `where:class`. */
+const expected: string[] = [];
+let signedOut = false;
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -24,16 +29,19 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     multiGet: async (keys: string[]) => keys.map((k) => [k, kv.get(k) ?? null])
   }
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (where: string, _e: unknown, failure?: string) => { expected.push(`${where}:${failure ?? ''}`); } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_d: string, _w: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
 vi.mock('../src/library/libraryOrigins', () => ({ noteLibraryFiles: (h: string[]) => { noted.push(...h); } }));
 vi.mock('../src/study/guideFileFetch', () => ({
   fetchGuideFile: async (_org: string, ref: { hash: string }) => {
+    if (waiting.has(ref.hash)) throw new Error('Not available yet.');
     fetched.push(ref.hash);
+    if (signedOut) throw new Error('Not signed in.');
     if (down.has(ref.hash)) throw new Error('Network request failed');
     stored.add(ref.hash);
-  }
+  },
+  guideFileWaiting: (hash: string) => waiting.has(hash)
 }));
 vi.mock('expo-file-system', () => {
   class File {
@@ -169,5 +177,42 @@ describe('guide files after a moment without a connection', () => {
     down.clear();
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 1010);
     expect(ahead.guideFileCounts('mat1')).toEqual({ here: 1, total: 1 });
+  });
+});
+
+// 2026-12-04: a phone whose app was locked had no session, and its pass asked for all 900 guide files still to come,
+// each refused at once ("Not signed in."). Each change to the language in the next minute then walked all 900 again,
+// each refused at once as not due yet: 7,161 failures noted in ten minutes.
+describe('guide files the phone cannot fetch now', () => {
+  beforeEach(() => {
+    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; down.clear(); vi.resetModules();
+    waiting.clear(); expected.length = 0; signedOut = false;
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const files = Array.from({ length: 10 }, (_, i) => ({ hash: sha(new TextEncoder().encode(`file ${i}`)), format: 'jpg' as const }));
+
+  it('stop at the first refusal while no one is signed in, and come once someone is', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    signedOut = true;
+    ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
+    await vi.advanceTimersByTimeAsync(10);
+    // The two asked for at once were refused; the other eight were not asked for.
+    expect(fetched).toHaveLength(2);
+    expect(expected).toEqual(['guide files ahead:auth', 'guide files ahead:auth']);
+    signedOut = false;
+    // Signing in opens the language again, which hands over the same list.
+    ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
+    await vi.advanceTimersByTimeAsync(1010);
+    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+  });
+
+  it('pass over a file refused less than a minute ago, without asking for it or noting it again', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    for (const f of files.slice(2)) waiting.add(f.hash);
+    ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 2, total: 10 });
+    expect(expected).toEqual([]);
   });
 });

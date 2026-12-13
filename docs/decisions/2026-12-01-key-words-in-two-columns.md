@@ -40,3 +40,9 @@ Shared key words screen (`shared_key_words`) is now that list
 Reverse if: teams need to see more than two languages at once, or the
 organization's list grows past what one scrolling table can show (then it
 needs paging from the server).
+
+Amended (2026-12-07, Caleb Koster): two columns are now two or more, each
+head is its language's picker (Swap is gone; picking another column's
+language swaps them), and a line is a row of words that mean the same thing,
+not a word and its links. Suggested is gone: a chain no longer suggests. See
+`docs/decisions/2026-12-07-key-words-in-rows.md`.

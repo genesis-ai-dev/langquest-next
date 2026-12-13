@@ -1,9 +1,11 @@
 import type { Hlc } from './hlc';
 import { buildIndexes, type Indexes } from './indexes';
 import {
-  deriveFlow, deriveKinds, derivePassage, stepName, withdrawnBy,
-  type FlowStep, type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
+  derivePassage,
+  type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
 } from './passage';
+import { deriveFlow, deriveKinds, stepName } from './passageFlow';
+import { withdrawnBy } from './passageIndexes';
 import { partEntries, passageInMemory } from './passageParts';
 import { stateRevision } from './reducer';
 import type { LanguageState } from './state';
@@ -23,11 +25,14 @@ import type { LanguageState } from './state';
  * 147). The server works out every passage's line in its pass and a phone
  * part-way through filling a language in shows the server's line for a
  * passage whose rows have not arrived, so the two must be the same code's
- * answer: a phone takes server lines of its own `LINES_VERSION` only.
- * Bump it when `passage.ts` or this file changes what a line says;
- * `linesVersion.test.ts` holds it to a hash of both files' text.
+ * answer: a phone takes server lines of its own `LINES_VERSION` only. And a
+ * phone keeps its own lines through an app update that leaves this alone
+ * (decisions.md 143): a change to what a line says reaches passages nobody
+ * touches again only by a bump. Bump it when the code a line is read with
+ * changes what one says; `linesVersion.test.ts` names those files and holds
+ * it to a hash of their code.
  */
-export const LINES_VERSION = 1;
+export const LINES_VERSION = 2;
 
 /** What a passage's place in a list reads: a part of `PassageState`, so a derived passage can stand in for its line. */
 export interface PassageGlance {
@@ -40,6 +45,8 @@ export interface PassageGlance {
   next?: Pick<FlowStepStatus, 'step' | 'index'>;
   openRequests: RequestView[];
   awaitingResponse: ReviewView[];
+  /** Feedback on a step's content (a back translation) nobody answered (PassageState `madeFeedback`). */
+  madeFeedback: ReviewView[];
 }
 
 export interface PassageLine extends PassageGlance {
@@ -101,6 +108,7 @@ export function passageLine(s: PassageState, raw: Raw = emptyRaw()): PassageLine
     ...(s.next ? { next: { step: s.next.step, index: s.next.index } } : {}),
     openRequests: s.openRequests,
     awaitingResponse: s.awaitingResponse,
+    madeFeedback: s.madeFeedback,
     reviewed: s.reviews.length > 0,
     draftsBy,
     people: [...people].sort(),
@@ -237,6 +245,12 @@ export function highlightsOf(
       for (const r of line.awaitingResponse) out.push({ id: `resp-${unitId}-${r.id}`, kind: 'respond', unitId, review: r, hlc: r.hlc });
     }
   }
+  // Feedback on a back translation is for whoever made it, who makes it again as a check (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  if (opts.canReview) {
+    for (const unitId of worked) {
+      for (const r of lines.get(unitId).madeFeedback ?? []) if (r.about?.by === actorId) out.push({ id: `resp-${unitId}-${r.id}`, kind: 'respond', unitId, review: r, hlc: r.hlc });
+    }
+  }
   const rank = (h: Highlight) => (h.kind === 'record' || h.kind === 'review' || h.kind === 'produce' ? 0 : h.kind === 'draft' ? 1 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || (a.hlc < b.hlc ? 1 : a.hlc > b.hlc ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -331,10 +345,3 @@ export function unitsAskedOf(state: LanguageState, actorId: string, idx?: Indexe
   return askedOfLines(languageLines(state, idx), state, actorId);
 }
 
-export function waitingOn(state: LanguageState, actorId: string, idx?: Indexes): Waiting[] {
-  return waitingOf(languageLines(state, idx), state, actorId);
-}
-
-export function upNext(state: LanguageState, opts: { canRecord: boolean; canReview: boolean }, idx?: Indexes): { kind: 'record' | 'review'; unitId: string } | null {
-  return upNextOf(languageLines(state, idx), (idx ?? buildIndexes(state)).passages, opts);
-}

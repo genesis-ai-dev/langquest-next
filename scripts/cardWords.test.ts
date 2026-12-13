@@ -25,6 +25,10 @@ describe('the checker of a card\'s words', () => {
     expect(cardWordProblems('Give Claude the OIDC token.').some((x) => /"oidc"/.test(x))).toBe(true);
     expect(cardWordProblems('Commit 9f3c2a1b broke the build.')[0]).toMatch(/id or a commit/);
     expect(cardWordProblems('It fails each night.')[0]).toMatch(/Starts with "It"/);
+    // "It" for the thing that acts, past the first word (LAN-381: the Swahili Bible, or the team?).
+    expect(cardWordProblems('The team added Swahili. It shows only English Bibles.')[0]).toMatch(/Says "It" for the thing that acts/);
+    expect(cardWordProblems('The team added Swahili, but it sees only English Bibles.')[0]).toMatch(/Says "it"/);
+    expect(cardWordProblems('The team added Swahili. They see only English Bibles.')[0]).toMatch(/Says "They"/);
     expect(cardWordProblems(Array(30).fill('word').join(' ') + '.')[0]).toMatch(/Sentence 1 has 30 words/);
   });
 

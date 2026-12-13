@@ -35,6 +35,8 @@
     "stopAt": "■ Detener · en {{at}} · {{length}}",
     "clipAt": "🎙 En {{at}} · {{seconds}} s",
     "removeClip": "Quitar la grabación en {{at}}",
+    "verse": "Versículo {{verse}}",
+    "clipComment": "Comentario sobre la grabación en {{at}}",
     "chooseFirst": "Primero elige Bien o Necesita cambios.",
     "nameFirst": "Primero escribe tu nombre. Cualquier nombre sirve.",
     "sendingClip": "Enviando la grabación de voz {{n}} de {{total}}…",

@@ -26,7 +26,7 @@ const logic = new Function(`${FIX_LOGIC}; return { lineId, watchKeyOf, nextCheck
   withLiveLines: (ud: unknown, lines: Line[], kinds: Record<string, AlertKind>, prs: unknown[], now: number) => { issues: Record<string, unknown>[]; fixes?: Record<string, { at: string }> };
 };
 
-const H = 3_600_000, M = 60_000;
+const M = 60_000;
 const NOW = Date.parse('2026-11-17T21:00:00Z');
 const at = (iso: string) => Date.parse(iso);
 const kinds = KINDS as Record<string, AlertKind>;
@@ -238,6 +238,17 @@ describe('the lines the watch hands to Claude', () => {
     expect(watchLines(Array.from({ length: 80 }, (_, i) => item('r2-missing', { watchKey: `ops:r2-missing:${i}` })))).toHaveLength(WATCH_LINES_MAX);
   });
 
+  it('hands over no line that says the page could not ask Supabase about a project, but still what the project says (LAN-332)', () => {
+    const subject = 'Main project';
+    const out = watchLines([
+      item('supabase-unreadable', { level: 'watch', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-unreadable', subject }) }),
+      item('supabase-services-down', { level: 'urgent', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-services-down', subject }) })
+    ]);
+    expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
+    // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['supabase-unreadable', 'unreadable']);
+  });
+
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {
     expect(settleMinutes({})).toBe(30);
     expect(settleMinutes({ windowH: 24 })).toBe(30 + 1440);
@@ -248,12 +259,12 @@ describe('the lines the watch hands to Claude', () => {
   });
 
   it('names the Linear issues the lines name themselves, each once, for an instruction on one', () => {
-    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')]))
+    expect(lineIssues([item('nightly-broke', { issues: ['LAN-278'] }), item('nightly-failed', { issues: ['LAN-278', 'LAN-285', 'lan-1', 'LAN-2; x'] }), item('r2-missing')] as { issues?: string[] }[]))
       .toEqual(['LAN-278', 'LAN-285']);
   });
 
   it('gives each kind a part the page shows', () => {
-    const parts = new Set(GROUPS.flatMap((g) => [...g.parts]));
+    const parts = new Set<string>(GROUPS.flatMap((g) => [...g.parts]));
     for (const [key, k] of Object.entries(kinds)) if (k.part) expect(parts.has(k.part), key).toBe(true);
   });
 });

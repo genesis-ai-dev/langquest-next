@@ -46,7 +46,7 @@ export interface NearbyHolder {
  * `partial` (a session with them ended and some are still missing: they did not hold them all, or a file failed),
  * `gone` (they were not heard for `NEARBY_SAVE_WAIT_MS` while it waited), `noRoom` (this phone ran out of room).
  */
-export type NearbySavePhase = 'waiting' | 'moving' | 'done' | 'partial' | 'gone' | 'noRoom';
+type NearbySavePhase = 'waiting' | 'moving' | 'done' | 'partial' | 'gone' | 'noRoom';
 
 export interface NearbySave {
   orgId: string;
@@ -75,7 +75,7 @@ export interface NearbySave {
  * What the room says, as far as a save reads it. `sinceAsk`: the session that ended began after the save asked the room,
  * so it asked the teammate for everything the save's passages need.
  */
-export type NearbySaveRoomEvent =
+type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
   | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean }
   | { t: 'stopped' };
@@ -94,7 +94,7 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
  * phone holds (`nearbyLibHeld`, by the start of each key, `prefix`), for an offer that counts study files and reference
  * audio as well as recordings (docs/book-download-plan.md, 2026-12-01).
  */
-export interface LibraryHoldings {
+interface LibraryHoldings {
   lists: ReadonlyMap<string, ReadonlySet<string>>;
   lacking: ReadonlyMap<string, readonly string[]>;
   prefix: (key: string) => string;
@@ -251,7 +251,7 @@ const NONE: ReadonlySet<string> = new Set();
  * by itself), `capped` (the session's share while LangQuest is open was used, and the rest waits for the next
  * meeting), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
  */
-export type TransferPhase = 'meeting' | 'cut' | 'capped' | 'noRoom';
+type TransferPhase = 'meeting' | 'cut' | 'capped' | 'noRoom';
 
 export interface TeammateTransfer {
   phase: TransferPhase;
@@ -349,7 +349,7 @@ export function stillComing(unitIds: readonly string[], counted: ReadonlyMap<str
 }
 
 /** The catalog keys of the transfer's line, by what it says: a title and a line under it, with `{{name}}`, and `{{ago}}` for the last file. */
-export const TRANSFER_WORDS = {
+const TRANSFER_WORDS = {
   meeting: { title: 'nearby.transfer.meetingTitle', sub: 'nearby.save.movingSub' },
   getting: { title: 'nearby.transfer.gettingTitle', sub: 'nearby.transfer.lastFile' },
   cut: { title: 'nearby.transfer.cutTitle', sub: 'nearby.transfer.cutSub' },

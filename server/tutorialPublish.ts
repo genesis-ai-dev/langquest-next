@@ -18,7 +18,8 @@
  * Run by hand it leaves no job run.
  */
 import { createClient } from '@supabase/supabase-js';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { failureCode, publishTutorials, type Channel, type Due, type PublishReport, type Up } from './tutorialPublisher';
 import { bannerPath } from './youtube';
 
@@ -31,10 +32,11 @@ if (!key || !apiUrl || !clientId || !clientSecret) {
   console.error('SUPABASE_SERVICE_ROLE_KEY, API_URL, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET are required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'tutorial-publish' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'tutorial-publish' ? recordCrashes('tutorial_publish', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 
-const started = Date.now();
 let stopping = false;
 process.once('SIGTERM', () => {
   stopping = true;

@@ -17,8 +17,8 @@
 // first, and nothing new is fetched past the cap. Like every transfer, this
 // waits while the microphone is open and while offline. A browser gets the
 // files through the Worker (throughWorker.ts, decisions.md 201).
-import type { SourceDoc } from '@langquest-next/core';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { ORG_STREAM, type SourceDoc } from '@langquest-next/core';
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
@@ -28,7 +28,7 @@ import { referenceUnits } from '../sync/offlineModel';
 import { heldDoc, loadDocs } from '../library/docStore';
 import { libraryFilesKnown, noteLibraryFiles } from '../library/libraryOrigins';
 import { noteExpected } from '../diagnostics/report';
-import { timedTransfer } from '../diagnostics/diagnostics';
+import { timedTransfer, type TransferTimings } from '../diagnostics/diagnostics';
 import type { Session } from '../shell/session';
 import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -36,7 +36,7 @@ import { isRecording } from '../recording/recorderState';
 import { BibleError } from './bibleBrain';
 import { offlineAllowed, sourceEvictions, type SourceOption } from './model';
 import { audioFormatOf, bbKey, bookHashesFor, libAudioKey, offlineOptions, sourceHashes, wantsByUnit, type AudioFormat, type Want } from './offlineModel';
-import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from './referenceCounts';
+import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from '../sync/referenceCounts';
 import { bibleBrain, type MyBible } from './store';
 import { bibleFilePath, fetchThroughWorker, libraryAudioPath } from './throughWorker';
 
@@ -110,6 +110,11 @@ export function onSourceFiles(l: () => void): () => void {
 export function keptAudio(store: BlobStore | null, key: string): BlobFile | null {
   const e = index?.[key];
   return e && store?.has(e.hash) ? { hash: e.hash, format: e.format ?? 'mp3' } : null;
+}
+
+/** The file a chapter was kept as, by hash, on this device or not; undefined when none was. */
+export function audioHash(key: string): string | undefined {
+  return index?.[key]?.hash;
 }
 
 export function ensureIndex(): Promise<unknown> {
@@ -189,6 +194,25 @@ export async function download(store: BlobStore, key: string, url: string, opts:
   // A library source's chapter, its bytes held to the hash its document names: a teammate may be given it. Never Bible Brain's.
   if (opts.expectHash && !opts.fileset) noteLibraryFiles([hash]);
   return bytes.byteLength;
+}
+
+/**
+ * Fetch a chapter the organization keeps as its own file (`<org>/_org/<hash>.<ext>`: a DBL Bible's
+ * recording) and index it under its hash. The server checks that this person may read it; the
+ * bytes are held to the hash. Answers its size.
+ */
+async function keepOrgFile(store: BlobStore, orgId: string, w: Want, timings: TransferTimings): Promise<number> {
+  const ref: BlobFile = { hash: w.hash!, format: w.format ?? 'mp3' };
+  // Loaded only for such a chapter: the file transport brings the server client with it.
+  const { downloadBlob } = await import('../server/blobTransport');
+  await downloadBlob(orgId, ORG_STREAM, ref, store, timings);
+  const bytes = store.sizeOf(ref.hash) ?? 0;
+  const idx = await loadIndex();
+  idx[w.key] = { hash: ref.hash, bytes, format: ref.format, at: Date.now() };
+  await saveIndex();
+  // The library's file, held to the hash its document names: a teammate may be given it.
+  noteLibraryFiles([ref.hash]);
+  return bytes;
 }
 
 /** Delete every file of a fileset phones may no longer keep. */
@@ -420,6 +444,8 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
           if (!connectionDropped(e)) { failedLinks.add(w.url); stop(w.key, 'unavailable'); }
           throw e;
         }
+      } else if (w.orgFile && w.hash) {
+        await timedTransfer('down', { orgId: language.orgId, streamId: languageId, src: 'source' }, (timings) => keepOrgFile(store, language.orgId, w, timings));
       } else if (w.fileset && bibleBrain) {
         const link = await bibleBrain.audio(w.fileset, w.book, w.chapter, { offline: true });
         // Stream only from now on: nothing of it stays on the phone, and it is no longer wanted.
@@ -437,7 +463,8 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
       referenceArrived(w.key);
       coming.delete(w.key);
     } catch (e) {
-      if (!(e instanceof BibleError)) noteExpected('sources offline: download', e, classifyTransferFailure(e));
+      // A failure no class places is counted under the platform's own name for it, so the records say what it was (LAN-220).
+      if (!(e instanceof BibleError)) noteExpected('sources offline: download', e, transferFailureCode(e));
       // The connection dropped: this chapter and the rest are still to come, in a pass a little later or once
       // connected again. Asking on would only wait out each one's time limit.
       if (connectionDropped(e)) {

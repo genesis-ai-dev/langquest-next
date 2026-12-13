@@ -12,6 +12,7 @@
  */
 
 import { STEPS_LOGIC, STEPS_SCRIPT } from './pageSteps';
+import { LIVE_LOGIC, LIVE_SCRIPT } from './pageLive';
 
 /** The look, inside page.ts's style element. */
 export const SEND_CSS = String.raw`
@@ -195,7 +196,7 @@ function issueWaits() {
   const ud = userIssuesData(), notes = notesWithSends(ud ? ud.notes : null, SENDS) || {};
   return Object.values(notes).some((l) => (l || []).some((n) => (n.state === 'waiting' || n.state === 'working') && Date.now() - Date.parse(n.at) < 2 * 3600000));
 }
-` + STEPS_LOGIC;
+` + STEPS_LOGIC + LIVE_LOGIC;
 
 /** The page's state of sends and answered cards, and their drawing; uses the page's helpers (esc, when, say, $). */
 export const SEND_SCRIPT = String.raw`
@@ -258,4 +259,4 @@ function goneCard(g) {
     (g.text ? '<div class="talk"><p class="said you">' + esc(g.text) + '</p><small>You · ' + esc(sendClock(g.at)) + '</small></div>' : '') +
     (g.where ? '<p class="gonewhere"><span>' + esc(g.where[0]) + '</span>' + (g.where[1] ? '<button type="button" data-vtab="' + esc(g.where[1]) + '">' + esc(g.where[2]) + '</button>' : '') + '</p>' : '') + '</article>';
 }
-` + STEPS_SCRIPT;
+` + STEPS_SCRIPT + LIVE_SCRIPT;

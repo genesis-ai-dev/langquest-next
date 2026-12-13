@@ -13,7 +13,7 @@ import { localServer } from '../ui/fixture';
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const publish = (page: Page) => button(page, /^Publish \d+ items?$/);
 
-/** What the app Worker's schedule does every ten minutes: build the import that is waiting. */
+/** Build the import that is waiting to its end, as the app Worker's schedules do a minute at a time (`publisher-import step`). */
 async function buildImports(): Promise<void> {
   const s = localServer();
   await promisify(execFile)('npx', ['tsx', 'scripts/publisher-import.ts', 'step'], {

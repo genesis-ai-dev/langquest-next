@@ -24,6 +24,9 @@ const EVERY: Message[] = [
   { t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true } },
   { t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true }, soon: true },
   { t: 'wants', files: false },
+  { t: 'wants', files: true, count: 12 },
+  { t: 'arrange', summary: '1f1d85db', radios: { directByName: true, band5: false, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true } },
+  { t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, joinDirect: true, run: true } },
   { t: 'host', attempt: 1, kind: 'wifi-direct', ssid: 'DIRECT-ab-Android_12', passphrase: 'secret', port: 9000, band: '5', security: 'wpa2' },
   { t: 'host', attempt: 3, kind: 'bluetooth' },
   { t: 'host', kind: 'bluetooth' },
@@ -150,7 +153,7 @@ describe('nearby messages', () => {
       const wire = JSON.parse(Buffer.from(encodeMessage(m)).toString('utf8')) as Record<string, unknown>;
       for (const k of Object.keys(wire).filter((x) => x !== 't')) {
         const stayedOptional = (m.t === 'host' && k !== 'kind') || (m.t === 'holdings' && (k === 'sig' || k === 'chain')) || (m.t === 'copy-ask' && k !== 'part') || (m.t === 'copy-part' && (k === 'stream' || k === 'seq')) ||
-          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'lib-held' && k === 'refused');
+          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon') || (m.t === 'wants' && k === 'count') || (m.t === 'lib-held' && k === 'refused');
         // A discovery key's number is for `handedKeyHolds` to judge (below).
         for (const bad of [{ bad: 1 }, [{ bad: 1 }, 2], ...(m.t === 'discovery-key' ? [] : [-1])]) {
           const out = parse({ ...wire, [k]: bad });
@@ -194,6 +197,9 @@ describe('nearby messages', () => {
     malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true }, soon: 'yes' });
     malformed({ t: 'wants' });
     malformed({ t: 'wants', files: 1 });
+    malformed({ t: 'wants', files: true, count: 1.5 });
+    malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, run: 'yes' } });
+    malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: 1 } });
     malformed({ t: 'host', kind: 'hotspot', attempt: 64 });
     malformed({ t: 'host', kind: 'hotspot', attempt: -1 });
   });

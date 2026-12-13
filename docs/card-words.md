@@ -33,6 +33,10 @@ other work.
 - One name for each thing, and the name a person uses. No coined labels,
   no idioms.
 - Start with the name of the thing, not "It", "This" or "They".
+- Never say "it" or "they" for the thing that acts, in any sentence. Say
+  its name again ("the Swahili Bible", "the team"). Caleb Koster,
+  2026-12-04, on LAN-381: "does 'it' mean the Swahili Bible or the team?"
+  As the object ("people see it"), "it" may stay.
 - No file path, file name, code word, id, commit, table, token, command or
   SQL outside Details.
 - No time as minutes only (":20"). Say "within 30 minutes" or "at 10:00 UTC".
@@ -75,6 +79,7 @@ stays in `noFix`, which goes under Details.
   standard, and Claude mends them before the look is sent.
 - The watch for user issues runs
   `node scripts/card-words.mjs .user-issues/decisions.json` and mends each
-  line it prints before it finishes.
+  line it prints before it finishes. The issue manager does the same on
+  `.user-issues/fix.json`, whose `card` replaces the watch's card.
 - On a card, Claude's plain words that break the standard go under Details;
   the fixed words of the reason stay in view.

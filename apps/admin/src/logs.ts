@@ -2,9 +2,10 @@ import { list } from './env';
 import { whoReads, type ReadDeps, type ReadLogin } from './read';
 import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
+import { githubHeaders, githubRepoUrl } from './sources/githubApi';
 import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, type LogAnswer } from './logsShared';
 
-export { LOGS_MAX_LINE, LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
+export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
 /**
  * The log gate (docs/production-reads.md, "Logs";
@@ -27,8 +28,8 @@ export { LOGS_MAX_LINE, LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, re
  */
 
 export const LOGS_PATH = '/ops/api/read/logs';
-export type LogSource = 'worker-builds' | 'worker-build-log' | 'worker-logs' | 'supabase-logs' | 'eas-builds' | 'eas-build-log' | 'github-job-log' | ApiSource;
-export const LOG_SOURCES: Record<LogSource, string> = {
+type LogSource = 'worker-builds' | 'worker-build-log' | 'worker-logs' | 'supabase-logs' | 'eas-builds' | 'eas-build-log' | 'github-job-log' | ApiSource;
+const LOG_SOURCES: Record<LogSource, string> = {
   ...API_SOURCES,
   'worker-builds': 'The latest Workers Builds (how a merge to main deploys a Worker): {worker?, limit?}',
   'worker-build-log': 'One Workers Build\'s log: {build}',
@@ -39,7 +40,7 @@ export const LOG_SOURCES: Record<LogSource, string> = {
   'github-job-log': 'One GitHub Actions job\'s log in this repository: {job}'
 };
 
-export interface LogsEnv extends ApisEnv {
+interface LogsEnv extends ApisEnv {
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_WORKERS: string;
   SUPABASE_PROJECTS: string;
@@ -162,7 +163,7 @@ async function workerLogs(d: LogsDeps, body: Record<string, unknown>, login: Rea
 // ---- Supabase ----
 
 /** Named queries on Supabase's logs: the ops dashboard's groups, codes and counts. */
-export const SUPABASE_QUERIES: Record<string, (column: 'source' | 'source_name') => string> = {
+const SUPABASE_QUERIES: Record<string, (column: 'source' | 'source_name') => string> = {
   'postgres-errors': pgErrorsSql,
   'http-errors': httpErrorsSql
 };
@@ -246,8 +247,8 @@ async function easBuildLog(d: LogsDeps, body: Record<string, unknown>): Promise<
 async function githubJobLog(d: LogsDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const job = String(body.job ?? '');
   if (!/^\d{1,20}$/.test(job)) throw new Refused('job is a GitHub Actions job id (digits)');
-  const res = await d.fetcher(`https://api.github.com/repos/${d.env.GITHUB_REPO}/actions/jobs/${job}/logs`, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-admin', ...(d.env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${d.env.ADMIN_GITHUB_TOKEN}` } : {}) },
+  const res = await d.fetcher(`${githubRepoUrl(d.env)}/actions/jobs/${job}/logs`, {
+    headers: githubHeaders(d.env),
     signal: AbortSignal.timeout(20_000)
   });
   if (!res.ok) throw new Refused(`GitHub job log: HTTP ${res.status}${res.status === 401 || res.status === 403 ? ' (needs ADMIN_GITHUB_TOKEN with Actions read)' : ''}`, 502);

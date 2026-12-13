@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
-import { referenceState } from '../sources/referenceCounts';
-import { guideFilesLacking } from '../study/guideFilesAhead.native';
+import { referenceState } from '../sync/referenceCounts';
+import { guideFilesLacking, guideFilesOfUnit } from '../study/guideFilesAhead.native';
 import { studyFolder } from '../study/studyFiles';
 
 /**
@@ -46,4 +46,21 @@ export async function libraryNeedsOf(unitIds: Iterable<string>): Promise<Map<str
     if (keys.length > 0) next.set(unitId, [...new Set(keys)]);
   }
   return next;
+}
+
+/**
+ * Every library key these kept passages of this phone need, here or not, by the key `lib-held` names each by: what Let
+ * someone in offers a newcomer given these passages, and no other guide's files (`keptLibrary`, Carl 2026-12-09). Known
+ * only for passages this phone keeps: of another, none.
+ */
+export async function libraryKeysOf(unitIds: Iterable<string>): Promise<Set<string>> {
+  const wantedStudy = studyFolder.wanted();
+  const ref = referenceState();
+  const keys = new Set<string>();
+  for (const unitId of unitIds) {
+    for (const url of wantedStudy.get(unitId) ?? []) keys.add(await linkKeyOf(url));
+    for (const hash of guideFilesOfUnit(unitId)) keys.add(hash);
+    for (const key of ref.wanted.get(unitId) ?? []) if (key.startsWith('lib:')) keys.add(key.slice(4));
+  }
+  return keys;
 }

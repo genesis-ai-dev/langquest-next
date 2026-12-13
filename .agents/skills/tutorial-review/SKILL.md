@@ -418,7 +418,7 @@ own: a wrong fix merges.
   video (`./<name>`), a Playwright type or `@langquest-next/core`; no code
   that reaches the network, files, the environment, other programs, the
   database, or runs in the page (`evaluate`, `route`). The workflow refuses
-  such a line (`codeRefusal` in scripts/tutorial-review.mjs), and the fix
+  such a line (`codeRefusal` in scripts/tutorial-review-fix.mjs), and the fix
   fails. A video that needs new setup (a fixture, seeded data) needs a
   person: say so in `noFix`.
 - **You cannot run anything.** The workflow typechecks the videos and runs

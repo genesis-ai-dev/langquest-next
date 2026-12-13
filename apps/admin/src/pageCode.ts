@@ -25,7 +25,8 @@ const JOB_SAID = {
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
   'linear-sync.yml': ['Linear links', 'Moves the Linear issues that a merge names or fixes'],
-  'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey']
+  'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
+  'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday']
 };
 const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
 const JOB_RESULT = { fail: 'Failed', part: 'Failed', run: 'Running', ok: 'Passed', off: 'Cancelled or skipped' };

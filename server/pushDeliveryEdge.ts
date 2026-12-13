@@ -1,12 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { deliverPushes, type PushCounts } from './pushDelivery';
+import { deliverPushes, pushFailureClass, unauthorizedRunDue } from './pushDelivery';
 import { errorClassOf, jobRunSink } from './jobRuns';
-
-/** The failure most sends of a pass ended in, as its error class. */
-function commonest(p: PushCounts): string {
-  const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-  return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
-}
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -33,6 +27,12 @@ Deno.serve(async (request) => {
   // PROJECTION_WORKER_SECRET is the name before 2026-10-20 (decisions.md 148), read until npm run secrets sets the new one and unsets it.
   const secret = Deno.env.get('PUSH_DELIVERY_SECRET') ?? Deno.env.get('PROJECTION_WORKER_SECRET');
   if (!secret || !(await sameSecret(request.headers.get('x-worker-secret') ?? '', secret))) {
+    const now = Date.now();
+    if (unauthorizedRunDue(now)) {
+      await jobRunSink(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))({
+        job: 'push_delivery', startedAt: now, ms: 0, outcome: 'error', errorClass: secret ? 'unauthorized' : 'unauthorized:no_secret'
+      });
+    }
     return new Response('Unauthorized', { status: 401 });
   }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -48,10 +48,11 @@ Deno.serve(async (request) => {
     const pushes = await deliverPushes(service);
     // Every send failed: Expo is down or refusing us, which is the job failing.
     const allFailed = pushes.failed > 0 && pushes.sent === 0;
+    const failure = pushFailureClass(pushes);
     await record({
       job: 'push_delivery', startedAt, ms: Date.now() - startedAt,
-      outcome: allFailed ? 'error' : pushes.failed || pushes.receiptsError ? 'partial' : 'ok', n: { ...pushes },
-      ...(allFailed ? { errorClass: commonest(pushes) } : {})
+      outcome: allFailed ? 'error' : failure ? 'partial' : 'ok', n: { ...pushes },
+      ...(failure ? { errorClass: failure } : {})
     });
     return Response.json({ ok: true });
   } catch (error) {

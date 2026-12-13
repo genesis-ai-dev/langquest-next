@@ -1,6 +1,6 @@
 # 154. The app tells people when a newer version is in the store, and below the minimum version it stops syncing until they update
 
-Date: 2026-10-22 · By: Caleb Koster · Status: accepted
+Date: 2026-10-22 · By: Caleb Koster · Status: partly superseded by 2026-12-10-the-minimum-version-rises-by-itself
 
 Reason: Expo does not tell people that a new build is in the stores, and in
 LangQuest v2 a database flag went up before the store had approved the

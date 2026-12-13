@@ -35,6 +35,8 @@
     "stopAt": "■ Tsaya · a {{at}} · {{length}}",
     "clipAt": "🎙 A {{at}} · daƙiƙa {{seconds}}",
     "removeClip": "Cire guntun murya na {{at}}",
+    "verse": "Aya ta {{verse}}",
+    "clipComment": "Sharhi kan guntun murya na {{at}}",
     "chooseFirst": "Ku fara zaɓar Yana da kyau ko Yana buƙatar gyara.",
     "nameFirst": "Ku fara rubuta sunanku. Kowane suna zai yi.",
     "sendingClip": "Ana aika guntun murya {{n}} cikin {{total}}…",

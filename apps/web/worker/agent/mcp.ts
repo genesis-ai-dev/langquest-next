@@ -3,6 +3,7 @@ import type { Answer } from './org';
 import { canRead, canReadSettings, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
 import { ADMIN_OPS, opAllowed, PATH_PARAMS, pathParams } from './adminOps';
 import { adminSchemas } from './adminSchemas';
+import { MAX_NOTES } from './reviewNotes';
 import {
   API_STATUSES, isRefusal, PASSAGE_INCLUDES, PASSAGES_PAGE, PASSAGES_PAGE_MAX, parseExternalValue, parsePassageQuery, parseRelease, parseReview, type ExternalValueFilter
 } from './view';
@@ -83,14 +84,14 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'get_passage',
-    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Each review has its reviewId and, with the read scope, its answer: revised (the version published after it that answered it, with versionN and takeId) or kept (with the translator\'s reason). Pass takeId to get that version\'s audio as takeAudio. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
+    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Each review has its reviewId, its notes (each saying what it is on: a part and verse, a key word, a study step, a help or the whole passage) and, with the read scope, its answer: revised (the version published after it that answered it, with versionN and takeId) or kept (with the translator\'s reason). Pass takeId to get that version\'s audio as takeAudio. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
     inputSchema: obj({ languageId: LANGUAGE, unitId: UNIT, takeId: s('Adds takeAudio, the audio of this version, such as the one a review\'s answer names (answer.takeId). Needs the read scope.') }, ['languageId', 'unitId']),
     allowed: (g) => canRead(g),
     run: (a, g, org) => org.read(g, { op: 'passage', languageId: str(a['languageId']), unitId: str(a['unitId']), ...(typeof a['takeId'] === 'string' && a['takeId'] ? { takeId: a['takeId'] } : {}) })
   },
   {
     name: 'record_review',
-    description: 'Record a review of a passage\'s version, as the token\'s person: listener feedback (kindId "listener", the default, which never clears a step) or a review step in the language\'s flow (a kindId from get_passage steps). To answer a request, send its kindId: listener feedback leaves the request open. needs_changes asks the translator to respond. A review through the API never clears a checkpoint.',
+    description: 'Record a review of a passage\'s version, as the token\'s person: listener feedback (kindId "listener", the default, which never clears a step) or a review step in the language\'s flow (a kindId from get_passage steps). To answer a request, send its kindId: listener feedback leaves the request open. needs_changes asks the translator to respond. A review through the API never clears a checkpoint. Tie what the reviewer said to the work with notes: each on a part of the version (and one of its verses), a key word, a study step or the whole passage.',
     inputSchema: obj({
       languageId: LANGUAGE, unitId: UNIT,
       outcome: s('looks_good or needs_changes.', { enum: ['looks_good', 'needs_changes'] }),
@@ -98,7 +99,24 @@ const TOOLS: Tool[] = [
       comment: s('What the reviewer said.'),
       reviewerId: s('Your own id for who is giving it; defaults to "agent". One answer per reviewer, version, kind and outcome.'),
       reviewerName: s('Shown to the team as who gave it.'),
-      takeId: s('The version heard; the latest when left out.')
+      takeId: s('The version heard; the latest when left out.'),
+      notes: {
+        type: 'array', maxItems: MAX_NOTES,
+        description: 'Notes, each on what it is about, sent with the review: the translator sees each on its part, verse, key word or study step, as notes made in the app.',
+        items: obj({
+          on: {
+            type: 'object',
+            description: '{kind: "part", part (from 1) or atMs (ms from the start of the version), verse ("15:20", optional)}, {kind: "keyWord", termId}, {kind: "studyStep", guideId, stepId} or {kind: "passage"}.',
+            properties: {
+              kind: s('What the note is on.', { enum: ['part', 'keyWord', 'studyStep', 'passage'] }),
+              part: { type: 'integer', minimum: 1 }, atMs: { type: 'integer', minimum: 0 }, verse: s('chapter:verse, such as 15:20.'),
+              termId: s('A key word\'s termId.'), guideId: s('The study guide\'s id.'), stepId: s('The study step\'s id.')
+            },
+            required: ['kind'], additionalProperties: false
+          },
+          text: s('What the reviewer said about it.')
+        }, ['on', 'text'])
+      }
     }, ['languageId', 'unitId', 'outcome']),
     allowed: (g) => g.scopes.includes('review'),
     run: (a, g, org) => {

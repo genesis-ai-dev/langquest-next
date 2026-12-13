@@ -1,5 +1,5 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -131,6 +131,7 @@ function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
+    orgsOf: async () => [],
     reports: async () => null,
     bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
   };
@@ -291,7 +292,7 @@ describe('the Bible routes', () => {
       const silent: NonNullable<BibleDeps['fetch']> = (_url, init) => new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
       });
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
       const answer = handleApi(new Request('https://next.langquest.org/api/bible/audio/ENGESVO1DA/GEN/1', { headers: { authorization: 'Bearer good' } }), deps);
       await vi.waitFor(() => expect(limits).toEqual([DBP_LIMIT_MS]));
       limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
@@ -306,7 +307,7 @@ describe('the Bible routes', () => {
   it('passes a chapter\'s file to a browser to keep, only when /download allows it, and keeps nothing (decisions.md 201)', async () => {
     const { up, cache, call } = setup();
     const file = async (path: string, token: string | null = 'good') => {
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
       const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), deps);
       const text = await res.text();
       seen.push(text, JSON.stringify([...res.headers]));
@@ -388,5 +389,43 @@ describe('the Bible routes', () => {
     const { call } = setup();
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'good', { origin: 'http://localhost:8081' })).headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'good', { origin: 'https://evil.example' })).headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
+describe('bibleRead (the agent teams, through the log gate)', () => {
+  const read = (ask: Parameters<typeof bibleRead>[0], key: string | undefined = KEY) => {
+    const up = bibleBrain();
+    return { up, answer: bibleRead(ask, { key, fetch: up.fetch, cache: new MemoryCache(), now: () => NOW }) };
+  };
+
+  it('answers our route as a phone gets it, with no sign-in', async () => {
+    const { answer } = read({ path: '/bibles', query: { lang: 'eng' } });
+    const a = await answer;
+    expect(a.status).toBe(200);
+    expect((a.body as { bibles: { bibleId: string }[] }).bibles.map((b) => b.bibleId)).toEqual(['ENGESV', 'ENGWEB']);
+    expect(JSON.stringify(a.body)).not.toContain(KEY);
+  });
+
+  it('answers Bible Brain\'s own answer with raw, before our filters', async () => {
+    const { up, answer } = read({ path: '/bibles', raw: true, query: { language_code: 'eng' } });
+    const a = await answer;
+    expect(a.status).toBe(200);
+    expect(JSON.stringify(a.body)).toContain('ENGVID');
+    expect(up.calls).toEqual(['/bibles']);
+  });
+
+  it('refuses audio, files, other paths, the key as a query, and says when there is no key', async () => {
+    for (const ask of [{ path: '/audio/ENGESVO1DA/GEN/1' }, { path: '/file/ENGESVO1DA/GEN/1' }, { path: '/download/ENGESVO1DA/GEN/1', raw: true }, { path: '/bibles', query: { key: 'x' } }]) {
+      expect((await read(ask).answer).status).toBe(400);
+    }
+    expect((await read({ path: '/bibles' }, '').answer).status).toBe(503);
+  });
+
+  it('never passes on an answer that names the key', async () => {
+    const up = bibleBrain();
+    up.overrides.set('/countries', () => new Response(JSON.stringify({ data: [{ link: `https://x.example/?key=${KEY}` }] }), { status: 200 }));
+    const a = await bibleRead({ path: '/countries', raw: true }, { key: KEY, fetch: up.fetch, cache: null, now: () => NOW });
+    expect(a.status).toBe(502);
+    expect(JSON.stringify(a.body)).not.toContain(KEY);
   });
 });

@@ -28,6 +28,15 @@ create function pg_temp.as_caller(p_profile text) returns void language sql as $
 $$;
 create temp table smoke_code (code text);
 
+-- An invite to the organization, whose card a newcomer with no sign-in reads (preview_invite).
+select pg_temp.as_caller('4a000000-0000-0000-0000-00000000000a');
+select public.issue_invite_v3('ov-org', 'ov-inv', encode(extensions.digest(repeat('7', 64), 'sha256'), 'hex'), 'coord',
+  '{"level":"org"}', now() + interval '1 day');
+-- What the card says of the check; read with no caller (as_caller(null)), as a newcomer's phone asks.
+create function pg_temp.card_check() returns jsonb language sql as $$
+  select public.preview_invite(repeat('7', 64))->'verified';
+$$;
+
 -- 1. Asking (the Edge Function, as the service role): who may, and what is refused.
 select pg_temp.as_caller(null);
 do $$ declare v jsonb; begin
@@ -90,6 +99,9 @@ do $$ begin
   if exists (select 1 from public.org_badges(array['ov-org'])) then raise exception 'a check before staff grant it'; end if;
 end $$;
 select pg_temp.as_caller(null);
+do $$ begin
+  if pg_temp.card_check() is distinct from 'null'::jsonb then raise exception 'a check on the invite card before staff grant it: %', pg_temp.card_check(); end if;
+end $$;
 do $$ declare d jsonb := diag.org_verification_requests(); r jsonb; begin
   select x into r from jsonb_array_elements(d) x where x->>'orgId' = 'ov-org';
   if r->>'status' <> 'waiting' or r->>'emailDomain' <> 'vbs.example.org' or r->>'orgName' <> 'Verified Bible Society' then
@@ -109,7 +121,12 @@ select pg_temp.as_caller('4a000000-0000-0000-0000-00000000000c');
 do $$ begin
   if (select domain from public.org_badges(array['ov-org', 'no-such-org'])) <> 'example.org' then raise exception 'the check after grant'; end if;
 end $$;
+-- A newcomer with no sign-in sees it on the invite card; org_badges stays for signed-in people.
 select pg_temp.as_caller(null);
+do $$ declare v jsonb := pg_temp.card_check(); begin
+  if v->>'domain' is distinct from 'example.org' or v->>'grantedAt' is null then raise exception 'the check on the invite card after grant: %', v; end if;
+  if has_function_privilege('anon', 'public.org_badges(text[])', 'execute') then raise exception 'anyone may ask org_badges'; end if;
+end $$;
 do $$ begin
   if (public.org_verification_begin('4a000000-0000-0000-0000-00000000000a', 'ov-org', 'example.org', 'me@vbs.example.org'))->>'reason'
      <> 'already_verified' then raise exception 'asking again once verified'; end if;
@@ -119,6 +136,7 @@ end $$;
 do $$ declare v jsonb; begin
   if public.org_verification_revoke('ov-org', 'smoke') <> 'revoked' then raise exception 'revoke'; end if;
   if exists (select 1 from public.org_badges(array['ov-org'])) then raise exception 'a check after revoke'; end if;
+  if pg_temp.card_check() is distinct from 'null'::jsonb then raise exception 'a check on the invite card after revoke'; end if;
   v := public.org_verification_begin('4a000000-0000-0000-0000-00000000000a', 'ov-org', 'example.org', 'me@example.org');
   if v->>'ok' <> 'true' then raise exception 'asking again after revoke: %', v; end if;
   update smoke_code set code = v->>'code';

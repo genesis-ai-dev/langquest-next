@@ -6,8 +6,8 @@
 import { decodeHlc, derivePassage, unitTitle, type KindDef, type PassageState, type LanguageState, type ReviewView } from '@langquest-next/core';
 import { deriveKinds, kindOf, stepName } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { currentLocale, t } from '../i18n';
-import { formatAgo, formatDay } from '../i18n/format';
+import { t } from '../i18n';
+import { formatAgo, nameInSentence } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { typedWords } from '../reviewing/capture';
 
@@ -78,12 +78,6 @@ export function outcomeText(kind: KindDef | undefined, outcome: ReviewView['outc
   return outcome === 'looks_good' ? t('passage.view.outcome.looksGood') : t('passage.view.outcome.needsChanges');
 }
 
-/** The same at the start of a line: "Looks good", "Needs changes", "Recorded". */
-export function outcomeTitle(kind: KindDef | undefined, outcome: ReviewView['outcome']): string {
-  if (kind?.produces || outcome === 'recorded') return t('passage.view.outcomeStart.recorded');
-  return outcome === 'looks_good' ? t('passage.view.outcomeStart.looksGood') : t('passage.view.outcomeStart.needsChanges');
-}
-
 /**
  * Who the feedback came from, not who typed it in (CORE-6): a session logged
  * afterwards came from the listeners even though the translator entered it.
@@ -116,10 +110,11 @@ export function versionTitle(n: number): string {
 /**
  * A kind's name inside a sentence ("Ask for the community check"): the
  * languages the app speaks write these lower case mid-sentence, and a name
- * an organization typed is lowered the same way.
+ * an organization typed is lowered the same way, from its first letter, so a
+ * language's name in it keeps its capital (i18n/format.ts nameInSentence).
  */
 export function kindInSentence(name: string): string {
-  return name.toLocaleLowerCase(currentLocale());
+  return nameInSentence(name);
 }
 
 /** "A and B and C", in the language showing. */

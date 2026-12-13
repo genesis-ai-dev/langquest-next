@@ -1,8 +1,8 @@
 import { applyOrgEvent, emptyOrgState, type OrgState } from '@langquest-next/core';
 import {
   ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdChoiceOf, holdsTeammates, isKey32, languagesToName,
-  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
-  type AskFacts, type FindKeys
+  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passInEffect, passLanguagesBesides, revokedSeqsOf,
+  type AskFacts, type FindKeys, type HeldPass
 } from '../src/nearby/nearbyModel';
 
 /**
@@ -12,6 +12,9 @@ import {
 
 const K1 = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w';
 const K2 = '7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E';
+
+/** This person's pass for one language at `now`, or null: what Let someone in offers (14.1, 3). */
+const passFor = (held: readonly HeldPass[], orgId: string, languageId: string, now: number) => passInEffect(passesFor(held, orgId, languageId), now);
 
 describe('the flag, from get_user_state', () => {
   it('reads orgFeatures, and nothing from a server before the field', () => {
@@ -145,6 +148,19 @@ describe('the certificate answer', () => {
     expect(passInEffect([], 3)).toBeNull();
     expect(passesUntil([pass, next])).toBe(99);
     expect(passesUntil([])).toBeNull();
+  });
+
+  // Let someone in lets the new person into the open language only, and says how to choose another (2026-12-11).
+  it('names the organization\'s other languages this person holds a pass for, each once', () => {
+    const next = { ...pass, body: { ...pass.body, passId: 'p2', expiresAt: 99 } };
+    const held = [
+      { orgId: 'o1', languageId: 'L1', pass }, { orgId: 'o1', languageId: 'L2', pass }, { orgId: 'o1', languageId: 'L2', pass: next },
+      { orgId: 'o1', languageId: 'L3', pass }, { orgId: 'o2', languageId: 'L4', pass: { ...pass, body: { ...pass.body, orgId: 'o2' } } }
+    ];
+    expect(passLanguagesBesides(held, 'o1', 'L1')).toEqual(['L2', 'L3']);
+    expect(passLanguagesBesides(held, 'o1', 'L9')).toEqual(['L1', 'L2', 'L3']);
+    expect(passLanguagesBesides(held, 'o2', 'L4')).toEqual([]);
+    expect(passLanguagesBesides([], 'o1', 'L1')).toEqual([]);
   });
 
   it('takes nothing from an answer the Worker would not send', () => {

@@ -27,3 +27,8 @@ export function withdrawImport(orgId: string, runId: string) {
 export function acceptImport(orgId: string, runId: string) {
   return supabase.rpc('import_run_accept', { p_org: orgId, p_run: runId });
 }
+
+/** Remove the organization's Digital Bible Library key: `removed`, `none` or `not_allowed`. */
+export function removeDblKey(orgId: string) {
+  return supabase.rpc('dbl_key_remove', { p_org: orgId });
+}

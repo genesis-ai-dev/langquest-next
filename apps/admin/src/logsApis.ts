@@ -1,6 +1,7 @@
 import type { JobStatusRpc } from './sources/container';
 import { jsonSecret } from './jwt';
 import { appStoreKey as parseAppStoreKey, appStoreToken, type AppStoreKey } from './sources/appstore';
+import { githubHeaders, githubRepoUrl } from './sources/githubApi';
 import { googleToken, hourParams } from './sources/googleplay';
 import { getJson, head, maskPersonal, need, num, Refused, str, type LogAnswer } from './logsShared';
 
@@ -34,7 +35,7 @@ export interface ApisEnv {
 export interface ApisDeps { env: ApisEnv; fetcher: typeof fetch; now: () => number }
 
 export type ApiSource = 'cloudflare-graphql' | 'cloudflare-api' | 'github-api' | 'eas-graphql' | 'eas-updates' | 'eas-submissions'
-  | 'app-store-api' | 'app-store-crash-log' | 'app-store-report' | 'play-crashes' | 'google-play-api' | 'r2-blobs';
+  | 'app-store-api' | 'app-store-crash-log' | 'app-store-report' | 'play-crashes' | 'google-play-api' | 'r2-blobs' | 'bible-brain';
 
 export const API_SOURCES: Record<ApiSource, string> = {
   'cloudflare-graphql': 'Cloudflare\'s analytics (GraphQL): Worker requests, errors and CPU, R2 operations, Hyperdrive, Durable Objects: {query, variables?}; $account is filled in',
@@ -48,11 +49,12 @@ export const API_SOURCES: Record<ApiSource, string> = {
   'app-store-report': 'An App Store analytics report as rows, newest instance: {name?} ("App Crashes"), {granularity?} (DAILY, WEEKLY, MONTHLY)',
   'play-crashes': 'Google Play\'s crash and ANR groups over {days?} (7), or one group\'s reports with their stack traces: {issue?, limit?}',
   'google-play-api': 'A GET on Google Play: {api: reporting | publisher, path} such as apps/{package}/anrRateMetricSet (reporting) or reviews (publisher)',
-  'r2-blobs': 'Stored files (BLOBS bucket): each key\'s size and time {keys: ["org/stream/<sha256>.m4a"]}, or a listing {prefix: "org/stream/", limit?, cursor?}'
+  'r2-blobs': 'Stored files (BLOBS bucket): each key\'s size and time {keys: ["org/stream/<sha256>.m4a"]}, or a listing {prefix: "org/stream/", limit?, cursor?}',
+  'bible-brain': 'Bible Brain (an outside source): {path, raw?, ...query}. Without raw, our own route as a phone gets it: /bibles lang=swh, /bibles/<id>, /languages q=, /numbered q=, /text/<fileset>/<BOOK>/<chapter>. With raw=true, Bible Brain\'s own API before our filters: /bibles language_code=swh, /bibles/<id>, /bibles/<id>/book, /bibles/filesets/<id>/<BOOK>/<chapter>, /languages, /countries'
 };
 
 /** Fields that name or reach a person: their value is replaced wherever it sits in an answer. */
-export const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
+const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
 
 /** People in App Store Connect: never read. */
 const PEOPLE_PATHS = /(^|\/)(users|userInvitations|betaTesters|betaTesterInvitations|actors)(\/|\?|$)/i;
@@ -123,9 +125,7 @@ async function cloudflareApi(d: ApisDeps, body: Record<string, unknown>): Promis
 
 async function githubApi(d: ApisDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const path = pathOf(body.path);
-  return getAny(d, `https://api.github.com/repos/${d.env.GITHUB_REPO}/${path}`, {
-    accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-admin', ...(d.env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${d.env.ADMIN_GITHUB_TOKEN}` } : {})
-  }, 'GitHub');
+  return getAny(d, `${githubRepoUrl(d.env)}/${path}`, githubHeaders(d.env), 'GitHub');
 }
 
 // ---- EAS ----
@@ -279,6 +279,26 @@ async function r2Blobs(d: ApisDeps, body: Record<string, unknown>): Promise<LogA
   return head(lines, answer.truncated ? `More files: send cursor ${answer.cursor}` : undefined);
 }
 
+// ---- outside sources ----
+
+/**
+ * Bible Brain through the app's Worker, which holds its key (JobStatus.bible): to check a cause against the
+ * source, for example which Bibles it holds for a language and which of them More Bibles shows (LAN-381).
+ */
+async function bibleBrain(d: ApisDeps, body: Record<string, unknown>): Promise<LogAnswer> {
+  const jobs = d.env.APP_JOBS;
+  if (!jobs?.bible) throw new Refused('The admin Worker has no APP_JOBS binding with bible (apps/admin/wrangler.jsonc).', 503);
+  const path = str(body.path, 'path', /^\/[A-Za-z0-9_/-]{1,120}$/);
+  const raw = body.raw === true || body.raw === 'true' || body.raw === '1';
+  const query = Object.fromEntries(Object.entries(body).filter(([k, v]) => !['source', 'path', 'raw'].includes(k) && (typeof v === 'string' || typeof v === 'number')).map(([k, v]) => [k, String(v)]));
+  const answer = await jobs.bible({ path, raw, query });
+  if (answer.status !== 200) {
+    const error = (answer.body as { error?: unknown } | null)?.error;
+    throw new Refused(`Bible Brain: ${typeof error === 'string' ? error : `HTTP ${answer.status}`}`, answer.status === 400 ? 400 : 502);
+  }
+  return jsonLines(answer.body, raw ? 'Bible Brain\'s own answer, before our filters.' : 'Our route\'s answer, as a phone gets it.');
+}
+
 export const API_READERS: Record<ApiSource, (d: ApisDeps, body: Record<string, unknown>) => Promise<LogAnswer>> = {
   'cloudflare-graphql': cloudflareGraphql,
   'cloudflare-api': cloudflareApi,
@@ -291,5 +311,6 @@ export const API_READERS: Record<ApiSource, (d: ApisDeps, body: Record<string, u
   'app-store-report': appStoreReport,
   'play-crashes': playCrashes,
   'google-play-api': googlePlayApi,
-  'r2-blobs': r2Blobs
+  'r2-blobs': r2Blobs,
+  'bible-brain': bibleBrain
 };

@@ -221,6 +221,29 @@ their stacks, are in `diag.records`.
 
 Not here: langquest.org on Vercel, whose tokens cannot be made read-only.
 
+### Outside sources
+
+An agent checks a cause against the source a screen reads, not only against
+our code. LAN-381 is why: the agents said Bible Brain had no Swahili Bibles,
+from the code alone, and Bible Brain had them. The same path reads these
+outside sources, read only, through the app Worker, which holds their keys:
+
+```
+npm run prod:read -- --logs bible-brain path=/bibles lang=swh
+npm run prod:read -- --logs bible-brain path=/bibles raw=true language_code=swh
+npm run prod:read -- --logs bible-brain path=/bibles/<bible id> raw=true
+npm run prod:read -- --logs bible-brain path=/text/<fileset>/JHN/3
+```
+
+| Source | What | Worker key |
+|---|---|---|
+| `bible-brain` | Bible Brain. Without `raw`: our own route, as a phone gets it (`/bibles`, `/bibles/<id>`, `/languages`, `/numbered`, `/text/...`, `/timestamps/...`; never audio, whose answers are signed links). With `raw=true`: Bible Brain's own answer before our filters (`/bibles`, `/bibles/<id>`, `/bibles/<id>/book`, `/bibles/filesets/<id>/<book>/<chapter>`, `/languages`, `/countries`). Compare the two to find a filter that drops what the source holds. | none: the app Worker's `BIBLE_BRAIN_ACCESS_KEY`, over the `APP_JOBS` binding (JobStatus `bible`) |
+
+The key never leaves the app Worker: every answer is checked not to carry it
+(`apps/web/worker/bible.ts` `bibleRead`). The agent teams have no open web,
+since what people wrote is in their context; a new outside source comes here,
+as a fixed read.
+
 ## Where each key lives
 
 | Key | Where | Who can read it | Rotate |

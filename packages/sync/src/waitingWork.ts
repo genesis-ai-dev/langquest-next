@@ -57,9 +57,9 @@ export function waitingWork(state: LanguageState | null, events: readonly AnyEve
   return { passages: w.own.size, teammates: w.held.size, other: w.other };
 }
 
-/** The passages behind `waitingWork`'s counts: this person's, teammates' only, and the things done about no passage. */
-export function workOf(state: LanguageState | null, events: readonly AnyEvent[], files: readonly { unitId: string; mine: boolean }[]):
-  { own: Set<string>; held: Set<string>; other: number } {
+/** What these events are about: each one's own passage, and its command's passages, none for a thing done about no passage. */
+function placed(state: LanguageState | null, events: readonly AnyEvent[]):
+  { unitOf: (e: AnyEvent) => string | null; commandOf: Map<string, string>; commands: Map<string, Set<string>> } {
   const takes = new Map<string, string>();
   for (const e of events) if (e.type === 'v1.TakeComposed') takes.set(e.payload.takeId, e.payload.unitId);
   const unitOf = (e: AnyEvent): string | null => {
@@ -78,6 +78,23 @@ export function workOf(state: LanguageState | null, events: readonly AnyEvent[],
     if (unit) units.add(unit);
     commands.set(command, units);
   }
+  return { unitOf, commandOf, commands };
+}
+
+/**
+ * The passage each event is about, by event id: its own, or its command's where it names none;
+ * null for a thing done about no passage. What the server refused is listed by these
+ * (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
+ */
+export function passagesOf(state: LanguageState | null, events: readonly AnyEvent[]): Map<string, string | null> {
+  const { unitOf, commandOf, commands } = placed(state, events);
+  return new Map(events.map((e) => [e.id, unitOf(e) ?? [...(commands.get(commandOf.get(e.id)!) ?? [])][0] ?? null]));
+}
+
+/** The passages behind `waitingWork`'s counts: this person's, teammates' only, and the things done about no passage. */
+export function workOf(state: LanguageState | null, events: readonly AnyEvent[], files: readonly { unitId: string; mine: boolean }[]):
+  { own: Set<string>; held: Set<string>; other: number } {
+  const { commands } = placed(state, events);
   const own = new Set<string>();
   let other = 0;
   for (const units of commands.values()) {

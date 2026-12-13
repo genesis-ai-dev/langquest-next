@@ -9,7 +9,8 @@
  * redraws, so a zoom, a scroll and a chosen change stay while the rest of the
  * page reads again. Plain JavaScript inside page.ts's script; everything shown
  * is escaped; places and sizes are set from here (data-box), as the page
- * allows no style attribute. Nothing shows on hover: a tap chooses a change.
+ * allows no style attribute. A change shows nothing on hover: a tap chooses it.
+ * A failure bar shows what it holds on hover (pageReleaseLineErr.ts).
  */
 
 /** Uses the page's helpers ($, esc, num, api, post, redraw, view, results, okData, askTalk, outLink, safeLink). */
@@ -369,12 +370,14 @@ function rlRender() {
     const bucket = rlPx >= 10 ? 1 : rlPx >= 3 ? 3 : 6, bm = new Map();
     for (const [t, v] of rlErrMap) { const b = rlT0 + Math.floor((t - rlT0) / (bucket * RL_H)) * bucket * RL_H; bm.set(b, (bm.get(b) || 0) + v); }
     const max = Math.max(1, ...bm.values()), base = g.h - 10, sc = (base - (g.laneTop - 6)) / max;
-    let p = '';
+    let p = '', hits = '';
     for (const b of [...bm.keys()].sort((x, y) => x - y)) {
       const x1 = rlX(b).toFixed(1), x2 = rlX(b + bucket * RL_H).toFixed(1), y = (base - bm.get(b) * sc).toFixed(1);
       p += 'M' + x1 + ',' + base + 'L' + x1 + ',' + y + 'L' + x2 + ',' + y + 'L' + x2 + ',' + base + 'Z';
+      // Each bar's own mark over it: a pointer over it shows the failures it holds, a tap opens their records (pageReleaseLineErr.ts).
+      hits += '<rect class="rl-ehit" data-rl-eb="' + b + '" data-rl-ew="' + bucket + '" x="' + x1 + '" y="' + y + '" width="' + (x2 - x1).toFixed(1) + '" height="' + (base - y).toFixed(1) + '"/>';
     }
-    s += '<path class="rl-err" d="' + p + '"/>';
+    s += '<path class="rl-err" d="' + p + '"/>' + hits;
   }
   // The center line and now.
   const nx = rlX(rlNow).toFixed(1);
@@ -691,6 +694,8 @@ $('rl-can').addEventListener('click', (e) => {
   }
   const hit = e.target.closest('[data-rl-i], [data-rl-d], [data-rl-l]');
   const m = hit ? RLM[+(hit.dataset.rlI || hit.dataset.rlD || hit.dataset.rlL)] : null;
+  const eb = hit ? null : e.target.closest('[data-rl-eb]');
+  if (eb) { rlErrOpen(+eb.dataset.rlEb, +eb.dataset.rlEw); return; }
   if (!m) { rlFocus(false); return; }
   if (m.n === rlSelN && $('rl-can').classList.contains('rl-focus')) { rlFocus(false); return; }
   rlSelect(m.n, true); rlFocus(true);

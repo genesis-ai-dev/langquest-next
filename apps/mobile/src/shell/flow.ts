@@ -453,9 +453,6 @@ export const EDGES: Edge[] = [
   // header also opens it, and Sync and offline, as chrome (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   e('sync_status', 'share_nearby'),
   e('share_nearby', 'sync_status', 'back'),
-  // App only: Give LangQuest to a new person, from Sync where this phone may give the app (2026-11-30)
-  e('sync_status', 'give_app'),
-  e('give_app', 'sync_status', 'back'),
   // App only: joining without internet (docs/nearby-sync-plan.md 14.1, experimental)
   e('share_nearby', 'let_someone_in'), // tap Let someone in
   e('let_someone_in', 'share_nearby', 'back'),
@@ -495,7 +492,12 @@ export const EDGES: Edge[] = [
   e('shared_key_word', 'key_term_detail', 'back'), // tap Back
   // App only: Key Words in two columns, a language's own word as a pill (docs/decisions/2026-12-01-key-words-in-two-columns.md)
   e('shared_key_words', 'key_term_detail'), // tap a word of the language
-  e('key_term_detail', 'shared_key_words', 'back') // tap Back
+  e('key_term_detail', 'shared_key_words', 'back'), // tap Back
+  // App only: a review's note opens what it is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)
+  e('review_detail', 'key_term_detail'), // tap a note's key word
+  e('key_term_detail', 'review_detail', 'back'), // tap Back
+  e('review_detail', 'study_step'), // tap a note's study step
+  e('study_step', 'review_detail', 'back') // tap Back
 ];
 
 /**
@@ -520,4 +522,9 @@ export function edgeFor(from: NodeId, to: NodeId): Edge | undefined {
 /** A screen's name, for the browser tab and headers that name a screen (the demo's titles), in the language showing. */
 export function screenTitle(id: ScreenId): string {
   return t(`screens.${id}`);
+}
+
+/** A screen's name as the web app's tab shows it (web/webPaths.ts names its address). */
+export function titleFor(screen: ScreenId): string {
+  return `${screenTitle(screen)} · LangQuest`;
 }

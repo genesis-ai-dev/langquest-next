@@ -30,9 +30,12 @@ tags:
 - tapOn: "Invite"
 - assertVisible: "Who are you inviting\\?"
 # Which language comes under the roles, below the fold on a phone.
+# Centred: with the page at its top, a row at its foot sits under the down
+# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
 - scrollUntilVisible:
     element: "${LANG_A}"
     direction: DOWN
+    centerElement: true
 - tapOn: "${LANG_A}"
 # One page (LAN-195): a role's tile shows its code on the same page; a role that checks shows its checks above it, none ticked.
 - scrollUntilVisible:

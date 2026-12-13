@@ -86,7 +86,13 @@ describe('which chapters are wanted', () => {
   it('wants nothing when the book document has not arrived, the passage is unreadable, or the chapter has no audio', () => {
     expect(wantedChapters(['item/GEN.1'], [lib], new Map())).toEqual([]);
     expect(wantedChapters(['u-opaque'], [lib], docs)).toEqual([]);
-    expect(wantedChapters(['item/GEN.3.1-3.2', 'item/GEN.4.1-4.2'], [lib], docs)).toEqual([]);
+    expect(wantedChapters(['item/GEN.4.1-4.2'], [lib], docs)).toEqual([]);
+  });
+
+  it('a library chapter named only by its hash is wanted as the organization\'s own file (a DBL Bible\'s recording)', () => {
+    expect(wantedChapters(['item/GEN.3.1-3.2'], [lib], docs)).toEqual([
+      { key: `lib:${H('3')}`, hash: H('3'), orgFile: true, format: 'mp3', book: 'GEN', chapter: 3 }
+    ]);
   });
 
   it('a Bible Brain option wants each chapter of the audio fileset for the book, and none where there is no audio', () => {

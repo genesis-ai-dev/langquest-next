@@ -21,7 +21,7 @@ export interface FixPr {
   issues: string[];
 }
 
-export interface Fixes { repo: string; since: string; prs: FixPr[] }
+interface Fixes { repo: string; since: string; prs: FixPr[] }
 
 interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string } }
 

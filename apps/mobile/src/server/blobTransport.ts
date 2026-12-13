@@ -4,8 +4,9 @@ import { Platform } from 'react-native';
 import type { BlobStore } from '../sync/blobs';
 import { hashOf, mimeOf, type StoredFile } from '../storage/storedFile';
 import { timedTransfer, type TransferTimings } from '../diagnostics/diagnostics';
-import { limitedFetch, transferLimitMs } from './sessionSafeFetch';
-import { supabase } from './supabase';
+import { accessToken } from './accessToken';
+import { limitedFetch } from './sessionSafeFetch';
+import { hasSavedSignIn, supabase } from './supabase';
 
 /**
  * Blob transfers through the app's Worker, which keeps them in Cloudflare R2
@@ -28,12 +29,9 @@ function objectPath(orgId: string, streamId: string, ref: StoredFile): string {
   return [orgId, streamId, `${ref.hash}.${ref.format}`].map(encodeURIComponent).join('/');
 }
 
-async function tokenOf(client: SupabaseClient): Promise<string> {
-  const { data, error } = await client.auth.getSession();
-  if (error) throw new Error(error.message);
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Not signed in.');
-  return token;
+/** The token to send as: offline, not "Not signed in", while a saved sign-in waits to renew (accessToken.ts). */
+function tokenOf(client: SupabaseClient): Promise<string> {
+  return accessToken(client, () => hasSavedSignIn(client));
 }
 
 /**
@@ -92,20 +90,23 @@ async function signedUrl(orgId: string, streamId: string, ref: StoredFile): Prom
 }
 
 /**
- * `timings` splits the time for field diagnostics: signing the URL, the
- * network fetch, and reading plus hashing on the phone, which on a slow
- * phone can outweigh the network.
+ * Fetch a file in one request, with the person's own token: asking for a
+ * link first (`signedUrl`, for players, which cannot send a token) was a
+ * second trip to the server for every file, about half the wait for a short
+ * recording. `timings` splits the time for field diagnostics: the network
+ * fetch, and reading plus hashing on the phone, which on a slow phone can
+ * outweigh the network.
  */
 export async function downloadBlob(orgId: string, streamId: string, ref: StoredFile, store: BlobStore, timings: TransferTimings = {}): Promise<void> {
+  const url = `${api()}/api/blobs/${objectPath(orgId, streamId, ref)}`;
+  const headers = { Authorization: `Bearer ${await tokenOf(supabase)}` };
   let mark = Date.now();
   const lap = () => { const now = Date.now(); const ms = now - mark; mark = now; return ms; };
-  const url = await signedUrl(orgId, streamId, ref);
-  timings.signMs = lap();
-  if (Platform.OS === 'web') return downloadOnWeb(url, ref, store, timings, lap);
+  if (Platform.OS === 'web') return downloadOnWeb(url, headers, ref, store, timings, lap);
   // Land in a staging name; only a verified hash earns the trusted name.
   const staged = store.stagingFor(ref);
   if (staged.exists) staged.delete();
-  await File.downloadFileAsync(url, staged);
+  await File.downloadFileAsync(url, staged, { headers });
   timings.fetchMs = lap();
   const bytes = await staged.bytes();
   const actual = await hashOf(bytes);
@@ -134,13 +135,17 @@ async function uploadFromWeb(url: string, headers: Record<string, string>, ref: 
     throw new Error(`no bytes for ${ref.hash} in this browser`);
   }
   // Held to a limit that grows with the file, so an upload on a dead connection fails and is tried again (LAN-339).
-  const res = await limitedFetch(url, { method: 'PUT', headers, body: bytes }, transferLimitMs(bytes.byteLength));
+  const res = await limitedFetch(url, { method: 'PUT', headers, body: bytes });
   return { status: res.status, body: await res.text() };
 }
 
-/** Web: the same verification as on disk, with the bytes kept only if their hash matches. */
-async function downloadOnWeb(signedUrl: string, ref: StoredFile, store: BlobStore, timings: TransferTimings, lap: () => number): Promise<void> {
-  const res = await fetch(signedUrl);
+/**
+ * Web: the same verification as on disk, with the bytes kept only if their hash matches. Held to the
+ * time limit (`limitedFetch`), so a download on a dead connection fails, is tallied and is tried
+ * again rather than waiting for ever.
+ */
+async function downloadOnWeb(url: string, headers: Record<string, string>, ref: StoredFile, store: BlobStore, timings: TransferTimings, lap: () => number): Promise<void> {
+  const res = await limitedFetch(url, { headers });
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   timings.fetchMs = lap();

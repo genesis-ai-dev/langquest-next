@@ -1,6 +1,6 @@
 import type { EventEnvelope } from './events';
 import type { Hlc } from './hlc';
-import type { SourceDoc, TimingDoc } from './libraryDocs';
+import type { TimingDoc } from './libraryDocs';
 import type { Register } from './state';
 
 /**
@@ -60,11 +60,29 @@ export interface ReferenceWorkEvents {
    * beside English, say. Register per language.
    */
   'v1.ReferenceLanguageAdded': { language: string; added: boolean };
+  /**
+   * Whether the team's phones download videos with the passages they keep
+   * (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md):
+   * always, never (no switch for anyone), or as each person chooses on their
+   * phone, on until they turn it off. Register.
+   */
+  'v1.VideoDownloadsSet': { downloads: VideoDownloads };
   /** An admin places an item on one passage by hand, or hides a match there. Register per passage and item. */
   'v1.PassageReferenceLinked': { unitId: string; itemId: string; linked: boolean };
   /** What was in front of the person for a version (`takeId`) or a review (`reviewId`); exactly one of the two. Grow-only. */
   'v1.ReferencesUsed': { unitId: string; takeId?: string; reviewId?: string; items: UsedReference[] };
 }
+
+/** Whether phones download videos: always, never, or as each person chooses (`v1.VideoDownloadsSet`). */
+export type VideoDownloads = 'always' | 'never' | 'person';
+export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'person'];
+
+/**
+ * The admin's choice of whether phones download videos. Until an admin chooses, phones download none
+ * (Caleb, 2026-12-09): a team that has FIA guides or a video dictionary does not start downloading
+ * films when they come, and its admin turns them on.
+ */
+export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | null | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
 
 export interface ReferenceState {
   /** itemId -> the language's say. */
@@ -77,6 +95,8 @@ export interface ReferenceState {
   referenceLanguage?: Register<string>;
   /** language -> added (`v1.ReferenceLanguageAdded`); absent in older snapshots. */
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
+  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (no phone downloads them, `videoDownloadsOf`), and in older snapshots. */
+  videoDownloads?: Register<VideoDownloads>;
 }
 
 export function emptyReferenceState(): ReferenceState {
@@ -104,6 +124,11 @@ export function applyReferenceEvent(state: ReferenceState, e: EventEnvelope): vo
       const p = e.payload as ReferenceWorkEvents['v1.ReferenceLanguageAdded'];
       const added = (state.referenceLanguagesAdded ??= {});
       if (later(added[p.language], e)) added[p.language] = { value: p.added, hlc: e.hlc, eventId: e.id };
+      break;
+    }
+    case 'v1.VideoDownloadsSet': {
+      const p = e.payload as ReferenceWorkEvents['v1.VideoDownloadsSet'];
+      if (later(state.videoDownloads, e)) state.videoDownloads = { value: p.downloads, hlc: e.hlc, eventId: e.id };
       break;
     }
     case 'v1.PassageReferenceLinked': {
@@ -175,14 +200,6 @@ export function usedOn(state: ReferenceState, subject: { takeId?: string; review
     .sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name) || (a.itemId < b.itemId ? -1 : 1));
 }
 
-/** "Made with BSB (heard), ESV, FIA" for a version card: opened items first. */
-export function usedSummary(items: Pick<UsedReference, 'name' | 'opened'>[], limit = 4): string {
-  const sorted = [...items].sort((a, b) => Number(b.opened) - Number(a.opened));
-  const names = sorted.slice(0, limit).map((i) => i.name);
-  const more = sorted.length - names.length;
-  return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
-}
-
 // ---- sources and timings ---------------------------------------------------------
 
 const OT_BOOKS = new Set([
@@ -194,22 +211,6 @@ const OT_BOOKS = new Set([
 /** Which testament a book is in, for picking Bible Brain filesets (many Bibles have New Testament audio only). */
 export function testamentOf(book: string): 'OT' | 'NT' {
   return OT_BOOKS.has(book) ? 'OT' : 'NT';
-}
-
-/** The Bible Brain fileset a source uses for a book, or null when it has none for that testament. */
-export function biblebrainFileset(source: SourceDoc, book: string, media: 'text' | 'audio'): string | null {
-  if (source.provider.kind !== 'biblebrain') return null;
-  return source.provider[media]?.[testamentOf(book)] ?? null;
-}
-
-/** What a source offers for a book: text, audio, and whether phones may keep it. */
-export function sourceOffers(source: SourceDoc, book: string): { text: boolean; audio: boolean; offline: boolean } {
-  const has = source.books.some((b) => b.book === book);
-  if (!has) return { text: false, audio: false, offline: false };
-  if (source.provider.kind === 'biblebrain') {
-    return { text: !!biblebrainFileset(source, book, 'text'), audio: !!biblebrainFileset(source, book, 'audio'), offline: source.offline === 'allowed' };
-  }
-  return { text: true, audio: true, offline: source.offline === 'allowed' };
 }
 
 /** A verse span in one chapter's recording. */

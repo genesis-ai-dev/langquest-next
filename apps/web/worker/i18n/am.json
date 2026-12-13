@@ -35,6 +35,8 @@
     "stopAt": "■ ያቁሙ · በ{{at}} · {{length}}",
     "clipAt": "🎙 በ{{at}} · {{seconds}} ሰ",
     "removeClip": "በ{{at}} ያለውን ቅንጥብ ያስወግዱ",
+    "verse": "ቁጥር {{verse}}",
+    "clipComment": "በ{{at}} ስላለው ቅንጥብ አስተያየት",
     "chooseFirst": "መጀመሪያ «ጥሩ ነው» ወይም «ለውጥ ያስፈልገዋል»ን ይምረጡ።",
     "nameFirst": "መጀመሪያ ስምዎን ይጻፉ። ማንኛውም ስም ይበቃል።",
     "sendingClip": "የድምፅ ቅንጥብ {{n}} ከ{{total}} በመላክ ላይ…",

@@ -13,7 +13,7 @@ const PASS_AFTER_MS = 4000;
 
 /**
  * Keep the offline scope's chapters of downloadable sources on the phone,
- * and say which each passage wants and has (sources/referenceCounts.ts).
+ * and say which each passage wants and has (sync/referenceCounts.ts).
  * Mounted once beside the library follower (App.tsx). When a language opens
  * it says at once what was last worked out for it, offline too. A pass runs
  * a few seconds after the record changes and stops changing (a sync changes

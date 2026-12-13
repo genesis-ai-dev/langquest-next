@@ -33,7 +33,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deployingComment, dryApi, lanesFor, linearApi, move, TEAM_KEY } from './linear-sync.mjs';
+import { TEAM_KEY } from './linear-client.mjs';
+import { deployingComment, dryApi, lanesFor, linearApi, move } from './linear-sync.mjs';
 
 /** Linear states that mean the change already merged: the issue is not open for this check. */
 export const MERGED_STATES = ['Deploying', 'Verifying'];

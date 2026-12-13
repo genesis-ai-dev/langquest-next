@@ -381,6 +381,22 @@ function rlErrHours(kinds, chosen, h0) {
   }
   return out;
 }
+/** Each chosen kind's failures from a to b (a bar of the line), most first, as rlErrHours counts them; kinds with none are left out. */
+function rlErrKindsIn(kinds, chosen, h0, a, b) {
+  const out = [];
+  for (const k of kinds) {
+    if (!chosen.has(k.id)) continue;
+    let v = 0;
+    for (const [h, n, span] of k.s) for (let j = 0; j < (span || 1); j++) { const t = h0 + (h + j) * RL_H; if (t >= a && t < b) v += n / (span || 1); }
+    if (v > 0) out.push({ id: k.id, label: k.label, group: k.group, v });
+  }
+  return out.sort((p, q) => q.v - p.v || p.label.localeCompare(q.label));
+}
+/** A failure kind's id ("part.metric.key", sources/timeline.ts errorKinds) as the detail panel asks for it; a key may hold dots. */
+function rlErrAsk(id) {
+  const i = id.indexOf('.'), j = id.indexOf('.', i + 1);
+  return i < 0 || j < 0 ? null : { part: id.slice(0, i), metric: id.slice(i + 1, j), key: id.slice(j + 1) };
+}
 /** "25 min", "3 h 10 min", "7 d 17 h". */
 function rlDur(ms) {
   const m = Math.round(ms / 60000);

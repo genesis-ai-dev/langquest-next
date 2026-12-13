@@ -66,7 +66,7 @@ export interface Channel {
   trailer?: string | null;
 }
 
-export interface PublisherDeps {
+interface PublisherDeps {
   fetcher: Fetch;
   client: Client;
   channels(): Promise<Channel[]>;
@@ -112,7 +112,7 @@ export interface PublishReport {
 }
 
 /** Most a run takes on: YouTube's day of uploads. */
-export const DAY_UPLOADS = 100;
+const DAY_UPLOADS = 100;
 /** How many due versions are asked for at once: enough to reach every language past the channels that are full. */
 const ASKED = 500;
 

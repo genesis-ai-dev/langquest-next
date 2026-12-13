@@ -8,7 +8,7 @@ import {
 } from '@langquest-next/core';
 import { coverage, coverageSummary, itemReaches } from '../src/reference/coverage';
 import {
-  biblebrainItemId, orgLevelCan, recActions, recLabel, recState, recUndo, recWrite, sourceFacts,
+  biblebrainItemId, orgLevelCan, recActions, recLabel, recState, recWrite, sourceFacts,
   sourceFromBible, sourceSummary, testamentLines, timingsNeeded, type Level
 } from '../src/reference/model';
 import { timingPublication, USFM_BOOKS, type TimingResultRow } from '@langquest-next/core';
@@ -65,12 +65,10 @@ describe('recommendations at a level', () => {
     expect([recLabel(o, atOrg), recActions(o, atOrg)[0]!.id]).toEqual(['Recommended', 'stop']);
   });
 
-  it('writes the org event at the organization and the language event in a language, and undoes to what was there', () => {
+  it('writes the org event at the organization and the language event in a language', () => {
     expect(recWrite(atOrg, 'web', 'recommend')).toEqual({ to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId: 'web', recommended: true } });
     expect(recWrite(atLane, 'bsb', 'hide')).toEqual({ to: 'language', languageId: 'L1', type: 'v1.ReferenceSet', payload: { itemId: 'bsb', state: 'hidden' } });
     expect(recWrite(atLane, 'fia', 'inherit').payload).toEqual({ itemId: 'fia', state: 'inherit' });
-    expect(recUndo(recState(orgState.recommendations, language, atLane, 'fia'), atLane, 'fia').payload).toEqual({ itemId: 'fia', state: 'hidden' });
-    expect(recUndo(recState(orgState.recommendations, language, atOrg, 'web'), atOrg, 'web').payload).toEqual({ itemId: 'web', recommended: false });
   });
 
   it('counts only organization-wide memberships for organization recommendations', () => {

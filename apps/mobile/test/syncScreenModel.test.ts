@@ -2,7 +2,7 @@ import { downloadsNow } from '../src/sync/syncStanding';
 import { t } from '../src/i18n';
 import { syncSummary } from '../src/account/model';
 import { offlineCount } from '../src/account/meModel';
-import { downloadsLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
+import { comingLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, refusedRows, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
 
 /**
  * Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Why these tests: the
@@ -31,23 +31,24 @@ describe('each fold\'s line', () => {
     expect(uploadsLine({ waiting: false, title: t('uploads.allUploaded'), sub: null }, true)).toEqual({ line: t('uploads.allUploaded'), tone: null });
   });
 
-  it('never says Up to date offline, only what this device already knows it must fetch (decision 166)', () => {
-    const none = { recordings: 0, files: 0 };
-    expect(downloadsLine({ online: true, down: none, rate: null })).toBe(t('account.more.syncUpToDate'));
-    expect(downloadsLine({ online: null, down: none, rate: null })).toBe(t('account.more.syncUpToDate'));
-    expect(downloadsLine({ online: false, down: none, rate: null })).toBe(t('account.sync.down.offline'));
-    expect(downloadsLine({ online: false, down: { recordings: 4, files: 4 }, rate: '2 KB/s' })).toBe(t('account.sync.down.count', { count: 4 }));
-    expect(downloadsLine({ online: true, down: { recordings: 12, files: 12 }, rate: '120 KB/s' })).toBe(joined(t('account.sync.down.count', { count: 12 }), '120 KB/s'));
-    expect(downloadsLine({ online: true, down: { recordings: 12, files: 12 }, rate: '120 KB/s' })).toBe('12 recordings to receive · 120 KB/s');
+  it('says how fast uploads go, only while something waits', () => {
+    expect(uploadsLine({ waiting: true, title: '3 passages waiting to upload', sub: t('uploads.uploading') }, false, '120 KB/s').line).toBe('3 passages waiting to upload · Uploading · 120 KB/s');
+    expect(uploadsLine({ waiting: false, title: t('uploads.allUploaded'), sub: null }, false, '120 KB/s').line).toBe(t('uploads.allUploaded'));
+  });
+
+  it('says what is still coming down, and nothing where this device knows of nothing: offline that is not "Up to date" (decision 166)', () => {
+    expect(comingLine({ recordings: 0, files: 0 }, null)).toBeNull();
+    expect(comingLine({ recordings: 4, files: 4 }, null)).toBe('4 recordings to receive');
+    expect(comingLine({ recordings: 12, files: 12 }, '120 KB/s')).toBe('12 recordings to receive · 120 KB/s');
   });
 
   it("counts a kept passage's study files and reference audio coming down, not only its recordings (Caleb, 2026-12-03)", () => {
     // Asked to record a passage: its recordings came in seconds, and its study files and Bible audio kept coming.
     const down = downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 13, reference: 2 });
     expect(down).toEqual({ recordings: 0, files: 15, moving: true });
-    expect(downloadsLine({ online: true, down, rate: null })).toBe('15 files to receive');
-    expect(downloadsLine({ online: true, down: downloadsNow({ pendingDown: 1, recordingsMoving: true, study: 0, reference: 0 }), rate: null })).toBe('1 recording to receive');
-    expect(downloadsLine({ online: true, down: downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 1, reference: 0 }), rate: null })).toBe('1 file to receive');
+    expect(comingLine(down, null)).toBe('15 files to receive');
+    expect(comingLine(downloadsNow({ pendingDown: 1, recordingsMoving: true, study: 0, reference: 0 }), null)).toBe('1 recording to receive');
+    expect(comingLine(downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 1, reference: 0 }), null)).toBe('1 file to receive');
     expect(downloadsNow({ pendingDown: 3, recordingsMoving: true, study: 2, reference: 0 })).toEqual({ recordings: 3, files: 5, moving: true });
     // Recordings known to be missing while nothing is fetched (offline): counted, and no package moves.
     expect(downloadsNow({ pendingDown: 3, recordingsMoving: false, study: 0, reference: 0 })).toEqual({ recordings: 3, files: 3, moving: false });
@@ -66,12 +67,30 @@ describe('each fold\'s line', () => {
     expect(readyLine(all, 'downloaded')).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.notChosen')), tone: 'amber' });
     // A kept copy behind this phone's app, while online: amber on the folded line, since the newer app
     // may hold fixes the newcomer needs (Carl, 2026-11-19). The caller says so only while online.
-    expect(readyLine(all, 'ready', true)).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.newerShort')), tone: 'amber' });
-    expect(readyLine(all, 'ready', false)).toEqual(readyLine(all, 'ready'));
-    expect(readyLine(all, 'older', true)).toEqual(readyLine(all, 'older'));
+    expect(readyLine(all, 'ready', { newer: true })).toEqual({ line: joined(offlineCount(all), t('nearby.installFile.newerShort')), tone: 'amber' });
+    expect(readyLine(all, 'ready', { newer: false })).toEqual(readyLine(all, 'ready'));
+    expect(readyLine(all, 'older', { newer: true })).toEqual(readyLine(all, 'older'));
     // Nothing kept is nothing to finish, and an unread count is not a problem yet.
     expect(readyLine({ kept: 0, ready: 0 }, null).tone).toBeNull();
     expect(readyLine(null, null).tone).toBeNull();
+  });
+
+  // Downloads was a fold of its own that repeated this one and never opened (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
+  it('says what is still coming down, in place of the install file until it is here, and stays amber for the file', () => {
+    const all = { kept: 14, ready: 14 };
+    const some = { kept: 14, ready: 12 };
+    expect(readyLine(some, null, { coming: '12 files to receive · 120 KB/s' })).toEqual({ line: '12 of 14 passages ready on this device · 12 files to receive · 120 KB/s', tone: 'amber' });
+    expect(readyLine(some, 'not-got', { coming: '12 files to receive' }).line).toBe('12 of 14 passages ready on this device · 12 files to receive');
+    expect(readyLine(all, 'not-got', { coming: '1 file to receive' }).tone).toBe('amber');
+    expect(readyLine(all, null, { coming: null })).toEqual(readyLine(all, null));
+  });
+
+  it("counts a language's first download while it runs: until it ends a passage may not be here at all (decision 147)", () => {
+    const none = { kept: 0, ready: 0 };
+    expect(readyLine(none, null, { fill: { filled: 3, total: 40 } })).toEqual({ line: offlineCount({ kept: 40, ready: 3 }), tone: 'amber' });
+    expect(readyLine(null, null, { fill: { filled: 0, total: 40 } }).tone).toBe('amber');
+    expect(readyLine({ kept: 2, ready: 2 }, null, { fill: { filled: 40, total: 40 } })).toEqual(readyLine({ kept: 2, ready: 2 }, null));
+    expect(readyLine({ kept: 2, ready: 2 }, null, { fill: { filled: 0, total: 0 } })).toEqual(readyLine({ kept: 2, ready: 2 }, null));
   });
 
   it('says of the install file only what is so, and offers the step that is next', () => {
@@ -106,6 +125,22 @@ describe('each fold\'s line', () => {
   it('counts what the server refused', () => {
     expect(refusedLine(1)).toBe('1 change');
     expect(refusedLine(2)).toBe('2 changes');
+    // Teammates' work the server would not take from this phone is named, alone or after this phone's own.
+    expect(refusedLine(0, 'Ana and Ben')).toBe('Ana and Ben');
+    expect(refusedLine(2, 'Ana')).toBe('2 changes · Ana');
+  });
+
+  it('lists refused work by passage, in plain words, what is about no passage last', () => {
+    const passage = new Map<string, string | null>([['a', 'u1'], ['b', null], ['c', 'u1'], ['d', 'u2'], ['e', 'u1']]);
+    const rows = refusedRows([
+      { eventId: 'a', code: 'NOT_ALLOWED' }, { eventId: 'b', code: 'INVALID' }, { eventId: 'c', code: 'NOT_MEMBER' }, { eventId: 'd', code: 'UNKNOWN' }, { eventId: 'e', code: 'INVALID' }
+    ], (id) => passage.get(id) ?? null);
+    expect(rows).toEqual([
+      { unitId: 'u1', count: 2, why: t('account.sync.refusedWhy.role') },
+      { unitId: 'u2', count: 1, why: t('account.sync.refusedWhy.other') },
+      { unitId: 'u1', count: 1, why: t('account.sync.refusedWhy.other') },
+      { unitId: null, count: 1, why: t('account.sync.refusedWhy.other') }
+    ]);
   });
 });
 
@@ -115,6 +150,7 @@ describe('which folds open by themselves', () => {
     expect([...foldsOpenAtFirst('uploads')].sort()).toEqual(['refused', 'uploads']);
     expect([...foldsOpenAtFirst('ready')].sort()).toEqual(['ready', 'refused']);
     expect([...foldsOpenAtFirst('offline')]).toEqual(['refused']);
+    expect([...foldsOpenAtFirst('details')]).toEqual(['refused']);
     expect([...foldsOpenAtFirst(3)]).toEqual(['refused']);
   });
 });

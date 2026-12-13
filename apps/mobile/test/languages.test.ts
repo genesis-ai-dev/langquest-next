@@ -32,4 +32,20 @@ describe('the language a phone opens (decision 63)', () => {
     expect(openLanguage(o, 'lead', { param: 'L-gone', saved: 'L-other' })).toBe('L-din');
     expect(openLanguage(org([]), 'lead', {})).toBeNull();
   });
+
+  it('leaves a removed language for another, unless a screen names it or nothing else is left (decision 2026-12-03)', () => {
+    // Why: Caleb (2026-12-03) wants a removed language out of the way, while its people can still reach their work.
+    const removed = org([
+      ['v1.LanguageAdded', { languageId: 'L-nus', name: 'Nuer', code: 'nus', sourceCode: 'eng' }],
+      ['v1.LanguageAdded', { languageId: 'L-din', name: 'Dinka', code: 'din', sourceCode: 'eng' }],
+      ['v1.RoleDefined', { roleId: 'translator', name: 'Translator', privileges: ['translate'] }],
+      ['v1.MemberAdded', { profileId: 'akol', roleId: 'translator', scope: { level: 'language', languageId: 'L-nus' } }],
+      ['v1.MemberAdded', { profileId: 'deng', roleId: 'translator', scope: { level: 'org' } }],
+      ['v1.LanguageRemoved', { languageId: 'L-nus', removed: true }]
+    ]);
+    expect(openLanguage(removed, 'deng', { saved: 'L-nus' })).toBe('L-din');
+    expect(openLanguage(removed, 'deng', { param: 'L-nus' })).toBe('L-nus');
+    // Akol may read only Nuer: it still opens, and its banner says who removed it.
+    expect(openLanguage(removed, 'akol', {})).toBe('L-nus');
+  });
 });

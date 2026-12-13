@@ -14,12 +14,12 @@ import { API_LIBRARY_KINDS } from './adminScopes';
  */
 
 /** The most entries one list of a request may hold: a change stays small enough to write whole. */
-export const LIST_MAX = 200;
+const LIST_MAX = 200;
 /** Key words on a page, when `limit` names none, and the most it may name. */
 export const KEY_WORDS_PAGE = 200;
 export const KEY_WORDS_PAGE_MAX = 1000;
 /** The most steps a review flow holds. */
-export const FLOW_STEPS_MAX = 30;
+const FLOW_STEPS_MAX = 30;
 
 const HASH = { pattern: '^[0-9a-f]{64}$' };
 const ID = { minLength: 1, maxLength: 200 };
@@ -144,7 +144,8 @@ export function adminSchemas(): Record<string, Schema> {
       code: text(undefined, { minLength: 1, maxLength: 40 }),
       languoidId: nullable(text('Null takes the link to the language list off.', { pattern: '^[0-9a-fA-F-]{36}$' })),
       country: text('ISO 3166-1 alpha-2, such as SS.', { pattern: '^[A-Z]{2}$' }),
-      target: ref('LanguageTarget')
+      target: ref('LanguageTarget'),
+      removed: bool('True removes the language for everyone in the organization; false restores it. Nothing is deleted. Needs whoever may add a language.')
     }),
     LanguageTarget: obj({
       scope: text('What the team aims to record.', { enum: [...TARGET_SCOPES] }),
@@ -213,6 +214,7 @@ export function adminSchemas(): Record<string, Schema> {
       languageId: text(), name: text(), code: text(),
       languoidId: nullable(text()), readsIn: text('The language its reference material is in.'), country: nullable(text()),
       target: nullable(ref('LanguageTarget')),
+      removed: bool('True while an admin has removed it. Its work stays, and it can be restored.'),
       clusters: list(obj({ clusterId: text(), name: text() })),
       template: nullable(obj({
         itemId: text(), docHash: text(), version: nullable(int('Null when the library no longer lists that version.')), name: text(),

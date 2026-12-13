@@ -18,7 +18,7 @@ import { shortName, type KeyWordList } from './listsModel';
 import { useKeyWordAudio } from './useKeyWordAudio';
 
 /** ▶ for the list's recording of what a word means; nothing when it has none. */
-export function PlayMeaning(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
+function PlayMeaning(props: { ctx: Ctx; list: KeyWordList; word: KeyWordDoc }) {
   const audio = useKeyWordAudio(props.ctx, props.word.audio);
   const term = props.word.term;
   const label = audio.playing ? t('keyTerms.lists.pause', { term }) : t('keyTerms.lists.play', { term });

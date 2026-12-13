@@ -334,3 +334,30 @@ export async function openLabel(page: Page, label: string): Promise<void> {
 export const doCheck = (page: Page, check: string) => button(page, new RegExp(`^Do the ${check} (check|review|approval)$`, 'i'));
 
 export { text, button };
+
+/**
+ * Hold a row on Listen until its note sheet opens (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). The
+ * press is held until the sheet shows, not for a fixed time, as holdPart does: a busy page runs the hold's timer
+ * late, and a press let go too soon lands as a tap, which plays the part or opens the key word.
+ */
+export async function holdToNote(page: Page, row: Locator): Promise<void> {
+  const sheet = visible(page.getByRole('button', { name: 'Add a note', exact: true })).last();
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await sheet.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
+  await page.mouse.up();
+  await expect(sheet, 'holding the row opens its note sheet').toBeVisible();
+}
+
+/** A part's row on Listen, by its play button ("Play Part 1" or "Play Part 1, Verses 1–2"). */
+export const partRow = (page: Page, n: number): Locator => visible(page.getByRole('button', { name: new RegExp(`^Play Part ${n}(,|$)`) })).first();
+
+/** Feedback at the bottom of Listen and Decide, opened so its notes show. */
+export async function openFeedback(page: Page, count: number): Promise<void> {
+  const head = button(page, `Feedback · ${count}`);
+  await head.scrollIntoViewIfNeeded();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}

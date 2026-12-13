@@ -22,7 +22,8 @@ vi.mock('../src/sync/wake', () => ({ onWake: () => () => undefined }));
 // Field diagnostics: each check that finds a loss is counted, with no names or hashes.
 const noted = vi.hoisted(() => [] as { where: string; name: string; code: string | undefined }[]);
 vi.mock('../src/diagnostics/report', () => ({
-  noteExpected: (where: string, e: Error, code?: string) => { noted.push({ where, name: e.name, code }); }
+  noteExpected: (where: string, e: Error, code?: string) => { noted.push({ where, name: e.name, code }); },
+  reportError: (where: string, e: Error) => { noted.push({ where, name: e.name, code: 'fault' }); return 'E-0'; }
 }));
 
 const { BlobStore } = await import('../src/sync/blobs');

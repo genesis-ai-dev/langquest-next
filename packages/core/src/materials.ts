@@ -102,20 +102,6 @@ export function materialsFor(state: LanguageState, at: MaterialScope = {}): Mate
     .sort((a, b) => (a.title < b.title ? -1 : 1));
 }
 
-interface QuestionView {
-  /** `${materialId}#${fieldId}`: the key answers are stored under. */
-  id: string;
-  materialId: string;
-  fieldId: string;
-  text: string;
-}
-
-export function questionsOf(sets: MaterialView[]): QuestionView[] {
-  return sets.flatMap((m) =>
-    m.fields.filter((f) => (f.text ?? '') !== '').map((f) => ({ id: `${m.materialId}#${f.fieldId}`, materialId: m.materialId, fieldId: f.fieldId, text: f.text! }))
-  );
-}
-
 // ---- key terms -------------------------------------------------------------
 
 export interface KeyTermView {

@@ -17,8 +17,9 @@
  *
  * Pure: JSON in, document out. `scripts/library-seed.ts` reads the files.
  */
-import { formatRef, usfmOf, withDeps, type MediaRef, type StudyDoc, type StudyDoc2, type StudyResourceDoc } from '@langquest-next/core';
+import { formatRef, usfmOf, withDeps, type MediaRef, type StudyDoc, type StudyDoc2, type StudyFilmFile, type StudyResourceDoc } from '@langquest-next/core';
 import type { FiaFileOf } from './fia-files';
+import type { FiaFilmOf } from './fia-films';
 
 /** FIA's holder, and its licence as its Aquifer releases state them (github.com/BibleAquifer/FIATranslationGuide). */
 export const FIA_CREDIT = '© 2025 Word Collective';
@@ -47,10 +48,10 @@ const secondsFor = (words: number) => Math.round(words / 2.2);
 
 // ---- the API's shape (only what is read) ------------------------------------------
 
-type Edges<T> = { edges: { node: T }[] };
-type ByLanguage = { language: { id: string; nameEnglish?: string } };
+export type Edges<T> = { edges: { node: T }[] };
+export type ByLanguage = { language: { id: string; nameEnglish?: string } };
 
-interface FiaPericopeJson {
+export interface FiaPericopeJson {
   id: string;
   startChapter: number;
   startVerse: number;
@@ -77,7 +78,8 @@ interface FiaPericopeJson {
     mediaAssets: Edges<{
       id: string;
       assetType: { id: string };
-      attachment: { url500: string };
+      /** A picture's sizes (`ImageAttachment`) or a film's (`VideoAttachment`, which has no `url500`). */
+      attachment: { url500?: string | null; url720p?: string | null; url480p?: string | null; urlOriginal?: string | null } | null;
       mediaAssetTranslations: Edges<ByLanguage & { title: string; description: string | null }>;
     }>;
   }>;
@@ -100,7 +102,17 @@ export function fiaPericope(json: unknown): FiaPericopeJson {
  * into fewer languages than the steps, so those fall back to English, then
  * to whatever there is (the app falls back to the first).
  */
-const inLanguage = <T extends ByLanguage>(edges: Edges<T>, lang: string): T | undefined => {
+/**
+ * A film's address: its 720-line file, the one the Video Bible Dictionary names too, so both find
+ * LangQuest's one phone copy of it (`scripts/fia-films.ts`); else its 480-line file, else the original.
+ * FIA's films have no 500-pixel size; reading only that left every film out of LangQuest's guides
+ * until 2026-12-08.
+ */
+export function filmAddress(a: { url720p?: string | null; url480p?: string | null; urlOriginal?: string | null; url500?: string | null } | null | undefined): string | undefined {
+  return a?.url720p || a?.url480p || a?.urlOriginal || a?.url500 || undefined;
+}
+
+export const inLanguage = <T extends ByLanguage>(edges: Edges<T>, lang: string): T | undefined => {
   const nodes = edges.edges.map((e) => e.node);
   return nodes.find((n) => n.language.id === lang) ?? nodes.find((n) => n.language.id === 'eng') ?? nodes[0];
 };
@@ -113,7 +125,7 @@ export function fiaLanguages(json: unknown): { id: string; name: string }[] {
 }
 
 /** The pericope's range in English numbering, portions kept: "GEN 2:4-25", "JDG 5:1-11a". */
-export function fiaRef(p: FiaPericopeJson): string {
+export function fiaRef(p: Pick<FiaPericopeJson, 'book' | 'startChapter' | 'startVerse' | 'startPortion' | 'endChapter' | 'endVerse' | 'endPortion'>): string {
   const book = usfmOf(p.book.id);
   const start = `${p.startChapter}:${p.startVerse}${p.startPortion ?? ''}`;
   const end = `${p.endVerse}${p.endPortion ?? ''}`;
@@ -157,7 +169,9 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
       ref: `m${node.id}`, kind: 'media', title: t?.title ?? 'Pictures', ...(t?.description ? { description: t.description } : {}),
       media: node.mediaAssets.edges.map(({ node: a }) => {
         const at = inLanguage(a.mediaAssetTranslations, lang);
-        return { id: a.id, kind: a.assetType.id === 'video' ? 'video' : 'photo', title: at?.title ?? '', caption: at?.description ?? '', url: a.attachment.url500 };
+        const film = a.assetType.id === 'video';
+        const url = (film ? filmAddress(a.attachment) : a.attachment?.url500) ?? undefined;
+        return { id: a.id, kind: film ? 'video' : 'photo', title: at?.title ?? '', caption: at?.description ?? '', ...(url ? { url } : {}) };
       })
     };
   });
@@ -198,21 +212,33 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
 }
 
 /**
+ * A film as a guide names it: FIA's address, with LangQuest's phone copy of it beside it, when there
+ * is one, with its size, length and still picture, so a phone can keep it with the passage where the
+ * admin lets videos download
+ * (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended 2026-12-08).
+ */
+export function fiaFilmFile(url: string, filmOf: FiaFilmOf): StudyFilmFile {
+  const c = filmOf(url);
+  return { url, format: 'mp4', ...(c ? { lowHash: c.mp4.hash, lowBytes: c.mp4.bytes, ...(c.jpg ? { poster: c.jpg.hash } : {}), ...(c.seconds ? { seconds: Math.round(c.seconds) } : {}) } : {}) };
+}
+
+/**
  * An FIA guide as `study@2`: each step recording, picture, map and term recording LangQuest keeps
  * (`fileOf`) named by hash beside FIA's address, so a phone plays LangQuest's copy and FIA's
- * address stands in only when that cannot come. A file LangQuest does not keep, and a film, stay
- * at the address alone; a picture or map with no address at all is left out, as `study@2` names
+ * address stands in only when that cannot come. A file LangQuest does not keep stays at the
+ * address alone, and a film at its address with LangQuest's phone copy beside it (`filmOf`); a picture or map with no address at all is left out, as `study@2` names
  * every one by address or hash. So is a key word FIA has not put into the guide's language, which
  * has no word there (FIA's "israel" and "jews" in Chinese and Indonesian, "sacrifice" in French,
  * December 2026): `study@2` names every row and every glossary entry, and a link to it in the text
  * reads as plain words (apps/mobile/src/study/guideMatch.ts `glossaryEntryOf`). FIA's licence and
  * credit are said outright, as the guide editor reads them (apps/mobile/src/guides/draftModel.ts).
  */
-export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf): StudyDoc2 {
+export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf, filmOf: FiaFilmOf = () => undefined): StudyDoc2 {
   const ref = (url: string, seconds?: number): MediaRef => {
     const f = fileOf(url);
     return { url, ...(f ? { hash: f.hash, format: f.format } : {}), ...(seconds !== undefined ? { seconds } : {}) };
   };
+  const film = (url: string) => fiaFilmFile(url, filmOf);
   return withDeps<StudyDoc2>({
     format: 'study@2',
     title: doc.title,
@@ -231,7 +257,7 @@ export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf): StudyDoc2 {
     resources: doc.resources.filter((r) => r.title).map((r) => ({
       ref: r.ref, kind: r.kind, title: r.title, ...(r.description ? { description: r.description } : {}),
       ...(r.media ? {
-        media: r.media.flatMap((m) => (m.url ? [{ id: m.id, kind: m.kind, title: m.title, caption: m.caption, file: m.kind === 'video' ? { url: m.url } : ref(m.url) }] : []))
+        media: r.media.flatMap((m) => (m.url ? [{ id: m.id, kind: m.kind, title: m.title, caption: m.caption, file: m.kind === 'video' ? film(m.url) : ref(m.url) }] : []))
       } : {})
     })),
     terms: doc.terms.filter((t) => t.term).map((t) => ({ id: t.id, term: t.term, ...(t.hint ? { hint: t.hint } : {}), body: t.body, ...(t.audioUrl ? { audio: ref(t.audioUrl) } : {}) })),

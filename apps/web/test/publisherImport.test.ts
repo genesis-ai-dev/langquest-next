@@ -1,11 +1,17 @@
-import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/core';
+import { canonicalJson, validateDoc, type SourceBookDoc, type TimingDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buildWaiting } from '../../../scripts/publisher-import';
 import { BOOKS } from '../../../server/fiaAquifer';
+import { AQUIFER_CATALOG, BOOKS_PER_STEP, releaseChanges } from '../../../server/aquiferSource';
+import { MAX_DOC_BYTES } from '../../../server/importDocs';
+import { TIMING_CHAPTERS } from '../../../server/aquiferBiblesImport';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  checkImports, importStep, IMPORT_BYTES, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
+
+import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -16,7 +22,9 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
   const kept = new Set<string>();
   const bodies = new Map<string, string>();
   let taken = false;
+  const languoids = languoidTable();
   const sb = {
+    from: languoids.from,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
       switch (fn) {
@@ -42,7 +50,7 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
       }
     }
   } as unknown as SupabaseClient;
-  return { sb, calls, kept, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
+  return { sb, calls, kept, bodies, languoids: languoids.asked, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
 }
 
 const article = (lang: string) => [
@@ -53,7 +61,7 @@ const article = (lang: string) => [
 ];
 
 /** GitHub as Aquifer's repositories answer: English and French guides, English terms only. */
-function fakeGitHub(opts: { fail?: boolean } = {}) {
+function fakeGitHub(opts: { fail?: boolean; status?: number } = {}) {
   const asked: string[] = [];
   const files: Record<string, unknown> = {
     'BibleAquifer/FIATranslationGuide/main/eng/metadata.json': {
@@ -67,7 +75,7 @@ function fakeGitHub(opts: { fail?: boolean } = {}) {
   const fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     asked.push(url);
-    if (opts.fail) return new Response('down', { status: 503 });
+    if (opts.fail || opts.status) return new Response('down', { status: opts.status ?? 503 });
     const body = files[url.replace('https://raw.githubusercontent.com/', '')];
     return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
   }) as typeof globalThis.fetch;
@@ -91,6 +99,10 @@ describe('publisher import steps', () => {
     expect(db.last('import_run_save')).toMatchObject({ p_done: 1, p_total: 2, p_cursor: { tries: 0 } });
     // What the language took, for later looks at the source.
     expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: ['eng-jhn-p1-v1'] });
+    // The collection names English in the world's language list; its guides stay as they were.
+    const collection = JSON.parse(db.bodies.get(item.docHash)!) as Record<string, unknown>;
+    expect(collection['languoid']).toEqual({ id: LANGUOIDS.find((l) => l.code === 'eng')!.id, code: 'eng' });
+    expect([...db.bodies.values()].filter((b) => b.includes('"languoid"'))).toHaveLength(1);
 
     const after2 = await importStep(db.sb, { fetch: gh.fetch }, after1!);
     expect(after2!.cursor.missing).toEqual(['xyz']);
@@ -109,11 +121,21 @@ describe('publisher import steps', () => {
   it('counts a try before making it, leaves a failing part for later, and fails the run after three', async () => {
     const db = fakeDb(run());
     const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The first failure itself, for the Worker's run to name (worker_cron).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 503/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
     expect(db.last('import_run_fail')).toMatchObject({ p_failure: `The import stopped at eng after ${MAX_TRIES} tries.` });
+  });
+
+  it('gives the try back and waits ten minutes when GitHub says too many requests', async () => {
+    const db = fakeDb(run({ cursor: { tries: 2 } }));
+    const out = await runImports(db.sb, { fetch: fakeGitHub({ status: 429 }).fetch }, 60_000);
+    // The step's own error comes back with the count, so the run is named by it (a 429 here).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 429$/) }) });
+    expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 2 }, p_lease_seconds: RATE_LIMIT_WAIT_SECONDS });
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
   });
 
   it('keeps a run going while time is left, and lets it go when time is up', async () => {
@@ -122,6 +144,15 @@ describe('publisher import steps', () => {
     const out = await runImports(db.sb, { fetch: fakeGitHub().fetch, now: () => (t += 1000) }, 2500);
     expect(out.steps).toBe(2);
     expect(db.last('import_run_save')).toMatchObject({ p_lease_seconds: 60 });
+  });
+
+  it('builds a waiting import to its end on a local stack, though a step reads past a schedule\'s share (LAN-295)', async () => {
+    // As English FIA: its one step takes the source past a Worker's share, and a local stack has no next schedule.
+    const db = fakeDb(run());
+    const out = await buildWaiting(db.sb, { fetch: fakeGitHub().fetch, meter: { bytes: IMPORT_BYTES - 1, requests: IMPORT_REQUESTS - 1 } });
+    expect(out).toMatchObject({ steps: 3, errors: 0 });
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['fia.eng']);
+    expect(db.calls.some((c) => c.fn === 'import_publish_staff_runs')).toBe(true);
   });
 
   it('looks at the source of each published import and saves what is new; a language the source dropped finds nothing', async () => {
@@ -138,7 +169,7 @@ describe('publisher import steps', () => {
 
   it('counts a look that fails, and goes on to the next', async () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
-    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
   });
 });
@@ -258,12 +289,12 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
     // A catalog that does not answer is a failed look, tried again another day.
     const down = fakeDb(null, [job({ eng: [] })]);
-    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
   });
 });
 
 /** unfoldingWord's works as Aquifer's repositories and catalog answer: English notes on Genesis and Jude, questions on Jude and words; Swahili words only. */
-function fakeUw(opts: { catalogDown?: boolean } = {}) {
+function fakeUw(opts: { catalogDown?: boolean; bigSwahili?: boolean } = {}) {
   const asked: string[] = [];
   const a = (id: string, index: string, html: string, title = id, referenceId?: number) => ({
     content_id: id, reference_id: referenceId ?? id, title, media_type: 'Text', index_reference: index, content: html,
@@ -287,7 +318,8 @@ function fakeUw(opts: { catalogDown?: boolean } = {}) {
       a('26275', 'aaron', '<p>Aaron was Moses’ older brother. He was a <data class="resource-ref" data-content-id="26979" data-resource-code="UWTranslationWords">priest</data>.</p>', 'Aaron'),
       a('26979', 'priest priesthood', '<p>A priest offered sacrifices.</p>', 'priest, priesthood')
     ]),
-    ...words('swh', [a('9001', 'haruni', '<p>Haruni alikuwa kaka wa Musa.</p>', 'Haruni')]),
+    // Gujarati letters are 3 bytes each: 1.5 million of them are over the server's 4 MB, though fewer characters.
+    ...words('swh', [a('9001', 'haruni', `<p>Haruni alikuwa kaka wa Musa.${opts.bigSwahili ? 'ગ'.repeat(1_500_000) : ''}</p>`, 'Haruni')]),
     'BibleAquifer/UWTranslationQuestions/main/eng/json/65.content.json': [
       a('q2', '65001001', '<p><strong>Who was the brother of Jude?</strong></p><p>James was the brother of Jude.</p>', 'Jude 1:1 (#2)', 128550),
       a('q1', '65001001', '<p><strong>Of whom was Jude a servant?</strong></p><p>Jude was a servant of Jesus Christ.</p>', 'Jude 1:1 (#1)', 128549)
@@ -367,6 +399,19 @@ describe('publisher import steps: unfoldingWord Translation Notes, Words and Que
     expect(uw.asked.slice(before2)).toEqual([AQUIFER_CATALOG]);
     expect(await importStep(db.sb, { fetch: uw.fetch }, xyz!)).toBeNull();
     expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtq.eng', 'uwtw.eng', 'uwtw.swh']);
+  });
+
+  it('leaves out a words list larger than the server keeps, and goes on', async () => {
+    const db = fakeDb(null);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const r = await importStep(db.sb, { fetch: fakeUw({ bigSwahili: true }).fetch }, uwRun({ options: { languages: ['swh', 'xyz'] } }));
+    expect(r!.cursor.items ?? []).toEqual([]);
+    expect(r!.cursor.tries ?? 0).toBe(0);
+    const sizes = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => new TextEncoder().encode(b).length);
+    expect(sizes.every((n) => n <= MAX_DOC_BYTES)).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('uwtw.swh'));
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
+    warn.mockRestore();
   });
 
   it('takes up a run whose notes were built before questions came in: it reads only the questions', async () => {
@@ -537,6 +582,13 @@ describe('publisher import steps: open Bibles', () => {
     [`BibleAquifer/${code}/main/hin/json/08.content.json`]: articles,
     ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [`BibleAquifer/${code}/main/hin/${k}`, v]))
   });
+  const MP3_URL = 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3';
+  // 200 frames of MPEG 1 layer 3 at 128 kbit/s and 44.1 kHz: 417 bytes and 1,152 samples each, 5,224 ms in all.
+  const MP3 = (() => {
+    const b = new Uint8Array(200 * 417);
+    for (let i = 0; i < 200; i++) b.set([0xff, 0xfb, 0x90, 0x00], i * 417);
+    return b;
+  })();
   const timing = {
     format: 'alignment', type: 'audio-reference',
     groups: [{
@@ -548,10 +600,10 @@ describe('publisher import steps: open Bibles', () => {
     resource_code: code, language: 'hin', aquifer_type: 'Bible', display_name: code, has_audio: audio, license_slug: licence,
     license_label: licence === 'cc-by-sa-4.0' ? 'CC BY-SA 4.0' : licence, release_tag: 'v2026-11-17', article_count: 85, publisher_name: 'Bridge Connectivity Solutions'
   });
-  function fakeBibles() {
+  function fakeBibles(irvTiming: unknown = timing) {
     const asked: string[] = [];
     const files: Record<string, unknown> = {
-      ...bible('IndianRevisedVersion', ruth(RUTH), { 'audio/08RUTIRVHin.timing.json': timing }),
+      ...bible('IndianRevisedVersion', ruth(RUTH), { 'audio/08RUTIRVHin.timing.json': irvTiming }),
       ...bible('GatewayLiteralTextHindi', [verse(1, 1, 'कुछ'), verse(1, 2, 'कुछ'), verse(1, 3, 'कुछ')]),
       ...bible('CustomBibleHindi', ruth([22, 23, 18, 30])),
       [AQUIFER_CATALOG]: { editions: [
@@ -563,6 +615,7 @@ describe('publisher import steps: open Bibles', () => {
     const fetch = (async (input: RequestInfo | URL) => {
       const url = String(input);
       asked.push(url);
+      if (url === MP3_URL || /HIN_IRV_08_\d+\.mp3$/.test(url)) return url.endsWith('_404.mp3') ? new Response('', { status: 404 }) : new Response(MP3, { status: 200 });
       const body = files[url.replace('https://raw.githubusercontent.com/', '')];
       return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
     }) as typeof globalThis.fetch;
@@ -578,9 +631,12 @@ describe('publisher import steps: open Bibles', () => {
       r = await importStep(db.sb, { fetch: net.fetch }, r);
       if (r) steps.push(r);
     }
-    // One Bible a step, in order of code; the one whose numbering is none of the library's is left out.
-    expect(steps.slice(0, 3).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['CustomBibleHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi'], []]);
-    expect(steps[2]!.cursor.items!.map((i) => [i.itemId, i.name, i.count, i.language])).toEqual([
+    // One Bible a step, in order of code; the one whose numbering is none of the library's is left out. A Bible with a
+    // recording keeps its books, then times its chapters in a step of its own (the cursor says where it got to).
+    expect(steps.slice(0, 4).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['CustomBibleHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi'], []]);
+    expect(steps[2]!.cursor.at!.bible).toMatchObject({ code: 'IndianRevisedVersion', files: ['audio/08RUTIRVHin.timing.json'], next: 0, withAudio: true });
+    expect(net.asked.filter((u) => u === MP3_URL)).toHaveLength(1);
+    expect(steps[3]!.cursor.items!.map((i) => [i.itemId, i.name, i.count, i.language])).toEqual([
       ['aquifer-bible.hin.gatewayliteraltexthindi', 'GatewayLiteralTextHindi', 1, 'hin'],
       ['aquifer-bible.hin.indianrevisedversion', 'Hindi Indian Revised Version', 1, 'hin']
     ]);
@@ -589,13 +645,14 @@ describe('publisher import steps: open Bibles', () => {
     expect(db.last('import_run_put_part')).toEqual({
       p_run: 'run-1', p_part: 'hin', p_ids: ['CustomBibleHindi@v2026-11-17#85', 'GatewayLiteralTextHindi@v2026-11-17#85', 'IndianRevisedVersion@v2026-11-17#85']
     });
-    expect(steps[3]!.cursor.missing).toEqual(['xyz']);
+    expect(steps[4]!.cursor.missing).toEqual(['xyz']);
     const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]);
     const docs = bodies.map((b) => JSON.parse(b) as Record<string, unknown>);
     const english = sha(canonicalJson(versifications['langquest.versification.eng']));
     const irv = docs.find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
     expect(irv).toMatchObject({
-      name: 'Hindi Indian Revised Version', language: 'hin', versification: english, provider: { kind: 'library' }, offline: 'allowed',
+      name: 'Hindi Indian Revised Version', language: 'hin', languoid: { id: LANGUOIDS.find((l) => l.code === 'hin')!.id, code: 'hin' },
+      versification: english, provider: { kind: 'library' }, offline: 'allowed',
       copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0', audio: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0'
     });
     expect(validateDoc(irv)).toBeNull();
@@ -605,11 +662,47 @@ describe('publisher import steps: open Bibles', () => {
     expect(validateDoc(rut as unknown as Record<string, unknown>)).toBeNull();
     expect(rut.chapters.map((c) => c.verses!.length)).toEqual(RUTH);
     expect(rut.chapters[0]!.verses![0]).toEqual([1, 1, 'वचन 1:1']);
-    expect(rut.chapters[0]!.audio).toEqual({ url: 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3', format: 'mp3', durationMs: 90560 });
+    expect(rut.chapters[0]!.audio).toEqual({ url: MP3_URL, format: 'mp3', durationMs: 90560 });
     expect(rut.chapters[1]!.audio).toBeUndefined();
+    // The chapter's verse timings, named by its recording's SHA-256 and how long it plays, as Aquifer marked them by hand.
+    const timed = JSON.parse(bodies.find((b) => sha(b) === rut.chapters[0]!.timing)!) as TimingDoc;
+    expect(timed).toEqual({
+      format: 'timing@1', book: 'RUT', chapter: 1, versification: english,
+      audio: { sha256: createHash('sha256').update(MP3).digest('hex'), durationMs: 5224, bytes: MP3.length, codec: 'mp3', source: { url: MP3_URL } },
+      introEndMs: 3200, segments: [{ verseStart: 1, verseEnd: 1, startMs: 3200, endMs: 15200 }, { verseStart: 22, verseEnd: 22, startMs: 15200, endMs: 90560 }],
+      source: 'manual', deps: [english]
+    });
+    expect(validateDoc(timed as unknown as Record<string, unknown>)).toBeNull();
+    expect(rut.deps).toEqual([rut.chapters[0]!.timing]);
+    expect(rut.chapters[1]!.timing).toBeUndefined();
     // A Bible of passages takes the first numbering none of its verses lies past (English), and says nothing of a recording.
     const gateway = docs.find((d) => d['format'] === 'source@1' && d['name'] === 'GatewayLiteralTextHindi')!;
     expect(gateway).toMatchObject({ versification: english, copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' } });
     expect((gateway['copyright'] as Record<string, unknown>)['audio']).toBeUndefined();
+  });
+
+  it('times a Bible\'s chapters over as many steps as its recordings take, and a recording that does not come is not timed', async () => {
+    const group = (chapter: number, file = String(chapter).padStart(3, '0')) => ({
+      documents: [{ scheme: 'vtt-timecode', docid: `https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_${file}.mp3` }],
+      records: [{ references: [['000:00:01.000 --> 000:00:04.000'], [`RUT ${chapter}:1`]] }]
+    });
+    // Chapter 3's recording is gone; chapters past Ruth's fourth are timed but name no chapter of the book.
+    const many = { groups: [group(1), group(2), group(3, '404'), group(4), ...Array.from({ length: TIMING_CHAPTERS }, (_, k) => group(k + 5))] };
+    const db = fakeDb(null, [], versifications);
+    const net = fakeBibles(many);
+    let r: OpenRun | null = run({ importer: 'aquifer-bibles', orgId: 'langquest', options: { languages: ['hin'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: net.fetch }, r);
+      if (r) steps.push(r);
+    }
+    const timingSteps = steps.filter((s) => s.cursor.at?.bible);
+    // The books, then 40 recordings a step: the first step stops with the chapters made so far, the next ends the book.
+    expect(timingSteps.map((s) => [s.cursor.at!.bible!.next, Object.keys(s.cursor.at!.bible!.times ?? {}).length])).toEqual([[0, 0], [0, TIMING_CHAPTERS + 1]]);
+    expect(timingSteps[1]!.cursor.at!.bible!.times!['3']).toBe('');
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]);
+    const irv = bodies.map((b) => JSON.parse(b) as Record<string, unknown>).find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
+    const rut = JSON.parse(bodies.find((b) => sha(b) === (irv['books'] as { doc: string }[])[0]!.doc)!) as SourceBookDoc;
+    expect(rut.chapters.map((c) => [c.chapter, !!c.audio, !!c.timing])).toEqual([[1, true, true], [2, true, true], [3, true, false], [4, true, true]]);
   });
 });

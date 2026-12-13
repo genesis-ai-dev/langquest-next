@@ -101,7 +101,11 @@ Shrink with `sips -Z 800` before viewing.
   part of the button by `point`.
 - **Keyboard:** `hideKeyboard` works on Android; on iOS tap a static label
   instead. Footer buttons stay above the keyboard (kit's KeyboardSafe); one
-  under it is a bug.
+  under it is a bug. On Android `hideKeyboard` is a Back key: with no
+  keyboard up it goes back. An emulator with a hardware keyboard
+  (`hw.keyboard=yes`) shows no on-screen keyboard on Android 16 unless
+  `show_ime_with_hard_keyboard` is 1, which `test:ui:phone` sets for its
+  run; a plain `maestro test` there closes the sheet a flow types in.
 - **The red dev error banner** at the bottom covers the tab bar; tap its ✕.
 - `maestro --device … hierarchy` lists everything on screen, for example an
   invite code to type on the other device.
@@ -150,7 +154,7 @@ device's `cursors` table with `max(server_seq)` on the server. To clear:
 ## Checking the server
 
 From a checkout linked to the hosted project (`npx supabase link`; the main
-checkout is): `npx supabase db query --linked -o json "select …"`. Compare
+checkout is): `npx supabase db query -o json "select …" --remote --read-only`. Compare
 secrets by hash, never print them. Staff views: `npm run moderation -- --hosted`,
 `npm run diag -- --hosted`.
 

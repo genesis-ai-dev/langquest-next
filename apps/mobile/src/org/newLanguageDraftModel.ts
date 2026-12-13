@@ -6,7 +6,7 @@
 // the same answers. Pure: screens/org.tsx NewLanguage gives it to useKeptForm.
 import type { TranslateAnswers } from '../breakup/model';
 import type { LanguageDraft } from '../checks/languageDraftModel';
-import { isRecord } from '../drafts/draftModel';
+import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf, recordOf } from '../drafts/draftModel';
 import type { LanguoidHit } from './languoidModel';
 import type { NewOne } from './newLanguage';
 import type { FlowPage, LanguagePage, MaterialPage } from './newLanguageModel';
@@ -63,12 +63,7 @@ export function keepRestoring(k: NewLanguageKept, savedAt: number, nowMs: number
 
 // ---- guards: a kept value this version cannot read is dropped, not shown half ----
 
-const isString = (x: unknown): x is string => typeof x === 'string';
-const isStringOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string';
-const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
-const listOf = (guard: (y: unknown) => boolean) => (x: unknown): boolean => Array.isArray(x) && x.every(guard);
 const oneOf = (...xs: string[]) => (x: unknown): boolean => typeof x === 'string' && xs.includes(x);
-const isStringList = listOf(isString);
 
 const isHit = (x: unknown) => isRecord(x) && isString(x['id']) && isString(x['name']) && isBool(x['dialect'])
   && isStringOrNull(x['parentName']) && isStringOrNull(x['alsoCalled']) && isString(x['code']);
@@ -89,7 +84,7 @@ export function isNewLanguageKept(x: unknown): x is NewLanguageKept {
     && isStringOrNull(x['joins']) && isString(x['newCluster']) && isString(x['clusterTitle'])
     && listOf(isNewOne)(x['batch']) && isStringList(x['existing']) && oneOf('nt', 'ot', 'all', 'custom')(x['scope'])
     && isStringList(x['chosenBooks']) && oneOf('languages', 'material')(x['materialPage'])
-    && isRecord(x['ticked']) && Object.values(x['ticked']).every(isBool)
+    && recordOf(isBool)(x['ticked'])
     && oneOf('pick', 'checks')(x['flowPage']) && isStringOrNull(x['flowKey']) && isBool(x['moreFlows'])
     && (x['readsPicked'] === null || isStringList(x['readsPicked'])) && isTranslate(x['translate'])
     && isChecks(x['checks']) && listOf((m) => isMade(m) && isString((m as Record<string, unknown>)['key']))(x['made'])
