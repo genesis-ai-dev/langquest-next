@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { deliverPushes, pushFailureClass, unauthorizedRunDue } from './pushDelivery';
+import { deliverPushes, pushFailureClass, pushRunNumbers, unauthorizedRunDue } from './pushDelivery';
 import { errorClassOf, jobRunSink } from './jobRuns';
 
 declare const Deno: {
@@ -47,11 +47,12 @@ Deno.serve(async (request) => {
   try {
     const pushes = await deliverPushes(service);
     // Every send failed: Expo is down or refusing us, which is the job failing.
+    // Receipts that say a send failed after all make the run partial, with Expo's code (LAN-406).
     const allFailed = pushes.failed > 0 && pushes.sent === 0;
     const failure = pushFailureClass(pushes);
     await record({
       job: 'push_delivery', startedAt, ms: Date.now() - startedAt,
-      outcome: allFailed ? 'error' : failure ? 'partial' : 'ok', n: { ...pushes },
+      outcome: allFailed ? 'error' : failure ? 'partial' : 'ok', n: pushRunNumbers(pushes),
       ...(failure ? { errorClass: failure } : {})
     });
     return Response.json({ ok: true });

@@ -19,20 +19,28 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
+function receiptCode(status) {
+  const code = status?.details?.error;
+  if (code === void 0 || code === null) return "unknown";
+  return typeof code === "string" && /^[A-Za-z]{1,32}$/.test(code) ? code : "other";
+}
+function pushRunNumbers(p) {
+  const { receiptCodes, ticketCodes, ...counts } = p;
+  const n = { ...counts };
+  for (const [code, count] of Object.entries(ticketCodes)) n[`ticket_${code}`] = count;
+  for (const [code, count] of Object.entries(receiptCodes)) n[`receipt_${code}`] = count;
+  return n;
+}
 function pushFailureClass(p) {
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
     return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
   }
   if (p.receiptErrors > 0) {
-    const codes = Object.entries(p).filter(([k, v]) => k.startsWith("receipt_") && typeof v === "number" && v > 0);
-    return codes.sort((a, b) => b[1] - a[1])[0]?.[0] ?? "receipt_error";
+    const commonest = Object.entries(p.receiptCodes).sort((a, b) => b[1] - a[1])[0];
+    return `receipt_${commonest ? commonest[0] : "unknown"}`;
   }
   return p.receiptsError ? "receipts_unread" : null;
-}
-function receiptErrorCode(status) {
-  const code = status?.details?.error;
-  return typeof code === "string" && /^[A-Za-z]{1,40}$/.test(code) ? code : "Unknown";
 }
 var UNAUTHORIZED_EVERY_MS = 6e4;
 var unauthorizedAt = -Infinity;
@@ -81,7 +89,9 @@ async function deliverPushes(service, fetcher = fetch) {
     unregistered: 0,
     receipts: 0,
     receiptErrors: 0,
-    receiptsError: 0
+    receiptsError: 0,
+    receiptCodes: {},
+    ticketCodes: {}
   };
   const claimed = await service.rpc("claim_notification_pushes");
   check(claimed, "claim_notification_pushes");
@@ -144,7 +154,11 @@ async function deliverPushes(service, fetcher = fetch) {
         } else if (ticket?.details?.error === "DeviceNotRegistered") {
           check(await service.from("push_tokens").delete().eq("token", token), "push_tokens");
           counts.unregistered += 1;
-        } else error = "ticket_error";
+        } else {
+          error = "ticket_error";
+          const code = receiptCode(ticket);
+          counts.ticketCodes[code] = (counts.ticketCodes[code] ?? 0) + 1;
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -189,8 +203,8 @@ async function deliverPushes(service, fetcher = fetch) {
       hasNot.push(receipt.ticket_id);
     } else if (status.status === "error") {
       counts.receiptErrors += 1;
-      const key = `receipt_${receiptErrorCode(status)}`;
-      counts[key] = (counts[key] ?? 0) + 1;
+      const code = receiptCode(status);
+      counts.receiptCodes[code] = (counts.receiptCodes[code] ?? 0) + 1;
       back.push({ id: receipt.notification_id, error: "receipt_error" });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
@@ -305,7 +319,7 @@ Deno.serve(async (request) => {
       startedAt,
       ms: Date.now() - startedAt,
       outcome: allFailed ? "error" : failure ? "partial" : "ok",
-      n: { ...pushes },
+      n: pushRunNumbers(pushes),
       ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });

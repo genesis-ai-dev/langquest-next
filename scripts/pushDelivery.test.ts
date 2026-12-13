@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deliverPushes, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
+import {
+  deliverPushes, pushFailureClass, pushRunNumbers, receiptCode, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts
+} from '../server/pushDelivery';
 
 /**
  * Just enough of supabase-js for deliverPushes: the claim, tokens, receipts,
@@ -80,7 +82,7 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
 describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
   const none: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, receiptCodes: {}, ticketCodes: {}
   };
 
   it('names the failure most sends ended in, or the receipts it could not read, and nothing for a clean pass', () => {
@@ -90,12 +92,36 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
   });
 
-  it('names the code most failed receipts gave, so sends that Expo accepted and then lost are not a clean pass (LAN-406)', () => {
-    expect(pushFailureClass({ ...none, receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_MessageRateExceeded: 1 }))
-      .toBe('receipt_InvalidCredentials');
-    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error');
-    // A send that failed outright still names the pass first.
-    expect(pushFailureClass({ ...none, claimed: 1, failed: 1, failTicket: 1, receiptErrors: 1, receipt_InvalidCredentials: 1 })).toBe('ticket_error');
+  it('names the commonest code of the receipts that said a send failed after all (LAN-406)', () => {
+    // Why: for a day every push failed in Expo's receipts, each run said ok, and nothing kept why.
+    expect(pushFailureClass({ ...none, receipts: 2, receiptErrors: 2, receiptCodes: { InvalidCredentials: 2 } })).toBe('receipt_InvalidCredentials');
+    expect(pushFailureClass({ ...none, receipts: 3, receiptErrors: 3, receiptCodes: { MessageRateExceeded: 1, MismatchSenderId: 2 } }))
+      .toBe('receipt_MismatchSenderId');
+    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1, receiptsError: 1, receiptCodes: { unknown: 1 } })).toBe('receipt_unknown');
+  });
+
+  it('keeps each failed receipt\'s code among the run\'s numbers, and never its message', () => {
+    expect(receiptCode({ details: { error: 'InvalidCredentials' } })).toBe('InvalidCredentials');
+    expect(receiptCode({})).toBe('unknown');
+    expect(receiptCode({ details: { error: 'A'.repeat(33) } }), 'receipt_<code> stays a key diag.numbers keeps').toBe('other');
+    expect(receiptCode({ details: { error: 'Token ExponentPushToken[abc] is bad' } })).toBe('other');
+    const numbers = Object.fromEntries(Object.entries(none).filter(([k]) => k !== 'receiptCodes' && k !== 'ticketCodes'));
+    expect(pushRunNumbers({
+      ...none, failed: 1, failTicket: 1, receipts: 3, receiptErrors: 3,
+      ticketCodes: { MessageTooBig: 1 }, receiptCodes: { InvalidCredentials: 2, unknown: 1 }
+    })).toEqual({
+      ...numbers, failed: 1, failTicket: 1, receipts: 3, receiptErrors: 3,
+      ticket_MessageTooBig: 1, receipt_InvalidCredentials: 2, receipt_unknown: 1
+    });
+  });
+
+  it('counts a send Expo refused at once by the code in its ticket', async () => {
+    const { service, recorded } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }], tokens: { a: ['ta'] } });
+    const counts = await deliverPushes(service, async () =>
+      Response.json({ data: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } } }));
+    expect(recorded).toEqual([{ id: 'n1', error: 'ticket_error' }]);
+    expect(counts).toMatchObject({ failed: 1, failTicket: 1, ticketCodes: { InvalidCredentials: 1 } });
+    expect(pushRunNumbers(counts)).toMatchObject({ ticket_InvalidCredentials: 1 });
   });
 
   it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {
@@ -238,28 +264,13 @@ describe('a notification that one of a person\'s phones refused', () => {
     await deliverPushes(store.service, at.fetcher);
     store.age(20 * MINUTE);
     store.claim();
-    await deliverPushes(store.service, at.fetcher);
+    const run = await deliverPushes(store.service, at.fetcher);
     expect(store.recorded).toEqual([{ id: 'n1', error: null }, { id: 'n1', error: 'receipt_error' }]);
+    expect(run).toMatchObject({ receipts: 2, receiptErrors: 1, receiptCodes: { MessageRateExceeded: 1 } });
+    expect(pushFailureClass(run)).toBe('receipt_MessageRateExceeded');
     store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
     await deliverPushes(store.service, at.fetcher);
     expect(at.sent).toEqual(['one', 'two', 'two']);
-  });
-
-  it('keeps Expo\'s code for each failed receipt, and the pass is not clean (LAN-406)', async () => {
-    // Why: every push to one phone failed in its receipt for a day, and each run said ok with no reason.
-    const store = pushStore({ a: ['refused'], b: ['odd'] });
-    const at = expo(new Set(), {
-      refused: { status: 'error', message: 'free text from Expo', details: { error: 'InvalidCredentials' } },
-      odd: { status: 'error', details: { error: 'not a code!' } }
-    });
-    store.claim({ id: 'n1', profile_id: 'a', push_attempts: 0 }, { id: 'n2', profile_id: 'a', push_attempts: 0 }, { id: 'n3', profile_id: 'b', push_attempts: 0 });
-    await deliverPushes(store.service, at.fetcher);
-    store.age(20 * MINUTE);
-    store.claim();
-    const counts = await deliverPushes(store.service, at.fetcher);
-    expect(counts).toMatchObject({ receipts: 3, receiptErrors: 3, receipt_InvalidCredentials: 2, receipt_Unknown: 1 });
-    expect(pushFailureClass(counts)).toBe('receipt_InvalidCredentials');
-    expect(Object.keys(counts).join(' ')).not.toContain('free text');
   });
 
   it('asks for each receipt until it is read or a day old, and not again', async () => {

@@ -10,16 +10,8 @@ import { check } from './dbError';
 /** Why a push did not go out (`notifications.push_last_error`, 20261016010000_diag_jobs.sql). */
 type PushError = 'no_token' | 'http_4xx' | 'http_5xx' | 'timeout' | 'unreachable' | 'ticket_error' | 'receipt_error';
 
-/**
- * What one push delivery pass did, for its job run. `receipt_<code>` counts
- * the receipts that came back failed by Expo's own code
- * (`receipt_InvalidCredentials`): Expo accepts a send and says only in its
- * receipt, a quarter of an hour later, that Apple, Google or Expo refused it.
- * Without the code, a phone that never got a push looked like a clean job
- * (LAN-406).
- */
+/** What one push delivery pass did, for its job run. */
 export interface PushCounts {
-  [receiptCode: `receipt_${string}`]: number;
   claimed: number;
   /** Every phone of the person has accepted it, in this pass or an earlier one. */
   sent: number;
@@ -40,14 +32,43 @@ export interface PushCounts {
   receiptErrors: number;
   /** 1 when Expo's receipts could not be read this pass (they are read again next time). */
   receiptsError: number;
+  /**
+   * The failed receipts by Expo's code (`details.error`: InvalidCredentials,
+   * MismatchSenderId, MessageRateExceeded…), which says what to repair. Before
+   * 2026-12-13 only the count was kept, and a phone that never got a push
+   * left no reason (LAN-406).
+   */
+  receiptCodes: Record<string, number>;
+  /** The sends Expo refused at once (`failTicket`), by its code in the ticket, the same way. */
+  ticketCodes: Record<string, number>;
+}
+
+/**
+ * Expo's code in a refused ticket or a failed receipt, as a job run may keep it: letters only,
+ * never its message, and short enough that `receipt_<code>` is a key
+ * diag.numbers keeps (at most 40 characters).
+ */
+export function receiptCode(status: { details?: { error?: unknown } } | null | undefined): string {
+  const code = status?.details?.error;
+  if (code === undefined || code === null) return 'unknown';
+  return typeof code === 'string' && /^[A-Za-z]{1,32}$/.test(code) ? code : 'other';
+}
+
+/** The run's numbers for diag.job_runs: the counts, and each refused send's and failed receipt's code as `ticket_<code>` and `receipt_<code>`. */
+export function pushRunNumbers(p: PushCounts): Record<string, number> {
+  const { receiptCodes, ticketCodes, ...counts } = p;
+  const n: Record<string, number> = { ...counts };
+  for (const [code, count] of Object.entries(ticketCodes)) n[`ticket_${code}`] = count;
+  for (const [code, count] of Object.entries(receiptCodes)) n[`receipt_${code}`] = count;
+  return n;
 }
 
 /**
  * What a pass that did not do all its work says went wrong: the failure most
- * of its sends ended in; else the code most of its failed receipts gave
- * (`receipt_InvalidCredentials`); else `receipts_unread` when every send went
- * and only Expo's receipts could not be read. Null for a pass with nothing
- * wrong.
+ * of its sends ended in; else `receipt_<code>`, the commonest code of the
+ * receipts that said a send failed after all; else `receipts_unread` when
+ * every send went and only Expo's receipts could not be read. Null for a pass
+ * with nothing wrong.
  */
 export function pushFailureClass(p: PushCounts): string | null {
   if (p.failed > 0) {
@@ -55,16 +76,10 @@ export function pushFailureClass(p: PushCounts): string | null {
     return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
   }
   if (p.receiptErrors > 0) {
-    const codes = Object.entries(p).filter(([k, v]) => k.startsWith('receipt_') && typeof v === 'number' && v > 0);
-    return codes.sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'receipt_error';
+    const commonest = Object.entries(p.receiptCodes).sort((a, b) => b[1] - a[1])[0];
+    return `receipt_${commonest ? commonest[0] : 'unknown'}`;
   }
   return p.receiptsError ? 'receipts_unread' : null;
-}
-
-/** Expo's code for a failed receipt (`InvalidCredentials`), or `Unknown`: letters only, so it is a code and never a message. */
-function receiptErrorCode(status: { details?: { error?: unknown } } | undefined): string {
-  const code = status?.details?.error;
-  return typeof code === 'string' && /^[A-Za-z]{1,40}$/.test(code) ? code : 'Unknown';
 }
 
 /**
@@ -120,7 +135,7 @@ const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
 export async function deliverPushes(service: SupabaseClient, fetcher = fetch): Promise<PushCounts> {
   const counts: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, receiptCodes: {}, ticketCodes: {}
   };
   const claimed = await service.rpc('claim_notification_pushes');
   check(claimed, 'claim_notification_pushes');
@@ -179,7 +194,11 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         } else if (ticket?.details?.error === 'DeviceNotRegistered') {
           check(await service.from('push_tokens').delete().eq('token', token), 'push_tokens');
           counts.unregistered += 1;
-        } else error = 'ticket_error';
+        } else {
+          error = 'ticket_error';
+          const code = receiptCode(ticket);
+          counts.ticketCodes[code] = (counts.ticketCodes[code] ?? 0) + 1;
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -228,8 +247,8 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       hasNot.push(receipt.ticket_id);
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
-      const key = `receipt_${receiptErrorCode(status)}` as const;
-      counts[key] = (counts[key] ?? 0) + 1;
+      const code = receiptCode(status);
+      counts.receiptCodes[code] = (counts.receiptCodes[code] ?? 0) + 1;
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
