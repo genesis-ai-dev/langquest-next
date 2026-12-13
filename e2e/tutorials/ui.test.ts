@@ -23,22 +23,23 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
-  // The app writes a language's name small inside a sentence in French and Spanish (ownWords.ts):
-  // the films "Choose reference material" and "Back-translate a passage" failed there each night.
-  it.each([
-    ['es', 'Biblias y guías en inglés', 'Parte 1, 0:14 en inglés', 'Biblias y guías en Inglés'],
-    ['fr', 'Bibles et guides en anglais', 'Partie 1, 0:14 en anglais', 'Bibles et guides en Anglais']
-  ])('finds a language name written small in %s', async (language, chip, said, capital) => {
-    vi.stubEnv('TUTORIAL_LANGUAGE', language);
-    vi.resetModules();
-    const { inUi } = await import('./ui');
-    const finds = (english: RegExp, shown: string) => {
-      const r = inUi(english);
-      return typeof r === 'string' ? r === shown : r.test(shown);
-    };
-    expect(finds(/^Bibles and guides in English/, chip)).toBe(true);
-    expect(finds(/^Part 1, 0:\d\d in English/, said)).toBe(true);
-    // As the catalog writes it too, where the app keeps the capital.
-    expect(finds(/^Bibles and guides in English/, capital)).toBe(true);
+  it("finds the app's name of a language that a sentence writes with a small letter", async () => {
+    // Spanish and French write "en inglés", "Usar inglés" and "en anglais" (apps/mobile/src/i18n/ownWords.ts); French keeps
+    // the capital after "Utiliser :". The tutorials Choose reference material and Back-translate a passage look for them.
+    for (const [language, small, capital, useSmall] of [['es', 'inglés', 'Inglés', true], ['fr', 'anglais', 'Anglais', false]] as const) {
+      vi.stubEnv('TUTORIAL_LANGUAGE', language);
+      vi.resetModules();
+      const { inUi, uiText } = await import('./ui');
+      const finds = (english: string | RegExp, words: string) => {
+        const r = inUi(english);
+        return typeof r === 'string' ? r === words : r.test(words);
+      };
+      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: small }))).toBe(true);
+      expect(finds('Use English', uiText('reference.setLanguage.use', { language: useSmall ? small : capital }))).toBe(true);
+      // The name with its capital is still found where a sentence keeps it.
+      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: capital }))).toBe(true);
+      // Another name is not.
+      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: 'Kabwa' }))).toBe(false);
+    }
   });
 });

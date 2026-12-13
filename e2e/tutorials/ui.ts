@@ -114,15 +114,6 @@ const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0x1040, 0xe50];
 const DIGIT_OF = (d: string) => `[${d}${ZEROS.map((z) => `\\u${(z + Number(d)).toString(16).padStart(4, '0')}`).join('')}]`;
 const keptAsIs = new WeakSet<RegExp>();
 const made = new WeakSet<RegExp>();
-/** The words a value made here chooses from (eitherOf, oneOf), so filmPattern can also write them small. */
-const choicesOf = new WeakMap<RegExp, string[]>();
-/**
- * What the app's lines call a language they are given (LANGUAGE_KEYS in apps/mobile/src/i18n/ownWords.ts).
- * French and Spanish write a language's name small there ("en inglés"), from 2026-12-11; a script's
- * "in English" looked for "Inglés", and two films failed each night in both languages.
- */
-const LANGUAGE_PLACES = new Set(['language', 'languages', 'into', 'wanted', 'shown']);
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** A pattern's source without its anchors, to go inside another: every ^ and $ outside [...] is one here. */
 function unanchored(source: string): string {
@@ -145,13 +136,16 @@ export function asIs(words: string | RegExp): RegExp {
   return r;
 }
 
-/** A value as the film language has it, or as written: a name from the library can be either. */
+/**
+ * A value as the film language has it, or as written: a name from the library can be either. The app writes its own
+ * name of a language small inside a sentence in some languages ("Biblias y guías en inglés", apps/mobile/src/i18n/ownWords.ts),
+ * so a name its catalog has with a capital is found with a small first letter too.
+ */
 function eitherOf(found: string | RegExp, english: string): string | RegExp {
   if (found === english) return english;
-  const r = new RegExp(`^(?:${typeof found === 'string' ? escape(found) : unanchored(found.source)}|${escape(english)})$`);
+  const small = typeof found === 'string' && found.charAt(0) !== found.charAt(0).toLowerCase() ? `|${escape(found.charAt(0).toLowerCase() + found.slice(1))}` : '';
+  const r = new RegExp(`^(?:${typeof found === 'string' ? escape(found) + small : unanchored(found.source)}|${escape(english)})$`);
   made.add(r);
-  const choices = typeof found === 'string' ? [found] : choicesOf.get(found);
-  if (choices) choicesOf.set(r, [...choices, english]);
   return r;
 }
 
@@ -161,7 +155,6 @@ function oneOf(choices: string[]): string | RegExp {
   if (unique.length === 1) return unique[0]!;
   const r = new RegExp(`^(?:${unique.map(escape).join('|')})$`);
   made.add(r);
-  choicesOf.set(r, unique);
   return r;
 }
 
@@ -182,9 +175,6 @@ function filmPattern(line: Line, values: Record<string, string | RegExp>): strin
     if (v === undefined) return '.+?';
     // A number is written in the film language's digits, perhaps grouped ("1.234").
     if (typeof v === 'string' && /^\d[\d.,]*$/.test(v)) return [...v.replace(/[.,]/g, '')].map((d) => `${DIGIT_OF(d)}[.,\\s\u00a0\u202f\u066c\u200e\u200f\u061c]?`).join('');
-    // A language's name as written, or small, as some languages write it inside a sentence.
-    const words = LANGUAGE_PLACES.has(n) ? (typeof v === 'string' ? [v] : choicesOf.get(v)) : undefined;
-    if (words) return `(?:${[...new Set(words.flatMap((w) => [w, lowerFirst(w)]))].map(escape).join('|')})`;
     return typeof v === 'string' ? escape(v) : `(?:${unanchored(v.source)})`;
   }).join('');
 }
