@@ -7,8 +7,9 @@ import {
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
  * video a Publish chose goes up on its language's channel, in the plan's
- * order, and the database is told which YouTube video it became as soon as
- * it is up, so a later failure never puts it up twice. A new version takes
+ * order (new versions of videos already up one language at a time:
+ * `inTurn`), and the database is told which YouTube video it became as soon
+ * as it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
  * its playlist and becomes the channel's trailer, the video the channel
@@ -128,7 +129,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
-    const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
+    const due = inTurn((await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId)));
     if (!due.length) break;
     await publishSome(deps, run, due, report);
   }
@@ -145,6 +146,34 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
 }
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
+
+/**
+ * The order a run tries what is due. A video with nothing on YouTube yet goes
+ * first, in the order `ops_tutorials_due` gives (English, then French, then
+ * the others in turn: decisions.md 180). A new version of a video already up
+ * comes after, one of each language in turn, each language's in that same
+ * order. Each night films new versions in English, French and Spanish, more
+ * than a day's uploads (about 23 in December 2026, by YouTube's units); in
+ * the plain order English and French took every day, and from 2026-12-09
+ * no Spanish version went up.
+ */
+function inTurn(due: Due[]): Due[] {
+  const first = due.filter((v) => v.replaces === null);
+  const byLanguage = new Map<string, Due[]>();
+  for (const v of due) {
+    if (v.replaces === null) continue;
+    const queue = byLanguage.get(v.language) ?? [];
+    queue.push(v);
+    byLanguage.set(v.language, queue);
+  }
+  const queues = [...byLanguage.values()];
+  const longest = Math.max(0, ...queues.map((q) => q.length));
+  const turns: Due[] = [];
+  for (let i = 0; i < longest; i++) {
+    for (const queue of queues) if (i < queue.length) turns.push(queue[i]!);
+  }
+  return [...first, ...turns];
+}
 
 interface Run {
   /** Per channel: its access token (an hour's, asked again past 45 minutes) or why there is none. */

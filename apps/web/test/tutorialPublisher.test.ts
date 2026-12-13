@@ -216,6 +216,20 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['a failed youtube_invalid_grant', 'b failed youtube_not_connected']);
   });
 
+  it('puts up a video not yet on YouTube first, then new versions one language at a time, so a day\'s uploads reach each language', async () => {
+    // YouTube's day ran out after English's new versions, and Spanish's waited day after day.
+    const yt = youtube({ uploads: 5 });
+    const at = (language: 'en' | 'fr' | 'es', tutorial: string, replaces: string | null = `old-${language}-${tutorial}`) =>
+      video(`${language}-${tutorial}`, { language, channelId: CHANNELS[language], replaces });
+    // As the database gives them: English, then French, then Spanish.
+    const d = deps([at('en', 'a'), at('en', 'b'), at('en', 'c'), at('en', 'new', null), at('fr', 'a'), at('fr', 'b'), at('es', 'a'), at('es', 'new', null)], yt,
+      { [CHANNELS.en]: '1//en', [CHANNELS.fr]: '1//fr', [CHANNELS.es]: '1//es' });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 5, outOfQuota: true });
+    expect(d.marks.filter((m) => m.includes(' video'))).toEqual([
+      'en-new video000001', 'es-new video000002', 'en-a video000003', 'fr-a video000004', 'es-a video000005'
+    ]);
+  });
+
   it('puts up videos chosen while it runs, and tries each version once a run', async () => {
     const yt = youtube();
     const answers = [[video('a')], [video('a'), video('b', { sha256: 'b'.repeat(64) })]];

@@ -71,19 +71,3 @@ each video's newest version in its playlist in the plan's order, no older
 version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
-
-Amended (2026-12-13, Caleb Koster): English first held back every other
-language once the videos were all up and the nightly filming made new
-versions (LAN-300). The project's day of units runs out after about 23
-uploads (`quotaExceeded` each morning run, 2026-12-05 to 12-12), and a night
-often films 40 or more English videos again, so from 2026-12-01 to 12-04
-every video that went up was English, and from 12-09 to 12-12 no Spanish
-one went up while 47 waited, the oldest chosen on 12-01. Now a video with
-nothing on YouTube yet still goes first, in the order Caleb chose (English,
-then French, then the others in turn by their place in the plan); new
-versions of videos already up come after, and the languages take turns:
-each language's next one, English and French first in each turn (migration
-`*_tutorial_publish_turns.sql`). A missing video still costs a viewer more
-than an older version, and no channel's new versions wait for another's.
-Rejected: a fixed share of the day for each language (a language with
-little waiting would leave its share unused).
