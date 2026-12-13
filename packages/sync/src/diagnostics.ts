@@ -115,7 +115,9 @@ export const DIAG_SCHEMA = {
    * Worker gives a meaning to have their own field (401/403 auth, 404,
    * 413 too large, 422 bad digest), the rest stay `failHttp4xx`. `failGone`:
    * the file to upload was no longer on the device. `failUnrenewed`: the
-   * sign-in could not be renewed, so the request never went out.
+   * sign-in could not be renewed, so the request never went out. `ms` and
+   * `maxMs` leave out the time the app was off the screen (`awayMs`), when
+   * the system may stop the app and nobody waits for the file.
    */
   transfer: {
     n: ['count', 'bytes', 'ms', 'maxMs', 'signMs', 'fetchMs', 'verifyMs', 'failOffline', 'failHttp4xx', 'failHttp5xx', 'failHash', 'failDisk', 'failOther',
@@ -500,6 +502,9 @@ function placed(where: TallyWhere): { orgId?: string; streamId?: string } {
   return { ...(where.orgId ? { orgId: where.orgId } : {}), ...(where.streamId ? { streamId: where.streamId } : {}) };
 }
 
+/** Spells off the screen kept for `awayMs`: more than a transfer's longest run can hold. */
+const MAX_AWAY_SPELLS = 64;
+
 /**
  * The recorder. One per app; the sync client, the transfer workers and the
  * error reporter all write through it.
@@ -513,6 +518,8 @@ export class Diagnostics {
   private writes: Promise<void> = Promise.resolve();
   private droppedSinceTaken = 0;
   private readonly more: Record<string, DiagSpec> = {};
+  /** The latest spells the app was off the screen, oldest first; the last may still be open (`to` unset). */
+  private readonly spells: { from: number; to?: number }[] = [];
 
   constructor(private readonly opts: DiagnosticsOptions) {
     this.now = opts.now ?? (() => Date.now());
@@ -534,6 +541,32 @@ export class Diagnostics {
 
   get isEnabled(): boolean {
     return this.enabled;
+  }
+
+  /**
+   * The app left the screen (`true`: an app in the background, a hidden
+   * browser tab) or came back (`false`). The system may slow or stop the app
+   * meanwhile, so a timing that spans the spell leaves it out (`awayMs`).
+   */
+  away(on: boolean): void {
+    const last = this.spells[this.spells.length - 1];
+    const open = last?.to === undefined ? last : undefined;
+    if (on) {
+      if (open) return;
+      this.spells.push({ from: this.now() });
+      if (this.spells.length > MAX_AWAY_SPELLS) this.spells.shift();
+    } else if (open) open.to = this.now();
+  }
+
+  /** How long the app was off the screen since `since` (by `now`); a spell still open counts to now. */
+  awayMs(since: number): number {
+    const now = this.now();
+    let ms = 0;
+    for (const s of this.spells) {
+      const to = s.to ?? now;
+      if (to > since) ms += to - Math.max(s.from, since);
+    }
+    return ms;
   }
 
   /** Kinds a platform adds beside `DIAG_SCHEMA` (Android's `nearby`); the server's allowlist holds them too. */
