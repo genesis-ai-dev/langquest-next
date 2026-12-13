@@ -37,7 +37,12 @@ export class OrgSnapshot extends DurableObject<Env> {
     return this.folderFor(orgId).reportsFor(profileId, fresh, everyLanguage);
   }
 
-  /** The same languages, each with its name and progress alone (`view=summary`): cut here, so the whole reports never cross to the Worker that asked (api.ts `summary`, LAN-319). */
+  /**
+   * The same languages' progress alone (`?view=summary`), summarized here so
+   * the answer to the route holds a name and a progress per language, not
+   * every report whole: Every Language's 40 reports are hundreds of KB, and a
+   * page left open on Progress asks every five minutes (LAN-319).
+   */
   async summary(orgId: string, profileId: string, fresh: boolean, everyLanguage = false): Promise<OrgSummaryResponse | null> {
     const out = await this.folderFor(orgId).reportsFor(profileId, fresh, everyLanguage);
     return out && summarizeReports(out);

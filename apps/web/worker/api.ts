@@ -28,12 +28,10 @@ export interface ApiDeps {
    */
   reports(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgReportsResponse | null>;
   /**
-   * The same languages as `reports`, each with its name and progress alone
-   * (`view=summary`), cut down where the reports are kept: only that crosses
-   * to this Worker. The whole reports of Every Language's 40 languages took
-   * 0.2 to 0.85 s more to reach a Worker far from the organization's object
-   * than the cut answer, which put most of its polls past a second (LAN-319).
-   * Without it, the summary is cut here from `reports`.
+   * The same languages' progress alone (`view=summary`), summarized where the
+   * reports are kept, so only the summary crosses to this Worker: an
+   * organization's whole reports are hundreds of KB, and a page left open asks
+   * every five minutes (LAN-319). Without it, `reports` is summarized here.
    */
   summary?(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgSummaryResponse | null>;
   /**
@@ -161,22 +159,23 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
+  const summary = url.searchParams.get('view') === 'summary';
+  const fresh = url.searchParams.get('fresh') === '1';
+  // A summary is made where the reports are kept (`deps.summary`), not from the whole reports sent here.
+  const read = async (...every: [everyLanguage?: true]): Promise<OrgReportsResponse | OrgSummaryResponse | null> => {
+    if (summary && deps.summary) return deps.summary(orgId, profileId, fresh, ...every);
+    const out = await deps.reports(orgId, profileId, fresh, ...every);
+    return out && (summary ? summarizeReports(out) : withOverdueZero(out));
+  };
   let body: OrgReportsResponse | OrgSummaryResponse | null;
   try {
     // Membership first, as the token routes do, so nobody wakes an
     // organization's object, or makes it read the database again with
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
-    const fresh = url.searchParams.get('fresh') === '1';
-    const member = (await deps.orgsOf(profileId)).includes(orgId);
-    const viewer = !member && !!(await deps.globalViewerOn?.(token!));
-    const ask = <T>(read: (orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean) => Promise<T>): Promise<T> =>
-      viewer ? read(orgId, profileId, fresh, true) : read(orgId, profileId, fresh);
-    const summary = deps.summary;
-    body = !member && !viewer ? null
-      : url.searchParams.get('view') !== 'summary' ? await ask((...a) => deps.reports(...a)).then((out) => out && withOverdueZero(out))
-      : summary ? await ask((...a) => summary(...a))
-      : await ask((...a) => deps.reports(...a)).then((out) => out && summarizeReports(out));
+    body = (await deps.orgsOf(profileId)).includes(orgId) ? await read()
+      : (await deps.globalViewerOn?.(token!)) ? await read(true)
+      : null;
   } catch (e) {
     console.error(`reports ${orgId}:`, e);
     return json(502, { error: 'The server could not read this organization just now. Try again.' });

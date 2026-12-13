@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
-  emptyLanguageState, encodeHlc, foldLanguage, REDUCER_VERSION, REPORT_VERSION, reportInputs, SEED_ROLES, summarizeReports, takeSnapshot,
+  emptyLanguageState, encodeHlc, foldLanguage, REDUCER_VERSION, REPORT_VERSION, reportInputs, SEED_ROLES, takeSnapshot,
   type AnyEvent, type OrgReportsResponse, type ReportInputs
 } from '@langquest-next/core';
 import { handleApi, type ApiDeps } from '../worker/api';
@@ -608,36 +608,27 @@ describe('the reports API', () => {
     expect(await res.json()).toEqual({ rows: [{ languageId: 'din', name: 'Dinka', progress: summary.progress }], asOf: body.asOf });
   });
 
-  it('asks the organization for the summary alone, so the whole reports never cross to this Worker (LAN-319)', async () => {
-    // Why: Every Language's 40 whole reports took 0.2 to 0.85 s more to reach a far Worker than the cut answer,
-    // and most of its phones' 5-minute polls of the overview took a second or more.
+  it('asks the organization for the summary alone, so a summary view never carries the whole reports (LAN-319)', async () => {
+    // Why: Every Language's 40 reports are hundreds of KB; a page left open on Progress asked for all of
+    // them every five minutes, only to keep each name and progress, and a third of those asks took over 1 s.
     const progress = { total: 3, recorded: 1, done: 0, steps: [], waiting: 0, feedback: 0 };
-    const cut = { rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf };
     const asked: unknown[][] = [];
-    const d = deps({ summary: async (...args) => { asked.push(args); return cut; }, globalViewerOn: async () => true });
+    const d = deps({ summary: async (...args) => { asked.push(args); return { rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf }; } });
     const res = await handleApi(get('/api/orgs/o/reports?view=summary&fresh=1', 'good'), d);
-    expect(await res.json()).toEqual(cut);
-    // A Global Viewer's summary is every language's, as with the whole reports.
-    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), d)).status).toBe(200);
-    expect(asked).toEqual([['o', 'p1', true], ['someone-else', 'p1', false, true]]);
+    expect(await res.json()).toEqual({ rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf });
+    expect(asked).toEqual([['o', 'p1', true]]);
     expect(d.calls).toEqual([]);
-    // The whole view still asks for the whole reports.
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(200);
+    // A Global Viewer's summary asks for every language; the full view still asks for the reports.
+    const viewer = deps({ summary: async (...args) => { asked.push(args); return body; }, globalViewerOn: async () => true });
+    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), viewer)).status).toBe(200);
+    expect(asked[1]).toEqual(['someone-else', 'p1', false, true]);
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), viewer)).status).toBe(200);
+    expect(viewer.calls).toEqual([['o', 'p1', false]]);
     expect(asked).toHaveLength(2);
-    expect(d.calls).toEqual([['o', 'p1', false]]);
-    // Nobody's summary is asked for when they are neither a member nor a Global Viewer.
-    const stranger = deps({ summary: async (...args) => { asked.push(args); return cut; } });
+    // Not a member, and no Global Viewer: the organization is not asked at all.
+    const stranger = deps({ summary: async (...args) => { asked.push(args); return body; } });
     expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), stranger)).status).toBe(403);
     expect(asked).toHaveLength(2);
-  });
-
-  it('keeps the summary\'s validator when the organization cuts it: the same rows give the same ETag', async () => {
-    const report = { name: 'Dinka', progress: { total: 3, recorded: 1, done: 0, steps: [], waiting: 0, feedback: 0 } };
-    const whole = { rows: [{ languageId: 'din', report: report as never }], asOf: body.asOf };
-    const here = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), deps({ reports: async () => whole }));
-    const there = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), deps({ summary: async () => summarizeReports(whole) }));
-    expect(await there.json()).toEqual(await here.json());
-    expect(there.headers.get('etag')).toBe(here.headers.get('etag'));
   });
 
   it('writes the rows once, and keeps the validator phones already hold: a digest of the rows alone, or of rows and preparing', async () => {
