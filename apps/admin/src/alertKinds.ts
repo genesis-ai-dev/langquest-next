@@ -158,6 +158,9 @@ export const KINDS = {
 
   // ---- Storage and capacity ----
   'backup-old': { part: 'storage', title: 'The database backup is old', recheck: LIVE },
+  // The page could not ask Supabase for the backups: a line on the page, as for a project it could not read, with no
+  // Linear issue (one failed call is not a LangQuest problem, LAN-332), but never silent, as it was (LAN-444).
+  'backup-unread': { part: 'storage', title: 'Could not read the database backups', recheck: LIVE, unread: true },
   'r2-missing': { part: 'storage', title: 'Recordings missing from R2', recheck: { daily: ['04:35'], takesMin: 120 } },
   'r2-repaired': { part: 'storage', title: 'Recordings saved under the wrong file type', recheck: { daily: ['04:35'], takesMin: 120 } },
   'files-lost': { part: 'storage', title: 'Phones lost files behind the app\'s back', recheck: { windowH: 336, phones: true } },
