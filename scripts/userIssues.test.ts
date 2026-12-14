@@ -64,7 +64,10 @@ describe('user-issues.mjs', () => {
     // Before Claude, from the checkout; after Claude, from the copy made before it.
     expect(steps.filter((s) => s.includes('LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
       'node scripts/user-issues.mjs fetch .user-issues', 'node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues',
-      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"', 'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
+      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"',
+      // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
+      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
+      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
       'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
     ]);
   });
@@ -77,7 +80,8 @@ describe('user-issues.mjs', () => {
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
     expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
-    expect(perms('fix')).toEqual(['contents: read', 'id-token: write']);
+    // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
+    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write']);
     expect(perms('check')).toEqual(['contents: read']);
     // The push job also tells the Worker Claude's answer to an admin's instruction, by the same door as the watch job.
     expect(perms('open')).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
