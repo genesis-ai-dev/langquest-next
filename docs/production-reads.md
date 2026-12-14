@@ -163,7 +163,12 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
-Worker's log, as a statement is. The rate limit is the read gate's, counted
+Worker's log, as a statement is. When a provider says that what was asked
+is not there or not well formed (400, 404, 410, 422: a run or job id that
+does not exist, a job log GitHub no longer keeps), the answer keeps that
+status; a refused key, a rate limit or a provider's failure is a 502
+(`upstreamStatus` in `apps/admin/src/logsShared.ts`). The app's Worker
+counts each 5xx of the ops dashboard as a server error (LAN-327). The rate limit is the read gate's, counted
 apart. Log lines are production data too: "Where answers go" below holds.
 
 Every key the Worker reads logs and APIs with is read-only. Workers Logs take a token
