@@ -65,6 +65,34 @@ export function fixRefusal(paths, bytes) {
   return null;
 }
 
+/**
+ * What the card says when the workflow did not keep the fix Claude wrote, for a person who did not watch the run
+ * (docs/card-words.md; Caleb Koster, 2026-12-14: "what sandbox? ... Why is the throwing out of empty files removing
+ * the fix?"). It says that a fix was written, that no pull request came of it, why in a person's words, and what
+ * happens next. The workflow's own words (`refused the draft fix: ...`) stay in the run's log.
+ */
+export function refusalSaid(reason) {
+  const r = String(reason ?? '').replace(/^refused the draft fix: /, '').trim();
+  const file = /^it changes (\S+), which a draft fix may not$/.exec(r)?.[1];
+  const why = file
+    ? `The fix also changed ${fileKind(file)}. Claude may not change such a file, so the system did not keep any part of the fix.`
+    : /^it changes nothing$/.test(r) ? 'The fix changed no file.'
+    : /^it changes \d+ files/.test(r) ? `The fix changed too many files for one fix (${r.replace(/^it changes /, '')}).`
+    : /^it is \d+ KB/.test(r) ? `The fix was too big for one fix (${r.replace(/^it is /, '')}).`
+    : 'The system did not keep the fix.';
+  return `Claude wrote a fix, but no pull request was made. ${why} Send a new message on this card to make Claude write the fix again.`;
+}
+
+/** A file a fix may not change, by what it does for a person: the card names no file (docs/card-words.md). */
+function fileKind(file) {
+  const name = file.split('/').pop() ?? '';
+  if (/^\.env/.test(name)) return 'a settings file of the app';
+  if (file.startsWith('.github/')) return 'a file of the automatic jobs on GitHub';
+  if (/^(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|\.npmrc)$/.test(name)) return 'the list of packages that the app uses';
+  if (/^(\.agents|\.claude|\.hermes)\//.test(file) || /^(AGENTS|CLAUDE)\.md$/.test(file)) return 'the instructions for Claude';
+  return 'a file that controls how the app is built, tested or released';
+}
+
 /** At most this many changes to an issue in Linear from one instruction, and their words' lengths. */
 export const LINEAR_CHANGES = { max: 5, comment: 1000, title: 120, status: 40 };
 
