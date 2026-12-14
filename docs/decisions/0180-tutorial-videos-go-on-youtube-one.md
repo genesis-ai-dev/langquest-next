@@ -79,6 +79,6 @@ only among the videos that began to wait on the same day
 (`*_tutorial_longest_wait_first.sql`). YouTube let the project put up about
 23 videos a morning in December, and each night's filming made more new
 versions than that in English and French alone, so from 2026-12-09 to
-2026-12-13 no Spanish video went up and 47 waited up to 12 days. A video
+2026-12-14 no Spanish video went up and 47 waited up to 13 days. A video
 waits from its oldest version not yet up, so a newer version filmed each
 night does not send it to the back.
