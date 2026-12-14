@@ -55,6 +55,11 @@ begin
     raise exception 'upload_recorded: %', (select jsonb_agg(a) from diag.upload_recorded a where a.org_id = 'ou-org');
   end if;
   if (select bytes from diag.upload_files where org_id = 'ou-org') <> 4321 then raise exception 'upload_files'; end if;
+  -- Each device's last work, for Silent phones (LAN-315): the app's phone, not the v2 import.
+  if not exists (select 1 from diag.device_work where device_id = 'dU' and last_at > now() - interval '1 hour') then
+    raise exception 'device_work: %', (select jsonb_agg(w) from diag.device_work w where w.device_id = 'dU');
+  end if;
+  if exists (select 1 from diag.device_work where device_id = 'v2import') then raise exception 'device_work kept the v2 import'; end if;
 end $$;
 
 -- 2. The page's read, as diag_reader, who cannot read the tables.

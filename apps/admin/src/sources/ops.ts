@@ -162,7 +162,7 @@ export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION, now = Date.now(
   if (old > 0) out.push({ level: 'watch', key: 'old-reducer', text: `${plural(old, 'install')} heard from this week still run an older reducer than ${reducer}: they need a store update.` });
   const lost = f.stuck.filter((s) => num(s.lostRecordings) > 0).length;
   if (lost > 0) out.push({ level: 'urgent', key: 'stuck-lost-recordings', watchKey: 'device:lostRecordings', text: `${plural(lost, 'install')} lost recordings before sending them (Stuck phones).` });
-  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).` });
+  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).` });
   const recent = f.toMap.filter((d) => d.kind === 'open').slice(-1)[0];
   // The time is the download alone: a phone that opens a language with no connection waits, and that wait is not a slow download.
   if (recent && recent.count >= 5 && num(recent.p95Ms) > FIRST_DOWNLOAD_SLOW_MS) {

@@ -85,3 +85,13 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
+
+Amended (2026-12-14, the developer who claimed LAN-315): Silent phones counts
+an install only when its own work still reached the server more than a day
+after its diagnostics last did (`diag.device_work`, kept by the Uploads
+count every 10 minutes; migration
+`20261214150000_quiet_installs_still_working.sql`). A phone put away,
+reinstalled or replaced sends no more work, so it leaves the warning by
+itself. On 2026-12-14 none of the 321 phones quiet 3 to 30 days had sent
+work after its diagnostics stopped. The `quiet-account` mark stays, for a
+phone that still works and whose diagnostics a person knows are off.
