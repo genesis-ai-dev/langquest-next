@@ -6,16 +6,24 @@
  * without a size; this does not, so run it after a seed to have sizes at
  * once and leave those files to the Worker.
  *
- *   npm run library:sizes                 the local stack
+ * The local stack runs it after its library step (scripts/local-db.mjs):
+ * wrangler dev fires none of the Worker's crons, and the local job tick
+ * fires only the five-minute one (scripts/job-tick.mjs), so locally nothing
+ * else sizes a document and a download's list says "Size not known yet".
+ *
+ *   npm run library:sizes                 the local stack (its key from `supabase status`)
  *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run library:sizes
  */
 import { createClient } from '@supabase/supabase-js';
 import { sizeLibraryDocuments } from '../server/librarySizes';
+import { LOCAL_URL, supabaseKey } from './local-supabase';
 
-const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
-const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
-if (!key) {
-  console.error('SUPABASE_SERVICE_ROLE_KEY is required');
+const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
+let key: string;
+try {
+  key = supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 }
 const sb = createClient(url, key, { auth: { persistSession: false } });

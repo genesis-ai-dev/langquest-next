@@ -220,7 +220,9 @@ read the documents first.
   (`server/librarySizes.ts`), and for a file the document names by hash
   without a size it looks in the file store, under each organization that
   reads the document and then LangQuest's copy. `npm run library:sizes` does
-  the same at once without the file store, after a seed. A new version of
+  the same at once without the file store, after a seed; the local stack runs
+  it after its library step (`scripts/local-db.mjs`), since nothing fires the
+  Worker's ten-minute run locally. A new version of
   `SIZES_VERSION` has every document worked out again.
 - **A phone asks once for a request's documents** (`library_sizes`, at most
   2,000 hashes) and works out itself, with the same function, any the server
