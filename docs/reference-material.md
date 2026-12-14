@@ -273,9 +273,12 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   several a row each under it, videos always one row, and only the types
   the admins offer.
 - **A row without a switch** is a Bible a licence keeps online ("Plays
-  online only"). A Bible Brain recording FCBH lets phones keep has a switch
+  online only"). A Bible Brain Bible FCBH lets phones keep has a switch
   and no size, since its size is not known before it comes: its row says
-  "Size not known yet".
+  "Size not known yet". That is a person's own pick the Worker last said
+  may be kept, and one of LangQuest's editions from Bible Brain whose
+  document says `offline: 'allowed'`, which the seed wrote when FCBH's
+  `/download` allowed its text and audio.
 - **A row's size** is what is still to fetch and is known, alone: where some
   of its files have no size it never says "or more" (Carl, 2026-12-14), and
   where nothing of it is known it says "Size not known yet". A size under
@@ -287,7 +290,9 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   (`apps/mobile/src/study/StudyPrefetch.tsx`), and notes, dictionary
   articles, key words and Bible Brain text
   (`apps/mobile/src/helps/helpsAhead.ts`, new with the list: until then
-  these came only when a screen opened them).
+  these came only when a screen opened them). Bible Brain text is read
+  ahead for the Bibles `textAheadOptions` names: LangQuest's editions whose
+  document allows keeping, and a person's picks whose text FCBH allows.
 - **A kept book's line opens the same list** ("What it includes") to add an
   item or remove one. On a phone the button is there once nothing of the
   book is left to download and nothing is coming: a third button beside

@@ -76,6 +76,19 @@ export function offlineOptions(
 }
 
 /**
+ * The Bibles whose text Bible Brain gives, for kept passages to read ahead (helps/helpsAhead.ts): of `library`
+ * (`offlineOptions`), LangQuest's editions from Bible Brain whose document says phones may keep them (the seed found
+ * FCBH's `/download` allows their text and their audio), and of `picks`, the person's own whose last answer from the
+ * Worker allows their text. A library Bible's own text is its books' documents, which the Bible pass brings.
+ */
+export function textAheadOptions(library: readonly SourceOption[], picks: readonly SourceOption[]): SourceOption[] {
+  return [
+    ...library.filter((o) => o.doc?.provider.kind === 'biblebrain' && o.doc.offline === 'allowed'),
+    ...picks.filter((o) => o.kind === 'biblebrain' && !!o.bible?.offline.text)
+  ];
+}
+
+/**
  * Does this passage take this Bible along: its text, or its recordings? What each kept passage's
  * choice says (docs/offline-content-plan.md section 2); absent, every passage takes every Bible.
  */
