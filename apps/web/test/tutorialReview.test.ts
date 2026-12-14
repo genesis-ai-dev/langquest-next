@@ -103,7 +103,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 
@@ -126,6 +126,10 @@ describe('parseReview', () => {
     expect(r.pictures).toEqual([{ suggestion: OPEN, when: 'now', pictures: [picture()] }, { suggestion: OPEN, when: 'after', pictures: [picture({ ring: [0.123, 0, 0.5, 0.5] })] }]);
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
+    // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN }]);
+    expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);
+    expect(() => parseReview(review({ accept: 'all' }))).toThrow(ReviewError);
     expect(parseReview(review({ pictures: [{ suggestion: OPEN, pictures: [picture()], title: ' At the end, the screen is half dark ' }, { suggestion: OPEN, detail: 'Picture 1 shows it.' }] })).pictures)
       .toEqual([{ suggestion: OPEN, when: 'now', pictures: [picture()], title: 'At the end, the screen is half dark' }, { suggestion: OPEN, when: 'now', pictures: [], detail: 'Picture 1 shows it.' }]);
   });

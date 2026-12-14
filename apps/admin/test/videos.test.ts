@@ -119,6 +119,14 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     // Closed by the fix run (its checks failed, or it waited a day): the card opens the pull request.
     const closed = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ ...accepted, fix: { state: 'failed', pr: 461, at: at(1), run: 'https://github.com/r/3', note: 'Its checks failed (gate: failure), so the pull request is closed.' } })] }) }), NOW);
     expect(closed.admin[0]).toMatchObject({ kind: 'fixFailed', link: 'https://github.com/genesis-ai-dev/langquest-next/pull/461' });
+    // A test film that failed: Claude tries again by itself, up to 3 times (decisions.md 186, amended 2026-12-14).
+    const held = (tries: number, hours = 1) => videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ ...accepted,
+      fix: { state: 'failed', pr: 462, at: at(hours), run: null, note: 'why=filmHeld\nThe test film failed.', tries } })] }) }), NOW);
+    expect(held(1).admin.filter((a) => a.kind === 'fixFailed')).toEqual([]);
+    expect(held(1).worker).toContainEqual(expect.objectContaining({ when: 'next', kind: 'toFix', title: expect.stringContaining('try 2 of 3'), link: 'https://github.com/genesis-ai-dev/langquest-next/pull/462' }));
+    // After 3 tries, or 3 days, a person decides.
+    expect(held(3).admin[0]).toMatchObject({ kind: 'fixFailed' });
+    expect(held(1, 96).admin[0]).toMatchObject({ kind: 'fixFailed' });
   });
 
   it('asks no one about a clear fix, and keeps a record of each change Claude made', () => {
