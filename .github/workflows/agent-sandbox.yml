@@ -137,6 +137,20 @@ jobs:
             4. Run `env | grep -ci oauth_token` and note the number it prints.
             Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>}.
         run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
+      # This test's prompt is fixed and its private words are made up, so its tool calls may show in the log.
+      - name: What the session tried
+        if: always() && env.HAS_TEAM_TOKEN == 'true'
+        run: |
+          sudo cat "$RUNNER_TEMP/session.json" | node -e '
+            const short = (v) => (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600);
+            for (const m of JSON.parse(require("fs").readFileSync(0, "utf8"))) {
+              for (const c of m.message?.content ?? []) {
+                if (c.type === "tool_use") console.log("call", c.name, short(c.input));
+                else if (c.type === "tool_result") console.log(c.is_error ? "ERROR" : "result", short(c.content));
+                else if (c.type === "text") console.log("said", short(c.text));
+              }
+              if (m.type === "result") console.log("end", short({ subtype: m.subtype, denials: m.permission_denials }));
+            }' || true
       - name: What the session did
         if: env.HAS_TEAM_TOKEN == 'true'
         run: |
