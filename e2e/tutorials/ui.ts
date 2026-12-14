@@ -136,22 +136,21 @@ export function asIs(words: string | RegExp): RegExp {
   return r;
 }
 
-/**
- * Words with their first letter small or capital: Spanish and French write a language's name with a
- * capital where it stands alone ("Inglés") and small inside a sentence ("Usar inglés", "en anglais";
- * apps/mobile/src/i18n/ownWords.ts), so a name put into a line can be either.
- */
-function eitherCase(words: string): string {
-  const first = words.charAt(0);
-  const [upper, lower] = [first.toUpperCase(), first.toLowerCase()];
-  if (upper === lower || upper.length !== 1 || lower.length !== 1) return escape(words);
-  return `[${upper}${lower}]${escape(words.slice(1))}`;
-}
+/** The words of each pattern `oneOf` made, so a value can be spelled another way. */
+const choicesOf = new WeakMap<RegExp, string[]>();
+const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase(FILM_LANGUAGE) + s.slice(1);
 
-/** A value as the film language has it, or as written: a name from the library can be either. */
+/**
+ * A value as the film language has it, or as written: a name from the library can be either. The film
+ * language's words also with a small first letter: inside a sentence, French, Spanish and Portuguese
+ * write a language's name so ("Bibles et guides en anglais", apps/mobile/src/i18n/ownWords.ts), where
+ * the catalog has "Anglais" (films of 2026-12-11 on, LAN-295).
+ */
 function eitherOf(found: string | RegExp, english: string): string | RegExp {
   if (found === english) return english;
-  const r = new RegExp(`^(?:${typeof found === 'string' ? eitherCase(found) : unanchored(found.source)}|${escape(english)})$`);
+  const words = typeof found === 'string' ? [found] : choicesOf.get(found);
+  const theirs = words ? [...new Set(words.flatMap((w) => [w, lowerFirst(w)]))].map(escape).join('|') : unanchored((found as RegExp).source);
+  const r = new RegExp(`^(?:${theirs}|${escape(english)})$`);
   made.add(r);
   return r;
 }
@@ -162,6 +161,7 @@ function oneOf(choices: string[]): string | RegExp {
   if (unique.length === 1) return unique[0]!;
   const r = new RegExp(`^(?:${unique.map(escape).join('|')})$`);
   made.add(r);
+  choicesOf.set(r, unique);
   return r;
 }
 

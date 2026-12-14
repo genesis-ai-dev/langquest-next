@@ -72,15 +72,12 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-14, the developer who merges LAN-295's draft fix): the
-video that has waited the most days goes up first, in any language; among
-videos that waited the same days, English still goes first, then French,
-then the others by their place in the plan (migration
-`*_tutorial_longest_wait_first.sql`). English and French first in all things
-held Spanish back: the project's day ran out at about 20 uploads, each
-night's filming made new versions of English and French videos, and from
-2026-12-09 to 12-13 no Spanish video went up (47 waited, the oldest from
-2026-11-30). On 2026-12-14, with only 4 English and French videos left, 11
-Spanish ones went up in the same run. A video waits from the day its first
-version not up was made, after its last version up, so a new version each
-night does not start its wait again.
+Amended (2026-12-14, Caleb Koster, on LAN-295, by the merge of its draft
+fix): the video that has waited the most days goes up first, in any
+language; among videos that have waited since the same day, English, then
+French, then the rest by their place in the plan, as before. YouTube let the
+project put up about 23 videos each morning, and each night's films made new
+English and French versions, so from 2026-12-09 to 2026-12-13 no Spanish
+video went up and 36 waited, the oldest since 2026-11-30. A video's wait
+starts with its oldest version made since the last one put up
+(`ops_tutorials_due`, migration `*_tutorial_longest_wait_first.sql`).

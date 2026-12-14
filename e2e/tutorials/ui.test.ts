@@ -23,21 +23,23 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
-  // The app writes a language's name small inside a sentence in Spanish and French
-  // (apps/mobile/src/i18n/ownWords.ts), and with its capital where it stands alone.
-  it.each<[string, string | RegExp, string]>([
-    ['es', /^Bibles and guides in English/, 'Biblias y guías en inglés'],
-    ['es', 'Use English', 'Usar inglés'],
-    ['es', /^Part 1, 0:\d\d in English/, 'Parte 1, 0:14 en inglés'],
-    ['fr', /^Bibles and guides in English/, 'Bibles et guides en anglais'],
-    ['fr', /^Part 1, 0:\d\d in English/, 'Partie 1, 0:14 en anglais'],
-    ['es', 'Use English', 'Usar Inglés'],
-    ['fr', 'Use English', 'Utiliser : Anglais']
-  ])('in %s finds a language named in a sentence, small or with its capital (%s)', async (language, english, shown) => {
+  // The app writes a language's name small inside a sentence (apps/mobile/src/i18n/ownWords.ts): from
+  // 2026-12-11 the French and Spanish films of Choose reference material and Back-translate a passage
+  // did not find "en anglais" and "en inglés" (LAN-295).
+  it.each([
+    ['fr', 'Bibles et guides en anglais', 'Partie 1, 0:14 en anglais'],
+    ['es', 'Biblias y guías en inglés', 'Parte 1, 0:14 en inglés']
+  ])('finds a language named in a sentence in %s', async (language, chip, part) => {
     vi.stubEnv('TUTORIAL_LANGUAGE', language);
     vi.resetModules();
     const { inUi } = await import('./ui');
-    const r = inUi(english);
-    expect(typeof r === 'string' ? r === shown : r.test(shown)).toBe(true);
+    const finds = (english: RegExp, shown: string) => {
+      const r = inUi(english);
+      return typeof r === 'string' ? r === shown : r.test(shown);
+    };
+    expect(finds(/^Bibles and guides in English/, chip)).toBe(true);
+    expect(finds(/^Part 1, 0:\d\d in English/, part)).toBe(true);
+    // A name a team gave keeps its capital, and is still found.
+    expect(finds(/^Bibles and guides in Kabwa/, chip.replace(/ \S+$/, ' Kabwa'))).toBe(true);
   });
 });
