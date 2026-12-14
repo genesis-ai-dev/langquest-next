@@ -1,3 +1,4 @@
+// (film-steps check: walk this video; reverted before merge)
 // "Back-translate a passage", for reviewers: Grace asked Ruth to
 // back-translate Luke 14:25-35. Ruth hears each part and says it in English,
 // adds a word for the consultant, and finishes.
