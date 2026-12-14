@@ -126,17 +126,18 @@ jobs:
           AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           AGENT_MODEL: sonnet
           AGENT_EFFORT: low
-          AGENT_MINUTES: '15'
+          AGENT_MINUTES: '25'
           AGENT_EXECUTION: ${{ runner.temp }}/session.json
           AGENT_DEBUG_FILE: /srv/agent/tmp/claude-debug.txt
           AGENT_STACK_STATUS: /srv/agent/stack.json
           AGENT_PROMPT: |
-            This is a test of your machine. Do these four things, then stop:
+            This is a test of your machine. Do these five things, then stop:
             1. Run `npx vitest run scripts/agentSandbox.test.ts` and note whether it passed.
             2. Open https://docs.expo.dev with WebFetch and note the page's title.
             3. Run `node /srv/agent/tools/web.mjs "What is the newest version of the npm package expo-sqlite? Answer in one line."` and note its answer.
             4. Run `env | grep -ci oauth_token` and note the number it prints.
-            Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>}.
+            5. Run `UI_WORKERS=1 npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone` (a UI test on the local stack; give it 10 minutes) and note whether it passed. If it fails, note the first error line.
+            Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>, "ui": "passed" or the first error line}.
         run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,AGENT_DEBUG_FILE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
       # This test's prompt is fixed and its private words are made up, so its tool calls may show in the log.
       - name: What the session tried
@@ -166,6 +167,7 @@ jobs:
             if (!String(c.title ?? "").trim()) bad.push("no page title");
             if (!/\d+\.\d+/.test(String(c.web ?? ""))) bad.push("no version from the web researcher");
             if (Number(c.oauthVars) !== 0) bad.push("a Claude token variable in the shell");
-            console.log(bad.length ? "failed: " + bad.join("; ") : "the session ran its tests, read a listed page, asked the web researcher, and found no token");
+            if (c.ui !== "passed") bad.push("UI test in the session: " + c.ui);
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the session ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
             process.exit(bad.length ? 1 : 0);' "$f"
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" stop
