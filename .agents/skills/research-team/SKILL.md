@@ -30,6 +30,11 @@ A second search in the same job looks for the same mistake in other places
 
 ## Words on the dashboard
 
+Every item starts from the people and their data (Caleb Koster,
+2026-12-14, on LAN-448, a card about the server jobs' Node image that he
+could not tie to anyone: "It all comes back to the people and their data.
+Every issue must be tied to this."). Part "Words" below says how.
+
 What you write for the ops dashboard follows `docs/card-words.md`: start
 from high up (what part of the system, what a person sees), then zoom in;
 sentences of 25 words or fewer, active voice, one name for each thing; no
@@ -146,15 +151,15 @@ The fields of an item:
 | `beat` | The id of the beat that found it. |
 | `kind` | `vulnerability`, `upgrade`, `replace`, `bug`, `risk`, `cost`, `deadline` or `other`. |
 | `severity` | `critical`, `high`, `medium`, `low` or `info`. See below. |
-| `title` | What a developer sees, in plain words, at most 200 characters. Say the effect, not the code. |
-| `found` | What you found and where, at most 600. |
-| `why` | Why it matters to a person who uses the app, at most 600. |
+| `title` | What a person would see or lose, in plain words, at most 200 characters. Name the role or their work ("Translators' recordings ...", "An admin cannot ..."). Say the effect, not the code. |
+| `found` | What you found in the code and where, for a developer, at most 600. The card shows it after `why`. |
+| `why` | What it means for people, at most 600: a "Let's say" case (part "Words"), then how it happens, in common words. No file, code word or package tag. |
 | `places` | Files of main, as `path` or `path:line`, at most 8. |
 | `links` | Public `https` pages that back it (an advisory, release notes, a store's rule), at most 6. |
 | `decision`, `action` | See below. |
 | `package`, `from`, `to` | The npm package, the version we have and the version to go to, when there is one. |
 | `deadline` | `YYYY-MM-DD`, when a date matters (a store rule, an end of support). Else `null`. |
-| `ask` | Only with `action: "ask"`: why a developer must choose, and 2 to 4 choices, your pick first. Each choice has a `label` (at most 80) and `then` (what happens next, at most 200). |
+| `ask` | Only with `action: "ask"`: why a developer must choose, and 2 to 4 choices, your pick first. Each choice has a `label` (at most 80) and `then` (what people see or keep next, at most 200). No developer word in either. |
 
 Give each item a decision:
 
@@ -196,11 +201,50 @@ does.
 
 ## Words
 
-The report is for developers who skim. Write in ASD-STE100 Simplified
-Technical English: short sentences, active voice, one name for each thing,
-no idioms. Lead with the effect on a person. Use the names the code and
-`facts.md` use for packages and files. Do not write a person's name, an
-email address or a user id.
+The report is for an admin who opens the Research page fresh, between
+other work, and does not read code. Write in ASD-STE100 Simplified
+Technical English: short sentences, active voice, one name for each
+thing, no idioms. Do not write a person's name, an email address or a
+user id.
+
+Start every item from the people, and end with the code:
+
+1. **Who.** A real role: a translator, a reviewer, a consultant, an
+   organization admin, a partner program, a developer of the team. For a
+   security hole: the person who wants to do harm, and the person whose
+   work is at risk. For data at risk: the person whose data it is.
+2. **Their day.** What that person does in LangQuest: records verses
+   offline, reviews a passage, downloads a language, sends feedback.
+3. **What they see or lose**, with numbers when you have them.
+4. **How**, in common words ("the system our server jobs start from", not
+   "the Node image tag").
+5. **The code**: only in `found`, `places` and `links`.
+
+`why` is a case. Before:
+
+> If the tag points to bad code, the next merge to main runs that code
+> next to the database key. A digest pin stops a changed tag from
+> reaching the job.
+
+After:
+
+> Let's say a person who wants to do harm changes the Node system that
+> our server jobs start from. Each day translators record and review
+> passages, and the server jobs keep that work. At the next merge, the
+> server jobs run that person's code with the database key. Then that
+> person can read and change the recordings, notes and names of every
+> team.
+
+A test gap or a cleanup is also a case: "Let's say a developer changes
+how a recording saves. No test runs the save after a failure, so a
+translator can lose the last verse, and nobody sees it before the
+merge." A cost is a case of who pays or waits.
+
+`scripts/card-words.mjs` (`researchItemProblems`) checks each item's
+`title`, `why` and `ask`. After the editor (and after the twins lead), a
+session reads the items whose words break the standard and writes their
+words again (`scripts/research-run.mjs` `mend`); it never changes a fact,
+a decision or `found`.
 
 ## Safety
 
