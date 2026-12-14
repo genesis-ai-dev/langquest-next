@@ -153,19 +153,21 @@ describe('the fix job', () => {
 });
 
 describe('the proxy', () => {
+  // Not the proxy's own port: on the fix team's machine the real proxy holds it.
+  const port = PROXY_PORT + 100 + (process.pid % 100);
   const open = () => new Promise<boolean>((done) => {
-    const s = connect(PROXY_PORT, '127.0.0.1', () => { s.destroy(); done(true); });
+    const s = connect(port, '127.0.0.1', () => { s.destroy(); done(true); });
     s.on('error', () => done(false));
   });
 
   it('lives on when a client it refuses hangs up at once (the manager\'s API calls go through it)', async () => {
     const proxy = spawn(process.execPath, [join(import.meta.dirname, 'agent-sandbox.mjs'), 'proxy'],
-      { stdio: 'ignore', env: { PATH: process.env['PATH'] ?? '', AGENT_PROXY_COUNTS: join(tmpdir(), `proxy-counts-${process.pid}.json`) } });
+      { stdio: 'ignore', env: { PATH: process.env['PATH'] ?? '', AGENT_PROXY_PORT: String(port), AGENT_PROXY_COUNTS: join(tmpdir(), `proxy-counts-${process.pid}.json`) } });
     try {
       for (let i = 0; i < 50 && !(await open()); i++) await new Promise((r) => setTimeout(r, 100));
       for (let i = 0; i < 5; i++) {
         await new Promise<void>((done) => {
-          const s = connect(PROXY_PORT, '127.0.0.1', () => { s.write('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n'); s.resetAndDestroy(); done(); });
+          const s = connect(port, '127.0.0.1', () => { s.write('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n'); s.resetAndDestroy(); done(); });
           s.on('error', () => done());
         });
       }

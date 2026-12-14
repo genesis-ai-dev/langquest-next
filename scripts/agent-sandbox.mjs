@@ -306,7 +306,9 @@ function proxy() {
   // The manager's every request to Claude's API goes through here: one bad connection must never end it.
   process.on('uncaughtException', () => { counts.errors = (counts.errors ?? 0) + 1; });
   setInterval(save, 5000).unref();
-  server.listen(PROXY_PORT, '127.0.0.1');
+  // A proxy that cannot take its port ends at once, with an error (another one holds it).
+  server.on('error', (e) => { console.error(`the proxy could not start: ${e.message}`); process.exit(1); });
+  server.listen(Number(process.env.AGENT_PROXY_PORT) || PROXY_PORT, '127.0.0.1');
 }
 
 /** Reads the stack's status file the step before wrote (supabase status -o json), if there is one. */
