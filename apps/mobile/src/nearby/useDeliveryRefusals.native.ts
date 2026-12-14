@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { deliveryRefusals } from '@langquest-next/sync/nearby';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { deliverRefusedNow, deliveryRefusals } from '@langquest-next/sync/nearby';
 import type { Ctx } from '../shell/ctx';
 
 export interface DeliveryRefusal { actorId: string; reason: string }
@@ -11,9 +11,10 @@ const EVERY_MS = 5000;
 /**
  * Teammates' work this phone carries that the server refused whole when it was delivered (a
  * chain it would not take, a caller who may not read the language), with the server's reason
- * (docs/nearby-sync-plan.md section 6). The rows stay here and go again at each sync.
+ * (docs/nearby-sync-plan.md section 6). The rows stay here and go again after a wait, or at once
+ * when the person taps Sync now (`tryNow`, before the sync it is for).
  */
-export function useDeliveryRefusals(ctx: Ctx): readonly DeliveryRefusal[] {
+export function useDeliveryRefusals(ctx: Ctx): { list: readonly DeliveryRefusal[]; tryNow: () => Promise<void> } {
   const { orgId, languageId, revision } = ctx.language;
   const nearby = ctx.language.nearby;
   const [list, setList] = useState(NONE);
@@ -31,7 +32,13 @@ export function useDeliveryRefusals(ctx: Ctx): readonly DeliveryRefusal[] {
     const timer = setInterval(read, EVERY_MS);
     return () => { live = false; clearInterval(timer); };
   }, [orgId, languageId, revision, nearby]);
-  return list;
+  const tryNow = useCallback(async () => {
+    const open = nearby();
+    if (!open || !orgId || !languageId) return;
+    // As above: a client made without nearby sharing holds no refusal. Any other failure costs only the wait.
+    await deliverRefusedNow(open.client, { orgId, streamId: languageId }).catch(() => {});
+  }, [orgId, languageId, nearby]);
+  return useMemo(() => ({ list, tryNow }), [list, tryNow]);
 }
 
 const sameAs = (a: readonly DeliveryRefusal[], b: readonly DeliveryRefusal[]) =>

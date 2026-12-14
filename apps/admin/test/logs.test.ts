@@ -9,9 +9,11 @@ const TOKEN = 'a'.repeat(48);
 const AGENT_JWT = 'header.claims.signature';
 const BUILD = '0f1e2d3c-4b5a-4968-8776-655443322110';
 
-type Call = { url: string; init?: RequestInit };
+type Call = { url: string; init?: RequestInit | undefined };
+/** What the logs door answers: the lines, who read them, a note, or why not. */
+type Answer = { login?: string; lines: string[]; note?: string; error?: string };
 
-async function deps(answer: (url: string, init?: RequestInit) => unknown, over: Partial<LogsDeps['env']> = {}): Promise<LogsDeps & { calls: Call[]; logs: string[] }> {
+async function deps(answer: (url: string, init?: RequestInit) => unknown, over: { [K in keyof LogsDeps['env']]?: LogsDeps['env'][K] | undefined } = {}): Promise<LogsDeps & { calls: Call[]; logs: string[] }> {
   const calls: Call[] = [];
   const logs: string[] = [];
   return {
@@ -21,7 +23,7 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       EXPO_PROJECT_ID: 'app1', GITHUB_REPO: 'o/r',
       ADMIN_CLOUDFLARE_TOKEN: 'cf', ADMIN_CLOUDFLARE_LOGS_TOKEN: 'cflogs', ADMIN_SUPABASE_TOKEN: 'sb', ADMIN_EXPO_TOKEN: 'ex', ADMIN_GITHUB_TOKEN: 'gh',
       ...over
-    },
+    } as LogsDeps['env'],
     fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, init });
@@ -64,7 +66,7 @@ describe('who reads logs', () => {
     const d = await deps(() => ({}), { ADMIN_CLOUDFLARE_LOGS_TOKEN: undefined });
     const res = await handleLogs(post({ source: 'worker-logs' }, TOKEN), d);
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toContain('ADMIN_CLOUDFLARE_LOGS_TOKEN');
+    expect((await res.json<Answer>()).error).toContain('ADMIN_CLOUDFLARE_LOGS_TOKEN');
   });
 });
 
@@ -77,12 +79,12 @@ describe('Workers Builds', () => {
       if (url.includes('cursor=c2')) return { result: { lines: [[1763546402000, 'exit 1']], truncated: false } };
       throw new Error(url);
     });
-    const list = await (await handleLogs(post({ source: 'worker-builds' }, AGENT_JWT), d)).json();
+    const list = await (await handleLogs(post({ source: 'worker-builds' }, AGENT_JWT), d)).json<Answer>();
     expect(list.login).toBe('agent_reader');
     expect(list.lines[1]).toBe(`langquest-next\t2026-11-19T10:00:00Z\tfail\tmain\tabcdef123456\t${BUILD}\tFix it`);
     expect(d.calls.some((c) => c.url.includes('tag9'))).toBe(false);
 
-    const log = await (await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).json();
+    const log = await (await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).json<Answer>();
     expect(log.lines.map((l: string) => l.split('\t')[1])).toEqual(['npm ci', 'Error: budget', 'exit 1']);
     expect(d.calls.every((c) => (c.init?.headers as Record<string, string>)?.authorization === 'Bearer cf' || !c.url.includes('cloudflare'))).toBe(true);
     expect(JSON.parse(d.logs.at(-1)!)).toMatchObject({ logs: 'worker-build-log', read: 'agent_reader', outcome: 'ok', lines: 3 });
@@ -103,7 +105,7 @@ describe('Workers Logs', () => {
 
   it('gives the agent teams every level, with personal data and what could open something taken out', async () => {
     const d = await deps(() => events);
-    const answer = await (await handleLogs(post({ source: 'worker-logs', level: 'info', minutes: 99999 }, AGENT_JWT), d)).json();
+    const answer = await (await handleLogs(post({ source: 'worker-logs', level: 'info', minutes: 99999 }, AGENT_JWT), d)).json<Answer>();
     const sent = JSON.parse(String(d.calls[0]!.init!.body));
     expect(sent.parameters.filters).toEqual([{ kind: 'group', filterCombination: 'or', filters: [
       { key: '$metadata.level', operation: 'eq', type: 'string', value: 'info' }] }]);
@@ -121,7 +123,7 @@ describe('Workers Logs', () => {
 
   it('gives claude_reader the whole line, at the level it asks', async () => {
     const d = await deps(() => events);
-    const answer = await (await handleLogs(post({ source: 'worker-logs', worker: 'langquest-next', level: 'info' }, TOKEN), d)).json();
+    const answer = await (await handleLogs(post({ source: 'worker-logs', worker: 'langquest-next', level: 'info' }, TOKEN), d)).json<Answer>();
     expect(JSON.parse(String(d.calls[0]!.init!.body)).parameters.filters).toHaveLength(2);
     expect(answer.lines[1]).toContain('ann@example.org');
   });
@@ -130,16 +132,16 @@ describe('Workers Logs', () => {
 describe('Supabase logs', () => {
   it('lets the agent teams run the dashboard\'s grouped queries and their own SQL, with personal data taken out', async () => {
     const d = await deps((url) => (url.includes('postgres_logs') ? { result: [{ code: '57014', n: 3 }] } : { result: [{ event_message: 'sign-in for ann@example.org from 203.0.113.9' }] }));
-    const answer = await (await handleLogs(post({ source: 'supabase-logs', query: 'postgres-errors' }, AGENT_JWT), d)).json();
+    const answer = await (await handleLogs(post({ source: 'supabase-logs', query: 'postgres-errors' }, AGENT_JWT), d)).json<Answer>();
     expect(answer.lines).toEqual(['code\tn', '57014\t3']);
     expect(decodeURIComponent(d.calls[0]!.url)).toContain("'postgres_logs'");
-    const own = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from logs where source = \'auth_logs\'' }, AGENT_JWT), d)).json();
+    const own = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from logs where source = \'auth_logs\'' }, AGENT_JWT), d)).json<Answer>();
     expect(own.lines).toEqual(['event_message', 'sign-in for [email] from [ip]']);
   });
 
   it('runs claude_reader\'s own SQL', async () => {
     const d = await deps(() => ({ result: [{ event_message: 'boot error' }] }));
-    const answer = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from function_logs limit 5' }, TOKEN), d)).json();
+    const answer = await (await handleLogs(post({ source: 'supabase-logs', sql: 'select event_message from function_logs limit 5' }, TOKEN), d)).json<Answer>();
     expect(answer.lines).toEqual(['event_message', 'boot error']);
     expect(d.calls[0]!.url).toContain('/projects/ref1/analytics/endpoints/logs?sql=');
   });
@@ -150,7 +152,7 @@ describe('EAS and GitHub', () => {
     const d = await deps((url) => url.includes('graphql')
       ? { data: { builds: { byId: { status: 'ERRORED', logFiles: ['https://logs.expo.dev/a', 'https://evil.example/b'], error: { errorCode: 'X', message: 'pod install failed' } } } } }
       : '{"time":"t1","phase":"INSTALL_PODS","msg":"[!] CocoaPods could not find"}\nplain line\n');
-    const answer = await (await handleLogs(post({ source: 'eas-build-log', build: BUILD }, AGENT_JWT), d)).json();
+    const answer = await (await handleLogs(post({ source: 'eas-build-log', build: BUILD }, AGENT_JWT), d)).json<Answer>();
     expect(answer.lines).toEqual(['t1\tINSTALL_PODS\t[!] CocoaPods could not find', 'plain line']);
     expect(answer.note).toContain('pod install failed');
     expect(d.calls.some((c) => c.url.includes('evil'))).toBe(false);
@@ -159,22 +161,33 @@ describe('EAS and GitHub', () => {
   it('reads a job\'s log in this repository only', async () => {
     const d = await deps(() => 'step 1\nstep 2');
     expect((await handleLogs(post({ source: 'github-job-log', job: '../../x' }, TOKEN), d)).status).toBe(400);
-    const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json();
+    const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json<Answer>();
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
   });
 
-  it('answers 404 for a run or job that is not there, and 502 only when the provider fails (LAN-327)', async () => {
-    const notFound = await deps(() => Response.json({ message: 'Not Found' }, { status: 404 }));
-    for (const ask of [{ source: 'github-api', path: 'actions/runs/1/jobs' }, { source: 'github-job-log', job: '1' }, { source: 'worker-build-log', build: BUILD }]) {
-      const res = await handleLogs(post(ask, AGENT_JWT), notFound);
-      expect(res.status).toBe(404);
-      expect((await res.json()).error).toContain('HTTP 404');
+  // LAN-327: an agent team that asked for a run or a job GitHub does not hold got a 502, and each counted as a
+  // server error of the ops dashboard. Only a refused key or a provider that failed is the gate's own failure.
+  it('answers 404 when the provider does not hold what was asked, and 502 when its key is refused', async () => {
+    let status = 404;
+    const d = await deps(() => Response.json({ message: status === 404 ? 'Not Found' : 'Bad credentials' }, { status }));
+    const cases = [
+      { source: 'github-api', path: 'actions/runs/1/jobs' },
+      { source: 'github-job-log', job: '1' },
+      { source: 'worker-build-log', build: BUILD }
+    ];
+    for (const ask of cases) {
+      status = 404;
+      const missing = await handleLogs(post(ask, AGENT_JWT), d);
+      expect(missing.status).toBe(404);
+      expect((await missing.json<Answer>()).error).toContain('HTTP 404');
+      status = 410;
+      expect((await handleLogs(post(ask, AGENT_JWT), d)).status).toBe(404);
+      status = 401;
+      expect((await handleLogs(post(ask, AGENT_JWT), d)).status).toBe(502);
+      status = 500;
+      expect((await handleLogs(post(ask, AGENT_JWT), d)).status).toBe(502);
     }
-    const refused = await deps(() => new Response('Bad credentials', { status: 401 }));
-    expect((await handleLogs(post({ source: 'github-api', path: 'actions/runs' }, AGENT_JWT), refused)).status).toBe(502);
-    const down = await deps(() => new Response('unavailable', { status: 503 }));
-    expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), down)).status).toBe(502);
   });
 });
 

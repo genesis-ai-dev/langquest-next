@@ -227,8 +227,8 @@ framework.
 ## 5. The design
 
 One word says how a copy got here and others say why a file is kept, because one copy can
-serve both purposes in section 1. These are working terms; people see "Holding N for
-teammates". "Peer" is avoided throughout, because Peer Review is a real review kind
+serve both purposes in section 1. These are working terms; people see "Holding for
+teammates: N". "Peer" is avoided throughout, because Peer Review is a real review kind
 (`kindId: 'peer'`).
 
 | Word | Means |
@@ -308,7 +308,8 @@ need their own rule:
   (`apps/mobile/src/account/useUnsent.ts`, `languageSession.ts`), and wait for the next
   session on the phone.
 - **Refusals are counted per stream, not per person.** A teammate's refused copy is listed
-  on the Sync screen but does not drive the indicator (`syncStanding.ts`).
+  under the Sync screen's Refused by the server but does not drive the indicator
+  (`syncStanding.ts`).
 - **`count` now includes nearby rows.** `SyncInspection` gains a nearby count, and the
   fleet's `caughtUp` requires it to be zero.
 
@@ -779,6 +780,12 @@ The list a phone asks for follows the purposes in section 1, in order:
    go first, then `plan.order`. No file has an age, and adding one would change kept rows
    for everyone. Only with that row on.
 
+A phone asks for three files at a time (`NEARBY_WORKER`, 2026-12-11), so the next is on its way
+while one is checked and kept; the teammate sends them one after another, as it always could.
+Files whose size no event says, a library's, keep to one at a time where they share the room left.
+What is wanted, held and left is worked out again a second after a file came, once for all that
+came in it, not once for each.
+
 Library files (2026-11-24, section 5.12, Library files) come between 2 and 3: small, and
 what makes a guide show as it does on a teammate's phone (Carl: small files first).
 
@@ -1022,9 +1029,10 @@ protocol version.
   line naming the author (section 5.4). With "Hold teammates' recordings" off it says "This
   phone can carry the team's work, but not all of their recordings", with the row one tap
   away, so one person on a team where everyone wears a disguise can still carry.
-- The Sync screen gains "Holding N for teammates", counting recordings, shown whenever the
-  phone holds some, even after the organization turns it off. A teammate's refused copy is
-  listed there too, with Try again, but does not drive the indicator (section 5.2). The
+- Share nearby's Ready to carry says "Holding for teammates: N", counting recordings (the Sync
+  screen said it too until 2026-12-10). A teammate's refused copy is named under the Sync
+  screen's Refused by the server, with why in plain words, but does not drive the indicator
+  (section 5.2; docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md). The
   sync icon's number keeps its meaning (decision 165), but it does count a teammate's
   recordings waiting to upload, which is true of this phone. So do decision 166's upload
   bar and Waiting list: a phone holding backups shows the amber bar while offline, and
@@ -1353,18 +1361,18 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | core | `blobs.ts` | A third argument to `lostFilesOf`, and `forScope` exported. `nearbyEvictableOf`, `nearbyShedOf` and `backupsConfirmedOf` are in `nearbyHoldings.ts`, behind the nearby entry, since they take marks and no plan. In phase 4, `filesNamedBy`. |
 | sync | `nearbyLink.ts` | `NearbyLink`, `NearbyRadio`, `NEARBY_MESSAGE_MAX`. |
 | sync | `nearbyWire.ts` | The messages below, `encodeMessage`, `parseMessage`. |
-| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. |
-| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. |
+| sync | `nearbySession.ts` | `NearbySession`. Link, `NearbyCrypto`, door lookup and file moves are constructor arguments, plus a narrow port onto `SyncClient`. It holds no store handle for writes. Since 2026-12-10 its types and options are in `nearbySessionTypes.ts` and `nearbySessionOptions.ts`, Let someone in's ports in `nearbyJoinPorts.ts`, the radio plan and `bringUp` in `nearbyArrange.ts`, and the copy and files steps in `nearbyCopyStep.ts` and `nearbyFilesStep.ts`. |
+| sync | `nearbyRoom.ts`, `nearbyPartners.ts` | The room's loop; `choosePartner`, pure, with no clock inside. The room's options and events are in `nearbyRoomOptions.ts`, its cadence's clock in `nearbyCadence.ts`. |
 | sync | `nearby.ts` | The barrel behind the `./nearby` entry in `packages/sync/package.json`. Absent from `index.ts`. |
 | sync | `nearbyClient.ts` | `nearbyClient(platform)`, `NearbyPort`: signing, receiving, the sender's reads, the door again, attesting, the sweep and settling batches, through a narrow port onto `SyncClient`'s private state. A client takes it as its `nearby` argument, which only the Android app passes. |
-| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. |
+| sync | `syncClient.ts` | What every client needs: the checkpoint gates, `requeue` leaving out rows with `via`, the pull's comparison and refold, `inspect().nearby`, and one-line calls handing on to `nearbyClient.ts`. Everything here is in the web bundle. Its options, records and checkpoint rows are in `syncClientOptions.ts`, `syncRecords.ts` and `checkpoints.ts`. |
 | sync | `types.ts`, `sqliteStore.ts`, `memoryStore.ts` | The store below, on both stores. |
 | sync | `languageFiles.ts`, `languageSession.ts`, `nearbyMarks.ts`, `nearbyFiles.ts` | `holdChoice`, `mayUpload`, `fetchFile` and `nearbyFiles` on `LanguageSession`, own-file counts and `holding`, the multi-list `reclaim`. Behind the nearby entry: the marks (a `nearby_files` table in the ledger's database) and `nearbyFiles(platform)`, which holds the wanted list, serving, the third worker, level 2, shedding and a confirmed backup going. |
 | sync | `testing/memoryNearbyLink.ts`, `testing/fleet/nearby.ts` | `memoryNearbyPair`, `fakeSigner`, and the fleet's time and link for the room. |
 | app | `modules/nearby-link/` | Native (section 5.9). `src/wire.ts` and `test-vectors.json` hold the id, mask, frame and pipe formats, and both vitest and JUnit read them. |
 | app | `src/nearby/` | `nearbyLink.ts` and `nearbyLink.android.ts` (the binding, sign, verify, `@noble/curves`), `useNearby.ts`, `useNearbyIdentity.ts` and `.android`, `nearbyModel.ts`, `nearbyPermissionsModel.ts`, `NearbyRow.tsx` and `.android`, and in phase 6 `useFirstContact.ts`. `src/shell/useAppCovered.ts` and `.android`, `src/shell/NearbyCoverNotes.tsx` and `.android`, the disguised phone's words in `src/disguise/i18n`. |
 | app | `src/server/nearby.ts`, `src/server/nearbyKey.ts` | Certificate, attestation, relay and join calls, plain with no hooks; the install key in `secureStorage`. In phase 6, `src/server/localPerson.ts`. |
-| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen. Not split by platform: `screenContracts.test.ts` reads every file there. |
+| app | `src/screens/nearby.tsx` | `ShareNearby`, and in phase 6 `LetSomeoneIn` and the progress screen; their parts are `src/nearby/shareParts.tsx` and `src/nearby/letInParts.tsx`. Not split by platform: `screenContracts.test.ts` reads every file there. |
 | worker | `apps/web/worker/nearby.ts`, `relay.ts` | `POST /api/nearby/certificate`, `POST /api/nearby/attest`, `POST /api/nearby/join`, `POST /api/relay`, written as literals so `server-calls` sees them. In phase 6, `GET /apk/*`. |
 
 `@langquest-next/sync/nearby` needs an exception at `eslint.config.mjs:32`, which refuses
@@ -1453,6 +1461,32 @@ GATT chunks carry only sealed bytes, in order. A failed tag closes the link. Nat
 sees a key but `kFind` and the link's two frame keys, and never logs them. Native error
 codes are an enumerated list, because the diagnostics allowlist holds them.
 
+How a pipe sends is JavaScript's to say (`configureLinks`, from the first store build after
+2026-12-11; docs/decisions/2026-12-11-share-nearby-moves-more-at-once.md), in `NEARBY_PIPE`
+(`apps/mobile/src/nearby/nearbyLink.native.ts`). `pipeLowLatency`, on, asks for the short
+connection interval while a pipe is open: the connecting Android by its connection's priority,
+the advertising iPhone by its connection's latency, so each value waits less for its turn on the
+air. `pipeAckBytes`, 16 KB, lets the connecting phone write without an acknowledgement but for
+one each that many bytes (`AckPace`); at 0, and between phones that are not both on that store
+build, it waits for one after every value of at most 512 bytes. The other phone's notifications
+never wait for one. A phone says by its GATT characteristic that it takes such writes. A lost
+one fails its frame's tag and so ends the link (`TAG_FAILED`); no two real phones have tried it
+yet, and 0 in an app update takes it back.
+
+The same call says two things of a Wi-Fi link (`NEARBY_LINKS`, from the first store build after
+2026-12-11; section 15.25). `deadAfterMs`, 30 seconds: a link whose other phone gives no sign of
+life for about that long counts as gone. Both phones set TCP keepalive's own times from it (a
+third of it idle, then four probes a sixth of it apart: `NetLinks.tcp`, `keepAliveWithin`), and
+an iPhone also drops a link whose sent bytes go unacknowledged that long
+(`connectionDropTime`). An Android that is sending to a phone that went still waits on the
+system, since Linux asks nothing of a link with bytes on their way, and the limit that would
+end it (`TCP_USER_TIMEOUT`) can end a healthy link whose reader is slow on some kernels; for it
+the session's stall clock is the limit, as before. At 0, and in a build from before it, the
+system's times stay, which wait two hours. `freeCheckBytes`, 4 MB: a file being received asks
+the disk what it has free once each that many bytes and not at every 64 KB write, and between
+reckons from what it last heard less what it wrote (`PartWriter`); the disk is asked again
+before that reckoning refuses a write.
+
 **A session, in order.** Both sides send at once wherever the table says "each". Both
 directions stream at the same time, so nothing waits for an acknowledgement. A message a
 phone does not know is ignored. A malformed one ends the session with `bye`. Before `secure`
@@ -1538,7 +1572,13 @@ and takes library files in step 7 (Library files, below); both must say it. `joi
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
 it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
 whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
-it, and a phone that says it keeps an empty list for one that does not. `wallMs` lets each side warn about a clock over 5 minutes
+it, and a phone that says it keeps an empty list for one that does not. `packed` (2026-12-11) says
+a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
+size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
+the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
+`copy-part` of 1 KB or more, none of which carries a key, because how small a sealed message packs
+says a little about what is in it. A packed message is at most 1 MiB unpacked, as any message is,
+and one that does not come out at the size it says is malformed. `wallMs` lets each side warn about a clock over 5 minutes
 off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
 steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
@@ -2850,7 +2890,9 @@ so partners get the first release only with this phase (section 7).
 - **Route.** `POST /api/relay` on the Worker checks the caller's token, that the caller
   may read that language (`can_read_stream`), and each batch's chain, signature and event
   digests (section 5.12), with expiry skipped. If the caller may not, the batch is refused
-  with a reason the phone keeps and shows, and the signed events stay for a later try. It
+  with a reason the phone keeps and shows, and the signed events stay for a later try: after a
+  minute, then 5, 15 and 60, the batch waiting out of the way of the others until then
+  (`REFUSED_WAIT_MS`, 2026-12-11; before, it went whole at every sync). Sync now tries at once. It
   does not check `org_features`, because the flag gates only the way in (section 5.10). It
   makes one call per author and signer's key, at most 500 events each, because `append_events`
   requires `actorId` to equal the caller and raises above 500, and `relay_append_events` takes one
@@ -3651,6 +3693,14 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | Between two iPhones, how long does `awdl` take to come up, and what does it deliver? | It is the only fast link between iPhones. |
 | How do the Bluetooth, Local Network and Wi-Fi prompts read, in what order do they come, and does Local Network's come back once refused? | Each needs a line before it, and a refused Local Network prompt stops every Wi-Fi link to an iPhone. |
 | Can a phone that connects to an iPhone's GATT service read the iPhone's own name (Generic Access, 0x2A00)? | It would name the person's phone to anyone who connects, as Android's did before `setDiscoverable(false)` (section 5.12). |
+| With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
+| On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
+| With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
+| What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
+| When "wants to join Wi-Fi network" is up and the person waits, what does the join answer and when: `pending`, a timeout at 25 seconds, and does the question stay up after the attempt has moved on? And does Cancel answer `userDenied` on every iOS version in the field? | A no is remembered for ten minutes only if it arrives as `userDenied` (section 15.25). A question left up after its attempt ended would join a network nobody is waiting on. |
+| Does that question, or Local Network's, ever take LangQuest to `background` rather than `inactive`? | The app treats only `background` as leaving. If a question does it, a join would stop itself. |
+| With an Android gone mid-file (switched off, walked away), how long until the iPhone's link ends, receiving and sending; and the same for the Android when the iPhone goes? | `deadAfterMs` asks for about 30 seconds (section 5.12). An Android that is sending is expected to wait for the stall clock. |
+| How long does `volumeAvailableCapacityForImportantUsage` take on an iPhone, and what does a 50 MB file deliver over direct Wi-Fi with `freeCheckBytes` at 0 and at 4 MB? | It took 15 ms on a Mac, which at one question for each 64 KB would have been most of a file's time. Not timed on an iPhone. |
 | Does Core Bluetooth on an iPhone report an Android's advert and scan response as two service UUIDs and nothing else, and an iPhone's advert as one? | The Swift matcher refuses a record with a name or other data, as the Kotlin does, so a phone whose stack adds either would never be heard. |
 
 ## 12. Decisions this touches
@@ -3837,7 +3887,11 @@ it does today (decision 54).
    tries that too.
 3. **Letting them in.** The inviter opens a new Let someone in screen, from Share nearby
    or from Invite someone, and chooses a role. It is hidden for a local person, who holds
-   no pass. The inviter's phone makes its opening for this link, hosts a Wi-Fi Direct group
+   no pass. It lets the new person into the open language only, whose pass it uses, and names
+   that language under its title; where the inviter holds a pass for another of the
+   organization's languages, a line says to switch to it on the Map first (Carl, 2026-12-11:
+   there was no way to tell which language a newcomer joined). The inviter's phone makes its
+   opening for this link, hosts a Wi-Fi Direct group
    and shows a QR code holding only how to connect, a one-time secret and a pin on that
    opening: `langquestnext://join?v=1&t=<kind>&s=<network name>&p=<passphrase>&h=<port>&k=<16
    random bytes>&c=<first 16 bytes of SHA-256(eph_r || nonce_r)>`, about 120 characters. The
@@ -5609,7 +5663,7 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 
 - **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
   right, with the sync status (`SyncIndicator`), the Share nearby button
-  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  (`nearby/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
   phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
   else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
   Me), and the ?. Both open their screens
@@ -5631,9 +5685,10 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
   Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
 - **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
-- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
-  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
-  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Work** has no Share nearby card. **Sync and offline** has one row, Share nearby, whose line is
+  the switch's (`switchWords`). Until 2026-12-10 it had a second, Give LangQuest to a new person,
+  which is Share nearby's alone now (`joinRows`;
+  docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
@@ -5647,14 +5702,17 @@ supersedes decision 256 in part. What changed:
   sends as its second UUID (`r` and the masked tag, summary and echo), in base64url, 22 characters
   (`FindCodec.nameOf`, `FindCodec.kt` and `Pure/FindCodec.swift`). Each new `r` puts a new name on
   the air: `BleFind.swift`'s `update` takes the advert off and on again under the same salt, and a
-  start that is a rename is no rotation's (`renaming`).
+  start that is a rename is no rotation's. One start is asked of Core Bluetooth at a time
+  (`starting`, since 2026-12-11; section 15.25): a new name or a rotation that comes due while
+  one waits for its answer runs once that answer is in.
 - **Heard.** `FindMatcher.hear` takes the record's name apart from its other data: one advert UUID
   under a key and a name that decodes to a version 4 UUID is a match `viaName`; any other name, or
   none, leaves the advert alone (section 7, phase 5); a second UUID and a name besides is not this
   form. Both scanners hand `viaName` up (`SeenPhone.viaName`).
 - **Who connects** (`NearbyRoom`'s `connectsFirstTo`). An Android connects to an iPhone heard by
   name once its echo names the Android's salt; an iPhone leaves an Android to connect and connects
-  itself after `waitToConnectMs`; two iPhones heard by name, and two Androids, go by tag. An iPhone
+  itself after `waitForAndroidMs` (90 seconds since 2026-12-11, section 15.25; before, the 20 of
+  `waitToConnectMs`); two iPhones heard by name, and two Androids, go by tag. An iPhone
   heard by its advert alone keeps 256's rules and the tap.
 - **Tests.** The room's simulation hears an iPhone by name unless its knob `noName` says the name
   does not come whole, or a listener's `noNameRead` says it cannot read one; the tests that use
@@ -5677,7 +5735,7 @@ rows. Carl asked for one view on Share nearby, and for the fold to go
   row. Offline, where the phone shares while LangQuest is open, a line says until when
   (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
 - **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
-- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+- **Sync and offline** keeps Share nearby's row.
   `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
   does "Teammates nearby", from all 16 catalogs. No new words.
 - **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
@@ -5841,7 +5899,8 @@ meeting, the page's own room after a press.
   ends it during a session. It is checked at its time, at each tick of the room and as LangQuest
   comes back to the front. `shell/NearbyWhileOpen.native.tsx` ends it under a cover and for another
   person. Android's own questions and the hotspot's join, which take LangQuest to the back for a
-  moment, do not stop the room (`askingForNearby`, `joiningHotspot`).
+  moment, do not stop the room (`askingForNearby`, `joiningHotspot`); since 2026-12-11 the app
+  looks again once the join has ended, and a person who left meanwhile has left (section 15.25).
 - **What the room sees** goes into `sharingRunNow.ts` through `nearbyRunReducer`, for the page,
   the header's button and Sync's row (`useSharingRun`, `useMeeting`, `useSharingNoted` in
   `useSharingRun.ts`). As the room stops, who is in range and the session under way go and the
@@ -5858,7 +5917,7 @@ meeting, the page's own room after a press.
   `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
   phone with the organization's certificate but no key for the language says `no-key`, where the
   header's sheet said "not here yet".
-- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+- **The header's button** (`nearby/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
   (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
   Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
   the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom
@@ -5892,8 +5951,9 @@ was (decision 231): no switch, no card, the page's own room after a press.
   runs the one room while it is on, in mode `open`, or `run` while a share a person tapped for is under
   way (`SharingMode`); the way changes only between sessions. Turning it on asks the phone's questions
   and then, on an iPhone, Local Network (`askLocalNetwork`, `LocalNetwork.swift`): the phone advertises
-  a one-time `_nlink._tcp` service and browses for it, a yes when it sees itself, a no when iOS refuses
-  the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
+  a one-time `_nlink._tcp` service and browses for it (since 2026-12-11 over Apple's direct Wi-Fi too,
+  as a phone on no Wi-Fi network has nowhere else to look; section 15.25), a yes when it sees itself, a
+  no when iOS refuses the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
   as each room starts, so a change in Settings is seen; a yes lets two iPhones use Apple's Wi-Fi under
   the switch (`awdlAnswered`). Android answers `granted` and is never asked.
 - **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
@@ -5994,6 +6054,65 @@ was (decision 231): no switch, no card, the page's own room after a press.
   taking longer, or, where the room rests after a failed start (`useWhileOpenHeld`), that it stopped for
   a moment and tries again within a minute (`startingLookModel.ts`, `startingLookModel.test.ts`). The
   room's wait records already say what held it for a minute or more.
+
+### 15.25 The audit of the iPhone links (2026-12-11)
+
+The decision is `docs/decisions/2026-12-11-nearby-links-end-sooner-and-ask-less.md`. Carl asked for
+an audit of Share nearby between two iPhones and between an iPhone and an Android, and then for
+everything it found to be fixed. Nothing here was run on a phone: the Swift and Kotlin compile and
+their unit tests pass, and section 11 has a question for each thing only two phones can show.
+
+- **Find's starts on an iPhone** (`BleFind.swift`). A new name every two seconds takes the advert
+  off and on again, and a rotation does the same under a new salt. One flag said which of the two
+  an answer from Core Bluetooth was for, so two starts close together could each be read as the
+  other's: a rotation left waiting for good (no `onSalt`, a name that never changed again), or
+  `ADVERTISE_FAILED` for a start that worked. Now one start is asked for at a time and it carries
+  what it is for (`starting`); a name or rotation that comes due meanwhile waits for its answer; an
+  answer that has not come in ten seconds counts as a failure; Bluetooth going off drops the wait;
+  and a rotation runs even after a name that would not start, so it is never left unscheduled.
+- **A phone that went** ends a Wi-Fi link in about half a minute, not ten (`deadAfterMs`, section
+  5.12).
+- **Local Network.** The check looks over Apple's direct Wi-Fi too, and its service is named as
+  an awdl host's is (`Awdl.oneTimeName`; it was `lq-` and eight hex digits, which marked the app
+  to anyone browsing). A link attempt that iOS refuses for want of Local Network ends at once
+  with `NO_PERMISSION`, on both the hosting and the joining iPhone, where it waited out its
+  20 or 25 seconds.
+- **"Wants to join Wi-Fi network".** An iPhone answers its person's Cancel as `NO_PERMISSION`
+  (`WifiJoin.swift`), apart from a network that would not be joined (`JOIN_FAILED`). The radio
+  adapter (`nearbyLink.native.ts`) then asks nothing more for ten minutes (`joinDeclinedMs`): a
+  join that would ask ends at once the same way, so one Cancel is not followed by the question for
+  the group on any band and then the hotspot, and the next session's. Their own tap on a card
+  asks again (`forgetDeclined`). No new code: the diagnostics allowlist is unchanged, and a
+  session's `upCode` reads `NO_PERMISSION` with the link kind beside it.
+- **Leaving during a join.** The background during a join with a system dialog is still not
+  leaving, but once every such join has ended, and two seconds for the dialog to go
+  (`whenJoinsEnd`), the two hooks read whether LangQuest is still in the background, and stop the
+  room if so. Before, a person who left then was never seen to leave until they came back.
+- **Strangers.** The room holds at most eight connections whose opening has not checked
+  (`strangersMax`) and closes a ninth unanswered; an awdl host brings up at most four connections
+  at once (`Awdl.comingMax`), as many as it would hold as candidates.
+- **Receiving a file on an iPhone** asks the disk for room once each 4 MB (`freeCheckBytes`,
+  section 5.12), and a read copies each run of bytes once, not a byte at a time
+  (`NetTransport.read`).
+- **Already done by 2026-12-11:** the short connection interval on a pipe (`pipeLowLatency`).
+- **An iPhone waits longer for an Android** (Carl's choice, 2026-12-11; the amendment to
+  `docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md`). It connected to
+  an Android itself after `waitToConnectMs` (20 seconds), whether the Android could not read its
+  name or was only busy, which is the pairing that 15.18 moved away from. Now the room waits
+  `waitForAndroidMs` (90 seconds, `NEARBY_ROOM_DEFAULTS`) for an Android that echoes it
+  (`NearbyRoom.waitFor`): longer than the minute between the listening bursts of an Android with
+  LangQuest open. Two iPhones, two Androids, and an Android the person tapped for that has not
+  echoed, keep the 20 seconds. The time a phone began to wait (`waitingOn`) is forgotten when a
+  session with that teammate ends, when it is no longer heard and at "Up to date": before, it was
+  kept until this phone connected, so an iPhone that had once waited for an Android connected to
+  it with no wait at every later meeting. An iPhone whose name does not come whole now also waits
+  the 90 seconds for an Android, since it cannot know.
+- **Tests.** `StreamsTests`/`PartWriterTests`/`TunablesTests` in Swift and their JUnit
+  counterparts (the disk asked each so many bytes with the floor still held, the two new
+  settings), `nearbyLink.test.ts` (a no remembered, an Android's missing permission not taken
+  for one, joins ended), `nearbyRoom.test.ts` (connections held unopened, the longer wait for an Android, the
+  shorter one for two iPhones, a wait begun afresh after the Android connected), and
+  `nearbyNative.test.ts` (one start at a time, the check's name and parameters, a no told apart).
 
 ## 16. Sources
 

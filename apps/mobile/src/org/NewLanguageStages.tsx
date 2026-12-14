@@ -2,7 +2,7 @@
 // before the first question, each stage revealed in turn down one path with
 // a small picture of what it sets, and the bar of stages every page after it
 // carries, its own stage lit. No sentences: help mode says what each is.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -119,6 +119,18 @@ function Mini(props: { icon: IconName; solid?: boolean }) {
       <Ico name={props.icon} size={14} color={props.solid ? C.white : C.primary} />
     </View>
   );
+}
+
+/**
+ * What each page of New language is drawn in (screens/org.tsx
+ * NewLanguageSteps, the pages in org/NewLanguage*Step.tsx): its header, with
+ * an action or none, the body's style, and which page it is, so each opens
+ * at its top.
+ */
+export interface StepFrame {
+  header: (action?: ReactNode) => ReactNode;
+  bodyStyle: { readonly paddingHorizontal: number; readonly gap: number };
+  page: string;
 }
 
 /**

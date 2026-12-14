@@ -93,7 +93,7 @@ describe('GET /ops/api/<part>?range=', () => {
     expect((await get('/ops/api/diag?range=14d')).status).toBe(404);
     const bad = await get('/ops/api/clients?range=7d');
     expect(bad.status).toBe(400);
-    expect((await bad.json()).error).toContain('24h, 14d, 90d, 1y, all');
+    expect((await bad.json<{ error: string }>()).error).toContain('24h, 14d, 90d, 1y, all');
     vi.unstubAllGlobals();
   });
 

@@ -464,7 +464,8 @@ test('STUDY-020 The Key Terms list', async ({ page }) => {
   await expect(text(page, 'Key Words')).toBeVisible();
   await expect(text(page, `${world().passages['P-SUBMITTED'].label} · Alpha`)).toBeVisible();
   await expect(button(page, 'New term')).toBeVisible();
-  await expect(text(page, /^In this passage · \d+$/)).toBeVisible();
+  // The team's own words come first, in their own group (Caleb, 2026-12-11).
+  await expect(text(page, /^Added by your team · \d+$/)).toBeVisible();
   await expect(button(page, /^heaven/)).toBeVisible();
   const search = field(page, 'Search terms');
   await search.fill('hea');
@@ -761,4 +762,28 @@ test('STUDY-036 The Bible offline', async ({ page, context }) => {
   await expect(text(page, /Audio is not on this device yet\.|no audio for this passage/)).toBeVisible();
   await expect(recordButton(page)).toBeEnabled();
   await context.setOffline(false);
+});
+
+test('STUDY-037 A word the team adds comes first, also when the Bible text lacks it, and a word only said plays', async ({ page }) => {
+  await open(page, world(), 'TRANS');
+  await openWorkspace(page);
+  await tabChip(page, 'Key words').click();
+  await button(page, 'Add a key word').click();
+  await field(page, 'The word in the Bible, e.g. shepherd').fill('mercy');
+  await speakInto(page, 'Say it in Alpha', 2000);
+  await button(page, 'Add the word').click();
+  await sawToast(page, 'mercy added.');
+  // Luke 15:11-32 has no "mercy": it shows all the same, first under "Added by your team", as a recorded word.
+  await expect(text(page, 'Added by your team')).toBeVisible();
+  const first = page.getByTestId(/^key-tile-(?!play-)/).locator('visible=true').first();
+  await expect(first).toContainText('mercy');
+  await expect(first).toContainText('Recorded word');
+  // On the Key Words screen it comes first too, says it was recorded, and its pill plays it.
+  await button(page, 'All key words').click();
+  await expect(text(page, /^Added by your team · \d+$/)).toBeVisible();
+  await expect(button(page, /^mercy/).first()).toContainText('Recorded word');
+  await expect(text(page, 'No Alpha word yet')).toHaveCount(0);
+  await button(page, 'Play your word for mercy').click();
+  await expect(button(page, 'Pause your word for mercy')).toBeVisible();
+  await expectSent(page, world());
 });

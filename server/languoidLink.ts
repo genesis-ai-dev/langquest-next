@@ -18,7 +18,7 @@ import type { LanguoidRef } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /** Codes sources write that the world's list files under another code. */
-export const LANGUOID_CODES: Readonly<Record<string, string>> = {
+const LANGUOID_CODES: Readonly<Record<string, string>> = {
   // Aquifer's Mandarin, by script: Traditional and Simplified characters.
   zht: 'cmn', zhs: 'cmn',
   // Macrolanguages, as the language most people mean by each.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from '../src/pageReleaseLine';
 import { RLINE_SCRIPT } from '../src/pageReleaseLineDraw';
-import { RLERR_CSS, RLERR_SCRIPT } from '../src/pageReleaseLineErr';
+import { RLERR_SCRIPT } from '../src/pageReleaseLineErr';
 import { START_SCRIPT } from '../src/pageStart';
 import { ASK_SCRIPT } from '../src/pageAsk';
 import { page } from '../src/page';

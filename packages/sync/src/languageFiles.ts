@@ -69,16 +69,17 @@ export class LanguageFiles {
   }
 
   /** How much of each of these passages' audio is on this phone. */
-  async byUnit(unitIds: readonly string[], present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>, why?: OfflineReasons): Promise<Map<string, UnitOffline>> {
-    return offlineCountsOf(await this.plan({ units: unitIds }), unitIds, present, chosen, why ?? await this.reasons(actorId));
+  async byUnit(unitIds: readonly string[], present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>): Promise<Map<string, UnitOffline>> {
+    return offlineCountsOf(await this.plan({ units: unitIds }), unitIds, present, chosen, await this.reasons(actorId));
   }
 
-  /** The offline scope at a glance (Settings). */
-  async summary(present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>, given?: OfflineReasons): Promise<OfflineSummary> {
-    const why = given ?? await this.reasons(actorId);
+  /** What a person keeps, counted from one plan: why, each kept passage's audio, and the whole at a glance. */
+  async offline(present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>): Promise<{ mine: ReadonlySet<string>; counted: Map<string, UnitOffline>; summary: OfflineSummary }> {
+    const why = await this.reasons(actorId);
     const units = new Set(why.mine);
     for (const u of chosen) units.add(u);
-    return offlineSummaryOf(await this.plan({ units }), present, chosen, why);
+    const plan = await this.plan({ units });
+    return { mine: why.mine, counted: offlineCountsOf(plan, units, present, chosen, why), summary: offlineSummaryOf(plan, present, chosen, why) };
   }
 
   /**

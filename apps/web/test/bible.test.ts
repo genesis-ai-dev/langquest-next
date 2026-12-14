@@ -131,6 +131,7 @@ function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
+    orgsOf: async () => [],
     reports: async () => null,
     bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
   };
@@ -291,7 +292,7 @@ describe('the Bible routes', () => {
       const silent: NonNullable<BibleDeps['fetch']> = (_url, init) => new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
       });
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
       const answer = handleApi(new Request('https://next.langquest.org/api/bible/audio/ENGESVO1DA/GEN/1', { headers: { authorization: 'Bearer good' } }), deps);
       await vi.waitFor(() => expect(limits).toEqual([DBP_LIMIT_MS]));
       limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
@@ -306,7 +307,7 @@ describe('the Bible routes', () => {
   it('passes a chapter\'s file to a browser to keep, only when /download allows it, and keeps nothing (decisions.md 201)', async () => {
     const { up, cache, call } = setup();
     const file = async (path: string, token: string | null = 'good') => {
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
       const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), deps);
       const text = await res.text();
       seen.push(text, JSON.stringify([...res.headers]));

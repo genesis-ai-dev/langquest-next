@@ -6,7 +6,7 @@ import { newPasswordBody } from './model';
  * Forgot password (docs/invites-and-accounts.md flow G, decisions.md 200),
  * through the password-reset function. Both need a connection; a refusal is
  * a ResetError with the function's code, or `offline` when it was never
- * reached, which authErrorText and resetErrorText (accountText.ts) put into
+ * reached, which authErrorText and resetErrorText (authText.ts) put into
  * words.
  */
 export class ResetError extends Error {

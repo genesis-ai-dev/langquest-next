@@ -26,7 +26,7 @@ export interface LocalFiles {
   presentView?(): ReadonlySet<string>;
   /** Changes whenever the set of files does: lets a copy be skipped when nothing changed. */
   readonly version?: number;
-  /** Sizes of the files here, possibly the live map: read at once, never kept or changed. */
+  /** Sizes of the files here, possibly the live map: read at once, never kept or changed. One may be missing for a moment after the app starts; `sizeOf` always has it. */
   sizes(): ReadonlyMap<string, number>;
   sizeOf(hash: string): number | undefined;
   /** The format a file was stored in, which can differ from the one asked for (WAV on a browser without MP4). */
@@ -39,6 +39,8 @@ export interface LocalFiles {
    * hashes it freed, where the store can say.
    */
   reclaim(lists: readonly (readonly { hash: string; format: string }[])[], limits: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): unknown;
+  /** Would `reclaim` free anything now? Asked first, so a phone with room to spare works out no list. Left out: always ask. */
+  short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
   onChange(listener: () => void): () => void;
 }
 
@@ -67,9 +69,6 @@ export interface LanguageStatus {
   pendingDown: number;
   /** Teammates' recordings here the server has not confirmed: "Holding N for teammates" (docs/nearby-sync-plan.md 5.8). */
   holding: number;
-  /** Highest pending count since the queue was last empty: a progress bar's denominator. */
-  peakUp: number;
-  peakDown: number;
   /** Hashes of the files on this device now. */
   present: ReadonlySet<string>;
   /**
@@ -154,7 +153,7 @@ export interface LanguageSessionOptions {
   /** Recording and local saves come first: transfers and checkpoints wait while this is true. */
   isDeferred?: () => boolean;
   /** Passed to the SyncClient. `nearby` only from the Android app (`nearbyClient`, docs/nearby-sync-plan.md 5.12). */
-  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs'>;
+  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs' | 'heardAt'>;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /**
@@ -178,7 +177,7 @@ export interface LanguageSessionOptions {
    * memory only the passages `loadUnits` asks for (decisions.md 143).
    */
   keepOnDisk?: boolean;
-  /** The app's build: lines kept by another build are worked out again (`SyncClientOptions.build`). */
+  /** A name for this launch, in development only (`SyncClientOptions.build`). */
   build?: string;
 }
 
@@ -216,6 +215,8 @@ const sentKey = (orgId: string, languageId: string) => `sent:${orgId}/${language
 export const filesWaitingKey = (orgId: string, languageId: string) => `files-waiting:${orgId}/${languageId}`;
 /** How long what went up gathers before the log is written to the store. */
 const SENT_SAVE_MS = 1000;
+/** How long after a passage's last file it is said to have stopped moving. */
+const MOVING_STOPPED_MS = 300;
 
 /**
  * One language's stream on this device, kept and moved (decisions.md 37,
@@ -299,7 +300,7 @@ export class LanguageSession {
     this.current = {
       revision: client.publishedRevision, pending: 0, refusedEvents: 0, lastSync: 'never',
       online: null, tooOld: false, refused: null, pulled: false, live: false,
-      pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0, present: o.files.snapshot(), keptUnits: kept,
+      pendingUp: 0, pendingDown: 0, holding: 0, present: o.files.snapshot(), keptUnits: kept,
       keptOffline: null, offlineSummary: null, scope: new Set(), lines: client.passageLines(), fill: client.fillProgress(),
       uploads: new Map(), sent, uploading: new Set(), downloading: new Set(), work: NO_WORK
     };
@@ -343,8 +344,7 @@ export class LanguageSession {
       },
       onChange: (n) => {
         // The sign-out check and a hand-over wait only for this person's own (5.2).
-        const own = this.near ? this.near.own(n, this.lastUnsent) : n;
-        this.set({ pendingUp: own, peakUp: own === 0 ? 0 : Math.max(this.current.peakUp, own) });
+        this.set({ pendingUp: this.near ? this.near.own(n, this.lastUnsent) : n });
       }
     });
     this.down = new TransferWorker({
@@ -354,7 +354,7 @@ export class LanguageSession {
       // own units plus what they explicitly chose to keep offline.
       work: async () => plan.download(this.here(), await this.scope()),
       transfer: (ref) => this.moving('downloading', ref, () => o.download(ref)),
-      onChange: (n) => this.set({ pendingDown: n, peakDown: n === 0 ? 0 : Math.max(this.current.peakDown, n) })
+      onChange: (n) => this.set({ pendingDown: n })
     });
     // Sync on a poke from the server, after a local append, and on a
     // fallback poll that backs off while offline.
@@ -383,10 +383,10 @@ export class LanguageSession {
     // Storage pressure must never reach the recorder: after any change to
     // what is on disk, give back out-of-scope files the server still has.
     void this.reclaim();
-    this.stops.push(files.onChange(() => { this.reclaimSoon(); this.recount(); }));
+    this.stops.push(files.onChange(() => this.reclaimSoon()));
     // What is on this device, for the offline marks on passages and in Settings.
     // Told once per window however many files landed in it: a copy per file
-    // (and a redraw per copy) made a full download quadratic.
+    // (and a redraw per copy) made a full download quadratic. What is kept is counted again once it is told.
     this.stops.push(files.onChange(() => this.presentSoon()));
     const unwatch = o.transport.watch?.(o.orgId, o.languageId, {
       onPoke: () => this.scheduler.nudge(),
@@ -746,6 +746,8 @@ export class LanguageSession {
     const files = this.o.files;
     this.lastReclaim = Date.now();
     try {
+      // With room to spare there is nothing to free, and the list costs a plan of every file here, twice a second while files come down.
+      if (files.short?.(this.o.limits) === false) return;
       const level1 = await this.level1(await this.scope());
       // The plan was read from the phone's table; a session closed meanwhile frees nothing.
       if (this.closed) return;
@@ -766,35 +768,48 @@ export class LanguageSession {
     return [...list].sort((a, b) => (sizes.get(b.hash) ?? 0) - (sizes.get(a.hash) ?? 0));
   }
 
-  /** The offline marks and Settings' summary, worked out after a burst of changes rather than on every draw. */
+  /**
+   * The offline marks and Settings' summary, worked out after a burst of
+   * changes rather than on every draw. One already coming sees this change
+   * too, so changes that never pause for long (files coming down) are still
+   * counted as they go; one under way is followed by another.
+   */
   private recount(): void {
-    if (this.closed) return;
-    if (this.recountAt) clearTimeout(this.recountAt);
+    if (this.closed || this.recountAt) return;
+    if (this.counting) { this.countAgain = true; return; }
     this.recountAt = setTimeout(() => {
-      void (async () => {
-        // The window's published copy of the files here (`presentSoon`), not another copy per recount.
-        const present = this.current.present;
-        // The scope once, not four times (each a pass over every line and a query): the marks and the summary share it.
-        const why = await this.plan.reasons(this.o.actorId);
-        const own = why.mine;
-        const chosen = this.current.keptUnits;
-        const kept = new Set([...own, ...chosen]);
-        const [counted, summary] = await Promise.all([
-          this.plan.byUnit([...kept], present, this.o.actorId, chosen, why),
-          this.plan.summary(present, this.o.actorId, chosen, why)
-        ]);
-        // "On this device" is a passage's rows as well as its audio (decisions.md 147): one a first download has not reached is not ready.
-        let waiting = 0;
-        const keptOffline = new Map(counted);
-        for (const [u, x] of counted) {
-          if (!x.ready || this.client.isFilled(u)) continue;
-          keptOffline.set(u, { ...x, ready: false });
-          waiting += 1;
-        }
-        const offlineSummary = waiting ? { ...summary, ready: Math.max(0, summary.ready - waiting) } : summary;
-        this.set({ keptOffline: waiting ? keptOffline : counted, offlineSummary, scope: own });
-      })().catch(() => { /* counted again after the next change */ });
+      this.recountAt = undefined;
+      this.counting = true;
+      void this.countOffline().catch(() => { /* counted again after the next change */ }).finally(() => {
+        this.counting = false;
+        if (!this.countAgain) return;
+        this.countAgain = false;
+        this.recount();
+      });
     }, OFFLINE_RECOUNT_MS);
+  }
+
+  private counting = false;
+  private countAgain = false;
+
+  /** What did not change stays the same object, so only what shows a passage whose count moved is drawn again. */
+  private async countOffline(): Promise<void> {
+    // The window's published copy of the files here (`presentSoon`), not another copy per recount.
+    const { mine, counted, summary } = await this.plan.offline(this.current.present, this.o.actorId, this.current.keptUnits);
+    // "On this device" is a passage's rows as well as its audio (decisions.md 147): one a first download has not reached is not ready.
+    let waiting = 0;
+    for (const [u, x] of counted) {
+      if (!x.ready || this.client.isFilled(u)) continue;
+      counted.set(u, { ...x, ready: false });
+      waiting += 1;
+    }
+    const offlineSummary = waiting ? { ...summary, ready: Math.max(0, summary.ready - waiting) } : summary;
+    const now = this.current;
+    this.set({
+      keptOffline: sameEntries(now.keptOffline, counted),
+      offlineSummary: now.offlineSummary && sameFields(now.offlineSummary, offlineSummary) ? now.offlineSummary : offlineSummary,
+      scope: sameMembers(now.scope, mine) ? now.scope : mine
+    });
   }
 
   /**
@@ -818,6 +833,7 @@ export class LanguageSession {
       if (version !== undefined && version === this.publishedVersion) return;
       this.publishedVersion = version;
       this.set({ present: this.o.files.snapshot() });
+      this.recount();
     }, FILE_NEWS_MS);
   }
 
@@ -869,15 +885,24 @@ export class LanguageSession {
     const counts = this.inFlight[way];
     const unit = ref.unitId || '';
     counts.set(unit, (counts.get(unit) ?? 0) + 1);
-    this.set({ [way]: new Set(counts.keys()) } as Partial<LanguageStatus>);
+    this.tellMoving(way);
     try {
       await transfer();
     } finally {
       const left = (counts.get(unit) ?? 1) - 1;
       if (left > 0) counts.set(unit, left);
       else counts.delete(unit);
-      this.set({ [way]: new Set(counts.keys()) } as Partial<LanguageStatus>);
+      // A passage's next file is usually right behind: it has stopped only once none came.
+      if (left <= 0) setTimeout(() => this.tellMoving(way), MOVING_STOPPED_MS);
     }
+  }
+
+  /** Say which passages have a file moving, only when that changed: each telling redraws what shows transfers. */
+  private tellMoving(way: 'uploading' | 'downloading'): void {
+    const now = new Set(this.inFlight[way].keys());
+    const told = this.current[way];
+    if (now.size === told.size && [...now].every((unit) => told.has(unit))) return;
+    this.set({ [way]: now } as Partial<LanguageStatus>);
   }
 
   /** Recordings waiting by passage, from the last upload list less what went up since (decisions.md 166). */
@@ -929,4 +954,28 @@ export class LanguageSession {
     this.current = { ...this.current, ...change };
     for (const l of this.listeners) l();
   }
+}
+
+/** Two flat objects with the same values. */
+function sameFields<T extends object>(a: T, b: T): boolean {
+  const keys = Object.keys(b) as (keyof T)[];
+  return Object.keys(a).length === keys.length && keys.every((k) => a[k] === b[k]);
+}
+
+function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+/** `next`, with each entry that says what `before` said as `before` had it; `before` itself when every one does. */
+function sameEntries<T extends object>(before: ReadonlyMap<string, T> | null, next: Map<string, T>): ReadonlyMap<string, T> {
+  if (!before) return next;
+  let same = before.size === next.size;
+  for (const [key, value] of next) {
+    const was = before.get(key);
+    if (was && sameFields(was, value)) next.set(key, was);
+    else same = false;
+  }
+  return same ? before : next;
 }

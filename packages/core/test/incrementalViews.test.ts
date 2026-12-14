@@ -2,14 +2,20 @@ import fc from 'fast-check';
 import type { AnyEvent, EventType } from '../src/events';
 import { markChanged, publishedCopy } from '../src/changes';
 import { dropEntry, PASSAGE_PART, putEntry } from '../src/passageParts';
-import { buildIndexes, indexesOf } from '../src/indexes';
+import { buildIndexes, indexesOf, type Indexes } from '../src/indexes';
 import { EVENT_PRIVILEGE, ORG_EVENT_TYPES } from '../src/org';
-import { derivePassage, updatesFor } from '../src/passage';
-import { highlightsFor, languageProgress, unitsAskedOf, upNext, waitingOn } from '../src/passageLines';
+import { derivePassage } from '../src/passage';
+import { updatesFor } from '../src/inboxUpdates';
+import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { applyLanguageEvent, foldLanguage } from '../src/reducer';
 import { instantiateFlow } from '../src/record';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { buildFixture, buildRecordFixture, buildStep11Fixture } from './fixtures';
+
+// What a person waits on and what comes next, read from the language's lines as My Work reads them.
+const waitingOn = (s: LanguageState, actorId: string, idx?: Indexes) => waitingOf(languageLines(s, idx), s, actorId);
+const upNext = (s: LanguageState, opts: { canRecord: boolean; canReview: boolean }, idx?: Indexes) =>
+  upNextOf(languageLines(s, idx), (idx ?? buildIndexes(s)).passages, opts);
 
 /**
  * The views a published copy gets from the copy before it, redoing only the

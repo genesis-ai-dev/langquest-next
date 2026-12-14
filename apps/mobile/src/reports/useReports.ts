@@ -1,9 +1,11 @@
-import { fetchOrgReports, ReportsError } from '@langquest-next/sync';
+import { fetchOrgReports, NotSavedError, ReportsError } from '@langquest-next/sync';
 import type { LanguageRow } from '@langquest-next/core';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { reportsServer } from './reportsServer';
+import { saveLanguageSetting, type LanguageSetting } from './languageSettings';
+import type { Tone } from './format';
 
 /**
  * An organization's reports for the Reports section (decision 44): every
@@ -105,4 +107,42 @@ export function useReports(orgId: string): Loaded & { reload: () => void; refres
   );
   useEffect(() => { void loadReports(orgId); }, [orgId]);
   return { ...state, reload: () => void loadReports(orgId), refresh: () => void loadReports(orgId, true) };
+}
+
+/** Why a setting was not saved, by the client's reason (its own message is English). */
+function notSavedText(e: unknown): string {
+  if (!(e instanceof NotSavedError)) return t('reports.settings.notSaved');
+  switch (e.reason) {
+    case 'offline': return t('reports.settings.offline');
+    case 'refused': return t('reports.settings.refused');
+    case 'unconfirmed': return t('reports.settings.unconfirmed');
+    case 'failed': return t('reports.settings.failed');
+  }
+}
+
+/**
+ * Saving a language's country or target from Reports (decision 41): which
+ * of the two is saving, and what was said after it (saved, or why not).
+ * Saved, the reports are asked for again (`refresh`).
+ */
+export function useLanguageSetting(orgId: string, actorId: string, languageId: string, refresh: () => void) {
+  const [busy, setBusy] = useState<'' | 'country' | 'target'>('');
+  const [status, setStatus] = useState<{ tone: Tone; text: string } | null>(null);
+  async function save(what: 'country' | 'target', setting: LanguageSetting) {
+    setBusy(what);
+    setStatus(null);
+    try {
+      await saveLanguageSetting(orgId, actorId, languageId, setting);
+      setStatus({ tone: 'green', text: t('reports.settings.saved') });
+      refresh();
+    } catch (e) {
+      // The client's reason is expected and said; anything else is a fault.
+      if (e instanceof NotSavedError) noteExpected('reports: language setting', e, e.reason);
+      else reportError('reports: language setting', e);
+      setStatus({ tone: e instanceof NotSavedError && e.reason === 'offline' ? 'amber' : 'red', text: notSavedText(e) });
+    } finally {
+      setBusy('');
+    }
+  }
+  return { busy, status, save };
 }

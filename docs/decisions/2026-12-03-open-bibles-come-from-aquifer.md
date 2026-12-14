@@ -92,3 +92,14 @@ non-commercial and no-derivatives licences too (decision
 non-commercial, and shares such a Bible unchanged, with its credit. This
 importer still takes only open licences; Aquifer's NC or ND Bibles (the
 Tok Pisin Bible 2008) stay out until someone asks for them.
+
+Amended (2026-12-09, Caleb Koster): a Bible's recording now comes with its
+verse timings, as "Reverse if" foresaw: the importer reads each chapter's
+MP3 once to hash it and count its length from its frames, and makes a
+`timing@1` a chapter from Aquifer's timing file, `source: manual` (Aquifer's
+times are marked by hand, in whole seconds in the main), numbered by the
+Bible's own numbering. The recording itself stays on Aquifer's server, by
+its address, as before. The Hindi Indian Revised Version and the Nepali
+Unlocked Literal Bible are the Bibles this brings timings to; the Berean
+Standard Bible and the Open Hindi Contemporary Version are LangQuest's own
+and keep theirs.

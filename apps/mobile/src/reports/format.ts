@@ -20,9 +20,9 @@ export const signed = (n: number) => `${n >= 0 ? '+' : ''}${formatNumber(n)}`;
 // Dates are UTC days (`YYYY-MM-DD`) or ISO times from the server, said in the language showing.
 export const utc = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00Z`);
 
-export const intlFormats = new Map<string, Intl.DateTimeFormat>();
+const intlFormats = new Map<string, Intl.DateTimeFormat>();
 
-export function intl(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+function intl(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${currentLocale()}|${JSON.stringify(options)}`;
   let f = intlFormats.get(key);
   if (!f) { f = new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: 'UTC' }); intlFormats.set(key, f); }

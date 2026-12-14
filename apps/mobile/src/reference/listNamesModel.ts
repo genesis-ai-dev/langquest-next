@@ -5,7 +5,7 @@
 // as "RMY", "CAK". `languageLabel` asks here before falling back to the code,
 // and notes each code it could not name; `useListNames` reads those from the
 // language list and keeps them on the phone. It imports nothing, so
-// adminModel can use it. Pure but for its one store, so it is tested.
+// reference/languages.ts can use it. Pure but for its one store, so it is tested.
 
 /** A row of the language list's codes, with its languoid's name and level. */
 export interface NameRow {

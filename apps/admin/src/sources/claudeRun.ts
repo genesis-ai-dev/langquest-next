@@ -12,7 +12,7 @@ import { githubApi, type GitHubEnv } from './githubApi';
  */
 
 /** One stage of the work on the issue, in the order the run does them. */
-export interface RunStage {
+interface RunStage {
   key: StageKey;
   state: 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
   startedAt: string | null;
@@ -21,7 +21,7 @@ export interface RunStage {
   now: string | null;
 }
 
-export interface ClaudeRun {
+interface ClaudeRun {
   /** The run, or null when none started yet for the instruction. */
   run: { id: number; url: string; status: string; conclusion: string | null; createdAt: string } | null;
   stages: RunStage[];
@@ -30,8 +30,8 @@ export interface ClaudeRun {
 }
 
 /** The jobs of user-issues.yml that work on one issue, in order: their names before " (LAN-1)". */
-export const STAGE_KEYS = ['watch', 'fix', 'check', 'picture', 'vet', 'open'] as const;
-export type StageKey = (typeof STAGE_KEYS)[number];
+const STAGE_KEYS = ['watch', 'fix', 'check', 'picture', 'vet', 'open'] as const;
+type StageKey = (typeof STAGE_KEYS)[number];
 
 interface GhStep { name: string; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null }
 interface GhJob { name: string; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null; steps?: GhStep[] }

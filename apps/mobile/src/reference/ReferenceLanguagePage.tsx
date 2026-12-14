@@ -14,11 +14,11 @@ import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
-import { Ico, SearchField } from '../ui/kit';
+import { Ico, SearchField, Question, RadioRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
-import { Question, RadioRow } from '../admin/admin';
-import { guideShortName, joinAnd, knownLanguageLabel, languageLabel } from '../admin/adminModel';
+import { guideShortName } from './guideSets';
+import { joinAnd } from '../i18n/format';
 import { C, radius, space, type as T } from '../ui/theme';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
@@ -28,7 +28,7 @@ import { useOfferedLanguageSearch } from './useOfferedLanguageSearch';
 import { biblesFor, type LanguageChoice } from './languageChoices';
 import { addListNames, listName } from './listNamesModel';
 import { useListNames } from './useListNames';
-import { readerLanguage, sameCodes, sameLanguage } from './languages';
+import { readerLanguage, sameCodes, sameLanguage, knownLanguageLabel, languageLabel } from './languages';
 
 /** "FIA guides for 294 passages · FIA key words (302 words) · 21 Bibles", or that nothing is in it yet. */
 function whatIsThere(c: LanguageChoice, bibles: number): string {
@@ -43,7 +43,7 @@ function whatIsThere(c: LanguageChoice, bibles: number): string {
 }
 
 /** How many languages are listed before searching: those with the most to read. */
-export const TOP_LANGUAGES = 10;
+const TOP_LANGUAGES = 10;
 
 export function ReferenceLanguagePage(props: {
   /** The language whose team it is for, by name. */

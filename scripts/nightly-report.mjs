@@ -30,7 +30,7 @@
 // decisions.md 209). The line is written whether Linear answered or not.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TEAM_KEY } from './linear-sync.mjs';
+import { linearGql, TEAM_KEY } from './linear-client.mjs';
 
 export const PREFIX = 'Nightly: ';
 /** More failing tests than this in one run is one cause (the stack down), filed once. */
@@ -235,16 +235,7 @@ export const nightNotice = (suite, night) => `::notice title=${escapeProperty(`$
 // --- Linear -----------------------------------------------------------------
 
 export function linearApi(key, fetchImpl = fetch) {
-  async function gql(query, variables) {
-    const res = await fetchImpl('https://api.linear.app/graphql', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: key },
-      body: JSON.stringify({ query, variables })
-    });
-    const json = await res.json();
-    if (!res.ok || json.errors) throw new Error(`Linear: ${JSON.stringify(json.errors ?? res.status)}`);
-    return json.data;
-  }
+  const gql = linearGql(key, fetchImpl);
   let teamId;
   return {
     async issues() {

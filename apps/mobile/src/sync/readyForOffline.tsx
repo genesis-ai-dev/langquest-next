@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { STUDY_FILES_OFFLINE } from '../study/studyFiles';
 import { C, onColor, space, TINT } from '../ui/theme';
 import { Block } from './offline';
-import { installBlock } from './syncScreenModel';
+import { installBlock, isFilling } from './syncScreenModel';
 import { offlineLine, sentences, type OfflineOverview } from './offlineText';
 import { isOffline } from './uploadsModel';
 
@@ -30,7 +30,7 @@ export function ReadyForOffline(props: { ctx: Ctx; s: OfflineOverview | null; in
   const offline = isOffline(ctx.language.online);
   const install = props.install ? installBlock(props.install, props.installKeeps, offline, props.installBehind) : null;
   const fill = ctx.language.fill;
-  const filling = !!fill && fill.total > 0 && fill.filled < fill.total;
+  const filling = isFilling(fill);
   const ready = !!s && s.kept > 0 && s.ready === s.kept;
   const language = ctx.languageId ? languageName(ctx.org.state, ctx.languageId) : t('offline.card.thisLanguage');
   const head = ready && !filling

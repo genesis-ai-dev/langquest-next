@@ -47,7 +47,7 @@ vi.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => new Uint8Array(ra
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async (k: string, v: string) => { fake.saved.set(k, v); }, removeItem: async () => undefined, multiSet: async () => undefined }
 }));
-vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test' }));
+vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test', DEV_LAUNCH: undefined }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/library/docStore', () => ({ docText: async () => null, heldDoc: async () => null, heldDocHead: async () => null, keepFetchedDoc: async () => undefined }));
 vi.mock('../src/server/auth', () => ({ savedSignIn: async () => null }));

@@ -11,9 +11,6 @@
     "rowSubJoin": "Raba aiki da abokan aiki, ko shigar da sabon mutum, ba tare da intanet ba",
     "rowHelp": "Yana buɗe Raba da na kusa, inda wayoyin da ke kusa da juna suke raba aiki ba tare da intanet ba.",
     "rowHelpJoin": "Yana buɗe Raba da na kusa, inda wayoyin da ke kusa da juna suke raba aiki ba tare da intanet ba, kuma inda kake ba sabon mutum manhajar ka bar shi ya shiga tawagar.",
-    "giveRow": "Ba sabon mutum LangQuest",
-    "giveRowSub": "Ka sa LangQuest a wayarsa, sannan ka shigar da shi, ba tare da intanet ba",
-    "giveRowHelp": "Yana buɗe Ba da manhajar, inda wannan waya ke aika LangQuest zuwa wayar sabon mutum ta hanyar Wi-Fi ta kanta, sannan ta bar shi ya shiga tawagarka.",
     "why": {
       "loading": "Ana duba wannan waya…",
       "notInBuild": "Wannan sigar manhajar ba za ta iya rabawa da na kusa ba. Sabunta ta daga shago.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Ya zo daga wayar wani abokin aiki"
     },
     "sync": {
-      "holding": "Ana riƙewa don abokan aiki",
-      "holdingHelp": "Naɗe-naɗen abokan aiki a wannan waya waɗanda sabar ba ta da su tukuna. Za su hau idan wannan waya ta haɗa da intanet.",
       "deliveryRefused": "Sabar ba ta karɓi aikin {{name}} daga wannan waya ba: {{reason}}. Zai zauna a nan, kuma za a sake aikawa da shi a kowace daidaitawa."
     },
     "letIn": {
@@ -239,6 +234,7 @@
       "rowHelp": "Yana buɗe Shigar da wani, inda sabuwar waya mara intanet take shiga tawagarka daga wannan waya.",
       "intro": "Sabon mutum mai LangQuest a wayarsa yana shiga tawagarka daga wannan waya, ba tare da intanet ba. Zaɓi matsayinsa, nuna masa lambar, sannan ka shigar da shi idan hotunan sun yi daidai.",
       "needsApp": "Dole ne a fara girka LangQuest a sabuwar wayar.",
+      "otherLanguage": "Zai shiga {{language}}. Don shigar da shi wani harshe, fara komawa zuwa wannan harshen a Taswira.",
       "why": {
         "loading": "Ana duba wannan waya…",
         "notInBuild": "Wayoyin Android ne kaɗai za su iya shigar da wani.",

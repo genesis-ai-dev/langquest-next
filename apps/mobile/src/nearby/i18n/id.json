@@ -11,9 +11,6 @@
     "rowSubJoin": "Bagikan pekerjaan dengan rekan tim, atau izinkan orang baru masuk, tanpa internet",
     "rowHelp": "Membuka Berbagi di sekitar, tempat ponsel yang berdekatan saling berbagi pekerjaan tanpa internet.",
     "rowHelpJoin": "Membuka Berbagi di sekitar, tempat ponsel yang berdekatan saling berbagi pekerjaan tanpa internet, dan tempat Anda memberikan aplikasi kepada orang baru serta mengizinkan mereka bergabung dengan tim.",
-    "giveRow": "Berikan LangQuest kepada orang baru",
-    "giveRowSub": "Pasang LangQuest di ponsel mereka, lalu izinkan mereka masuk, tanpa internet",
-    "giveRowHelp": "Membuka Berikan aplikasi, yang mengirim LangQuest ke ponsel orang baru lewat Wi-Fi ponsel ini sendiri, lalu mengizinkan mereka bergabung dengan tim Anda.",
     "why": {
       "loading": "Memeriksa ponsel ini…",
       "notInBuild": "Versi aplikasi ini tidak bisa berbagi di sekitar. Perbarui dari toko aplikasi.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Datang dari ponsel rekan tim"
     },
     "sync": {
-      "holding": "Disimpan untuk rekan tim",
-      "holdingHelp": "Rekaman rekan tim di ponsel ini yang belum ada di server. Rekaman ini diunggah saat ponsel ini online.",
       "deliveryRefused": "Server tidak menerima pekerjaan {{name}} dari ponsel ini: {{reason}}. Pekerjaan itu tetap di sini dan dikirim lagi setiap kali disinkronkan."
     },
     "letIn": {
@@ -239,6 +234,7 @@
       "rowHelp": "Membuka Izinkan seseorang masuk, tempat ponsel baru tanpa internet bergabung dengan tim Anda dari ponsel ini.",
       "intro": "Orang baru yang punya LangQuest di ponselnya bergabung dengan tim Anda dari ponsel ini, tanpa internet. Pilih perannya, tunjukkan kodenya, dan izinkan dia masuk jika gambarnya sama.",
       "needsApp": "Ponsel baru perlu LangQuest terpasang terlebih dahulu.",
+      "otherLanguage": "Dia bergabung dengan {{language}}. Untuk mengizinkan dia masuk ke bahasa lain, beralih dulu ke bahasa itu di Peta.",
       "why": {
         "loading": "Memeriksa ponsel ini…",
         "notInBuild": "Hanya ponsel Android yang bisa mengizinkan seseorang masuk.",

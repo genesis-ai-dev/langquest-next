@@ -24,9 +24,8 @@ export const PASSAGE_MAPS = [
 /** Core's answers that look at every passage in the state: core `READS_EVERY_PASSAGE`. */
 export const READS_EVERY_PASSAGE = [
   'filePlanOf', 'referencedBlobs', 'deriveUploadWork', 'deriveDownloadWork', 'defaultOfflineScope', 'workedBy',
-  'deriveMissingBlobs', 'lostFilesView', 'evictableBlobs', 'offlineByUnit', 'offlineSummary',
-  'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress', 'highlightsFor',
-  'unitsAskedOf', 'waitingOn', 'upNext', 'languageReport'
+  'lostFilesView', 'offlineSummary', 'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress',
+  'highlightsFor', 'unitsAskedOf', 'languageReport'
 ];
 
 /** Files that read every passage, what they read, and why the passages they read are in memory. Paths from the app folder. */
@@ -35,7 +34,6 @@ export const ALLOWED = {
   'src/recording/workspaceModel.ts': { reads: ['kindReviews'], why: "the passage on screen (`unsavedParts`): whether a review of its take already names the draft's parts" },
   'src/passage/passageResources.ts': { reads: ['recordings'], why: "the source audio of the passage's book and chapter, which come into memory with it" },
   'src/sync/lostFilesWords.ts': { reads: ['lostFilesView'], why: "only when no view is given; the alert passes the one worked out from the phone's table" },
-  'src/sync/offline.tsx': { reads: ['offlineByUnit'], why: 'passages not kept offline, counted only while they are on screen' },
   'src/keyTerms/model.ts': { reads: ['takesLinkingTerm'], why: 'called with the passages read in for the term (`passagesLinkingTerm`)' },
   'src/passage/sendTarget.ts': { reads: ['usualTarget'], why: "given each passage's reviewers from the lines, it reads no records" },
   'src/sync/useLanguage.ts': { reads: ['languageLines', 'updatesFor'], why: 'on an empty language, before a session opens' },

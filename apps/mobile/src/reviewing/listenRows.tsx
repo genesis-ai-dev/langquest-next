@@ -25,7 +25,7 @@ import { C, radius, space, target } from '../ui/theme';
 const FIRST_WORDS = 4;
 
 /** A row's notes in the review, with what a screen reader says of them. */
-export type CountOf = (key: string) => { count: number; label: string };
+type CountOf = (key: string) => { count: number; label: string };
 
 /** A row on Listen whose tap opens it and whose hold notes it, with its count of notes beside the arrow; without `onHold`, only the tap. */
 function HoldRow(props: { icon?: 'key'; leading?: ReactNode; label: string; sub: string; help: string; holdHelp: string; count: { count: number; label: string }; highlight?: string;

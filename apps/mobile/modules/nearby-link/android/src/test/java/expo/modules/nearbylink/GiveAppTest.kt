@@ -62,7 +62,7 @@ class GiveAppTest {
   @Test fun theStatusHasExactlyNativeGiveStatussFields() {
     val root = File(System.getProperty("nearby.vectors") ?: "../test-vectors.json").absoluteFile.parentFile
     val ts = File(root, "src/NearbyLinkModule.ts").readText()
-    val body = Regex("export interface NativeGiveStatus \\{([\\s\\S]*?)\\n\\}").find(ts)!!.groupValues[1].replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+    val body = Regex("\\binterface NativeGiveStatus \\{([\\s\\S]*?)\\n\\}").find(ts)!!.groupValues[1].replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
     val fields = Regex("^\\s+(\\w+)\\??:", RegexOption.MULTILINE).findAll(body).map { it.groupValues[1] }.toSet()
     assertTrue(fields.toString(), "joined" in fields)
     assertEquals(fields, GiveApp.IDLE.keys)

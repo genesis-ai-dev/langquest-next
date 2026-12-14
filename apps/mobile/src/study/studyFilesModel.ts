@@ -58,7 +58,7 @@ export function failedNow(failedFor: string | undefined, shown: string | undefin
 }
 
 /** A file a guide names by hash, and the address it gives beside it (FIA's), when it gives one. */
-export interface GuideFile { hash: string; format: string; url?: string }
+interface GuideFile { hash: string; format: string; url?: string }
 
 /**
  * The files a team's own guide names by hash (`study@2`, the guide editor's): each step's audio,

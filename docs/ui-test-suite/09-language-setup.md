@@ -2151,6 +2151,32 @@ Expected:
 
 ---
 
+### SETUP-088 The app stops part way through New language and opens there again
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android · Run: Auto
+
+A phone keeps the open page on each move, so any restart opens it again: a
+store update, a crash, the phone turned off
+(docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md,
+amended 2026-12-09). A browser keeps its page in the address instead.
+
+Preconditions (in addition to the global ones):
+- None.
+
+Steps:
+1. Org home → "New language" → Start. Type the name "Reopen Kilo".
+   Continue, Continue.
+2. Tap "The Bible", then Continue.
+3. Stop the app (no warning, as a store update stops it), then open it.
+4. Tap Back.
+5. ✕, then "Leave".
+
+Expected:
+- After the app opens: New language, "2 of 6 · Content", with "Reopen
+  Kilo" under its title, not My Work.
+- Back: "What will Reopen Kilo translate?", "The Bible" picked.
+
+---
+
 ### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -2214,6 +2240,36 @@ Expected:
   material, book names and numberings are asked for, each once, and no
   document is asked for twice.
 - Start opens "1 of 6 · Language".
+
+### SETUP-087 Reference material: an open kind keeps its heading in view, and a team of two languages sees each language apart
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+An open kind's heading stays at the top while its list scrolls, so one tap
+closes it again; a team that reads two languages sees each kind's rows in
+one part for each language, so one French Bible is not lost among many
+English ones (Caleb 2026-12-10, decision 146 amended 2026-12-10).
+
+Preconditions (in addition to the global ones):
+- Bible Brain answers 18 English Bibles and 2 French ones. (Leave with ✕
+  at the end.)
+
+Steps:
+1. New language → "Start". Type "Mike {run}", tap "Continue", tick
+   "French" too and tap "Continue". Choose the Bible and FIA passages as in
+   SETUP-010.
+2. Open "Bibles".
+3. Open "English". Scroll down the page.
+4. Tap "English" again.
+5. Tap "Bibles" again.
+
+Expected:
+- Step 2: under "Find by name", "English · 0 of 18" and "French · 0 of 2",
+  both closed.
+- Step 3: "French" hides while "English" is open. "Bibles" and, just under
+  it, "English" stay at the top of the page while the Bibles scroll under
+  them.
+- Step 4: "English" closes and "French" shows again.
+- Step 5: "Bibles" closes.
 
 ---
 

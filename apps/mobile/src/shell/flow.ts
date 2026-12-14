@@ -453,9 +453,6 @@ export const EDGES: Edge[] = [
   // header also opens it, and Sync and offline, as chrome (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   e('sync_status', 'share_nearby'),
   e('share_nearby', 'sync_status', 'back'),
-  // App only: Give LangQuest to a new person, from Sync where this phone may give the app (2026-11-30)
-  e('sync_status', 'give_app'),
-  e('give_app', 'sync_status', 'back'),
   // App only: joining without internet (docs/nearby-sync-plan.md 14.1, experimental)
   e('share_nearby', 'let_someone_in'), // tap Let someone in
   e('let_someone_in', 'share_nearby', 'back'),
@@ -525,4 +522,9 @@ export function edgeFor(from: NodeId, to: NodeId): Edge | undefined {
 /** A screen's name, for the browser tab and headers that name a screen (the demo's titles), in the language showing. */
 export function screenTitle(id: ScreenId): string {
   return t(`screens.${id}`);
+}
+
+/** A screen's name as the web app's tab shows it (web/webPaths.ts names its address). */
+export function titleFor(screen: ScreenId): string {
+  return `${screenTitle(screen)} · LangQuest`;
 }

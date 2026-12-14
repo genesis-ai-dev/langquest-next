@@ -67,7 +67,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts as checked out, for the steps after Claude
         if: env.HAS_TEAM_TOKEN == 'true'
-        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs "$RUNNER_TEMP/ask/"
+        run: mkdir -p "$RUNNER_TEMP/ask" && cp scripts/card-questions.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"
       - name: The questions that wait
         id: fetch
         if: env.HAS_TEAM_TOKEN == 'true'
@@ -84,7 +84,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -103,7 +103,7 @@ jobs:
         if: steps.web.outputs.web == '1'
         timeout-minutes: 15
         continue-on-error: true
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}
@@ -137,7 +137,7 @@ jobs:
         continue-on-error: true
         env:
           PROD_READ_RELAY: http://127.0.0.1:47615
-        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
           github_token: ${{ github.token }}

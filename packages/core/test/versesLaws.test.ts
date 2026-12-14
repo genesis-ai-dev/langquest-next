@@ -3,7 +3,7 @@ import type { AnyEvent } from '../src/events';
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState } from '../src/state';
 import {
-  cardVerseEvents, derivePartVerses, markForSpan, partMarksFor, settlePartMarks, skippedVerses, tapPart, versesStillToLabel,
+  cardVerseEvents, derivePartVerses, markForSpan, partMarksFor, settlePartMarks, skippedVerses, tapPart,
   type PartMark,
 } from '../src/verses';
 
@@ -65,8 +65,9 @@ describe('part verse labels', () => {
           expect(d.labels[g.before]).not.toBeNull();
           for (let v = g.s; v <= g.e; v++) seen[v]!++;
         }
-        const rest = versesStillToLabel(d.labels, count);
-        if (rest) for (let v = rest.s; v <= rest.e; v++) seen[v]!++;
+        // Still to label: the verses after the last label.
+        const last = Math.max(-1, ...d.labels.map((l) => (l ? l.e : -1)));
+        for (let v = last + 1; v < count; v++) seen[v]!++;
         expect(seen).toEqual(new Array(count).fill(1));
       }),
       { numRuns: 300 },
@@ -122,12 +123,9 @@ describe('part verse labels', () => {
     expect(settlePartMarks(marks, 0, 7)?.cleared).toEqual([1]);
   });
 
-  it('versesStillToLabel and skippedVerses on small tables', () => {
+  it('skippedVerses on small tables', () => {
     const labels = derivePartVerses([{ t: 'next' }, null, { t: 'set', s: 3, e: 4 }], 7).labels;
     expect(skippedVerses(labels)).toEqual([{ s: 1, e: 2, before: 2 }]);
-    expect(versesStillToLabel(labels, 7)).toEqual({ s: 5, e: 6 });
-    expect(versesStillToLabel(labels, 5)).toBeNull();
-    expect(versesStillToLabel([null, null], 3)).toEqual({ s: 0, e: 2 });
     expect(skippedVerses([null])).toEqual([]);
     // A join never counts as skipping, and a chosen verse above the cursor does not move it back.
     expect(skippedVerses(derivePartVerses([{ t: 'next' }, { t: 'join' }], 3).labels)).toEqual([]);

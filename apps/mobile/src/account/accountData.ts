@@ -56,7 +56,7 @@ export async function recordUserSetting(actorId: string, type: 'v1.LanguagesKnow
   await queueAccountAction(actorId, 'user_event', { type, payload }, `${actorId}:${type}:${Crypto.randomUUID()}`);
 }
 /** A language listed on Explore (`public_languages`, written by the projection worker). */
-export interface PublicLanguage {
+interface PublicLanguage {
   org_id: string; language_id: string; name: string; code: string;
   translated_pct: number; updated_at: string; license: string;
 }

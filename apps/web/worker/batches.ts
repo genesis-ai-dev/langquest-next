@@ -1,5 +1,5 @@
 /** Webhook organizations woken at once by the catch-up; each wake starts a Durable Object. */
-export const POKES_AT_ONCE = 20;
+const POKES_AT_ONCE = 20;
 
 /**
  * Wake `orgs` a batch at a time, so a hundred webhook organizations do not

@@ -5,11 +5,11 @@
 // Text, status and history of the open language are here once its first
 // download has filled every passage in (decisions.md 147; until then the Map
 // says it is downloading, and a passage not reached yet shows its line); audio
-// (core `offlineByUnit`) and, on a phone, study pictures and audio
+// (core `offlineCountsOf`) and, on a phone, study pictures and audio
 // (study/studyFiles.ts) are here only for passages kept offline. The worry this
 // answers: someone browses passages online, plays their audio, and finds out
 // in the field that none of it came along.
-import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
+import { unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -22,9 +22,10 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
-import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
+import { sentences, withStudy, type KeptOffline } from './offlineText';
+import { useKeptCountOf } from './useKeptOffline';
 import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
-import { useReferenceRevision } from './useOfflineSummary';
+import { useReferenceOf } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
 import { useLayout } from '../ui/useLayout';
@@ -49,12 +50,11 @@ import { useRoom } from './useRoom';
  * count has this passage in it. A passage the count leaves out is not kept.
  */
 function useOffline(ctx: Ctx, unitId: string): KeptOffline | 'checking' {
-  const counted = keptOfflineMap(ctx);
-  const { keptOffline, keptUnits } = ctx.language.blobs;
-  useReferenceRevision();
-  if (!keptOffline) return 'checking';
-  const u = counted.get(unitId);
-  if (u) return u;
+  const counted = useKeptCountOf(ctx, unitId);
+  const { keptUnits } = ctx.language.blobs;
+  useReferenceOf(unitId);
+  if (counted === null) return 'checking';
+  if (counted) return withStudy(counted, unitId);
   // Just kept: the count has not caught up with it yet.
   return keptUnits.has(unitId) ? 'checking' : NOT_KEPT;
 }
@@ -122,7 +122,7 @@ export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: strin
   const u = useOffline(ctx, unitId);
   const offline = isOffline(ctx.language.online);
   const nearby = useNearbyCanRun();
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby });
+  const look = offlineLook(u, { offline, downloading: useComing([unitId]), nearby });
   const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   return (
@@ -152,7 +152,7 @@ export function PassageOfflineBar(props: { ctx: Ctx; unitId: string }) {
   const nearby = useNearbyCanRun();
   // Offline, why it still waits, as the book's line says it (docs/book-download-plan.md).
   const wait = usePassageWait(ctx, unitId);
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby, wait });
+  const look = offlineLook(u, { offline, downloading: useComing([unitId]), nearby, wait });
   const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   const tone = toneOf(look.kind);
@@ -244,7 +244,7 @@ function KeepSheet(props: { ask: KeepAsk | null; videos: KeepVideos | null; visi
 const NO_UNITS: readonly string[] = [];
 
 /** A book's videos in its download sheet: how many, how long, how big, and this person's switch where the admin lets each choose. */
-export interface KeepVideos { cost: VideoCost; admin: VideoDownloads; on: boolean; set: (on: boolean) => void }
+interface KeepVideos { cost: VideoCost; admin: VideoDownloads; on: boolean; set: (on: boolean) => void }
 
 function VideosRow(props: { videos: KeepVideos }) {
   const { cost, admin, on, set } = props.videos;
@@ -408,7 +408,7 @@ export function GroupOfflineBar(props: {
 }
 
 /** Offline, a teammate in range whose phone holds what a book or section lacks: the download from it (map/useBookTeammate.native.ts). */
-export type TeammateOffer = { label: string; help: string; onPress: () => void };
+type TeammateOffer = { label: string; help: string; onPress: () => void };
 
 /**
  * What a book's or an outline section's download does at a tap, and the sheets it opens: one flow for the book's card

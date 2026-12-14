@@ -230,27 +230,6 @@ test('WEB-008 Crumbs show only on wide windows @wide', async ({ page }) => {
   // Alpha's report has the crumb "Reports" (RPT-013).
 });
 
-test('WEB-009 Sync\'s tiles, under Details, in one row on a wide window @wide', async ({ page }) => {
-  const w = world();
-  await openAs(page, w, 'TRANS');
-  await openSync(page);
-  const labels = ['waiting to upload', 'refused by the server', 'latest confirmed', 'local checkpoint'];
-  const tiles = ['waiting', 'refused', 'confirmed', 'checkpoint'].map((id) => page.getByTestId(`sync-tile-${id}`).locator('visible=true').first());
-  await expect(tiles[0]!).toBeVisible();
-  const boxes = await Promise.all(tiles.map((t) => t.boundingBox()));
-  for (const b of boxes) expect(Math.abs(b!.y - boxes[0]!.y)).toBeLessThan(4);
-  // Labels are not cut off: each fits its tile.
-  for (const l of labels) {
-    const el = page.getByText(l, { exact: true }).locator('visible=true').first();
-    expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => {
-    const narrow = await Promise.all(tiles.map((t) => t.boundingBox()));
-    return Math.abs(narrow[0]!.y - narrow[1]!.y) < 4 && narrow[2]!.y > narrow[0]!.y + 10;
-  }, { message: 'two by two at phone width' }).toBe(true);
-});
-
 test('WEB-010 Where the tabs show @wide', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'TRANS');

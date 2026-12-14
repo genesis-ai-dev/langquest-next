@@ -10,7 +10,7 @@ import { EVENT_PRIVILEGE, ORG_EVENT_TYPES } from './org';
  * moves an entry here. A Have from a teammate parses to the same shape, and it
  * only says what to send.
  */
-export interface NearbyVectorEntry {
+interface NearbyVectorEntry {
   mark: number;
   ahead: readonly (readonly [from: number, to: number])[];
 }

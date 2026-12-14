@@ -13,7 +13,7 @@ import { Disclosure, Group, Ico, Row } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
-import { isEarlierSection, numberedLike } from './earlierSections';
+import { isEarlierSection } from './earlierSections';
 import { useEarlierSections } from './useEarlierSections';
 
 /** At the top of an earlier section's page: what it is, and the sections its verses are in now. */

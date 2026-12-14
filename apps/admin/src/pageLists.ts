@@ -455,7 +455,9 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   // A failure bar's panel (pageReleaseLineErr.ts): 50 more records of a kind, and its records as JSON.
   'data-rl-emore', 'data-rl-ecopy',
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
-  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json'];
+  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json',
+  // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
+  'data-upmode', 'data-upsize', 'data-uplang'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

@@ -1,3 +1,4 @@
+import { undoTargetOf } from '@langquest-next/core';
 import { WriteQueue } from './writeQueue';
 import { nearbyBudgetOf, passIdOfChain, type EventStore, type KeptKind, type KeptRecord, type LocalEvent, type NearbyAttestRow, type NearbyBatchRow, type NearbyClaimableBound, type NearbyUse, type WriteBatch } from './types';
 
@@ -159,9 +160,8 @@ export class MemoryStore implements EventStore {
     const targets = new Set(targetIds);
     return this.stream(orgId, streamId).filter(({ event: e, status }) => {
       if (status !== 'nearby') return false;
-      const p = e.payload as Record<string, unknown>;
-      const named = e.type === 'v1.ReviewWithdrawn' ? p['reviewId'] : e.type === 'v1.NoteWithdrawn' ? p['noteId'] : e.type === 'v1.DepartureUndone' ? p['departureId'] : undefined;
-      return typeof named === 'string' && targets.has(named);
+      const named = undoTargetOf(e);
+      return named !== null && targets.has(named);
     });
   }
 
@@ -250,6 +250,10 @@ export class MemoryStore implements EventStore {
 
   async pendingCountBy(orgId: string, streamId: string, actorId: string): Promise<number> {
     return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).length;
+  }
+
+  async pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]> {
+    return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).map((e) => e.event.id);
   }
 
   async count(orgId: string, streamId: string): Promise<number> {

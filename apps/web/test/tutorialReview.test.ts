@@ -15,8 +15,8 @@ const OPEN = '0d000000-0000-4000-8000-000000000002';
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const part = (o: unknown) => b64(new TextEncoder().encode(JSON.stringify(o)));
 const params = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' } as const;
-const github = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
-const stranger = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
+const github = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
+const stranger = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
 const jwk = { ...(await crypto.subtle.exportKey('jwk', github.publicKey)), kid: 'k1' };
 
 const goodClaims = {

@@ -34,3 +34,5 @@ which runs only once a store build sets app.json's `checkAutomatically` to
 `NEVER`; until then expo-updates looks at each start by itself, as above
 (2026-11-24-a-lost-or-short-copy-is-taken-again-and-updates-wait). The first
 launch after install still waits as above, and holds no copy then.
+
+Amended (2026-12-10, Carl Sauder): the hook moved out of the shell with the app's other update code; it is now `apps/mobile/src/appVersion/useFirstLaunchUpdate.ts`. What it does is unchanged.

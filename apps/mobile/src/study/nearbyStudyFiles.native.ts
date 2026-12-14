@@ -30,13 +30,13 @@ const RECHECK_MS = 5 * 60 * 1000;
  * The most one file on a teammate's word may be: FIA sends low-resolution pictures and short step
  * audio. Bytes no hash holds to anything are kept small (security review, 2026-11-24).
  */
-export const STUDY_LINK_MAX_BYTES = 8 * 1024 * 1024;
+const STUDY_LINK_MAX_BYTES = 8 * 1024 * 1024;
 /**
  * Room for files on a teammate's word that this language's kept passages need, apart from the
  * spare room the rest share: a kept passage's pictures and step audio still come once the spare
  * room is used, and are bounded all the same (2026-11-24).
  */
-export const STUDY_LINK_NEEDED_BYTES = 512 * 1024 * 1024;
+const STUDY_LINK_NEEDED_BYTES = 512 * 1024 * 1024;
 
 let given: Promise<Set<string>> | null = null;
 /** The list once read, for the counts a session works out at once; null until then. */
@@ -77,7 +77,7 @@ const ascii = (b: Uint8Array, at: number, text: string) => [...text].every((c, i
  * Do these bytes begin as a file of this kind does? A teammate's bytes for a picture or audio are
  * shown and played by the phone's own decoders: anything else is refused before it is kept.
  */
-export function looksLike(ext: string, b: Uint8Array): boolean {
+function looksLike(ext: string, b: Uint8Array): boolean {
   const frame = b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0;
   switch (ext) {
     case 'jpg': case 'jpeg': return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
@@ -110,7 +110,7 @@ const here = (url: string) => studyFolder.present.get(studyFolder.nameOf(url));
  * Of these addresses, those their source refused and when, by this phone's clock, that are not here: what this phone
  * tells a teammate's over nearby (2026-12-01).
  */
-export function studyRefusedOf(urls: readonly string[]): { url: string; at: number }[] {
+function studyRefusedOf(urls: readonly string[]): { url: string; at: number }[] {
   return urls.flatMap((url) => {
     const at = studyFolder.refused.get(url);
     return at === undefined || here(url) !== undefined ? [] : [{ url, at }];
@@ -122,7 +122,7 @@ export function studyRefusedOf(urls: readonly string[]): { url: string; at: numb
  * refusal heard here, they stop counting as files to come. Each keeps the teammate's time, never later than now, so
  * once online the address is asked again a day after the teammate's phone was refused, as its own would be.
  */
-export function noteStudyRefused(list: readonly { url: string; at: number }[]): void {
+function noteStudyRefused(list: readonly { url: string; at: number }[]): void {
   if (!studyFolder.dir()) return;
   const now = Date.now();
   let grew = false;
@@ -143,7 +143,7 @@ export function noteStudyRefused(list: readonly { url: string; at: number }[]): 
  * so a file the folder's clearing deleted no longer counts against it. Until the list of them is
  * read it counts none; none can be kept until it is read (`adopt`), so none is kept past the room.
  */
-export function studyLinkRoom(): { spareLeft: number; wordLeft: number; neededWordLeft: number } {
+function studyLinkRoom(): { spareLeft: number; wordLeft: number; neededWordLeft: number } {
   const needed = neededNow();
   const neededNames = new Set([...needed].map(studyFolder.nameOf));
   let used = 0;

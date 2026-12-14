@@ -5,7 +5,7 @@
 // and is shown.
 import { button, deviceEvents, expect, expectSyncIdle, openAs, screenText, syncNow, test, text, useWorld } from './support';
 import {
-  atA, caughtUp, eventsHere, openRecord, openSync, passageAs, quietReloads, recordAndPublish, setMembership, setOffline, syncChip, tile, toTab
+  atA, caughtUp, logHere, openRecord, openSync, passageAs, quietReloads, recordAndPublish, setMembership, setOffline, syncChip, toTab
 } from './sync-helpers';
 
 const world = useWorld();
@@ -25,8 +25,8 @@ test('SYNC-018 Work refused after removal is kept and shown @p0', async ({ page,
   const mine = (await deviceEvents(page, A.orgId, A.languageId)).filter((e) => e.status === 'pending');
   expect(mine.length).toBeGreaterThan(0);
   await openSync(page);
-  await expect.poll(() => eventsHere(page)).toBeGreaterThan(0);
-  const before = await eventsHere(page);
+  const before = (await logHere(page, w)).all;
+  expect(before).toBeGreaterThan(0);
 
   // Device 2 (COORD) takes TRANS out of LANG-A, their only assignment.
   await setMembership(w, 'COORD', 'TRANS', { remove: atA(w) });
@@ -52,11 +52,11 @@ test('SYNC-018 Work refused after removal is kept and shown @p0', async ({ page,
   await toTab(page, 'work');
   await expect(syncChip(page)).toHaveAccessibleName(/^Not syncing/, { timeout: 30_000 });
   await syncChip(page).click();
-  await expect.poll(() => tile(page, 'refused by the server')).toBeGreaterThan(0);
-  const refused = await tile(page, 'refused by the server');
+  const { refused, waiting, all } = await logHere(page, w);
+  expect(refused).toBeGreaterThan(0);
   await expect(button(page, new RegExp(`^Refused by the server\\. ${refused} changes?$`))).toBeVisible();
-  expect(await tile(page, 'waiting to upload')).toBe(0);
-  expect(await eventsHere(page)).toBeGreaterThanOrEqual(before);
+  expect(waiting).toBe(0);
+  expect(all).toBeGreaterThanOrEqual(before);
   await expect(text(page, 'The server refused this account for this organization.')).toBeVisible();
   // Me's Sync and offline row says so.
   await toTab(page, 'me');

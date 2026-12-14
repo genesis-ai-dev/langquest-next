@@ -20,7 +20,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   create_account: { emits:['v1.TermsAccepted'],rpcs:['record_user_event','save_profile'] },
   welcome: { emits:['v1.VisionSeen'],rpcs:['record_user_event'] },
   // What came over from v2 and what is on its way (welcomeBack.ts, demo ADR-043).
-  welcome_back: { emits:['v1.VisionSeen'],rpcs:['record_user_event','v2_welcome'],reads:['highlightsFor'] },
+  welcome_back: { emits:['v1.VisionSeen'],rpcs:['record_user_event','v2_welcome'],reads:['highlightsOf'] },
   // A new organization's stream (createOrg.ts) and the welcome it skips
   // (markWelcomed). Its languages are added afterwards from Getting started
   // (ONB-5), each with a stream of its own (decisions.md 63).
@@ -33,8 +33,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // "A phone of mine was lost or taken" is `lost` on that same call, which revokes the person's nearby keys first.
   new_password: { emits:['v1.TermsAccepted'],rpcs:['record_user_event'] },
   explore_home: { reads:['public_languages'] },
-  // People asking to join show under a coordinator's Get ready card (decision 71).
-  my_work: { reads:['highlightsFor','waitingOn','derivePassage','upNext','recommendedFor','join_requests','profiles'] },
+  // People asking to join show under a coordinator's Get ready card (decision 71). The lists are read off each
+  // passage's line (decisions.md 143), the Get ready card as the language page reads it (useReadySummary).
+  my_work: { reads:['highlightsOf','waitingOf','upNextOf','recommendedFor','deriveFlow','join_requests','profiles','notifications'] },
   status_home: { reads:['languageProgress'] },
   // A section whose divisions changed since it was recorded is marked (earlier.tsx, decision 80):
   // the numberings come from the library.

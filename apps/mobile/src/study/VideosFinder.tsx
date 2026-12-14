@@ -2,7 +2,7 @@
 // videos (videosAhead.ts says why), and tells the screen what it found. It draws nothing.
 import { useEffect } from 'react';
 import type { Ctx } from '../shell/ctx';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import type { KeptVideos } from './keptVideosModel';
 import type { GuidesLookedUp } from './useKeptVideos';
 

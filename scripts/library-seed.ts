@@ -69,7 +69,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 import {
-  bookOrder, canonicalJson, convertWay, DEFAULT_KINDS, encodeHlc, FIA_PERICOPES, FLOWS, kindOfDoc, missingMappings, numberingOf, ORG_STREAM, paratextMappings, parseRef,
+  bookOrder, canonicalJson, convertWay, DEFAULT_KINDS, encodeHlc, FIA_PERICOPES, FLOWS, kindOfDoc, missingMappings, numberingOf, ORG_STREAM, paratextMappings, parseRef, publishToLibrary, setLibrarySharing,
   USFM_BOOKS, usfmOf, validateDoc, withDeps,
   type AnyEvent, type CollectionDoc, type FlowDoc, type LabelsDoc, type LibraryDoc, type LibraryKind, type NamesDoc, type StudyDoc, type StudyDoc2,
   type TemplateBook, type TemplateDocV1, type TemplateDocV2, type VersificationDoc
@@ -609,17 +609,23 @@ const short = (value: unknown) => createHash('sha256').update(canonicalJson(valu
  */
 export function seedEvents(build: SeedBuild, now: number): AnyEvent[] {
   let counter = 0;
-  const envelope = (id: string, type: string, payload: Record<string, unknown>) => ({
+  const envelope = (id: string, type: string, payload: unknown) => ({
     id, type, orgId: SEED_ORG.id, streamId: ORG_STREAM, actorId: 'service', deviceId: 'library-seed',
     hlc: encodeHlc(now, counter++, 'library-seed'), payload
   }) as unknown as AnyEvent;
   const out: AnyEvent[] = [envelope(`seed:${SEED_ORG.id}:created`, 'v1.OrgCreated', { name: SEED_ORG.name })];
   for (const it of build.items) {
-    const defined = { itemId: it.itemId, kind: it.kind, name: it.name, description: it.description };
-    const sharing = { itemId: it.itemId, kind: it.kind, shared: true, subscribable: true };
-    out.push(envelope(`seed:${it.itemId}:defined:${short(defined)}`, 'v1.LibraryItemDefined', defined));
-    out.push(envelope(`seed:${it.itemId}:${it.docHash}`, 'v1.LibraryVersionPublished', { itemId: it.itemId, kind: it.kind, docHash: it.docHash }));
-    out.push(envelope(`seed:${it.itemId}:sharing:${short(sharing)}`, 'v1.LibrarySharingSet', sharing));
+    // Core's library commands build them (orgCommands.ts), as the app and the admin API do; from no fold, so every one is there.
+    const item = { itemId: it.itemId, kind: it.kind };
+    const specs = [
+      ...publishToLibrary(null, { ...item, name: it.name, description: it.description, docHash: it.docHash }),
+      ...setLibrarySharing(null, { ...item, shared: true, subscribable: true })
+    ];
+    for (const s of specs) {
+      const id = s.type === 'v1.LibraryVersionPublished' ? `seed:${it.itemId}:${it.docHash}`
+        : `seed:${it.itemId}:${s.type === 'v1.LibraryItemDefined' ? 'defined' : 'sharing'}:${short(s.payload)}`;
+      out.push(envelope(id, s.type, s.payload));
+    }
   }
   return out;
 }

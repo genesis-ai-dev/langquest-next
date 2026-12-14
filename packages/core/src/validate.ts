@@ -521,7 +521,7 @@ export function idAuthor(id: string): string | null {
 const VERSE_REF = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/;
 
 /** "15:4" -> 15004, for ordering; null when it is not chapter:verse. */
-export function verseRefOrder(ref: unknown): number | null {
+function verseRefOrder(ref: unknown): number | null {
   if (typeof ref !== 'string' || !VERSE_REF.test(ref)) return null;
   const [c, v] = ref.split(':').map(Number) as [number, number];
   return c * 1000 + v;

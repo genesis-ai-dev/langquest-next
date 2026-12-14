@@ -1,6 +1,7 @@
 import { isHash, objectMemberNameIn, type AnyEvent } from '@langquest-next/core';
 import { isBase64url, NEARBY_BATCH_MAX_EVENTS, nearbyPayloadError, parseVector, utf8Encode, type ChainLink, type NearbyVector } from '@langquest-next/core/nearby';
 import { NEARBY_MESSAGE_MAX, type HostDetails } from './nearbyLink';
+import { isPacked, unpackMessage } from './nearbyPack';
 
 /**
  * The messages between two phones (docs/nearby-sync-plan.md 5.12). UTF-8 JSON on a
@@ -389,8 +390,11 @@ export function encodeMessage(m: Message): Uint8Array {
 }
 
 /** Never throws. Member names are refused everywhere but inside events, which the door refuses one at a time. */
-export function parseMessage(bytes: Uint8Array): ParsedMessage {
-  if (bytes.length > NEARBY_MESSAGE_MAX) return { kind: 'malformed', reason: 'too large' };
+export function parseMessage(sent: Uint8Array): ParsedMessage {
+  if (sent.length > NEARBY_MESSAGE_MAX) return { kind: 'malformed', reason: 'too large' };
+  // One a teammate packed for the Bluetooth pipe (nearbyPack.ts), which is no larger unpacked than a plain one may be.
+  const bytes = isPacked(sent) ? unpackMessage(sent) : sent;
+  if (bytes === null) return { kind: 'malformed', reason: 'badly packed' };
   const text = utf8Decode(bytes);
   if (text === null) return { kind: 'malformed', reason: 'not UTF-8' };
   let raw: unknown;

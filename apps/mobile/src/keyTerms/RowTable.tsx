@@ -17,7 +17,7 @@ import { C, radius, space, target, type as T } from '../ui/theme';
 import { wordName } from './sharedName';
 
 /** A word in a cell: what it says, or its recording's length when it is only said. */
-export interface RowTableWord {
+interface RowTableWord {
   termId: string;
   label: string;
   recording?: { durationMs: number };

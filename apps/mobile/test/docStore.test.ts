@@ -250,6 +250,34 @@ describe('loadDocs', () => {
   });
 
   // New language's hooks asked for every shared template twice at once, and on a slow tablet held its first page (2026-12-09).
+  it('tells the screens when a document comes, and not when every one asked for is here already', async () => {
+    // Why: a screen that opens asks for the documents it shows, and each time all of them were told, so opening one
+    // redrew the whole of the one under it (2026-12-11).
+    const first = await store();
+    const v = await first.prepareDoc(versification);
+    const t = await first.prepareDoc(timing(v.hash));
+    await first.keepNewDoc('org1', v.text, v.hash);
+    const s = await store();
+    const heard = vi.fn();
+    s.onDocs(heard);
+    fake.get.mockImplementation(async (_org, hashes) => ({ data: hashes.includes(t.hash) ? [{ hash: t.hash, body: t.text }] : [], error: null }));
+    await s.loadDocs('org1', [v.hash]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await s.loadDocs('org1', [v.hash]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await s.loadDocs('org1', [t.hash]);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(s.docsTold()).toBe(2);
+    // One read from this phone with nobody told is told with the next that are asked for.
+    const later = await store();
+    const heardLater = vi.fn();
+    later.onDocs(heardLater);
+    await later.heldDoc(v.hash);
+    expect(heardLater).not.toHaveBeenCalled();
+    await later.loadDocs('org1', [v.hash]);
+    expect(heardLater).toHaveBeenCalledTimes(1);
+  });
+
   it('reads asking at once for the same documents ask the server once, and each is given them', async () => {
     const s = await store();
     const v = await s.prepareDoc(versification);
@@ -296,6 +324,35 @@ describe('loadDocs', () => {
     fake.get.mockResolvedValueOnce({ data: [{ hash: v.hash, body: v.text }], error: null });
     expect((await again.loadDocs('org1', [v.hash])).size).toBe(1);
     expect(fake.get).toHaveBeenCalledTimes(2);
+  });
+
+  // An opened passage's guide waited for every kept passage's guides, or every Bible others share, to come first (Carl, 2026-12-10).
+  it('a first read does not wait behind a longer read of the same documents, which then leaves out what came', async () => {
+    const s = await store();
+    const guide = await s.prepareDoc(versification);
+    const again = await store();
+    const many = [...Array.from({ length: 250 }, (_, i) => sha(`missing ${i}`)), guide.hash];
+    const answers: (() => void)[] = [];
+    fake.get.mockImplementation((_org, hashes) => new Promise((done) => {
+      answers.push(() => done({ data: hashes.includes(guide.hash) ? [{ hash: guide.hash, body: guide.text }] : [], error: null }));
+    }));
+    const long = again.loadDocs('org1', many);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const first = again.loadDocs('org1', [guide.hash], { first: true });
+    const alike = again.loadDocs('org1', [guide.hash], { first: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    // The guide alone, while the long read's first hundred are still on their way.
+    expect(fake.get.mock.calls.map(([, hashes]) => hashes.length)).toEqual([100, 1]);
+    answers[1]!();
+    expect([(await first).size, (await alike).size]).toEqual([1, 1]);
+    answers[0]!();
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[2]!();
+    // The last of the long read's hundreds is the fifty without the guide; it is given the guide all the same.
+    await vi.waitFor(() => expect(answers).toHaveLength(4));
+    answers[3]!();
+    expect(fake.get.mock.calls.map(([, hashes]) => hashes.length)).toEqual([100, 1, 100, 50]);
+    expect([...(await long).keys()]).toEqual([guide.hash]);
   });
 
   it('asks a hundred at a time, one request after another, and none after a refusal', async () => {

@@ -4,14 +4,14 @@
 // sheet of the three choices (Caleb, 2026-12-07): always, never (no switch for
 // anyone), or each person chooses on their phone, on until they turn it off.
 // Until an admin chooses, it is never (Caleb, 2026-12-09).
-import { newCommandId, VIDEO_DOWNLOADS, videoDownloadsOf, type EventSpec, type VideoDownloads } from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
+import { VIDEO_DOWNLOADS, videoDownloadsOf, type VideoDownloads } from '@langquest-next/core';
 import { useState } from 'react';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
 import { Group, Ico, Row, Sheet } from '../ui/kit';
 import { C } from '../ui/theme';
+import { referenceEvents } from './referenceCommands';
 
 const LABEL: Record<VideoDownloads, () => string> = {
   person: () => t('videoDownloads.person'), always: () => t('videoDownloads.always'), never: () => t('videoDownloads.never')
@@ -27,8 +27,7 @@ export function VideoDownloadsRow(props: { ctx: Ctx; may: boolean }) {
   const choose = async (to: VideoDownloads) => {
     setOpen(false);
     if (to === now) return;
-    const spec = { id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), type: 'v1.VideoDownloadsSet', payload: { downloads: to } } as EventSpec;
-    await ctx.act([spec], t('videoDownloads.saved', { choice: LABEL[to]() })).catch(() => undefined); // ctx.act has said "Not saved" and why
+    await ctx.act(referenceEvents(ctx.session.actorId, [{ type: 'v1.VideoDownloadsSet', payload: { downloads: to } }]), t('videoDownloads.saved', { choice: LABEL[to]() })).catch(() => undefined); // ctx.act has said "Not saved" and why
   };
   return (
     <>

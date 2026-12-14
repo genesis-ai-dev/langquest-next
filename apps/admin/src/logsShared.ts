@@ -5,7 +5,7 @@
 
 /** Lines one answer holds at most; the newest are kept, where the failure usually is. */
 export const LOGS_MAX_LINES = 2_000;
-export const LOGS_MAX_LINE = 2_000;
+const LOGS_MAX_LINE = 2_000;
 export const LOGS_MAX_MINUTES = 24 * 60;
 
 /** `first`: the lines are the first of the answer (`head`), not the newest (`tail`). */
@@ -76,13 +76,15 @@ export const need = (token: string | undefined, name: string, what: string): str
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
 /**
- * The gate's status when a provider refuses: a provider's 404 stays 404,
- * because the reader asked for a run, job, build or path that is not there.
- * Anything else (a refused key, the provider failing) is the gate's own 502.
- * A 404 passed on as 502 made the watch count Claude's reads of a missing
- * GitHub run as the ops dashboard's server errors (LAN-327).
+ * What the gate answers when a provider did not give what was asked: 404
+ * when the provider says the thing is not there (a run, a job or a build
+ * that GitHub, Cloudflare or EAS does not hold, or a log GitHub no longer
+ * keeps), 502 for anything else (a refused key, a provider that failed).
+ * A missing record is the asker's mistake, not the gate's: answered as 502,
+ * each such read by an agent team counted as a server error of the ops
+ * dashboard (LAN-327).
  */
-export const providerStatus = (status: number): number => (status === 404 ? 404 : 502);
+export const providerStatus = (status: number): number => (status === 404 || status === 410 ? 404 : 502);
 
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });

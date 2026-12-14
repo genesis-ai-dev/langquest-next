@@ -101,7 +101,7 @@ export function nextStep(held: HeldInvite | null, actorId: string | null, now: n
   }
 }
 
-export type DeadReason = 'expired' | 'used' | 'not_found' | 'retired';
+type DeadReason = 'expired' | 'used' | 'not_found' | 'retired';
 
 type Outcome =
   | { kind: 'joined'; orgId: string }

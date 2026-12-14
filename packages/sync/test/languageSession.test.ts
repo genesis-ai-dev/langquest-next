@@ -186,6 +186,28 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.close();
   });
 
+  it('tells screens as a passage starts or stops uploading, not with each of its files', async () => {
+    // Why: every download button on a list read the set, and redrew twice for each file.
+    const going: (() => void)[] = [];
+    const { files, open } = phone({ upload: async () => { await new Promise<void>((r) => going.push(r)); } });
+    const session = await open();
+    session.start();
+    for (const h of ['h1', 'h2', 'h3']) files.put(h, 10);
+    await session.append('v1.UnitAdded', unit('Luke 1'));
+    await session.append('v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: ['h1', 'h2', 'h3'].map((hash) => ({ hash, durationMs: 1000, format: 'm4a' as const })) });
+    const told = new Set<ReadonlySet<string>>();
+    session.subscribe(() => { told.add(session.status.uploading); });
+    session.triggerUpload();
+    for (let file = 0; file < 3; file++) {
+      await until(() => going.length === file + 1);
+      expect(session.status.uploading).toEqual(new Set(['Luke 1']));
+      going[file]!();
+    }
+    await until(() => session.status.uploading.size === 0);
+    expect([...told].map((passages) => [...passages])).toEqual([[], ['Luke 1'], []]);
+    session.close();
+  });
+
   it('counts what waits as people count their work: a passage for a recording and its events, one for laying out passages (docs/decisions/2026-12-01-sync-counts-work-by-passage.md)', async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => { release = r; });
@@ -520,6 +542,38 @@ describe('LanguageSession: what tells a screen to redraw', () => {
     await until(() => session.status.revision >= before + 5);
     await new Promise((r) => setTimeout(r, 20));
     expect(seen.every((keys) => !keys.split(',').includes('saving'))).toBe(true);
+    session.close();
+  });
+
+  it('counts what is offline while files keep coming down, not only once they pause', async () => {
+    const { files, open } = phone();
+    const session = await open();
+    session.start();
+    await session.append('v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h0', durationMs: 1000, format: 'm4a' }] });
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 0);
+    let n = 0;
+    const coming = setInterval(() => files.put(`h${n++}`, 10), 50);
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 1);
+    clearInterval(coming);
+    session.close();
+  });
+
+  it('a count that finds nothing changed tells nobody, and one that moved keeps every other passage\'s count', async () => {
+    const { files, open } = phone();
+    const session = await open();
+    session.start();
+    for (const n of [1, 2]) await session.append('v1.RecordingAdded', { recordingId: `r${n}`, unitId: `Luke ${n}`, kind: 'target', cards: [{ hash: `h${n}`, durationMs: 1000, format: 'm4a' }] });
+    await until(() => session.status.keptOffline?.size === 2);
+    const before = session.status;
+    files.put('nobodys', 10);
+    await until(() => session.status.present.has('nobodys'));
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(session.status.keptOffline).toBe(before.keptOffline);
+    expect(session.status.offlineSummary).toBe(before.offlineSummary);
+    expect(session.status.scope).toBe(before.scope);
+    files.put('h1', 10);
+    await until(() => session.status.keptOffline?.get('Luke 1')?.here === 1);
+    expect(session.status.keptOffline?.get('Luke 2')).toBe(before.keptOffline?.get('Luke 2'));
     session.close();
   });
 });

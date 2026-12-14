@@ -3,14 +3,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, FAMILIES, fetchEvidence, FIX_LIMITS, FIX_MAX,
-  fixBody, fixBranch, fixComment, fixRefusal, grewComment, isClosed, issueDescription, KEY, keysIn, LABEL, leaks, linearKept, LIMITS, linearClient, lookedOf, mergesOf,
-  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, PREFIX, privateOf, redact, statesToSend, updateComment, when, withEvidence,
-  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, PROBE_MAX, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
-  backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, maskLine, MOMENT_READS, savedRead, saveLogs,
+  API, AUDIENCE, branchComment, checkDecisions, checkFix, checkResults, EVIDENCE_PHONES, evidencePlan, factsOf, fetchEvidence, FIX_LIMITS, FIX_MAX,
+  fixBody, fixBranch, fixComment, fixRefusal, grewComment, issueDescription, keysIn, leaks, linearKept, LIMITS, linearClient, lookedOf, mergesOf,
+  linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
+  repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
+  backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow,
-  lessonOf, choicesOf, CHOICES, LESSON_MAX, notMerging, dropMergeClaims
+  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
+import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
 
@@ -102,10 +103,10 @@ describe('user-issues.mjs', () => {
     expect(fix.find((s) => s.includes('fix-patch'))).toContain('FIX_NOTES: ${{ runner.temp }}/notes.json');
     expect(claude).toContain('When an admin sent an instruction');
     expect(read('.agents/skills/user-issues/SKILL.md')).toContain('### When an admin sent an instruction');
-    // The research: one time each day in place of the watch, in a line of its own. Its lead has no key, no shell
-    // besides git and no Edit; the report is checked with the scripts and the repository copied before it.
+    // The research: one time each day in place of the watch, in a line of its own. Its teams have no key and no
+    // shell; the report is checked with the scripts and the repository copied before them.
     const research = jobs['research']!.split(/\n {6}- /);
-    const lead = research.find((s) => s.includes('anthropics/claude-code-action'))!;
+    const lead = research.find((s) => s.includes('research-run.mjs" twins'))!;
     expect(perms('research')).toEqual(['contents: read', 'id-token: write']);
     expect(yml).toContain("- cron: '23 13 * * *'");
     expect(jobs['follow']).toContain("if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research }}");
@@ -115,28 +116,46 @@ describe('user-issues.mjs', () => {
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
     // The agent team signs in with its own token, billed to the organization; without it, it does nothing.
-    for (const job of ['fix', 'vet', 'research']) {
+    for (const job of ['fix', 'vet']) {
       expect(jobs[job], job).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
       expect(jobs[job], job).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
     }
+    expect(jobs['research']).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
+    expect(jobs['research']).not.toContain('anthropics/claude-code-action');
     expect(jobs['watch']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(jobs['research']).toContain("HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}");
     expect(read('scripts/user-issues.mjs')).toContain("const off = modeHere() === 'off' || noToken;");
     expect(read('scripts/agent-research.mjs')).toContain("process.env.HAS_TEAM_TOKEN !== 'true'");
-    expect(lead).toContain('--model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)"');
-    expect(lead).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
-    expect(lead).toContain('"The research team"');
+    // The twins team: its own sessions, run and waited on by the script, as the agents' user, with no web.
+    expect(lead).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(lead).toContain('RESEARCH_USER: researcher');
+    expect(lead).toContain('RESEARCH_OUT: /srv/research/twins');
+    expect(lead).toContain('continue-on-error: true');
+    expect(lead).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN|PROD_READ/);
+    expect(read('scripts/research-twins.mjs')).toContain("export const TWINS_TOOLS = ['Read', 'Glob', 'Grep', 'Write'];");
+    expect(research.find((s) => s.includes('Stop what the twins team left'))).toContain('sudo rm -rf /srv/research/twins');
+    expect(read('scripts/research-twins.mjs')).toContain('"The research team"');
     expect(read('.agents/skills/user-issues/SKILL.md')).toContain('## The research team');
-    // The look-ahead lead and its scouts read the web, so they get no shell at all: the job's environment holds the
-    // token that asks GitHub for the Worker's door. The facts come from code before it (docs/research-team.md).
-    const team = research.find((s) => s.includes('anthropics/claude-code-action') && s.includes('research-team'))!;
-    expect(team).toBeDefined();
-    expect(team).not.toBe(lead);
-    expect(team).toContain('--model opus --allowedTools "Read,Glob,Grep,Write,Agent,Task,WebFetch,WebSearch" --disallowedTools "Bash"');
-    expect(team).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report|Bash\(/);
+    // The topic teams that look ahead read the web, so they get no shell at all: the job's environment holds the
+    // token that asks GitHub for the Worker's door. A script runs each session as its own user, in a copy of the
+    // repository, and waits for it; the facts come from code before it (docs/research-team.md).
+    const user = research.find((s) => s.includes('useradd'))!;
+    expect(user).toContain('sudo useradd --create-home --shell /bin/bash researcher');
+    expect(user).toContain('chmod 750 "$HOME" "$RUNNER_TEMP"');
+    expect(user).toContain('sudo rm -rf /srv/research/repo/.research');
+    expect(user).toMatch(/@anthropic-ai\/claude-code@\d+\.\d+\.\d+/);
+    const team = research.find((s) => s.includes('research-run.mjs" team'))!;
+    expect(team).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(team).toContain('RESEARCH_USER: researcher');
+    expect(team).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN|PROD_READ/);
     expect(team).toContain('continue-on-error: true');
+    expect(research.indexOf(user)).toBeLessThan(research.indexOf(lead));
+    expect(research.indexOf(lead)).toBeLessThan(research.indexOf(team));
+    expect(research.findIndex((s) => s.includes('Stop what the twins team left'))).toBeLessThan(research.indexOf(team));
+    expect(user).toContain("if: steps.facts.outputs.work == '1' || steps.facts.outputs.team == '1'");
+    expect(jobs['research']).not.toContain('prod-read-relay.mjs" start');
+    expect(read('scripts/research-run.mjs')).toContain("export const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'WebFetch', 'WebSearch'];");
     expect(read('.agents/skills/research-team/SKILL.md')).toContain('# The research team looks ahead');
-    expect(research.find((s) => s.includes('agent-research.mjs" report'))).toContain('TEAM_EXECUTION_FILE: ${{ steps.team.outputs.execution_file }}');
     expect(research.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(research.indexOf(lead));
     expect(research.find((s) => s.includes('agent-research.mjs" report'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     expect(jobs['research']!.match(/actions\/checkout@/g)?.length).toBe(jobs['research']!.match(/persist-credentials: false/g)?.length);
@@ -202,7 +221,7 @@ describe('user-issues.mjs', () => {
   it('lets Claude read production only through the copy of prod-read.mjs made before it, which Claude cannot change (docs/production-reads.md)', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
-    for (const name of ['watch', 'research', 'fix']) {
+    for (const name of ['watch', 'fix']) {
       const steps = jobs[name]!.split(/\n {6}- /);
       const claude = steps.find((s) => s.includes('anthropics/claude-code-action'))!;
       const copy = steps.findIndex((s) => /cp scripts\/.*scripts\/prod-read\.mjs scripts\/prod-read-relay\.mjs "\$RUNNER_TEMP\/watch\/"/.test(s));
@@ -232,10 +251,14 @@ describe('user-issues.mjs', () => {
   });
 
   it('names kinds as the Worker and the database do', () => {
-    expect(FAMILIES).toEqual([...model.FAMILIES]);
-    expect(KEY.source).toBe(model.KEY.source);
-    expect(LABEL).toBe(model.ISSUE_LABEL);
-    expect(PREFIX).toBe(model.ISSUE_PREFIX);
+    // One copy: the Worker takes them from the file the watch's scripts read (scripts/watch-model.mjs).
+    expect(model.FAMILIES).toBe(FAMILIES);
+    expect(model.KEY).toBe(KEY);
+    expect(model.ISSUE_LABEL).toBe(LABEL);
+    expect(model.ISSUE_PREFIX).toBe(PREFIX);
+    expect(model.LESSON_MAX).toBe(LESSON_MAX);
+    expect(model.PLAN_TEXT).toBe(PLAN_TEXT);
+    expect(model.maskLogLine).toBe(maskLine);
     // The table's check, as the newest migration that sets it: slowness and snapshots joined on 2026-11-21.
     const sql = read('supabase/migrations/20261121031500_user_issue_watch_gaps.sql');
     // Postgres allows no repetition count over 255, so the table says the length on its own.
@@ -521,7 +544,7 @@ describe('when the cause is not proven yet', () => {
     // The reads the plan names go with it: only select or with, at most 6, no second statement.
     const reading = checkFix({ verdict: 'unconfirmed', noFix: 'x', next: { do: 'Read the syncs.', inHours: 0.25, reads: ['select 1;', 'delete from x', 'select 1; drop table x', ' with a as (select 1) select * from a', ...Array(8).fill('select 2')] } });
     expect(planRecord('LAN-9', reading).reads).toEqual(['select 1', 'with a as (select 1) select * from a', 'select 2', 'select 2', 'select 2', 'select 2']);
-    expect(planRecord('LAN-9', fix, 'x'.repeat(PROBE_MAX + 50)).probe).toHaveLength(PROBE_MAX);
+    expect(planRecord('LAN-9', fix, 'x'.repeat(PLAN_TEXT.probe + 50)).probe).toHaveLength(PLAN_TEXT.probe);
     // A manager that wrote no plan, or whose job failed, still has a next step: it tries again.
     expect(planRecord('LAN-9', checkFix({ verdict: 'unconfirmed', noFix: 'Unclear.' }))).toMatchObject({ next: expect.stringMatching(/^Claude tries again/), inHours: 1, probe: null });
     expect(planRecord('LAN-9', checkFix({}), '', 'unconfirmed')).toMatchObject({ next: expect.stringMatching(/^Claude tries again/) });
@@ -575,6 +598,17 @@ describe('when the cause is not proven yet', () => {
     expect(said).toContain('**Next (at about 2026-11-21 12:00 UTC):** Run a probe of the sync.');
     expect(noFixComment('Why.', 'https://run')).toContain('**Claude looked for a fix and wrote none.** Why.');
   });
+
+  it('writes a fix that did not pass again, as a plan with the reasons and what failed (retryOf)', () => {
+    const again = { do: 'Claude writes the fix again (try 2 of 3): the last try did not merge, because a check failed.', steps: 'A test fails with the change.', inHours: 0.25, probeAt: null, reads: [] };
+    const said = retryComment('A test fails with the change.', 'https://run', again, { typecheck: 'passed', tests: 'failed' }, Date.parse('2026-12-11T10:00:00Z'));
+    expect(said).toContain('**Claude\'s fix did not pass its checks yet. Claude writes it again.** A test fails with the change.');
+    expect(said).toContain('tests **failed**');
+    expect(said).toContain('**Next (at about 2026-12-11 10:15 UTC):** Claude writes the fix again (try 2 of 3)');
+    // The plan the Worker keeps: the manager's next try reads it, with the last lines of what failed.
+    expect(planRecord('LAN-7', { verdict: 'fix', next: again }, 'FAIL apps/mobile/test/a.test.ts', 'checks'))
+      .toEqual({ issue: 'LAN-7', next: again.do, steps: again.steps, inHours: 0.25, probe: 'FAIL apps/mobile/test/a.test.ts', reads: null });
+  });
 });
 
 describe('a draft fix for each new issue', () => {
@@ -614,6 +648,11 @@ describe('a draft fix for each new issue', () => {
       'apps/mobile/test/shot.jpg', 'apps/mobile/assets/x.PNG', 'apps/mobile/test/voice.m4a']) {
       expect(fixRefusal(['apps/mobile/src/a.ts', p], 100), p).toMatch(/which a draft fix may not$/);
     }
+    // Every script the workflow copies before Claude runs is the watch's own: a fix may not change it.
+    const copied = [...read('.github/workflows/user-issues.yml').matchAll(/cp ((?:scripts\/[\w.-]+ )+)"\$RUNNER_TEMP/g)].flatMap((m) => m[1]!.trim().split(' '));
+    expect(copied.length).toBeGreaterThan(20);
+    for (const p of [...copied, 'scripts/watch-model.d.mts', 'scripts/user-issues-fix.mjs']) expect(fixRefusal([p], 100), p).toMatch(/which a draft fix may not$/);
+    expect(fixRefusal(['scripts/release-branches.mjs'], 100)).toBeNull();
     expect(fixRefusal([], 0)).toBe('it changes nothing');
     expect(fixRefusal(Array.from({ length: FIX_LIMITS.files + 1 }, (_, i) => `apps/mobile/src/f${i}.ts`), 100)).toMatch(/more than 30$/);
     expect(fixRefusal(['apps/mobile/src/a.ts'], FIX_LIMITS.bytes + 1)).toMatch(/more than 300$/);
@@ -1012,7 +1051,9 @@ describe('the logs of the moment', () => {
   });
 
   it('takes personal data out of each line, and keeps ids and codes', () => {
-    expect(maskLine('a@b.org 10.1.2.3 2001:db8:0:0:1:0:0:1 +44 20 7946 0958 Bearer abc eyJh.eyJi.sig')).toBe('[address] [ip] [ip] [number] Bearer [hidden] [jwt]');
+    expect(maskLine('a@b.org 10.1.2.3 2001:db8:0:0:1:0:0:1 +44 20 7946 0958 Bearer abc eyJh.eyJi.sig')).toBe('[email] [ip] [ip] [number] Bearer [hidden] [jwt]');
+    // Wider than the log gate's: an address with a letter outside ASCII before the @ goes too.
+    expect(maskLine('from josé@exämple.org now')).toBe('from [email] now');
     expect(maskLine('E-7K2Q01 0d000000-0000-4000-8000-000000000001')).toBe('E-7K2Q01 0d000000-0000-4000-8000-000000000001');
   });
 
@@ -1020,7 +1061,7 @@ describe('the logs of the moment', () => {
     expect(savedRead({ source: 'worker-logs', level: 'error' }, { ok: false, status: 503, body: { error: 'The admin Worker has no key' } }))
       .toEqual({ source: 'worker-logs', ask: 'worker-logs level=error', note: 'No lines: The admin Worker has no key', lines: [] });
     expect(savedRead({ source: 'supabase-logs', query: 'postgres-errors' }, { ok: true, status: 200, body: { lines: ['x a@b.org'], truncated: true, note: 'The last 120 minutes.' } }))
-      .toEqual({ source: 'supabase-logs', ask: 'supabase-logs query=postgres-errors', note: 'The last 120 minutes. the newest only', lines: ['x [address]'] });
+      .toEqual({ source: 'supabase-logs', ask: 'supabase-logs query=postgres-errors', note: 'The last 120 minutes. the newest only', lines: ['x [email]'] });
   });
 
   it('keeps the error text the watch saw (a job\'s run, an ops line\'s words) with the shared reads', () => {

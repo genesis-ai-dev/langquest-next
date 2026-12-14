@@ -21,7 +21,7 @@ const ASK_MS = 60_000;
 /** Once answered, the check answers at once; this bounds it where no network is up. */
 const CHECK_MS = 5_000;
 
-export type LocalNetAnswer = 'granted' | 'denied' | 'unknown';
+type LocalNetAnswer = 'granted' | 'denied' | 'unknown';
 
 /** Whether this iPhone may use Apple's direct Wi-Fi under the switch: Local Network allowed, or a link came up before. */
 export async function awdlAnswered(): Promise<boolean> {
@@ -37,7 +37,7 @@ export async function noteAwdlLink(linkKind: string | null): Promise<void> {
 }
 
 /** The answer as last heard: null on Android, and on an iPhone never asked. */
-export async function localNetAnswer(): Promise<LocalNetAnswer | null> {
+async function localNetAnswer(): Promise<LocalNetAnswer | null> {
   if (Platform.OS !== 'ios') return null;
   const kept = await (await getStore()).meta(LOCAL_NET_KEY);
   return kept === 'granted' || kept === 'denied' || kept === 'unknown' ? kept : null;

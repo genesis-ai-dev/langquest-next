@@ -28,7 +28,7 @@ export function partsCount(count: number, words: { one: string; many: string }):
   return t('content.partsCount', { count, part: lower(words.one), parts: lower(words.many) });
 }
 
-export type TemplatesLevel = 'org' | 'language';
+type TemplatesLevel = 'org' | 'language';
 
 /** Which view of templates this is: the level from params, else the viewer's own scope (ADR-017). */
 export function templatesLevel(

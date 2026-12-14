@@ -161,19 +161,9 @@ Expected:
   there.
 - Alpha's report has the crumb "Reports".
 
-### WEB-009 Sync's tiles in one row on a wide window
-Roles: TRANS · Priority: P2 · Platforms: Web (390 px and 1280 px) · Run: Auto
-
-Preconditions: None.
-
-Steps:
-1. Open "Me", "Sync and offline", then "Details", at each width.
-
-Expected:
-- Phone width: the four tiles sit two by two.
-- Desktop: one row of four.
-- The labels "waiting to upload", "refused by the server", "latest
-  confirmed" and "local checkpoint" are not cut off.
+### WEB-009 Sync's tiles in one row on a wide window (retired)
+Retired 2026-12-10: Sync and offline has no "Details", and so no tiles
+(docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
 
 ### WEB-010 Where the tabs show
 Roles: TRANS · Priority: P1 · Platforms: Web (390 px and 1280 px), iOS, iPad · Run: Auto

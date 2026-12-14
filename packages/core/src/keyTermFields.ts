@@ -33,7 +33,7 @@ export const KEY_TERM_FIELD_KINDS = ['text', 'choice', 'choices', 'words'] as co
 export type KeyTermFieldKind = (typeof KEY_TERM_FIELD_KINDS)[number];
 
 /** How a built-in field holds its value; a field someone added holds one of `KeyTermFieldKind`. */
-export type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'forms' | 'notes' | 'history';
+type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'forms' | 'notes' | 'history';
 
 /**
  * The fields every language starts with, in the order a word shows them
@@ -41,7 +41,7 @@ export type BuiltInFieldKind = 'recording' | 'text' | 'yesNo' | 'choice' | 'form
  * the history are what the app already kept; Definition, Proper noun,
  * Status and Other forms are new values on a word.
  */
-export const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltInFieldKind }[] = [
+const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltInFieldKind }[] = [
   { fieldId: 'recording', kind: 'recording' },
   { fieldId: 'definition', kind: 'text' },
   { fieldId: 'properNoun', kind: 'yesNo' },
@@ -58,7 +58,6 @@ export const RESERVED_KEY_TERM_FIELD_IDS: readonly string[] = [...BUILT_IN_KEY_T
 
 /** Status's choices (TBX usage status): the word to use, a word in use, a word not to use. */
 export const KEY_TERM_STATUSES = ['preferred', 'inUse', 'doNotUse'] as const;
-export type KeyTermStatus = (typeof KEY_TERM_STATUSES)[number];
 
 /** Proper noun's values. */
 export const YES_NO = ['yes', 'no'] as const;
@@ -90,7 +89,7 @@ export interface KeyTermFieldWorkEvents {
   'v1.KeyTermItemSet': { termId: string; fieldId: string; item: string; on: boolean };
 }
 
-export interface KeyTermFieldDef {
+interface KeyTermFieldDef {
   /** Set once: the earliest definition's. '' while only a choice has arrived. */
   kind: { value: KeyTermFieldKind | ''; hlc: Hlc; eventId: string };
   name: Register<string>;
@@ -190,7 +189,7 @@ export function applyKeyTermFieldChange(changes: Record<string, KeyTermFieldChan
 
 // ---- derivations ----------------------------------------------------------------
 
-export type KeyTermFieldSource = 'builtIn' | 'organization' | 'language';
+type KeyTermFieldSource = 'builtIn' | 'organization' | 'language';
 
 export interface KeyTermField {
   fieldId: string;

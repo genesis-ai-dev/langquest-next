@@ -9,8 +9,8 @@ import {
 import type { SharedItem } from '../src/library/model';
 import { chooseSetLanguage, chooseSetLanguages, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
-import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
-import { helpsSummary, languageLabel } from '../src/admin/adminModel';
+import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage, languageLabel } from '../src/reference/languages';
+import { helpsSummary } from '../src/admin/adminModel';
 
 const H = (c: string) => c.repeat(64);
 let seq = 0;

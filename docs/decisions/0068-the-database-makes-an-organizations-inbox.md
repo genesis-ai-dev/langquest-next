@@ -81,3 +81,32 @@ moves the mark's `org_seq`. A projection that starts to read something more
 from the organization must put it in the fingerprint or bump
 `PROJECTION_VERSION`. The pass also reads one snapshot row per stream
 (`snapshot_heads_page`) and only the listed languages' visibility rows.
+
+Amended (2026-12-11, Carl Sauder): a notification is pushed to each of a
+person's phones at most once, and tried at most ten times over about a day.
+One phone that refused a push left the whole row waiting, so all of that
+person's phones got it again every five minutes, with no end. Now Expo's
+receipts stay for two days once read (`push_receipts.read_at`), so a later
+try skips the phones that took it, and each try waits twice as long as the
+last, up to six hours. After the tenth the row only waits in the Inbox, and
+the ops dashboard counts it there. A receipt Expo never gives is asked for
+until it is a day old; before, it kept the job running every minute.
+
+Amended (2026-12-11, Carl Sauder): a phone is pushed only what is made after
+its person turned notifications on. A notification for someone with no phone
+registered stayed unpushed, so the first phone they turned notifications on
+with got all of them at once, however old, one push each; so did one turned
+off and on again. They are in the Inbox already, in the app that is open at
+that moment. `push_tokens.registered_at` says since when a phone is this
+person's, and what is older than the first of their phones is never pushed
+(`_push_due`). So a second phone brings nothing back, and a shared phone
+starts over for the next person.
+
+Amended (2026-12-11, Carl Sauder): a fold leaves the Inbox rows that did not
+change as they are. `reconcile_notifications` wrote every active row of a
+language again on each fold, so a language with 400 rows wrote 400 to add
+one, every five minutes while people worked in it, and each write is also an
+index write and work for the database's vacuum. Now it skips a row that is
+there, active and says the same, and takes a lock of its own for the
+language, since a skipped row no longer makes two folds wait for each other
+(migration `20261211160000_inbox_rows_left_as_they_are.sql`).

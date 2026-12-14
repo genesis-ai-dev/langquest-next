@@ -160,3 +160,18 @@ minute longer than pulling (425 seconds against 352 and 374), and the CLI
 now takes the images from `ghcr.io` when ECR refuses them. `web-smoke` and
 `ui-web` pull, retried by `ci-retry-pull.sh`; `server` and the nightly jobs
 keep the cache (decision 164 has the numbers).
+
+Amended (2026-12-11, Carl Sauder): three faults of the network turned runs red
+that no change caused, so each is now tried again, on its own error alone
+(`docs/testing.md`, CI infrastructure):
+- A runner image newer than main's cache had no browsers and installed them
+  from the network, where one image knew no Ubuntu package source. It now
+  takes another image's cache first, and after that fault adds the source.
+- Gradle could not download a plugin or the Android NDK
+  (`scripts/ci-retry-download.sh`).
+- Chrome dropped a file of the app's own code as the runner's network changed,
+  and the page stayed blank until its test timed out (`loadApp`,
+  `e2e/ui/support.ts`).
+No failing test is run again for these: only a failed download, or a page that
+never had its code. Reverse if: one of these hides a fault of the app's or the
+server's.

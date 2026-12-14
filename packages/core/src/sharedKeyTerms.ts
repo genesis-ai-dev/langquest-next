@@ -67,7 +67,7 @@ export interface SharedKeyTermOrgEvents {
 }
 
 /** The formats the app's recorder makes: m4a on a phone, wav where a browser cannot make m4a. */
-export type SharedRecordingFormat = 'm4a' | 'wav';
+type SharedRecordingFormat = 'm4a' | 'wav';
 export const SHARED_RECORDING_FORMATS: readonly SharedRecordingFormat[] = ['m4a', 'wav'];
 /** The longest a shared word's recording may be, as a team word's (`MAX_KEY_TERM_AUDIO_MS`). */
 export const MAX_SHARED_RECORDING_MS = 30_000;
@@ -93,7 +93,7 @@ export interface SharedKeyTermWorkEvents {
 /** A language code as reference material writes it (`v1.ReferenceLanguageSet`). */
 export const SHARED_LANGUAGE_CODE = /^[a-z0-9-]{2,40}$/;
 
-export interface SharedKeyTermDef {
+interface SharedKeyTermDef {
   /** Set once: the earliest definition's. */
   language: { value: string; hlc: Hlc; eventId: string };
   term: Register<string>;
@@ -104,7 +104,7 @@ export interface SharedKeyTermDef {
 }
 
 /** A link, on or off, and who last set it. `a` and `b` are its two words. */
-export interface KeyTermLinkState extends Register<boolean> {
+interface KeyTermLinkState extends Register<boolean> {
   a: string;
   b: string;
   actorId: string;
@@ -122,14 +122,14 @@ export interface KeyTermLinkNote {
 }
 
 /** A word in a row, or out of it, and who last set it. */
-export interface RowMemberState extends Register<boolean> {
+interface RowMemberState extends Register<boolean> {
   rowId: string;
   termId: string;
   actorId: string;
 }
 
 /** A note on a row. */
-export interface KeyTermRowNote {
+interface KeyTermRowNote {
   rowId: string;
   text: string;
   blobHash?: string;
@@ -172,7 +172,7 @@ export function emptyLanguageSharedLinks(): LanguageSharedLinks {
 }
 
 /** One key for a link between two shared words, whichever is named first. */
-export function pairKey(a: string, b: string): string {
+function pairKey(a: string, b: string): string {
   return a < b ? `${a}\n${b}` : `${b}\n${a}`;
 }
 
@@ -187,7 +187,7 @@ export function pairRowId(a: string, b: string): string {
 }
 
 /** The key for a link from a language's word to a shared word. */
-export function sharedLinkKey(termId: string, sharedTermId: string): string {
+function sharedLinkKey(termId: string, sharedTermId: string): string {
   return `${termId}\n${sharedTermId}`;
 }
 
@@ -332,17 +332,10 @@ export function sharedRecordings(state: OrgSharedKeyTerms | undefined): (SharedK
 }
 
 /** One link of a word: the word at its other end, and who made it when. */
-export interface KeyTermLinkView {
+interface KeyTermLinkView {
   termId: string;
   actorId: string;
   hlc: Hlc;
-}
-
-/** A suggested link: a word two links away, and the words between. */
-export interface KeyTermLinkSuggestion {
-  termId: string;
-  /** The shared words that lead to it, in id order. */
-  via: string[];
 }
 
 const byClock = <T extends { hlc: Hlc; eventId?: string }>(a: T, b: T) =>
@@ -389,34 +382,6 @@ export function languageLinksOf(state: LanguageSharedLinks | undefined, termId: 
     .filter((l) => l.value && l.a === termId)
     .sort(byClock)
     .map((l) => ({ termId: l.b, actorId: l.actorId, hlc: l.hlc }));
-}
-
-/** The language's words linked to a shared word, oldest link first. */
-export function languageWordsLinkedTo(state: LanguageSharedLinks | undefined, sharedTermId: string): KeyTermLinkView[] {
-  return Object.values(state?.links ?? {})
-    .filter((l) => l.value && l.b === sharedTermId)
-    .sort(byClock)
-    .map((l) => ({ termId: l.a, actorId: l.actorId, hlc: l.hlc }));
-}
-
-/**
- * Shared words one more link away from `from` (the shared words a word is
- * linked to), which the word is not linked to: each a suggestion a person
- * may accept. `except` are the word itself and its own links; `skip` says
- * which shared words cannot be suggested (a word put away, or one in the
- * word's own language).
- */
-export function suggestedSharedLinks(state: OrgSharedKeyTerms | undefined, from: readonly string[], except: readonly string[], skip: (termId: string) => boolean = () => false): KeyTermLinkSuggestion[] {
-  const out = new Map<string, Set<string>>();
-  for (const via of from) {
-    for (const l of sharedLinksOf(state, via)) {
-      if (except.includes(l.termId) || from.includes(l.termId) || skip(l.termId)) continue;
-      const set = out.get(l.termId) ?? new Set<string>();
-      set.add(via);
-      out.set(l.termId, set);
-    }
-  }
-  return [...out.entries()].map(([termId, via]) => ({ termId, via: [...via].sort() })).sort((a, b) => (a.termId < b.termId ? -1 : 1));
 }
 
 /** The notes on the link between `a` and `b` (in either order), oldest first. */
@@ -486,7 +451,7 @@ export function inOrgRow(org: OrgSharedKeyTerms | undefined, rowId: string, term
 }
 
 /** A note on a row as the screens show it. */
-export interface RowNoteView {
+interface RowNoteView {
   noteId: string;
   text: string;
   blobHash?: string;

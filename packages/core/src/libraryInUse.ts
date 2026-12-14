@@ -42,7 +42,7 @@ export function mayGoInStartingCopy(doc: LibraryDoc | null | undefined): boolean
  * which is large and which phones show from its address, and never a name that is not media, so a
  * carried build's file can never be one (Carl, 2026-11-24).
  */
-export const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
+const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
 /**
  * Formats a library file may take only where a document names audio: the web guide editor keeps
  * recorded step audio as webm, which phones play. A webm elsewhere may be a film, so it never moves
@@ -193,7 +193,7 @@ export function docsThisLanguageNames(org: OrgLibrary, state: LanguageState): st
 }
 
 /** The formats a study guide comes in: what the app shows from the rest of the organization's library. */
-export const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
+const GUIDE_FORMATS: readonly LibraryDoc['format'][] = ['study@1', 'study@2', 'collection@1'];
 
 /**
  * What the app offers a passage's study guide from beyond what the language chose
@@ -346,7 +346,7 @@ export function labelKeysOf(org: Pick<OrgState, 'library'>, used?: Iterable<stri
 }
 
 /** The older versions of one item a phone serves a teammate at most: a few, since a teammate behind is behind by one or two (review item 17). */
-export const OLDER_VERSIONS_SERVED = 4;
+const OLDER_VERSIONS_SERVED = 4;
 
 /**
  * The older versions of the items on a language's list (`docsThisLanguageUses`), as the

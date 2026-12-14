@@ -130,7 +130,7 @@ export function joinPassStop(pass: JoinPass, roleId: string, here: { now: number
 // ---- the two pictures ------------------------------------------------------------
 
 /** How many pictures there are to choose from: decision 168's sixteen, in the app's order (`PICTURES`). */
-export const JOIN_PICTURE_COUNT = 16;
+const JOIN_PICTURE_COUNT = 16;
 
 /**
  * Two of decision 168's sixteen pictures, worked out from the session's `th`, which both sides
@@ -152,7 +152,7 @@ export async function joinPictures(thHex: string, sha256: Sha256): Promise<[numb
 // ---- the newcomer's own membership -------------------------------------------------
 
 /** What the checked chain gives a newcomer on their own phone: the link's signed role and privileges in its language. */
-export interface ChainMembership {
+interface ChainMembership {
   profileId: string;
   roleId: string;
   languageId: string;

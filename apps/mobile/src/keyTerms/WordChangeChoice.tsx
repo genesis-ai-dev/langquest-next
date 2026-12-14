@@ -13,7 +13,7 @@ import type { TermWord } from './model';
 
 /** The word an "Instead of" replaces, `AS_WELL` for "As well as", or null before the person picks. */
 export type WordChange = string | null;
-export const AS_WELL = '';
+const AS_WELL = '';
 
 const wordName = (w: Pick<TermWord, 'rendering'>) => w.rendering || t('keyTerms.marks.saidWord');
 

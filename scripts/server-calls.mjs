@@ -220,7 +220,7 @@ async function easBuildsOf(projectId, token, profile) {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         query: `query ($id: String!, $offset: Int!, $profile: String!) { app { byId(appId: $id) { builds(offset: $offset, limit: 50, filter: { buildProfile: $profile, status: FINISHED }) {
-          platform appBuildVersion gitCommitHash createdAt } } } }`,
+          platform appVersion appBuildVersion gitCommitHash createdAt } } } }`,
         variables: { id: projectId, offset, profile },
       }),
     });
@@ -228,13 +228,54 @@ async function easBuildsOf(projectId, token, profile) {
     const body = await res.json();
     if (body.errors) throw new Error(`EAS: ${body.errors.map((e) => e.message).join('; ')}`);
     const page = body.data.app.byId.builds;
-    builds.push(...page.map((b) => ({ platform: b.platform.toLowerCase(), build: Number(b.appBuildVersion), commit: b.gitCommitHash, at: b.createdAt })));
+    builds.push(...page.map((b) => ({ platform: b.platform.toLowerCase(), build: Number(b.appBuildVersion), version: b.appVersion ?? null, commit: b.gitCommitHash, at: b.createdAt })));
     if (page.length < 50) break;
   }
   return builds;
 }
 
 const label = (b) => `Build ${b.build} (${b.platform === 'ios' ? 'iPhone' : 'Android'})`;
+
+/** Where production's Worker answers each platform's lowest version that may still sync (apps/web/worker/storeReleases.ts). */
+export const FLOOR_URL = process.env.VERSION_FLOOR_URL ?? 'https://app.langquest.org/api/version-floor';
+
+/** Each platform's lowest version that may still sync, `{ ios, android }`, or null when it cannot be read: then no build drops out. */
+export async function versionFloors(url = FLOOR_URL, fetcher = fetch) {
+  try {
+    const res = await fetcher(url, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return null;
+    const floors = {};
+    for (const f of (await res.json())?.floors ?? []) {
+      if ((f?.platform === 'ios' || f?.platform === 'android') && typeof f.minVersion === 'string' && VERSION.test(f.minVersion)) floors[f.platform] = f.minVersion;
+    }
+    return floors.ios && floors.android ? floors : null;
+  } catch {
+    return null;
+  }
+}
+
+const VERSION = /^\d+(?:\.\d+){0,2}$/;
+/** Whether store version a is older than b, as numbers part by part ('2026.1022.930' < '2026.1022.1830'). */
+function olderThan(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  return false;
+}
+
+/**
+ * The builds whose calls the server keeps: from the oldest supported build
+ * on, less the retired ones, and less each build whose version is below its
+ * platform's lowest version that may still sync, which rises by itself
+ * (decision 151; docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md).
+ * A build with no version (the committed list has none) or a platform with no
+ * floor is kept.
+ */
+export function supportedBuilds(builds, { oldestSupported, retired, floors = null }) {
+  return builds.filter((b) => b.build >= oldestSupported[b.platform]
+    && !retired.some((r) => r.platform === b.platform && r.build === b.build)
+    && !(floors?.[b.platform] && typeof b.version === 'string' && VERSION.test(b.version) && olderThan(b.version, floors[b.platform])));
+}
 
 /**
  * Every call that phones may make: the calls in each store build's own
@@ -268,7 +309,9 @@ export function brokenCalls({ byBuild, added }, builds, server) {
 
 async function main() {
   const { source, oldestSupported, retired, builds } = await storeBuilds();
-  const supported = builds.filter((b) => b.build >= oldestSupported[b.platform] && !retired.some((r) => r.platform === b.platform && r.build === b.build));
+  // Only EAS says each build's version; without it no floor applies.
+  const floors = source === 'EAS' ? await versionFloors() : null;
+  const supported = supportedBuilds(builds, { oldestSupported, retired, floors });
   if (process.argv.includes('--list')) {
     for (const call of [...callsAt(supported[0].commit)].sort()) console.log(describe(call));
     return;
@@ -280,6 +323,8 @@ async function main() {
   if (release) for (const call of callsAt('HEAD')) if (!calls.added.has(call)) calls.added.set(call, null);
   const broken = brokenCalls(calls, supported, release ? serverOfMain() : serverHere());
   console.log(`${supported.length} store builds (from ${source}), and every OTA update since ${oldest.slice(0, 8)}.`);
+  if (floors) console.log(`Builds below the lowest version that may still sync (iPhone ${floors.ios}, Android ${floors.android}) no longer count.`);
+  else if (source === 'EAS') console.log(`The lowest versions that may still sync could not be read (${FLOOR_URL}), so every build from the oldest supported counts.`);
   if (release) console.log(`${release} deploys no server, so the calls are checked against main's server (decisions.md 155).`);
   if (broken.length === 0) return console.log('Every server call that they make is still there.');
   for (const { call, build, commit } of broken) {

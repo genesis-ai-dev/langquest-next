@@ -21,7 +21,7 @@ import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
  * the nearby entries, and they type this as that.
  */
 
-export type Random = (size: number) => Uint8Array;
+type Random = (size: number) => Uint8Array;
 
 /** Plain bytes on the wire: base64url with no padding (5.12). */
 export function base64url(bytes: Uint8Array): string {
@@ -85,7 +85,7 @@ export function signWith(seed: Uint8Array, message: Uint8Array): string {
 }
 
 /** What `NearbyCrypto` asks of a platform, for one install key. */
-export interface PhoneCrypto {
+interface PhoneCrypto {
   publicKey: string;
   sign(message: Uint8Array): Promise<string>;
   verify(publicKey: string, message: Uint8Array, signature: string): boolean;

@@ -11,9 +11,6 @@
     "rowSubJoin": "Ibahagi ang gawain sa mga kasamahan, o magpapasok ng bagong tao, nang walang internet",
     "rowHelp": "Binubuksan ang Ibahagi sa malapit, kung saan nagbabahagi ng gawain ang mga teleponong magkakalapit nang walang internet.",
     "rowHelpJoin": "Binubuksan ang Ibahagi sa malapit, kung saan nagbabahagi ng gawain ang mga teleponong magkakalapit nang walang internet, at kung saan mo binibigyan ng app ang isang bagong tao at pinasasali siya sa pangkat.",
-    "giveRow": "Ibigay ang LangQuest sa isang bagong tao",
-    "giveRowSub": "Ilagay ang LangQuest sa telepono niya, saka siya papasukin, nang walang internet",
-    "giveRowHelp": "Binubuksan ang Ibigay ang app, na nagpapadala ng LangQuest sa telepono ng bagong tao sa sariling Wi-Fi ng teleponong ito, saka siya pinasasali sa pangkat mo.",
     "why": {
       "loading": "Sinusuri ang teleponong ito…",
       "notInBuild": "Hindi makapagbahagi sa malapit ang bersiyong ito ng app. I-update ito mula sa store.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Galing sa telepono ng isang kasamahan"
     },
     "sync": {
-      "holding": "Itinatago para sa mga kasamahan",
-      "holdingHelp": "Mga rekording ng mga kasamahan sa teleponong ito na wala pa sa server. Maa-upload ang mga ito kapag online ang teleponong ito.",
       "deliveryRefused": "Hindi tinanggap ng server ang gawa ni {{name}} mula sa teleponong ito: {{reason}}. Mananatili ito rito at ipapadala ulit sa bawat sync."
     },
     "letIn": {
@@ -239,6 +234,7 @@
       "rowHelp": "Binubuksan ang Magpapasok ng isang tao, kung saan sasali sa pangkat mo ang isang bagong teleponong walang internet mula sa teleponong ito.",
       "intro": "Ang isang bagong tao na may LangQuest sa telepono niya ay sasali sa pangkat mo mula sa teleponong ito, nang walang internet. Piliin ang tungkulin niya, ipakita sa kanya ang code, at papasukin siya kapag magkapareho ang mga larawan.",
       "needsApp": "Kailangang may naka-install na LangQuest muna ang bagong telepono.",
+      "otherLanguage": "Sasali siya sa {{language}}. Para papasukin siya sa ibang wika, lumipat muna sa wikang iyon sa Mapa.",
       "why": {
         "loading": "Sinusuri ang teleponong ito…",
         "notInBuild": "Mga Android na telepono lang ang makapagpapapasok ng tao.",

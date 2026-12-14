@@ -39,8 +39,8 @@ export function tileLabel(look: Look): string {
 }
 
 /** A code is 4 to 12 digits: typed on a calculator's keys, or on a line of a note. */
-export const CODE_MIN = 4;
-export const CODE_MAX = 12;
+const CODE_MIN = 4;
+const CODE_MAX = 12;
 
 export function digitsOnly(raw: string): string {
   return raw.replace(/[^0-9]/g, '').slice(0, CODE_MAX);
@@ -71,7 +71,7 @@ export function withoutCode(text: string, code: string): string {
 
 // ---- the calculator -------------------------------------------------------------------
 
-export type Op = '+' | '−' | '×' | '÷';
+type Op = '+' | '−' | '×' | '÷';
 type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type Key = Digit | '.' | Op | '=' | 'AC' | '⌫' | '%';
 
@@ -134,7 +134,7 @@ function value(display: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function compute(a: number, b: number, op: Op): number {
+function compute(a: number, b: number, op: Op): number {
   switch (op) {
     case '+': return a + b;
     case '−': return a - b;

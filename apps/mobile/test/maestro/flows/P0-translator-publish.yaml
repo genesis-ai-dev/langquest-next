@@ -44,8 +44,6 @@ tags:
     timeout: 30000
 - tapOn:
     id: "record-button"
-# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
-- tapOn: "Done"
 # The microphone permission prompt, the first time only.
 - runFlow:
     when:
@@ -54,15 +52,17 @@ tags:
       - tapOn: "(?i)Allow|While using the app|OK"
 - assertVisible: "Stop recording"
 # Two parts: speak, pause, speak (G8's file loops 1.5 s of voice and 2.5 s of quiet).
-# Each part shows on the parts card as soon as its pause is heard.
+# The recording view counts each part as soon as its pause is heard (decision 124).
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 - tapOn:
     id: "record-button"
 - assertVisible:
     id: "record-button"
     text: "Record"
+# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
+- tapOn: "Done"
 - tapOn:
     id: "publish-button"
 - assertVisible: "(?i)Next check"

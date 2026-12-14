@@ -150,3 +150,30 @@ checkpoint: the pull looked the target up in the store before the page
 was written, so the phone waited for a fresh server snapshot, skipped its
 checkpoint and asked again on every pull, for a target a refold of its
 own log removes. The page's own events are looked at first.
+
+Amended (2026-12-11, Carl Sauder): an app update no longer works every
+line out again; a new `LINES_VERSION` (147) does. The stamp was the build's,
+so each update, whatever it changed, made a phone read every passage's rows
+before its language opened (33 s for a language four times Koro's size on
+the 2 GB emulator), and 215 merges released one in 28 days. `LINES_VERSION`
+already had to change whenever what a line says does, or a phone filling a
+language in would show the server's lines beside its own. A change that
+forgets it now stays wrong on phones until someone works on that passage,
+rather than until the next update, so `linesVersion.test.ts` hashes every
+file a line is read with (it left out `passageNotes.ts`, `passageParts.ts`,
+`checks.ts`, `record.ts` and `changes.ts`), their code without comments and
+types. The reducer is left out: `REDUCER_VERSION` drops the lines with the
+record. A development launch still works every line out again. The
+organization's Durable Object, which had no build to stamp with, now does
+so too under a new version.
+
+Amended (2026-12-11, Carl Sauder): memory lets go of passages with work
+still to send too. It let go only at a checkpoint of a confirmed live state,
+so on a phone with one event unsent, memory kept every passage opened and
+everything pulled until that event went out. All that the rows on disk can
+lack is in the local log, so that log folded onto the checkpoint says what
+must stay, and every other entry whose row is found on disk goes, if its
+passage is not open (`KeptLanguage.shedAround`): after a checkpoint taken
+with work unsent, and as passages are opened. `keptLanguage.test.ts` holds
+the language and its lines to memory's fold with everything a team does
+unsent.

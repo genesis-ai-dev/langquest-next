@@ -1,15 +1,19 @@
 // What the reference screens show and write (docs/reference-material.md):
 // who recommends an item at this level and what an admin may do about it,
 // the facts of a source (text, audio, timings, offline, copyright), a new
-// Bible Brain source as a `source@1` document. Pure: no React Native, so it
-// is tested.
+// Bible Brain source as a `source@1` document, and the language's own
+// material written in the app (ORG-8): its kinds, its questions, and the
+// `material@1` document it is published as in the library. Pure: no React
+// Native, so it is tested (test/configModel.test.ts for the material).
 import {
-  privilegesFor, recommendedFor, testamentOf,
-  type LanguageRecommendation, type LibraryDoc, type OrgState, type Privilege, type LanguageState,
-  type RecommendationSource, type Register, type SourceBookDoc, type SourceDoc, type TimingDoc
+  CommandError, commands, formatQuestionField, formatRef, helpsSize, materialView, parseQuestionField, parseRef, privilegesFor,
+  recommendedFor, testamentOf, type EventSpec, type KindDef, type LanguageRecommendation, type LanguageState, type LibraryDoc,
+  type MaterialDoc, type MaterialView, type OrgState, type Privilege, type QuestionSpec, type RecommendationSource, type Register,
+  type SourceBookDoc, type SourceDoc, type TimingDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { BibleDetail } from '../sources/bibleBrain';
+import { docLanguage, languagesLine } from './languages';
 
 // ---- who may recommend ----------------------------------------------------------
 
@@ -69,7 +73,7 @@ export type RecAction = 'recommend' | 'stop' | 'hide' | 'inherit';
  * organization recommends it), and turns on what does not (following the
  * organization again when it recommends it, else recommended here).
  */
-export function recToggle(r: RecState, level: Level): RecAction {
+function recToggle(r: RecState, level: Level): RecAction {
   if (level.kind === 'org') return r.org ? 'stop' : 'recommend';
   if (recOn(r)) return r.org ? 'hide' : 'inherit';
   return r.org ? 'inherit' : 'recommend';
@@ -91,12 +95,6 @@ export function recWrite(level: Level, itemId: string, action: RecAction): RecWr
   if (level.kind === 'org') return { to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId, recommended: action === 'recommend' } };
   const state: LanguageRecommendation = action === 'recommend' ? 'recommended' : action === 'hide' ? 'hidden' : 'inherit';
   return { to: 'language', languageId: level.languageId, type: 'v1.ReferenceSet', payload: { itemId, state } };
-}
-
-/** The write that puts things back as they were before `action` (Undo). */
-export function recUndo(r: RecState, level: Level, itemId: string): RecWrite {
-  if (level.kind === 'org') return { to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId, recommended: r.org } };
-  return { to: 'language', languageId: level.languageId, type: 'v1.ReferenceSet', payload: { itemId, state: r.language ?? 'inherit' } };
 }
 
 /** What the toast says after an action, from what it was before: recommended now, or no longer. */
@@ -362,4 +360,221 @@ export function sourceFromBible(detail: BibleDetail, versification: string): Sou
     books,
     deps: []
   };
+}
+
+// ---- reference material (ORG-8) -----------------------------------------------------
+
+/** The kinds of reference material, with the codes the UX spec gives them (Q7), in the language showing. */
+export function referenceKinds(): { id: string; code: string; name: string }[] {
+  return [
+    { id: 'tmf', code: t('config.referenceKinds.tmf.code'), name: t('config.referenceKinds.tmf.name') },
+    { id: 'brief', code: t('config.referenceKinds.brief.code'), name: t('config.referenceKinds.brief.name') },
+    { id: 'tg', code: t('config.referenceKinds.tg.code'), name: t('config.referenceKinds.tg.name') },
+    { id: 'fia_study', code: t('config.referenceKinds.fiaStudy.code'), name: t('config.referenceKinds.fiaStudy.name') },
+    { id: 'key_terms', code: t('config.referenceKinds.keyTerms.code'), name: t('config.referenceKinds.keyTerms.name') },
+    { id: 'questions', code: t('config.referenceKinds.questions.code'), name: t('config.referenceKinds.questions.name') }
+  ];
+}
+
+/**
+ * The language's own material, written in the app. Material for every
+ * language is a library item the organization recommends (decision 62).
+ */
+interface ReferenceView {
+  study: MaterialView[];
+  /** Question sets tied to a kind of review (`scope.stepId` = kind id). */
+  questionSets: MaterialView[];
+  general: MaterialView[];
+}
+
+const isStudy = (m: MaterialView) => m.kind === 'fia_study' || m.templateRef === 'fia_study';
+
+export function referenceView(state: LanguageState): ReferenceView {
+  const all = Object.keys(state.materials)
+    .map((id) => materialView(state, id))
+    .filter((m): m is MaterialView => m !== null && m.kind !== '')
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return {
+    study: all.filter(isStudy),
+    questionSets: all.filter((m) => m.kind === 'questions'),
+    general: all.filter((m) => !isStudy(m) && m.kind !== 'questions')
+  };
+}
+
+/** Written questions in a set: fields with text. */
+export function questionCount(m: Pick<MaterialView, 'fields'>): number {
+  return m.fields.filter((f) => (f.text ?? '').trim() !== '').length;
+}
+
+export function questionCountLabel(n: number): string {
+  return n === 0 ? t('config.questions.none') : t('config.questions.count', { count: n });
+}
+
+/** The kind of review a question set belongs to, by name; null for an older set tied to none. */
+export function setKindName(kinds: KindDef[], m: Pick<MaterialView, 'scope'>): string | null {
+  const id = m.scope.stepId;
+  if (!id) return null;
+  return kinds.find((k) => k.id === id)?.name ?? id;
+}
+
+export interface QuestionDraft {
+  fieldId: string;
+  text: string;
+  type: QuestionSpec['type'];
+  required: boolean;
+}
+
+export function questionDrafts(m: Pick<MaterialView, 'fields'> | null): QuestionDraft[] {
+  return (m?.fields ?? [])
+    .filter((f) => (f.text ?? '').trim() !== '')
+    .map((f) => {
+      const [type, required, text] = parseQuestionField(f.text ?? '');
+      return { fieldId: f.fieldId, text, type, required };
+    });
+}
+
+/** A kind id from its name ("Elder Review" -> "elder_review"), unique among the kinds already known. */
+export function newKindId(name: string, taken: Iterable<string>): string {
+  const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'kind';
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}_${n}`)) return `${base}_${n}`;
+}
+
+/** The next free field id for a new question or section: q1, q2, ... */
+export function nextFieldId(taken: Iterable<string>, prefix = 'q'): string {
+  const used = new Set(taken);
+  for (let n = 1; ; n++) if (!used.has(`${prefix}${n}`)) return `${prefix}${n}`;
+}
+
+/** A field id as a label: "key_ideas" -> "Key ideas". */
+export function fieldLabel(fieldId: string): string {
+  const s = fieldId.replace(/[_-]+/g, ' ').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : fieldId;
+}
+
+/** A reference kind's name ("Translation Guidelines"), or its id as words for a partner's own. */
+export function referenceKindName(kind: string): string {
+  // Notes for translators are library material only (docs/reference-material.md).
+  if (kind === 'note') return t('config.referenceKinds.note');
+  // A kind the library editor offers (LIBRARY_MATERIAL_KINDS in config.tsx).
+  if (kind === 'document') return t('config.referenceKinds.document');
+  return referenceKinds().find((k) => k.id === kind)?.name ?? fieldLabel(kind);
+}
+
+// ---- reference material in the library (docs/library.md) ----------------------------
+
+/** The library item an in-app material is published as: the same one every time, on any phone. */
+export function materialItemId(materialId: string): string {
+  return `m.${materialId.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')}`.slice(0, 120);
+}
+
+/**
+ * The `material@1` document an in-app material publishes: its kind, title
+ * and filled fields (a lone `body` field is the body), a question set's
+ * questions and kind of review, and a link to its passage or part when it
+ * is scoped to one of a template's units.
+ */
+export function materialDocFrom(m: Pick<MaterialView, 'kind' | 'title' | 'scope' | 'fields'>, label: (fieldId: string) => string): MaterialDoc {
+  const filled = m.fields.filter((f) => (f.text ?? '').trim() !== '');
+  const isQuestions = m.kind === 'questions';
+  const body = !isQuestions ? filled.find((f) => f.fieldId === 'body')?.text?.trim() : undefined;
+  const fields = filled.filter((f) => isQuestions || f.fieldId !== 'body').map((f) => ({ id: f.fieldId, label: label(f.fieldId), text: f.text!.trim() }));
+  const unit = m.scope.unitId;
+  const slash = unit ? unit.indexOf('/') : -1;
+  return {
+    format: 'material@1', kind: m.kind, title: m.title,
+    ...(body ? { body } : {}),
+    ...(fields.length ? { fields } : {}),
+    ...(isQuestions ? { questions: questionsOf({ fields: filled }) } : {}),
+    ...(isQuestions && m.scope.stepId ? { reviewKindId: m.scope.stepId } : {}),
+    ...(unit && slash > 0 ? { links: [{ template: unit.slice(0, slash), node: unit.slice(slash + 1) }] } : {}),
+    deps: []
+  };
+}
+
+function questionsOf(m: { fields: { fieldId: string; text?: string }[] }): QuestionSpec[] {
+  return m.fields.filter((f) => (f.text ?? '').trim() !== '').map((f) => {
+    const [type, required, text] = parseQuestionField(f.text!.trim());
+    return { id: f.fieldId, text, type, ...(required ? { required: true } : {}) };
+  });
+}
+
+/** A library question set's questions: its `questions`, else its fields read as questions. */
+export function libraryQuestions(doc: MaterialDoc): QuestionSpec[] {
+  if (doc.questions?.length) return doc.questions;
+  return questionsOf({ fields: (doc.fields ?? []).map((f) => ({ fieldId: f.id, text: f.text })) });
+}
+
+/**
+ * "Use in reviews": a library question set copied into the language's
+ * in-app question set for its kind of review (core `questionsForKind` reads
+ * those), under an id taken from the item so doing it again updates the
+ * same set. Undo puts the fields back as they were (empty for a new set, so
+ * reviewers stop seeing them).
+ */
+export function questionSetToReviews(state: LanguageState, c: { commandId: string; itemId: string; doc: MaterialDoc }): { materialId: string; specs: EventSpec[]; undo: EventSpec[] } {
+  const kindId = c.doc.reviewKindId;
+  if (!kindId) throw new CommandError(t('config.errors.setNotForKind'));
+  const questions = libraryQuestions(c.doc);
+  if (questions.length === 0) throw new CommandError(t('config.errors.setHasNoQuestions'));
+  const materialId = `qs.${c.itemId}`;
+  const cmd = commands(state);
+  const used = new Set<string>();
+  const fields = questions.map((q) => {
+    const fieldId = q.id && !used.has(q.id) ? q.id : nextFieldId(used);
+    used.add(fieldId);
+    return { fieldId, text: formatQuestionField({ text: q.text, type: q.type, ...(q.required ? { required: true } : {}) }) };
+  });
+  const existing = state.materials[materialId];
+  const before = (fieldId: string) => existing?.fields[fieldId]?.value.text ?? '';
+  const cleared = Object.keys(existing?.fields ?? {}).filter((id) => !used.has(id) && before(id) !== '').map((fieldId) => ({ fieldId, text: '' }));
+  const specs = existing
+    ? cmd.setMaterialFields({ commandId: c.commandId, materialId, fields: [...fields, ...cleared] })
+    : cmd.defineMaterial({ commandId: c.commandId, materialId, kind: 'questions', title: c.doc.title, scope: { stepId: kindId }, fields });
+  const undo = cmd.setMaterialFields({
+    commandId: `${c.commandId}-undo`, materialId,
+    fields: [...fields, ...cleared].map((f) => ({ fieldId: f.fieldId, text: before(f.fieldId) }))
+  });
+  return { materialId, specs, undo };
+}
+
+/** Verse references typed one per line (or `;` apart): the readable ones, normalised, and the rest. */
+export function parseRefLinks(text: string): { refs: string[]; bad: string[] } {
+  const refs: string[] = [];
+  const bad: string[] = [];
+  for (const part of text.split(/[\n;]+/).map((s) => s.trim()).filter(Boolean)) {
+    const r = parseRef(part.toUpperCase().replace(/^([A-Z0-9]{3})\s*/, '$1 '));
+    if (r) { if (!refs.includes(formatRef(r))) refs.push(formatRef(r)); } else bad.push(part);
+  }
+  return { refs, bad };
+}
+
+/** What a library material is, in one line under its name; null while its document loads. */
+export function libraryMaterialLine(doc: LibraryDoc | null, versificationName: string | null, kinds: KindDef[]): { type: 'study' | 'questions' | 'material'; line: string } | null {
+  if (!doc) return null;
+  // Facts about it, a dot between each: what it is, the language it is in (decision 84), then the rest; the versification last when it has one.
+  const line = (...parts: string[]) => parts.join(' · ');
+  // "English numbering", so a numbering's name never reads as the language the material is in.
+  const v = versificationName ? [t('config.libraryLine.numbering', { name: versificationName })] : [];
+  const language = languagesLine([docLanguage(doc)]);
+  switch (doc.format) {
+    case 'study@1': return { type: 'study', line: line(t('config.libraryLine.studyGuide'), language, doc.ref, t('config.libraryLine.passages', { count: 1 }), ...v) };
+    case 'collection@1': return { type: 'study', line: line(t('config.libraryLine.studyGuides'), language, t('config.libraryLine.passages', { count: doc.entries.length }), ...v) };
+    case 'material@1': {
+      if (doc.kind === 'questions') {
+        const kind = doc.reviewKindId ? kinds.find((k) => k.id === doc.reviewKindId)?.name ?? fieldLabel(doc.reviewKindId) : t('config.libraryLine.notTiedToKind');
+        return { type: 'questions', line: line(t('config.libraryLine.questionSet'), language, kind, questionCountLabel(libraryQuestions(doc).length)) };
+      }
+      return { type: 'material', line: line(referenceKindName(doc.kind), language) };
+    }
+    case 'study@2': {
+      const where = doc.ref ?? (doc.links?.length ? t('config.libraryLine.places', { count: doc.links.length }) : t('config.libraryLine.notPlaced'));
+      return { type: 'study', line: line(t('config.libraryLine.studyGuide'), language, where, t('config.libraryLine.steps', { count: doc.steps.length }), ...(doc.ref ? v : [])) };
+    }
+    case 'source@1': return { type: 'material', line: line(t('config.libraryLine.bible'), language, doc.abbreviation) };
+    case 'helps@1': return { type: 'material', line: line(refKindLabel(refKindOf(doc) ?? 'note'), language, helpsCount(doc.kind, helpsSize(doc)), ...v) };
+    case 'dictionary@1': return { type: 'material', line: line(refKindLabel('dictionary'), language, t('reference.dictionary.articles', { count: doc.words.length })) };
+    default: return { type: 'material', line: t('config.libraryLine.notReference') };
+  }
 }

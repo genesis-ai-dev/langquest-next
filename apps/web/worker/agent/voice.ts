@@ -24,7 +24,7 @@ export function parseVoiceNote(v: unknown): VoiceNote | null {
  */
 
 /** A voice note is seconds to a few minutes; WAV is larger than AAC, so the cap allows for it. */
-export const MAX_VOICE_NOTE_BYTES = 20 * 1024 * 1024;
+const MAX_VOICE_NOTE_BYTES = 20 * 1024 * 1024;
 
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.slice(at, at + n));
 

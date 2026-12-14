@@ -91,3 +91,28 @@ holding the page. The `audio` tally now keeps its longest wait in parts
 `maxWaitStreamed`) and counts streamed plays (`streamWaits`,
 `streamWaitMs`), measured by `apps/mobile/src/audio/playWait.ts`. Numbers
 only, as before.
+
+Amended (2026-12-10, Carl Sauder): every player plays through one engine,
+`apps/mobile/src/audio/useClip.ts`, so a change to how a play waits, stops,
+is counted or tells the listen loop is made once, not player by player as
+the 2026-11-04 amendment had to (Carl's choice in the code cleanup of
+2026-12-10). Its core, `usePlayback`, holds the run counter, the wanted
+flag, the tap's wait for sound, the halt each player registers (one sound
+at a time) and the `audio` tally's plays and failures. `useClip` plays the
+recordings people make and reference recordings on it; ClipPlayer,
+AudioClip, the reference recordings' player and the review chip only draw
+it. A source's passage player and a study's audio build their own flows on
+the core. Where the players played differently, each way stays an option
+of `useClip` rather than being made the same: the session kept active after
+every part (ClipPlayer, reference recordings), reference material played as
+published through expo-audio's own player with the other players stopped
+once the microphone has paused, no word to the parts' rows (AudioClip, the
+review chip, reference recordings, as 197 says), a pause that lets the
+recording go so Play starts it over and a file played only from this device
+(the review chip), each player's words for a missing file, and the labels
+its failures are noted under (docs/diagnostics.md). Where one player's way
+was a fault the others had fixed, it now plays as they do: the reference
+recordings' player no longer keeps showing Pause after a pause, Play and
+the end, and tells the listen loop it stopped; a player whose recording
+changes while it plays tells the listen loop; and a study's audio no longer
+starts after a pause pressed while its file was being got ready.

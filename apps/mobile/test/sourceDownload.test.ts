@@ -294,7 +294,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
   /** One pass while connected. */
   const run = async (store = fakeStore()) => {
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(store) as never, org as never, session as never)).toBe('done');
     return { o, r, store };
   };
@@ -313,7 +313,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe('done');
     expect(r.referenceKnown(BOTH)).toBe(true);
@@ -332,7 +332,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     for (const [h, d] of [[H('1'), sourceDoc], [H('b'), hashed]] as const) { fake.docs.set(h, d); fake.held.set(h, d); }
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = Object.assign(fakeStore(), { sizeOf: (h: string) => (h === H('c') ? 7 : undefined) });
     store.present.set(H('c'), 7);
     // It came from the library (a teammate's library file); a recording a document named would not have.
@@ -373,7 +373,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.held.delete(H('b'));
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(ONE)).toBe(false);
   });
@@ -417,7 +417,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.failWith.set('https://x/gen1.mp3', new Error(`${rejected}java.io.IOException: unexpected end of stream on https://x/gen1.mp3`));
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore()) as never, org as never, session as never)).toBe('later');
     expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'offline' }]);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
@@ -445,13 +445,13 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.bibleBrain = { audio: async () => { throw new TypeError('Network request failed'); } };
     fake.away = true;
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
     // Online, or before the phone knows, it is a file to come again.
     fake.away = false;
-    const r2 = await import('../src/sources/referenceCounts');
+    const r2 = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
     expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
   });
@@ -463,7 +463,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.dropped.add('https://x/gen1.mp3');
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     expect(await o.pass(language(store) as never, org as never, session as never)).toBe('later');
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
@@ -480,7 +480,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     fake.dropped.add('https://x/gen1.mp3');
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const store = fakeStore();
     const once = () => o.pass(language(store) as never, org as never, session as never);
     for (let i = 1; i < o.DROPS_ALLOWED; i++) {
@@ -510,7 +510,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     const acts = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set([G1, G2, G3]) } };
     const o = await offline();
     const { BibleError } = (await import('../src/sources/bibleBrain')) as unknown as { BibleError: new (message: string, kind: string) => Error };
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const asked: number[] = [];
     let link = (chapter: number): Promise<object> => Promise.resolve({ url: `https://cdn/${chapter}`, offline: true });
     fake.bibleBrain = { audio: (_fileset: string, _book: string, chapter: number) => { asked.push(chapter); return link(chapter); } };
@@ -550,7 +550,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     serveAll();
     const { store } = await run();
     const o = await offline();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     expect(r.referenceKnown(BOTH)).toBe(false);
     await o.restoreReference('org1', 'gen', store as never);
     expect(r.referenceKnown(BOTH)).toBe(true);

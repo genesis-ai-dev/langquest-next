@@ -1,5 +1,5 @@
 import { CommonActions } from '@react-navigation/native';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { Keyboard } from 'react-native';
 import { edgeFor, TAB_SCREENS, type ScreenId } from './flow';
 import { t } from '../i18n';
@@ -20,9 +20,13 @@ function moveCode(from: string, to: string): string | undefined {
 }
 
 export function useNavActions(o: { nav: Nav; session: Session; toast: (message: string) => void; remember: (unitId: string, languageId: string) => void }) {
-  const { nav, session, toast, remember } = o;
+  const { session, toast, remember } = o;
+  // Read as a move is made: these stay the same from one screen to the next, so a move does not redraw the screens that hold them.
+  const now = useRef(o.nav);
+  now.current = o.nav;
   const goFrom = useCallback(
     (from: ScreenId, fromKey: string | undefined, to: ScreenId, params?: Record<string, string>) => {
+      const nav = now.current;
       const edge = edgeFor(from, to) ?? (edgeFor(from, 'home_hub') && to === homeScreenFor(session) ? edgeFor(from, 'home_hub') : undefined);
       const route: Route = params ? { screen: to, params } : { screen: to };
       if (!edge) {
@@ -54,21 +58,20 @@ export function useNavActions(o: { nav: Nav; session: Session; toast: (message: 
         case 'popTo': return nav.popTo(to, params);
       }
     },
-    [nav, session, toast]
+    [session, toast]
   );
-  const screenNow = nav.current.screen;
   // From the navigator's focused route when it has one: a screen that moves on as soon as it is
   // reached (Done's "Someone else" lands on the record, which opens Ask someone) runs before
   // `nav.current` catches up with the move.
   const go = useCallback((to: ScreenId, params?: Record<string, string>) => {
     const live = navRef.isReady() ? navRef.getCurrentRoute()?.name : undefined;
-    return goFrom((live as ScreenId | undefined) ?? screenNow, undefined, to, params);
-  }, [goFrom, screenNow]);
+    return goFrom((live as ScreenId | undefined) ?? now.current.current.screen, undefined, to, params);
+  }, [goFrom]);
   const openPassage = useCallback((unitId: string, inLanguage: string, extra?: Record<string, string>) => {
     remember(unitId, inLanguage);
     go('passage_record', { unitId, languageId: inLanguage, ...extra });
   }, [go, remember]);
-  const resetNav = nav.reset;
+  const resetNav = o.nav.reset;
   // A task opened from outside the screens (a push, another organization's Inbox row) opens over the home screen, so Back leads home.
   const openTask = useCallback((inLanguage: string, unitId: string) => {
     remember(unitId, inLanguage);

@@ -12,7 +12,7 @@ import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
-import { keptOfflineMap } from '../sync/offlineText';
+import { useKeptOffline } from '../sync/useKeptOffline';
 import { isOffline } from '../sync/uploadsModel';
 import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
@@ -46,7 +46,7 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
   const { ctx } = props;
   const view = useNearbySaveView(ctx, props.languageId, props.unitIds);
   const transfer = useNearbyTransfer(ctx, props.languageId);
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const coming = useMemo(() => stillComing(props.unitIds, counted), [props.unitIds, counted]);
   const start = useNearbySaveStart(ctx);
   // A session with no file yet shows once it has gone on a while: time alone changes that.
@@ -69,7 +69,7 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
  */
 function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop: () => void; onDismiss: () => void }) {
   const { ctx, save } = props;
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const parts = useMemo(() => downloadPartsOf(save.unitIds, counted), [save.unitIds, counted]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
   const sheet = useBookDownloadState().sheet;

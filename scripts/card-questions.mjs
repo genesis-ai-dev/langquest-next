@@ -35,6 +35,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { oidcToken } from './gh.mjs';
 import { askedChanges, linearApi, makeAsked } from './linear-sync.mjs';
 
 export const API = process.env.CARD_QUESTIONS_URL ?? 'https://next.langquest.org/api/card-questions';
@@ -45,19 +46,10 @@ export const ANSWER_MAX = 8000;
 export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-async function oidcToken() {
-  const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-  const bearer = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-  if (!url || !bearer) throw new Error('No GitHub OIDC token here: this runs only in card-questions.yml, with id-token: write.');
-  const res = await fetch(`${url}&audience=${encodeURIComponent(AUDIENCE)}`, { headers: { authorization: `bearer ${bearer}` } });
-  if (!res.ok) throw new Error(`GitHub OIDC token: HTTP ${res.status}`);
-  return (await res.json()).value;
-}
-
 async function call(method, body, query = '') {
   const res = await fetch(API + query, {
     method,
-    headers: { authorization: `Bearer ${await oidcToken()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${await oidcToken(AUDIENCE, { workflow: 'card-questions.yml' })}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const answer = await res.text();

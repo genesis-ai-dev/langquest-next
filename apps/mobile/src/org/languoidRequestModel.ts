@@ -51,7 +51,7 @@ export function languoidsToCheck(org: OrgState | null): string[] {
  * LangQuest merged (linked to the one it was merged into) or declined
  * (unlinked; its name and code stay), when this person may link it.
  */
-export interface Relink { languageId: string; name: string; from: string; code: string; languoidId: string | null; to: string | null }
+interface Relink { languageId: string; name: string; from: string; code: string; languoidId: string | null; to: string | null }
 
 export function relinksToWrite(org: OrgState | null, states: readonly LanguoidState[], actorId: string): Relink[] {
   const byId = new Map(states.map((s) => [s.id, s]));

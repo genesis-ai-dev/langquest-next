@@ -11,9 +11,6 @@
     "rowSubJoin": "Share work with teammates, or bring in a new person, without internet",
     "rowHelp": "Opens Share nearby, where phones near each other share work without internet.",
     "rowHelpJoin": "Opens Share nearby, where phones near each other share work without internet, and where you give a new person the app and let them join the team.",
-    "giveRow": "Give LangQuest to a new person",
-    "giveRowSub": "Put LangQuest on their phone, then let them in, without internet",
-    "giveRowHelp": "Opens Give the app, which sends LangQuest to a new person's phone over this phone's own Wi-Fi, then lets them join your team.",
     "why": {
       "loading": "Checking this phone…",
       "notInBuild": "This version of the app cannot share nearby. Update it from the store.",
@@ -230,8 +227,6 @@
       "claimUnknown": "Came from a teammate's phone"
     },
     "sync": {
-      "holding": "Holding for teammates",
-      "holdingHelp": "Teammates' recordings on this phone that the server does not have yet. They go up when this phone is online.",
       "deliveryRefused": "The server would not take {{name}}'s work from this phone: {{reason}}. It stays here and goes again at each sync."
     },
     "letIn": {
@@ -239,6 +234,7 @@
       "rowHelp": "Opens Let someone in, where a new phone without internet joins your team from this phone.",
       "intro": "A new person with LangQuest on their phone joins your team from this phone, without internet. Choose their role, show them the code, and let them in once the pictures match.",
       "needsApp": "The new phone needs LangQuest installed first.",
+      "otherLanguage": "They join {{language}}. To let them into another language, switch to it on the Map first.",
       "why": {
         "loading": "Checking this phone…",
         "notInBuild": "Only Android phones can let someone in.",

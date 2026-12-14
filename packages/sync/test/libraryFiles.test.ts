@@ -2,7 +2,7 @@ import { canonicalJson, type LanguageState, type LibraryDoc, type OrgState } fro
 import { bytesToHex, nearbyDocHeadOf, utf8Encode, type WantedFile } from '@langquest-next/core/nearby';
 import type { NearbyDocs, NearbyLibrary } from '../src/nearbyCopy';
 import { nearbyLibraryKeyOf } from '../src/nearbyKeep';
-import { LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
+import { LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { parseMessage } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';

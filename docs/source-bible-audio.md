@@ -40,14 +40,13 @@ nothing reads the R2 copy. The `EXPO_PUBLIC_SOURCE_AUDIO_BASE_URL` override
 that pointed Jonah at R2 was removed on 2026-10-07, after the app had stopped
 passing it on. Serving from R2 again needs that path back in
 `sourceAudioUrl`, and a custom domain rather than R2's development endpoint.
+Nothing keeps the R2 copy current either: the script that downloaded, checked
+and uploaded the pilot (`scripts/mirrorSourceAudio.ts`) was deleted once
+nothing read it, and git history has it for a return to R2.
 
 Remote source audio streams and needs a network connection. It does not yet
 participate in the app's durable offline blob cache. Locally saved reference
 audio and target recordings keep their existing offline behavior.
-
-Run `npx tsx scripts/mirrorSourceAudio.ts` to download and verify the bounded
-pilot. Add `--upload` to upload its files and manifest to R2. The script uses
-Wrangler's existing login and deletes temporary downloads after completion.
 
 Verification covers source mapping, opt-in/opt-out, multipart recovery,
 serialized audio modes, type checks, and HTTP byte-range delivery. Before

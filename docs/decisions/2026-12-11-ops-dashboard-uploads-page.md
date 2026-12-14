@@ -1,0 +1,33 @@
+# The ops dashboard's Uploads page counts recordings by the day they arrived, from small tables the database keeps up every 10 minutes by sequence number
+
+Date: 2026-12-11 · By: Caleb Koster · Status: accepted
+
+Reason: Caleb asked that Global Viewers see what goes on across every
+organization and language, and unexpected drops in uploads, as the old
+LangQuest stats window in Miro showed for LangQuest v2. The log holds about
+2.8 million events and has no index on `received_at` (decision 161: an index
+there would lock the log while it builds), so a read of a week of every
+organization's recordings at once is past the page's 15 s limit. Decided:
+- **Counted every 10 minutes, by sequence number.** `diag.ops_uploads_fill()`
+  (migration `20261211194500_ops_uploads.sql`, pg_cron
+  `langquest-ops-uploads`, job `ops_uploads`) reads each stream's events after
+  its last counted sequence number (`diag.upload_cursors`), through the log's
+  primary order, up to 300,000 events a run, and adds them to small tables by
+  organization, language and day. The page reads `diag.ops_uploads()`. The
+  first runs count the whole log in about 2 hours; the page says so while
+  more than 50,000 events wait.
+- **Lines count by the day work arrived.** LangQuest v2 work comes in through
+  the import days after it was recorded (on 2026-12-11 the median was 4.7
+  days; 36% came after 7 days). A count by the day work was recorded always
+  looks like a drop for its last week. So the chart shows both days, with the
+  last 7 recorded days shaded "Still arriving", and the lines use the day it
+  arrived.
+- **A drop is a person's question.** A language with a usual week of 100 or
+  more that sends under half of it, or nothing, raises a watch line
+  (`uploads-language-dropped`, `uploads-language-quiet`) for a person to ask
+  the organization. No Linear issue: a team that stops is not a bug.
+- **People are counted, never named.** People's ids are kept 60 days to count
+  them, and diag_reader cannot read them; organizations and languages are by
+  name, as elsewhere on the dashboard (decision 161).
+Reverse if: a run passes 60 s, or the page must be fresher than 10 minutes
+(then count recordings as they arrive, in the trigger that stores them).

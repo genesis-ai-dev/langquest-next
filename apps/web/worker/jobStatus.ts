@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { callFailure, JOBS, type JobKey } from './jobsModel';
 import { bibleRead, type BibleReadAsk } from './bible';
 
-export interface JobState {
+interface JobState {
   key: string;
   job: string;
   running: boolean;
@@ -85,6 +85,6 @@ const BLOB_KEY = /^[A-Za-z0-9_.:-]+\/[A-Za-z0-9_.:-]+\/[0-9a-f]{64}\.[a-z0-9]{2,
 const BLOB_PREFIX = /^[A-Za-z0-9_.:-]+\/([A-Za-z0-9_.:-]+\/([0-9a-f]{1,64}(\.[a-z0-9]{0,5})?)?)?$/;
 const BLOB_MAX_KEYS = 40;
 
-export interface BlobAsk { keys?: string[]; prefix?: string; limit?: number; cursor?: string }
-export interface BlobInfo { key: string; size: number; uploaded: string; type: string | null }
-export interface BlobAnswer { objects: BlobInfo[]; missing: string[]; truncated: boolean; cursor: string | null; error?: string }
+interface BlobAsk { keys?: string[]; prefix?: string; limit?: number; cursor?: string }
+interface BlobInfo { key: string; size: number; uploaded: string; type: string | null }
+interface BlobAnswer { objects: BlobInfo[]; missing: string[]; truncated: boolean; cursor: string | null; error?: string }

@@ -78,3 +78,8 @@ on the ask page and on Someone else, to change them there. Changes made
 on a check's page (its people, its helps, what its step shows) say what
 happened without an Undo button (Caleb, 2026-10-16: no timed undo toasts);
 each is reversed the way it was made.
+
+Amended (2026-12-10, Carl Sauder): `plainRoleChoices` moved from the admin
+folder's model to `apps/mobile/src/roles/model.ts`, with the role switches,
+when the grab-bag `adminModel.ts` was split by owner; the choice it makes is
+unchanged.

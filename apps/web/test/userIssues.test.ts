@@ -35,7 +35,7 @@ describe('what the workflow sends back', () => {
   it("takes the agent team's record of a fix, with the two pictures of a display fix or neither", () => {
     const jpeg = '/9j/' + 'A'.repeat(200);
     const fix = { issue: 'LAN-9', decision: 'waits', reason: 'mode', why: 'Mode ask.', pr: 7, verdict: 'fix', model: 'sonnet', effort: 'medium', summary: 'S.', cause: 'C.', proof: 'P.' };
-    const one = (over: Record<string, unknown>) => parseLooked({ sha: SHA, runUrl: RUN, fixes: [{ ...fix, ...over }] }).fixes[0];
+    const one = (over: Record<string, unknown>) => parseLooked({ sha: SHA, runUrl: RUN, fixes: [{ ...fix, ...over }] }).fixes[0]!;
     expect(one({})).toMatchObject({ issue: 'LAN-9', decision: 'waits', reason: 'mode', pr: 7, before: null, after: null, review: null });
     expect(one({ before: jpeg, after: jpeg })).toMatchObject({ before: jpeg, after: jpeg });
     expect(one({ before: jpeg })).toMatchObject({ before: jpeg, after: null });

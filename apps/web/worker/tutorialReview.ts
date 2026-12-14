@@ -1,6 +1,9 @@
 import { parseFixUpdates, parseReview, PICTURE_FILE, PICTURE_MAX, REPOSITORY, ReviewError, type FixedElsewhere, type FixUpdate, type Refilmed, type Review } from '../../../server/tutorialFeedback';
-import { errorClassOf, type JobRun } from '../../../server/jobRuns';
+import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
+import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
+import { serviceClient, type Env } from './env';
+import { fileSuggestion } from './fileSuggestion';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -34,7 +37,7 @@ export const PICTURES_PATH = '/api/tutorial-review/pictures/';
 /** Where anyone reads one: this, then its file name. */
 export const PICTURE_PATH = '/api/tutorial-pictures/';
 /** Where a picture is kept in the blobs bucket. */
-export const pictureKey = (name: string) => `tutorial-pictures/${name}`;
+const pictureKey = (name: string) => `tutorial-pictures/${name}`;
 /** At most this many accepted changes are handed to one fix run. */
 export const FIXES_PER_RUN = 3;
 export const REVIEW_RULE: OidcRule = {
@@ -42,7 +45,7 @@ export const REVIEW_RULE: OidcRule = {
   workflowRef: `${REPOSITORY}/.github/workflows/tutorial-review.yml@refs/heads/main`
 };
 /** A night's look is a few hundred kilobytes at most. */
-export const REVIEW_MAX_BYTES = 4 * 1024 * 1024;
+const REVIEW_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface ReviewDeps {
   verify(token: string, rule: OidcRule): Promise<GithubRun | null>;
@@ -184,4 +187,50 @@ export async function handleTutorialPicture(request: Request, bucket: BlobBucket
       'cache-control': 'public, max-age=31536000, immutable'
     }
   });
+}
+
+/** The nightly look's database calls with the service role (index.ts); the pictures' bucket is the API's own. */
+export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
+  return {
+    verify,
+    state: async () => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_review_state');
+      if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
+      return data;
+    },
+    reviewed: async (review) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
+      if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
+      return data;
+    },
+    fixes: async (limit) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixes', { p_limit: limit });
+      if (error) throw new Error(`ops_tutorial_fixes: ${error.message}`);
+      return data;
+    },
+    fixed: async (u, runUrl) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
+      if (error) throw new Error(`ops_tutorial_fixed: ${error.message}`);
+      if (data !== 'ok' || !u.app) return data as string;
+      // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
+      const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
+      if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
+      if (handed.data !== 'handed') return `ok:${String(handed.data)}`;
+      // Filed in Linear now, as Fix it on the card does; without a key, or when Linear fails, the comments job files it at night.
+      await fileSuggestion(serviceClient(env), env.LINEAR_API_KEY, u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
+      return 'ok:handed';
+    },
+    refilmed: async (r) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_app_refilmed', { p_id: r.id, p_pr: r.pr });
+      if (error) throw new Error(`ops_tutorial_app_refilmed: ${error.message}`);
+      return data as string;
+    },
+    fixedElsewhere: async (r) => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed_elsewhere', { p_id: r.id, p_pr: r.pr, p_merged_at: r.mergedAt, p_file: r.file });
+      if (error) throw new Error(`ops_tutorial_fixed_elsewhere: ${error.message}`);
+      return data as string;
+    },
+    record: jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY),
+    now: () => Date.now()
+  };
 }

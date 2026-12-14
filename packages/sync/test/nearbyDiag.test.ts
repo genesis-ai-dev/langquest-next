@@ -1,6 +1,6 @@
 import { Diagnostics, MemoryDiagStore, sanitizeDiag } from '../src/diagnostics';
 import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
-import { NEARBY_PASS_USED_UP, type NearbySessionReport } from '../src/nearbySession';
+import { NEARBY_PASS_USED_UP, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import { OfflineError } from '../src/types';

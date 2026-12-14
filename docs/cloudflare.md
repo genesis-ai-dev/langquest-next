@@ -28,11 +28,16 @@ secrets `npm run secrets` set on it (decisions.md 51).
 | Build command | | | | | |
 | Deploy command | `npm run email:deploy` | `npm run web:deploy` | `npm run email:deploy:preview` | `npm run web:deploy:preview` | `npm run admin:deploy` |
 | Build variables and secrets | none | none | none | none | none |
-| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs` | as invite email | as app | `apps/admin/*`, `scripts/diagSignals.ts`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
+| Include paths | `apps/invite-email/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` | `apps/web/*`, `apps/mobile/*`, `packages/core/*`, `packages/sync/*`, `server/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs`, `scripts/build-jobs.mjs`, `scripts/watch-model.mjs`, `scripts/linear-client.mjs` | as invite email | as app | `apps/admin/*`, `server/diagSignals.ts`, `scripts/card-words.mjs`, `packages/core/*`, `package.json`, `package-lock.json`, `scripts/cloudflare-deploy.mjs` |
 
 The app Worker's include paths cover `server/*` and `scripts/build-jobs.mjs`
 because the job image (The job runner, below) is built from them: without
-them a change to the pass alone would not rebuild the image. Set on
+them a change to the pass alone would not rebuild the image. They cover
+`scripts/watch-model.mjs` and `scripts/linear-client.mjs` because `server/`
+imports them: the rules and the call to Linear that the watches' plain-Node
+scripts share with the server. The admin Worker's cover
+`server/diagSignals.ts` and `scripts/card-words.mjs`, the two files outside
+`apps/admin` and core that it imports. Set on
 2026-10-16 with decision 141; check it in the Cloudflare dashboard if a
 pass change does not reach the container. The ops dashboard reads the same
 list (`apps/admin/src/sources/github.ts` `APP_BUILD_PATHS`, held to this
@@ -164,6 +169,28 @@ plain `apps/mobile/.env.<environment>` at build time.
 Guardrails still typecheck (both Workers included) and test every pull
 request and every push to `develop` and `main`. Workers Builds does not wait
 for that job.
+
+## What each Worker uploads, and where it runs
+
+- **Minified.** The app's and the admin Worker set `minify`, so a new isolate
+  has about half as much to read before its first answer. With observability
+  on, a deploy uploads the source maps too, and a stack trace in the logs
+  still names our lines.
+- **Where.** A Worker runs in the data center nearest the person, but the
+  admin Worker runs in us-east-2 (`placement` in `apps/admin/wrangler.jsonc`),
+  beside the database it reads some seventy times a load
+  (`docs/decisions/2026-12-11-the-ops-dashboard-runs-beside-the-database.md`).
+
+## Answers the edge keeps (`worker/edgeCache.ts`)
+
+`cache-control: public` on a Worker's answer makes the browser keep it, but
+not Cloudflare: each person's first request ran the Worker and read R2 or the
+database. `/videos`, `/api/tutorial-links` and the help audio's lists now go
+through `edgeCached`, which keeps a 200 that says `public` in the data
+center's Cache API for as long as it says, under a name with no query in it.
+An answer made without its data (a list that could not be read) says
+`no-store` and is not kept. `/roadmap` is not kept, because staff edit it and
+look.
 
 ## Caches in a Worker isolate (`worker/isolateCache.ts`)
 

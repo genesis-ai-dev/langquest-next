@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ORG_STREAM } from '@langquest-next/core';
-import { copyStreamsOf, updatesLookByThemselves } from '../src/shell/updatesHeldModel';
+import { copyStreamsOf, updatesLookByThemselves } from '../src/appVersion/updatesHeldModel';
 
 /**
  * Over-the-air updates wait while a teammate's starting copy is held (2026-11-24, review item 26).
@@ -48,7 +48,7 @@ describe('over-the-air updates while a starting copy is held', () => {
   });
 
   it('looks for an update only while no copy is held, the organization\'s or the language\'s', async () => {
-    const { lookForUpdate, startingCopyHere } = await import('../src/shell/updatesHeld.native');
+    const { lookForUpdate, startingCopyHere } = await import('../src/appVersion/updatesHeld.native');
     await lookForUpdate();
     expect([fake.checks, fake.fetches]).toEqual([1, 1]);
     fake.person = { orgId: 'o1', languageId: 'l1' };
@@ -81,7 +81,7 @@ describe('over-the-air updates while a starting copy is held', () => {
   });
 
   it('looks at start only on a build where expo-updates does not, and then not while a copy is held', async () => {
-    const { lookAtStart } = await import('../src/shell/updatesHeld.native');
+    const { lookAtStart } = await import('../src/appVersion/updatesHeld.native');
     await lookAtStart();
     expect(fake.checks).toBe(0);
     fake.auto = 'NEVER';

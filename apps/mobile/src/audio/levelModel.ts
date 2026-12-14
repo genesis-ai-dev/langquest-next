@@ -25,11 +25,11 @@ import { loudnessMeter, MAX_BOOST_DB, playGainDb, TARGET_LUFS, VOICELESS_DB, typ
 /** No sample plays louder than this, dBFS (Apple Podcasts' and the options doc's −1 dB). */
 export const CEILING_DB = -1;
 /** A part this close to TARGET_LUFS plays as it is, with no copy: half a decibel is too little to hear. */
-export const MIN_CHANGE_DB = 0.5;
+const MIN_CHANGE_DB = 0.5;
 /** How far the limiter looks ahead, and how long it takes to bend the gain down. */
 export const LOOKAHEAD_S = 0.005;
 /** How long the gain takes to come most of the way back after a peak. */
-export const RELEASE_S = 0.1;
+const RELEASE_S = 0.1;
 /** A copy is made at most this many times over, each turned up by what the last fell short. */
 export const PASSES = 3;
 
@@ -90,15 +90,6 @@ export function* levelSteps(x: Float32Array, rate: number, block = rate): Genera
     gainDb = nextGain(gainDb, out.measured().lufs, pass);
   }
   return { measured, copy };
-}
-
-/** levelSteps straight through. */
-export function levelPart(x: Float32Array, rate: number): Levelled {
-  const steps = levelSteps(x, rate);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
 }
 
 /**

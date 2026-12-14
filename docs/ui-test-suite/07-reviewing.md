@@ -451,7 +451,7 @@ Steps:
 Expected:
 - `docs/ux/screen-path.md` names it "Can't answer this?" under Review it's rarer actions.
 
-Known issue (2026-10-12): the screen shows "Skip" in the footer and, for a required question, the sheet "Leave this question unanswered?". The "Can't answer this?" string (`review.parts.cantAnswer`) is in the catalog but not on screen. Either the screen or `screen-path.md` should change; record which is intended.
+Known issue (2026-10-12): the screen shows "Skip" in the footer and, for a required question, the sheet "Leave this question unanswered?". No screen says "Can't answer this?": its words went with the question list that no screen used. Either the screen or `screen-path.md` should change; record which is intended.
 
 ### REV-020 Verdict headings for each kind
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual

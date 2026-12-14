@@ -1,14 +1,14 @@
+import { LinearError as CallError, linearGql, TEAM_KEY } from '../scripts/linear-client.mjs';
+import { isClosedState } from '../scripts/watch-model.mjs';
 import type { Fetch } from './youtube';
 
 /**
  * Filing an issue in Linear from a server job (decisions.md 186), as
- * scripts/nightly-report.mjs does from GitHub: in the LangQuest Next team,
- * left unassigned for triage. The key is a Linear personal API key
+ * scripts/nightly-report.mjs does from GitHub: in the LangQuest Next team
+ * (TEAM_KEY), left unassigned for triage, with the call every script shares
+ * (scripts/linear-client.mjs). The key is a Linear personal API key
  * (LINEAR_API_KEY in .env.production, given to the job by the app's Worker).
  */
-
-/** The LangQuest Next team (scripts/linear-sync.mjs TEAM_KEY). */
-export const TEAM_KEY = 'LAN';
 
 /** A call Linear refused, by a fixed code. */
 export class LinearError extends Error {
@@ -28,20 +28,19 @@ export interface IssueState { issue: string; state: string; closed: boolean; clo
  */
 export interface IssueInfo { issue: string; title: string; createdAt: string; state: string; closed: boolean }
 
-/** A pull request of this repository that Linear links to an issue (scripts/user-issues.mjs PR_URL). */
+/** A pull request of this repository that Linear links to an issue (scripts/user-issues-text.mjs PR_URL). */
 const PR_LINK = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})/;
 
-/** Whether a status closes an issue for the watch: done, canceled or a duplicate, but not Outage (scripts/user-issues.mjs isClosed). */
-export const isClosedState = (s: { name: string; type: string }) => s.type === 'completed' || ((s.type === 'canceled' || s.type === 'duplicate') && s.name !== 'Outage');
-
 export function linearIssues(fetcher: Fetch, key: string) {
+  const call = linearGql(key, fetcher);
+  /** The call, its failure as one of this file's fixed codes: Linear's, in lower case, or the HTTP status. */
   async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-    const res = await fetcher('https://api.linear.app/graphql', {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: key }, body: JSON.stringify({ query, variables })
-    });
-    const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: { extensions?: { code?: string } }[] };
-    if (!res.ok || json.errors || !json.data) throw new LinearError(json.errors?.[0]?.extensions?.code?.toLowerCase().replace(/[^a-z0-9_]/g, '') || String(res.status));
-    return json.data;
+    try {
+      return await call<T>(query, variables);
+    } catch (e) {
+      if (e instanceof CallError) throw new LinearError(e.code?.toLowerCase().replace(/[^a-z0-9_]/g, '') || String(e.status));
+      throw e;
+    }
   }
   let teamId: string | undefined;
   const numbersOf = (identifiers: string[]) =>
@@ -49,7 +48,7 @@ export function linearIssues(fetcher: Fetch, key: string) {
   return {
     /**
      * The team's issues by their ids (LAN-12), at most 100: each one's status, whether that status closes it
-     * (scripts/user-issues.mjs isClosed: done, canceled or a duplicate; not Outage), and when it closed.
+     * (isClosedState, scripts/watch-model.mjs: done, canceled or a duplicate; not Outage), and when it closed.
      */
     async states(identifiers: string[]): Promise<IssueState[]> {
       const numbers = numbersOf(identifiers);

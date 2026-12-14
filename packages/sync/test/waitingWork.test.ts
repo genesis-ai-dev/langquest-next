@@ -1,6 +1,6 @@
 import { emptyLanguageState, type AnyEvent, type LanguageState } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
-import { commandsOf, readWork, sameWork, waitingOrgWork, waitingWork, workOf } from '../src/waitingWork';
+import { commandsOf, passagesOf, readWork, sameWork, waitingOrgWork, waitingWork, workOf } from '../src/waitingWork';
 
 let hlc = 0;
 const ev = (id: string, type: string, payload: object): AnyEvent =>
@@ -89,5 +89,22 @@ describe('waiting work kept for other languages\' screens', () => {
   it('tells a screen only of a change', () => {
     expect(sameWork({ passages: 1, teammates: 0, other: 2 }, { passages: 1, teammates: 0, other: 2 })).toBe(true);
     expect(sameWork({ passages: 1, teammates: 0, other: 2 }, { passages: 1, teammates: 1, other: 2 })).toBe(false);
+  });
+});
+
+// What the server refused is listed by passage; refused work has left the fold, so a take is placed by the events that made it.
+describe('the passage each event is about', () => {
+  it("is the event's own, or its command's where it names none", () => {
+    const events = recordAndPublish('u1', '1');
+    expect([...passagesOf(emptyLanguageState(), events).values()]).toEqual(Array.from({ length: 6 }, () => 'u1'));
+  });
+
+  it('is none for a thing done about no passage, or one not in memory', () => {
+    const events = [
+      ev('by:a:div:0', 'v1.UnitAdded', { unitId: 'u1', name: 'x' }),
+      ev('by:a:old:0', 'v1.TakeArchived', { takeId: 'take:gone' })
+    ];
+    expect([...passagesOf(null, events).values()]).toEqual([null, null]);
+    expect(passagesOf(withTake('take:gone', 'u9'), events).get('by:a:old:0')).toBe('u9');
   });
 });

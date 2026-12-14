@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { FIELD_PROFILES, brokenCalls, callsAt, callsIn, missing, phoneCalls, releaseBranch, schemaAfter, serverHere, serverOfMain } from './server-calls.mjs';
+import { FIELD_PROFILES, brokenCalls, callsAt, callsIn, missing, phoneCalls, releaseBranch, schemaAfter, serverHere, serverOfMain, supportedBuilds, versionFloors } from './server-calls.mjs';
 
 /** A release branch deploys no server, so its code's calls are on main's (decisions.md 155). */
 const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -18,6 +18,31 @@ const serverForThisBranch = () => (releaseBranch(process.env, branch) ? serverOf
 describe('the builds whose calls are held', () => {
   it('are the store build\'s and the carried build\'s (docs/nearby-sync-plan.md 14.4)', () => {
     expect(FIELD_PROFILES).toEqual(['production', 'carried']);
+  });
+});
+
+describe('the builds whose calls the server keeps', () => {
+  const build = (platform: string, n: number, version?: string) => ({ platform, build: n, version, commit: `c${n}`, at: '' });
+  const builds = [build('ios', 50, '2026.1201.900'), build('ios', 45, '2026.1101.900'), build('ios', 40, '2026.1001.900'), build('android', 30, '2026.1110.900'), build('android', 20), build('ios', 30, '1.0.0')];
+  const listed = { oldestSupported: { ios: 33, android: 13 }, retired: [{ platform: 'ios', build: 45 }] };
+  const numbers = (kept: { platform: string; build: number }[]) => kept.map((b) => `${b.platform} ${b.build}`);
+
+  it('are from the oldest supported on, less the retired ones', () => {
+    expect(numbers(supportedBuilds(builds, listed))).toEqual(['ios 50', 'ios 40', 'android 30', 'android 20']);
+  });
+
+  it('leave out a build below its platform\'s lowest version that may still sync, and keep one with no version', () => {
+    const floors = { ios: '2026.1101.900', android: '2026.1110.900' };
+    expect(numbers(supportedBuilds(builds, { ...listed, floors }))).toEqual(['ios 50', 'android 30', 'android 20']);
+  });
+
+  it('read the floors from production\'s Worker, or none when it cannot say', async () => {
+    const answer = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+    const floors = { floors: [{ platform: 'ios', minVersion: '2026.1101.900', nextMinVersion: null, nextMinAt: null }, { platform: 'android', minVersion: '0', nextMinVersion: null, nextMinAt: null }] };
+    expect(await versionFloors('https://x/api/version-floor', answer(floors))).toEqual({ ios: '2026.1101.900', android: '0' });
+    expect(await versionFloors('https://x/api/version-floor', answer({ floors: null }, 503))).toBeNull();
+    expect(await versionFloors('https://x/api/version-floor', answer({ floors: [floors.floors[0]] }))).toBeNull();
+    expect(await versionFloors('https://x/api/version-floor', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toBeNull();
   });
 });
 

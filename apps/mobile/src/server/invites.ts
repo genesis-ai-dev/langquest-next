@@ -45,10 +45,6 @@ export function invokeFunction(name: string, body: Record<string, unknown>) {
   return supabase.functions.invoke(name, { body });
 }
 
-export function createJoinRequest(orgId: string, requestId: string, message: string) {
-  return supabase.rpc('create_join_request', { p_org: orgId, p_request_id: requestId, p_message: message });
-}
-
 /** Requests to join an organization, oldest first. Empty for anyone who may not invite there, by RLS. */
 export function joinRequests(orgId: string) {
   return supabase

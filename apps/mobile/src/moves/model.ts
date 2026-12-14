@@ -1,11 +1,13 @@
 // Moving a library item to another organization (decisions.md 175), as the
 // library screens show it: where an item's move stands, the offers waiting
 // for this organization, and what taking one writes here. Pure.
-import { followerItemId, libraryItemView, type LibraryItemState, type LibraryKind } from '@langquest-next/core';
+import {
+  archiveLibraryItem, defineLibraryItem, followerItemId, libraryItemView, publishLibraryVersion, setFollowing, setLibrarySharing, type LibraryItemState, type LibraryKind
+} from '@langquest-next/core';
 import type { LibraryOp } from '../library/model';
 
 /** Where a move stands, worked out on the server from its times. */
-export type MoveState = 'offered' | 'accepted' | 'moved' | 'declined' | 'withdrawn';
+type MoveState = 'offered' | 'accepted' | 'moved' | 'declined' | 'withdrawn';
 
 export interface LibraryMove {
   id: string;
@@ -68,24 +70,15 @@ export function takeOps(library: Record<string, LibraryItemState>, taken: Taken)
   const ops: LibraryOp[] = [];
   if (!taken.replace) {
     const it = libraryItemView(library, itemId);
-    if (!it) ops.push({ type: 'v1.LibraryItemDefined', payload: { itemId, kind, name: taken.name, description: taken.description } });
-    for (const v of taken.versions) {
-      if (it?.versions.some((x) => x.docHash === v.docHash)) continue;
-      ops.push({ type: 'v1.LibraryVersionPublished', payload: { itemId, kind, docHash: v.docHash, ...(v.note ? { note: v.note } : {}) } });
-    }
+    if (!it) ops.push(...defineLibraryItem(null, { itemId, kind, name: taken.name, description: taken.description }));
+    for (const v of taken.versions) ops.push(...publishLibraryVersion({ library }, { itemId, kind, docHash: v.docHash, ...(v.note ? { note: v.note } : {}) }));
   }
-  const here = libraryItemView(library, itemId);
-  if (!(here?.shared && here.subscribable)) {
-    ops.push({ type: 'v1.LibrarySharingSet', payload: { itemId, kind, shared: true, subscribable: true } });
-  }
+  ops.push(...setLibrarySharing({ library }, { itemId, kind, shared: true, subscribable: true }));
   const followed = followerItemId(library, move.fromOrg, move.fromItem);
   const sub = library[followed]?.subscription.value;
   if (sub?.active && library[followed]?.kind.value) {
-    ops.push({
-      type: 'v1.LibrarySubscribed',
-      payload: { itemId: followed, kind: library[followed]!.kind.value, sourceOrgId: sub.sourceOrgId, sourceOrgName: sub.sourceOrgName, sourceItemId: sub.sourceItemId, name: sub.name, autoUpdate: sub.autoUpdate, active: false }
-    });
-    ops.push({ type: 'v1.LibraryItemArchived', payload: { itemId: followed, kind: library[followed]!.kind.value, archived: true } });
+    ops.push(...setFollowing({ library }, followed, { active: false }));
+    ops.push(...archiveLibraryItem({ library }, { itemId: followed, kind: library[followed]!.kind.value, archived: true }));
   }
   return ops;
 }

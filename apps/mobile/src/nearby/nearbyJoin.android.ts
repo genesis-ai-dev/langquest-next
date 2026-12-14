@@ -7,9 +7,9 @@ import {
 } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { noteChainNames, readChainNames } from '../account/chainNames';
-import { namesNotMembers, withChainNames } from '../account/chainNamesModel';
-import { appBuild } from '../diagnostics/appBuild';
+import { noteChainNames, readChainNames } from './chainNames';
+import { namesNotMembers, withChainNames } from './chainNamesModel';
+import { DEV_LAUNCH } from '../diagnostics/appBuild';
 import { noteExpected } from '../diagnostics/report';
 import type { JoinCode } from '../invites/inviteCode';
 import { joinUri } from '../invites/inviteCode';
@@ -30,7 +30,7 @@ import { notesMetOf } from './nearbyModel';
 import { installKey } from '../server/nearbyKey';
 import { nobleSha256, phoneCryptoOf } from './nearbyCryptoModel';
 import type { PhoneRadio } from './nearbyLink.native';
-import { keepChains, nearbyGateFor, nearbyMakerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
+import { keepChains, nearbyGateFor, nearbyMakerFor, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { findKeyFor, nearbyDiagFor, nearbyPiecesFor } from './nearbyRun.native';
 import { certOrgSeqOf, NEARBY_OPEN_FRESH_MS, orgSeqHereOf } from './nearbyRunModel';
 import type { NearbyLanguage } from '../sync/useLanguage';
@@ -46,7 +46,6 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 
 const time = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }) };
 const random = (n: number) => Crypto.getRandomBytes(n);
-const where = (orgId: string, languageId: string) => `${orgId}/${languageId}`;
 
 // ---- what a starting copy reads and writes ---------------------------------------------
 
@@ -92,7 +91,7 @@ export async function phoneNotEmpty(worn = false): Promise<NotEmptyWhy | null> {
 }
 
 /** The newcomer's two clients on this phone's store, and where the copy goes; offline until the person is set. */
-export interface NewcomerClients {
+interface NewcomerClients {
   orgId: string;
   languageId: string;
   org: SyncClient<OrgState>;
@@ -108,7 +107,7 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
   const org = new SyncClient<OrgState>({ materializer: ORG_MATERIALIZER, orgId, streamId: ORG_STREAM, actorId: person.profileId, deviceId, store, transport, newId });
   await org.load('open');
   const nearby = await nearbyMakerFor(orgId, person.profileId);
-  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, build: appBuild(), nearby });
+  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, ...(DEV_LAUNCH ? { build: DEV_LAUNCH } : {}), nearby });
   await client.load('open');
   // The names the copy's members go by, with the person's own, and what the app reads at its first start as them. Those
   // the copy's organization does not list are people let in offline: kept as chain names too, since the server's directory,
@@ -138,7 +137,7 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
   };
 }
 
-export interface NewcomerHooks {
+interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
@@ -151,7 +150,7 @@ export interface NewcomerHooks {
   onSession?(session: NearbySession | null): void;
 }
 
-export interface NewcomerOutcome {
+interface NewcomerOutcome {
   report: NearbySessionReport | null;
   /** The copy is whole and the person is set: the app starts over as them. */
   ready: boolean;
@@ -306,7 +305,7 @@ async function ownLanguage(person: LocalPerson, clients: NewcomerClients): Promi
   const session = await LanguageSession.open({
     orgId, languageId, actorId, deviceId, store: platform.store, files: platform.files, transport: offlineTransport(),
     upload: none, download: none, budget: platform.budget, limits: platform.limits, isDeferred: platform.isDeferred,
-    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, build: platform.build
+    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, ...(platform.build ? { build: platform.build } : {})
   });
   const moves = session.nearbyMoves();
   if (!moves) {
@@ -349,7 +348,7 @@ export function finishUnfinished(person: LocalPerson, whole: boolean): Promise<b
 
 // ---- the inviter -------------------------------------------------------------------------
 
-export interface InviterHooks {
+interface InviterHooks {
   /** The code is up until `until`; `onGiveGroup` when it runs on Give the app's group, whose server also hands it to the new phone. */
   showing(uri: string, until: number, onGiveGroup: boolean): void;
   connected(): void;
@@ -361,7 +360,7 @@ export interface InviterHooks {
   still(): boolean;
 }
 
-export type InviterOutcome = { report: NearbySessionReport | null; why?: 'expired' | 'no-certificate' | 'stopped' | 'failed' };
+type InviterOutcome = { report: NearbySessionReport | null; why?: 'expired' | 'no-certificate' | 'stopped' | 'failed' };
 
 /** Whether this code runs on Give the app's group: a session serves and this build hosts there; a phone that cannot say hosts its own. */
 async function onGiveGroup(radio: PhoneRadio): Promise<boolean> {
@@ -514,9 +513,4 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     offRefused();
     await hosted.takeDown().catch((e: unknown) => noteExpected('let in: take down', e));
   }
-}
-
-/** Has this person a chain for the organization at all? Let someone in signs with it. */
-export async function holdsChain(actorId: string, orgId: string): Promise<boolean> {
-  return !!(await readChains(actorId))[orgId];
 }

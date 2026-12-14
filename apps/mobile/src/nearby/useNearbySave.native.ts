@@ -3,7 +3,7 @@ import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen, mayStartDownload } from '../sync/bookDownload';
 import { fits, noRoomWords } from '../sync/offlineModel';
-import { keptOfflineMap } from '../sync/offlineText';
+import { useKeptOffline } from '../sync/useKeptOffline';
 import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
 import { inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer } from './nearbySaveModel';
 
@@ -67,7 +67,7 @@ export function useNearbySaveView(ctx: Ctx, languageId: string, unitIds: readonl
   save: NearbySave | null; progress: { here: number; total: number } | 'checking'; stop: () => void; dismiss: () => void;
 } {
   const { save } = useSaveState();
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const touches = useMemo(() => {
     if (!save || save.orgId !== ctx.language.orgId || save.languageId !== languageId) return false;
     const here = new Set(unitIds);

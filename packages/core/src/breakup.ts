@@ -50,21 +50,6 @@ export function withBookBrokenUp(doc: TemplateDoc, book: string, way: TemplateDo
   return { ...v2, bible: { ...v2.bible!, books } };
 }
 
-/**
- * The template with every book that is not broken up yet broken up as
- * `way` does (FIA's passages, then chapters for the books FIA leaves out).
- * Books the way does not cover stay as they are.
- */
-export function withEmptyBooksFilled(doc: TemplateDoc, way: TemplateDoc): TemplateDocV2 {
-  const v2 = asTemplateV2(doc);
-  const books = templateBooks(v2).map((b) => {
-    if (b.divide) return b;
-    const from = bookParts(way, b.book);
-    return from ? partsOf(b, from) : b;
-  });
-  return { ...v2, bible: { ...v2.bible!, books } };
-}
-
 function partsOf(b: TemplateBook, from: TemplateBook | null): TemplateBook {
   const out: TemplateBook = { book: b.book, name: b.name };
   if (!from) return out;

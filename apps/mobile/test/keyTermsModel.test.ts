@@ -2,7 +2,7 @@
 // rendering note, where a term was used, and when a draft can be tied.
 import { describe, expect, it } from 'vitest';
 import {
-  adjustDuringTake, adjustmentNote, adjustmentReady, defineTermInput, EMPTY_TERM_DRAFT, firstRenderingNote, groupTerms, ourWord, ourWords, termDraftReady,
+  addedByTeam, adjustDuringTake, adjustmentNote, adjustmentReady, defineTermInput, EMPTY_TERM_DRAFT, firstRenderingNote, groupTerms, ourWord, ourWords, termDraftReady,
   termUsedIn, termVoice, termWords, tieState, versionOfTake, type TermUse
 } from '../src/keyTerms/model';
 import { language } from './configFixtures';
@@ -43,6 +43,20 @@ describe('groupTerms', () => {
     expect(g.inPassage.map((x) => x.termId)).toEqual(['c']);
     expect(g.rest.map((x) => x.termId)).toEqual(['a']);
     expect(groupTerms(terms, new Set(), 'zzz')).toEqual({ inPassage: [], rest: [] });
+  });
+});
+
+describe('the words the team added', () => {
+  const at = (termId: string, hlc?: string) => ({ termId, adjustments: hlc ? [{ adjustmentId: `a-${termId}`, note: '', actorId: 'u', hlc }] : [] });
+
+  it('come newest first, by their first change, and leave out FIA words and words taken from a list', () => {
+    const terms = [at('kt-old', '0001'), at('fia:grace', '0005'), at('kt-new', '0009'), at('list-1:w2', '0007'), at('kt-mid', '0004')];
+    expect(addedByTeam(terms, (id) => id.startsWith('list-1:')).map((x) => x.termId)).toEqual(['kt-new', 'kt-mid', 'kt-old']);
+  });
+
+  it('put a word with no change last, and keep the order of words added at once', () => {
+    const terms = [at('kt-a'), at('kt-b', '0003'), at('kt-c', '0003')];
+    expect(addedByTeam(terms, () => false).map((x) => x.termId)).toEqual(['kt-b', 'kt-c', 'kt-a']);
   });
 });
 

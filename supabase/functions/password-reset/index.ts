@@ -58,7 +58,7 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
   const started = Date.now();
   let profileId: string | null = null;
   const record = (outcome: EmailRun['outcome'], n: Record<string, number>, errorClass: string | null = null) =>
-    recordEmailRun(service, { job: 'password_reset_email', startedAt: started, outcome, n, errorClass, profileId });
+    recordEmailRun({ job: 'password_reset_email', startedAt: started, outcome, n, errorClass, profileId });
   if (!relayUrl || !relaySecret) {
     await record('error', { failed: 1 }, 'not_configured');
     return reply({ error: 'Email delivery is not configured.', code: 'unavailable' }, 503);

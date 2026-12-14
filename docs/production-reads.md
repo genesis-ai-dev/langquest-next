@@ -162,7 +162,11 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | `eas-builds`, `eas-build-log` | the phone app's EAS builds and a build's log | `ADMIN_EXPO_TOKEN` (robot, Viewer) | whole | whole |
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
 
-An answer holds the newest 2,000 lines at most. Each read is a line in the
+An answer holds the newest 2,000 lines at most. When the provider says the
+thing asked for is not there (a run, a job or a build it does not hold),
+the answer is a 404 with the provider's words; a refused key or a provider
+that failed is a 502. Only a 502 counts as a server error of the ops
+dashboard (LAN-327). Each read is a line in the
 Worker's log, as a statement is. The rate limit is the read gate's, counted
 apart. Log lines are production data too: "Where answers go" below holds.
 

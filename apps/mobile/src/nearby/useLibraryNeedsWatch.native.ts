@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { keptOfflineMap } from '../sync/offlineText';
+import { useKeptCount } from '../sync/useKeptOffline';
 import { useReferenceRevision } from '../sync/useOfflineSummary';
 import { libraryNeedsOf } from './nearbyLibraryNeeds.native';
 import { nearbyLibraryNeedsAre } from './nearbySave.native';
@@ -16,14 +17,15 @@ const SETTLE_MS = 1_000;
  * phone waits for before it asks (Carl, 2026-12-02). Mounted once with sharing nearby; draws nothing.
  */
 export function useLibraryNeedsWatch(ctx: Ctx): void {
-  const counted = keptOfflineMap(ctx);
+  const audio = useKeptCount(ctx);
   // The study folder's and the reference audio's news together.
   const files = useReferenceRevision();
   useEffect(() => {
     const timer = setTimeout(() => {
+      const counted = keptOfflineMap(audio);
       const workedOut = new Set([...counted].filter(([, u]) => u.reason && !u.studyUnknown && !u.refUnknown).map(([unitId]) => unitId));
       void libraryNeedsOf(counted.keys()).then((needs) => nearbyLibraryNeedsAre(needs, workedOut)).catch((e: unknown) => noteExpected('nearby: library needs', e));
     }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [counted, files]);
+  }, [audio, files]);
 }

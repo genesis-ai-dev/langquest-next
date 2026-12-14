@@ -74,7 +74,11 @@ A phone reads each document once at a time: screens and hooks asking for
 the same document while it is being read from disk or fetched from the
 server are given that read (`library/docStore.ts`), and hooks asking for
 the same kind's list of what others share are given one read of it
-(`library/sharedLists.ts`). A screen can hold its library reads back until
+(`library/sharedLists.ts`). What the person is looking at goes first
+(`loadDocs`'s `first`): an opened passage's study guide, and the library's
+own items in Reference material, are asked for at once rather than behind
+a long read in the background (every kept passage's guides, every Bible
+others share). A screen can hold its library reads back until
 its first page is drawn by giving `LibraryWaitContext`
 (`library/libraryWaitContext.ts`); New language does, until its six steps
 are in (decision 146, amended 2026-12-09).
