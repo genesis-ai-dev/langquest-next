@@ -283,6 +283,8 @@ function proxy() {
     res.writeHead(403).end('only HTTPS to the listed hosts\n');
   });
   server.on('connect', (req, client, head) => {
+    // A client that hangs up while it is refused must not end the proxy (an 'error' with no listener throws).
+    client.on('error', () => client.destroy());
     if (!allowed(req.url)) {
       counts.refused += 1;
       client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
@@ -300,6 +302,9 @@ function proxy() {
     upstream.on('error', close);
     client.on('error', close);
   });
+  server.on('clientError', (_e, socket) => socket.destroy());
+  // The manager's every request to Claude's API goes through here: one bad connection must never end it.
+  process.on('uncaughtException', () => { counts.errors = (counts.errors ?? 0) + 1; });
   setInterval(save, 5000).unref();
   server.listen(PROXY_PORT, '127.0.0.1');
 }
@@ -470,7 +475,7 @@ function stop() {
     const c = JSON.parse(readFileSync(join(AGENT_ROOT, 'proxy-counts.json'), 'utf8'));
     // Hosts of the fixed list and numbers only: a refused host is a count, since its name could carry words.
     const opened = Object.entries(c.opened ?? {}).filter(([h]) => HOSTS.includes(h)).map(([h, n]) => `${h} ${Number(n) || 0}`);
-    log(`the proxy opened: ${opened.join(', ') || 'nothing'}; refused: ${Number(c.refused) || 0}`);
+    log(`the proxy opened: ${opened.join(', ') || 'nothing'}; refused: ${Number(c.refused) || 0}; errors it survived: ${Number(c.errors) || 0}`);
   } catch {
     log('the proxy left no counts');
   }

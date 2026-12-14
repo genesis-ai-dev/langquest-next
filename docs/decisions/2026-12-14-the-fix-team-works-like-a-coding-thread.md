@@ -39,6 +39,10 @@ machine"):
   container: it fetches its npm packages on a function's first call, and it
   runs only the runner's copy of the functions, which the manager cannot
   change.
+- **Claude Code's own command sandbox, inside those walls.** The team's
+  Claude account asks for it, so each command the manager runs also starts
+  in bubblewrap (the setup installs bubblewrap and socat). A session that
+  cannot start it runs no command at all.
 - **Web search, and the web researcher for any page.** Caleb chose
   (2026-12-14, on a card) that the manager may search the web and open the
   listed sites while it reads production. For any other page it asks the web

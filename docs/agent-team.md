@@ -596,7 +596,9 @@ starts, in this order:
    on `127.0.0.1:47616` opens HTTPS only to the hosts of `HOSTS`; the stack's
    containers reach nothing outside the machine, except the edge functions'
    container (it fetches npm packages on a first call, and runs only the
-   runner's copy of the functions).
+   runner's copy of the functions). Inside these walls, Claude Code's own
+   command sandbox (bubblewrap, which the team's account asks for) holds
+   each command too.
 6. The web researcher's door on `127.0.0.1:47617`.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.

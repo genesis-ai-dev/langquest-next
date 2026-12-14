@@ -1,6 +1,10 @@
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_URL, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
+import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_PORT, PROXY_URL, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
 
 /**
  * The issue manager works as a coding thread does, as a Linux user of its own
@@ -146,4 +150,30 @@ describe('the fix job', () => {
     expect(prompt).toContain('leave in this folder only your change');
     expect(prompt).not.toContain('/home/runner');
   });
+});
+
+describe('the proxy', () => {
+  const open = () => new Promise<boolean>((done) => {
+    const s = connect(PROXY_PORT, '127.0.0.1', () => { s.destroy(); done(true); });
+    s.on('error', () => done(false));
+  });
+
+  it('lives on when a client it refuses hangs up at once (the manager\'s API calls go through it)', async () => {
+    const proxy = spawn(process.execPath, [join(import.meta.dirname, 'agent-sandbox.mjs'), 'proxy'],
+      { stdio: 'ignore', env: { PATH: process.env['PATH'] ?? '', AGENT_PROXY_COUNTS: join(tmpdir(), `proxy-counts-${process.pid}.json`) } });
+    try {
+      for (let i = 0; i < 50 && !(await open()); i++) await new Promise((r) => setTimeout(r, 100));
+      for (let i = 0; i < 5; i++) {
+        await new Promise<void>((done) => {
+          const s = connect(PROXY_PORT, '127.0.0.1', () => { s.write('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n'); s.resetAndDestroy(); done(); });
+          s.on('error', () => done());
+        });
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      expect(proxy.exitCode).toBe(null);
+      expect(await open()).toBe(true);
+    } finally {
+      proxy.kill();
+    }
+  }, 15_000);
 });
