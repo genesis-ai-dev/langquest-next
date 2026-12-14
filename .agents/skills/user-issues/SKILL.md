@@ -970,7 +970,48 @@ on the ops dashboard. Then the issue comes to you again, and
   the change again on this checkout. With `branch: null` there is no draft
   fix yet.
 
-Do the work the instruction asks for: change the draft fix, write a fix
+#### First: what the message is, and your steps
+
+An admin's message is not always an instruction. It can be a question
+("is the delete on another thread?"), a change to make, a fact for the
+team, a choice ("merge it", "drop it"), or something else. Read what the
+admin means, never a list of words. Then, before any other work, write
+`.user-issues/steps.json`: what you read the message as, in your own
+words (`kind`, at most 80 characters, such as "a question" or "a change
+to the draft fix"), and the steps you will take for it, in order:
+
+```json
+{
+  "kind": "a question",
+  "steps": [
+    { "words": "Read the code that deletes the old rows", "state": "running" },
+    { "words": "Read the phones' records of the delete", "state": "waiting" },
+    { "words": "Answer the question", "state": "waiting" }
+  ]
+}
+```
+
+- 2 to 8 steps, each at most 120 characters, each one action that starts
+  with a verb, in ASD-STE100 words. Name what the step does, not a tool.
+- `state` is `waiting`, `running`, `done` or `skipped`. Write the file
+  again each time a step starts or ends, so one step is `running` while you
+  work on it. When you learn that you need another step, or that one is not
+  needed, change the list: the card shows it as it is now.
+- The card on the ops dashboard shows the file live, a few seconds after
+  you write it. It shows the admin what you do, so it must be true: never
+  list a step you will not do, and never mark one `done` before it is.
+- Do not list what the workflow does after you (the tests on the change,
+  the pictures, the second Claude, the pull request): the card adds those
+  when they run.
+
+A question gets an answer, not a change: change no code for it (leave the
+draft fix as it is, or write `noFix` when there is none), read the code,
+production and the logs you need, and answer in `answer`. When the answer
+finds a change worth making that you did not make, name it in `offer`
+(below): the card shows a button, "Make this change", and the admin's tap
+sends it back to you as an instruction.
+
+Then do the work the message asks for: change the draft fix, write a fix
 where there was none, or only answer a question. Then write `fix.json` as
 above, with one more field:
 
@@ -1044,6 +1085,11 @@ above, with one more field:
   "answer": "I cannot find the account from here.\n\nThe records the phone sends hold no email. Do these steps on a Mac with diagnostics access:\n\n1. Run this. The install id is in the issue's Agent notes.\n```\nnpm run diag -- --hosted timeline <install id> --days 3\n```\n2. Read the profile id in the first line of the output."
   ```
 
+- `offer` (at most 300 characters, only when you changed no code): a
+  change your answer found and you did not make, in one sentence that
+  starts with a verb ("Hide the old rows at once when the language
+  opens."). Leave it out when there is no such change. The card shows it
+  under your answer with "Make this change".
 - `lesson` (at most 300 characters): learn from the admin's words. Write
   one general rule, in one sentence, that you will follow on later issues
   without being told: what the admin wants done, not what this issue was.
