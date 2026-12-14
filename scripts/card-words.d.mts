@@ -13,4 +13,10 @@ export declare function fixNote(why: string, plain: string | null | undefined, t
 export declare function fixNoteParts(note: string | null | undefined, app?: boolean): { why: WhyStopped; plain: string; technical: string };
 export declare function whyOfNote(note: string | null | undefined, app?: boolean): WhyStopped;
 export declare function cardTexts(value: unknown, fields?: string[], at?: string): { where: string; text: string; max: number }[];
-export declare function fileProblems(value: unknown, fields?: string[]): string[];
+export declare function fileProblems(value: unknown, fields?: string[], opts?: { people?: boolean }): string[];
+export declare const PEOPLE: string[];
+export declare const DAILY: string[];
+export declare const PEOPLE_FIELDS: Record<string, { letsSay: boolean }>;
+export declare function peopleProblems(text: string | null | undefined, opts?: { letsSay?: boolean }): string[];
+export declare function titlePeopleProblems(title: string | null | undefined): string[];
+export declare function researchItemProblems(item: unknown): string[];
