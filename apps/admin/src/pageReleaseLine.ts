@@ -392,6 +392,15 @@ function rlErrKindsIn(kinds, chosen, h0, a, b) {
   }
   return out.sort((p, q) => q.v - p.v || p.label.localeCompare(q.label));
 }
+/**
+ * The tallest failure bar on screen, from a to b (at least 1): bars start at their key, each w long.
+ * The line's bars take their height from it, so an old spike off screen does not flatten today's bars.
+ */
+function rlErrTop(bars, w, a, b) {
+  let top = 1;
+  for (const [t, v] of bars) if (t + w > a && t < b && v > top) top = v;
+  return top;
+}
 /** A failure kind's id ("part.metric.key", sources/timeline.ts errorKinds) as the detail panel asks for it; a key may hold dots. */
 function rlErrAsk(id) {
   const i = id.indexOf('.'), j = id.indexOf('.', i + 1);
