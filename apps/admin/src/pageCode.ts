@@ -26,7 +26,8 @@ const JOB_SAID = {
   'release-copy-conflict.yml': ['Copy conflicts', 'Asks for help when a fix does not copy'],
   'linear-sync.yml': ['Linear links', 'Moves the Linear issues that a merge names or fixes'],
   'bible-survey.yml': ['Bible numbering survey', 'Checks the Bible numbering survey'],
-  'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday']
+  'video-copies.yml': ['Video copies for phones', 'Makes small phone copies of the dictionary videos each Monday'],
+  'agent-sandbox.yml': ['Fix team machine check', 'Checks the walls of the fix team\'s machine when a change touches them']
 };
 const JOB_ORDER = ['fail', 'part', 'run', 'ok', 'off'];
 const JOB_RESULT = { fail: 'Failed', part: 'Failed', run: 'Running', ok: 'Passed', off: 'Cancelled or skipped' };
