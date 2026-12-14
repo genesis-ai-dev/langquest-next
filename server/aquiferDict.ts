@@ -81,7 +81,7 @@ export type AquiferDictionary = keyof typeof AQUIFER_DICTIONARIES;
  * when a Bible the team reads says it (Biblica links no verses).
  */
 export const BIBLICA_KEY_TERMS = {
-  repo: 'BiblicaStudyNotesKeyTerms', pattern: 'BKT', prefix: 'bkt', title: 'Biblica Key Terms',
+  repo: 'BiblicaStudyNotesKeyTerms', pattern: 'Biblica', prefix: 'bkt', title: 'Biblica Key Terms',
   credit: 'Biblica Study Notes (Key Terms) © 2023 Biblica, Inc., CC BY-SA 4.0, adapted in other languages by Mission Mutual',
   about: 'Short meanings of the words, names and places of the Bible'
 } as const;

@@ -124,7 +124,7 @@ describe('Biblica Key Terms', () => {
     expect(made.itemId).toBe('bkt.eng');
     expect(made.name).toBe('Biblica Key Terms (English)');
     expect(validateDoc(made.doc)).toBeNull();
-    expect(made.doc).toMatchObject({ kind: 'key_terms', pattern: 'BKT', language: 'eng' });
+    expect(made.doc).toMatchObject({ kind: 'key_terms', pattern: 'Biblica', language: 'eng' });
     expect(made.doc.source).toContain('© 2023 Biblica, Inc., CC BY-SA 4.0');
     const forty = made.doc.terms!.find((t) => t.term === '40 days')!;
     expect(forty).toEqual({ id: '108000', term: '40 days', gloss: 'A way that writers of the Bible described when something spiritually important happened.',
