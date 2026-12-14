@@ -4,7 +4,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_PORT, PROXY_URL, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
+import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_PORT, PROXY_URL, sandboxLeftovers, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
 
 /**
  * The issue manager works as a coding thread does, as a Linux user of its own
@@ -178,4 +178,16 @@ describe('the proxy', () => {
       proxy.kill();
     }
   }, 15_000);
+});
+
+describe('after a session', () => {
+  it('removes only the empty files Claude Code\'s command sandbox left at the top of the folder', () => {
+    const before = new Set(['package.json', 'apps', '.npmrc-old']);
+    const now = [
+      { name: 'package.json', file: true, size: 10 }, { name: 'apps', file: false, size: 4096 },
+      { name: '.npmrc', file: true, size: 0 }, { name: 'yarn.lock', file: true, size: 0 }, { name: '.env.test', file: true, size: 0 },
+      { name: 'notes.md', file: true, size: 12 }, { name: 'newdir', file: false, size: 0 }
+    ];
+    expect(sandboxLeftovers(before, now)).toEqual(['.npmrc', 'yarn.lock', '.env.test']);
+  });
 });

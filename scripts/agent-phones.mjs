@@ -102,6 +102,11 @@ function managerChange(n) {
   try {
     git(['read-tree', 'HEAD']);
     git(['add', '-A', '--', '.', ':(exclude).user-issues']);
+    // Claude Code's command sandbox keeps an empty file at the top of the folder while the manager works
+    // (sandboxLeftovers): new, empty and at the top is not the manager's change.
+    const added = git(['diff', '--cached', '--name-only', '--diff-filter=A', 'HEAD']).split('\n').filter((f) => f && !f.includes('/'));
+    const empty = added.filter((f) => { try { return statSync(join(AGENT_ROOT, 'repo', f)).size === 0; } catch { return false; } });
+    if (empty.length) git(['rm', '-q', '--cached', '--', ...empty]);
     return git(['diff', '--cached', '--binary', 'HEAD']);
   } finally {
     rmSync(index, { force: true });

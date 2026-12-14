@@ -35,7 +35,7 @@
 // numbers reach this public log: never what Claude or people wrote.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -375,6 +375,28 @@ function session({ user, cwd, args, env, token, minutes, label }) {
 /** The last line of a session's errors, with no token: for the public log when it wrote no result. */
 const lastError = (err) => err.split('\n').filter(Boolean).at(-1)?.replace(/sk-ant-[\w-]+/g, '[token]').slice(0, 200) ?? '';
 
+/**
+ * What Claude Code's own command sandbox leaves at the top of the folder it works in: an empty file for each
+ * file it keeps commands from writing (.npmrc, .gitmodules, yarn.lock, .env.test and the like), there while a
+ * command runs and left behind. Of the entries now, the names that are new since `before`, plain files, and
+ * empty. They are not the manager's change.
+ */
+export function sandboxLeftovers(before, now) {
+  return now.filter((e) => !before.has(e.name) && e.file && e.size === 0).map((e) => e.name);
+}
+
+/** The top of a folder, for sandboxLeftovers. */
+export function topEntries(dir) {
+  try {
+    return readdirSync(dir).map((name) => {
+      const st = lstatSync(join(dir, name));
+      return { name, file: st.isFile(), size: st.size };
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** One Claude session as the manager's user. Run as root (sudo), which only switches to the user. */
 async function run() {
   const token = process.env.AGENT_CLAUDE_TOKEN || '';
@@ -393,7 +415,12 @@ async function run() {
   if (process.env.AGENT_DEBUG_FILE) args.push('--debug-file', process.env.AGENT_DEBUG_FILE);
   const minutes = Math.max(1, Math.min(300, Number(process.env.AGENT_MINUTES) || 100));
   const outPath = process.env.AGENT_EXECUTION || join(process.env.RUNNER_TEMP || '/tmp', 'agent-execution.json');
-  const r = await session({ user: AGENT_USER, cwd: join(AGENT_ROOT, 'repo'), args, env, token, minutes, label: 'manager' });
+  const repo = join(AGENT_ROOT, 'repo');
+  const before = new Set(topEntries(repo).map((e) => e.name));
+  const r = await session({ user: AGENT_USER, cwd: repo, args, env, token, minutes, label: 'manager' });
+  const left = sandboxLeftovers(before, topEntries(repo));
+  for (const name of left) rmSync(join(repo, name), { force: true });
+  if (left.length) log(`removed what the command sandbox left: ${left.join(', ')}`);
   writeFileSync(outPath, JSON.stringify(r.messages));
   const result = r.messages.filter((m) => m?.type === 'result').pop();
   const sessionId = r.messages.map((m) => m?.session_id).filter((v) => typeof v === 'string' && /^[\w-]{8,80}$/.test(v)).pop() ?? '';
