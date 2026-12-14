@@ -39,3 +39,7 @@ Consequences: the fix team and the research team know the invariants, the
 decision log and the store rules from the first turn, as a thread does. The
 system prompt is about 10,000 characters longer for each session.
 `repo-rules.mjs` cuts the rules at 40,000 characters.
+
+Reverse if: Claude Code gets a way to read the project's CLAUDE.md without
+its settings, or the sessions may read the checkout's settings again; then
+the rules come from Claude Code itself and `repo-rules.mjs` goes.
