@@ -486,11 +486,12 @@ function fixPatch(dir) {
   // This repository is public: a change or fix.json that carries what was sent is not kept.
   const privPath = process.env.FIX_PRIVATE;
   const priv = privPath && existsSync(privPath) ? readJson(privPath) : null;
-  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
+  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.offer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
     fix.noFix = 'Claude\'s change carried part of what was sent (the person\'s words or an id), and this repository is public, so it was not kept.';
     fix.summary = '';
     fix.tests = '';
     fix.answer = '';
+    fix.offer = null;
     Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null, card: null });
     patch = '';
   }
@@ -659,7 +660,9 @@ async function fixOpen(dir, id) {
   let told = false;
   const tell = async ({ record = null, result = null, pr = null, extra = '', planFix = null, probeText = probe }) => {
     // The rule the manager learned from the admin's words goes with the first answer, once (ops.agent_lessons).
-    const answers = noteIds.length && result ? noteIds.map((n, i) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr, ...(i === 0 && fix.lesson ? { lesson: fix.lesson } : {}) })) : [];
+    // A change the answer found and did not make: only when Claude changed nothing, so the card can offer it.
+    const offer = result === 'answered' && fix.offer ? { offer: fix.offer } : {};
+    const answers = noteIds.length && result ? noteIds.map((n, i) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr, ...offer, ...(i === 0 && fix.lesson ? { lesson: fix.lesson } : {}) })) : [];
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
     const plans = record ? [planRecord(id, planFix ?? fix, probeText, record.reason)] : [];
