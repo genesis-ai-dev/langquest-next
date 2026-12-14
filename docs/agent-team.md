@@ -211,6 +211,30 @@ pull request: never what a person wrote.
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
 
+### A Claude thread watches and steers a fix
+
+A developer can ask one of their Claude threads to watch the team work on
+an issue and to steer it, as an admin does from the card
+(`docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md`). The
+thread runs:
+
+- `npm run fix-team -- watch LAN-12`: the issue's last notes (an admin's or
+  a thread's), what Claude read each as and its steps, live; the runs of
+  `user-issues.yml` that wait or work, and the step each job is on; the
+  team's last fix record; and its pull request with its checks.
+- `npm run fix-team -- note LAN-12 "words"`: dispatches
+  `fix-team-note.yml`, which sends the words to the Worker
+  (`POST /api/user-issues?note=1`, only that workflow, only a run started by
+  hand). The Worker keeps them as a note of the GitHub login that started the
+  run (`ops.user_issue_notes.thread`). The script then starts
+  `user-issues.yml` when no run of it waits or works. The manager gets the
+  note as an instruction with `from: thread`; the card shows "Claude thread
+  of <login>". A thread's words never count as "merge it". They are public
+  in the run, as a pull request is: never personal data.
+
+Claude's transcript is never in the job's public log, so what the thread
+judges is the steps Claude chose, the fix record, and the change itself.
+
 ### The manager writes the card
 
 The watch writes an issue's card (its title and the lines Wrong, Known and

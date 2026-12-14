@@ -45,8 +45,10 @@ describe('githubOidc', () => {
   it('lets in the review workflow run from main, and says which run it is', async () => {
     const verify = githubOidc(jwks().fetcher, () => NOW);
     expect(await verify(await token(), REVIEW_RULE)).toEqual({
-      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule'
+      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule', actor: ''
     });
+    // Who started a run by hand (a Claude thread's note, fix-team-note.yml).
+    expect((await verify(await token({ event_name: 'workflow_dispatch', actor: 'CalJosKos' }), REVIEW_RULE))?.actor).toBe('CalJosKos');
   });
 
   it('refuses a branch, another workflow, another repository, another audience, an old token and one GitHub did not sign', async () => {

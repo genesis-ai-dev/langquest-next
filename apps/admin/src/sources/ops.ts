@@ -773,6 +773,8 @@ interface UserIssueNote {
   /** waiting: no run took it yet; working: a run has it; answered; stopped: two runs took it and neither answered. */
   state: 'waiting' | 'working' | 'answered' | 'stopped';
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
+  /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
+  thread?: string | null;
 }
 
 /**

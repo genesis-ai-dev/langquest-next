@@ -172,11 +172,34 @@ export interface OrderedIssue {
 }
 
 /** One issue's instructions for the run that writes its fix (`GET /api/user-issues?notes=LAN-12`). */
+/**
+ * What a developer's Claude thread tells the fix team about an issue
+ * (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md): it dispatches user-issues.yml with the
+ * issue and its words, and the watch job sends them here. Who wrote it is the run's `actor`, from its token.
+ */
+export const THREAD_NOTE_MAX = 2000;
+export interface ThreadNote { runUrl: string; issue: string; text: string }
+
+/** A thread's note, checked. Throws a LookedError for what is wrong. */
+export function parseThreadNote(input: unknown): ThreadNote {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const issue = input['issue'];
+  if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
+  const text = input['text'];
+  if (typeof text !== 'string' || !text.trim() || text.length > THREAD_NOTE_MAX) throw new LookedError(`text: 1 to ${THREAD_NOTE_MAX} characters`);
+  return { runUrl, issue, text: text.trim() };
+}
+
 export interface IssueNotes {
-  /** Not answered yet, the oldest first: an admin's words. */
-  waiting: { id: string; at: string; text: string }[];
+  /**
+   * Not answered yet, the oldest first: an admin's words, or a developer's Claude thread's (`thread`: the GitHub
+   * login that dispatched it; migration 20261214223000_thread_notes.sql).
+   */
+  waiting: { id: string; at: string; text: string; thread?: string | null }[];
   /** The last answered ones, the oldest first: what was said before. */
-  before: { at: string; text: string; result: NoteResult; answer: string | null }[];
+  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null }[];
   /** The manager's last plan for the issue, with what its probe printed, or null. Absent before migration 20261121235200_user_issue_plans.sql. */
   plan?: { next: string; steps: string | null; nextAt: string; probe: string | null; tries: number; at: string; reads?: string[] | null } | null;
   /**

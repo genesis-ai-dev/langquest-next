@@ -8,6 +8,9 @@
 // -logs.mjs (the logs of the moment) and -fix.mjs (draft fixes and an
 // admin's instructions).
 //
+//   node scripts/user-issues.mjs thread-note <dir>
+//                                              a developer's Claude thread's note (NOTE_ISSUE, NOTE_TEXT), from a run
+//                                              it dispatched (scripts/fix-team.mjs note), to the Worker
 //   node scripts/user-issues.mjs fetch <dir>   first tells the Worker which of its issues closed or opened again
 //                                              in Linear (with the pull request that fixed each, when named);
 //                                              then what is new (watch.json), with what came with it in
@@ -400,8 +403,9 @@ async function fixContext(dir, id) {
     return;
   }
   const instructed = waiting.length ? {
-    instructions: waiting.map((n) => ({ at: n.at, text: redact(n.text) })),
-    before: (Array.isArray(notes.before) ? notes.before : []).map((n) => ({ at: n.at, text: redact(n.text), answer: n.answer ?? null })),
+    // `from`: who wrote it, an admin on the ops dashboard or a developer's Claude thread (`thread`: the GitHub login).
+    instructions: waiting.map((n) => ({ at: n.at, text: redact(n.text), ...fromOf(n) })),
+    before: (Array.isArray(notes.before) ? notes.before : []).map((n) => ({ at: n.at, text: redact(n.text), answer: n.answer ?? null, ...fromOf(n) })),
     draft: draftOnto(dir, fixBranch(id))
   } : {};
   if (waiting.length || claimed) {
@@ -409,7 +413,7 @@ async function fixContext(dir, id) {
     // it whether Claude changed anything: kept where Claude does not write.
     const before = instructed.draft?.applied ? worktreeHash(dir) : null;
     // Whether the admin's own words can mean "merge it as it is": read here, where Claude cannot write.
-    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: waiting.map((n) => n.id), draft: before, saysMerge: saysMerge(waiting.map((n) => n.text)), go, askFirst, claimed }));
+    if (process.env.FIX_NOTES) writeFileSync(process.env.FIX_NOTES, JSON.stringify({ ids: waiting.map((n) => n.id), draft: before, saysMerge: saysMerge(waiting.filter((n) => !text(n.thread)).map((n) => n.text)), go, askFirst, claimed }));
   }
   // The manager's last plan, when the cause was not proven yet: Claude goes on from it, with what its probe printed.
   const lastPlan = isObj(notes?.plan) && text(notes.plan.next) ? { next: text(notes.plan.next), steps: text(notes.plan.steps) || null, probe: text(notes.plan.probe) || null, tries: Number(notes.plan.tries) || 1, at: text(notes.plan.at), reads: readsOf(notes.plan.reads) } : null;
@@ -919,7 +923,24 @@ Claude changed the fix to get it into main, try ${tries.count} (the watch for us
   console.log(`${id}: PR ${p.number} changed (try ${tries.count}); it merges without a person when its checks pass`);
 }
 
-const COMMANDS = { fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'fix-open': fixOpen };
+/** Who wrote a note: an admin on the dashboard, or a developer's Claude thread with the login that dispatched it. */
+const fromOf = (n) => (text(n?.thread) ? { from: 'thread', thread: text(n.thread) } : { from: 'admin' });
+
+/**
+ * A developer's Claude thread tells the fix team what to do with an issue
+ * (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md): it dispatched this run with NOTE_ISSUE and
+ * NOTE_TEXT (scripts/fix-team.mjs note), and this sends them to the Worker, which keeps them as a note of the login
+ * that dispatched the run. The rest of the run then takes it as it takes an admin's. Only the issue goes in the log.
+ */
+async function threadNote() {
+  const issue = String(process.env.NOTE_ISSUE ?? '').trim();
+  const words = String(process.env.NOTE_TEXT ?? '').trim();
+  if (!ISSUE_ID.test(issue) || !words) throw new Error('NOTE_ISSUE (LAN-12) and NOTE_TEXT are needed');
+  const done = await call('POST', { runUrl: runUrl(process.env), issue, text: redact(words).slice(0, 2000) }, '?note=1');
+  console.log(`${issue}: a Claude thread's note kept (${text(done?.id).slice(0, 36)})`);
+}
+
+const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'fix-open': fixOpen };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, id] = process.argv.slice(2);
