@@ -600,6 +600,15 @@ starts, in this order:
    command sandbox (bubblewrap, which the team's account asks for) holds
    each command too.
 6. The web researcher's door on `127.0.0.1:47617`.
+   The phone helper on `127.0.0.1:47618` (`scripts/agent-phones.mjs`, as
+   root, with the job's `actions: write` token): `phone.mjs start
+   <android|ios|both> [tags]` puts the manager's change (the app's code and
+   the phone flows only) into `phone-tests.yml` on main, and `phone.mjs wait
+   <id>` gives back each phone's flows, errors and pictures, in
+   `/srv/agent/phones/<id>`. The Linear read on `127.0.0.1:47619`
+   (`scripts/agent-linear.mjs`, as root, with the Linear key): `linear.mjs ask
+   '<query>'`, never a mutation, with emails, IP addresses and phone numbers
+   taken out.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
 

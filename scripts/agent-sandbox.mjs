@@ -467,10 +467,10 @@ function webStart() {
   log(`the web researcher listens on ${WEB_URL}`);
 }
 
-/** Stops the users' programs (a server it left running), the proxy and the web researcher, and says what they did. */
+/** Stops the users' programs (a server it left running), the proxy, the web researcher and the phone helper, and says what they did. */
 function stop() {
   for (const u of [AGENT_USER, WEB_USER]) spawnSync('sudo', ['pkill', '-KILL', '-u', u]);
-  for (const name of ['agent-proxy.pid', 'agent-web.pid']) {
+  for (const name of ['agent-proxy.pid', 'agent-web.pid', 'agent-phones.pid', 'agent-linear.pid']) {
     try { spawnSync('sudo', ['kill', String(Number(readFileSync(join(process.env.RUNNER_TEMP || '/tmp', name), 'utf8')))]); } catch { /* already stopped */ }
   }
   try {

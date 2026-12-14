@@ -21,12 +21,19 @@
 #             tests part reads from GitHub (decision 209). Off main it files
 #             nothing (a dry run).
 #
+# The fix team's issue manager starts it too, through its phone helper
+# (scripts/agent-phones.mjs), with its change as the input `change`: each phone
+# job checks and applies it on main (scripts/phone-change.mjs: the app's code
+# and the phone flows only), signs in to nothing, and the report files nothing.
+#
 # Every account and passage is made up, on a test server that lives only for
 # the run: nothing here reaches production, and the workflow holds no
 # production key (scripts/workflows.test.ts). Flows that need a voice into the
 # microphone, or a person in the middle, are left out and listed as not run
 # (scripts/maestro-plan.mjs).
 name: phone-tests
+# A fix team's phone check names its issue; every other run keeps GitHub's own name.
+run-name: ${{ inputs.label && format('Phone check {0}', inputs.label) || '' }}
 
 on:
   schedule:
@@ -44,6 +51,17 @@ on:
         description: "Only flows with these tags (for example smoke), or empty for all"
         required: false
         default: ''
+      # The fix team's phone helper (scripts/agent-sandbox.mjs `phones`) sets these two: the issue
+      # manager's change, applied on main in each phone job (scripts/phone-change.mjs), and the
+      # name of the check. Such a run files nothing and signs in to nothing.
+      change:
+        description: "A fix team's change (gzip, then base64; scripts/phone-change.mjs), or empty"
+        required: false
+        default: ''
+      label:
+        description: "The name of a fix team's check (its issue), or empty"
+        required: false
+        default: ''
   # A change to the phone tests themselves runs the smoke flows on both phones.
   # Not a copy onto a release branch (decisions.md 155): that branch ships none
   # of these files, and 22 of the 34 such runs in a week of 2026-12 were copies.
@@ -58,12 +76,14 @@ on:
       - scripts/maestro-build.mjs
       - scripts/maestro-ui.mjs
       - scripts/maestro-plan.mjs
+      - scripts/phone-change.mjs
 
 permissions:
   contents: read
 
 concurrency:
-  group: phone-tests-${{ github.ref }}
+  # A fix team's check has a line of its own: it never waits for the night's run, nor ends it.
+  group: phone-tests-${{ github.ref }}${{ inputs.label && format('-{0}', inputs.label) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -98,6 +118,11 @@ jobs:
           df -h /
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
+      - name: The fix team's change
+        if: inputs.change
+        env:
+          PHONE_CHANGE: ${{ inputs.change }}
+        run: node scripts/phone-change.mjs apply
       - run: npm ci
       # The build first, alone on the machine: Gradle and the stack together
       # fight for its four cores. Only main's runs keep Gradle's cache, so
@@ -134,8 +159,9 @@ jobs:
         with:
           phase: restore
           job-images: 'true'
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+          # Not with a fix team's change: its code runs on this machine.
+          dockerhub-username: ${{ !inputs.change && secrets.DOCKERHUB_USERNAME || '' }}
+          dockerhub-token: ${{ !inputs.change && secrets.DOCKERHUB_TOKEN || '' }}
       - name: Start the test server (local Supabase, the library, push delivery)
         id: server
         run: bash scripts/ci-retry-pull.sh npm run db:start
@@ -209,6 +235,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
+      - name: The fix team's change
+        if: inputs.change
+        env:
+          PHONE_CHANGE: ${{ inputs.change }}
+        run: node scripts/phone-change.mjs apply
       - run: npm ci
       - name: Keep the stack's ports out of the outbound port range
         run: bash scripts/ci-reserve-ports.sh
@@ -216,8 +247,9 @@ jobs:
         with:
           phase: restore
           job-images: 'true'
-          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
-          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+          # Not with a fix team's change: its code runs on this machine.
+          dockerhub-username: ${{ !inputs.change && secrets.DOCKERHUB_USERNAME || '' }}
+          dockerhub-token: ${{ !inputs.change && secrets.DOCKERHUB_TOKEN || '' }}
       - name: Start the test server (local Supabase, the library, push delivery)
         run: bash scripts/ci-retry-pull.sh npm run db:start
       - name: Start the app's Worker on :8787 in the background
@@ -284,6 +316,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
+      - name: The fix team's change
+        if: inputs.change
+        env:
+          PHONE_CHANGE: ${{ inputs.change }}
+        run: node scripts/phone-change.mjs apply
       - run: npm ci
       - name: Xcode and the simulators it has
         run: |
@@ -360,8 +397,10 @@ jobs:
           node scripts/phone-tests.mjs summary --in .phone-results --out "$OUT" --sha "$GITHUB_SHA" \
             --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --event "$GITHUB_EVENT_NAME" \
             --status "android=${{ needs.android.result }},ios=${{ needs.ios.result }}"
+      # A fix team's check (input `change`) files nothing and says nothing to the dashboard: its
+      # manager reads the summary and the pictures itself.
       - name: Claude looks at each failed screen
-        if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true'
+        if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true' && !inputs.change
         continue-on-error: true
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
@@ -379,13 +418,14 @@ jobs:
       - name: Add Claude's words
         run: node scripts/phone-tests.mjs look --out "$OUT"
       - name: Tell Linear
+        if: ${{ !inputs.change }}
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
         run: node scripts/phone-tests.mjs linear --out "$OUT" $DRY
       - name: Each phone's line for the ops dashboard
         # Whatever Linear said: the dashboard reads the night from these lines (decision 209).
-        if: always() && steps.summary.outcome == 'success'
+        if: always() && steps.summary.outcome == 'success' && !inputs.change
         run: node scripts/phone-tests.mjs notices --out "$OUT"
       - name: The run's summary page
         if: always()
