@@ -296,7 +296,11 @@ section, chosen to go up as it comes in (decision 192); the publish job
 uploads it. A person's Publish puts up a film the intake does not choose (a
 tall one from before decision 191); a choice made before the intake chose
 films itself counts as none, so no tall film goes up as a Short unless a
-person chooses it again. Connecting the channels and publishing are in `docs/admin.md`
+person chooses it again. YouTube's day ends after about 23 uploads, so the
+publish job puts a video with nothing up yet first (English, then French, then
+the rest by their place in the plan), then new versions of videos already up in
+turns, one of each language at a time (decision 180, amended 2026-12-14).
+Connecting the channels and publishing are in `docs/admin.md`
 ("Tutorial videos on YouTube").
 
 Every video is wide (16:9), never tall (decision 191): YouTube makes a tall
