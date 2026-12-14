@@ -76,6 +76,17 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(issue(), [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', level: 'you', at: 4, pr: { number: 7 } });
   });
 
+  it('waits on a person to close it when the page does not show its problem now and no fix waits', () => {
+    // docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md
+    const gone = issue({ keys: ['ops:worker-build-failed:langquest-next'], gone: true });
+    expect(logic.issueWay(gone, [])).toMatchObject({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, gone: true });
+    // A fix that waits keeps its way: the card says the problem is gone above it.
+    expect(logic.issueWay(gone, [pr(7, 'open', ['LAN-9'])])).toMatchObject({ tab: 'you', pill: 'Waits on you', pr: { number: 7 } });
+    expect(logic.issueWay({ ...gone, state: 'Deploying' }, [])).toMatchObject({ tab: 'merged' });
+    // Closed issues are never gone: their line is not looked for.
+    expect(logic.issueWay({ ...gone, closedAt: '2026-12-12T00:00:00Z', state: 'Live' }, [])).toMatchObject({ tab: 'closed' });
+  });
+
   it('says only Open before the pull requests are read', () => {
     expect(logic.issueWay(issue(), null)).toMatchObject({ tab: 'open', pill: 'Open', at: 3 });
   });
@@ -217,6 +228,17 @@ describe('the cards', () => {
     expect(html).toContain('<h5 class="imh">What happened</h5><p>A person saves a recording.</p>');
     // An issue filed before the watch kept words shows the records' keys as Wrong.
     expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).toContain('<dt>Wrong</dt><dd><code>error:TypeError:library</code></dd>');
+  });
+
+  it('says first that the problem is not on the page now, and what still waits, never that it is fixed', () => {
+    const words = { problem: 'The build failed.', solution: 'Run the build again.', keys: ['ops:worker-build-failed:langquest-next'], gone: true };
+    draw.fixes({ state: 'ok', data: { prs: [] } });
+    const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(html).toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now, and no pull request fixed it. Close LAN-9 if it is done, or tell Claude what to do.</b></p></dd>');
+    expect(html).not.toContain('Run the build again.</dd>');
+    draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
+    expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
+      .toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on its merge.');
   });
 
   it('says so when the pull requests could not be read, and never says No fix yet then', () => {
