@@ -4,6 +4,13 @@
 # The app's files go through the local Worker (decisions.md 69), which
 # the Playwright configs start (npm run web:dev) beside the app.
 # Returns non-zero when the stack is not running.
+# The fix team's Claude works as a user with no Docker (scripts/agent-sandbox.mjs): the step that started
+# the stack gives it these values, and `supabase status`, which asks Docker, is not needed.
+# Only a local address counts: a hosted one in a developer's shell still asks `supabase status`.
+if [ -n "${AGENT_STACK:-}" ] && [[ "${EXPO_PUBLIC_SUPABASE_URL:-}" =~ ^http://(127\.0\.0\.1|localhost):[0-9]+/?$ ]] && [ -n "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ] && [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+  export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-http://localhost:8787}"
+  return 0
+fi
 _sb="$(npx supabase status -o json 2>/dev/null)" || return 1
 eval "$(printf '%s' "$_sb" | node -e '
   let s = "";

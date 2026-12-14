@@ -112,9 +112,9 @@ describe('how the manager\'s run ended', () => {
 
   it('goes on in the same session, once, when the manager wrote no fix.json, and never stops the patch step', () => {
     const yml = read('.github/workflows/user-issues.yml');
-    expect(yml).toContain('run: node "$RUNNER_TEMP/watch/agent-team.mjs" run-end "$OUT" .user-issues/fix.json >> "$GITHUB_OUTPUT"');
+    expect(yml).toContain('run: node "$RUNNER_TEMP/watch/agent-team.mjs" run-end "$OUT" /srv/agent/repo/.user-issues/fix.json >> "$GITHUB_OUTPUT"');
     expect(yml).toContain("if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}");
-    expect(yml).toContain('claude_args: --resume ${{ steps.manager.outputs.session_id }} --model ${{ env.FIX_MODEL }}');
+    expect(yml).toContain('AGENT_RESUME: ${{ steps.manager.outputs.session_id }}');
     const step = yml.slice(yml.indexOf('- name: The manager writes its verdict'), yml.indexOf('- name: The change, as a patch'));
     expect(step).toContain('continue-on-error: true');
     expect(yml).toContain('each with run_in_background: false, and wait for each answer');

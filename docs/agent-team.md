@@ -45,9 +45,10 @@ flowchart TD
 | Agent | Where | Model | It can | It cannot |
 | --- | --- | --- | --- | --- |
 | Coordinator | job `watch` | the action's default | read the code, write `decisions.json` | change code, reach Linear or the network |
-| Issue manager | job `fix` | `sonnet` or `opus`, effort `low` to `high`, as the coordinator chose (`manager` in `decisions.json`) | read and change the checkout, start workers, read the answers to the production reads its plan named, run before it starts as `agent_reader` (`docs/production-reads.md`), write a probe test that the job `check` runs | run any other shell, reach any other network, hold a key besides Claude's |
+| Issue manager | job `fix`, as the Linux user `fixer` ("The manager's machine" below) | `sonnet` or `opus`, effort `low` to `max`, as the coordinator chose (`manager` in `decisions.json`) | as a coding thread: any command in its own copy of the repository, the tests, the typecheck, the web export and Playwright on the local stack; start helpers; read production and the logs as `agent_reader` (`docs/production-reads.md`); search the web and open the listed sites; ask the web researcher; write a probe test that the job `check` runs | hold a key besides Claude's, use sudo or Docker, reach a host off the proxy's list |
+| Web researcher | inside the job `fix`, as the Linux user `webreader`, one session per question | `opus` | search the web and open any page, answer the manager's question with the address of each page | see a file, the issue, production or this machine's servers; get a question that carries what people sent |
 | Probe | job `check` | none: vitest | run the manager's own test on main (with the change, when there is one) and keep its last 6000 characters for the manager's next try | hold a secret, write a cache |
-| Workers (finder, fixer, twin finder) | inside the manager's run | the manager chooses for each task | what the manager can | what the manager cannot |
+| Workers (finder, fixer, twin finder, test runner) | inside the manager's run | the manager chooses for each task | what the manager can | what the manager cannot |
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
 | Gate | job `open` | none: `gate()` in `scripts/agent-team.mjs` | open the pull request, turn on its merge | be changed by a fix (`FIX_REFUSED`) |
@@ -126,8 +127,8 @@ await approval from a dev"
 (docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
 
 A display bug has no unit test, so its proof is a picture of the screen
-before the fix and one after it. The manager cannot run the app. It writes
-the steps to the screen as one Playwright test (`picture.spec.ts`, beside
+before the fix and one after it. The manager runs the steps itself on its
+own machine until they reach the screen, then writes them as one Playwright test (`picture.spec.ts`, beside
 `fix.json`, never part of the change) that calls `takePicture`
 (`e2e/ui/picture.ts`). The job `picture` runs those steps on main, then on
 main with the patch. The reviewer looks at both pictures, and agrees only
@@ -566,6 +567,52 @@ Each open issue's card, and each recommended research item's card, has the
 box **Tell Claude what to do**
 (`docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`).
 
+## The manager's machine
+
+The issue manager works as a Claude Code thread does
+(`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`,
+`scripts/agent-sandbox.mjs`). The job `fix` builds its machine before it
+starts, in this order:
+
+1. The issue and what came with it (`fix-context`), as before.
+2. The local stack starts in the background, as the runner, from main.
+3. Claude Code (pinned, as the research team's), the user `fixer` and its own
+   copy of the repository at `/srv/agent/repo` with its own packages and
+   Playwright's browser. The runner's home and temp folder are closed to it.
+   The copies of `prod-read.mjs`, `card-words.mjs` and `agent-web.mjs` (as
+   `web.mjs`) go to `/srv/agent/tools`, where it can run but not change them.
+4. The read relay, for the job's 150 minutes.
+5. The firewall: `fixer` reaches loopback only and no DNS server; the proxy
+   on `127.0.0.1:47616` opens HTTPS only to the hosts of `HOSTS`; the stack's
+   containers reach nothing outside the machine.
+6. The web researcher's door on `127.0.0.1:47617`.
+7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
+   up to 110 minutes; its verdict, when it wrote none, for 20 more.
+
+Then the programs it left stop, the proxy says which listed hosts it opened
+and how many it refused, the web researcher says how many questions it
+answered and refused, and any link in `.user-issues` goes before the patch
+step reads it.
+
+What it can do, as a thread can: run any command in its copy; `npx vitest
+run <files>`, `npm run typecheck`, `bash e2e/web.sh`, `npm run test:ui:web --
+e2e/ui/<file> --project phone` against the stack (`e2e/env.sh` takes the
+stack's address from the environment, `AGENT_STACK`); read production and the
+logs; search the web; open the listed sites; and ask the web researcher
+anything with `node /srv/agent/tools/web.mjs "question"`. Its helpers have
+the same tools.
+
+What it cannot: sudo, Docker (a test that runs `docker`, or waits for the
+server's job container, runs only in `picture` and the guardrails), a host
+off the list, the job's tokens. The web researcher, as the user `webreader`,
+has web search and every page, and no shell, file, production read or server
+of the machine's own; a question that carries what people sent (their words,
+an id) is refused, with the same check as the patch's.
+
+`.github/workflows/agent-sandbox.yml` builds the same machine on each pull
+request that changes it and checks every wall from inside, then runs one
+real session.
+
 ## What it needs
 
 - `AGENT_TEAM_CLAUDE_TOKEN` (repository secret): the agent team's own
@@ -587,8 +634,10 @@ box **Tell Claude what to do**
 ## What protects it
 
 - What a person wrote is data. The reviewer never sees it.
-- No agent has a shell, the network or a key besides Claude's. The fix's
-  code runs only in a job with no key.
+- No agent holds a key besides Claude's. The issue manager has a shell, as
+  its own Linux user behind a firewall and a proxy ("The manager's machine"
+  below); every other agent has none. The job `check` runs the fix's code
+  again with no key, and the gate reads only its words.
 - The gate reads the manager's own patch, never the copy that came back from
   the job where its code ran.
 - The two pictures come from a job where the change's code ran, so they are
