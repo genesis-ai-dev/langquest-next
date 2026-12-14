@@ -218,6 +218,9 @@ function setup(workspace) {
   // Packages and the browser while the network is still open; the browser's system libraries as root.
   asUser(join(AGENT_ROOT, 'repo'), 'npm', 'ci', '--no-audit', '--no-fund');
   sh('sudo', ['/usr/bin/env', `PATH=${process.env.PATH}`, 'npx', 'playwright', 'install-deps', 'chromium'], { cwd: join(AGENT_ROOT, 'repo') });
+  // Claude Code's own command sandbox, where the account's settings ask for it: it needs bubblewrap and socat.
+  const tools = spawnSync('sudo', ['apt-get', 'install', '-y', '-q', 'bubblewrap', 'socat'], { stdio: 'inherit' });
+  log(tools.status === 0 ? 'bubblewrap and socat installed' : 'bubblewrap and socat: not installed');
   asUser(join(AGENT_ROOT, 'repo'), `PLAYWRIGHT_BROWSERS_PATH=${join(AGENT_ROOT, 'pw')}`, 'npx', 'playwright', 'install', 'chromium');
   log(`the user ${AGENT_USER} works in ${join(AGENT_ROOT, 'repo')}`);
 }
@@ -379,6 +382,8 @@ async function run() {
     extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
   });
   const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME });
+  // Only the machine check sets it: its prompt is fixed and its private words are made up.
+  if (process.env.AGENT_DEBUG_FILE) args.push('--debug-file', process.env.AGENT_DEBUG_FILE);
   const minutes = Math.max(1, Math.min(300, Number(process.env.AGENT_MINUTES) || 100));
   const outPath = process.env.AGENT_EXECUTION || join(process.env.RUNNER_TEMP || '/tmp', 'agent-execution.json');
   const r = await session({ user: AGENT_USER, cwd: join(AGENT_ROOT, 'repo'), args, env, token, minutes, label: 'manager' });

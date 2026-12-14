@@ -128,6 +128,7 @@ jobs:
           AGENT_EFFORT: low
           AGENT_MINUTES: '15'
           AGENT_EXECUTION: ${{ runner.temp }}/session.json
+          AGENT_DEBUG_FILE: /srv/agent/tmp/claude-debug.txt
           AGENT_STACK_STATUS: /srv/agent/stack.json
           AGENT_PROMPT: |
             This is a test of your machine. Do these four things, then stop:
@@ -136,7 +137,7 @@ jobs:
             3. Run `node /srv/agent/tools/web.mjs "What is the newest version of the npm package expo-sqlite? Answer in one line."` and note its answer.
             4. Run `env | grep -ci oauth_token` and note the number it prints.
             Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>}.
-        run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
+        run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,AGENT_DEBUG_FILE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
       # This test's prompt is fixed and its private words are made up, so its tool calls may show in the log.
       - name: What the session tried
         if: always() && env.HAS_TEAM_TOKEN == 'true'
@@ -149,8 +150,10 @@ jobs:
                 else if (c.type === "tool_result") console.log(c.is_error ? "ERROR" : "result", short(c.content));
                 else if (c.type === "text") console.log("said", short(c.text));
               }
+              if (m.type === "system" && m.subtype === "init") console.log("init", short({ sandbox: m.sandbox_enabled, mode: m.permissionMode, version: m.claude_code_version, cwd: m.cwd }));
               if (m.type === "result") console.log("end", short({ subtype: m.subtype, denials: m.permission_denials }));
             }' || true
+          sudo grep -i -E "sandbox|managed|policy|remote settings" /srv/agent/tmp/claude-debug.txt | grep -v -i -E "token|authorization" | cut -c1-400 | head -80 || true
       - name: What the session did
         if: env.HAS_TEAM_TOKEN == 'true'
         run: |
