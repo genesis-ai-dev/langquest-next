@@ -48,6 +48,13 @@ that the agents of the filming fix such problems by themselves. Decided:
   suggestions about a held or failed film that are clear by this rule. The
   database accepts each one as clear, as for a new clear suggestion, and
   never one an admin edited or one with a comment as input.
+- **A pull request sees what it breaks** (`.github/workflows/film-steps.yml`,
+  `e2e/tutorials/affected.ts`): a change to the app or the films walks,
+  without voice or film, each video whose script or film code, screens' own
+  code or named app words it changes, and every video when it changes the
+  code that writes the app's words (as 1079 and 1082 did), in each language
+  filmed each night. A video that stops makes the check red, with the
+  screen where it stopped. It is not a check the merge queue needs.
 - **Never bundle.** A fix that needs a person and one that does not go in
   separate pull requests.
 
@@ -56,9 +63,10 @@ English words, the voice, the tune, the upload order, the YouTube quota and
 the workflows. The agent team's mode (`.github/agent-team.json`) is not
 changed by this decision.
 
-Considered: let every film run walk all videos when an app pull request
-changes (about 50 minutes for each language): that is a separate check,
-planned as a later change. Turning the clear rule on for comment fixes too:
+Considered: walking every video in every language on each pull request
+that changes the app (about 40 minutes a language): about half the merges
+change code that many screens share, so the runners would be held for hours
+each day. Built instead: the walk of only the videos a change may break (above). Turning the clear rule on for comment fixes too:
 refused, as a comment could steer the code Claude writes.
 Reverse if: a fix that merged alone has to be taken back more than once a
 month, or test films hold the GitHub runners so long that the nightly

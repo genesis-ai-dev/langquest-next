@@ -102,7 +102,7 @@ export function fixScope(suggestion) {
  * up and how, and what a person chooses (which videos there are, the voices, the tune, the readings, YouTube's
  * words). A fix that needs one of these needs a person.
  */
-export const FILM_PIPELINE = ['all', 'compose', 'frame-check', 'look', 'make-readings', 'make-videos', 'nightly', 'playlists', 'put-in-release',
+export const FILM_PIPELINE = ['affected', 'all', 'compose', 'frame-check', 'look', 'make-readings', 'make-videos', 'nightly', 'playlists', 'put-in-release',
   'readings', 'screen-videos', 'screens', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
 const FILM_FILE = /^e2e\/tutorials\/([a-z0-9]+(?:-[a-z0-9]+)*)(\.test)?\.ts$/;
 /** An app language's words, other than English (the app's own words are written in English first). */
