@@ -682,6 +682,11 @@ function issueRecord(issue, found, turn) {
  * while the issue is open, the box to send one. Nothing before the database keeps instructions.
  * at names the box's place, so the same issue's box on a line's card (pageCards.ts) has its own id.
  */
+/**
+ * Who wrote a note: the admin the page's records name, or a developer's Claude thread with the GitHub login that sent
+ * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md).
+ */
+const noteBy = (n, records) => (n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
 function issueTalk(r, notes, at) {
   if (!r.issue || !notes) return '';
   const list = notes[r.issue] || [];
@@ -692,12 +697,12 @@ function issueTalk(r, notes, at) {
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + n.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
     // Claude owes an answer: under the words, that Claude got them, and its run's stages live (pageLive.ts), in the place of the answer.
     if (liveWanted(n)) {
-      const by = n.local ? 'You' : saidBy(userIssuesData() && userIssuesData().records, 'user_issue_note', n.text);
+      const by = n.local ? 'You' : noteBy(n, userIssuesData() && userIssuesData().records);
       return '<p class="said you wait">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + liveHtml(r.issue, n, startedFor('issue:' + r.issue, n)) + '<small></small>';
     }
     const where = n.pr ? ' · ' + outLink(PR_URL + n.pr, 'PR ' + esc(n.pr)) : n.state !== 'answered' && n.state !== 'waiting' && safeLink(n.runUrl) ? ' · ' + outLink(n.runUrl, 'The run') : '';
     const said = n.state === 'waiting' ? (n.local ? 'Sent. ' : '') + (startedFor('issue:' + r.issue, n) ? STARTS_SAID : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') : noteSaid(n);
-    const ud = userIssuesData(), by = n.local ? 'You' : saidBy(ud && ud.records, 'user_issue_note', n.text);
+    const ud = userIssuesData(), by = n.local ? 'You' : noteBy(n, ud && ud.records);
     // The steps Claude took on it (pageSteps.ts), from the instruction to the answer.
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);
     return '<p class="said you">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + (steps.length ? tlineHtml(steps) : '') +

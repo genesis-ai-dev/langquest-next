@@ -383,6 +383,38 @@ begin
   perform public.ops_record_action(admin, 'user_issue_note', 'LAN-12', 'ok', 'note:' || a);
 end $$;
 
+-- A developer's Claude thread's note (migration 20261214223000_thread_notes.sql): kept as a note of the GitHub login
+-- that dispatched fix-team-note.yml, with an admin's checks; the run and the dashboard read who wrote it.
+do $$
+declare
+  t text;
+  v jsonb;
+begin
+  t := public.ops_user_issue_instruct_thread('LAN-300', '  Add a test of a big language.  ', 'CalJosKos');
+  assert t ~ '^[0-9a-f-]{36}$', 'kept: %', t;
+  assert (select by is null and thread = 'CalJosKos' and text = 'Add a test of a big language.' from ops.user_issue_notes where id = t::uuid), 'of the login, no admin';
+  v := public.ops_user_issue_notes('LAN-300');
+  assert v->'waiting'->0->>'thread' = 'CalJosKos', 'the run reads who wrote it';
+  set local role diag_reader;
+  v := diag.ops_user_issue_notes();
+  reset role;
+  assert v->'LAN-300'->0->>'thread' = 'CalJosKos', 'the dashboard shows who wrote it';
+  assert public.ops_user_issue_instruct_thread('LAN-999', 'Fix it.', 'CalJosKos') = 'not_found', 'not on one the watch does not have';
+  begin
+    perform public.ops_user_issue_instruct_thread('LAN-300', 'Fix it.', 'not a login!');
+    assert false, 'a login GitHub does not allow got in';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    insert into ops.user_issue_notes (issue, text) values ('LAN-300', 'Nobody wrote it.');
+    assert false, 'a note of nobody got in';
+  exception when check_violation then null;
+  end;
+  assert not has_function_privilege('authenticated', 'public.ops_user_issue_instruct_thread(text, text, text)', 'execute')
+    and not has_function_privilege('anon', 'public.ops_user_issue_instruct_thread(text, text, text)', 'execute'), 'only the service role';
+  delete from ops.user_issue_notes where id = t::uuid;
+end $$;
+
 -- The agent team's record of a fix (migration *_user_issue_fix_record.sql): one for each issue, the
 -- newest; a later record that sends no words keeps the reasoning; the dashboard reads it with the
 -- pictures that came with the problem.

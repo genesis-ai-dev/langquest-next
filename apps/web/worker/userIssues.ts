@@ -1,4 +1,4 @@
-import { evidenceAsked, LookedError, parseLooked, parseNoteSteps, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, LookedError, parseLooked, parseNoteSteps, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
@@ -29,6 +29,12 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * `notes` what the run did with each
  * (docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md).
  *
+ * `POST ?note=1` is a note from a developer's Claude thread
+ * (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md): only
+ * fix-team-note.yml, run by hand (`workflow_dispatch`) from main, sends one, and
+ * it is kept as a note of the login that started the run, which the fix team
+ * takes as an admin's.
+ *
  * `GET ?research=1` is what the research team's lead reads one time each day
  * (docs/agent-team.md "The research team"): the watch's issues and the record
  * of each fix in Claude's own words, and the items of earlier runs. A POST's
@@ -44,6 +50,15 @@ export const USER_ISSUES_PATH = '/api/user-issues';
 export const USER_ISSUES_RULE: OidcRule = {
   audience: 'https://next.langquest.org/api/user-issues',
   workflowRef: `${REPOSITORY}/.github/workflows/user-issues.yml@refs/heads/main`
+};
+/**
+ * The workflow a developer's Claude thread dispatches to send a note (scripts/fix-team.mjs note): it may only
+ * `POST ?note=1`. A workflow of its own, so the note never waits behind a long fix run of user-issues.yml, nor is
+ * cancelled by the next scheduled watch in the same concurrency group.
+ */
+export const FIX_NOTE_RULE: OidcRule = {
+  audience: USER_ISSUES_RULE.audience,
+  workflowRef: `${REPOSITORY}/.github/workflows/fix-team-note.yml@refs/heads/main`
 };
 /** What one run sends back is a few kilobytes; 200 kinds with notes fit well under this. */
 const USER_ISSUES_MAX_BYTES = 512 * 1024;
@@ -65,18 +80,26 @@ export interface UserIssuesDeps {
   logsSaved(saved: SavedLogs): Promise<number>;
   /** Keeps the steps Claude chose for an issue's notes in this run; returns how many notes got them. */
   noteSteps(steps: NoteSteps): Promise<number>;
+  /** Keeps a developer's Claude thread's note on an issue; returns its id, `not_found` or `full`. */
+  threadNote(note: ThreadNote, login: string): Promise<string>;
   looked(looked: Looked): Promise<{ looked: number; grew: number; closed?: number; reopened?: number; taken?: number; answered?: number; fixes?: number; research?: number; handed?: number; tried?: number }>;
   record(run: JobRun): Promise<void>;
   now(): number;
 }
+
+/** A GitHub login, as GitHub allows it. */
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 
 export async function handleUserIssues(request: Request, deps: UserIssuesDeps): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'POST') return json(405, { error: 'Only GET and POST are supported.' });
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const run = token ? await deps.verify(token, USER_ISSUES_RULE).catch(() => null) : null;
-  if (!run) return json(401, { error: `Only ${USER_ISSUES_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
+  // A thread's note comes from fix-team-note.yml, and that workflow may send nothing else.
+  const noting = request.method === 'POST' && new URL(request.url).searchParams.get('note') === '1';
+  const rule = noting ? FIX_NOTE_RULE : USER_ISSUES_RULE;
+  const run = token ? await deps.verify(token, rule).catch(() => null) : null;
+  if (!run) return json(401, { error: `Only ${rule.workflowRef} gets in, with its GitHub OIDC token.` });
   const started = deps.now();
 
   if (request.method === 'GET') {
@@ -132,6 +155,22 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
     }
     if (!steps.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
     return json(200, { kept: await deps.noteSteps(steps) });
+  }
+  // A developer's Claude thread tells the fix team what to do (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md):
+  // only a run started by hand, and the note is of the login that started it.
+  if (noting) {
+    if (run.eventName !== 'workflow_dispatch' || !LOGIN.test(run.actor ?? '')) return json(403, { error: 'Only a run started by hand sends a note.' });
+    let note: ThreadNote;
+    try {
+      note = parseThreadNote(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!note.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    const id = await deps.threadNote(note, run.actor as string);
+    if (id === 'not_found') return json(404, { error: 'The watch does not know this issue.' });
+    if (id === 'full') return json(409, { error: 'Three notes on this issue wait already.' });
+    return json(200, { id });
   }
   let looked: Looked;
   try {
@@ -228,6 +267,11 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
         return 0;
       }
       return Number(data) || 0;
+    },
+    threadNote: async (note, login) => {
+      const { data, error } = await serviceClient(env).rpc('ops_user_issue_instruct_thread', { p_issue: note.issue, p_text: note.text, p_login: login });
+      if (error) throw new Error(`ops_user_issue_instruct_thread: ${error.message}`);
+      return String(data);
     },
     research: async () => {
       const { data, error } = await serviceClient(env).rpc('ops_research_context');
