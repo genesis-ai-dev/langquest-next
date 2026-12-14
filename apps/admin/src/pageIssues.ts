@@ -217,11 +217,23 @@ function issueWay(r, prs, notes, fix) {
   }
   const part = merged || null;
   if (!prs) return next({ tab: 'open', pill: 'Open', level: '', at: 3, pr: null, part });
+  // Open in Linear, no fix waits, and the page does not show the problem now (pageFixes.ts goneIssues): a person
+  // closes it or tells Claude what to do (docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md).
+  if (r.gone) return next({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, part, gone: true });
   // The cause is not proven yet, and Claude carries out its plan to prove it: Claude acts next, not a developer.
   if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: 'Claude proves the cause', level: 'claude', at: 3, pr: null, part });
   // The team looked and changed nothing: a developer decides what happens next.
   if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part });
   return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part });
+}
+/**
+ * What a card says when the page does not show its problem now (pageFixes.ts goneIssues): that, then what still
+ * waits. A person or a merge closes the issue; the card never says it is fixed.
+ */
+function goneSaid(r, pr) {
+  const id = r.issue || 'This issue';
+  if (pr && pr.number) return 'The problem is not on this page now. Pull request ' + pr.number + ' still waits, to stop it coming back.';
+  return 'The problem is not on this page now, and no pull request fixed it. Close ' + id + ' if it is done, or tell Claude what to do.';
 }
 /** The Linear states of a fix that merged and waits on its deploy (scripts/merge-issues.mjs MERGED_STATES). */
 const MERGED_STATES = /^(deploying|verifying)$/i;
@@ -618,8 +630,10 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // Next: the pull request when there is one, else what Claude says fixes it, else what the page knows.
   // With no pull request and a plan to prove the cause: what Claude does next, and when.
-  const next = pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '')
-    : way.tab === 'you' ? solution + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '') : r.solution ? esc(r.solution) : solution);
+  // The problem is not on the page now (pageFixes.ts goneIssues): said first, so old words under it read as history.
+  const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
+  const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '')
+    : way.gone ? '' : way.tab === 'you' ? solution + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '') : r.solution ? esc(r.solution) : solution));
   const pics = fixPictures(record, r.issue, !!fixFor(record, way.pr), r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(fixFor(record, way.pr), way);
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
