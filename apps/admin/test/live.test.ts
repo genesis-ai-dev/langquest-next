@@ -66,7 +66,7 @@ describe('the run of an instruction, read from GitHub (sources/claudeRun.ts)', (
   });
 
   it('names work steps the workflow has', () => {
-    const workflow = readFileSync(new URL('../../../.github/workflows/user-issues.yml', import.meta.url), 'utf8');
+    const workflow = String(readFileSync('.github/workflows/user-issues.yml', 'utf8'));
     const names = [...workflow.matchAll(/^\s+- name: (.+)$/gm)].map((m) => m[1]!.trim());
     for (const re of Object.values(WORK_STEPS)) expect(names.some((x) => re!.test(x)), String(re)).toBe(true);
     expect(names).toContain('Typecheck');
