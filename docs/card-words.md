@@ -113,9 +113,11 @@ stays in `noFix`, which goes under Details.
 When Claude wrote a fix and the workflow did not keep it (it changed a file
 that a fix may not change, or it was too big), the issue's card and its
 answer say so first: that Claude wrote a fix, that no pull request was
-made, why in a person's words (the kind of file, never its path), and to
-send a new message to make Claude write the fix again
-(`scripts/user-issues-fix.mjs` `refusalSaid`). Before 2026-12-14 the card
+made, why in a person's words (the kind of file, never its path), and that
+Claude writes the fix again by itself (up to 3 tries; after that, send a new
+message) (`scripts/user-issues-fix.mjs` `refusalSaid`). When the system left
+out only a part of the fix and kept the rest, the card and the pull request
+start with that part, by the kind of file (`leftOutSaid`). Before 2026-12-14 the card
 showed Claude's "I wrote the fix" and then the workflow's own words,
 `refused the draft fix: it changes .env.development, ...`, which a reader
 could not follow.

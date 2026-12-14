@@ -49,7 +49,7 @@
 // LINEAR_API_KEY files in Linear. The repository is public and so are its
 // Actions logs: this prints counts, kinds' keys and issue ids, never what a
 // person wrote.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +60,7 @@ import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComme
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -432,14 +432,34 @@ async function fixContext(dir, id) {
 
 /** Everything changed in the checkout against main, but <dir>, as one patch. */
 function worktreePatch(dir) {
-  git(['add', '-A', '--', '.', `:(exclude)${dir}`]);
+  stageChange(dir);
   return git(['diff', '--cached', '--binary']);
 }
 
 /** That change's hash, the same in any copy of the repository (full object names). */
 function worktreeHash(dir) {
-  git(['add', '-A', '--', '.', `:(exclude)${dir}`]);
+  stageChange(dir);
   return sha256(git(['diff', '--cached', '--binary', '--full-index']));
+}
+
+/**
+ * Everything Claude changed, staged, but what the patch leaves out (`partsLeftOut`): the empty files of Claude
+ * Code's sandbox, and changes to paths a fix may never change. Answers the latter, for the card.
+ */
+function stageChange(dir) {
+  git(['add', '-A', '--', '.', `:(exclude)${dir}`]);
+  const fields = git(['diff', '--cached', '--name-status', '--no-renames', '-z']).split('\0').filter(Boolean);
+  const changes = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const path = fields[i + 1];
+    changes.push({ status: fields[i], path, size: existsSync(path) ? statSync(path).size : -1 });
+  }
+  const { stubs, refused } = partsLeftOut(changes);
+  const out = [...stubs, ...refused];
+  if (out.length) git(['reset', '-q', '--', ...out]);
+  if (stubs.length) console.log(`left out ${plural(stubs.length, 'empty file')} of Claude Code's sandbox`);
+  if (refused.length) console.log(`left out ${plural(refused.length, 'change')} to a path a fix may not change`);
+  return refused;
 }
 
 /**
@@ -480,8 +500,14 @@ function fixPatch(dir) {
   const small = existsSync(path) && readFileSync(path).length < 100_000;
   const raw = small ? (() => { try { return readJson(path); } catch { return null; } })() : null;
   const fix = checkFix(isObj(raw) ? raw : { noFix: 'Claude wrote no fix.json.', ended: true });
-  let patch = worktreePatch(dir);
-  if (!fix.noFix && !patch) fix.noFix = 'Claude changed no file.';
+  const leftOut = stageChange(dir);
+  let patch = git(['diff', '--cached', '--binary']);
+  if (!fix.noFix && !patch) fix.noFix = leftOut.length ? 'Claude changed only files that a fix may not change.' : 'Claude changed no file.';
+  // Part of the change was left out (partsLeftOut): the rest goes on, a developer reads it, and the card says so.
+  if (!fix.noFix && leftOut.length) {
+    if (['fix', 'approved'].includes(fix.verdict)) fix.verdict = 'review';
+    writeFileSync(join(out, 'left-out.json'), JSON.stringify({ files: leftOut }));
+  }
   // With an admin's instructions: their ids, and whether Claude changed the draft fix it started from.
   const notesPath = process.env.FIX_NOTES;
   const notes = notesPath && existsSync(notesPath) ? readJson(notesPath) : null;
@@ -708,18 +734,31 @@ async function fixOpen(dir, id) {
       // A fix that the workflow did not keep: the card says so first, in a person's words, and not Claude's
       // "I wrote the fix", which is then not true (LAN-385, 2026-12-14).
       const refused = !fix.noFix && existsSync(ownPath);
-      if (noteIds.length && refused) { fix.answer = ''; await tell({ result: 'none', extra: refusalSaid(reason) }); }
-      else if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
+      // A fix the workflow did not keep goes back to Claude with the reason, up to TRIES tries, with no admin's
+      // message: the watch hands the issue back at its next run (refusedAgainOf).
+      const again = refused ? refusedAgainOf(reason, fixTryOf(await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null))) : null;
+      const againFix = again ? { ...fix, ended: false, verdict: fix.verdict === 'unconfirmed' ? 'review' : fix.verdict, next: again } : null;
+      if (noteIds.length && refused) {
+        fix.answer = '';
+        await tell({ result: 'none', extra: refusalSaid(reason, Boolean(again)), ...(again ? { record: fixRecord(id, { decision: 'none', reason: 'paths', why: refusalSaid(reason, true) }, fix, plan, input.vet, shots), planFix: againFix } : {}) });
+      } else if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
       else {
         const waitsFor = input.changes.length ? 'paths' : decision.reason ?? 'unconfirmed';
         // A run that ended with no verdict says so, never "did not prove the cause" (ENDED).
-        const said = fix.ended ? ENDED.why : refused ? refusalSaid(reason) : reason;
-        await api.comment(issue.id, noFixComment(said, run, planNext(waitsFor === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix)));
-        const why = fix.ended ? ENDED.why : refused ? refusalSaid(reason) : input.changes.length ? reason : decision.why || reason;
-        await tell({ record: fixRecord(id, { decision: 'none', reason: waitsFor, why }, fix, plan, input.vet, shots) });
+        const said = fix.ended ? ENDED.why : refused ? refusalSaid(reason, Boolean(again)) : reason;
+        await api.comment(issue.id, noFixComment(said, run, again ?? planNext(waitsFor === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix)));
+        const why = fix.ended ? ENDED.why : refused ? refusalSaid(reason, Boolean(again)) : input.changes.length ? reason : decision.why || reason;
+        await tell({ record: fixRecord(id, { decision: 'none', reason: refused ? 'paths' : waitsFor, why }, fix, plan, input.vet, shots), ...(againFix ? { planFix: againFix } : {}) });
       }
       console.log(`${id}: no fix (${reason.slice(0, 200)})`);
       return;
+    }
+    // Part of Claude's change was left out (fixPatch): the card and the pull request say so first, in a person's words.
+    const leftOutPath = join(dir, 'fix', 'left-out.json');
+    const leftOut = existsSync(leftOutPath) ? leftOutSaid((() => { try { return readJson(leftOutPath).files ?? []; } catch { return []; } })()) : '';
+    if (leftOut) {
+      fix.summary = cut(`${leftOut}\n\n${fix.summary ?? ''}`.trim(), FIX_LIMITS.summary);
+      if (fix.answer) fix.answer = cut(`${leftOut} ${fix.answer}`, FIX_LIMITS.answer);
     }
     // A new fix that a check, its proof or the reviewer stopped: Claude writes it again with the reasons, up to
     // TRIES tries, before it waits for a developer (retryOf; Caleb Koster, 2026-12-11). No pull request yet.
