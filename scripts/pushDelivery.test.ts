@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deliverPushes, expoErrorCode, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
+import { deliverPushes, expoErrorCode, pushFailureClass, pushRunCounts, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
 
 /**
  * Just enough of supabase-js for deliverPushes: the claim, tokens, receipts,
@@ -90,6 +90,8 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(expoErrorCode({ error: 'InvalidCredentials' })).toBe('InvalidCredentials');
     expect(expoErrorCode({ error: 'the key of team X is wrong' })).toBe('other');
     expect(expoErrorCode(undefined)).toBe('other');
+    expect(pushRunCounts({ ...none, receiptErrors: 2, errors: { InvalidCredentials: 2 } })).toEqual({ ...pushRunCounts(none), receiptErrors: 2, expoInvalidCredentials: 2 });
+    expect(pushRunCounts(none)).not.toHaveProperty('errors');
   });
 
   it('names the failure most sends ended in, or the receipts it could not read, and nothing for a clean pass', () => {

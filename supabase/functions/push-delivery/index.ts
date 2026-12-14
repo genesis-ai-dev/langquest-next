@@ -19,6 +19,10 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
+function pushRunCounts(p) {
+  const { errors, ...counts } = p;
+  return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
+}
 function expoErrorCode(details) {
   const code = details?.error;
   return typeof code === "string" && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : "other";
@@ -311,7 +315,7 @@ Deno.serve(async (request) => {
       startedAt,
       ms: Date.now() - startedAt,
       outcome: allFailed ? "error" : failure ? "partial" : "ok",
-      n: { ...pushes },
+      n: pushRunCounts(pushes),
       ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });

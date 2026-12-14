@@ -40,6 +40,12 @@ export interface PushCounts {
   errors: Record<string, number>;
 }
 
+/** A pass's counts as a job run keeps them (numbers only): each Expo code as `expo<Code>` ("expoInvalidCredentials": 2). */
+export function pushRunCounts(p: PushCounts): Record<string, number> {
+  const { errors, ...counts } = p;
+  return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
+}
+
 /** An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`. */
 export function expoErrorCode(details: unknown): string {
   const code = (details as { error?: unknown } | null | undefined)?.error;
