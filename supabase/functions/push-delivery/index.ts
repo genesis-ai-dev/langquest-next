@@ -19,28 +19,36 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
-function receiptCode(status) {
+function expoRefusal(status) {
   const code = status?.details?.error;
-  if (code === void 0 || code === null) return "unknown";
-  return typeof code === "string" && /^[A-Za-z]{1,32}$/.test(code) ? code : "other";
+  return typeof code === "string" && /^[A-Za-z]{1,40}$/.test(code) ? code : "other";
 }
-function pushRunNumbers(p) {
-  const { receiptCodes, ticketCodes, ...counts } = p;
-  const n = { ...counts };
-  for (const [code, count] of Object.entries(ticketCodes)) n[`ticket_${code}`] = count;
-  for (const [code, count] of Object.entries(receiptCodes)) n[`receipt_${code}`] = count;
-  return n;
+function refused(p, step, status) {
+  const key = `${step}_${expoRefusal(status)}`;
+  p.refusals[key] = (p.refusals[key] ?? 0) + 1;
+}
+function topRefusal(p, step) {
+  const found = Object.entries(p.refusals).filter(([k]) => k.startsWith(`${step}_`)).sort((a, b) => b[1] - a[1])[0];
+  return found ? found[0].slice(step.length + 1) : null;
 }
 function pushFailureClass(p) {
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    const code = Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    const why = code === "ticket_error" ? topRefusal(p, "ticket") : null;
+    return why ? `${code}:${why}` : code;
   }
   if (p.receiptErrors > 0) {
-    const commonest = Object.entries(p.receiptCodes).sort((a, b) => b[1] - a[1])[0];
-    return `receipt_${commonest ? commonest[0] : "unknown"}`;
+    const why = topRefusal(p, "receipt");
+    return why ? `receipt_error:${why}` : "receipt_error";
   }
   return p.receiptsError ? "receipts_unread" : null;
+}
+function pushOutcome(p) {
+  const sendsFailed = p.failed > 0 && p.sent === 0;
+  const receiptsFailed = p.receiptErrors > 0 && p.receiptErrors === p.receipts && p.sent === 0;
+  if (sendsFailed || receiptsFailed) return "error";
+  return pushFailureClass(p) ? "partial" : "ok";
 }
 var UNAUTHORIZED_EVERY_MS = 6e4;
 var unauthorizedAt = -Infinity;
@@ -90,8 +98,7 @@ async function deliverPushes(service, fetcher = fetch) {
     receipts: 0,
     receiptErrors: 0,
     receiptsError: 0,
-    receiptCodes: {},
-    ticketCodes: {}
+    refusals: {}
   };
   const claimed = await service.rpc("claim_notification_pushes");
   check(claimed, "claim_notification_pushes");
@@ -156,8 +163,7 @@ async function deliverPushes(service, fetcher = fetch) {
           counts.unregistered += 1;
         } else {
           error = "ticket_error";
-          const code = receiptCode(ticket);
-          counts.ticketCodes[code] = (counts.ticketCodes[code] ?? 0) + 1;
+          refused(counts, "ticket", ticket);
         }
       }
       if (error) {
@@ -203,8 +209,7 @@ async function deliverPushes(service, fetcher = fetch) {
       hasNot.push(receipt.ticket_id);
     } else if (status.status === "error") {
       counts.receiptErrors += 1;
-      const code = receiptCode(status);
-      counts.receiptCodes[code] = (counts.receiptCodes[code] ?? 0) + 1;
+      refused(counts, "receipt", status);
       back.push({ id: receipt.notification_id, error: "receipt_error" });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
@@ -312,14 +317,14 @@ Deno.serve(async (request) => {
   const startedAt = Date.now();
   try {
     const pushes = await deliverPushes(service);
-    const allFailed = pushes.failed > 0 && pushes.sent === 0;
+    const { refusals, ...counts } = pushes;
     const failure = pushFailureClass(pushes);
     await record({
       job: "push_delivery",
       startedAt,
       ms: Date.now() - startedAt,
-      outcome: allFailed ? "error" : failure ? "partial" : "ok",
-      n: pushRunNumbers(pushes),
+      outcome: pushOutcome(pushes),
+      n: { ...counts, ...refusals },
       ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });

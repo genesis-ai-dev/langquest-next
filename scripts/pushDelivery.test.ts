@@ -1,7 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  deliverPushes, pushFailureClass, pushRunNumbers, receiptCode, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts
-} from '../server/pushDelivery';
+import { deliverPushes, expoRefusal, pushFailureClass, pushOutcome, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
 
 /**
  * Just enough of supabase-js for deliverPushes: the claim, tokens, receipts,
@@ -69,6 +67,15 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
     expect(counts).toMatchObject({ claimed: 4, sent: 1, failed: 2, noToken: 1, failTimeout: 1, failHttp5xx: 1, receiptsError: 0 });
   });
 
+  it('counts the reason Expo gives when it refuses a send at once (LAN-406)', async () => {
+    const { service, recorded } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }], tokens: { a: ['ta'] } });
+    const counts = await deliverPushes(service, async () =>
+      Response.json({ data: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } } }));
+    expect(recorded).toEqual([{ id: 'n1', error: 'ticket_error' }]);
+    expect(counts.refusals).toEqual({ ticket_InvalidCredentials: 1 });
+    expect(pushFailureClass(counts)).toBe('ticket_error:InvalidCredentials');
+  });
+
   it('marks what went out as before when the database has no record_notification_pushes yet', async () => {
     const { service, updates } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }, { id: 'n2', profile_id: 'b' }], tokens: { a: ['ta'], b: ['tb'] }, recordFails: true });
     await deliverPushes(service, async (_url, init) => {
@@ -82,7 +89,7 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
 describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
   const none: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, receiptCodes: {}, ticketCodes: {}
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, refusals: {}
   };
 
   it('names the failure most sends ended in, or the receipts it could not read, and nothing for a clean pass', () => {
@@ -92,36 +99,23 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
   });
 
-  it('names the commonest code of the receipts that said a send failed after all (LAN-406)', () => {
-    // Why: for a day every push failed in Expo's receipts, each run said ok, and nothing kept why.
-    expect(pushFailureClass({ ...none, receipts: 2, receiptErrors: 2, receiptCodes: { InvalidCredentials: 2 } })).toBe('receipt_InvalidCredentials');
-    expect(pushFailureClass({ ...none, receipts: 3, receiptErrors: 3, receiptCodes: { MessageRateExceeded: 1, MismatchSenderId: 2 } }))
-      .toBe('receipt_MismatchSenderId');
-    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1, receiptsError: 1, receiptCodes: { unknown: 1 } })).toBe('receipt_unknown');
+  it('names Expo\'s reason when its receipts or tickets refuse the sends (LAN-406)', () => {
+    // Why: every receipt for a week said the send failed, the reason was dropped, and each run was `ok`.
+    const refusedLater = { ...none, receipts: 2, receiptErrors: 2, refusals: { receipt_InvalidCredentials: 2 } };
+    expect(pushFailureClass(refusedLater)).toBe('receipt_error:InvalidCredentials');
+    expect(pushOutcome(refusedLater)).toBe('error');
+    expect(pushOutcome({ ...refusedLater, receipts: 3 })).toBe('partial');
+    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error');
+    expect(pushFailureClass({ ...none, claimed: 1, failed: 1, failTicket: 1, refusals: { ticket_MessageTooBig: 1 } })).toBe('ticket_error:MessageTooBig');
+    expect(pushOutcome({ ...none, claimed: 3, sent: 3 })).toBe('ok');
+    expect(pushOutcome({ ...none, claimed: 2, failed: 2, failHttp5xx: 2 })).toBe('error');
   });
 
-  it('keeps each failed receipt\'s code among the run\'s numbers, and never its message', () => {
-    expect(receiptCode({ details: { error: 'InvalidCredentials' } })).toBe('InvalidCredentials');
-    expect(receiptCode({})).toBe('unknown');
-    expect(receiptCode({ details: { error: 'A'.repeat(33) } }), 'receipt_<code> stays a key diag.numbers keeps').toBe('other');
-    expect(receiptCode({ details: { error: 'Token ExponentPushToken[abc] is bad' } })).toBe('other');
-    const numbers = Object.fromEntries(Object.entries(none).filter(([k]) => k !== 'receiptCodes' && k !== 'ticketCodes'));
-    expect(pushRunNumbers({
-      ...none, failed: 1, failTicket: 1, receipts: 3, receiptErrors: 3,
-      ticketCodes: { MessageTooBig: 1 }, receiptCodes: { InvalidCredentials: 2, unknown: 1 }
-    })).toEqual({
-      ...numbers, failed: 1, failTicket: 1, receipts: 3, receiptErrors: 3,
-      ticket_MessageTooBig: 1, receipt_InvalidCredentials: 2, receipt_unknown: 1
-    });
-  });
-
-  it('counts a send Expo refused at once by the code in its ticket', async () => {
-    const { service, recorded } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }], tokens: { a: ['ta'] } });
-    const counts = await deliverPushes(service, async () =>
-      Response.json({ data: { status: 'error', message: 'refused', details: { error: 'InvalidCredentials' } } }));
-    expect(recorded).toEqual([{ id: 'n1', error: 'ticket_error' }]);
-    expect(counts).toMatchObject({ failed: 1, failTicket: 1, ticketCodes: { InvalidCredentials: 1 } });
-    expect(pushRunNumbers(counts)).toMatchObject({ ticket_InvalidCredentials: 1 });
+  it('keeps only a plain code from Expo, never its message', () => {
+    expect(expoRefusal({ status: 'error', message: 'The token ExponentPushToken[x] was refused', details: { error: 'InvalidCredentials' } })).toBe('InvalidCredentials');
+    expect(expoRefusal({ status: 'error', details: { error: 'not a code; drop table' } })).toBe('other');
+    expect(expoRefusal({ status: 'error' })).toBe('other');
+    expect(expoRefusal(null)).toBe('other');
   });
 
   it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {
@@ -264,10 +258,12 @@ describe('a notification that one of a person\'s phones refused', () => {
     await deliverPushes(store.service, at.fetcher);
     store.age(20 * MINUTE);
     store.claim();
-    const run = await deliverPushes(store.service, at.fetcher);
+    const read = await deliverPushes(store.service, at.fetcher);
     expect(store.recorded).toEqual([{ id: 'n1', error: null }, { id: 'n1', error: 'receipt_error' }]);
-    expect(run).toMatchObject({ receipts: 2, receiptErrors: 1, receiptCodes: { MessageRateExceeded: 1 } });
-    expect(pushFailureClass(run)).toBe('receipt_MessageRateExceeded');
+    // Expo's reason stays with the run (LAN-406), and one phone of two still has it.
+    expect(read.refusals).toEqual({ receipt_MessageRateExceeded: 1 });
+    expect(pushFailureClass(read)).toBe('receipt_error:MessageRateExceeded');
+    expect(pushOutcome(read)).toBe('partial');
     store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
     await deliverPushes(store.service, at.fetcher);
     expect(at.sent).toEqual(['one', 'two', 'two']);

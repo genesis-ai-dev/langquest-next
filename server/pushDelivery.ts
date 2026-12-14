@@ -33,53 +33,62 @@ export interface PushCounts {
   /** 1 when Expo's receipts could not be read this pass (they are read again next time). */
   receiptsError: number;
   /**
-   * The failed receipts by Expo's code (`details.error`: InvalidCredentials,
-   * MismatchSenderId, MessageRateExceeded…), which says what to repair. Before
-   * 2026-12-13 only the count was kept, and a phone that never got a push
-   * left no reason (LAN-406).
+   * Expo's reason for each refused ticket or receipt (`ticket_<code>`,
+   * `receipt_<code>`), so a run names it: without it a push Expo refused for
+   * want of the app's push key could not be told from any other (LAN-406).
    */
-  receiptCodes: Record<string, number>;
-  /** The sends Expo refused at once (`failTicket`), by its code in the ticket, the same way. */
-  ticketCodes: Record<string, number>;
+  refusals: Record<string, number>;
 }
 
-/**
- * Expo's code in a refused ticket or a failed receipt, as a job run may keep it: letters only,
- * never its message, and short enough that `receipt_<code>` is a key
- * diag.numbers keeps (at most 40 characters).
- */
-export function receiptCode(status: { details?: { error?: unknown } } | null | undefined): string {
-  const code = status?.details?.error;
-  if (code === undefined || code === null) return 'unknown';
-  return typeof code === 'string' && /^[A-Za-z]{1,32}$/.test(code) ? code : 'other';
+/** Expo's code for a refused push (`details.error`, such as InvalidCredentials); anything that is not a plain word is `other`. Never its message, which can quote the token. */
+export function expoRefusal(status: unknown): string {
+  const code = (status as { details?: { error?: unknown } } | null | undefined)?.details?.error;
+  return typeof code === 'string' && /^[A-Za-z]{1,40}$/.test(code) ? code : 'other';
 }
 
-/** The run's numbers for diag.job_runs: the counts, and each refused send's and failed receipt's code as `ticket_<code>` and `receipt_<code>`. */
-export function pushRunNumbers(p: PushCounts): Record<string, number> {
-  const { receiptCodes, ticketCodes, ...counts } = p;
-  const n: Record<string, number> = { ...counts };
-  for (const [code, count] of Object.entries(ticketCodes)) n[`ticket_${code}`] = count;
-  for (const [code, count] of Object.entries(receiptCodes)) n[`receipt_${code}`] = count;
-  return n;
+function refused(p: PushCounts, step: 'ticket' | 'receipt', status: unknown) {
+  const key = `${step}_${expoRefusal(status)}`;
+  p.refusals[key] = (p.refusals[key] ?? 0) + 1;
+}
+
+/** The reason Expo gave most often at that step, if it gave one. */
+function topRefusal(p: PushCounts, step: 'ticket' | 'receipt'): string | null {
+  const found = Object.entries(p.refusals).filter(([k]) => k.startsWith(`${step}_`)).sort((a, b) => b[1] - a[1])[0];
+  return found ? found[0].slice(step.length + 1) : null;
 }
 
 /**
  * What a pass that did not do all its work says went wrong: the failure most
- * of its sends ended in; else `receipt_<code>`, the commonest code of the
- * receipts that said a send failed after all; else `receipts_unread` when
- * every send went and only Expo's receipts could not be read. Null for a pass
- * with nothing wrong.
+ * of its sends ended in, Expo's reason when its receipts say the sends failed
+ * after all, or `receipts_unread` when every send went and only Expo's
+ * receipts could not be read. Null for a pass with nothing wrong.
  */
 export function pushFailureClass(p: PushCounts): string | null {
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    const code = Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    const why = code === 'ticket_error' ? topRefusal(p, 'ticket') : null;
+    return why ? `${code}:${why}` : code;
   }
   if (p.receiptErrors > 0) {
-    const commonest = Object.entries(p.receiptCodes).sort((a, b) => b[1] - a[1])[0];
-    return `receipt_${commonest ? commonest[0] : 'unknown'}`;
+    const why = topRefusal(p, 'receipt');
+    return why ? `receipt_error:${why}` : 'receipt_error';
   }
   return p.receiptsError ? 'receipts_unread' : null;
+}
+
+/**
+ * A run's outcome: `error` when nothing it did reached a phone (every send
+ * failed, or every receipt it read says the send failed after all), `partial`
+ * when part did, `ok` otherwise. A run whose receipts all failed counted as
+ * `ok` before, so for a week no push reached a phone and every run looked
+ * good (LAN-406).
+ */
+export function pushOutcome(p: PushCounts): 'ok' | 'partial' | 'error' {
+  const sendsFailed = p.failed > 0 && p.sent === 0;
+  const receiptsFailed = p.receiptErrors > 0 && p.receiptErrors === p.receipts && p.sent === 0;
+  if (sendsFailed || receiptsFailed) return 'error';
+  return pushFailureClass(p) ? 'partial' : 'ok';
 }
 
 /**
@@ -135,7 +144,7 @@ const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
 export async function deliverPushes(service: SupabaseClient, fetcher = fetch): Promise<PushCounts> {
   const counts: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, receiptCodes: {}, ticketCodes: {}
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, refusals: {}
   };
   const claimed = await service.rpc('claim_notification_pushes');
   check(claimed, 'claim_notification_pushes');
@@ -196,8 +205,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
           counts.unregistered += 1;
         } else {
           error = 'ticket_error';
-          const code = receiptCode(ticket);
-          counts.ticketCodes[code] = (counts.ticketCodes[code] ?? 0) + 1;
+          refused(counts, 'ticket', ticket);
         }
       }
       if (error) {
@@ -247,8 +255,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       hasNot.push(receipt.ticket_id);
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
-      const code = receiptCode(status);
-      counts.receiptCodes[code] = (counts.receiptCodes[code] ?? 0) + 1;
+      refused(counts, 'receipt', status);
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
