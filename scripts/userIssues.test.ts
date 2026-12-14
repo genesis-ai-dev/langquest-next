@@ -11,6 +11,8 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
+import { refusalSaid } from './user-issues-fix.mjs';
+import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
@@ -769,6 +771,17 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
+  });
+
+  it('says in a person\'s words that a fix Claude wrote was not kept, why, and what to do', () => {
+    expect(refusalSaid('refused the draft fix: it changes .env.development, which a draft fix may not')).toBe(
+      'Claude wrote a fix, but no pull request was made. The fix also changed a settings file of the app. Claude may not change such a file, so the system did not keep any part of the fix. Send a new message on this card to make Claude write the fix again.');
+    expect(refusalSaid('refused the draft fix: it changes 31 files, more than 30')).toContain('too many files for one fix (31 files, more than 30)');
+    expect(refusalSaid('refused the draft fix: it is 300 KB, more than 200')).toContain('too big for one fix (300 KB, more than 200)');
+    for (const r of ['refused the draft fix: it changes .github/x.yml, which a draft fix may not', 'refused the draft fix: it changes scripts/user-issues.mjs, which a draft fix may not', 'refused the draft fix: it changes nothing', 'refused the draft fix: it is 300 KB, more than 200']) {
+      expect(refusalSaid(r)).not.toContain('refused the draft fix');
+      expect(cardWordProblems(refusalSaid(r))).toEqual([]);
+    }
   });
 
   it("answers with Claude's words, or fixed ones, then what the workflow adds, and never an address", () => {

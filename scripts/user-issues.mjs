@@ -60,7 +60,7 @@ import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComme
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -705,13 +705,17 @@ async function fixOpen(dir, id) {
     }
     if (reason) {
       // An instruction's answer goes to its card; a new issue's missing fix is said in Linear and on its card.
-      if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
+      // A fix that the workflow did not keep: the card says so first, in a person's words, and not Claude's
+      // "I wrote the fix", which is then not true (LAN-385, 2026-12-14).
+      const refused = !fix.noFix && existsSync(ownPath);
+      if (noteIds.length && refused) { fix.answer = ''; await tell({ result: 'none', extra: refusalSaid(reason) }); }
+      else if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
       else {
         const waitsFor = input.changes.length ? 'paths' : decision.reason ?? 'unconfirmed';
         // A run that ended with no verdict says so, never "did not prove the cause" (ENDED).
-        const said = fix.ended ? ENDED.why : reason;
+        const said = fix.ended ? ENDED.why : refused ? refusalSaid(reason) : reason;
         await api.comment(issue.id, noFixComment(said, run, planNext(waitsFor === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix)));
-        const why = fix.ended ? ENDED.why : input.changes.length ? reason : decision.why || reason;
+        const why = fix.ended ? ENDED.why : refused ? refusalSaid(reason) : input.changes.length ? reason : decision.why || reason;
         await tell({ record: fixRecord(id, { decision: 'none', reason: waitsFor, why }, fix, plan, input.vet, shots) });
       }
       console.log(`${id}: no fix (${reason.slice(0, 200)})`);
