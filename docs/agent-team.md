@@ -289,6 +289,17 @@ never "started a try":
 - GitHub refuses to open the pull request: the record says so (no change,
   reason `app`, with GitHub's answer), and the plan tries again in 6 hours.
   The branch stays, and the Linear issue has a link to open it by hand.
+- Claude's change has parts a fix may not have. The empty files that
+  Claude Code's own command sandbox leaves (`.env.development`, `.npmrc`,
+  `yarn.lock` and others, in any folder) are left out with no word. A
+  change to a path a fix may never change (`FIX_REFUSED`) is left out too;
+  the rest of the fix goes on as a draft a developer reads, and the card and
+  the pull request start with what was left out (`partsLeftOut`,
+  `leftOutSaid`). Before 2026-12-14 one such file cost the whole fix.
+- The workflow still does not keep the fix (it is too big, or a path is
+  odd): the record says why in a person's words (reason `paths`), and the
+  plan hands the fix back to Claude with the reason at the next run, up to 3
+  tries in all, with no admin's message (`refusedAgainOf`).
 - A new try finds the issue's branch with no open pull request: its fix
   takes the branch's place, and the job opens the pull request again. With
   an open draft fix, the new change goes on that draft.

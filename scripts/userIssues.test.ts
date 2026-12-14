@@ -11,7 +11,8 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
-import { refusalSaid } from './user-issues-fix.mjs';
+import { leftOutSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { fixTryOf } from './agent-team.mjs';
 import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
@@ -781,7 +782,41 @@ describe("an admin's instructions from the ops dashboard", () => {
     for (const r of ['refused the draft fix: it changes .github/x.yml, which a draft fix may not', 'refused the draft fix: it changes scripts/user-issues.mjs, which a draft fix may not', 'refused the draft fix: it changes nothing', 'refused the draft fix: it is 300 KB, more than 200']) {
       expect(refusalSaid(r)).not.toContain('refused the draft fix');
       expect(cardWordProblems(refusalSaid(r))).toEqual([]);
+      expect(cardWordProblems(refusalSaid(r, true))).toEqual([]);
     }
+    expect(refusalSaid('refused the draft fix: it changes nothing', true)).toContain('Claude now writes the fix again by itself');
+  });
+
+  it('leaves out the sandbox\'s empty files and the paths a fix may not change, and keeps the rest of the fix', () => {
+    const { stubs, refused } = partsLeftOut([
+      { path: '.env.development', status: 'A', size: 0 },
+      { path: 'apps/mobile/.npmrc', status: 'A', size: 0 },
+      { path: 'packages/sync/yarn.lock', status: 'A', size: 0 },
+      { path: '.env.test', status: 'A', size: 12 },
+      { path: '.github/workflows/x.yml', status: 'M', size: 40 },
+      { path: 'package-lock.json', status: 'M', size: 400 },
+      { path: 'packages/sync/src/syncClient.ts', status: 'M', size: 900 },
+      { path: 'packages/sync/test/keptSweep.test.ts', status: 'A', size: 0 },
+      { path: '../outside', status: 'A', size: 0 }
+    ]);
+    // An empty new file of a sandbox name, in any folder, goes with no word; a .env file with text is a change a fix may not make.
+    expect(stubs).toEqual(['.env.development', 'apps/mobile/.npmrc', 'packages/sync/yarn.lock']);
+    expect(refused).toEqual(['.env.test', '.github/workflows/x.yml', 'package-lock.json']);
+    expect(leftOutSaid([])).toBe('');
+    const said = leftOutSaid(refused);
+    expect(said).toBe('The system kept Claude\'s fix but left out some changes. Claude changed a settings file of the app. Claude changed a file of the automatic jobs on GitHub. Claude changed the list of packages that the app uses. Claude may not change such files.');
+    expect(leftOutSaid(['.github/x.yml'])).toContain('left out one change.');
+    expect(cardWordProblems(said)).toEqual([]);
+  });
+
+  it('gives a fix the workflow did not keep back to Claude, up to 3 tries in all', () => {
+    const one = refusedAgainOf('refused the draft fix: it is 300 KB, more than 200', 1);
+    expect(one?.do).toBe('Claude writes the fix again (try 2 of 3): the workflow did not keep the last fix, because it is 300 KB, more than 200.');
+    expect(one?.inHours).toBe(0.25);
+    // The next run reads the try from the plan, as for a fix a check stopped.
+    expect(fixTryOf({ next: one?.do })).toBe(2);
+    expect(refusedAgainOf('x', 2)?.do).toContain('try 3 of 3');
+    expect(refusedAgainOf('x', 3)).toBeNull();
   });
 
   it("answers with Claude's words, or fixed ones, then what the workflow adds, and never an address", () => {

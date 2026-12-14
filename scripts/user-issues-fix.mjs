@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
-import { decisionLines, planNext, readsOf, REPAIR_MAX, verdictOf } from './agent-team.mjs';
+import { decisionLines, planNext, readsOf, REPAIR_MAX, TRIES, verdictOf } from './agent-team.mjs';
 import { cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
 
@@ -39,6 +39,39 @@ export const FIX_REFUSED = [
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
 ];
+/**
+ * The empty files Claude Code's own command sandbox leaves where it keeps commands from writing a file that is not
+ * there (.env files, .npmrc, lockfiles, .gitmodules). agent-sandbox.mjs removes those at the top of the folder after
+ * a session; this catches any left in another folder. Only an empty new file of one of these names is such a file.
+ */
+export const SANDBOX_STUB = /^(\.env(\..+)?|\.gitmodules|\.gitconfig|\.npmrc|\.yarnrc|\.yarnrc\.yml|bunfig\.toml|pnpm-lock\.yaml|yarn\.lock|\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.profile|\.ripgreprc|\.mcp\.json)$/;
+
+/**
+ * Of what Claude changed ({ path, status: A, M, D..., size }), the parts the patch leaves out, so a stray file never
+ * costs the whole fix (LAN-385, 2026-12-14: an empty .env.development the sandbox left made the job refuse a good
+ * fix). `stubs`: the sandbox's empty files, left out with no word. `refused`: a change to a path a fix may never
+ * change (FIX_REFUSED); it never lands, the rest of the fix goes on, and the card says what was left out. A path
+ * that is odd (absolute, `..`, a control character) is not here: fixRefusal still refuses the whole fix for it.
+ */
+export function partsLeftOut(changes) {
+  const stubs = [];
+  const refused = [];
+  for (const c of Array.isArray(changes) ? changes : []) {
+    const path = String(c?.path ?? '');
+    if (!path || path.startsWith('/') || /["\\\x00-\x1f]/.test(path) || path.split('/').includes('..')) continue;
+    if (c.status === 'A' && c.size === 0 && SANDBOX_STUB.test(path.split('/').pop() ?? '')) stubs.push(path);
+    else if (FIX_REFUSED.some((r) => r.test(path))) refused.push(path);
+  }
+  return { stubs, refused };
+}
+
+/** The card's words for the parts left out: by the kind of file, never its path (docs/card-words.md). */
+export function leftOutSaid(refused) {
+  if (!refused.length) return '';
+  const kinds = [...new Set(refused.map(fileKind))];
+  return `The system kept Claude's fix but left out ${refused.length > 1 ? 'some changes' : 'one change'}. ${kinds.map((k) => `Claude changed ${k}.`).join(' ')} Claude may not change such files.`;
+}
+
 export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000, offer: 300 };
 /** The checks the job with no key ran, as it may say them; anything else is "not run". */
 const CHECK_RESULTS = ['passed', 'failed', 'none'];
@@ -71,7 +104,7 @@ export function fixRefusal(paths, bytes) {
  * the fix?"). It says that a fix was written, that no pull request came of it, why in a person's words, and what
  * happens next. The workflow's own words (`refused the draft fix: ...`) stay in the run's log.
  */
-export function refusalSaid(reason) {
+export function refusalSaid(reason, again = false) {
   const r = String(reason ?? '').replace(/^refused the draft fix: /, '').trim();
   const file = /^it changes (\S+), which a draft fix may not$/.exec(r)?.[1];
   const why = file
@@ -80,7 +113,23 @@ export function refusalSaid(reason) {
     : /^it changes \d+ files/.test(r) ? `The fix changed too many files for one fix (${r.replace(/^it changes /, '')}).`
     : /^it is \d+ KB/.test(r) ? `The fix was too big for one fix (${r.replace(/^it is /, '')}).`
     : 'The system did not keep the fix.';
-  return `Claude wrote a fix, but no pull request was made. ${why} Send a new message on this card to make Claude write the fix again.`;
+  const next = again ? 'Claude now writes the fix again by itself, with this reason, in the next 15 minutes.' : 'Send a new message on this card to make Claude write the fix again.';
+  return `Claude wrote a fix, but no pull request was made. ${why} ${next}`;
+}
+
+/**
+ * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
+ * run, and the manager writes the fix again with the reason, up to TRIES tries, as for a check that failed (retryOf).
+ * Before, a refused fix waited for an admin's new message (LAN-385, 2026-12-14). Null after the TRIES-th try.
+ */
+export function refusedAgainOf(reason, tryNo = 1) {
+  if (tryNo >= TRIES) return null;
+  const r = String(reason ?? '').replace(/^refused the draft fix: /, '').trim().slice(0, 300);
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the workflow did not keep the last fix, because ${r}.`,
+    steps: 'Change only the files that a fix may change, and keep the fix small. Do not add or change files that the fix does not need.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
 }
 
 /** A file a fix may not change, by what it does for a person: the card names no file (docs/card-words.md). */
@@ -90,6 +139,8 @@ function fileKind(file) {
   if (file.startsWith('.github/')) return 'a file of the automatic jobs on GitHub';
   if (/^(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|\.npmrc)$/.test(name)) return 'the list of packages that the app uses';
   if (/^(\.agents|\.claude|\.hermes)\//.test(file) || /^(AGENTS|CLAUDE)\.md$/.test(file)) return 'the instructions for Claude';
+  if (WATCH_SCRIPTS.test(file)) return 'the programs of Claude\'s own fix team';
+  if (/\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i.test(file)) return 'a picture or a recording';
   return 'a file that controls how the app is built, tested or released';
 }
 
