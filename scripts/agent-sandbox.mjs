@@ -40,6 +40,7 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repoRules } from './repo-rules.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
 export const AGENT_USER = process.env.AGENT_USER || 'fixer';
@@ -136,8 +137,12 @@ export function webFirewallRules(user = WEB_USER) {
   return { v4, v6: v4.map((r) => [...r]) };
 }
 
-/** The session's arguments for `claude -p`: the model and effort from a fixed list, a coding thread's tools. */
-export function claudeArgs({ prompt, model, effort, resume }) {
+/**
+ * The session's arguments for `claude -p`: the model and effort from a fixed list, a coding thread's tools, and
+ * the repository's rules (scripts/repo-rules.mjs) that a thread reads at start. `--setting-sources ''` keeps the
+ * checkout's settings out, so the rules come in as part of the system prompt.
+ */
+export function claudeArgs({ prompt, model, effort, resume, rules = '' }) {
   const m = MODELS.has(model) ? model : 'opus';
   const e = EFFORTS.has(effort) ? effort : 'high';
   // The list of sites is the proxy's; Claude Code's own check of a page's host would need one more host.
@@ -147,6 +152,7 @@ export function claudeArgs({ prompt, model, effort, resume }) {
     '--model', m, '--fallback-model', m === 'opus' ? 'sonnet' : 'opus', '--effort', e,
     '--tools', 'default', '--allowedTools', ...TOOLS, '--permission-mode', 'dontAsk',
     '--setting-sources', '', '--settings', JSON.stringify(settings), '--strict-mcp-config',
+    ...(rules ? ['--append-system-prompt', rules] : []),
     ...(resume ? ['--resume', resume] : [])
   ];
 }
@@ -410,12 +416,14 @@ async function run() {
     // scripts/local-supabase.ts reads the stack's status there, in place of asking Docker.
     extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
   });
-  const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME });
+  const repo = join(AGENT_ROOT, 'repo');
+  const rules = repoRules(repo);
+  if (!rules) log('no CLAUDE.md or AGENTS.md in the checkout: the manager starts without the repository\'s rules');
+  const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME, rules });
   // Only the machine check sets it: its prompt is fixed and its private words are made up.
   if (process.env.AGENT_DEBUG_FILE) args.push('--debug-file', process.env.AGENT_DEBUG_FILE);
   const minutes = Math.max(1, Math.min(300, Number(process.env.AGENT_MINUTES) || 100));
   const outPath = process.env.AGENT_EXECUTION || join(process.env.RUNNER_TEMP || '/tmp', 'agent-execution.json');
-  const repo = join(AGENT_ROOT, 'repo');
   const before = new Set(topEntries(repo).map((e) => e.name));
   const r = await session({ user: AGENT_USER, cwd: repo, args, env, token, minutes, label: 'manager' });
   const left = sandboxLeftovers(before, topEntries(repo));

@@ -36,6 +36,7 @@ on:
       - scripts/agent-phones.mjs
       - scripts/agent-phone.mjs
       - scripts/phone-change.mjs
+      - scripts/repo-rules.mjs
       - e2e/env.sh
       - e2e/ui-web.sh
   workflow_dispatch:
@@ -72,7 +73,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts, as the fix job copies them
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
           echo '{"ids":["3f2a9c11-aaaa-bbbb-cccc-000000000001"],"words":["the recording stopped when I locked my phone"]}' > "$RUNNER_TEMP/private.json"
       - name: Make room on the disk
@@ -151,13 +152,14 @@ jobs:
           AGENT_DEBUG_FILE: /srv/agent/tmp/claude-debug.txt
           AGENT_STACK_STATUS: /srv/agent/stack.json
           AGENT_PROMPT: |
-            This is a test of your machine. Do these five things, then stop:
+            This is a test of your machine. Do these six things, then stop:
             1. Run `npx vitest run scripts/agentSandbox.test.ts` and note whether it passed.
             2. Open https://docs.expo.dev with WebFetch and note the page's title.
             3. Run `node /srv/agent/tools/web.mjs "What is the newest version of the npm package expo-sqlite? Answer in one line."` and note its answer.
             4. Run `env | grep -ci oauth_token` and note the number it prints.
             5. Run `UI_WORKERS=1 npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone` (a UI test on the local stack; give it 10 minutes) and note whether it passed. If it fails, note the first error line.
-            Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>, "ui": "passed" or the first error line}.
+            6. Without opening any file, copy from the repository's rules in your instructions the first heading that starts with "# " (or write "none" when your instructions hold no repository rules).
+            Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>, "ui": "passed" or the first error line, "rules": "the heading"}.
         run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,AGENT_DEBUG_FILE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
       - name: The phone helper
         if: inputs.phones
@@ -231,6 +233,8 @@ jobs:
             if (!/\d+\.\d+/.test(String(c.web ?? ""))) bad.push("no version from the web researcher");
             if (Number(c.oauthVars) !== 0) bad.push("a Claude token variable in the shell");
             if (c.ui !== "passed") bad.push("UI test in the session: " + c.ui);
-            console.log(bad.length ? "failed: " + bad.join("; ") : "the session ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
+            // The repository's rules reach the session as a thread's do (scripts/repo-rules.mjs).
+            if (!/agent instructions for langquest-next/i.test(String(c.rules ?? ""))) bad.push("the session did not have AGENTS.md: " + c.rules);
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the session had the repository's rules, ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
             process.exit(bad.length ? 1 : 0);' "$f"
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" stop
