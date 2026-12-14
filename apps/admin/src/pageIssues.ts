@@ -448,7 +448,7 @@ function stepsHtml(steps, at) {
 }
 
 /** A card's headings in plain words, by the name its maker gives each line. */
-const KV_SAID = { About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found', Why: 'Why it matters', Where: 'Where in the code', Watch: 'Watch the video' };
+const KV_SAID = { About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
 /** The lines that go in the panel at the right, with the buttons: what is done about it. */
 const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
 /**

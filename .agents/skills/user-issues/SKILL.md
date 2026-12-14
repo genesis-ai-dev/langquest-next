@@ -322,8 +322,12 @@ The developer reads the issue on their phone, between other things.
   know databases or code (part "Words on a card" below).
   - `context`: what the person was doing, and where ("A person opens a
     passage in the web app and plays the reference audio.").
-  - `problem`: what goes wrong, and for how many ("The audio does not
-    download. The play button stays grey. 3 people hit it since Nov 1.").
+  - `problem`: who it touches, what that person was doing in LangQuest,
+    and what goes wrong for them, and for how many ("A translator taps
+    Play on the reference audio in the web app. The audio does not
+    download, and the play button stays grey. 3 translators hit it since
+    Nov 1."). The first sentence names the role (part "Start from the
+    people" below).
   - `known`: what the records show and what they do not, with the
     numbers ("The app times link signing, 0.94 s. It does not time the
     other 3.3 s."). When the records do not show the cause, name the part
@@ -753,9 +757,11 @@ the order of a report:
 - `context`: who saw what, and where. Name the person's role or team and
   the screen, as the app names it ("The Kabwa team's admin opens Reference
   material, then More Bibles, to find a Swahili Bible for Exodus.").
-- `problem`: what is wrong, and what the person expected ("More Bibles
-  shows only English Bibles. The admin expected the Bibles of Swahili, a
-  team language.").
+- `problem`: who it touches, what is wrong for that person, and what the
+  person expected or lost. The first sentence names the role ("The Kabwa
+  team's admin sees only English Bibles in More Bibles. The admin
+  expected the Bibles of Swahili, a team language, and the translators
+  cannot start Exodus.").
 - `known`: the cause, as you proved it, in plain words ("More Bibles reads
   only the team's main reference language. More Bibles also asks for the
   code swa, and Bible Brain files Swahili under swh.").
@@ -773,6 +779,35 @@ cause (`unconfirmed`), write no card: the watch's card stays.
 Before you finish, run `node /srv/agent/tools/card-words.mjs
 .user-issues/fix.json` and mend each line it prints, until it prints none.
 
+### Start from the people
+
+Caleb Koster, 2026-12-14, on a card about a server job's image that he
+could not tie to anything: "It all comes back to the people and their
+data. Every issue must be tied to this." Every card, issue, research
+item and answer starts from a person in LangQuest and their work, and
+ends with the code:
+
+1. **Who.** Name the role first: a translator, a reviewer, a consultant,
+   an organization admin, a partner program, a developer of the team. For
+   a security hole, name the person who wants to do harm, and the person
+   whose work is at risk. For data at risk, name the person whose data it
+   is. "A person" alone names nobody.
+2. **Their day.** Say what that person does in LangQuest when it happens:
+   records verses offline, reviews a passage, downloads a language, sends
+   feedback, joins a team, opens the ops dashboard.
+3. **What they see or lose.** The screen, the wait, the lost recording,
+   the leaked name, with the numbers.
+4. **How**, in common words: what the app or the server does wrong.
+5. **The code last**: files, lines, packages and versions go in `cause`,
+   `found`, the pull request and the Agent notes, never on the card.
+
+A risk that nobody hit yet is a case: "Let's say a translator in the
+Kabwa team records 40 verses offline for two weeks...". A problem people
+hit says who hit it. `scripts/card-words.mjs` checks the `problem` line of
+`decisions.json` and of `fix.json`: its first sentence names a role, and
+its first two sentences say what the person does or owns. The command
+below prints each line that does not.
+
 ### Words on a card
 
 Caleb Koster, 2026-11-24: a card that said "Give Claude's shell the job's
@@ -782,6 +817,10 @@ for a card (`title`, `context`, `problem`, `known`, `solution`, `why`,
 `noFix`, `answer`) between other work, often on a phone, and does not know
 databases or code. So each of those lines:
 
+- Starts from the people (part "Start from the people" above): which
+  role, doing which daily work, sees or loses what. A `why` and `noFix`
+  name who waits on the choice and what that person keeps or loses with
+  each option; an `answer` gives the answer first, then who it touches.
 - Says what people see, or what it costs (speed, money, disk), not how the
   code works. "The server keeps old copies of a list too long. The
   database fills up." not "snapshot_units_staged is 100% dead tuples."
@@ -1282,7 +1321,7 @@ The lead writes `report.json` in its folder and nothing else:
       "title": "Words are cut off on the invite row's button in long languages",
       "like": "LAN-12",
       "found": "The button's label has a fixed width of 96 and one line, as the Save button had before its fix.",
-      "why": "In Spanish and Tagalog the label is longer than 96, so a person sees half a word.",
+      "why": "Let's say a Spanish team's admin invites a new translator. The invite row's button shows half of its word, and the admin cannot tell what the button does.",
       "places": ["apps/mobile/src/screens/invite.tsx:142"],
       "steps": [
         { "where": "Person", "text": "Opens the invite screen in Spanish." },
@@ -1298,11 +1337,17 @@ The lead writes `report.json` in its folder and nothing else:
 
 - `tag`: small letters, digits and `-`, 3 to 60 characters, the same in
   each run for the same thing.
-- `title`: what a person would see go wrong, at most 200 characters.
+- `title`: what a person would see go wrong, or lose, at most 200
+  characters. Name the role or their work ("Translators see half of the
+  invite button's word in long languages").
 - `like`: the issue in `facts.json` whose mistake this repeats, or leave
   it out.
-- `found` and `why`: at most 600 characters each, about the code, in plain
-  words.
+- `why`: at most 600 characters, from the people (part "Start from the
+  people"): "Let's say" a person with a real role does their daily work,
+  then what that person sees or loses, then how, in common words. No
+  file or code word.
+- `found`: at most 600 characters, about the code, for a developer: the
+  files and what they do. The card shows it after `why`.
 - `steps`: the mistake as a small diagram for its card, as in
   `decisions.json`: 2 to 6 steps of `where`, `text` and `"wrong": true` on
   the step that goes wrong, from what a person does to what they see.
