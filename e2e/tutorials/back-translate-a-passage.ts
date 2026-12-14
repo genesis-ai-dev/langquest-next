@@ -1,4 +1,3 @@
-// (film-steps check: walk this video; reverted before merge)
 // "Back-translate a passage", for reviewers: Grace asked Ruth to
 // back-translate Luke 14:25-35. Ruth hears each part and says it in English,
 // adds a word for the consultant, and finishes.
@@ -23,7 +22,7 @@ function sayPart(n: number, seconds: number, words: { record?: string; stop?: st
     {
       screen: 'back_translation',
       atSpeech: seconds + 0.3,
-      part: (page: Page) => button(page, 'Stop recording now'),
+      part: (page: Page) => button(page, 'Stop recording'),
       ...(words.stop ? { say: words.stop } : {}),
       tap: true,
       stay: 0.4
