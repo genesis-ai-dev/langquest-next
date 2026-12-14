@@ -288,6 +288,27 @@ draws no App icon row, `e2e/tutorials/no-disguise.test.ts` fails on a video that
 names or lights it, and the nightly look is refused when a reply or suggestion
 names it.
 
+### Before a change merges
+
+A pull request that changes the app or the films runs `film-steps.yml`.
+`e2e/tutorials/affected.ts` lists the videos the change may break:
+
+- a video whose script, or a film file it imports, changed;
+- a video that shows a screen whose own code changed (`screens.ts`);
+- a video whose script names an app line that changed, by its key or its
+  English words: in that line's language, or in every language for English;
+- every video, when the code that writes the app's words
+  (`apps/mobile/src/i18n/*.ts`) changed.
+
+Each language filmed each night (`FILM_LANGUAGES`) then walks those videos
+without voice or film (`make-videos.ts --dry`), on the local stack and the
+web export, with the night's readings from the release. A video that stops
+makes the check red: the summary names it, and the artifact
+`film-steps-<language>` has the screen where it stopped. The merge queue
+does not need this check. Code that many screens share, other than the
+words code, walks no video here; the night's films try every video
+(`docs/decisions/2026-12-14-film-agents-fix-films-alone.md`).
+
 ## On YouTube
 
 Each app language has its own YouTube channel (decision 180). A version filmed

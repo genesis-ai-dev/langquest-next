@@ -432,7 +432,7 @@ be right on its own.
   (such as `ui.ts` and `ui.test.ts`), and the app's words of ONE language
   other than English (`apps/mobile/src/i18n/<language>.json`: change a
   text, never a key, a `{{name}}`, a `$t(...)` or a tag, at most 20 texts).
-  Never the filming itself (`all`, `compose`, `frame-check`, `look`,
+  Never the filming itself (`affected`, `all`, `compose`, `frame-check`, `look`,
   `make-readings`, `make-videos`, `nightly`, `playlists`, `put-in-release`,
   `readings`, `screen-videos`, `screens`, `translate-lines`, `tune`,
   `tutorial`, `voices`, `why`), English words, other app code or anything
