@@ -167,6 +167,16 @@ answer on the card starts with what Linear did or refused (`linearAsked`).
 The deploy's statuses (Deploying, Verifying, Outage) stay with
 `linear-sync.mjs`.
 
+An admin's message is not always an instruction. The manager first reads
+what it is (a question, a change to make, a fact, a choice), names it in
+its own words, and writes the steps it takes to `.user-issues/steps.json`,
+again as each step starts and ends. `scripts/user-issues-steps.mjs`, started
+before Claude, sends the file to the Worker when it changes, and the card
+shows the steps live in the place of the manager's stage. A question gets an
+answer and no change; when the answer finds a change to make, `offer` names
+it and the card shows "Make this change"
+(docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
+
 ## The mode
 
 `.github/agent-team.json` holds `{ "mode": "ask" }`:
