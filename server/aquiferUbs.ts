@@ -228,6 +228,39 @@ export function ubsPictureBooksIn(english: readonly HelpBookDoc[], titles: Reado
   });
 }
 
+/** A picture's copy in LangQuest's files, as a run's cursor keeps it: its hash, its format and its size; `['', '', 0]` for one that could not be copied. */
+export type KeptPicture = [hash: string, format: string, bytes: number];
+
+/** The format a picture is kept under, from its address ("…/baboon.JPEG" is `jpg`); null for one the file store does not keep. */
+export function pictureFormat(url: string): string | null {
+  let path: string;
+  try { path = new URL(url).pathname; } catch { return null; }
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(path)?.[1]?.toLowerCase().replace(/^jpeg$/, 'jpg');
+  return ext && ['jpg', 'png', 'webp', 'gif'].includes(ext) ? ext : null;
+}
+
+/** Each picture of the books with its address, once: what a run copies into LangQuest's files. */
+export function picturesOfBooks(books: readonly HelpBookDoc[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const b of books) for (const r of b.rows) if (r.picture && !out.has(pictureOfRow(r))) out.set(pictureOfRow(r), r.picture);
+  return out;
+}
+
+/**
+ * The books with LangQuest's copy named on each row whose picture has one (`pictureFile`, by picture,
+ * docs/offline-content-plan.md section 8): a phone keeps the copy with the passages the picture is on and passes
+ * it to a teammate's phone. A picture that could not be copied keeps its address alone.
+ */
+export function withPictureFiles(books: readonly HelpBookDoc[], files: Readonly<Record<string, KeptPicture>>): HelpBookDoc[] {
+  return books.map((b) => ({
+    ...b,
+    rows: b.rows.map((r) => {
+      const f = r.picture ? files[pictureOfRow(r)] : undefined;
+      return f && f[0] ? { ...r, pictureFile: { hash: f[0], format: f[1], ...(f[2] > 0 ? { bytes: f[2] } : {}) } } : r;
+    })
+  }));
+}
+
 /**
  * Each picture's title in one language, by picture, from the English
  * folder's `metadata.json` (its `article_metadata`, each English article with

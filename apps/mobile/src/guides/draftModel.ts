@@ -296,7 +296,8 @@ function cleanMedia(m: MediaRef | undefined): MediaRef | undefined {
   if (!m || (!m.url && !m.hash)) return undefined;
   return {
     ...(m.url ? { url: m.url } : {}), ...(m.hash ? { hash: m.hash } : {}), ...(m.lowHash ? { lowHash: m.lowHash } : {}),
-    ...(m.format ? { format: m.format } : {}), ...(m.seconds !== undefined ? { seconds: Math.round(m.seconds) } : {})
+    ...(m.format ? { format: m.format } : {}), ...(m.seconds !== undefined ? { seconds: Math.round(m.seconds) } : {}),
+    ...(m.bytes !== undefined && Number.isInteger(m.bytes) && m.bytes > 0 ? { bytes: m.bytes } : {})
   };
 }
 

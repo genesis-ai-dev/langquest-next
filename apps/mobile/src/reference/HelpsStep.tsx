@@ -22,7 +22,6 @@ import { txt } from '../ui/textStyles';
 import { space, TINT } from '../ui/theme';
 import { useLibrary, useLibraryDocs } from '../library/useLibrary';
 import { mediaLine } from '../sources/model';
-import { useDictionaries } from '../helps/useDictionaries';
 import { questionLabel } from '../admin/adminModel';
 import { StepBack, type StepProps } from '../admin/ready';
 import { NumberingNote } from '../breakup/parts';
@@ -35,7 +34,7 @@ import { patternOf, guideShortName } from './guideSets';
 import { docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguages, languageLabel } from './languages';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from './ReferenceLanguagePage';
 import { useReferenceLanguages } from './useReferenceLanguages';
-import { VideoDownloadsRow } from './VideoDownloadsRow';
+import { ContentTypesRow } from './ContentTypesRow';
 
 /** A question's page, as Get ready's others: padded at the sides, its parts apart. */
 const PAD = { paddingHorizontal: 20, gap: 14 } as const;
@@ -382,10 +381,6 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
   const rendered = terms.filter((term) => term.renderings.length > 0).length;
   const found = search.found.length + ownNotes.length + (showTerms ? 1 : 0);
   const go = (to: Parameters<Ctx['go']>[0], params: Record<string, string>) => { setAdding(false); ctx.go(to, params); };
-  // Films come with a video dictionary and with FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
-  // amended 2026-12-09): either one on shows the row, so the admin can turn them on.
-  const dictionaryVideos = useDictionaries(ctx).some((d) => d.dict.kind === 'videos');
-  const hasVideos = dictionaryVideos || h.items.some((x) => x.on && x.kind === 'guide' && x.doc.format === 'collection@1' && patternOf(x.doc) === 'FIA');
   return (
     <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }}
       footer={h.may ? <PrimaryBtn label={t('getReady.page.addMore')} icon="plus" help={t('getReady.page.addMoreHelp')} onPress={() => setAdding(true)} /> : undefined}>
@@ -455,12 +450,12 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
         </>
       ) : null}
       {search.searching && !found ? <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{search.nothing}</Text> : null}
-      {/* Whether phones download the videos of the passages they keep, once the team has a dictionary of videos
-          (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md). */}
-      {!search.searching && hasVideos ? (
+      {/* Which types of reference material the team's phones may download
+          (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). */}
+      {!search.searching ? (
         <>
-          <SectionLabel label={t('videoDownloads.section')} />
-          <Group><VideoDownloadsRow ctx={ctx} may={h.may} /></Group>
+          <SectionLabel label={t('contentTypes.section')} />
+          <Group><ContentTypesRow ctx={ctx} level="language" may={h.may} /></Group>
         </>
       ) : null}
       {/* Last, the organization's whole shelf (decision 138). */}

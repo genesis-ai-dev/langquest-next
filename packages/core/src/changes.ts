@@ -151,6 +151,7 @@ function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.VideoDownloadsSet':
+    case 'v1.ContentTypeOffered':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
     case 'v1.BlobStored':
@@ -177,6 +178,7 @@ function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.LanguageClusterSet':
     case 'v1.LanguageRemoved':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgContentTypeOffered':
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':
     case 'v1.OrgKeyTermFieldShown':

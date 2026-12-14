@@ -1,7 +1,7 @@
 import { validateDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import {
-  ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
+  pictureFormat, picturesOfBooks, withPictureFiles, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
 } from '../../../server/aquiferUbs';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 
@@ -140,6 +140,31 @@ describe('the United Bible Societies\' pictures', () => {
     expect([...titles]).toEqual([['1511', 'Cobe']]);
     const fra = ubsPictureBooksIn(english, titles);
     expect(fra).toEqual([{ format: 'helpBook@1', book: 'DEU', rows: [{ id: '1511@14:5', ref: '14:5', text: 'Cobe', picture: `${URL}waterbuck.jpg` }], deps: [] }]);
+  });
+
+  // docs/offline-content-plan.md section 8: LangQuest keeps a copy of each picture, and every language's set names it.
+  it('names LangQuest\'s copy on each row of a picture that has one, in any language, and leaves the rest at their address', () => {
+    const english = ubsPictureBooks([
+      ubsPicture(picture('2344', 1512, 'Baboon', 'baboon.jpg', ['11010022', '14009021']))!,
+      ubsPicture(picture('2345', 1513, 'Vervet Monkeys on a Branch', 'vervet.JPEG', ['11010022']))!,
+      ubsPicture(picture('2346', 1514, 'Ape', 'ape.tiff', ['11010022']))!
+    ]);
+    expect([...picturesOfBooks(english)]).toEqual([['1512', `${URL}baboon.jpg`], ['1513', `${URL}vervet.JPEG`], ['1514', `${URL}ape.tiff`]]);
+    expect([`${URL}baboon.jpg`, `${URL}vervet.JPEG`, `${URL}x.png`, `${URL}ape.tiff`, `${URL}film.mp4`, 'not an address'].map(pictureFormat)).toEqual(['jpg', 'jpg', 'png', null, null, null]);
+    const H = 'd'.repeat(64);
+    const kept = withPictureFiles(english, { '1512': [H, 'jpg', 120_000], '1513': ['', '', 0] });
+    expect(kept.find((b) => b.book === '1KI')!.rows).toEqual([
+      { id: '1512@10:22', ref: '10:22', text: 'Baboon', picture: `${URL}baboon.jpg`, pictureFile: { hash: H, format: 'jpg', bytes: 120_000 } },
+      { id: '1513@10:22', ref: '10:22', text: 'Vervet Monkeys on a Branch', picture: `${URL}vervet.JPEG` },
+      { id: '1514@10:22', ref: '10:22', text: 'Ape', picture: `${URL}ape.tiff` }
+    ]);
+    expect(kept.find((b) => b.book === '2CH')!.rows[0]!.pictureFile).toEqual({ hash: H, format: 'jpg', bytes: 120_000 });
+    kept.forEach((b) => expect(validateDoc(b)).toBeNull());
+    // Another language's titles first, then the copies: the same copy under its own title.
+    const fra = withPictureFiles(ubsPictureBooksIn(english, new Map([['1512', 'Babouin']])), { '1512': [H, 'jpg', 120_000] });
+    expect(fra.flatMap((b) => b.rows).every((r) => r.text === 'Babouin' && r.pictureFile?.hash === H)).toBe(true);
+    // None kept: the books as they were.
+    expect(withPictureFiles(english, {})).toEqual(english);
   });
 
   it('makes each language\'s pictures a set of pictures on verses of its own, with the licence', () => {
