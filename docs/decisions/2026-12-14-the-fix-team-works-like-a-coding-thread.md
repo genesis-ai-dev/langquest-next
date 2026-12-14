@@ -35,7 +35,10 @@ machine"):
   reach loopback only and refuses every DNS query; the proxy opens HTTPS only
   to a list of hosts (Claude's API and documentation sites such as Expo,
   React Native, Supabase, GitHub and npm). The local stack's containers reach
-  nothing outside the machine once it has started.
+  nothing outside the machine once it has started, except the edge functions'
+  container: it fetches its npm packages on a function's first call, and it
+  runs only the runner's copy of the functions, which the manager cannot
+  change.
 - **Web search, and the web researcher for any page.** Caleb chose
   (2026-12-14, on a card) that the manager may search the web and open the
   listed sites while it reads production. For any other page it asks the web

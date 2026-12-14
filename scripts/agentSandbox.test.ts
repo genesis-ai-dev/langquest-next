@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allowed, claudeArgs, claudeEnv, firewallRules, webFirewallRules, HOSTS, PROXY_URL, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
+import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_URL, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
 
 /**
  * The issue manager works as a coding thread does, as a Linux user of its own
@@ -48,6 +48,16 @@ describe('the firewall', () => {
       '-A OUTPUT -m owner --uid-owner webreader -o lo -p tcp --dport 53 -j ACCEPT',
       '-A OUTPUT -m owner --uid-owner webreader -o lo -j REJECT'
     ]);
+  });
+
+  it('shuts the stack\'s containers off the internet, all but the edge functions\' one, whose rule comes first', () => {
+    const rules = containerRules('eth0', ['172.18.0.9']).map((r) => r.join(' '));
+    expect(rules).toEqual([
+      '-I DOCKER-USER -i docker0 -o eth0 -j REJECT',
+      '-I DOCKER-USER -i br-+ -o eth0 -j REJECT',
+      '-I DOCKER-USER -s 172.18.0.9 -o eth0 -j ACCEPT'
+    ]);
+    expect(containerRules('eth0').every((r) => r.includes('REJECT'))).toBe(true);
   });
 });
 

@@ -594,7 +594,9 @@ starts, in this order:
 4. The read relay, for the job's 150 minutes.
 5. The firewall: `fixer` reaches loopback only and no DNS server; the proxy
    on `127.0.0.1:47616` opens HTTPS only to the hosts of `HOSTS`; the stack's
-   containers reach nothing outside the machine.
+   containers reach nothing outside the machine, except the edge functions'
+   container (it fetches npm packages on a first call, and runs only the
+   runner's copy of the functions).
 6. The web researcher's door on `127.0.0.1:47617`.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.

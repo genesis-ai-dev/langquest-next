@@ -228,6 +228,27 @@ function outward() {
   return /\bdev (\S+)/.exec(r.stdout ?? '')?.[1] ?? null;
 }
 
+/**
+ * The DOCKER-USER rules, in the order they are run: each is inserted at the top, so the last runs first.
+ * The edge functions' container keeps its way out: it fetches its npm packages on a function's first
+ * call, and it runs only the functions the runner's copy holds, which the manager cannot change.
+ * Every other container (the database above all) reaches nothing outside the machine.
+ */
+export function containerRules(out, edge = []) {
+  return [
+    ...['docker0', 'br-+'].map((i) => ['-I', 'DOCKER-USER', '-i', i, '-o', out, '-j', 'REJECT']),
+    ...edge.map((ip) => ['-I', 'DOCKER-USER', '-s', ip, '-o', out, '-j', 'ACCEPT']),
+  ];
+}
+
+/** The addresses of the local stack's edge functions' container, if it runs. */
+function edgeRuntimeAddresses() {
+  const ids = spawnSync('docker', ['ps', '-q', '--filter', 'name=supabase_edge_runtime'], { encoding: 'utf8' }).stdout?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!ids.length) return [];
+  const r = spawnSync('docker', ['inspect', '-f', '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}', ...ids], { encoding: 'utf8' });
+  return [...new Set((r.stdout ?? '').split(/\s+/).filter((ip) => /^\d+\.\d+\.\d+\.\d+$/.test(ip)))];
+}
+
 /** The firewall for the user and for the stack's containers, then the proxy in the background. */
 function wall() {
   for (const { v4, v6 } of [firewallRules(), webFirewallRules()]) {
@@ -238,8 +259,9 @@ function wall() {
   // the manager may run SQL in them, and a database can open a connection of its own.
   const out = outward();
   if (out && spawnSync('sudo', ['iptables', '-L', 'DOCKER-USER', '-n'], { stdio: 'ignore' }).status === 0) {
-    for (const i of ['docker0', 'br-+']) sudo('iptables', '-I', 'DOCKER-USER', '-i', i, '-o', out, '-j', 'REJECT');
-    log(`the stack's containers reach nothing through ${out}`);
+    const edge = edgeRuntimeAddresses();
+    for (const r of containerRules(out, edge)) sudo('iptables', ...r);
+    log(`the stack's containers reach nothing through ${out}` + (edge.length ? `, except the edge functions (${edge.join(', ')})` : ''));
   }
   const counts = join(AGENT_ROOT, 'proxy-counts.json');
   sudo('install', '-o', process.env.USER || 'runner', '-m', '600', '/dev/null', counts);
