@@ -251,6 +251,26 @@ function fixFor(fix, pr) {
   if (!fix) return null;
   return (fix.pr ? !!pr && Number(pr.number) === Number(fix.pr) : !pr) ? fix : null;
 }
+/**
+ * Whether the cause of an issue is proven, and the card's Cause line (docs/card-words.md, "Find, prove and explain the
+ * cause"). Caleb Koster, 2026-12-14, on LAN-380: "There's no indication that the issue was confirmed or that the root
+ * cause was found, or what the root cause was found to be." The issue manager had proven the cause; the card showed
+ * the watch's first guess under "Known". A card now says which it is.
+ * - proven: the manager's record has a verdict past unconfirmed. Its card's line is the cause; a record from before
+ *   the manager wrote cards (2026-12-04) shows its own cause line.
+ * - none: the manager found no bug.
+ * - open: nobody proved it yet; the watch's line is what the records show, not a cause.
+ */
+function causeOf(r, record) {
+  const verdict = record && (record.verdict || (record.reason === 'unconfirmed' ? 'unconfirmed' : null));
+  if (!record || !verdict || verdict === 'unconfirmed' || verdict === 'review' && !record.cause) {
+    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
+      html: r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
+  }
+  if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
+  return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
+    html: r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+}
 /** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 const PLAN_TRIES = 10;
 /** The record has a plan to prove the cause, which the watch carries out (docs/agent-team.md "When the cause is not proven yet"). */
@@ -629,13 +649,17 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
       : (pr && pr.number ? 'Fixed in ' + prLink(pr) + '. ' : 'No pull request named. ') + 'Closed ' + when(r.closedAt) + '.'
   }[way.tab]();
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
+  // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
+  const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
   // Next: the pull request when there is one, else what Claude says fixes it, else what the page knows.
   // With no pull request and a plan to prove the cause: what Claude does next, and when.
   // The problem is not on the page now (pageFixes.ts goneIssues): said first, so old words under it read as history.
   const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
-  const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '')
-    : way.gone ? '' : way.tab === 'you' ? solution + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '') : r.solution ? esc(r.solution) : solution));
+  const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + fixIdea
+    : way.gone ? '' : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
   const pics = fixPictures(record, r.issue, !!fixFor(record, way.pr), r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(fixFor(record, way.pr), way);
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
@@ -652,7 +676,8 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     short: {
       lines: [
         ['Wrong', r.problem ? '<p>' + esc(r.problem) + '</p>' : keys],
-        ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
+        cause ? [cause.label, cause.html] : ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
+        ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
         ['Next', next]
       ],
       // A change of Claude's that waits on a developer, with the screen before and after it: one tap approves it (mergeButton).

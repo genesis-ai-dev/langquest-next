@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -90,10 +90,25 @@ describe('the checks that make Claude mend its words', () => {
       + 'Only a person can make that project and its keys. Choose one: 1. Recommended: make a Google push project for the Android app. Add its settings file to the app. '
       + 'Give its server key to the service that sends our push messages. Then make a new Android store build. Claude then reads the records and confirms that Android '
       + 'phones turn on notifications. 2. Hide the Notifications switch on Android until you do option 1. Claude then writes that change for your review. 3. Keep the switch as it is.';
-    expect(fileProblems({ verdict: 'decision', why: long })).toEqual(['why: Has 111 words. Use 70 or fewer here; put the rest under Details.']);
-    expect(fileProblems({ verdict: 'decision', why: 'A reviewer on Android cannot turn on alerts. Choose: remove the switch, or make a Google push project.' })).toEqual([]);
+    const card = { problem: 'A reviewer on Android turns on Notifications on Me. The switch goes back to off, and the reviewer gets no alert.',
+      known: 'Android gives a push address only to apps with a Google push project. Our Android app has none. All 11 failures are on Android, on 6 app versions.',
+      solution: 'Make the Google push project, or remove the switch.' };
+    expect(fileProblems({ verdict: 'decision', why: long, card })).toEqual(['why: Has 111 words. Use 70 or fewer here; put the rest under Details.',
+      'card: The card shows 169 words (problem, known, also, solution and why). Use 150 or fewer: keep one fact for each line, and put the rest under Details.']);
+    expect(fileProblems({ verdict: 'decision', why: 'A reviewer on Android cannot turn on alerts. Choose: remove the switch, or make a Google push project.', card })).toEqual([]);
     // A research item's why is still a people line that starts with a case.
     expect(fileProblems({ items: [{ why: 'The server job image can change under us.' }] }).some((p) => /Let's say/.test(p))).toBe(true);
+  });
+
+  it('holds a manager who proved the cause to a card with the cause, its proof in numbers, and a short face (LAN-380)', () => {
+    const card = { problem: 'A reviewer on Android turns on Notifications on Me. The switch goes back to off.', known: 'Android refuses each phone, because our Android app has no Google push project. All 11 failures are on Android.', solution: 'Make the Google push project.' };
+    expect(causeProblems({ verdict: 'unconfirmed' })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision' })[0]).toMatch(/^card: Missing/);
+    expect(causeProblems({ verdict: 'review', card: { ...card, known: '' } })[0]).toMatch(/^card\.known: Missing/);
+    expect(causeProblems({ verdict: 'fix', card: { ...card, known: 'Our Android app has no Google push project.' } })[0]).toMatch(/^card\.known: Gives no proof in numbers/);
+    expect(causeProblems({ verdict: 'not_a_bug', card: { ...card, known: 'The switch does what it is meant to do.' } })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision', card })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision', card: { ...card, also: 'word '.repeat(CARD_FACE_WORDS) } })[0]).toMatch(/^card: The card shows \d+ words/);
   });
 
   it('lists a tutorial suggestion\'s words that break the standard, but not its part for the fix', () => {

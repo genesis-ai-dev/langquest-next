@@ -174,10 +174,10 @@ describe('the cards', () => {
     expect(html).toContain('<button type="button" data-itab="you" aria-pressed="true">Waits on you<span class="count">1</span></button>');
     expect(html).toContain('<button type="button" data-itab="nofix" aria-pressed="false">No fix yet<span class="count">1</span></button>');
     expect(html).not.toContain('data-itab="open"');
-    // Short: Wrong and Next lead; Known only when the watch wrote it.
-    for (const label of ['Wrong', 'Next']) expect(html).toContain('<dt>' + label + '</dt>');
+    // Short: Wrong, the Cause with its state, and Next (Caleb Koster, 2026-12-14, LAN-380: a card says whether the cause is proven).
+    for (const label of ['Wrong', 'Cause · not proven yet', 'Next']) expect(html).toContain('<dt>' + label + '</dt>');
     expect(html).not.toContain('<dt>Known</dt>');
-    expect(html).toContain('<span class="imeta">2 people · First seen then · The fix waits on its merge</span>');
+    expect(html).toContain('<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span>');
     // The steps are behind Details.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
     expect(html).toContain('Step 4 of 5: the fix waits on its merge');
@@ -195,7 +195,7 @@ describe('the cards', () => {
     // The line is one button that names the card's body; the body is hidden until the admin opens it.
     expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
       '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
-      '<span class="imeta">2 people · First seen then · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
+      '<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
       '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three">');
     // The number, the line under the title and the product area are on the folded line, so the card does not repeat them; Open in Linear is a button in the card.
     expect(html.split('<article')[1]!.match(/Phones and browsers/g)).toHaveLength(1);
@@ -215,11 +215,11 @@ describe('the cards', () => {
     expect(opened).toContain('<div class="ifoldbody" id="ifold-keys_sync_push_http_500" hidden>');
   });
 
-  it('leads with Wrong, Known and Next in the words the watch kept, and keeps the rest behind Details', () => {
+  it('leads with Wrong, the Cause and Next in the words the watch kept, and keeps the rest behind Details', () => {
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const words = { context: 'A person saves a recording.', problem: 'The recording is <gone>.', known: 'The phone saw the save start, not its end.', solution: 'Keep the file until the save ends.' };
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<dl class="three"><dt>Wrong</dt><dd><p>The recording is &#60;gone&#62;.</p></dd><dt>Known</dt><dd><p>The phone saw the save start, not its end.</p></dd>' +
+    expect(html).toContain('<dl class="three"><dt>Wrong</dt><dd><p>The recording is &#60;gone&#62;.</p></dd><dt>Cause · not proven yet</dt><dd><p><small class="muted">What the records show:</small> The phone saw the save start, not its end.</p></dd>' +
       '<dt>Next</dt><dd>Keep the file until the save ends.</dd></dl>');
     // Each fact once: what happened and the records' keys are behind Details, not on the card's face.
     const face = html.slice(0, html.indexOf('<details class="imore">'));
@@ -540,6 +540,39 @@ describe('the cards', () => {
     expect(html).toContain('function issueCard(c)');
     expect(html).toContain('userissues(d) { return userIssuesHtml(liveIssues(d)); }');
     expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/);
+  });
+});
+
+describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
+  const base = { open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null };
+  const watch = { problem: 'A reviewer turns on Notifications, and the switch goes back to off.', known: 'All hits are on one update.', solution: 'Find why the registration fails.' };
+  const decided = { decision: 'none', reason: 'decision', why: 'Choose: make the Google push project, or remove the switch.', pr: null, verdict: 'decision', model: 'opus', effort: 'high',
+    summary: null, cause: 'The Android app has no Google push project, so Android refuses each phone.', proof: null, review: null, twins: null, runUrl: null, at: '2026-12-04T09:40:00Z', pictures: [] };
+
+  it('shows the cause Claude proved, not the watch\'s first guess, and drops the watch\'s old idea of a fix under Claude\'s choice', () => {
+    draw.fixes({ state: 'ok', data: { prs: [] } });
+    const html = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': decided } });
+    expect(html).toContain('Cause proven · ');
+    expect(html).toContain('<dt>Cause · proven</dt><dd><p>The Android app has no Google push project, so Android refuses each phone.</p></dd>');
+    expect(html).not.toContain('All hits are on one update.');
+    expect(html).not.toContain('Find why the registration fails.');
+    expect(html).toContain('<b>Claude needs your choice.</b> Choose: make the Google push project, or remove the switch.');
+  });
+
+  it('shows the manager\'s own card line as the cause when it wrote one', () => {
+    const html = draw.userIssuesHtml({ ...base, issues: [issue({ ...watch, known: 'Android gives a push address only to apps with a Google push project.', carded: true })], fixes: { 'LAN-9': decided } });
+    expect(html).toContain('<dt>Cause · proven</dt><dd><p>Android gives a push address only to apps with a Google push project.</p></dd>');
+  });
+
+  it('says the cause is not proven yet while nobody proved it, and shows the watch\'s line as what the records show', () => {
+    const unproven = { ...decided, verdict: 'unconfirmed', reason: 'unconfirmed', why: null, cause: null };
+    for (const fixes of [{}, { 'LAN-9': unproven }]) {
+      const html = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes });
+      expect(html).toContain('Cause not proven yet · ');
+      expect(html).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What the records show:</small> All hits are on one update.</p></dd>');
+    }
+    const noBug = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': { ...decided, verdict: 'not_a_bug', reason: 'not_a_bug' } } });
+    expect(noBug).toContain('<dt>Cause · no bug found</dt>');
   });
 });
 

@@ -331,7 +331,13 @@ The developer reads the issue on their phone, between other things.
   - `known`: what the records show and what they do not, with the
     numbers ("The app times link signing, 0.94 s. It does not time the
     other 3.3 s."). When the records do not show the cause, name the part
-    they do not measure.
+    they do not measure. The dashboard shows this line as "What the
+    records show" under "Cause · not proven yet" until the issue manager
+    proves the cause: never write a guess as a cause here. Every number
+    and every "all", "every", "none", "only" or "one" comes from a read you
+    made (on LAN-380 the watch wrote "All hits are on one update"; the hits
+    were on 6). Count people apart from test accounts and Google's or
+    Apple's test robots (the store review account), and name those apart.
   - `solution`: what fixes it, or what a person must decide ("Let the web
     page read audio from the reference audio host."). When you do not know
     the cause, say what to find first.
@@ -788,8 +794,34 @@ the order of a report:
 - `solution`: the fix, or the one choice a person must make ("Show the
   Bibles of each team language, under its own heading.").
 
+- `also` (optional): what else stands between the person and what they
+  expected, which you found when you followed the whole path ("No alert
+  has reached any phone. Expo refused all 114 alerts to the one iPhone
+  that has a push address."). The dashboard shows it as "Also found".
+
+**Find, prove and explain the cause** (docs/card-words.md, the rules
+Caleb approved on LAN-380). In short:
+
+1. The card's `known` is the cause you proved and its proof in one
+   sentence with numbers: how many records, people, phones or versions,
+   since when. `card-words.mjs` refuses a `known` with no number, and a
+   verdict past `unconfirmed` with no card.
+2. Say in `context` what the part does for the person, from the code: what
+   the switch, button or job does. On LAN-380 nobody said that the switch
+   asks the phone for a push address.
+3. Before a fix or a choice, follow the person's goal to its end, not only
+   the step that fails, and say in `also` what else blocks it and whether
+   your fix gives the person what they expected. On LAN-380 a Google push
+   project lets the switch stay on, but no alert had ever reached any
+   phone.
+4. A choice (`why` with `decision`) has at most three options, each with
+   who does what and what the people get, in at most 70 words.
+5. The face of the card (`problem`, `known`, `also`, `solution` and `why`)
+   has at most 150 words. Put the rest under `cause`, `noFix` and the pull
+   request.
+
 Each line is one or two sentences, at most 300 characters, and says a new
-thing. `problem` and `solution` are needed; write all four. Give each thing
+thing. `problem`, `known` and `solution` are needed; write all four. Give each thing
 one name and use that name every time: never "it" or "they" for the thing
 that acts ("the Swahili Bible", "the team"). Never start from what the
 reader must already know. Name nothing you did not prove: a guess goes

@@ -233,8 +233,8 @@ jobs:
             if (!/\d+\.\d+/.test(String(c.web ?? ""))) bad.push("no version from the web researcher");
             if (Number(c.oauthVars) !== 0) bad.push("a Claude token variable in the shell");
             if (c.ui !== "passed") bad.push("UI test in the session: " + c.ui);
-            // The repository's rules reach the session as a thread's do (scripts/repo-rules.mjs).
+            // The rules of the repository reach the session as they reach a thread (scripts/repo-rules.mjs).
             if (!/agent instructions for langquest-next/i.test(String(c.rules ?? ""))) bad.push("the session did not have AGENTS.md: " + c.rules);
-            console.log(bad.length ? "failed: " + bad.join("; ") : "the session had the repository's rules, ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the session had the rules of the repository, ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
             process.exit(bad.length ? 1 : 0);' "$f"
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" stop

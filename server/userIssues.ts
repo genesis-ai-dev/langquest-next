@@ -278,7 +278,11 @@ export interface FixRecord {
   card: IssueCard | null;
 }
 /** An issue's title and its four lines (`context`, `problem`, `known`, `solution`), each at most LINE_MAX characters. */
-export interface IssueCard { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null }
+export interface IssueCard {
+  title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null;
+  /** What else stands between the person and what they expected, found on the whole path (docs/card-words.md). */
+  also?: string | null;
+}
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
  * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
@@ -547,11 +551,14 @@ function titleOf(o: Obj, where: string): string | null {
   return v;
 }
 
+/** The most characters of a card as JSON (ops.user_issue_fixes.card, migration 20261204170000_user_issue_fix_card.sql). */
+export const CARD_MAX = 2000;
+
 /** The longest line of an issue's card. */
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -562,7 +569,10 @@ function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', whe
 function cardOf(v: unknown, where: string): IssueCard | null {
   if (absent(v)) return null;
   if (!isObj(v)) throw new LookedError(`${where}: an object`);
-  const card = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  const base = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  // The database keeps a card of at most CARD_MAX characters: "Also found" goes first when all lines are long.
+  const also = lineOf(v, 'also', where);
+  const card = also && JSON.stringify({ ...base, also }).length <= CARD_MAX ? { ...base, also } : base;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
   return card;
 }
