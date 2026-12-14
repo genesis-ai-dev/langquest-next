@@ -742,7 +742,7 @@ end $$;
 reset role;
 
 -- The video that waited the most days goes up first, in any language (migration *_tutorial_longest_wait_first.sql,
--- decisions.md 180 amended 2026-12-13): a Spanish video that waits 3 days goes before an English one made today,
+-- decisions.md 180 amended 2026-12-14): a Spanish video that waits 3 days goes before an English one made today,
 -- and a newer version filmed today keeps the days its older one waited.
 set local role service_role;
 select public.ops_tutorial_made('invite-your-team', 'es', repeat('1', 64), 'Invita a tu equipo', 'Cómo invitar.', 'Todos', 3, 40, 4000000, true);
