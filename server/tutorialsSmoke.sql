@@ -605,6 +605,10 @@ do $$ declare v jsonb; begin
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
     = 'es record-a-passage, en record-a-passage, fr record-a-passage, es key-words', 'the longest wait first: %', v;
+  -- Cut to the first two, the cut keeps the same order.
+  v := public.ops_tutorials_due(2);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es record-a-passage, en record-a-passage', 'the limit keeps the longest wait: %', v;
 end $$;
 reset role;
 

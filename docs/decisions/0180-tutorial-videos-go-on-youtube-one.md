@@ -76,8 +76,11 @@ Amended (2026-12-14, Caleb Koster, on LAN-295, by the merge of its draft
 fix): the video that has waited the most days goes up first, in any
 language; among videos that have waited since the same day, English, then
 French, then the rest by their place in the plan, as before. YouTube let the
-project put up about 23 videos each morning, and each night's films made new
-English and French versions, so from 2026-12-09 to 2026-12-13 no Spanish
-video went up and 36 waited, the oldest since 2026-11-30. A video's wait
-starts with its oldest version made since the last one put up
-(`ops_tutorials_due`, migration `*_tutorial_longest_wait_first.sql`).
+project put up about 23 videos each morning, and the nights of 2026-12-08 to
+12-11 made 20 to 44 new English and French versions each, so from 2026-12-09
+to 2026-12-13 no Spanish video went up and 36 waited, the oldest since
+2026-11-30. A video's wait starts with its oldest version made since the
+last one put up (`ops_tutorials_due`, migration
+`*_tutorial_longest_wait_first.sql`). A channel's own day's limit still
+holds: Spanish's stops at about 10 a day (2026-11-21 to 11-26, and 11 on
+2026-12-14), and the job goes on with the other channels.
