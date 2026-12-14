@@ -137,14 +137,21 @@ export function asIs(words: string | RegExp): RegExp {
 }
 
 /**
- * A value as the film language has it, or as written: a name from the library can be either. The app writes its own
- * name of a language small inside a sentence in some languages ("Biblias y guías en inglés", apps/mobile/src/i18n/ownWords.ts),
- * so a name its catalog has with a capital is found with a small first letter too.
+ * Words with their first letter small or capital: Spanish and French write a language's name with a
+ * capital where it stands alone ("Inglés") and small inside a sentence ("Usar inglés", "en anglais";
+ * apps/mobile/src/i18n/ownWords.ts), so a name put into a line can be either.
  */
+function eitherCase(words: string): string {
+  const first = words.charAt(0);
+  const [upper, lower] = [first.toUpperCase(), first.toLowerCase()];
+  if (upper === lower || upper.length !== 1 || lower.length !== 1) return escape(words);
+  return `[${upper}${lower}]${escape(words.slice(1))}`;
+}
+
+/** A value as the film language has it, or as written: a name from the library can be either. */
 function eitherOf(found: string | RegExp, english: string): string | RegExp {
   if (found === english) return english;
-  const small = typeof found === 'string' && found.charAt(0) !== found.charAt(0).toLowerCase() ? `|${escape(found.charAt(0).toLowerCase() + found.slice(1))}` : '';
-  const r = new RegExp(`^(?:${typeof found === 'string' ? escape(found) + small : unanchored(found.source)}|${escape(english)})$`);
+  const r = new RegExp(`^(?:${typeof found === 'string' ? eitherCase(found) : unanchored(found.source)}|${escape(english)})$`);
   made.add(r);
   return r;
 }

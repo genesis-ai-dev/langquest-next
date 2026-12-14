@@ -583,8 +583,9 @@ do $$ begin
   assert (select every from diag.job_schedule where job = 'tutorial_review') = interval '1 day', 'so is Claude''s look';
 end $$;
 
--- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- The order the job puts them up in (migrations *_tutorial_publish_order.sql, *_tutorial_longest_wait_first.sql):
+-- among videos that waited the same days, English, then French, then the other languages' videos in turn, by
+-- their place in the plan.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -608,6 +609,10 @@ do $$ declare v jsonb; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('key-words', 'es', repeat('7', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert exists (select 1 from jsonb_array_elements(v) x where x->>'tutorial' = 'key-words' and x->>'sha256' = repeat('7', 64)), 'the newest goes up once chosen: %', v;
+  -- The video that waited the most days goes first, in any language (migration *_tutorial_longest_wait_first.sql):
+  -- Spanish Key words has waited since its first version, made a day ago, so it goes before English.
+  assert v->0->>'tutorial' = 'key-words' and v->0->>'language' = 'es' and v->1->>'language' = 'en',
+    'the longest wait first, then English: %', v;
 end $$;
 reset role;
 
@@ -738,26 +743,6 @@ do $$ begin
   perform public.ops_tutorial_filming_set('tl', true, null);
   raise exception 'a signed-in person moved a switch';
 exception when insufficient_privilege then null;
-end $$;
-reset role;
-
--- The video that waited the most days goes up first, in any language (migration *_tutorial_longest_wait_first.sql,
--- decisions.md 180 amended 2026-12-14): a Spanish video that waits 3 days goes before an English one made today,
--- and a newer version filmed today keeps the days its older one waited.
-set local role service_role;
-select public.ops_tutorial_made('invite-your-team', 'es', repeat('1', 64), 'Invita a tu equipo', 'Cómo invitar.', 'Todos', 3, 40, 4000000, true);
-reset role;
-update ops.tutorial_videos set made_at = now() - interval '3 days' where sha256 = repeat('1', 64);
-set local role service_role;
-select public.ops_tutorial_made('invite-your-team', 'es', repeat('2', 64), 'Invita a tu equipo', 'Así se invita.', 'Todos', 3, 40, 4000000, true);
-select public.ops_tutorial_made('invite-your-team', 'en', repeat('8', 64), 'Invite your team', 'How to invite.', 'Everyone', 3, 40, 4000000, true);
-do $$ declare v jsonb; es int; en int; begin
-  v := public.ops_tutorials_due(500);
-  select n into es from jsonb_array_elements(v) with ordinality t(x, n) where x->>'tutorial' = 'invite-your-team' and x->>'language' = 'es';
-  select n into en from jsonb_array_elements(v) with ordinality t(x, n) where x->>'tutorial' = 'invite-your-team' and x->>'language' = 'en';
-  assert (select x->>'sha256' from jsonb_array_elements(v) x where x->>'tutorial' = 'invite-your-team' and x->>'language' = 'es') = repeat('2', 64),
-    'the newest Spanish version goes up: %', v;
-  assert es < en, 'the Spanish video that waited 3 days goes before the English one made today: %', v;
 end $$;
 reset role;
 

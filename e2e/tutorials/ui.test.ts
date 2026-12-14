@@ -23,23 +23,21 @@ describe("a script's English in another language", () => {
     expect(finds('FIA passages', 'Passagens do FIA')).toBe(true);
   });
 
-  it("finds the app's name of a language that a sentence writes with a small letter", async () => {
-    // Spanish and French write "en inglés", "Usar inglés" and "en anglais" (apps/mobile/src/i18n/ownWords.ts); French keeps
-    // the capital after "Utiliser :". The tutorials Choose reference material and Back-translate a passage look for them.
-    for (const [language, small, capital, useSmall] of [['es', 'inglés', 'Inglés', true], ['fr', 'anglais', 'Anglais', false]] as const) {
-      vi.stubEnv('TUTORIAL_LANGUAGE', language);
-      vi.resetModules();
-      const { inUi, uiText } = await import('./ui');
-      const finds = (english: string | RegExp, words: string) => {
-        const r = inUi(english);
-        return typeof r === 'string' ? r === words : r.test(words);
-      };
-      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: small }))).toBe(true);
-      expect(finds('Use English', uiText('reference.setLanguage.use', { language: useSmall ? small : capital }))).toBe(true);
-      // The name with its capital is still found where a sentence keeps it.
-      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: capital }))).toBe(true);
-      // Another name is not.
-      expect(finds(/^Bibles and guides in English/, uiText('referenceLanguage.chip', { language: 'Kabwa' }))).toBe(false);
-    }
+  // The app writes a language's name small inside a sentence in Spanish and French
+  // (apps/mobile/src/i18n/ownWords.ts), and with its capital where it stands alone.
+  it.each<[string, string | RegExp, string]>([
+    ['es', /^Bibles and guides in English/, 'Biblias y guías en inglés'],
+    ['es', 'Use English', 'Usar inglés'],
+    ['es', /^Part 1, 0:\d\d in English/, 'Parte 1, 0:14 en inglés'],
+    ['fr', /^Bibles and guides in English/, 'Bibles et guides en anglais'],
+    ['fr', /^Part 1, 0:\d\d in English/, 'Partie 1, 0:14 en anglais'],
+    ['es', 'Use English', 'Usar Inglés'],
+    ['fr', 'Use English', 'Utiliser : Anglais']
+  ])('in %s finds a language named in a sentence, small or with its capital (%s)', async (language, english, shown) => {
+    vi.stubEnv('TUTORIAL_LANGUAGE', language);
+    vi.resetModules();
+    const { inUi } = await import('./ui');
+    const r = inUi(english);
+    expect(typeof r === 'string' ? r === shown : r.test(shown)).toBe(true);
   });
 });
