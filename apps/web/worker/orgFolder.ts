@@ -285,6 +285,13 @@ export class OrgFolder {
   private async pass(force: boolean): Promise<void> {
     const startedAt = this.now();
     const day = isoDay(startedAt);
+    // What the projection pass stored (decisions.md 142), asked with the
+    // heads: the two questions do not wait on each other, so a pass waits for
+    // one trip to the database and not two. From a page in Europe a trip is
+    // about 0.25 s, and a page polls every 5 minutes, so each poll is a pass
+    // (LAN-319). Before its table exists, or when the read fails, every
+    // language is folded as before.
+    const storedAsked = this.source.reportHeads ? this.source.reportHeads(this.orgId).catch(() => null) : Promise.resolve(null);
     const heads = (await this.source.heads?.(this.orgId)) ?? null;
     await this.catchUpOrg(heads);
     const ids = orgLanguages(this.org!.state).map((l) => l.languageId);
@@ -298,9 +305,7 @@ export class OrgFolder {
       const restored = await this.restoreSummary(id);
       if (restored) this.summaries.set(id, restored);
     }
-    // What the projection pass stored (decisions.md 142). Before its table
-    // exists, or when the read fails, every language is folded as before.
-    const stored = this.source.reportHeads ? await this.source.reportHeads(this.orgId).catch(() => null) : null;
+    const stored = await storedAsked;
     const run = (id: string) => this.refreshLanguage(id, heads ? (heads[id] ?? 0) : undefined, day, startedAt, stored?.[id], force);
     let batch: string[] = [];
     const flush = async () => {

@@ -323,7 +323,6 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     profileOf,
     orgsOf: (orgsOfCached ??= cachedOrgsOf((profileId) => agentStore.orgsOf(profileId))),
     reports: (orgId, profileId, fresh, everyLanguage) => orgObject(orgId).reports(orgId, profileId, fresh, everyLanguage),
-    summary: (orgId, profileId, fresh, everyLanguage) => orgObject(orgId).summary(orgId, profileId, fresh, everyLanguage),
     // A Global Viewer reads every organization's reports, on an aal2 session only (decisions.md 158).
     globalViewerOn: async (token) => {
       const who = await identityOf(token);

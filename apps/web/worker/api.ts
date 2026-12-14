@@ -1,4 +1,4 @@
-import { summarizeReports, type OrgReportsResponse, type OrgSummaryResponse } from '@langquest-next/core';
+import { summarizeReports, type OrgReportsResponse } from '@langquest-next/core';
 import { handleBible, type BibleDeps } from './bible';
 import { handleSourceAudio } from './sourceAudio';
 import { handleBlobs, type BlobDeps } from './blobs';
@@ -27,13 +27,6 @@ export interface ApiDeps {
    * it; with `everyLanguage`, all of them (a Global Viewer, decisions.md 158).
    */
   reports(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgReportsResponse | null>;
-  /**
-   * The same languages' progress alone (`view=summary`), summarized where the
-   * reports are kept, so only the summary crosses to this Worker: an
-   * organization's whole reports are hundreds of KB, and a page left open asks
-   * every five minutes (LAN-319). Without it, `reports` is summarized here.
-   */
-  summary?(orgId: string, profileId: string, fresh: boolean, everyLanguage?: boolean): Promise<OrgSummaryResponse | null>;
   /**
    * Is this token a Global Viewer's whose access is on (granted, not revoked,
    * an aal2 session)? Without it, nobody is.
@@ -159,28 +152,22 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
-  const summary = url.searchParams.get('view') === 'summary';
-  const fresh = url.searchParams.get('fresh') === '1';
-  // A summary is made where the reports are kept (`deps.summary`), not from the whole reports sent here.
-  const read = async (...every: [everyLanguage?: true]): Promise<OrgReportsResponse | OrgSummaryResponse | null> => {
-    if (summary && deps.summary) return deps.summary(orgId, profileId, fresh, ...every);
-    const out = await deps.reports(orgId, profileId, fresh, ...every);
-    return out && (summary ? summarizeReports(out) : withOverdueZero(out));
-  };
-  let body: OrgReportsResponse | OrgSummaryResponse | null;
+  let out: OrgReportsResponse | null;
   try {
     // Membership first, as the token routes do, so nobody wakes an
     // organization's object, or makes it read the database again with
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
-    body = (await deps.orgsOf(profileId)).includes(orgId) ? await read()
-      : (await deps.globalViewerOn?.(token!)) ? await read(true)
+    const fresh = url.searchParams.get('fresh') === '1';
+    out = (await deps.orgsOf(profileId)).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
+      : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
       : null;
   } catch (e) {
     console.error(`reports ${orgId}:`, e);
     return json(502, { error: 'The server could not read this organization just now. Try again.' });
   }
-  if (!body) return json(403, { error: 'You are not a member of this organization.' });
+  if (!out) return json(403, { error: 'You are not a member of this organization.' });
+  const body = url.searchParams.get('view') === 'summary' ? summarizeReports(out) : withOverdueZero(out);
   // A language moving out of "being prepared" changes the answer, not only its rows.
   const preparing = 'preparing' in body ? body.preparing ?? [] : [];
   // The rows are the big part: written out once, for the validator and for the answer.

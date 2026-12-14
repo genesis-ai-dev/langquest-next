@@ -324,6 +324,33 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
+  it('asks for the stored inputs and the heads together, so a pass waits for one trip to the database and not two', async () => {
+    // Why: a page polls every 5 minutes, so each poll is a pass, and from Europe each trip to the database took
+    // about 0.25 s; asked one after the other, the two questions held every poll of a 40-language team over 1 s (LAN-319).
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    const asked: string[] = [];
+    let answerHeads = () => {};
+    source.heads = async (org) => {
+      asked.push('heads');
+      await new Promise<void>((resolve) => { answerHeads = () => resolve(); });
+      return heads(org);
+    };
+    source.reportHeads = async (org) => {
+      asked.push('reportHeads');
+      return reportHeads(org);
+    };
+    const out = new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The heads have not answered yet, and the stored inputs are already asked for.
+    expect(asked.sort()).toEqual(['heads', 'reportHeads']);
+    answerHeads();
+    expect(languages(await out)).toEqual(['din', 'nus']);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
   it('renders again when the day turns or the language is renamed, from the inputs it has, and reads only the ones that moved', async () => {
     // Why: every organization event, and each new day, read every language's inputs again while a phone waited.
     const log = orgLog();
@@ -606,29 +633,6 @@ describe('the reports API', () => {
     const d = deps({ reports: async () => ({ rows: [{ languageId: 'din', report: summary as never }], asOf: body.asOf }) });
     const res = await handleApi(get('/api/orgs/o/reports?view=summary', 'good'), d);
     expect(await res.json()).toEqual({ rows: [{ languageId: 'din', name: 'Dinka', progress: summary.progress }], asOf: body.asOf });
-  });
-
-  it('asks the organization for the summary alone, so a summary view never carries the whole reports (LAN-319)', async () => {
-    // Why: Every Language's 40 reports are hundreds of KB; a page left open on Progress asked for all of
-    // them every five minutes, only to keep each name and progress, and a third of those asks took over 1 s.
-    const progress = { total: 3, recorded: 1, done: 0, steps: [], waiting: 0, feedback: 0 };
-    const asked: unknown[][] = [];
-    const d = deps({ summary: async (...args) => { asked.push(args); return { rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf }; } });
-    const res = await handleApi(get('/api/orgs/o/reports?view=summary&fresh=1', 'good'), d);
-    expect(await res.json()).toEqual({ rows: [{ languageId: 'din', name: 'Dinka', progress }], asOf: body.asOf });
-    expect(asked).toEqual([['o', 'p1', true]]);
-    expect(d.calls).toEqual([]);
-    // A Global Viewer's summary asks for every language; the full view still asks for the reports.
-    const viewer = deps({ summary: async (...args) => { asked.push(args); return body; }, globalViewerOn: async () => true });
-    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), viewer)).status).toBe(200);
-    expect(asked[1]).toEqual(['someone-else', 'p1', false, true]);
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), viewer)).status).toBe(200);
-    expect(viewer.calls).toEqual([['o', 'p1', false]]);
-    expect(asked).toHaveLength(2);
-    // Not a member, and no Global Viewer: the organization is not asked at all.
-    const stranger = deps({ summary: async (...args) => { asked.push(args); return body; } });
-    expect((await handleApi(get('/api/orgs/someone-else/reports?view=summary', 'good'), stranger)).status).toBe(403);
-    expect(asked).toHaveLength(2);
   });
 
   it('writes the rows once, and keeps the validator phones already hold: a digest of the rows alone, or of rows and preparing', async () => {

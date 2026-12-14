@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { SqliteStore, SupabaseTransport } from '@langquest-next/sync';
-import { languageInfo, REPORT_VERSION, summarizeReports, type OrgReportsResponse, type OrgSummaryResponse, type ReportInputs } from '@langquest-next/core';
+import { languageInfo, REPORT_VERSION, type OrgReportsResponse, type ReportInputs } from '@langquest-next/core';
 import { serviceClient, type Env } from './env';
 import { OrgFolder } from './orgFolder';
 import { AgentOrg, type AgentQuery, type AgentWrite, type OrgAccess } from './agent/org';
@@ -35,17 +35,6 @@ export class OrgSnapshot extends DurableObject<Env> {
 
   async reports(orgId: string, profileId: string, fresh: boolean, everyLanguage = false): Promise<OrgReportsResponse | null> {
     return this.folderFor(orgId).reportsFor(profileId, fresh, everyLanguage);
-  }
-
-  /**
-   * The same languages' progress alone (`?view=summary`), summarized here so
-   * the answer to the route holds a name and a progress per language, not
-   * every report whole: Every Language's 40 reports are hundreds of KB, and a
-   * page left open on Progress asks every five minutes (LAN-319).
-   */
-  async summary(orgId: string, profileId: string, fresh: boolean, everyLanguage = false): Promise<OrgSummaryResponse | null> {
-    const out = await this.folderFor(orgId).reportsFor(profileId, fresh, everyLanguage);
-    return out && summarizeReports(out);
   }
 
   // The access-token API (agent/, decision 70): the same folds, read for a token.
