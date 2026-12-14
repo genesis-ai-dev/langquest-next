@@ -23,7 +23,7 @@ function sayPart(n: number, seconds: number, words: { record?: string; stop?: st
     {
       screen: 'back_translation',
       atSpeech: seconds + 0.3,
-      part: (page: Page) => button(page, 'Stop recording'),
+      part: (page: Page) => button(page, 'Stop recording now'),
       ...(words.stop ? { say: words.stop } : {}),
       tap: true,
       stay: 0.4
