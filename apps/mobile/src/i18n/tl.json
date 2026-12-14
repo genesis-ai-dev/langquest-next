@@ -8565,18 +8565,18 @@
     "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   },
   "contentTypes": {
-    "section": "Mga download",
-    "title": "Ang maaaring i-download ng mga telepono",
-    "none": "Wala",
-    "helpOrg": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono sa bawat wika.",
-    "helpLanguage": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono ng team na ito.",
-    "subOrg": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang uring pinatay dito ay patay sa bawat wika.",
-    "subLanguage": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download. Ang pagpatay ng isang uri ay humihinto sa mga bagong download; nananatili ang nasa telepono na.",
+    "section": "Offline",
+    "title": "Ang maaaring i-download ng mga telepono para sa offline",
+    "none": "Online lang",
+    "helpOrg": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono sa bawat wika para sa offline. Kapag online, mabubuksan ang lahat.",
+    "helpLanguage": "Binubuksan ang mga uri ng sanggunian na maaaring i-download ng mga telepono ng team na ito para sa offline. Kapag online, mabubuksan ang lahat.",
+    "subOrg": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download para sa offline. Kapag online, nabubuksan pa rin ang bawat uri. Ang uring pinatay dito ay patay sa bawat wika.",
+    "subLanguage": "Pumipili ang mga tao mula sa mga uring ito kapag nagda-download para sa offline. Kapag online, nabubuksan pa rin ang bawat uri. Ang pagpatay ng isang uri ay humihinto sa mga bagong download; nananatili ang nasa telepono na.",
     "offByOrg": "Pinatay ng {{organization}}",
     "lockedHelp": "Pinatay ng organisasyon ang uring ito, kaya hindi ito mabubuksan ng isang wika.",
-    "switchHelp": "Pinapayagan ang mga telepono na i-download ang uring ito, o inihihinto ang mga bagong download nito. Nananatili ang nasa telepono na.",
-    "savedOn": "{{type}}: maaaring i-download ng mga telepono",
-    "savedOff": "{{type}}: walang bagong download",
+    "switchHelp": "Pinapayagan ang mga telepono na i-download ang uring ito para sa offline, o inihihinto ang mga bagong download nito. Nananatili ang nasa telepono na, at kapag online ay nabubuksan pa rin.",
+    "savedOn": "{{type}}: maaaring i-download ng mga telepono para sa offline",
+    "savedOff": "{{type}}: walang bagong download para sa offline",
     "name": {
       "bibleText": "Teksto ng Bibliya",
       "bibleAudio": "Audio ng Bibliya",
@@ -8602,7 +8602,6 @@
     "needsConnection": "Kailangan ng koneksyon",
     "here": "Nasa device na ito",
     "unknown": "Hindi pa alam ang laki",
-    "atLeast": "{{size}} o higit pa",
     "switchHelp": "Isinasama ang {{name}} sa download, o iniiwan ito. Tinatandaan ng device na ito ang pinili mo.",
     "change": {
       "button": "Ano ang kasama",
@@ -8614,11 +8613,11 @@
     },
     "mine": {
       "title": "Ano ang kasama ng mga sipi mo",
-      "body": "Dina-download ang mga siping ginagawa mo kasama ang: {{types}}.",
-      "bodyNone": "Dina-download ang mga siping ginagawa mo kasama lang ang mga recording nito.",
+      "body": "Dina-download para sa offline ang mga siping ginagawa mo kasama ang: {{types}}.",
+      "bodyNone": "Dina-download para sa offline ang mga siping ginagawa mo kasama lang ang mga recording nito.",
       "change": "Baguhin ang darating",
-      "help": "Binubuksan ang mga switch para sa dina-download kasama ng mga siping ginagawa mo.",
-      "sub": "Kusang dina-download ang mga siping hiniling sa iyo at ang mga ginawa mo. Dala nito ang nakabukas dito, at dito nagsisimula ang listahan ng susunod na download.",
+      "help": "Binubuksan ang mga switch para sa dina-download para sa offline kasama ng mga siping ginagawa mo.",
+      "sub": "Kusang dina-download para sa offline ang mga siping hiniling sa iyo at ang mga ginawa mo. Dala nito ang nakabukas dito, at dito nagsisimula ang listahan ng susunod na download. Kapag online, nabubuksan pa rin ang lahat.",
       "note": "May sariling listahan ang aklat na na-download mo na. Baguhin ito sa aklat."
     }
   }

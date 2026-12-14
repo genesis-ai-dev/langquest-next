@@ -8565,18 +8565,18 @@
     "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   },
   "contentTypes": {
-    "section": "Vipakuliwa",
-    "title": "Simu zinaweza kupakua nini",
-    "none": "Hakuna",
-    "helpOrg": "Hufungua aina za nyenzo za marejeo ambazo simu za lugha zote zinaweza kupakua.",
-    "helpLanguage": "Hufungua aina za nyenzo za marejeo ambazo simu za timu hii zinaweza kupakua.",
-    "subOrg": "Watu huchagua kati ya aina hizi wanapopakua. Aina iliyozimwa hapa imezimwa katika lugha zote.",
-    "subLanguage": "Watu huchagua kati ya aina hizi wanapopakua. Kuzima aina kunasimamisha upakuaji mpya; kilichopo kwenye simu kinabaki.",
+    "section": "Nje ya mtandao",
+    "title": "Simu zinaweza kupakua nini kwa matumizi nje ya mtandao",
+    "none": "Mtandaoni tu",
+    "helpOrg": "Hufungua aina za nyenzo za marejeo ambazo simu za lugha zote zinaweza kupakua kwa matumizi nje ya mtandao. Mtandaoni, watu wanaweza kufungua zote.",
+    "helpLanguage": "Hufungua aina za nyenzo za marejeo ambazo simu za timu hii zinaweza kupakua kwa matumizi nje ya mtandao. Mtandaoni, watu wanaweza kufungua zote.",
+    "subOrg": "Watu huchagua kati ya aina hizi wanapopakua kwa matumizi nje ya mtandao. Mtandaoni, kila aina bado hufunguka. Aina iliyozimwa hapa imezimwa katika lugha zote.",
+    "subLanguage": "Watu huchagua kati ya aina hizi wanapopakua kwa matumizi nje ya mtandao. Mtandaoni, kila aina bado hufunguka. Kuzima aina kunasimamisha upakuaji mpya; kilichopo kwenye simu kinabaki.",
     "offByOrg": "Imezimwa na {{organization}}",
     "lockedHelp": "Shirika limezima aina hii, kwa hiyo lugha haiwezi kuiwasha.",
-    "switchHelp": "Huruhusu simu kupakua aina hii, au husimamisha upakuaji wake mpya. Kilichopo tayari kwenye simu kinabaki.",
-    "savedOn": "{{type}}: simu zinaweza kupakua",
-    "savedOff": "{{type}}: hakuna upakuaji mpya",
+    "switchHelp": "Huruhusu simu kupakua aina hii kwa matumizi nje ya mtandao, au husimamisha upakuaji wake mpya. Kilichopo tayari kwenye simu kinabaki, na mtandaoni bado hufunguka.",
+    "savedOn": "{{type}}: simu zinaweza kupakua kwa matumizi nje ya mtandao",
+    "savedOff": "{{type}}: hakuna upakuaji mpya wa nje ya mtandao",
     "name": {
       "bibleText": "Maandishi ya Biblia",
       "bibleAudio": "Sauti ya Biblia",
@@ -8602,7 +8602,6 @@
     "needsConnection": "Inahitaji mtandao",
     "here": "Kwenye kifaa hiki",
     "unknown": "Ukubwa bado haujulikani",
-    "atLeast": "{{size}} au zaidi",
     "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
     "change": {
       "button": "Kinajumuisha nini",
@@ -8614,11 +8613,11 @@
     },
     "mine": {
       "title": "Vinavyokuja na vifungu vyako",
-      "body": "Vifungu unavyofanyia kazi hupakuliwa pamoja na: {{types}}.",
-      "bodyNone": "Vifungu unavyofanyia kazi hupakuliwa na rekodi zake tu.",
+      "body": "Vifungu unavyofanyia kazi hupakuliwa kwa matumizi nje ya mtandao pamoja na: {{types}}.",
+      "bodyNone": "Vifungu unavyofanyia kazi hupakuliwa kwa matumizi nje ya mtandao na rekodi zake tu.",
       "change": "Badilisha vinavyokuja",
-      "help": "Hufungua swichi za vitu vinavyopakuliwa pamoja na vifungu unavyofanyia kazi.",
-      "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa.",
+      "help": "Hufungua swichi za vitu vinavyopakuliwa kwa matumizi nje ya mtandao pamoja na vifungu unavyofanyia kazi.",
+      "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe kwa matumizi nje ya mtandao. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa. Mtandaoni, vyote bado hufunguka.",
       "note": "Kitabu ulichokwisha kupakua huhifadhi orodha yake. Ibadilishe kwenye kitabu."
     }
   }

@@ -8935,18 +8935,18 @@
     "otherHelp": "Ayudas y Biblias en idiomas que no elegiste en Yo → Idiomas que conozco."
   },
   "contentTypes": {
-    "section": "Descargas",
-    "title": "Lo que los teléfonos pueden descargar",
-    "none": "Nada",
-    "helpOrg": "Abre los tipos de material de referencia que los teléfonos de todos los idiomas pueden descargar.",
-    "helpLanguage": "Abre los tipos de material de referencia que los teléfonos de este equipo pueden descargar.",
-    "subOrg": "Las personas eligen entre estos tipos al descargar. Un tipo desactivado aquí queda desactivado en todos los idiomas.",
-    "subLanguage": "Las personas eligen entre estos tipos al descargar. Desactivar un tipo detiene las descargas nuevas; lo que el teléfono ya tiene se queda.",
+    "section": "Sin conexión",
+    "title": "Lo que los teléfonos pueden descargar para usar sin conexión",
+    "none": "Solo en línea",
+    "helpOrg": "Abre los tipos de material de referencia que los teléfonos de todos los idiomas pueden descargar para usar sin conexión. En línea, se puede abrir todo.",
+    "helpLanguage": "Abre los tipos de material de referencia que los teléfonos de este equipo pueden descargar para usar sin conexión. En línea, se puede abrir todo.",
+    "subOrg": "Las personas eligen entre estos tipos al descargar para usar sin conexión. En línea, todos los tipos se siguen abriendo. Un tipo desactivado aquí queda desactivado en todos los idiomas.",
+    "subLanguage": "Las personas eligen entre estos tipos al descargar para usar sin conexión. En línea, todos los tipos se siguen abriendo. Desactivar un tipo detiene las descargas nuevas; lo que el teléfono ya tiene se queda.",
     "offByOrg": "Desactivado por {{organization}}",
     "lockedHelp": "La organización desactivó este tipo, así que un idioma no puede activarlo.",
-    "switchHelp": "Permite que los teléfonos descarguen este tipo, o detiene sus descargas nuevas. Lo que un teléfono ya tiene se queda.",
-    "savedOn": "{{type}}: se puede descargar",
-    "savedOff": "{{type}}: sin descargas nuevas",
+    "switchHelp": "Permite que los teléfonos descarguen este tipo para usar sin conexión, o detiene sus descargas nuevas. Lo que un teléfono ya tiene se queda, y en línea se sigue abriendo.",
+    "savedOn": "{{type}}: se puede descargar para usar sin conexión",
+    "savedOff": "{{type}}: sin descargas nuevas para usar sin conexión",
     "name": {
       "bibleText": "Texto de la Biblia",
       "bibleAudio": "Audio de la Biblia",
@@ -8972,7 +8972,6 @@
     "needsConnection": "Necesita conexión",
     "here": "En este dispositivo",
     "unknown": "Tamaño aún no conocido",
-    "atLeast": "{{size}} o más",
     "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
     "change": {
       "button": "Qué incluye",
@@ -8984,11 +8983,11 @@
     },
     "mine": {
       "title": "Lo que llevan tus pasajes",
-      "body": "Los pasajes en los que trabajas se descargan con: {{types}}.",
-      "bodyNone": "Los pasajes en los que trabajas se descargan solo con sus grabaciones.",
+      "body": "Los pasajes en los que trabajas se descargan para usar sin conexión con: {{types}}.",
+      "bodyNone": "Los pasajes en los que trabajas se descargan para usar sin conexión solo con sus grabaciones.",
       "change": "Cambiar lo que llega",
-      "help": "Abre los interruptores de lo que se descarga con los pasajes en los que trabajas.",
-      "sub": "Los pasajes que te pidieron y aquellos en los que trabajaste se descargan solos. Llevan lo que esté activado aquí, y la lista de la próxima descarga empieza así.",
+      "help": "Abre los interruptores de lo que se descarga para usar sin conexión con los pasajes en los que trabajas.",
+      "sub": "Los pasajes que te pidieron y aquellos en los que trabajaste se descargan solos para usar sin conexión. Llevan lo que esté activado aquí, y la lista de la próxima descarga empieza así. En línea, todo se sigue abriendo.",
       "note": "Un libro que ya descargaste conserva su propia lista. Cámbiala en el libro."
     }
   }

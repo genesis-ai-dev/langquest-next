@@ -8565,18 +8565,18 @@
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   },
   "contentTypes": {
-    "section": "Saukewa",
-    "title": "Abin da wayoyi za su iya saukewa",
-    "none": "Babu",
-    "helpOrg": "Yana buɗe nau'o'in kayan bincike da wayoyin kowane harshe za su iya saukewa.",
-    "helpLanguage": "Yana buɗe nau'o'in kayan bincike da wayoyin wannan tawaga za su iya saukewa.",
-    "subOrg": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Nau'in da aka kashe a nan, an kashe shi a kowane harshe.",
-    "subLanguage": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa. Kashe nau'i yana dakatar da sababbin saukewa; abin da ke kan waya yana nan.",
+    "section": "Babu intanet",
+    "title": "Abin da wayoyi za su iya saukewa don amfani ba intanet",
+    "none": "Sai da intanet kawai",
+    "helpOrg": "Yana buɗe nau'o'in kayan bincike da wayoyin kowane harshe za su iya saukewa don amfani ba intanet. Idan akwai intanet, mutane za su iya buɗe duka.",
+    "helpLanguage": "Yana buɗe nau'o'in kayan bincike da wayoyin wannan tawaga za su iya saukewa don amfani ba intanet. Idan akwai intanet, mutane za su iya buɗe duka.",
+    "subOrg": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa don amfani ba intanet. Idan akwai intanet, kowane nau'i yana buɗewa har yanzu. Nau'in da aka kashe a nan, an kashe shi a kowane harshe.",
+    "subLanguage": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa don amfani ba intanet. Idan akwai intanet, kowane nau'i yana buɗewa har yanzu. Kashe nau'i yana dakatar da sababbin saukewa; abin da ke kan waya yana nan.",
     "offByOrg": "{{organization}} ta kashe shi",
     "lockedHelp": "Ƙungiya ta kashe wannan nau'in, don haka harshe ba zai iya kunna shi ba.",
-    "switchHelp": "Yana barin wayoyi su sauke wannan nau'in, ko ya dakatar da sababbin saukewarsa. Abin da ke kan waya tuni yana nan.",
-    "savedOn": "{{type}}: wayoyi za su iya saukewa",
-    "savedOff": "{{type}}: babu sababbin saukewa",
+    "switchHelp": "Yana barin wayoyi su sauke wannan nau'in don amfani ba intanet, ko ya dakatar da sababbin saukewarsa. Abin da ke kan waya tuni yana nan, kuma idan akwai intanet yana buɗewa.",
+    "savedOn": "{{type}}: wayoyi za su iya saukewa don amfani ba intanet",
+    "savedOff": "{{type}}: babu sababbin saukewa don amfani ba intanet",
     "name": {
       "bibleText": "Rubutun Littafi Mai Tsarki",
       "bibleAudio": "Sautin Littafi Mai Tsarki",
@@ -8602,7 +8602,6 @@
     "needsConnection": "Yana buƙatar haɗi",
     "here": "A kan wannan na'ura",
     "unknown": "Ba a san girmansa ba tukuna",
-    "atLeast": "{{size}} ko fiye",
     "switchHelp": "Yana haɗa {{name}} a cikin saukewa, ko ya bar shi. Wannan na'ura tana tuna zaɓinka.",
     "change": {
       "button": "Abin da ya ƙunsa",
@@ -8614,11 +8613,11 @@
     },
     "mine": {
       "title": "Abin da sassanka suke tafiya da shi",
-      "body": "Sassan da kake aiki a kansu suna saukewa tare da: {{types}}.",
-      "bodyNone": "Sassan da kake aiki a kansu suna saukewa da rikodinsu kawai.",
+      "body": "Sassan da kake aiki a kansu suna saukewa don amfani ba intanet tare da: {{types}}.",
+      "bodyNone": "Sassan da kake aiki a kansu suna saukewa don amfani ba intanet da rikodinsu kawai.",
       "change": "Canza abin da yake zuwa",
-      "help": "Yana buɗe makunnai na abin da yake saukewa tare da sassan da kake aiki a kansu.",
-      "sub": "Sassan da aka nema daga gare ka, da waɗanda ka yi aiki a kansu, suna saukewa da kansu. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan.",
+      "help": "Yana buɗe makunnai na abin da yake saukewa don amfani ba intanet tare da sassan da kake aiki a kansu.",
+      "sub": "Sassan da aka nema daga gare ka, da waɗanda ka yi aiki a kansu, suna saukewa da kansu don amfani ba intanet. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan. Idan akwai intanet, duka suna buɗewa har yanzu.",
       "note": "Littafin da ka riga ka sauke yana riƙe da nasa jerin. Canza shi a kan littafin."
     }
   }

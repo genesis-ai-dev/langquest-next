@@ -82,15 +82,21 @@ reference material review and design" (2026-10-05).
   the organization limits and a language narrows, so a type the
   organization turned off shows off in the language and says who turned it
   off. Until an admin chooses, a type is on, except videos in a language.
-  The switches are the row "What phones may download" on Reference
-  material, at the organization and in a language
-  (`apps/mobile/src/reference/ContentTypesRow.tsx`). A switch stops new
-  downloads and removes nothing a phone keeps. It takes the place of
+  The switches are the row "What phones may download for offline", under
+  Offline on Reference material, at the organization and in a language
+  (`apps/mobile/src/reference/ContentTypesRow.tsx`). They govern only what a
+  phone downloads to keep for offline use: nothing a person opens online
+  reads them, and the row's words say so, so an admin does not take a switch
+  for what people may see (Carl, 2026-12-14). A switch stops new downloads
+  and removes nothing a phone keeps. It takes the place of
   "Videos on phones" (`v1.VideoDownloadsSet`), which the app reads until a
   language writes its own switch for videos (`always` and `person` as on,
-  `never` as off) and no longer writes. Only videos read the switches so
-  far (`apps/mobile/src/study/useVideoChoice.ts`): the download's list by
-  type is `docs/offline-content-plan.md`'s phase 4.
+  `never` as off) and no longer writes. What reads them: the download's
+  list, which shows only the types on (`study/contentListModel.ts`), and
+  each pass that fetches ahead for offline (`sources/offline.ts`,
+  `helps/helpsAhead.ts`, `helps/helpPicturesPass.ts`,
+  `study/StudyPrefetch.tsx`, through `sync/useContentChoice.ts`), and what
+  Share nearby gives (`nearby/nearbyLibrary.native.ts`).
 - **Coordinates place material on passages.** A library passage's verse
   range comes from its unit id (`libraryUnitRange`), never its label; an
   older unit's, for its guides and text, from its label (`unitLabelVerses`),
@@ -213,7 +219,8 @@ read the documents first.
   type, and the files it names by type, a source book's recordings a chapter
   at a time. A file counts with its size where the document names one
   (`bytes` on a file, `lowBytes` on a film) and as "no size" where it does
-  not, so a sum can say "at least". `sizeByType` sums a request's documents.
+  not, so a sum knows that part of it is not counted. `sizeByType` sums a
+  request's documents.
 - **The server keeps each document's size** (`library_document_sizes`). A
   document is named by its hash and never changes, so it is worked out once.
   The Worker's ten-minute run takes a batch of documents with no size
@@ -267,8 +274,12 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   the admins offer.
 - **A row without a switch** is a Bible a licence keeps online ("Plays
   online only"). A Bible Brain recording FCBH lets phones keep has a switch
-  and no size, since its size is not known before it comes; the total then
-  says "or more".
+  and no size, since its size is not known before it comes: its row says
+  "Size not known yet".
+- **A row's size** is what is still to fetch and is known, alone: where some
+  of its files have no size it never says "or more" (Carl, 2026-12-14), and
+  where nothing of it is known it says "Size not known yet". A size under
+  1 KB is said as 1 KB (`rowSizeWords`).
 - **What follows the choice.** Each fetcher asks, a passage at a time,
   whether the type is offered (`contentTypeOffered`) and the passage's
   choice includes it: reference audio and Bible text

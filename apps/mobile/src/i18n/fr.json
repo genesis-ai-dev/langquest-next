@@ -8935,18 +8935,18 @@
     "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   },
   "contentTypes": {
-    "section": "Téléchargements",
-    "title": "Ce que les téléphones peuvent télécharger",
-    "none": "Rien",
-    "helpOrg": "Ouvre les types de documents de référence que les téléphones de toutes les langues peuvent télécharger.",
-    "helpLanguage": "Ouvre les types de documents de référence que les téléphones de cette équipe peuvent télécharger.",
-    "subOrg": "Chacun choisit parmi ces types quand il télécharge. Un type désactivé ici l’est dans toutes les langues.",
-    "subLanguage": "Chacun choisit parmi ces types quand il télécharge. Désactiver un type arrête les nouveaux téléchargements ; ce que le téléphone a déjà reste.",
+    "section": "Hors ligne",
+    "title": "Ce que les téléphones peuvent télécharger pour le hors-ligne",
+    "none": "En ligne seulement",
+    "helpOrg": "Ouvre les types de documents de référence que les téléphones de toutes les langues peuvent télécharger pour le hors-ligne. En ligne, tout s’ouvre.",
+    "helpLanguage": "Ouvre les types de documents de référence que les téléphones de cette équipe peuvent télécharger pour le hors-ligne. En ligne, tout s’ouvre.",
+    "subOrg": "Chacun choisit parmi ces types quand il télécharge pour le hors-ligne. En ligne, chaque type s’ouvre toujours. Un type désactivé ici l’est dans toutes les langues.",
+    "subLanguage": "Chacun choisit parmi ces types quand il télécharge pour le hors-ligne. En ligne, chaque type s’ouvre toujours. Désactiver un type arrête les nouveaux téléchargements ; ce que le téléphone a déjà reste.",
     "offByOrg": "Désactivé par {{organization}}",
     "lockedHelp": "L’organisation a désactivé ce type : une langue ne peut pas l’activer.",
-    "switchHelp": "Permet aux téléphones de télécharger ce type, ou arrête ses nouveaux téléchargements. Ce qu’un téléphone a déjà reste.",
-    "savedOn": "{{type}} : téléchargement permis",
-    "savedOff": "{{type}} : plus de nouveaux téléchargements",
+    "switchHelp": "Permet aux téléphones de télécharger ce type pour le hors-ligne, ou arrête ses nouveaux téléchargements. Ce qu’un téléphone a déjà reste, et en ligne il s’ouvre toujours.",
+    "savedOn": "{{type}} : téléchargement hors ligne permis",
+    "savedOff": "{{type}} : plus de nouveaux téléchargements hors ligne",
     "name": {
       "bibleText": "Texte de la Bible",
       "bibleAudio": "Audio de la Bible",
@@ -8972,7 +8972,6 @@
     "needsConnection": "Nécessite une connexion",
     "here": "Sur cet appareil",
     "unknown": "Taille pas encore connue",
-    "atLeast": "{{size}} ou plus",
     "switchHelp": "Inclut {{name}} dans le téléchargement, ou le laisse de côté. Cet appareil retient ce choix.",
     "change": {
       "button": "Ce qu’il inclut",
@@ -8984,11 +8983,11 @@
     },
     "mine": {
       "title": "Ce qui accompagne vos passages",
-      "body": "Les passages sur lesquels vous travaillez se téléchargent avec : {{types}}.",
-      "bodyNone": "Les passages sur lesquels vous travaillez se téléchargent avec leurs seuls enregistrements.",
+      "body": "Les passages sur lesquels vous travaillez se téléchargent pour le hors-ligne avec : {{types}}.",
+      "bodyNone": "Les passages sur lesquels vous travaillez se téléchargent pour le hors-ligne avec leurs seuls enregistrements.",
       "change": "Changer ce qui vient",
-      "help": "Ouvre les interrupteurs de ce qui se télécharge avec les passages sur lesquels vous travaillez.",
-      "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là.",
+      "help": "Ouvre les interrupteurs de ce qui se télécharge pour le hors-ligne avec les passages sur lesquels vous travaillez.",
+      "sub": "Les passages qu’on vous a demandés et ceux sur lesquels vous avez travaillé se téléchargent tout seuls pour le hors-ligne. Ils prennent ce qui est activé ici, et la liste du prochain téléchargement part de là. En ligne, tout s’ouvre toujours.",
       "note": "Un livre déjà téléchargé garde sa propre liste. Changez-la sur le livre."
     }
   }

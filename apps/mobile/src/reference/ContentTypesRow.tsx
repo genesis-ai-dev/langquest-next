@@ -1,10 +1,11 @@
-// Which types of reference material phones may download
+// Which types of reference material phones may download for offline
 // (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md,
 // docs/offline-content-plan.md section 4): a row on the organization's
 // reference material and on a language's, for whoever manages it, and a sheet
 // with a switch for each type. The organization limits and a language
 // narrows: a type the organization turned off shows off in a language, and
-// says who turned it off. It takes the place of "Videos on phones".
+// says who turned it off. It takes the place of "Videos on phones". Its words
+// say "for offline": online, every type opens whatever the switches say.
 import { offerContentType, type ContentTypeId } from '@langquest-next/core';
 import { useState } from 'react';
 import { orgName } from '../config/screenHelpers';

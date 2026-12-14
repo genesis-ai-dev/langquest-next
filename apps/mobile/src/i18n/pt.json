@@ -8935,18 +8935,18 @@
     "otherHelp": "Ajudas e Bíblias em idiomas que você não escolheu em Eu → Idiomas que conheço."
   },
   "contentTypes": {
-    "section": "Downloads",
-    "title": "O que os telefones podem baixar",
-    "none": "Nada",
-    "helpOrg": "Abre os tipos de material de referência que os telefones de todos os idiomas podem baixar.",
-    "helpLanguage": "Abre os tipos de material de referência que os telefones desta equipe podem baixar.",
-    "subOrg": "As pessoas escolhem entre estes tipos ao baixar. Um tipo desativado aqui fica desativado em todos os idiomas.",
-    "subLanguage": "As pessoas escolhem entre estes tipos ao baixar. Desativar um tipo interrompe os novos downloads; o que o telefone já tem permanece.",
+    "section": "Offline",
+    "title": "O que os telefones podem baixar para usar sem internet",
+    "none": "Só online",
+    "helpOrg": "Abre os tipos de material de referência que os telefones de todos os idiomas podem baixar para usar sem internet. Online, tudo pode ser aberto.",
+    "helpLanguage": "Abre os tipos de material de referência que os telefones desta equipe podem baixar para usar sem internet. Online, tudo pode ser aberto.",
+    "subOrg": "As pessoas escolhem entre estes tipos ao baixar para usar sem internet. Online, todos os tipos continuam abrindo. Um tipo desativado aqui fica desativado em todos os idiomas.",
+    "subLanguage": "As pessoas escolhem entre estes tipos ao baixar para usar sem internet. Online, todos os tipos continuam abrindo. Desativar um tipo interrompe os novos downloads; o que o telefone já tem permanece.",
     "offByOrg": "Desativado por {{organization}}",
     "lockedHelp": "A organização desativou este tipo, então um idioma não pode ativá-lo.",
-    "switchHelp": "Permite que os telefones baixem este tipo, ou interrompe os novos downloads dele. O que um telefone já tem permanece.",
-    "savedOn": "{{type}}: download permitido",
-    "savedOff": "{{type}}: sem novos downloads",
+    "switchHelp": "Permite que os telefones baixem este tipo para usar sem internet, ou interrompe os novos downloads dele. O que um telefone já tem permanece, e online continua abrindo.",
+    "savedOn": "{{type}}: pode ser baixado para usar sem internet",
+    "savedOff": "{{type}}: sem novos downloads para usar sem internet",
     "name": {
       "bibleText": "Texto da Bíblia",
       "bibleAudio": "Áudio da Bíblia",
@@ -8972,7 +8972,6 @@
     "needsConnection": "Precisa de conexão",
     "here": "Neste dispositivo",
     "unknown": "Tamanho ainda não conhecido",
-    "atLeast": "{{size}} ou mais",
     "switchHelp": "Inclui {{name}} no download, ou deixa de fora. Este dispositivo lembra a sua escolha.",
     "change": {
       "button": "O que inclui",
@@ -8984,11 +8983,11 @@
     },
     "mine": {
       "title": "O que vem com as suas passagens",
-      "body": "As passagens em que você trabalha são baixadas com: {{types}}.",
-      "bodyNone": "As passagens em que você trabalha são baixadas só com as gravações.",
+      "body": "As passagens em que você trabalha são baixadas para usar sem internet com: {{types}}.",
+      "bodyNone": "As passagens em que você trabalha são baixadas para usar sem internet só com as gravações.",
       "change": "Mudar o que vem",
-      "help": "Abre os interruptores do que é baixado com as passagens em que você trabalha.",
-      "sub": "As passagens pedidas a você e aquelas em que você trabalhou são baixadas sozinhas. Elas levam o que estiver ativado aqui, e a lista do próximo download começa assim.",
+      "help": "Abre os interruptores do que é baixado para usar sem internet com as passagens em que você trabalha.",
+      "sub": "As passagens pedidas a você e aquelas em que você trabalhou são baixadas sozinhas para usar sem internet. Elas levam o que estiver ativado aqui, e a lista do próximo download começa assim. Online, tudo continua abrindo.",
       "note": "Um livro que você já baixou mantém a própria lista. Mude-a no livro."
     }
   }

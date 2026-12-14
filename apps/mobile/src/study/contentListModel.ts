@@ -301,18 +301,24 @@ export function guideItemName(library: OrgState['library'] | undefined, key: str
   return libraryItemView(library ?? {}, key)?.name || fallback;
 }
 
+/** A size in the list: 1 KB at least while anything is to fetch, so a short key-word list does not say "0 KB". */
+const sizeWords = (bytes: number) => formatBytes(bytes > 0 && bytes < 1024 ? 1024 : bytes);
+
 /**
  * What a row says of its size: what is still to fetch, that it is here, or why no size can be said. In a list from a
  * teammate's phone (`teammate`, their name): what that phone has of it, in part or not at all, and that a licence
  * needs a connection.
+ *
+ * Where some file's size is not known (`atLeast`) the row says the size that is, alone, never "or more" (Carl,
+ * 2026-12-14); where none of it is, that it is not known.
  */
 export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there'>, teammate?: string): string {
   if (row.fixed === 'notThere') return t('contentList.notThere', { name: teammate ?? '' });
   if (row.fixed) return teammate === undefined ? t('contentList.onlineOnly') : t('contentList.needsConnection');
   if (row.here) return t('contentList.here');
-  if (row.unknown) return t('contentList.unknown');
+  if (row.unknown || (row.atLeast && row.bytes === 0)) return t('contentList.unknown');
   if (row.there !== undefined) {
-    return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: formatBytes(row.there), size: formatBytes(row.bytes) }) : formatBytes(row.bytes);
+    return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: sizeWords(row.there), size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
   }
-  return row.atLeast ? t('contentList.atLeast', { size: formatBytes(row.bytes) }) : formatBytes(row.bytes);
+  return sizeWords(row.bytes);
 }

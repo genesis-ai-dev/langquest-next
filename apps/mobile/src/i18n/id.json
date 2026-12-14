@@ -8195,18 +8195,18 @@
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
   },
   "contentTypes": {
-    "section": "Unduhan",
-    "title": "Yang boleh diunduh ponsel",
-    "none": "Tidak ada",
-    "helpOrg": "Membuka jenis bahan referensi yang boleh diunduh ponsel di semua bahasa.",
-    "helpLanguage": "Membuka jenis bahan referensi yang boleh diunduh ponsel tim ini.",
-    "subOrg": "Orang memilih dari jenis-jenis ini saat mengunduh. Jenis yang dimatikan di sini mati di semua bahasa.",
-    "subLanguage": "Orang memilih dari jenis-jenis ini saat mengunduh. Mematikan satu jenis menghentikan unduhan baru; yang sudah ada di ponsel tetap ada.",
+    "section": "Luring",
+    "title": "Yang boleh diunduh ponsel untuk offline",
+    "none": "Hanya online",
+    "helpOrg": "Membuka jenis bahan referensi yang boleh diunduh ponsel di semua bahasa untuk offline. Saat online, semuanya bisa dibuka.",
+    "helpLanguage": "Membuka jenis bahan referensi yang boleh diunduh ponsel tim ini untuk offline. Saat online, semuanya bisa dibuka.",
+    "subOrg": "Orang memilih dari jenis-jenis ini saat mengunduh untuk offline. Saat online, setiap jenis tetap bisa dibuka. Jenis yang dimatikan di sini mati di semua bahasa.",
+    "subLanguage": "Orang memilih dari jenis-jenis ini saat mengunduh untuk offline. Saat online, setiap jenis tetap bisa dibuka. Mematikan satu jenis menghentikan unduhan baru; yang sudah ada di ponsel tetap ada.",
     "offByOrg": "Dimatikan oleh {{organization}}",
     "lockedHelp": "Organisasi mematikan jenis ini, jadi bahasa tidak dapat menyalakannya.",
-    "switchHelp": "Mengizinkan ponsel mengunduh jenis ini, atau menghentikan unduhan barunya. Yang sudah ada di ponsel tetap ada.",
-    "savedOn": "{{type}}: boleh diunduh",
-    "savedOff": "{{type}}: tidak ada unduhan baru",
+    "switchHelp": "Mengizinkan ponsel mengunduh jenis ini untuk offline, atau menghentikan unduhan barunya. Yang sudah ada di ponsel tetap ada, dan saat online tetap bisa dibuka.",
+    "savedOn": "{{type}}: boleh diunduh untuk offline",
+    "savedOff": "{{type}}: tidak ada unduhan offline baru",
     "name": {
       "bibleText": "Teks Alkitab",
       "bibleAudio": "Audio Alkitab",
@@ -8232,7 +8232,6 @@
     "needsConnection": "Perlu koneksi",
     "here": "Di perangkat ini",
     "unknown": "Ukuran belum diketahui",
-    "atLeast": "{{size}} atau lebih",
     "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
     "change": {
       "button": "Apa isinya",
@@ -8244,11 +8243,11 @@
     },
     "mine": {
       "title": "Yang ikut dengan perikop Anda",
-      "body": "Perikop yang Anda kerjakan diunduh dengan: {{types}}.",
-      "bodyNone": "Perikop yang Anda kerjakan diunduh dengan rekamannya saja.",
+      "body": "Perikop yang Anda kerjakan diunduh untuk offline dengan: {{types}}.",
+      "bodyNone": "Perikop yang Anda kerjakan diunduh untuk offline dengan rekamannya saja.",
       "change": "Ubah yang ikut",
-      "help": "Membuka sakelar untuk apa yang diunduh bersama perikop yang Anda kerjakan.",
-      "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini.",
+      "help": "Membuka sakelar untuk apa yang diunduh untuk offline bersama perikop yang Anda kerjakan.",
+      "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh untuk offline dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini. Saat online, semuanya tetap bisa dibuka.",
       "note": "Kitab yang sudah Anda unduh menyimpan daftarnya sendiri. Ubah di kitab itu."
     }
   }

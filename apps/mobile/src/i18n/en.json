@@ -8565,18 +8565,18 @@
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   },
   "contentTypes": {
-    "section": "Downloads",
-    "title": "What phones may download",
-    "none": "Nothing",
-    "helpOrg": "Opens the types of reference material that phones in every language may download.",
-    "helpLanguage": "Opens the types of reference material that this team's phones may download.",
-    "subOrg": "People choose from these types when they download. A type turned off here is off in every language.",
-    "subLanguage": "People choose from these types when they download. Turning a type off stops new downloads; what a phone has stays.",
+    "section": "Offline",
+    "title": "What phones may download for offline",
+    "none": "Online only",
+    "helpOrg": "Opens the types of reference material phones in every language may download for offline. Online, people can open all of it.",
+    "helpLanguage": "Opens the types of reference material this team's phones may download for offline. Online, people can open all of it.",
+    "subOrg": "People choose from these types when they download for offline. Online, every type still opens. A type turned off here is off in every language.",
+    "subLanguage": "People choose from these types when they download for offline. Online, every type still opens. Turning a type off stops new downloads; what a phone has stays.",
     "offByOrg": "Turned off by {{organization}}",
     "lockedHelp": "The organization turned this type off, so a language cannot turn it on.",
-    "switchHelp": "Lets phones download this type, or stops new downloads of it. What a phone already has stays.",
-    "savedOn": "{{type}}: phones may download",
-    "savedOff": "{{type}}: no new downloads",
+    "switchHelp": "Lets phones download this type for offline, or stops new downloads of it. What a phone has stays, and online it still opens.",
+    "savedOn": "{{type}}: phones may download it for offline",
+    "savedOff": "{{type}}: no new offline downloads",
     "name": {
       "bibleText": "Bible text",
       "bibleAudio": "Bible audio",
@@ -8602,7 +8602,6 @@
     "needsConnection": "Needs a connection",
     "here": "On this device",
     "unknown": "Size not known yet",
-    "atLeast": "{{size}} or more",
     "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
     "change": {
       "button": "What it includes",
@@ -8614,11 +8613,11 @@
     },
     "mine": {
       "title": "What your passages take along",
-      "body": "Passages you work on download with: {{types}}.",
-      "bodyNone": "Passages you work on download with their recordings only.",
+      "body": "Passages you work on download for offline with: {{types}}.",
+      "bodyNone": "Passages you work on download for offline with their recordings only.",
       "change": "Change what comes",
-      "help": "Opens the switches for what downloads with the passages you work on.",
-      "sub": "Passages asked of you, and those you worked on, download by themselves. They take along what is on here, and the next download's list starts from it.",
+      "help": "Opens the switches for what downloads for offline with the passages you work on.",
+      "sub": "Passages asked of you, and those you worked on, download for offline by themselves. They take along what is on here, and the next download's list starts from it. Online, all of it still opens.",
       "note": "A book you already downloaded keeps its own list. Change it on the book."
     }
   }

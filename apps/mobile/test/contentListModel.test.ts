@@ -164,7 +164,11 @@ describe('the rows of the list', () => {
     expect(rowSizeWords(row(part('helps', 'n', 2.5 * 1024 * 1024)))).toBe('2.5 MB');
     expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 0, files: 0, unsized: 0 } })))).toBe('On this device');
     expect(rowSizeWords(row(part('helps', 'n', 0, { size: null })))).toBe('Size not known yet');
-    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 1024 * 1024, files: 3, unsized: 1 } })))).toBe('1 MB or more');
+    // A file whose size is not known: the size that is, alone (Carl, 2026-12-14); none known, that it is not known.
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 1024 * 1024, files: 3, unsized: 1 } })))).toBe('1 MB');
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 0, files: 2, unsized: 2 } })))).toBe('Size not known yet');
+    // A short key-word list is 1 KB, not "0 KB".
+    expect(rowSizeWords(row(part('helps', 'n', 0, { size: { bytes: 204, files: 1, unsized: 1 } })))).toBe('1 KB');
     expect(rowSizeWords(row(part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' })))).toBe('Plays online only');
     // An unknown size makes the total "at least".
     expect(listTotal(listRows([part('helps', 'n', 0, { size: null })], NO_CHOICE, all))).toEqual({ bytes: 0, atLeast: true });
