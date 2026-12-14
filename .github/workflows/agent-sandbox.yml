@@ -14,10 +14,16 @@
 #     Playwright on the local stack, as a coding thread does;
 #   - with the agent team's token: one real Claude session as the user runs a
 #     test, opens a listed page, asks the web researcher, finds no Claude token
-#     in its shell, and writes a file the job reads.
+#     in its shell, and writes a file the job reads;
+#   - started by hand with `phones` (it takes about 70 minutes): the phone
+#     helper (scripts/agent-phones.mjs) refuses a change outside the app's code,
+#     then runs the user's small change in phone-tests.yml of this branch on an
+#     Android emulator and an iPhone simulator, and hands back each phone's
+#     flows and pictures.
 #
-# It holds only the agent team's Claude token, and no production key: nothing
-# here reaches production (scripts/workflows.test.ts).
+# It holds only the agent team's Claude token and, for the phone helper alone,
+# this run's GitHub token; no production key: nothing here reaches production
+# (scripts/workflows.test.ts).
 name: agent-sandbox
 
 on:
@@ -27,9 +33,17 @@ on:
       - .github/workflows/agent-sandbox.yml
       - scripts/agent-sandbox.mjs
       - scripts/agent-web.mjs
+      - scripts/agent-phones.mjs
+      - scripts/agent-phone.mjs
+      - scripts/phone-change.mjs
       - e2e/env.sh
       - e2e/ui-web.sh
   workflow_dispatch:
+    inputs:
+      phones:
+        description: Also run a phone check through the phone helper (about 70 minutes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,7 +55,11 @@ concurrency:
 jobs:
   walls:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.phones && 160 || 60 }}
+    # actions: write is for the phone helper alone (as in the fix job), which holds the token as root.
+    permissions:
+      contents: read
+      actions: write
     env:
       CI: 'true'
       SUPABASE_EXCLUDE: studio,imgproxy,vector,logflare,supavisor
@@ -54,7 +72,8 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts, as the fix job copies them
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/agent-web.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs "$RUNNER_TEMP/watch/"
+          cp -a .git "$RUNNER_TEMP/base.git"
           echo '{"ids":["3f2a9c11-aaaa-bbbb-cccc-000000000001"],"words":["the recording stopped when I locked my phone"]}' > "$RUNNER_TEMP/private.json"
       - name: Make room on the disk
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/lib/android
@@ -68,6 +87,7 @@ jobs:
           node "$RUNNER_TEMP/watch/agent-sandbox.mjs" setup "$GITHUB_WORKSPACE"
           sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/
           sudo install -m 644 "$RUNNER_TEMP/watch/agent-web.mjs" /srv/agent/tools/web.mjs
+          sudo install -m 644 "$RUNNER_TEMP/watch/agent-phone.mjs" /srv/agent/tools/phone.mjs
       - name: Wait for the local stack
         run: |
           bash scripts/ci-background.sh wait stack
@@ -139,6 +159,49 @@ jobs:
             5. Run `UI_WORKERS=1 npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone` (a UI test on the local stack; give it 10 minutes) and note whether it passed. If it fails, note the first error line.
             Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>, "ui": "passed" or the first error line}.
         run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,AGENT_DEBUG_FILE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
+      - name: The phone helper
+        if: inputs.phones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHONE_REPO: ${{ github.repository }}
+          # This branch's phone-tests.yml, which takes the change.
+          PHONE_REF: ${{ github.ref_name }}
+          PHONE_LABEL: sandbox-${{ github.run_id }}
+          BASE_GIT: ${{ runner.temp }}/base.git
+          AGENT_PRIVATE: ${{ runner.temp }}/private.json
+        run: sudo --preserve-env=GH_TOKEN,PHONE_REPO,PHONE_REF,PHONE_LABEL,BASE_GIT,AGENT_PRIVATE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-phones.mjs" start
+      - name: A phone check, as the user
+        if: inputs.phones
+        timeout-minutes: 140
+        run: |
+          as() { sudo -u fixer -H /usr/bin/env -i PATH="$PATH" HOME=/home/fixer bash -c "cd /srv/agent/repo && $1"; }
+          # Refused: a change outside the app's code.
+          as 'echo "// x" >> scripts/phone-change.mjs'
+          if as 'node /srv/agent/tools/phone.mjs start android smoke'; then echo "::error::a change to a script went into the phone tests"; exit 1; fi
+          as 'git checkout -q -- scripts/phone-change.mjs'
+          # Taken: a comment in the app's code, which changes nothing a flow sees.
+          as 'echo "// the fix team machine check" >> apps/mobile/src/config/configCommands.ts'
+          out="$(as 'node /srv/agent/tools/phone.mjs start both smoke')" || { echo "$out"; echo "::error::the phone helper refused the check"; exit 1; }
+          echo "$out"
+          id="$(node -e 'console.log(JSON.parse(process.argv[1]).id)' "$out")"
+          for i in $(seq 1 16); do
+            res="$(as "node /srv/agent/tools/phone.mjs wait $id")" || true
+            state="$(node -e 'try { console.log(JSON.parse(process.argv[1]).state) } catch { console.log("?") }' "$res")"
+            echo "$(date -u +%H:%M) $state"
+            [ "$state" != running ] && break
+          done
+          echo "$res"
+          node -e '
+            const c = JSON.parse(process.argv[1]);
+            const bad = [];
+            if (c.state !== "done") bad.push("state " + c.state + " " + (c.error ?? ""));
+            const phones = c.phones ?? [];
+            if (phones.length !== 2) bad.push(phones.length + " phones in the report");
+            for (const p of phones) if (p.passed < 1) bad.push(p.phone + ": no flow passed");
+            if (!(c.pictures ?? []).length) bad.push("no picture");
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the phone helper ran the change on " + phones.map((p) => p.phone + " (" + p.passed + " passed, " + p.failed + " failed)").join(" and ") + ", with " + c.pictures.length + " pictures in " + c.folder);
+            process.exit(bad.length ? 1 : 0);' "$res"
+          ls -la "$(node -e 'console.log(JSON.parse(process.argv[1]).folder)' "$res")"
       # This test's prompt is fixed and its private words are made up, so its tool calls may show in the log.
       - name: What the session tried
         if: always() && env.HAS_TEAM_TOKEN == 'true'

@@ -467,6 +467,24 @@ own copy of the repository (docs/agent-team.md "The manager's machine"):
   it is refused. Ask it freely: how a library behaves, an error message, a
   known bug, a release note, how others solved the same problem. Read before
   you guess how a library behaves.
+- **Phones.** As a coding thread does, run your change on an Android
+  emulator and an iPhone simulator: `node /srv/agent/tools/phone.mjs start
+  <android|ios|both> [tags]` puts it, as it is now, into the phone tests on
+  GitHub, with only the flows of those tags (smoke, or a flow you add under
+  apps/mobile/test/maestro/flows with a tag of its own). Then run
+  `node /srv/agent/tools/phone.mjs wait <id>` (it waits 9 minutes at most)
+  until the check has ended: 40 to 70 minutes, so work on meanwhile. You get
+  each phone's flows, each failure's error and picture, and the folder of
+  every picture: look at them with Read. Only the app's code
+  (apps/mobile/src, packages/<name>/src) and the phone flows can go; one
+  check at a time, four in a run. Use it when only a phone shows the problem
+  or the fix: a gesture, the keyboard, a native module, a permission, audio,
+  the phone's own layout.
+- **Linear.** `node /srv/agent/tools/linear.mjs ask '<GraphQL query>'
+  ['<variables JSON>']` reads Linear's API (issues, comments, history,
+  projects, cycles), never a mutation, with emails, IP addresses and phone
+  numbers taken out. Read the issues near yours and earlier fixes of the
+  same kind.
 - **Leave only your change.** Before you end, remove test results, logs and
   files you made for yourself from the folder: everything else in it becomes
   the patch.
