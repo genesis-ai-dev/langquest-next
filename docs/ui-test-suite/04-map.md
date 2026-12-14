@@ -633,3 +633,42 @@ Expected:
   doesn't have them." under it; its tile turns green too. It does not stay
   amber at "Only {here} of {total} files". The phone asks for those files
   again a day later.
+
+---
+
+### MAP-037 A book's download list: a type turned off stays behind, and a kept book changes its list
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+A book's download sheet lists the reference material its passages take
+along: a row for each type the admins offer (SETUP-089), with its size and a
+switch. What is switched off does not download, and a kept book can change
+its list later (`docs/offline-content-plan.md` section 2,
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+A book's document is its text and names its recordings, so it comes while
+the passages take either: a Bible's text can be on the device with Bible
+text off, while Bible audio is on (`apps/mobile/src/sources/offlineModel.ts`).
+The web test is in `e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- Alpha recommends a Bible kept in the organization's library, with Luke's
+  text and offline use allowed (the web test's "Test Library Bible", Luke
+  15 only).
+
+Steps:
+1. VIEW (nothing kept): on Alpha's map, tap "Luke", then "Download". Read
+   the sheet.
+2. Turn "Bible text" off, and tap the sheet's "Download".
+3. Wait until nothing is left to come, then tap "Change". Read the sheet.
+4. Turn "Bible text" on and tap "Save". Tap "Change" again.
+
+Expected:
+- Step 1: "Download Luke for offline?", "Recordings for 97 passages", then
+  "Reference material to include" with a row "Bible text", the Bible's name
+  under it, its size and a switch, on. A size is the size that is known,
+  never "or more"; with none known the row says "Size not known yet".
+- Step 2: the switch turns off; the sheet closes and the book downloads.
+- Step 3: "What Luke includes", "What you turn on downloads now. What you
+  turn off is no longer kept, so this device can clear it.", and "Bible
+  text" with its switch off, then "Save" and "Cancel".
+- Step 4: toast "Saved. This device is updating what it keeps."; the sheet
+  shows "Bible text" on, and "On this device" once it is here.
