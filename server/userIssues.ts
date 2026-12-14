@@ -204,6 +204,8 @@ export const NOTE_RESULTS = ['changed', 'answered', 'none'] as const;
 export type NoteResult = (typeof NOTE_RESULTS)[number];
 /** The longest answer a run sends back for an instruction. */
 export const ANSWER_MAX = 1000;
+/** The longest change an answer offers to make (`offer`: the card's "Make this change"). */
+export const OFFER_MAX = 300;
 
 
 // ---- what the workflow sends back (POST /api/user-issues) ----------------------------------------
@@ -385,7 +387,7 @@ export interface Looked {
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
    */
-  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null })[];
+  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null; offer: string | null })[];
   /** What the agent team did with each issue this run wrote a fix for. Absent from a run before the team. */
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
@@ -689,7 +691,10 @@ export function parseLooked(input: unknown): Looked {
     // One general rule the manager learned from the admin's words, for later runs (ops.agent_lessons).
     const lesson = absent(x['lesson']) || x['lesson'] === '' ? null : x['lesson'];
     if (lesson !== null && (typeof lesson !== 'string' || lesson.length > LESSON_MAX || EMAIL.test(lesson))) throw new LookedError(`${where}.lesson: at most ${LESSON_MAX} characters, no address`);
-    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null };
+    // A change the answer found and did not make, in one sentence: the card offers to make it.
+    const offer = absent(x['offer']) || x['offer'] === '' ? null : x['offer'];
+    if (offer !== null && (typeof offer !== 'string' || offer.length > OFFER_MAX || EMAIL.test(offer))) throw new LookedError(`${where}.offer: at most ${OFFER_MAX} characters, no address`);
+    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null, offer: offer as string | null };
   });
   const fixed = new Set<string>();
   const fixes = list(input, 'fixes', LOOKED_MAX.fixes).map((f, n): FixRecord => {
@@ -895,4 +900,41 @@ export function parseSavedLogs(input: unknown): SavedLogs {
     return { key, why: why as SavedLog['why'], logs: kept };
   });
   return { runUrl, logs };
+}
+
+/**
+ * The steps Claude chose for an admin's message, while it works
+ * (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md, migration
+ * 20261214180000_user_issue_note_steps.sql): what Claude read the message as (`kind`, its own words) and
+ * each step with its state. scripts/user-issues-steps.mjs sends them each time Claude changes them.
+ */
+export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'] as const;
+export const NOTE_STEPS_MAX = { steps: 12, words: 120, kind: 80 } as const;
+export interface NoteSteps {
+  runUrl: string;
+  issue: string;
+  kind: string | null;
+  steps: { words: string; state: (typeof STEP_STATES)[number] }[];
+}
+
+/** Claude's steps for an issue's notes, checked. Throws a LookedError for what is wrong. */
+export function parseNoteSteps(input: unknown): NoteSteps {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const issue = input['issue'];
+  if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
+  const kind = absent(input['kind']) || input['kind'] === '' ? null : input['kind'];
+  if (kind !== null && (typeof kind !== 'string' || kind.length > NOTE_STEPS_MAX.kind || EMAIL.test(kind))) throw new LookedError(`kind: at most ${NOTE_STEPS_MAX.kind} characters, no address`);
+  const raw = input['steps'];
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > NOTE_STEPS_MAX.steps) throw new LookedError(`steps: a list of 1 to ${NOTE_STEPS_MAX.steps}`);
+  const steps = raw.map((x, n) => {
+    if (!isObj(x)) throw new LookedError(`steps[${n}]: an object`);
+    const words = x['words'];
+    if (typeof words !== 'string' || !words.trim() || words.length > NOTE_STEPS_MAX.words || EMAIL.test(words)) throw new LookedError(`steps[${n}].words: 1 to ${NOTE_STEPS_MAX.words} characters, no address`);
+    const state = x['state'];
+    if (!(STEP_STATES as readonly unknown[]).includes(state)) throw new LookedError(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
+    return { words: words.trim(), state: state as NoteSteps['steps'][number]['state'] };
+  });
+  return { runUrl, issue, kind: kind as string | null, steps };
 }

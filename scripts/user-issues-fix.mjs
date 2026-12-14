@@ -39,7 +39,7 @@ export const FIX_REFUSED = [
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
 ];
-export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000 };
+export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000, offer: 300 };
 /** The checks the job with no key ran, as it may say them; anything else is "not run". */
 const CHECK_RESULTS = ['passed', 'failed', 'none'];
 export const REPO = 'genesis-ai-dev/langquest-next';
@@ -106,7 +106,17 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+}
+
+/**
+ * A change Claude's answer found and did not make (`offer` in fix.json; 2026-12-14): one line, addresses out, cut
+ * to FIX_LIMITS.offer. The card shows "Make this change" under the answer; the admin's tap sends it back as an
+ * instruction (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
+ */
+export function offerOf(raw) {
+  const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
+  return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
 }
 
 /**
