@@ -35,13 +35,16 @@
 # the video in a checkout with no key and no shell; `check` applies the
 # patch and runs the videos' typecheck and tests with no key at all; `vet`
 # has a second Claude read only the patch, never what was asked; `open` runs
-# nothing of the patch, checks again that it changes only the video and adds
-# no code that reaches outside it, pushes it to tutorial-fix/<id>, opens its
+# nothing of the patch, checks again that it changes only what its fix may
+# and adds no code that reaches outside the films' steps, pushes it to tutorial-fix/<id>, opens its
 # pull request with LangQuest's GitHub App (secrets RELEASE_APP_ID and
 # RELEASE_APP_PRIVATE_KEY, as release-branches.yml), whose pull requests
-# start guardrails, and turns on auto-merge. No person reads it; the merge
-# queue merges it when guardrails pass, and the merge films the video again
-# (tutorials.yml). When Claude finds that the cause is in the app, not the
+# start guardrails, and films the video from that branch as a test
+# (tutorials.yml with test: true, which puts nothing up). `queue` turns on
+# auto-merge once that test film passed, or closes the pull request when it
+# failed; a failed fix is tried again, up to 3 times (decisions.md 186,
+# amended 2026-12-14). No person reads it; the merge queue merges it when
+# guardrails pass, and the merge films the video again (tutorials.yml). When Claude finds that the cause is in the app, not the
 # video, a change a person accepted goes to the agent team (user-issues.yml,
 # docs/agent-team.md), and once its pull request merged, `queue` films the
 # video again with tutorials.yml's workflow_dispatch.
@@ -203,8 +206,11 @@ jobs:
       id-token: write
       pull-requests: write
       checks: read
-      # A fix in the app that merged: its video filmed again now (tutorials.yml's workflow_dispatch).
+      # A fix in the app that merged: its video filmed again now; a fix's test film asked for again
+      # (tutorials.yml's workflow_dispatch); and the test films' runs read.
       actions: write
+    env:
+      HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
     outputs:
       fixes: ${{ steps.queue.outputs.fixes }}
     steps:
@@ -213,10 +219,22 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
+      # Auto-merge for a fix whose test film passed, by LangQuest's GitHub App, so that the merge films the video
+      # (a merge the built-in token makes starts no workflow). It runs only main's own script here.
+      - name: LangQuest's GitHub App
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: What waits
         id: queue
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ steps.app.outputs.token }}
           HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
         run: node scripts/tutorial-review.mjs queue "$RUNNER_TEMP/queue"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -272,6 +290,15 @@ jobs:
             if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.tutorial ?? "") || !/^[a-z]{2,3}(-[A-Z][a-z]{3})?$/.test(language)) process.exit(1);
             console.log(s.tutorial, language)')
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w tutorials.yml -b main -L 10 --json databaseId,conclusion -q '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId' || true)
+          # A try after a test film that failed (decisions.md 186, amended 2026-12-14): that film's pictures and findings.
+          tested=$(node -e '
+            const s = JSON.parse(require("fs").readFileSync(".tutorial-fix/suggestion.json", "utf8"));
+            const m = s.fix?.state === "failed" && /^why=filmHeld\b/.test(s.fix?.note ?? "") ? /\/actions\/runs\/([0-9]{1,20})\b/.exec(s.fix.note) : null;
+            if (m) console.log(m[1])')
+          if [ -n "$tested" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$tested" -q .path 2>/dev/null)" = ".github/workflows/tutorials.yml" ]; then
+            run="$tested"
+            echo "the last try's test film: run $run"
+          fi
           if [ -n "$run" ] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n "tutorials-$language" -D "$RUNNER_TEMP/film" 2>/dev/null; then
             from="$RUNNER_TEMP/film/$language/$video"
             # Each step's picture (NN.png) and what it showed in words (NN.txt).
@@ -349,13 +376,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.patch.outputs.yes == 'true'
         with: { node-version-file: .node-version, package-manager-cache: false }
-      - name: Only the video's own file and its lines
+      - name: Only what a fix may change
         if: steps.patch.outputs.yes == 'true'
         env:
           SUGGESTION: ${{ matrix.suggestion }}
         run: |
-          video=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).tutorial)' "$RUNNER_TEMP/input/$SUGGESTION.json")
-          node scripts/tutorial-review.mjs fix-paths "$RUNNER_TEMP/fix/fix.patch" "$video"
+          node scripts/tutorial-review.mjs fix-paths "$RUNNER_TEMP/fix/fix.patch" "$RUNNER_TEMP/input/$SUGGESTION.json"
       - name: Apply it
         if: steps.patch.outputs.yes == 'true'
         run: |
@@ -448,7 +474,7 @@ jobs:
           retention-days: 7
 
   # Pushes the patch to tutorial-fix/<id>, opens its pull request with
-  # LangQuest's GitHub App and turns on auto-merge, or tells the Worker why
+  # LangQuest's GitHub App and starts its test film, or tells the Worker why
   # there is none (no change needed, no fix, refused, or stopped by the
   # second check). Runs nothing of the patch: no npm, and git runs no hook in
   # a fresh checkout. The push is the built-in token's, which cannot change a
@@ -462,6 +488,8 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
+      # The fix's test film: tutorials.yml on its branch (workflow_dispatch).
+      actions: write
     env:
       HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
     strategy:

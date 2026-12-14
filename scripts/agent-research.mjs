@@ -91,19 +91,18 @@ export function checkReport(raw, context, isFile) {
 
 /** The Linear issue of a recommended item: Claude's words about the code, nothing a person wrote. */
 export function itemDescription(item, run) {
+  // The people first, the code last (docs/card-words.md, "Start from the people").
   return [
-    `Found by the agent team's research (docs/agent-team.md)${item.like ? `: the same mistake as ${item.like}, in another place` : ''}.`,
+    `**What it means for people:** ${item.why}`,
     '',
-    `**What:** ${item.found}`,
+    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs a choice, its card asks a developer.'}`,
     '',
-    `**Why it matters:** ${item.why}`,
+    `**What Claude found in the code:** ${item.found}`,
     '',
     '**Where:**',
     ...item.places.map((p) => `- \`${p}\``),
     '',
-    `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. The same rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs a choice, its card asks a developer.'}`,
-    '',
-    `[The run that found it](${run})`
+    `Found by the agent team's research (docs/agent-team.md)${item.like ? `: the same mistake as ${item.like}, in another place` : ''}. [The run that found it](${run})`
   ].join('\n');
 }
 

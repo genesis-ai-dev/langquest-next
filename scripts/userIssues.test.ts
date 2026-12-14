@@ -84,10 +84,20 @@ describe('user-issues.mjs', () => {
     // No checkout before Claude or the patch's code keeps a token on disk.
     for (const job of ['watch', 'fix', 'check', 'picture', 'vet']) expect(jobs[job]!.match(/actions\/checkout@/g)?.length, job).toBe(jobs[job]!.match(/persist-credentials: false/g)?.length);
     const fix = jobs['fix']!.split(/\n {6}- /);
-    const claude = fix.find((s) => s.includes('anthropics/claude-code-action'))!;
-    // The issue manager starts its workers with the Agent tool; they have its tools and no more. It checks its card's words itself.
-    expect(claude).toContain('--allowedTools "Read,Glob,Grep,Edit,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*),Bash(node /home/runner/work/_temp/watch/card-words.mjs:*)"');
+    // The issue manager works as a coding thread does, as a user of its own with no key, no sudo and no Docker
+    // (scripts/agent-sandbox.mjs, docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md). Its
+    // helpers have its tools. It checks its card's words itself.
+    expect(jobs['fix']).not.toContain('anthropics/claude-code-action');
+    const claude = fix.find((s) => s.startsWith('name: The issue manager writes a fix'))!;
+    expect(claude).toContain('"$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"');
+    expect(claude).toContain('AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
     expect(claude).toContain('card-words.mjs .user-issues/fix.json');
+    // The user, its firewall and its proxy come before Claude; the user's programs stop before the patch is read.
+    const at = (name: string) => fix.findIndex((s) => s.startsWith(`name: ${name}`));
+    expect(at('Claude Code, and the manager')).toBeLessThan(at('The issue manager writes a fix'));
+    expect(at("The manager's firewall and proxy")).toBeLessThan(at('The issue manager writes a fix'));
+    expect(at("The manager's programs and proxy, stopped")).toBeLessThan(at('The change, as a patch'));
+    expect(fix[at("The manager's programs and proxy, stopped")]).toContain('find /srv/agent/repo/.user-issues -type l -delete');
     expect(claude).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
     // The key reads the issue before Claude; the patch is taken with the scripts and repository copied before it.
     expect(fix.findIndex((s) => s.includes('LINEAR_API_KEY'))).toBeLessThan(fix.indexOf(claude));
@@ -116,8 +126,9 @@ describe('user-issues.mjs', () => {
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
     // The agent team signs in with its own token, billed to the organization; without it, it does nothing.
+    expect(jobs['fix']).toContain('AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(jobs['vet']).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
     for (const job of ['fix', 'vet']) {
-      expect(jobs[job], job).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
       expect(jobs[job], job).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
     }
     expect(jobs['research']).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
@@ -181,7 +192,8 @@ describe('user-issues.mjs', () => {
     expect(watchSteps.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(look);
     expect(watchSteps.find((s) => s.includes('file .user-issues'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
     expect(jobs['fix']).toContain('run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
-    expect(jobs['fix']).toContain('max-parallel: 1');
+    // Each manager has a machine of its own and a coding thread's time, so the issues of a run go side by side.
+    expect(jobs['fix']).toContain('max-parallel: 3');
     // The checks hold no secret and share no cache that the patch could write to; setup-node caches on
     // its own when package.json names a packageManager, so the job turns that off (decisions.md 247).
     // The paths are refused before anything of the patch runs.
@@ -223,11 +235,16 @@ describe('user-issues.mjs', () => {
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
     for (const name of ['watch', 'fix']) {
       const steps = jobs[name]!.split(/\n {6}- /);
-      const claude = steps.find((s) => s.includes('anthropics/claude-code-action'))!;
-      const copy = steps.findIndex((s) => /cp scripts\/.*scripts\/prod-read\.mjs scripts\/prod-read-relay\.mjs "\$RUNNER_TEMP\/watch\/"/.test(s));
+      const claude = steps.find((s) => s.includes('anthropics/claude-code-action') || s.startsWith('name: The issue manager writes a fix'))!;
+      const copy = steps.findIndex((s) => /cp scripts\/.*scripts\/prod-read\.mjs scripts\/prod-read-relay\.mjs (scripts\/[\w.-]+ )*"\$RUNNER_TEMP\/watch\/"/.test(s));
       expect(copy, name).toBeGreaterThanOrEqual(0);
       expect(copy, name).toBeLessThan(steps.indexOf(claude));
-      expect(claude).toContain('Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)');
+      // The watch's Claude may run only the copy; the manager, as its own user, the copy put where it can read it.
+      if (name === 'watch') expect(claude).toContain('Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)');
+      else {
+        expect(claude).toContain('node /srv/agent/tools/prod-read.mjs "select ..."');
+        expect(jobs[name]).toContain('sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/');
+      }
       expect(claude).not.toContain('Bash(node scripts/');
       expect(claude).toMatch(/Never copy a row of (its|an) answer into what you write\./);
       expect(claude).toContain('prod-read.mjs --logs <source>');
@@ -239,7 +256,7 @@ describe('user-issues.mjs', () => {
     // The fix job: the reads the plan named also run in the step before Claude (fix-context, from the checkout
     // before Claude), and Claude reads their answers.
     const fixSteps = jobs['fix']!.split(/\n {6}- /);
-    const manager = fixSteps.find((s) => s.includes('anthropics/claude-code-action'))!;
+    const manager = fixSteps.find((s) => s.startsWith('name: The issue manager writes a fix'))!;
     const context = fixSteps.findIndex((s) => s.includes('node scripts/user-issues.mjs fix-context'));
     expect(context).toBeGreaterThanOrEqual(0);
     expect(context).toBeLessThan(fixSteps.indexOf(manager));
