@@ -32,18 +32,37 @@ export interface PushCounts {
   receiptErrors: number;
   /** 1 when Expo's receipts could not be read this pass (they are read again next time). */
   receiptsError: number;
+  /**
+   * Expo's own error codes for the sends and receipts that failed, counted (InvalidCredentials, MessageTooBig ...).
+   * Without them the records said only "receipt error": on LAN-380 every alert ever sent, 114 to one iPhone, failed
+   * at the receipt, and nobody could say why. Only a code of Expo's documented form is kept, never a message.
+   */
+  errors: Record<string, number>;
+}
+
+/** An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`. */
+export function expoErrorCode(details: unknown): string {
+  const code = (details as { error?: unknown } | null | undefined)?.error;
+  return typeof code === 'string' && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : 'other';
 }
 
 /**
  * What a pass that did not do all its work says went wrong: the failure most
- * of its sends ended in, or `receipts_unread` when every send went and only
- * Expo's receipts could not be read. Null for a pass with nothing wrong.
+ * of its sends ended in (with Expo's code for a refused send), then
+ * `receipt_error:<Expo's code>` when Expo took an alert but says the phone did
+ * not get it, or `receipts_unread` when every send went and only Expo's
+ * receipts could not be read. Null for a pass with nothing wrong.
  */
 export function pushFailureClass(p: PushCounts): string | null {
+  const expo = Object.entries(p.errors ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    const top = Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+    return top === 'ticket_error' && expo ? `ticket_error:${expo}` : top;
   }
+  // Expo took the alert and the phone never got it. Until LAN-380 such a pass said "ok", so 114 alerts that never
+  // arrived left no failure on the dashboard.
+  if (p.receiptErrors > 0) return `receipt_error:${expo ?? 'other'}`;
   return p.receiptsError ? 'receipts_unread' : null;
 }
 
@@ -100,8 +119,9 @@ const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
 export async function deliverPushes(service: SupabaseClient, fetcher = fetch): Promise<PushCounts> {
   const counts: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, errors: {}
   };
+  const note = (details: unknown) => { const c = expoErrorCode(details); counts.errors[c] = (counts.errors[c] ?? 0) + 1; };
   const claimed = await service.rpc('claim_notification_pushes');
   check(claimed, 'claim_notification_pushes');
   const results: { id: string; error: PushError | null }[] = [];
@@ -159,7 +179,10 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         } else if (ticket?.details?.error === 'DeviceNotRegistered') {
           check(await service.from('push_tokens').delete().eq('token', token), 'push_tokens');
           counts.unregistered += 1;
-        } else error = 'ticket_error';
+        } else {
+          error = 'ticket_error';
+          note(ticket?.details);
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -208,6 +231,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
       hasNot.push(receipt.ticket_id);
     } else if (status.status === 'error') {
       counts.receiptErrors += 1;
+      note(status.details);
       back.push({ id: receipt.notification_id, error: 'receipt_error' });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
