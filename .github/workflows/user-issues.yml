@@ -280,7 +280,9 @@ jobs:
       - name: Claude's steps, live on the card
         env:
           ISSUE: ${{ matrix.issue }}
-        run: node "$RUNNER_TEMP/watch/user-issues-steps.mjs" start .user-issues/steps.json "$ISSUE" "$RUNNER_TEMP/notes.json"
+          # Where the manager writes its steps: in the checkout it works in.
+          STEPS_FILE: ${{ github.workspace }}/.user-issues/steps.json
+        run: node "$RUNNER_TEMP/watch/user-issues-steps.mjs" start "$STEPS_FILE" "$ISSUE" "$RUNNER_TEMP/notes.json"
       - name: The issue manager writes a fix
         id: manager
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296

@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hasMessage, sendIfChanged, STEP_STATES, STEPS_MAX, stepsOf } from './user-issues-steps.mjs';
+import { hasMessage, readSteps, sendIfChanged, STEP_STATES, STEPS_FILE_MAX, STEPS_MAX, stepsOf } from './user-issues-steps.mjs';
 import { checkFix, offerOf } from './user-issues-fix.mjs';
 import { NOTE_STEPS_MAX, STEP_STATES as SERVER_STATES, OFFER_MAX } from '../server/userIssues';
 
@@ -47,6 +47,17 @@ describe('user-issues-steps.mjs', () => {
     const failing = async () => { throw new Error('HTTP 502'); };
     writeFileSync(path, JSON.stringify({ kind: 'a question', steps: [{ words: 'Answer the question', state: 'done' }] }));
     expect(await sendIfChanged(path, 'LAN-385', last, failing)).toBe(last);
+  });
+
+  it('never follows a link Claude made, and refuses a file too large', () => {
+    const d = dir();
+    const secret = join(d, 'token.json');
+    writeFileSync(secret, JSON.stringify({ kind: 'secret', steps: [{ words: 'the runner token', state: 'done' }] }));
+    symlinkSync(secret, join(d, 'steps.json'));
+    expect(readSteps(join(d, 'steps.json'))).toBeNull();
+    expect(readSteps(secret)).not.toBeNull();
+    writeFileSync(join(d, 'big.json'), JSON.stringify({ kind: 'x', steps: [{ words: 'y'.repeat(STEPS_FILE_MAX), state: 'done' }] }));
+    expect(readSteps(join(d, 'big.json'))).toBeNull();
   });
 
   it('starts only in a run with an admin\'s message', () => {

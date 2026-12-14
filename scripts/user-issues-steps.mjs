@@ -14,13 +14,14 @@
 // run took.
 //
 //   node user-issues-steps.mjs start <steps.json> <LAN-1> <notes.json>
+//                                    (<steps.json>: where Claude writes the file; STEPS_FILE in the workflow)
 //                                    starts it in the background, when notes.json (FIX_NOTES) names an
 //                                    admin's message: a run with none has no steps to show
 //   node user-issues-steps.mjs stop                          sends the file a last time, and stops it
 //
 // It stops itself after STEPS_MINUTES (45: the fix job's limit is 40).
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -55,9 +56,29 @@ export function stepsOf(raw) {
   return { kind: oneLine(raw.kind, STEPS_MAX.kind) || null, steps };
 }
 
-/** Reads the file; null when it is not there or does not read as JSON yet (Claude may be writing it). */
-function readSteps(path) {
-  try { return stepsOf(JSON.parse(readFileSync(path, 'utf8'))); } catch { return null; }
+/** The most the file may hold: 12 steps of 120 characters, and room for JSON. */
+export const STEPS_FILE_MAX = 16 * 1024;
+
+/**
+ * Reads the file; null when it is not there, is not a plain file (a link Claude made to a file of the runner's),
+ * is too large, or does not read as JSON yet (Claude may be writing it). This process runs as the runner, so
+ * it never follows a link: it opens the path with O_NOFOLLOW and checks what it opened.
+ */
+export function readSteps(path) {
+  let fd = null;
+  try {
+    if (!lstatSync(path).isFile()) return null;
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.size > STEPS_FILE_MAX) return null;
+    const buf = Buffer.alloc(st.size);
+    readSync(fd, buf, 0, st.size, 0);
+    return stepsOf(JSON.parse(buf.toString('utf8')));
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
 }
 
 /** Sends the steps when they changed since the last send; returns what was sent last. */
