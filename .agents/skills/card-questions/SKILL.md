@@ -69,7 +69,11 @@ day ...". Files and lines come last.
    phone it is. The store review account (and Google Play's robot that signs
    in with it on every Android build), Claude's test account and developers'
    builds are not people in the field (`docs/diagnostics.md`, "Who hit it").
-5. When the answer needs public facts (a price, a plan's limits, a
+5. When the answer says why something happens, say whether the cause is
+   proven, with the proof in numbers, or what is still not shown and what
+   would show it (docs/card-words.md, "Find, prove and explain the
+   cause"). Never write a guess as a cause.
+6. When the answer needs public facts (a price, a plan's limits, a
    provider's choices), do not guess and do not answer from memory. Put what
    to look up in `web` (below). A second step, with the web, finishes the
    answer from your draft.

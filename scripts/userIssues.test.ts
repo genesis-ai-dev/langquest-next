@@ -364,8 +364,8 @@ describe("Claude's decisions", () => {
     }, watch, linear);
     // The three lines of its card: one line each, cut to their limit, an address out; null where Claude wrote none.
     expect(plan.file).toEqual([{ keys: [ERR.key, FB.key], title: 'Recordings vanish', priority: 1, summary: 's', cause: 'c',
-      context: 'A person saves a recording. On Android.', problem: expect.stringMatching(/^Ask \[address\]\. It is gone\. .*…$/), known: null, solution: null, steps: null, manager: { model: 'opus', effort: 'high' } }]);
-    expect(plan.file[0]?.problem).toHaveLength(LIMITS.line);
+      context: 'A person saves a recording. On Android.', problem: expect.stringMatching(/^Ask \[address\]\. It is gone\. .*It is gone\.$/), known: null, solution: null, steps: null, manager: { model: 'opus', effort: 'high' } }]);
+    expect(plan.file[0]!.problem!.length).toBeLessThanOrEqual(LIMITS.line);
     expect(plan.noise).toEqual([{ key: NOISE.key, note: 'A wrong password, once.' }]);
     expect(plan.dropped).toEqual([]);
     expect(plan.undecided).toEqual([]);

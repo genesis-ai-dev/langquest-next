@@ -74,6 +74,12 @@ paths of the repository, such as `apps/web/worker/index.ts:88`.
   and checks the package and the versions against `facts.md`. Keep what you
   can show. Make an item "watch" when you cannot show it. Remove it when it
   is wrong.
+- Keep the rules for a cause on a card (docs/card-words.md, "Find, prove
+  and explain the cause", Caleb Koster on LAN-380): every number and every
+  "all", "none" or "only" in an item comes from what you read; say what the
+  part does for the person; follow the person's goal to its end before you
+  recommend a change, and say what else stands in the way; and say what is
+  still not shown, with what would show it.
 - An item found before keeps its `tag`, so it is not shown two times. Do
   not recommend again an item that was rejected, unless something new
   happened (a new version, a new hole, new code). Then say what is new in

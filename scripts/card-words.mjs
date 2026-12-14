@@ -29,7 +29,33 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'solution', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'plain', 'answer', 'caption'];
+
+/**
+ * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
+ * (Caleb Koster, 2026-12-14, on LAN-380: "ideally the card shouldn't even be that long"). The card he approved had 130.
+ */
+export const CARD_FACE_WORDS = 150;
+
+/** The verdicts of a manager who proved the cause: its card says the cause (docs/card-words.md, "Find, prove and explain the cause"). */
+const PROVEN = ['fix', 'review', 'decision', 'not_a_bug'];
+
+/**
+ * What the card of an issue manager who proved the cause lacks (docs/card-words.md, "Find, prove and explain the cause"):
+ * the card itself, its cause line (`known`), the proof in numbers in it, and a face short enough to read at once.
+ */
+export function causeProblems(fix) {
+  if (!PROVEN.includes(fix.verdict)) return [];
+  const card = fix.card && typeof fix.card === 'object' && !Array.isArray(fix.card) ? fix.card : null;
+  if (!card) return ['card: Missing. You proved the cause: write the card again, with the cause in `known`, as the skill\'s part "The card" says.'];
+  const out = [];
+  const known = String(card.known ?? '').trim();
+  if (!known) out.push('card.known: Missing. Write the cause you proved, then the proof: what the records or a test show, in numbers.');
+  else if (fix.verdict !== 'not_a_bug' && !/\d/.test(known)) out.push('card.known: Gives no proof in numbers. Say how many records, people, phones or versions show the cause, and since when.');
+  const face = [card.problem, card.known, card.also, card.solution, fix.why].reduce((n, t) => n + wordsOf(String(t ?? '')).length, 0);
+  if (face > CARD_FACE_WORDS) out.push(`card: The card shows ${face} words (problem, known, also, solution and why). Use ${CARD_FACE_WORDS} or fewer: keep one fact for each line, and put the rest under Details.`);
+  return out;
+}
 
 /** Words that are the names of things and look like code: allowed. */
 const NAMES = /^(iPhone|iPad|iOS|iPadOS|macOS|eSIM|YouTube|LangQuest|GitHub|TestFlight|WhatsApp|PowerPoint|JavaScript|OpenAI)$/;
@@ -94,7 +120,7 @@ export const PEOPLE = ['translator', 'reviewer', 'consultant', 'checker', 'back 
 export const DAILY = ['record', 'recording', 'part', 'passage', 'verse', 'chapter', 'book', 'bible', 'translation', 'translate', 'review', 'check',
   'feedback', 'note', 'key word', 'question', 'work', 'download', 'upload', 'sync', 'share', 'play', 'listen', 'audio', 'video', 'tutorial',
   'language', 'project', 'invite', 'join', 'sign in', 'sign-in', 'account', 'password', 'email', 'name', 'phone', 'app', 'export', 'publish',
-  'reference', 'study guide', 'screen', 'dashboard', 'issue', 'fix', 'release', 'update', 'store', 'data', 'privacy'];
+  'reference', 'study guide', 'screen', 'dashboard', 'issue', 'fix', 'release', 'update', 'store', 'data', 'privacy', 'notification', 'alert', 'inbox'];
 
 /** The first word of `list` in `text`: whole words, any case, with the endings of a plural or a verb. */
 const said = (list, text) => list.find((w) => new RegExp(`\\b${w.replace(/ /g, '\\s+')}(?:s|es|ed|d|ing|ings|'s|s')?\\b`, 'i').test(text));
@@ -256,7 +282,7 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
   const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
-  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
