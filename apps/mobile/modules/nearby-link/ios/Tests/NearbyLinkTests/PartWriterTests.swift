@@ -78,6 +78,37 @@ final class PartWriterTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: t.path))
   }
 
+  /** Why: asking an iPhone what its disk has free at every 64 KB took longer than the write; the floor must still hold against the file's own bytes. */
+  func testAsksTheDiskOnlyEachSoManyBytesAndStillHoldsItsFloor() throws {
+    let t = target()
+    let r = root!
+    let free = Locked<Int64>(30_000)
+    let asked = Locked(0)
+    let disk: (URL) -> Int64 = { _ in
+      asked.with { $0 += 1 }
+      return free.get
+    }
+    let w = try PartWriter(t, roots: [r], maxBytes: 100_000, minFreeBytes: 500, freeBytes: disk, freeEvery: 4_000)
+    try w.begin(20_000)
+    XCTAssertEqual(1, asked.get)
+    // Under `freeEvery` since the disk was asked: nothing asked, and what it said less what was written stands in.
+    for _ in 0..<3 { try w.write([UInt8](repeating: 0, count: 1_000)) }
+    XCTAssertEqual(1, asked.get)
+    // Past it: asked again. Something else has filled the disk meanwhile.
+    free.set(3_000)
+    try w.write([UInt8](repeating: 0, count: 2_000))
+    XCTAssertEqual(2, asked.get)
+    // The reckoning would refuse (3,000 less 2,000 written less 1,000 is under 500): the disk is asked before a write is refused.
+    free.set(1_000)
+    expectCode(NearbyCode.FILE_NO_SPACE) { try w.write([UInt8](repeating: 0, count: 1_000)) }
+    XCTAssertEqual(3, asked.get)
+    // And it is believed when it has more than the reckoning (something else was deleted).
+    free.set(50_000)
+    try w.write([UInt8](repeating: 0, count: 1_000))
+    XCTAssertEqual(4, asked.get)
+    w.discard()
+  }
+
   func testRefusesAFileThatIsNotTheSizeAnnounced() throws {
     let r = root!
     let w = try PartWriter(target(), roots: [r], maxBytes: 100, minFreeBytes: 0)
