@@ -375,7 +375,8 @@ describe('the cards', () => {
     expect(open).toMatch(/<div class="said claude"><p><strong>Claude reads it at the next run of the watch, at about \d{1,2}:[0-5]\d\b[^<]*<\/strong><\/p><\/div>/);
     expect(open).toContain('<textarea id="uin-LAN-9"');
     expect(open).toContain('data-uinote="LAN-9">Send to Claude</button>');
-    expect(open).toContain('placeholder="Send another instruction…"');
+    expect(open).toContain('placeholder="Send another message…"');
+    expect(open).not.toContain('Make this change');
     // An instruction that waits: Claude acts next, in the tab the issue is in.
     expect(open).toContain('data-tab="you"');
     expect(open).toContain('<span class="ipill claude">Claude acts next</span>');
@@ -389,6 +390,17 @@ describe('the cards', () => {
     draw.fixes(null);
   });
 
+
+  it('offers the change Claude\'s answer found under the newest answer only (2026-12-14)', () => {
+    const note = (over: Row = {}): Row => ({ at: '2026-12-14T17:05:00Z', text: 'Is the delete on another thread?', state: 'answered', answeredAt: '2026-12-14T17:10:00Z', result: 'answered', answer: 'No. It already runs off the screen\'s thread.', pr: null, runUrl: null, ...over });
+    const offer = 'Hide the old rows at once when the <language> opens.';
+    const html = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note({ offer })] } });
+    expect(html).toContain('<div class="ioffer"><p>Hide the old rows at once when the &#60;language&#62; opens.</p><button type="button" class="primary" data-uioffer="LAN-9">Make this change</button></div>');
+    expect(html).toContain('placeholder="Send another message…"');
+    // A message after the answer: the offer is not the newest word any more.
+    const later = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes: { 'LAN-9': [note({ offer }), note({ text: 'Thanks.', state: 'waiting', answeredAt: null, result: null, answer: null, at: '2026-12-14T17:20:00Z' })] } });
+    expect(later).not.toContain('Make this change');
+  });
   it('says Claude starts now when the Worker started the watch at once, and the watch time when it did not', () => {
     const at = new Date().toISOString();
     const notes = { 'LAN-9': [{ at, text: 'Close it.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null }] };

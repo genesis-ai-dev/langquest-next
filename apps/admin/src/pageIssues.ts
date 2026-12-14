@@ -120,6 +120,8 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .said pre code { background: none; border: 0; padding: 0; }
 .said pre .copy { position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
 .talk small { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; } .talk small.you { justify-self: end; }
+.ioffer { justify-self: start; max-width: min(560px, 88%); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; margin: 2px 0 4px; padding: 10px 12px 10px 14px; border: 1px dashed var(--primary); border-radius: 12px; font-size: 13.5px; line-height: 1.4; }
+.ioffer p { margin: 0; color: var(--ink); } .ioffer button { min-height: 48px; padding: 0 16px; border-radius: 10px; }
 .tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t b" "s s"; gap: 6px 10px; align-items: end; }
 .tell textarea { grid-area: t; min-height: 52px; background: var(--card); font-size: 14px; border-radius: 12px; resize: vertical; }
 .tell small { grid-area: s; font-size: 12px; color: var(--muted); } .tell button { grid-area: b; min-height: 52px; padding: 0 18px; border-radius: 12px; }
@@ -684,7 +686,7 @@ function issueTalk(r, notes, at) {
   if (!r.issue || !notes) return '';
   const list = notes[r.issue] || [];
   // A message sent from this page that the server does not hold yet (pageSends.ts notesWithSends): sending, or refused.
-  const talk = list.map((n) => {
+  const talk = list.map((n, i) => {
     if (n.local && n.state === 'sending') return '<p class="said you sending">' + esc(n.text) + '</p><small class="you sending">Sending…</small>';
     if (n.local && n.state === 'refused') return '<p class="said you refused">' + esc(n.text) + '</p><small class="you">Not sent</small>' +
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + n.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
@@ -699,14 +701,26 @@ function issueTalk(r, notes, at) {
     // The steps Claude took on it (pageSteps.ts), from the instruction to the answer.
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);
     return '<p class="said you">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + (steps.length ? tlineHtml(steps) : '') +
-      '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>';
+      '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>' +
+      (offerShown(list, i) ? offerHtml(r.issue, n.offer) : '');
   }).join('');
   const id = esc(r.issue), busy = list.some((n) => n.local && n.state === 'sending');
   // The box is on every card, also when Linear closed the issue: an instruction opens it again in Linear
   // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
   return (talk ? '<div class="talk">' + talk + '</div>' : '') +
-    '<div class="tell"><textarea id="uin-' + (at ? esc(at) + '-' : '') + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (list.length ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
+    '<div class="tell"><textarea id="uin-' + (at ? esc(at) + '-' : '') + id + '" maxlength="2000" rows="3" aria-label="Your words to Claude"' + (busy ? ' readonly' : '') + ' placeholder="' + (list.length ? 'Send another message…' : 'Ask Claude, or tell it what to do…') + '"></textarea>' +
       '<small>' + (r.closedAt ? 'Sending it opens ' + id + ' again in Linear. ' : '') + (startsNow() ? 'Claude starts on it when you send it.' : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') + '</small><button type="button" class="primary" data-uinote="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+}
+/**
+ * A change Claude's answer found and did not make (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md):
+ * under the newest answer only, while no message after it waits. The tap sends it back to Claude as a message.
+ */
+function offerShown(list, i) {
+  const n = list[i];
+  return !!(n && n.state === 'answered' && n.offer && i === list.length - 1);
+}
+function offerHtml(issue, offer) {
+  return '<div class="ioffer"><p>' + esc(offer) + '</p><button type="button" class="primary" data-uioffer="' + esc(issue) + '">Make this change</button></div>';
 }
 /** A place in the code as a link to that file on main, at its line. */
 function placeLink(place) {
@@ -784,6 +798,16 @@ document.addEventListener('click', (e) => {
   const text = String((box || {}).value || '').trim();
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'user-issue-note', issue: b.dataset.uinote, text: text.slice(0, 2000) }, b, { talk: { key: 'issue:' + b.dataset.uinote, text: text.slice(0, 2000), box: box && box.id } });
+});
+
+// "Make this change" under Claude's answer: the change it named, sent back to it as a message, from the card's box.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-uioffer]');
+  if (!b) return;
+  const said = b.parentElement && b.parentElement.querySelector('p');
+  const text = ('Make this change: ' + String(said ? said.textContent : '').trim()).slice(0, 2000);
+  const box = (b.closest('.icard') || document).querySelector('.tell textarea');
+  perform({ kind: 'user-issue-note', issue: b.dataset.uioffer, text }, b, { talk: { key: 'issue:' + b.dataset.uioffer, text, box: box && box.id } });
 });
 
 // ---- a question about a tutorial video (sources/videos.ts AdminItem), in the same card ----

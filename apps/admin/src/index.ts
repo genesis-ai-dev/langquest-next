@@ -16,7 +16,7 @@ import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
 import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
-import { claudeRun, runAsk } from './sources/claudeRun';
+import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
@@ -318,7 +318,12 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     const ask = runAsk(url.searchParams);
     if ('error' in ask) return json(ask, 400);
     try {
-      return json(await claudeRun(env, ask));
+      // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
+      const [run, plan] = await Promise.all([
+        claudeRun(env, ask),
+        withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [ask.issue, new Date(ask.since).toISOString()])).then(planOf).catch(() => null)
+      ]);
+      return json({ ...run, plan });
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }

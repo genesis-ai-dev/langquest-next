@@ -1,4 +1,4 @@
-import { evidenceAsked, LookedError, parseLooked, PLAN_TRIES, parseSavedLogs, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, LookedError, parseLooked, parseNoteSteps, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
@@ -63,6 +63,8 @@ export interface UserIssuesDeps {
   logs(issue: string): Promise<(SavedLog & { at: string; runUrl: string | null })[]>;
   /** Keeps the logs a run read; returns how many kinds were kept. */
   logsSaved(saved: SavedLogs): Promise<number>;
+  /** Keeps the steps Claude chose for an issue's notes in this run; returns how many notes got them. */
+  noteSteps(steps: NoteSteps): Promise<number>;
   looked(looked: Looked): Promise<{ looked: number; grew: number; closed?: number; reopened?: number; taken?: number; answered?: number; fixes?: number; research?: number; handed?: number; tried?: number }>;
   record(run: JobRun): Promise<void>;
   now(): number;
@@ -119,6 +121,17 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
     }
     if (!saved.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
     return json(200, { saved: saved.logs.length ? await deps.logsSaved(saved) : 0 });
+  }
+  // The steps Claude chose for an admin's message, while it works (scripts/user-issues-steps.mjs).
+  if (new URL(request.url).searchParams.get('steps') === '1') {
+    let steps: NoteSteps;
+    try {
+      steps = parseNoteSteps(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!steps.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    return json(200, { kept: await deps.noteSteps(steps) });
   }
   let looked: Looked;
   try {
@@ -205,6 +218,15 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
     logsSaved: async (saved) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_saved', { p: saved });
       if (error) throw new Error(`ops_user_issue_logs_saved: ${error.message}`);
+      return Number(data) || 0;
+    },
+    noteSteps: async (steps) => {
+      // Before its migration is there, the steps are not kept: the card shows the run's stages, as before.
+      const { data, error } = await serviceClient(env).rpc('ops_user_issue_note_steps', { p: steps });
+      if (error) {
+        console.error(`ops_user_issue_note_steps: ${error.code ?? 'unknown'}`);
+        return 0;
+      }
       return Number(data) || 0;
     },
     research: async () => {
