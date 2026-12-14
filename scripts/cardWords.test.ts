@@ -84,6 +84,18 @@ describe('the checks that make Claude mend its words', () => {
     expect(run('good.json')).toBe(0);
   });
 
+  it('holds the issue manager\'s choice to card words and a length the card shows whole, with no "Let\'s say"', () => {
+    // LAN-380's choice, as the issue manager wrote it on 2026-12-04, with its end: 111 words, kept to 600 characters, so the card ended "3. Keep…".
+    const long = 'Android phones cannot turn on notifications. The Android app has no link to a Google push project, so Google refuses each phone. '
+      + 'Only a person can make that project and its keys. Choose one: 1. Recommended: make a Google push project for the Android app. Add its settings file to the app. '
+      + 'Give its server key to the service that sends our push messages. Then make a new Android store build. Claude then reads the records and confirms that Android '
+      + 'phones turn on notifications. 2. Hide the Notifications switch on Android until you do option 1. Claude then writes that change for your review. 3. Keep the switch as it is.';
+    expect(fileProblems({ verdict: 'decision', why: long })).toEqual(['why: Has 111 words. Use 70 or fewer here; put the rest under Details.']);
+    expect(fileProblems({ verdict: 'decision', why: 'A reviewer on Android cannot turn on alerts. Choose: remove the switch, or make a Google push project.' })).toEqual([]);
+    // A research item's why is still a people line that starts with a case.
+    expect(fileProblems({ items: [{ why: 'The server job image can change under us.' }] }).some((p) => /Let's say/.test(p))).toBe(true);
+  });
+
   it('lists a tutorial suggestion\'s words that break the standard, but not its part for the fix', () => {
     const review = { suggestions: [{ title: 'Say Done, not Save, in step 9', detail: 'Step 9 says Save. The button says Done.\nFor the fix: e2e/tutorials/record-a-passage.ts step 9 `say`.' },
       { title: 'Fix status-fr.json', detail: 'It is drawn by film.ts.' }] };

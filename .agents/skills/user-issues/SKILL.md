@@ -662,11 +662,13 @@ With the verdict, `fix.json` also holds:
 - `cause` (at most 600 characters): the root cause, with the file and line.
 - `proof` (at most 400): the test in your change that fails without the fix,
   and what it shows. With no such test, the change waits for a developer.
-- `why` (at most 600): for every verdict but `fix`, what the developer must
+- `why` (at most 70 words): for every verdict but `fix`, what the developer must
   read, decide or find out, in ASD-STE100 Simplified Technical English. It
   goes on the card under "Claude needs your choice" or the gate's reason,
   so it follows "Words on a card" below: never a read, a token or a file
-  path, and never a step that Claude can do itself.
+  path, and never a step that Claude can do itself. `card-words.mjs`
+  counts its words: a longer `why` is cut at the last sentence that fits,
+  and the card loses the rest (LAN-380's card ended "3. Keep…").
 - `twins` (at most 1000): the other places with the same mistake that you
   did not fix, each with its file and line and why you left it, or left out
   when there are none. Fix each place your twin finder found in this same

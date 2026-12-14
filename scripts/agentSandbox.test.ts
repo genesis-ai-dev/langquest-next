@@ -76,6 +76,12 @@ describe('the manager\'s session', () => {
     expect(claudeArgs({ prompt: 'p', model: 'sonnet', effort: 'max', resume: 'abc-123' }).slice(-2)).toEqual(['--resume', 'abc-123']);
   });
 
+  it('gets the repository\'s rules in its system prompt, as a coding thread does', () => {
+    const args = claudeArgs({ prompt: 'p', model: 'opus', effort: 'high', rules: 'THE RULES' });
+    expect(args[args.indexOf('--append-system-prompt') + 1]).toBe('THE RULES');
+    expect(claudeArgs({ prompt: 'p', model: 'opus', effort: 'high' })).not.toContain('--append-system-prompt');
+  });
+
   it('gets an environment built from nothing: no token, no runner variable, the proxy for the web only', () => {
     const before = { ...process.env };
     process.env['ACTIONS_ID_TOKEN_REQUEST_TOKEN'] = 'x';

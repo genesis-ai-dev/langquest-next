@@ -243,14 +243,23 @@ export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   });
 }
 
+/** The issue manager's fix.json (the user-issues skill, "Writing a draft fix"): its verdict is a word of the team's. */
+export const isFixFile = (value) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.verdict === 'string';
+
 /**
  * The problems in a JSON value's card texts, each as one line: where, then what to do. With the people rule (the
  * default), each line of PEOPLE_FIELDS starts from the people too.
  */
 export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}) {
-  const words = cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`));
+  const fix = isFixFile(value);
+  // The issue manager's `why` stands on the card under "Claude needs your choice" or the reason it waits: card words,
+  // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
+  const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
+    ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision];
   if (!people) return words;
-  const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ text }) => wordsOf(text).length > 2);
+  // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
+  const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
   return [...words, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
 }
 
