@@ -353,7 +353,8 @@ async function run() {
     path: process.env.AGENT_PATH || process.env.PATH,
     stack: stackEnv(readStatus(process.env.AGENT_STACK_STATUS)),
     relay: process.env.PROD_READ_RELAY || '',
-    extra: { AGENT_WEB: WEB_URL }
+    // scripts/local-supabase.ts reads the stack's status there, in place of asking Docker.
+    extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
   });
   const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME });
   const minutes = Math.max(1, Math.min(300, Number(process.env.AGENT_MINUTES) || 100));

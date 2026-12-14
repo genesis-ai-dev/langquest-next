@@ -297,7 +297,8 @@ jobs:
         run: |
           bash scripts/ci-background.sh wait stack
           npx supabase status -o json 2>/dev/null | sed -n '/^{/,$p' | sudo tee /srv/agent/stack.json > /dev/null
-          sudo chmod 600 /srv/agent/stack.json
+          # The local stack's own keys, which the manager's tests need; nothing of production.
+          sudo chown root:fixer /srv/agent/stack.json && sudo chmod 640 /srv/agent/stack.json
       # Production reads while Claude runs: Claude has no OIDC token, so a relay holds it and passes only
       # reads to the read gate, as agent_reader (docs/production-reads.md, "Reads while Claude runs").
       - name: Production reads for Claude

@@ -72,7 +72,8 @@ jobs:
         run: |
           bash scripts/ci-background.sh wait stack
           npx supabase status -o json 2>/dev/null | sed -n '/^{/,$p' | sudo tee /srv/agent/stack.json > /dev/null
-          sudo chmod 600 /srv/agent/stack.json
+          # The local stack's own keys, which the manager's tests need; nothing of production.
+          sudo chown root:fixer /srv/agent/stack.json && sudo chmod 640 /srv/agent/stack.json
       - name: The firewall and the proxy
         run: node "$RUNNER_TEMP/watch/agent-sandbox.mjs" wall
       - name: The web researcher's door
@@ -115,7 +116,7 @@ jobs:
             for (const [k, v] of Object.entries({ EXPO_PUBLIC_SUPABASE_URL: s.API_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: s.ANON_KEY, SUPABASE_SERVICE_ROLE_KEY: s.SERVICE_ROLE_KEY })) console.log(`export ${k}=${JSON.stringify(v)}`);')"
           cd /srv/agent/repo
           sudo -u fixer -H /usr/bin/env PATH="$PATH" HOME=/home/fixer CI=1 HTTPS_PROXY=http://127.0.0.1:47616 NO_PROXY=127.0.0.1,localhost \
-            PLAYWRIGHT_BROWSERS_PATH=/srv/agent/pw AGENT_STACK=1 EXPO_PUBLIC_SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" \
+            PLAYWRIGHT_BROWSERS_PATH=/srv/agent/pw AGENT_STACK=1 SUPABASE_STATUS_FILE=/srv/agent/stack.json EXPO_PUBLIC_SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" \
             EXPO_PUBLIC_SUPABASE_ANON_KEY="$EXPO_PUBLIC_SUPABASE_ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" UI_WORKERS=1 \
             bash -c 'npx vitest run scripts/agentSandbox.test.ts packages/core/test/accounts.test.ts && npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone'
       - name: One real session, as the user
