@@ -1088,6 +1088,16 @@ page says "Still counting older uploads" and raises no line.
 - **What it keeps.** Counts by organization, language, day and hour; people as
   ids for 60 days only, to count them (diag_reader cannot read them). Days are
   UTC.
+- **The timeline** (the "Table | Timeline" switch on the language list; it
+  opens on Timeline, 1 week on screen): each language is a row of days, each
+  day a box with the recordings that arrived that day (or were made, when the
+  page shows Recorded on the phone), coloured against the language's usual day.
+  A tap opens the language in a window. The days they arrived come from
+  `arrivedDays` (56 days, migration `20261215233000_ops_uploads_arrived_days.sql`).
+  The Research page (each item from found to its answer) and the Tutorial
+  videos page (a Timeline tab: each change asked of a video, from asked to the
+  film that has it) have the same timeline (`apps/admin/src/pageLine.ts`,
+  docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md).
 - `server/opsUploadsSmoke.sql` checks the counts, that a second run counts
   nothing twice, and what diag_reader may read.
 

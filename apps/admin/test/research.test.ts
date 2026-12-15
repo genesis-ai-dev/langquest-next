@@ -31,6 +31,8 @@ const draw = new Function(`
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
+  // The timeline (pageLineResearch.ts) is off here: the page shows its cards.
+  const lnSwitch = () => '', lnOn = () => false, researchLine = () => '';
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;

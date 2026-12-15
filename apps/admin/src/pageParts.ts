@@ -39,6 +39,10 @@ import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { IL_CSS, IL_LOGIC, IL_SCRIPT } from './pageIssueLine';
+import { LN_CSS, LN_LOGIC, LN_SCRIPT } from './pageLine';
+import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
+import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
+import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 
@@ -47,7 +51,8 @@ export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
-  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS
+  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS,
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -86,6 +91,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
+  heading('one timeline for the Research, Tutorial videos and Uploads pages, and a card over it (pageLine.ts and each page\'s pageLine*.ts)'),
+  LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,
