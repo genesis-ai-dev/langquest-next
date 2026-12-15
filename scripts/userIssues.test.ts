@@ -11,7 +11,7 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
-import { leftOutSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
@@ -807,6 +807,45 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(said).toBe('The system kept Claude\'s fix but left out some changes. Claude changed a settings file of the app. Claude changed a file of the automatic jobs on GitHub. Claude changed the list of packages that the app uses. Claude may not change such files.');
     expect(leftOutSaid(['.github/x.yml'])).toContain('left out one change.');
     expect(cardWordProblems(said)).toEqual([]);
+  });
+
+  it('says plainly that the workflow lost a fix, and gives it back to Claude, up to 3 tries in all', () => {
+    // LAN-385, 2026-12-14: lost three times; the card said "a person must decide" and "Claude wrote no answer".
+    for (const again of [true, false]) expect(cardWordProblems(lostSaid(again))).toEqual([]);
+    expect(lostSaid(true)).toContain('Claude did nothing wrong. Claude now writes the fix again by itself');
+    const one = lostAgainOf(1);
+    expect(fixTryOf({ next: one?.do })).toBe(2);
+    expect(lostAgainOf(3)).toBeNull();
+    const said = againComment(lostSaid(true), RUN, one, Date.parse('2026-12-15T00:00:00Z'));
+    expect(said).toContain("**Claude's fix was not kept. Claude writes it again.**");
+    expect(said).not.toContain('The cause is not proven');
+    expect(againComment('x', RUN, null)).toContain("**Claude's fix was not kept.** x");
+  });
+
+  it('hands the job open a result when the fix job stopped before it saved the change', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'fix-lost-'));
+    const out = join(tmp, 'out'), notes = join(tmp, 'notes.json');
+    const id = '0d000000-0000-4000-8000-0000000000aa';
+    writeFileSync(notes, JSON.stringify({ ids: [id], saysMerge: false, go: false }));
+    const run = () => execFileSync('node', [new URL('./user-issues.mjs', import.meta.url).pathname, 'fix-lost', '.user-issues'], { env: { ...process.env, FIX_OUT: out, FIX_NOTES: notes, FIX_MODEL: 'opus', FIX_EFFORT: 'high' }, encoding: 'utf8' });
+    run();
+    const fix = JSON.parse(readFileSync(join(out, 'fix.json'), 'utf8'));
+    expect(fix.noFix).toBe(LOST_NOFIX);
+    expect(fix.ended).toBe(false);
+    expect(JSON.parse(readFileSync(join(out, 'notes.json'), 'utf8')).ids).toEqual([id]);
+    // A result the patch step saved stays as it is.
+    writeFileSync(join(out, 'fix.json'), '{"summary":"kept"}');
+    run();
+    expect(readFileSync(join(out, 'fix.json'), 'utf8')).toBe('{"summary":"kept"}');
+    rmSync(tmp, { recursive: true, force: true });
+    const yml = read('.github/workflows/user-issues.yml');
+    const fixJob = yml.slice(yml.indexOf('\n  fix:\n'), yml.indexOf('\n  check:\n'));
+    const steps = fixJob.split(/\n {6}- /);
+    const lost = steps.findIndex((x) => x.includes('user-issues.mjs" fix-lost .user-issues'));
+    expect(steps[lost]).toContain('if: ${{ failure() }}');
+    expect(lost).toBeGreaterThan(steps.findIndex((x) => x.includes('fix-patch .user-issues')));
+    expect(steps[lost + 1]).toContain('name: user-issue-fix-${{ matrix.issue }}');
+    expect(steps[lost + 1]).toContain('if: ${{ always() }}');
   });
 
   it('gives a fix the workflow did not keep back to Claude, up to 3 tries in all', () => {
