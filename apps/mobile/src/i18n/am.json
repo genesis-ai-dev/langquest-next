@@ -4796,8 +4796,10 @@
       "downloadButton": "አውርድ",
       "downloadButtonSize": "አውርድ · {{size}}",
       "keepTitle": "{{name}} ከመስመር ውጭ ለመጠቀም ይውረድ?",
-      "keepWhat_one": "የ{{count, number}} ክፍል ቀረጻዎች",
-      "keepWhat_other": "የ{{count, number}} ክፍሎች ቀረጻዎች",
+      "keepWhat_one": "የቡድንዎ የ{{count, number}} ክፍል ቀረጻዎች",
+      "keepWhat_other": "የቡድንዎ የ{{count, number}} ክፍሎች ቀረጻዎች",
+      "keepButton": "ከመስመር ውጭ ለመጠቀም አስቀምጥ",
+      "keptToast": "{{name}} ከመስመር ውጭ ለመጠቀም ተቀምጧል። አዲስ ቀረጻዎች ሲሠሩ ይመጣሉ።",
       "keepRoom": "ይህ መሣሪያ ለ{{room}} ቦታ አለው።",
       "keepSizeUnknown": "መጠናቸው አሁን ሊሰላ አልተቻለም።",
       "keepHereAlready": "ቀረጻዎቻቸው አስቀድመው በዚህ መሣሪያ ላይ አሉ።",
@@ -8664,6 +8666,7 @@
       "help": "እያንዳንዱን በራሱ መጠንና ማብሪያ ያሳያል፣ ወይም በድምሩ ሥር ያጠቃልላቸዋል።"
     },
     "switchHelp": "{{name}}ን በማውረዱ ውስጥ ያካትታል ወይም ይተወዋል። ይህ መሣሪያ ምርጫዎን ያስታውሳል።",
+    "allOff": "ቀጣዩ ማውረድዎም እነዚህ ሁሉ ጠፍተው ይጀምራል፤ የሚሠሩባቸው ክፍሎችም ከቅጂዎቻቸው ጋር ብቻ ይወርዳሉ።",
     "change": {
       "button": "ምን ያካትታል",
       "help": "እነዚህ ክፍሎች በዚህ መሣሪያ ላይ የሚያስቀምጡትን ዝርዝር ይከፍታል፣ ለመጨመር ወይም ለማስወገድ።",

@@ -4639,7 +4639,9 @@
       "downloadButton": "Unduh",
       "downloadButtonSize": "Unduh · {{size}}",
       "keepTitle": "Unduh {{name}} untuk offline?",
-      "keepWhat_other": "Rekaman untuk {{count, number}} perikop",
+      "keepWhat_other": "Rekaman tim Anda untuk {{count, number}} perikop",
+      "keepButton": "Simpan untuk offline",
+      "keptToast": "{{name}} disimpan untuk offline. Rekaman baru datang saat dibuat.",
       "keepRoom": "Perangkat ini punya ruang untuk {{room}}.",
       "keepSizeUnknown": "Ukurannya tidak bisa dihitung sekarang.",
       "keepHereAlready": "Rekamannya sudah ada di perangkat ini.",
@@ -8294,6 +8296,7 @@
       "help": "Menampilkan masing-masing dengan ukuran dan sakelarnya sendiri, atau melipatnya di bawah total."
     },
     "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
+    "allOff": "Unduhan Anda berikutnya juga dimulai dengan semua ini mati, dan perikop yang Anda kerjakan diunduh dengan rekamannya saja.",
     "change": {
       "button": "Apa isinya",
       "help": "Membuka daftar yang disimpan perikop ini di perangkat ini, untuk menambah atau menghapus.",

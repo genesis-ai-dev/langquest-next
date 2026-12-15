@@ -4796,8 +4796,10 @@
       "downloadButton": "Sauke",
       "downloadButtonSize": "Sauke · {{size}}",
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
-      "keepWhat_one": "Naɗe-naɗen nassi {{count, number}}",
-      "keepWhat_other": "Naɗe-naɗen nassosi {{count, number}}",
+      "keepWhat_one": "Naɗe-naɗen ƙungiyarka na nassi {{count, number}}",
+      "keepWhat_other": "Naɗe-naɗen ƙungiyarka na nassosi {{count, number}}",
+      "keepButton": "Ajiye don amfani ba intanet",
+      "keptToast": "An ajiye {{name}} don amfani ba intanet. Sababbin naɗe-naɗe suna zuwa yayin da ake yin su.",
       "keepRoom": "Wannan na'ura tana da wuri na {{room}}.",
       "keepSizeUnknown": "Ba a iya lissafa girmansu yanzu ba.",
       "keepHereAlready": "Naɗe-naɗensu suna kan wannan na'ura tuni.",
@@ -8664,6 +8666,7 @@
       "help": "Yana nuna kowanne da girmansa da maɓallinsa, ko ya tara su ƙarƙashin jimillar."
     },
     "switchHelp": "Yana haɗa {{name}} a cikin saukewa, ko ya bar shi. Wannan na'ura tana tuna zaɓinka.",
+    "allOff": "Saukewarka ta gaba ma za ta fara da duk waɗannan a kashe, kuma sassan da kake aiki a kansu suna saukewa da rikodinsu kawai.",
     "change": {
       "button": "Abin da ya ƙunsa",
       "help": "Yana buɗe jerin abin da waɗannan sassan suke ajiyewa a kan wannan na'ura, don ƙarawa ko cirewa.",

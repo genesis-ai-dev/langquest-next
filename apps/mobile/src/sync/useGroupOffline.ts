@@ -100,8 +100,11 @@ export interface GroupOffer {
   ask: (name: string) => { now: KeepAsk | null; fresh: Promise<KeepAsk | null> } | null;
   /** The kept passages the person chose: a kept book's list changes what these take along (sync/offline.tsx). */
   chosen: readonly string[];
-  /** Keeps the passages not kept yet, with the reference material the remembered choice includes. */
-  keep: () => void;
+  /**
+   * Keeps the passages not kept yet, with the reference material `choice` includes (the remembered choice where none is
+   * given), and starts no download to follow: the size sheet's "Keep for offline", where nothing would come now.
+   */
+  keep: (choice?: ContentChoice) => void;
   /** Once a download is asked for: how many of the files its kept passages need are here, or still counting (`groupProgress`). */
   progress: { here: number; total: number } | 'checking' | null;
   /**
@@ -182,7 +185,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
       const fresh = check().then((now) => (now ? keepAsk(name, count, now, fromTeammate) : null));
       return { now: keepAskAtOnce(name, count, answer, fromTeammate), fresh };
     },
-    keep: () => { void keepNow(); },
+    keep: (choice) => { void keepNow(choice).catch((e: unknown) => noteExpected('book download: keep', e)); },
     progress: groupProgress(g, unitIds, counted),
     via: look.tap !== 'keep' ? null : offline ? (nearby ? 'later' : null) : 'server',
     // The size sheet asked the room already; what it keeps is the download its sheet then follows (Carl, 2026-12-01).
