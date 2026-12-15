@@ -9027,6 +9027,12 @@
     "needsConnection": "Precisa de conexão",
     "here": "Neste dispositivo",
     "unknown": "Tamanho ainda não conhecido",
+    "about": "Cerca de {{size}}",
+    "each": {
+      "show": "Ver cada um",
+      "hide": "Ocultar cada um",
+      "help": "Mostra cada um com seu tamanho e seu interruptor, ou os agrupa sob o total."
+    },
     "switchHelp": "Inclui {{name}} no download, ou deixa de fora. Este dispositivo lembra a sua escolha.",
     "change": {
       "button": "O que inclui",
