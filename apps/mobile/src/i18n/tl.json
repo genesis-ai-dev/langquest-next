@@ -8659,9 +8659,9 @@
     "unknown": "Hindi pa alam ang laki",
     "about": "Mga {{size}}",
     "each": {
-      "show": "Ipakita ang bawat Bibliya",
-      "hide": "Itago ang bawat Bibliya",
-      "help": "Ipinapakita ang bawat Bibliya kasama ang sarili nitong laki at switch, o itinitiklop ang mga ito sa ilalim ng kabuuan."
+      "show": "Ipakita ang bawat isa",
+      "hide": "Itago ang bawat isa",
+      "help": "Ipinapakita ang bawat isa kasama ang sarili nitong laki at switch, o itinitiklop ang mga ito sa ilalim ng kabuuan."
     },
     "switchHelp": "Isinasama ang {{name}} sa download, o iniiwan ito. Tinatandaan ng device na ito ang pinili mo.",
     "change": {

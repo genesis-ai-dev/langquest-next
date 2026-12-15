@@ -9029,9 +9029,9 @@
     "unknown": "Tamaño aún no conocido",
     "about": "Unos {{size}}",
     "each": {
-      "show": "Ver cada Biblia",
-      "hide": "Ocultar cada Biblia",
-      "help": "Muestra cada Biblia con su tamaño y su interruptor, o las agrupa bajo el total."
+      "show": "Ver cada uno",
+      "hide": "Ocultar cada uno",
+      "help": "Muestra cada uno con su tamaño y su interruptor, o los agrupa bajo el total."
     },
     "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
     "change": {

@@ -1,4 +1,4 @@
-# A Bible Brain Bible's size comes from the Worker before it downloads: its recordings exact, its text about
+# A Bible Brain Bible's size comes from the Worker before it downloads, and a type's items fold under its total
 
 Date: 2026-12-15 · By: Carl Sauder · Status: accepted
 
@@ -19,10 +19,10 @@ both answers a week, so a list worked out offline still says them
 `contentListModel.ts` `bibleBrainSizes`, `apps/web/worker/bible.ts`). Only sizes
 pass through the Worker, never FCBH's text or links.
 
-Bible text and Bible audio show their total alone in the list, and each Bible
-folds under it, a tap away ("Show each Bible", `ContentRows.tsx`). A total says
-what a person decides on. The Bibles are still there for someone who wants one
-and not another (Carl, 2026-12-15).
+A type with several items (Bibles, guides, notes and dictionaries) shows its
+total alone in the list, and each item folds under it, a tap away ("Show each
+one", `ContentRows.tsx`). A total says what a person decides on. The items are
+still there for someone who wants one and not another (Carl, 2026-12-15).
 
 Reverse if: FCBH's `/download` stops listing a book's files with their sizes, or
 asking it as a list opens costs too many FCBH calls; or the text estimate is far

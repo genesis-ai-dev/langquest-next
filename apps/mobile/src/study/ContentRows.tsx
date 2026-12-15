@@ -1,11 +1,11 @@
 // The rows of a download's list (docs/offline-content-plan.md section 2,
 // UX demo: the book's download sheet): a row for each type of reference
 // material the passages have and the admins offer, with what is still to
-// fetch and a switch, and under a type with several items a row for each.
-// A Bible type's several Bibles fold under its total, a tap away (Carl,
-// 2026-12-15). The same rows serve a download from the server, a kept book's
-// list and the remembered choice in Sync and offline. What a row says is
-// contentListModel.ts's; this file draws it.
+// fetch and a switch, and under a type with several items a row for each,
+// folded under the type's total a tap away (Carl, 2026-12-15). The same rows
+// serve a download from the server, a kept book's list and the remembered
+// choice in Sync and offline. What a row says is contentListModel.ts's; this
+// file draws it.
 import type { ContentTypeId } from '@langquest-next/core';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -29,21 +29,20 @@ export function ContentRows(props: {
   testID?: string;
 }) {
   const id = props.testID ?? 'content-list';
-  // The Bible types whose Bibles are shown one by one; folded under the total until tapped.
+  // The types whose items are shown one by one; folded under the type's total until tapped.
   const [open, setOpen] = useState<ReadonlySet<ContentTypeId>>(new Set());
   if (!props.rows) return <Text testID={`${id}-working`} style={txt.smMuted}>{t('contentList.working')}</Text>;
   if (props.rows.length === 0) return <Text testID={`${id}-none`} style={txt.smMuted}>{t('contentList.none')}</Text>;
   return (
     <View testID={id} style={styles.list}>
       {props.rows.map((row) => {
-        const folds = FOLDED.has(row.type);
-        if (folds && row.itemId !== undefined && !open.has(row.type)) return null;
+        if (row.itemId !== undefined && !open.has(row.type)) return null;
         const name = row.name ?? contentTypeName(row.type);
         const size = props.plain ? '' : rowSizeWords(row, props.teammate);
         // A type's row says what it holds, or which item it is; an item's row is named by the item.
         const sub = row.itemId !== undefined ? null : row.sub ?? contentTypeHolds(row.type);
         const shown = open.has(row.type);
-        const fold = folds && row.itemId === undefined && props.rows!.some((r) => r.type === row.type && r.itemId !== undefined) ? (
+        const fold = row.itemId === undefined && props.rows!.some((r) => r.type === row.type && r.itemId !== undefined) ? (
           <LinkBtn label={shown ? t('contentList.each.hide') : t('contentList.each.show')} expanded={shown} help={t('contentList.each.help')}
             onPress={() => setOpen((was) => { const next = new Set(was); if (next.has(row.type)) next.delete(row.type); else next.add(row.type); return next; })}
             style={styles.fold} />
@@ -69,9 +68,6 @@ export function ContentRows(props: {
     </View>
   );
 }
-
-/** The types whose several items fold under the type's own row: each Bible a person may want, under one total. */
-const FOLDED: ReadonlySet<ContentTypeId> = new Set(['bible-text', 'bible-audio']);
 
 const styles = StyleSheet.create({
   list: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },

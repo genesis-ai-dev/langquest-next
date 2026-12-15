@@ -8659,9 +8659,9 @@
     "unknown": "Ukubwa bado haujulikani",
     "about": "Takriban {{size}}",
     "each": {
-      "show": "Onyesha kila Biblia",
-      "hide": "Ficha kila Biblia",
-      "help": "Huonyesha kila Biblia na ukubwa wake na swichi yake, au huzikunja chini ya jumla."
+      "show": "Onyesha kila kimoja",
+      "hide": "Ficha kila kimoja",
+      "help": "Huonyesha kila kimoja na ukubwa wake na swichi yake, au huvikunja chini ya jumla."
     },
     "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
     "change": {

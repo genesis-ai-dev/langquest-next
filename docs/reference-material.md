@@ -272,9 +272,9 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
   the admins offer. A type's own row says what its items switched on come
-  to, and with none on, what turning it on adds. Bible text and Bible audio
-  show their total alone: each Bible folds under it, a tap away ("Show each
-  Bible", `ContentRows.tsx`; Carl, 2026-12-15).
+  to, and with none on, what turning it on adds. A type with several items
+  shows its total alone: each item folds under it, a tap away ("Show each
+  one", `ContentRows.tsx`; Carl, 2026-12-15).
 - **A row without a switch** is a Bible a licence keeps online ("Plays
   online only"). A Bible Brain Bible FCBH lets phones keep has a switch,
   and its size comes from the Worker (Bible Brain's sizes, below). That is

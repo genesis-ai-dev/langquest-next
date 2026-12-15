@@ -8659,9 +8659,9 @@
     "unknown": "Size not known yet",
     "about": "About {{size}}",
     "each": {
-      "show": "Show each Bible",
-      "hide": "Hide each Bible",
-      "help": "Shows each Bible with its own size and switch, or folds them under the total."
+      "show": "Show each one",
+      "hide": "Hide each one",
+      "help": "Shows each one with its own size and switch, or folds them under the total."
     },
     "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
     "change": {
