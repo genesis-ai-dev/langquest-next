@@ -58,3 +58,9 @@ Reverse if: the one-tap merge lets fixes in that a developer would have
 stopped after reading the change (then the button opens the pull request,
 and the merge stays on GitHub), or the people check refuses good fix lines
 (then widen `PEOPLE` and `DAILY`, or check the line less).
+
+Amended (2026-12-15, Caleb Koster): the fix step's "proved the cause" came
+from any cause, also one that began "Not proven yet" (LAN-322). It now needs
+the manager's proof of the cause, and a fix of a cause that is not proven is
+"Fix · not proven":
+`docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md`.

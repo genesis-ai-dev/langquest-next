@@ -252,30 +252,47 @@ function fixFor(fix, pr) {
   return (fix.pr ? !!pr && Number(pr.number) === Number(fix.pr) : !pr) ? fix : null;
 }
 /**
+ * The manager's own proof of the cause (fix.json card.causeProof): what it read or ran that shows the cause, in numbers.
+ * '' when it wrote none: then nothing on the card says the cause is proven.
+ * docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md.
+ */
+function causeProofOf(record) {
+  const p = record && record.verdict !== 'unconfirmed' && record.card && record.card.causeProof;
+  return typeof p === 'string' ? p.trim() : '';
+}
+/**
  * Whether the cause of an issue is proven, and the card's Cause line (docs/card-words.md, "Find, prove and explain the
  * cause"). Caleb Koster, 2026-12-14, on LAN-380: "There's no indication that the issue was confirmed or that the root
- * cause was found, or what the root cause was found to be." The issue manager had proven the cause; the card showed
- * the watch's first guess under "Known". A card now says which it is.
- * - proven: the manager's record has a verdict past unconfirmed. Its card's line is the cause; a record from before
- *   the manager wrote cards (2026-12-04) shows its own cause line.
+ * cause was found, or what the root cause was found to be." A card says which it is.
+ * - proven: the manager wrote how it proved the cause (causeProofOf). Its card's line is the cause, then the proof.
+ *   Never from the verdict alone: on 2026-12-15 the LAN-322 card said "Cause · proven" from the verdict review
+ *   while the manager's own plan was still to prove it, and Claude, asked on the card, answered that it was not
+ *   proven (Caleb Koster: "The cards need to tell the truth").
  * - none: the manager found no bug.
- * - open: nobody proved it yet; the watch's line is what the records show, not a cause.
+ * - open: nobody proved it yet. The manager's cause, when it wrote one, is what it found so far; else the watch's
+ *   line is what the records show.
  */
 function causeOf(r, record) {
   const verdict = record && (record.verdict || (record.reason === 'unconfirmed' ? 'unconfirmed' : null));
-  if (!record || !verdict || verdict === 'unconfirmed' || verdict === 'review' && !record.cause) {
-    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
-      html: r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
-  }
   if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
+  const proof = causeProofOf(record);
+  if (!proof) {
+    const found = record && verdict && verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
+    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
+      html: found ? '<p><small class="muted">What Claude found so far:</small> ' + esc(found) + '</p>'
+        : r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
+  }
+  const known = record.card && record.card.known ? record.card.known : r.carded && r.known ? r.known : record.cause || '';
   return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
-    html: record.card && record.card.known ? '<p>' + esc(record.card.known) + '</p>' : r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+    html: (known ? '<p>' + esc(known) + '</p>' : '') + '<p><small class="muted">The proof:</small> ' + esc(proof) + '</p>' };
 }
 /**
  * Whether Claude proved that its fix works, and how, as the card's Fix line (Caleb Koster, 2026-12-15, on LAN-378: the
  * card said only "Claude wrote the fix", and nowhere that Claude proved the cause and the fix). Claude's own words
  * (fix.json card.proven) first; else what the record holds: the pictures before and after a display fix, or the test
  * that fails without the fix and passes with it (the manager's proof, the user-issues skill). Null with no pull request.
+ * A fix of a cause that is not proven is not proven either: its test shows what the change does, not that the change
+ * ends the problem (LAN-322, 2026-12-15).
  * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
  */
 function fixProof(fix) {
@@ -285,6 +302,11 @@ function fixProof(fix) {
   const not = (said) => ({ state: 'not', label: 'Fix · not proven', words: 'Fix not proven', html: '<p>' + esc(said) + '</p>' + reviewer });
   if (fix.reason === 'checks') return not('A test or a check fails with the fix. ' + (words || ''));
   if (fix.reason === 'cause') return not(words || 'No test in the change shows that the fix works. Read the change before you merge it.');
+  // Claude's own words for what its test does not prove (fix.json card.notProven): a test of one rule, not of what the
+  // person did (Caleb Koster, 2026-12-15, on LAN-378: "problems need to be reproduced or proven").
+  const short = fix.card && fix.card.notProven;
+  if (!causeProofOf(fix)) return not('The cause is not proven, so nothing shows yet that the change ends the problem.' + (short ? ' ' + short : words ? ' What the test shows: ' + words : ''));
+  if (short) return not(short);
   const said = words || (fix.beforeAfter ? 'The pictures show the screen before the fix and with it.'
     : fix.proof ? 'A test in the change fails without the fix and passes with it.' : '');
   return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
