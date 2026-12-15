@@ -107,8 +107,32 @@ export interface PublishReport {
   outOfQuota: boolean;
   /** Channels that reached their own day's limit: their videos wait, the others went on. */
   channelsFull: number;
+  /**
+   * Of `failed`, `incomplete` and `brandFailed`, the steps YouTube refused only
+   * because the project's day was out (`quotaExceeded`): the run stops at the
+   * first, so it is 0 or 1. Not a failure of the job's (`publishOutcome`).
+   */
+  dayEnded: number;
   /** The first failure's code, for the job run. */
   firstError: string | null;
+}
+
+/**
+ * The job run's outcome. `partial` is work the job could have done and did
+ * not: a failed upload, a step left undone, a channel whose look it could not
+ * set, or a run stopped from outside. YouTube's day ending, for the project
+ * or for one channel, is how the publish goes by design (decisions.md 180,
+ * 192: a full set takes a week, and the rest go up the next day), so a run
+ * that stopped only there is `ok`, with `out_of_quota` and `channels_full`
+ * still counted. A video kept waiting too long shows on the dashboard as
+ * stuck (apps/admin/src/sources/ops.ts `videos-stuck`). Until 2026-12-15 each
+ * such run was `partial`: every run of the week before was, and the ops
+ * dashboard said each day that the job did only part of its work (LAN-295).
+ */
+export function publishOutcome(report: PublishReport, failed: boolean, stopping: boolean): 'ok' | 'partial' | 'error' {
+  if (failed) return report.published === 0 ? 'error' : 'partial';
+  if (stopping) return 'partial';
+  return report.failed + report.incomplete + report.brandFailed - report.dayEnded > 0 ? 'partial' : 'ok';
 }
 
 /** Most a run takes on: YouTube's day of uploads. */
@@ -145,6 +169,17 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
 }
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
+
+/**
+ * After a step that `failed`, `incomplete` or `brandFailed` counted: true when
+ * YouTube refused it only because the project's day was out, which ends the run.
+ */
+function dayOut(report: PublishReport, e: unknown): boolean {
+  if (!outOfQuota(e)) return false;
+  report.outOfQuota = true;
+  report.dayEnded += 1;
+  return true;
+}
 
 interface Run {
   /** Per channel: its access token (an hour's, asked again past 45 minutes) or why there is none. */
@@ -209,7 +244,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       const code = failureCode(e);
       report.brandFailed += 1;
       report.firstError ??= code;
-      report.outOfQuota ||= outOfQuota(e);
+      dayOut(report, e);
       // The channel keeps which field YouTube refused, when it says, so the dashboard shows it.
       await deps.branded(channel, null, e instanceof YouTubeError ? e.codeWhere : code);
       continue;
@@ -219,8 +254,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
     } catch (e) {
       report.incomplete += 1;
       report.firstError ??= failureCode(e);
-      report.outOfQuota ||= outOfQuota(e);
-      if (report.outOfQuota) return;
+      if (dayOut(report, e)) return;
     }
     try {
       await setHome(deps.fetcher, token, channel.language);
@@ -318,10 +352,7 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
         continue;
       }
       await fail(video, e);
-      if (outOfQuota(e)) {
-        report.outOfQuota = true;
-        break;
-      }
+      if (dayOut(report, e)) break;
       continue;
     }
     await deps.published(video, youtubeId, null);
@@ -347,10 +378,7 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
     } catch (e) {
       report.incomplete += 1;
       report.firstError ??= failureCode(e);
-      if (outOfQuota(e)) {
-        report.outOfQuota = true;
-        break;
-      }
+      if (dayOut(report, e)) break;
     }
   }
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
+import { publishOutcome, publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
 import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, dayEnded: 0, firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -18,11 +18,12 @@ type Section = { id: string; snippet: { type: string; position: number; title?: 
  * take for a channel; `fieldRefused`: a setting of the channel's it will not take back, by its name;
  * `sections`: the rows on the channel's home page, kept from one run to the next; `entries`: the videos in
  * each playlist, in order, by its id; `shown`: the videos anyone can find (public), the rest unlisted;
- * `playlistLanguageRefused`: YouTube makes a playlist only without a language.
+ * `playlistLanguageRefused`: YouTube makes a playlist only without a language; `unitsOutAt`: the call
+ * (method and path) from which YouTube says the project's units for the day are spent.
  */
 function youtube(options: {
   uploads?: number; perChannel?: number; tokenRefused?: string; channel?: string; brandRefused?: string; fieldRefused?: string; sections?: Section[];
-  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean;
+  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean; unitsOutAt?: string;
 } = {}) {
   const sections = options.sections ?? [];
   const lists = [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
@@ -31,11 +32,14 @@ function youtube(options: {
   /** Every JSON body sent, by call. */
   const bodies: { call: string; body: unknown }[] = [];
   let uploaded = 0;
+  let unitsOut = false;
   const byChannel = new Map<string, number>();
   const fetcher = async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     const path = input.split('?')[0]!.replace('https://www.googleapis.com', '');
     calls.push(`${method} ${path}`);
+    unitsOut ||= options.unitsOutAt === `${method} ${path}`;
+    if (unitsOut && path.includes('/youtube/v3/')) return Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 });
     if (typeof init?.body === 'string' && init.body.startsWith('{')) bodies.push({ call: `${method} ${path}`, body: JSON.parse(init.body) });
     if (input === 'https://oauth2.googleapis.com/token') {
       const refresh = new URLSearchParams(String(init?.body)).get('refresh_token');
@@ -207,6 +211,47 @@ describe('the publish job', () => {
     // Each channel is tried until it is full, and its other videos are left for the next run.
     expect(d.marks).toEqual(['a video000001', 'a video000002']);
     expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(4);
+  });
+
+  describe('says the run did all it could when it stopped only at YouTube\'s day (LAN-295)', () => {
+    const es = async (): Promise<Channel> => ({ channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) });
+    const upOn = (youtubeId: string): Up => ({ tutorial: 'record-a-passage', language: 'es', channelId: CHANNELS.es, playlist: 'Traductores', position: 1, youtubeId, older: [] });
+
+    it('a morning run: up to the units, then a playlist place YouTube refused', async () => {
+      const yt = youtube({ unitsOutAt: 'POST /youtube/v3/playlistItems' });
+      const report = await publishTutorials(deps([video('a'), video('b')], yt).deps, fresh());
+      expect(report).toMatchObject({ published: 1, incomplete: 1, failed: 0, outOfQuota: true, dayEnded: 1, firstError: 'youtube_quotaExceeded' });
+      expect(publishOutcome(report, false, false)).toBe('ok');
+    });
+
+    it('a run after the day was spent: the channel\'s playlists could not even be read', async () => {
+      const yt = youtube({ unitsOutAt: 'GET /youtube/v3/playlists' });
+      const report = await publishTutorials(deps([video('a')], yt, undefined, [await es()], [upOn('video000009')]).deps, fresh());
+      expect(report).toMatchObject({ published: 0, incomplete: 1, outOfQuota: true, dayEnded: 1 });
+      expect(publishOutcome(report, false, false)).toBe('ok');
+    });
+
+    it('an upload YouTube refused for the day, and a channel at its own limit', async () => {
+      const spent = await publishTutorials(deps([video('a'), video('b')], youtube({ uploads: 1 })).deps, fresh());
+      expect(spent).toMatchObject({ published: 1, failed: 1, dayEnded: 1 });
+      expect(publishOutcome(spent, false, false)).toBe('ok');
+      const full = await publishTutorials(deps([video('a'), video('b')], youtube({ perChannel: 1 })).deps, fresh());
+      expect(full).toMatchObject({ published: 1, channelsFull: 1, dayEnded: 0 });
+      expect(publishOutcome(full, false, false)).toBe('ok');
+    });
+
+    it('but not when something failed before the day ran out, or the run was cut off or threw', async () => {
+      const yt = youtube({ tokenRefused: 'invalid_grant', uploads: 0 });
+      const refused = await publishTutorials(deps([video('a')], yt).deps, fresh());
+      expect(refused).toMatchObject({ failed: 1, dayEnded: 0 });
+      expect(publishOutcome(refused, false, false)).toBe('partial');
+      const both = { ...fresh(), published: 3, failed: 2, outOfQuota: true, dayEnded: 1 };
+      expect(publishOutcome(both, false, false)).toBe('partial');
+      expect(publishOutcome({ ...fresh(), published: 2 }, false, true)).toBe('partial');
+      expect(publishOutcome({ ...fresh(), published: 2 }, true, false)).toBe('partial');
+      expect(publishOutcome(fresh(), true, false)).toBe('error');
+      expect(publishOutcome({ ...fresh(), published: 2 }, false, false)).toBe('ok');
+    });
   });
 
   it('fails a channel whose token Google took back, and goes on with the others', async () => {

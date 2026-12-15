@@ -592,7 +592,11 @@ their ids are in `server/youtube.ts`.
   channel at its own limit waits for the next run while the others go on. English goes first, then French, then the other
   languages in turn (decision 180). A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
-  new. The job's runs are in Server jobs (`tutorial_publish`).
+  new. The job's runs are in Server jobs (`tutorial_publish`). A run that
+  stopped only at YouTube's day, for the project or a channel, is `ok`, with
+  `out_of_quota` and `channels_full` counted: the rest go up the next day by
+  design. It is `partial` only when an upload or a step failed, and a video
+  that waits too long shows as stuck under Tutorial videos.
 - **How each channel looks** is the publish job's too: before any video,
   each channel whose description, language or banner differs from what
   `server/youtube.ts` says (`WORDS`, and the banners in
