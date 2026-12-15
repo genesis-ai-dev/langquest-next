@@ -123,6 +123,25 @@ function upWeeks(v) {
 
 const upButton = (attr, value, on, label) => '<button type="button" ' + attr + '="' + esc(value) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>';
 
+/** One language: its numbers, its days and its hours. In the timeline's window it has no Close: the window has its own. */
+function upLangHtml(l, d, inWindow) {
+  const made = (l.recorded || []).reduce((s, n) => s + (Number(n) || 0), 0);
+  const end = (d.days || []).length ? d.days[d.days.length - 1].day : null;
+  const dayOf = (i, n) => end ? upDay(new Date(Date.parse(end + 'T12:00:00Z') - (n - 1 - i) * 864e5).toISOString().slice(0, 10)) : String(i);
+  return block(String(l.name || l.languageId) + ' · ' + String(l.org || l.orgId), 0, '',
+    '<div class="facts">' + [
+      { n: made, label: 'recorded in the last 6 weeks' }, { n: l.people, label: 'people recorded in the last 7 days' },
+      { n: l.w0, label: 'arrived in the last 7 days; the usual week is ' + num(l.avg4) }
+    ].map((f) => '<div class="fact"><b>' + esc(num(f.n)) + '</b><span>' + esc(f.label) + '</span></div>').join('') + '</div>' +
+    '<p class="muted">Last recording made ' + (l.lastMadeAt ? esc(ago(l.lastMadeAt)) : 'never') + ', last arrived ' + (l.lastArrivedAt ? esc(ago(l.lastArrivedAt)) : 'never') + '. ' +
+    orgLink(l.orgId, 'Open ' + (l.org || 'the organization')) + (inWindow ? '' : ' · <button type="button" class="link" data-uplang="">Close</button>') + '</p>' +
+    '<div class="uppair"><div><h3>Recorded each day, last 6 weeks</h3>' +
+    upBars((l.recorded || []).map((n, i, a) => ({ n: Number(n) || 0, i, len: a.length })), { h: 160, late: 7, aria: 'Recordings recorded each day', label: (r) => dayOf(r.i, r.len), tick: (r) => dayOf(r.i, r.len) }) +
+    '</div><div><h3>Hour of the day they record (UTC)</h3>' +
+    upBars((l.hours || []).map((n, i) => ({ n: Number(n) || 0, i })), { h: 160, aria: 'Recordings by hour of the day', label: (r) => r.i + ':00', tick: (r) => r.i + ':00' }) +
+    '</div></div>');
+}
+
 PAGE_BLOCKS.uploads = () => {
   const d = okData(results, 'uploads');
   if (!d) return '';
@@ -148,7 +167,12 @@ PAGE_BLOCKS.uploads = () => {
 
   // Every language with recordings in the last 5 weeks.
   const langs = d.langs || [];
-  h += block('Every language with recordings in the last 5 weeks', langs.length, '', langs.length ? '<div class="scroll"><table class="uplangs"><thead><tr>' +
+  // The timeline (pageLineUploads.ts): each language as a row of days; a tap opens the language in a window.
+  upLineLangs = langs; upLineData = d;
+  let line = '';
+  if (langs.length) line = '<div class="ln-top"><span></span>' + lnSwitch('uploads') + '</div>';
+  if (langs.length && lnOn('uploads')) { lnLater('uploads'); line += lnFrame('uploads'); }
+  h += block('Every language with recordings in the last 5 weeks', langs.length, '', line + (lnOn('uploads') && langs.length ? '' : langs.length ? '<div class="scroll"><table class="uplangs"><thead><tr>' +
     '<th>Language</th><th>Organization</th><th>From</th><th class="n">Last 7 days</th><th class="n">Usual week</th><th class="n">Change</th><th>Last arrived</th><th>8 weeks</th></tr></thead><tbody>' +
     langs.map((l) => {
       const c = uploadChange(l.w0, l.avg4), drop = uploadDropped(l);
@@ -158,27 +182,11 @@ PAGE_BLOCKS.uploads = () => {
         '<td class="n">' + num(l.w0) + '</td><td class="n">' + num(l.avg4) + '</td>' +
         '<td class="n' + (drop ? ' bad' : c !== null && c > 0 ? ' good' : '') + '">' + (c === null ? 'new' : (c > 0 ? '+' : '') + c + '%') + '</td>' +
         '<td>' + when(l.lastArrivedAt) + '</td><td>' + upWeeks(l.weeks) + '</td></tr>';
-    }).join('') + '</tbody></table></div>' : '<p class="muted">No language sent a recording in the last 5 weeks.</p>');
+    }).join('') + '</tbody></table></div>' : '<p class="muted">No language sent a recording in the last 5 weeks.</p>'));
 
   // The language opened from the list.
   const l = langs.find((x) => upKey(x) === upState.lang);
-  if (l) {
-    const made = (l.recorded || []).reduce((s, n) => s + (Number(n) || 0), 0);
-    const end = (d.days || []).length ? d.days[d.days.length - 1].day : null;
-    const dayOf = (i, n) => end ? upDay(new Date(Date.parse(end + 'T12:00:00Z') - (n - 1 - i) * 864e5).toISOString().slice(0, 10)) : String(i);
-    h += block(String(l.name || l.languageId) + ' · ' + String(l.org || l.orgId), 0, '',
-      '<div class="facts">' + [
-        { n: made, label: 'recorded in the last 6 weeks' }, { n: l.people, label: 'people recorded in the last 7 days' },
-        { n: l.w0, label: 'arrived in the last 7 days; the usual week is ' + num(l.avg4) }
-      ].map((f) => '<div class="fact"><b>' + esc(num(f.n)) + '</b><span>' + esc(f.label) + '</span></div>').join('') + '</div>' +
-      '<p class="muted">Last recording made ' + (l.lastMadeAt ? esc(ago(l.lastMadeAt)) : 'never') + ', last arrived ' + (l.lastArrivedAt ? esc(ago(l.lastArrivedAt)) : 'never') + '. ' +
-      orgLink(l.orgId, 'Open ' + (l.org || 'the organization')) + ' · <button type="button" class="link" data-uplang="">Close</button></p>' +
-      '<div class="uppair"><div><h3>Recorded each day, last 6 weeks</h3>' +
-      upBars((l.recorded || []).map((n, i, a) => ({ n: Number(n) || 0, i, len: a.length })), { h: 160, late: 7, aria: 'Recordings recorded each day', label: (r) => dayOf(r.i, r.len), tick: (r) => dayOf(r.i, r.len) }) +
-      '</div><div><h3>Hour of the day they record (UTC)</h3>' +
-      upBars((l.hours || []).map((n, i) => ({ n: Number(n) || 0, i })), { h: 160, aria: 'Recordings by hour of the day', label: (r) => r.i + ':00', tick: (r) => r.i + ':00' }) +
-      '</div></div>');
-  }
+  if (l) h += upLangHtml(l, d, false);
   return h;
 };
 

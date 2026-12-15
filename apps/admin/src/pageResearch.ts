@@ -217,9 +217,11 @@ function researchHtml(raw) {
   return researchHead(d.reports, rep) + stats + researchMap(rep, team, waiting) +
     '<h3 class="part">The week</h3>' + researchWeek(team) + researchBeats(rep) +
     '<h3 class="part">What the team found</h3>' +
-    (rows.length ? '<div class="rlist"><div class="itabs" role="group" aria-label="What the team found, by state">' +
+    (rows.length ? '<div class="rlist"><div class="ln-top"><div class="itabs" role="group" aria-label="What the team found, by state">' +
       RESEARCH_TABS.map((x) => '<button type="button" data-rtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
-      '<div class="icards">' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
+      // The timeline (pageLineResearch.ts) draws these items; a card opened over it comes from the card list, hidden under it.
+      lnSwitch('research') + '</div>' + researchLine(rows, d, t.tab) +
+      '<div class="icards"' + (lnOn('research') ? ' hidden' : '') + '>' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
     (rep && rep.minutes ? '<p class="rtime">The team took ' + num(Math.round(rep.minutes)) + ' minutes' + (rep.turns ? ' and ' + num(rep.turns) + ' turns' : '') + '. It stops at 50 minutes. It uses the agent team\'s own Claude account.</p>' : '');
 }
 document.addEventListener('click', (e) => {
