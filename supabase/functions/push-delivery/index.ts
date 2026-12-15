@@ -23,9 +23,12 @@ function pushRunCounts(p) {
   const { errors, ...counts } = p;
   return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
 }
+var WORD = /^[A-Z][A-Za-z]{2,40}$/;
 function expoErrorCode(details) {
-  const code = details?.error;
-  return typeof code === "string" && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : "other";
+  const d = details;
+  const store = [d?.apns?.reason, d?.fcm?.reason].find((r) => typeof r === "string" && WORD.test(r));
+  if (store && (d?.error === "ExpoError" || d?.error === void 0)) return store;
+  return typeof d?.error === "string" && WORD.test(d.error) ? d.error : "other";
 }
 function pushFailureClass(p) {
   const expo = Object.entries(p.errors ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
