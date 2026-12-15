@@ -805,7 +805,7 @@ jobs:
 
   # The research team (docs/research-team.md), one time each day. The twins team
   # reads only the team's own words (the Worker hands no word of a person to this
-  # job), each fix's change and the code, with no web. The topic teams that look
+  # job), each fix's change, the code, production as agent_reader and Linear, with no web. The topic teams that look
   # ahead read the facts, the code and public web pages. Both work as their own
   # user, with no shell (the job's environment holds the token that asks GitHub for
   # the Worker's OIDC token) and no key but Claude's; scripts/research-run.mjs
@@ -831,7 +831,7 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the step after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs "$RUNNER_TEMP/watch/"
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-steps.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/agent-research.mjs scripts/research-team.mjs scripts/research-topics.mjs scripts/research-codemap.mjs scripts/research-prompts.mjs scripts/research-run.mjs scripts/research-twins.mjs scripts/repo-rules.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-linear.mjs "$RUNNER_TEMP/watch/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What the team fixed, in its own words, and today's facts
         id: facts
@@ -851,6 +851,23 @@ jobs:
           sudo mkdir -p /srv/research && sudo cp -a "$GITHUB_WORKSPACE" /srv/research/repo
           sudo rm -rf /srv/research/repo/.research
           sudo chown -R root:root /srv/research/repo && sudo chmod -R a+rX /srv/research/repo
+      # The twins team has no web, so it reads production and Linear as the fix team does: a relay holds the job's
+      # OIDC token and passes only reads, as agent_reader, and the Linear read holds the Linear key and takes only
+      # queries (scripts/agent-linear.mjs). The researcher user reaches them only by their ports. Both stop before
+      # the topic teams, which read the web, start (docs/production-reads.md, "Reads while Claude runs").
+      - name: Production and Linear reads for the twins team
+        if: steps.facts.outputs.work == '1'
+        run: |
+          sudo mkdir -p /srv/research/tools
+          sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" /srv/research/tools/prod-read.mjs
+          sudo install -m 644 "$RUNNER_TEMP/watch/agent-linear.mjs" /srv/research/tools/linear.mjs
+          node "$RUNNER_TEMP/watch/prod-read-relay.mjs" start
+      # As root, as the fix team's: the researcher user can read neither its key nor its process.
+      - name: The Linear read for the twins team
+        if: steps.facts.outputs.work == '1'
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start
       # The search for the same mistake in other places, as a team: its lead plans, its scouts search side by side,
       # its lead checks. The script starts each session and waits for it, and gives the lead each fix's change
       # from git. No session reads the web; the script removes their folder after it (docs/agent-team.md).
@@ -863,12 +880,15 @@ jobs:
           RESEARCH_USER: researcher
           RESEARCH_WORK: /srv/research/repo
           RESEARCH_OUT: /srv/research/twins
+          PROD_READ_RELAY: http://127.0.0.1:47615
         run: node "$RUNNER_TEMP/watch/research-run.mjs" twins .research
-      - name: Stop what the twins team left
+      - name: Stop what the twins team left, and its reads
         if: ${{ always() && steps.facts.outputs.work == '1' }}
         run: |
           sudo pkill -KILL -u researcher || true
           sudo rm -rf /srv/research/twins
+          node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
+          sudo kill "$(cat "$RUNNER_TEMP/agent-linear.pid" 2>/dev/null)" 2>/dev/null || true
       # Each topic of the day has its own team: its lead plans, its scouts work side by side, its lead checks. The
       # teams work side by side, then the editor joins their reports. scripts/research-run.mjs starts each session
       # and waits for it (docs/research-team.md).

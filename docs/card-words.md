@@ -210,7 +210,8 @@ could not follow.
 - `apps/admin/test/cardWords.test.ts` reads every fixed text the Tutorial
   videos page builds. A text that breaks the standard fails the test.
 - The tutorial look's `check` step lists Claude's words that break the
-  standard, and Claude mends them before the look is sent.
+  standard, and Claude mends them before the look is sent. A suggestion's
+  detail starts from the people too (`peopleProblems`, since 2026-12-15).
 - The watch for user issues runs
   `node scripts/card-words.mjs .user-issues/decisions.json` and mends each
   line it prints before it finishes. The issue manager does the same on

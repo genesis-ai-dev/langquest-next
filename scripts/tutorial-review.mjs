@@ -40,7 +40,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
-import { cardWordProblems, fixNote } from './card-words.mjs';
+import { cardWordProblems, fixNote, peopleProblems } from './card-words.mjs';
 // The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
 import { DISGUISE } from './watch-model.mjs';
 import { oidcToken } from './gh.mjs';
@@ -149,10 +149,14 @@ export async function problemsOf(review, state, changes, sha, env) {
 /**
  * The words an admin reads on a card that break the standard (docs/card-words.md): a suggestion's title, the part of
  * its detail before "For the fix:", and each picture's caption, new or written again. Claude mends them with the rest.
+ * The detail also starts from the people (docs/card-words.md, "Start from the people"; Caleb Koster, 2026-12-15: the
+ * rules of the fix team reach every agent): its first sentence names who watches or uses it, a translator, an admin,
+ * a viewer, and the first two what that person does or sees.
  */
 export function wordProblems(review) {
   const plainPart = (d) => String(d ?? '').split(/^For the fix:/m)[0];
-  const words = (where, text, max) => cardWordProblems(text, max ? { max } : {}).map((p) => `${where}: ${p}`);
+  const words = (where, text, max) => [...cardWordProblems(text, max ? { max } : {}),
+    ...(/\.detail/.test(where) ? peopleProblems(text) : [])].map((p) => `${where}: ${p}`);
   const pics = (where, list) => (Array.isArray(list) ? list : []).flatMap((x, k) => words(`${where}.pictures[${k}].caption`, x?.caption, 50));
   return [
     ...entries(review, 'suggestions').flatMap((x, n) => [...words(`suggestions[${n}].title`, x?.title, 20), ...words(`suggestions[${n}].detail (the part before "For the fix:")`, plainPart(x?.detail)), ...pics(`suggestions[${n}]`, x?.pictures)]),

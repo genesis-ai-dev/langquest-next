@@ -129,11 +129,16 @@ describe('the checks that make Claude mend its words', () => {
   });
 
   it('lists a tutorial suggestion\'s words that break the standard, but not its part for the fix', () => {
-    const review = { suggestions: [{ title: 'Say Done, not Save, in step 9', detail: 'Step 9 says Save. The button says Done.\nFor the fix: e2e/tutorials/record-a-passage.ts step 9 `say`.' },
+    const review = { suggestions: [{ title: 'Say Done, not Save, in step 9', detail: 'A translator who watches the Record video hears Save in step 9. The button says Done.\nFor the fix: e2e/tutorials/record-a-passage.ts step 9 `say`.' },
       { title: 'Fix status-fr.json', detail: 'It is drawn by film.ts.' }] };
     const p = wordProblems(review);
     expect(p.every((x) => x.startsWith('suggestions[1]'))).toBe(true);
     expect(p.some((x) => /title: Names a file \("status-fr\.json"\)/.test(x))).toBe(true);
+  });
+
+  it('asks a tutorial suggestion\'s detail to start from the person who watches the video', () => {
+    const p = wordProblems({ suggestions: [{ title: 'Say Done, not Save, in step 9', detail: 'Step 9 says Save. The button says Done.\nFor the fix: step 9.' }] });
+    expect(p.some((x) => /^suggestions\[0\]\.detail .*Names no person/.test(x))).toBe(true);
   });
 });
 
