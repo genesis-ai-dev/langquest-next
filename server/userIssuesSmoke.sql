@@ -1052,7 +1052,7 @@ begin
 end $$;
 rollback to savepoint lessons;
 
--- Migration 20261215233000_nightly_kinds.sql: a nightly test's failure is a kind of the watch, filed under its own
+-- Migration 20261215234500_nightly_kinds.sql: a nightly test's failure is a kind of the watch, filed under its own
 -- issue, and the fix team takes it in the order as an issue Claude never tried.
 savepoint nightly;
 set local role service_role;

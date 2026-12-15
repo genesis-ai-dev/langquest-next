@@ -20,7 +20,7 @@ nightly failure becomes one more kind, `nightly:<issue>`, filed under its own
 issue by the watch (`agentIssuesToAdd` in `scripts/user-issues-text.mjs`), and the
 fix team takes it in the order as an issue Claude never tried. Only the
 table's check of a key's family changes
-(`supabase/migrations/20261215233000_nightly_kinds.sql`); no table and no
+(`supabase/migrations/20261215234500_nightly_kinds.sql`); no table and no
 function is added. A flow with no result (the phone's test driver stopped)
 stays out. An issue that Claude finds while it does other work (for
 example an answer to an admin's question) takes the same path: Claude files
