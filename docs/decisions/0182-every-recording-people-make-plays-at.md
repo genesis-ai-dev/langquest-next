@@ -116,3 +116,19 @@ recordings' player no longer keeps showing Pause after a pause, Play and
 the end, and tells the listen loop it stopped; a player whose recording
 changes while it plays tells the listen loop; and a study's audio no longer
 starts after a pause pressed while its file was being got ready.
+
+Amended (2026-12-15, Caleb Koster): on an iPhone a part on the server and
+not on the phone is fetched whole, in one request, before it plays
+(`wholeFileUri` in `apps/mobile/src/server/blobTransport.ts`), not played
+from a link. Two streamed plays on iPhones waited 5.0 and 6.9 s for sound
+(LAN-323), where plays on Android waited 0.6 and 1.4 s. The Worker's and
+R2's records of those seconds show why: given a link, the iPhone's player
+read one WAV in four requests one after another (two bytes, a read it held
+2.8 s and dropped, 8 KB, the rest), and each spent 0.3 to 0.6 s in the
+Worker; the same phone fetched files at about 1 MB a second that day, so a
+whole 0.5 MB part takes about half a second. The whole file goes in the
+phone's cache (`heard`, 50 MB, oldest first), not in what the phone keeps
+offline, and plays at even loudness, as a file on the phone does; the next
+part of a run starts coming while one plays. Reference material still
+streams: it is published and can be long. The web and Android still stream.
+JavaScript only, so it ships in an OTA update.
