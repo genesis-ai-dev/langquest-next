@@ -7639,8 +7639,6 @@
     "available": "有新版本",
     "update": "更新",
     "updateHelp": "打开最新版本的应用商店页面。",
-    "dismiss": "关闭",
-    "dismissHelp": "隐藏此提示，直到有更新的版本。",
     "required": "请更新应用",
     "requiredSub": "你的录音和更改仍会发送给团队。在你更新之前，团队的新内容不会到达这部手机。",
     "requiredBar": "更新后才能收到团队的工作",

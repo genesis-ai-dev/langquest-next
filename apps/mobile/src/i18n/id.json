@@ -7639,8 +7639,6 @@
     "available": "Versi baru tersedia",
     "update": "Perbarui",
     "updateHelp": "Membuka halaman toko untuk versi terbaru.",
-    "dismiss": "Tutup",
-    "dismissHelp": "Menyembunyikan ini sampai versi yang lebih baru keluar.",
     "required": "Harap perbarui aplikasi",
     "requiredSub": "Rekaman dan perubahan Anda tetap terkirim ke tim. Tidak ada yang baru dari mereka yang sampai ke ponsel ini sampai Anda memperbarui.",
     "requiredBar": "Perbarui untuk menerima pekerjaan tim Anda",

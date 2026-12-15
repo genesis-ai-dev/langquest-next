@@ -8335,8 +8335,6 @@
     "available": "Nouvelle version disponible",
     "update": "Mettre à jour",
     "updateHelp": "Ouvre la page de la boutique pour la dernière version.",
-    "dismiss": "Fermer",
-    "dismissHelp": "Masque ce message jusqu’à la sortie d’une version plus récente.",
     "required": "Veuillez mettre à jour l’application",
     "requiredSub": "Vos enregistrements et modifications partent toujours vers votre équipe. Rien de nouveau de leur part n’arrive sur ce téléphone avant la mise à jour.",
     "requiredBar": "Mettez à jour pour recevoir le travail de votre équipe",
