@@ -359,6 +359,24 @@ export function onMainNow(run = git) {
   return { tree, main };
 }
 
+/**
+ * A new fix's one commit: the change on main as it is now (onMainNow), with main as its parent. The job's checkout
+ * can be an hour old; GitHub reads a new branch against main, so a branch on an older main "changes" every workflow
+ * file that main changed since, and GitHub refuses the workflow's push of it (LAN-385, 2026-12-15: a good fix was
+ * lost so). When the change does not merge with main as it is now, the commit goes on the job's checkout, as before.
+ */
+export function newFixCommit(message, run = git) {
+  const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
+  try {
+    const now = onMainNow(run);
+    return run([...author, 'commit-tree', now.tree, '-p', now.main, '-F', '-'], message).trim();
+  } catch (e) {
+    console.log(`the fix goes on the job's checkout of main (${String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 120)})`);
+    run([...author, 'commit', '--no-verify', '-q', '-F', '-'], message);
+    return run(['rev-parse', 'HEAD']).trim();
+  }
+}
+
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
@@ -861,8 +879,7 @@ A fix Claude wrote for the watch for user issues: ${run}
     const patchPath = decision.merge || !existsSync(checkedPath) ? ownPath : checkedPath;
     git(['checkout', '-b', branch]);
     git(['apply', '--index', patchPath]);
-    git([...author, 'commit', '--no-verify', '-q', '-F', '-'], message);
-    git(['push', '-q', 'origin', `${replace ? '+' : ''}HEAD:refs/heads/${branch}`]);
+    git(['push', '-q', 'origin', `${replace ? '+' : ''}${newFixCommit(message)}:refs/heads/${branch}`]);
     const made = await github('POST', '/pulls', { title, head: branch, base: 'main', body: fixBody(issue, fix, checks, run, team), draft: !decision.merge }, decision.merge ? process.env.PR_TOKEN : undefined);
     if (made.status !== 201) {
       console.log(`::error title=Needs you%3A pull requests from Actions::GitHub answered ${made.status} (${String(made.json.message ?? '').slice(0, 200)}) to the fix for ${id}; the branch ${branch} is pushed. ${decision.merge ? 'LangQuest\'s GitHub App needs Pull requests write on this repository.' : 'Turn on "Allow GitHub Actions to create and approve pull requests" with npm run github:rules -- --apply.'}`);

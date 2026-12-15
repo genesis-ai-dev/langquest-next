@@ -301,6 +301,10 @@ never "started a try":
   its own, and the step that saves the fix first gives `.git` back to the
   job's user. Before 2026-12-14 a phone check made that step fail, and the
   whole fix was lost.
+- A new fix's branch is one commit on main as it is when the job `open`
+  runs, not on the job's own checkout, which can be an hour old: GitHub
+  reads a new branch against main and refuses the workflow's push of one
+  that seems to change workflow files (`newFixCommit`; 2026-12-15).
 - The workflow still does not keep the fix (it is too big, or a path is
   odd): the record says why in a person's words (reason `paths`), and the
   plan hands the fix back to Claude with the reason at the next run, up to 3
