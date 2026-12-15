@@ -60,7 +60,7 @@ import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComme
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -583,6 +583,28 @@ function fixPatch(dir) {
   console.log(fix.noFix ? 'no draft fix' : `a draft fix: ${patch.length} bytes`);
 }
 
+/**
+ * The fix job's last word when a step after Claude failed before fixPatch saved its result (the workflow runs it
+ * only then): a fix.json that says the change was lost (LOST_NOFIX), the instructions the job took and the plan, so
+ * the job `open` answers them and Claude writes the fix again (tellLost). Before, the job uploaded nothing: the
+ * instruction got no answer and the card said "a person must decide" (LAN-385, 2026-12-14). Runs nothing of Claude's.
+ */
+function fixLost() {
+  const out = process.env.FIX_OUT;
+  if (!out) throw new Error('fix-lost needs FIX_OUT');
+  mkdirSync(out, { recursive: true });
+  if (existsSync(join(out, 'fix.json'))) return console.log('the fix job saved its result; nothing to add');
+  const notesPath = process.env.FIX_NOTES;
+  const notes = notesPath && existsSync(notesPath) ? (() => { try { return readJson(notesPath); } catch { return null; } })() : null;
+  const ids = noteIdsOf(notes);
+  if (ids.length || notes?.go === true || notes?.claimed === true) {
+    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids, changed: false, approved: false, saysMerge: notes?.saysMerge === true, linear: [], go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
+  }
+  writeFileSync(join(out, 'plan.json'), JSON.stringify(planOf({ model: process.env.FIX_MODEL, effort: process.env.FIX_EFFORT })));
+  writeFileSync(join(out, 'fix.json'), JSON.stringify({ ...checkFix({ ended: true }), ended: false, noFix: LOST_NOFIX }, null, 2));
+  console.log(`the fix job stopped before it saved Claude's change; the job open says so${ids.length ? ` and answers ${plural(ids.length, 'instruction')}` : ''}, and Claude writes the fix again`);
+}
+
 /** Refuses a patch that changes what a draft fix may not: the paths as git reads them, before it is applied. */
 function fixPaths(patchPath) {
   const patch = readFileSync(patchPath);
@@ -719,18 +741,31 @@ async function fixOpen(dir, id) {
     console.log(`${id}: told the Worker${record ? ` the fix ${record.decision === 'merge' ? 'merges without a person' : record.decision === 'waits' ? `waits (${record.reason})` : `has no change (${record.reason})`}` : ''}${answers.length ? `${record ? ' and' : ''} Claude's answer to ${plural(done.answered ?? 0, 'instruction')} (${result})` : ''}`);
   };
   const waits = (pr, d = decision) => fixRecord(id, { decision: 'waits', reason: d.reason ?? 'review', why: d.why, pr }, fix, plan, input.vet, shots);
+  // Which try this was, from the issue's last plan (fixTryOf), for a fix that goes back to Claude.
+  const tryNow = async () => fixTryOf(await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null));
+  /** The workflow lost this try's work (lostSaid): the card, the instruction's answer and Linear say so, and Claude tries again. */
+  const tellLost = async () => {
+    const again = lostAgainOf(await tryNow());
+    const said = lostSaid(Boolean(again));
+    // Reason `app`: the workflow, not Claude, stopped the fix. A plan with no next step (after TRIES tries) removes the old one.
+    const record = fixRecord(id, { decision: 'none', reason: 'app', why: said }, { ...fix, ended: false, verdict: null }, plan, input.vet, shots);
+    const planFix = { ...fix, ended: false, verdict: 'review', next: again };
+    if (!noteIds.length) await api.comment(issue.id, againComment(said, run, again)).catch(() => console.log(`${id}: Linear did not take the comment`));
+    await tell({ record, planFix, ...(noteIds.length ? { result: 'none', extra: said } : {}) });
+    console.log(`${id}: the workflow lost the try's work; ${again ? 'Claude writes the fix again' : `Claude tried ${TRIES} times`}`);
+  };
 
   try {
     return await openFix();
   } catch (e) {
     // A step here failed before the Worker heard of this try: the card still gets its result, and Claude tries
     // again (ENDED's next step). An instruction gets its answer instead.
+    // It was not Claude's mistake: the card says so in a person's words, never "a person must decide" or "Claude wrote
+    // no answer", and Claude writes the fix again, up to TRIES tries (lostSaid; LAN-385, 2026-12-15). The step's own
+    // error stays in the run's log.
     if (!told) {
-      const why = `The step that saves the try's result failed: ${String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 300)}`;
-      await (noteIds.length
-        ? tell({ result: 'none', extra: why })
-        : tell({ record: fixRecord(id, { decision: 'none', reason: 'unconfirmed', why }, { ...fix, ended: true }, plan, input.vet, shots), planFix: { ...fix, ended: true } })
-      ).catch((err) => console.log(`${id}: the Worker did not hear the try's result (${String(err instanceof Error ? err.message : err).slice(0, 200)})`));
+      console.log(`${id}: the step that saves the try's result failed: ${String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 300)}`);
+      await tellLost().catch((err) => console.log(`${id}: the Worker did not hear the try's result (${String(err instanceof Error ? err.message : err).slice(0, 200)})`));
     }
     throw e;
   }
@@ -747,6 +782,8 @@ async function fixOpen(dir, id) {
         reason = e instanceof Error ? e.message : String(e);
       }
     }
+    // The fix job stopped before it saved Claude's change (fixLost): not Claude's mistake; Claude writes it again.
+    if (fix.noFix === LOST_NOFIX) return tellLost();
     if (reason) {
       // An instruction's answer goes to its card; a new issue's missing fix is said in Linear and on its card.
       // A fix that the workflow did not keep: the card says so first, in a person's words, and not Claude's
@@ -754,7 +791,7 @@ async function fixOpen(dir, id) {
       const refused = !fix.noFix && existsSync(ownPath);
       // A fix the workflow did not keep goes back to Claude with the reason, up to TRIES tries, with no admin's
       // message: the watch hands the issue back at its next run (refusedAgainOf).
-      const again = refused ? refusedAgainOf(reason, fixTryOf(await call('GET', undefined, `?notes=${id}`).then((n) => n?.plan ?? null).catch(() => null))) : null;
+      const again = refused ? refusedAgainOf(reason, await tryNow()) : null;
       const againFix = again ? { ...fix, ended: false, verdict: fix.verdict === 'unconfirmed' ? 'review' : fix.verdict, next: again } : null;
       if (noteIds.length && refused) {
         fix.answer = '';
@@ -764,7 +801,7 @@ async function fixOpen(dir, id) {
         const waitsFor = input.changes.length ? 'paths' : decision.reason ?? 'unconfirmed';
         // A run that ended with no verdict says so, never "did not prove the cause" (ENDED).
         const said = fix.ended ? ENDED.why : refused ? refusalSaid(reason, Boolean(again)) : reason;
-        await api.comment(issue.id, noFixComment(said, run, again ?? planNext(waitsFor === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix)));
+        await api.comment(issue.id, refused ? againComment(said, run, again) : noFixComment(said, run, planNext(waitsFor === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix)));
         const why = fix.ended ? ENDED.why : refused ? refusalSaid(reason, Boolean(again)) : input.changes.length ? reason : decision.why || reason;
         await tell({ record: fixRecord(id, { decision: 'none', reason: refused ? 'paths' : waitsFor, why }, fix, plan, input.vet, shots), ...(againFix ? { planFix: againFix } : {}) });
       }
@@ -1000,7 +1037,7 @@ async function threadNote() {
   console.log(`${issue}: a Claude thread's note kept (${text(done?.id).slice(0, 36)})`);
 }
 
-const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-paths': fixPaths, 'fix-open': fixOpen };
+const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-lost': fixLost, 'fix-paths': fixPaths, 'fix-open': fixOpen };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, id] = process.argv.slice(2);

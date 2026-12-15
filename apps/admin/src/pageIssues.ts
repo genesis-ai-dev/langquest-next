@@ -323,6 +323,8 @@ const FIX_REASON = {
 function fixSaid(fix, merged) {
   const decision = fix.decision === 'merge'
     ? [merged ? 'Claude merged this fix without a person.' : 'This fix merges without a person when its checks pass.', '']
+    // An instruction's fix: one sentence, not "It follows your instruction. It follows an instruction from the ops dashboard."
+    : fix.reason === 'instruction' ? ['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']
     : [(FIX_REASON[fix.reason] || 'It waits for a developer') + '.', fix.why || ''];
   const reasons = [['Change', fix.summary], ['Cause', fix.cause], [fix.beforeAfter ? 'Pictures' : 'Test', fix.proof], ['Reviewer', fix.review], ['Same mistake in other places', fix.twins]].filter((x) => x[1]);
   return { decision, reasons, manager: fix.model ? fix.model + (fix.effort ? ', ' + fix.effort + ' effort' : '') : '' };
@@ -561,7 +563,7 @@ function fixLine(fix, way) {
   const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed');
   // The decision leads; Claude's reasons wait behind one tap.
   return '<div class="ifix"><p><b>' + esc(f.decision[0]) + '</b>' + (f.decision[1] && f.decision[1] !== f.decision[0] ? ' ' + esc(f.decision[1]) : '') + '</p>' + planLine(fix.plan) +
-    (f.reasons.length ? '<details><summary>Claude\'s reasons</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
+    (f.reasons.length ? '<details><summary>Details for a developer: the code</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
     '<small class="muted">' + [f.manager ? 'Issue manager: ' + esc(f.manager) : '', when(fix.at), safeLink(fix.runUrl) ? outLink(fix.runUrl, 'The run') : ''].filter(Boolean).join(' · ') + '</small></div>';
 }
 /** An issue's diagram: one box for each step, in order, the step that goes wrong in red. Drawn as text. */

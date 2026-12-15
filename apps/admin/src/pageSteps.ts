@@ -62,7 +62,10 @@ function fixStepSaid(d) {
   if (d.decision === 'waits') return d.reason === 'instruction' ? 'wrote the fix. It waits for your yes, as you asked'
     : d.reason === 'claimed' ? 'wrote the fix as a suggestion for the developer who claimed the issue'
     : d.reason === 'stalled' ? 'tried 3 times to get the fix into main. It waits for a developer' : 'wrote the fix. A developer must read it first';
-  if (d.reason === 'app') return 'wrote a fix. GitHub did not let the workflow open its pull request, so Claude tries again';
+  // Reason app: the workflow, not Claude, stopped the fix (GitHub refused it, or a step lost it): never the verdict's words,
+  // which can be an older try's (LAN-385, 2026-12-14: "found that a person must decide" for a fix the workflow lost).
+  if (d.reason === 'app') return 'wrote a fix, but the system lost it before it made a pull request. Claude tries again';
+  if (d.reason === 'paths') return 'wrote a fix that also changed files a fix may not change. Claude writes it again';
   if (!d.verdict) return 'ended the try with no result. It tries again';
   return { not_a_bug: 'found that it is not a bug', unconfirmed: 'did not prove the cause yet', decision: 'found that a person must decide' }[d.verdict] || 'made no change';
 }
