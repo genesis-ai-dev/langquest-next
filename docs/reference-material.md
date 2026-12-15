@@ -273,9 +273,12 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   several a row each under it, videos always one row, and only the types
   the admins offer.
 - **A row without a switch** is a Bible a licence keeps online ("Plays
-  online only"). A Bible Brain recording FCBH lets phones keep has a switch
+  online only"). A Bible Brain Bible FCBH lets phones keep has a switch
   and no size, since its size is not known before it comes: its row says
-  "Size not known yet".
+  "Size not known yet". That is a person's own pick the Worker last said
+  may be kept, and one of LangQuest's editions from Bible Brain whose
+  document says `offline: 'allowed'`, which the seed wrote when FCBH's
+  `/download` allowed its text and audio.
 - **A row's size** is what is still to fetch and is known, alone: where some
   of its files have no size it never says "or more" (Carl, 2026-12-14), and
   where nothing of it is known it says "Size not known yet". A size under
@@ -287,7 +290,9 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   (`apps/mobile/src/study/StudyPrefetch.tsx`), and notes, dictionary
   articles, key words and Bible Brain text
   (`apps/mobile/src/helps/helpsAhead.ts`, new with the list: until then
-  these came only when a screen opened them).
+  these came only when a screen opened them). Bible Brain text is read
+  ahead for the Bibles `textAheadOptions` names: LangQuest's editions whose
+  document allows keeping, and a person's picks whose text FCBH allows.
 - **A kept book's line opens the same list** ("What it includes") to add an
   item or remove one. On a phone the button is there once nothing of the
   book is left to download and nothing is coming: a third button beside
@@ -441,6 +446,26 @@ no-derivatives ones too. What we hold to:
 - eBible's copies of Bibles LangQuest offers already stay out.
 - Each Bible and help has its own licence; the Terms of Use say the person
   using it follows it.
+
+## Licence and credit
+
+Each piece of reference material shows one licence by one name and one
+short credit (LAN-2,
+`docs/decisions/2026-12-15-one-licence-name-and-short-credit-per-source.md`).
+Core's `sourceCredit.ts` reads the notices as publishers wrote them:
+`sourceCredit` for a Bible, `libraryCredit` for anything in the library,
+`sourceLineCredit` for a set's `source` line, `findLicence` and
+`shortOwner` for the parts. The app says them (`sources/licence.ts`) and
+shows the details (`sources/LicenceSheet.tsx`):
+
+- Lists show the licence's name; a tap opens the details.
+- Readers and the review screen show one short line: owners, licence,
+  where it came from.
+- The Record screen has a © beside the Bible's name.
+- Sets of notes, pictures and words, dictionaries and guides end with
+  their owners and their licence's name, which opens the details.
+- A UBS picture shows its own credit (`pictureCredit`, from UBS's
+  `ubs-release.xml`), its licence the set's where it names none.
 
 ## Bible Brain
 

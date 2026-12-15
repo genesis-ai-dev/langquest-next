@@ -323,6 +323,8 @@ const FIX_REASON = {
 function fixSaid(fix, merged) {
   const decision = fix.decision === 'merge'
     ? [merged ? 'Claude merged this fix without a person.' : 'This fix merges without a person when its checks pass.', '']
+    // An instruction's fix: one sentence, not "It follows your instruction. It follows an instruction from the ops dashboard."
+    : fix.reason === 'instruction' ? ['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']
     : [(FIX_REASON[fix.reason] || 'It waits for a developer') + '.', fix.why || ''];
   const reasons = [['Change', fix.summary], ['Cause', fix.cause], [fix.beforeAfter ? 'Pictures' : 'Test', fix.proof], ['Reviewer', fix.review], ['Same mistake in other places', fix.twins]].filter((x) => x[1]);
   return { decision, reasons, manager: fix.model ? fix.model + (fix.effort ? ', ' + fix.effort + ' effort' : '') : '' };
@@ -561,7 +563,7 @@ function fixLine(fix, way) {
   const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed');
   // The decision leads; Claude's reasons wait behind one tap.
   return '<div class="ifix"><p><b>' + esc(f.decision[0]) + '</b>' + (f.decision[1] && f.decision[1] !== f.decision[0] ? ' ' + esc(f.decision[1]) : '') + '</p>' + planLine(fix.plan) +
-    (f.reasons.length ? '<details><summary>Claude\'s reasons</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
+    (f.reasons.length ? '<details><summary>Details for a developer: the code</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
     '<small class="muted">' + [f.manager ? 'Issue manager: ' + esc(f.manager) : '', when(fix.at), safeLink(fix.runUrl) ? outLink(fix.runUrl, 'The run') : ''].filter(Boolean).join(' · ') + '</small></div>';
 }
 /** An issue's diagram: one box for each step, in order, the step that goes wrong in red. Drawn as text. */
@@ -773,12 +775,15 @@ function userIssuesHtml(raw) {
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
-  return stats + '<div class="issues"><div class="itabs" role="group" aria-label="Issues by state">' +
+  // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
+  ilIssues = rows; ilTab = t.tab;
+  if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
+  return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
-      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
+      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' + ilSwitch() + '</div>' + ilFrame() +
     // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
     (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
-    '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();
+    '<div class="icards"' + (ilMode === 'line' ? ' hidden' : '') + '>' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();
 }
 /**
  * The rules Claude learned from the admins' answers (sources/ops.ts AgentLesson): every run of the issue manager

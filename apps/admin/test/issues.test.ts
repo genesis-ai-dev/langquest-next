@@ -38,6 +38,9 @@ const draw = new Function(`
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
   let claims = null;
   const mineClaims = () => claims;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   let fixData = null;
@@ -466,6 +469,9 @@ describe('the cards', () => {
     expect(logic.fixSaid(record(), false)).toEqual({ decision: ['This fix merges without a person when its checks pass.', ''], manager: 'sonnet, medium effort',
       reasons: [['Change', 'Chapters sort by <number>.'], ['Cause', 'listModel.ts line 42 sorts labels as text.'], ['Test', 'The new case fails on main.'], ['Reviewer', 'The change does what it says.']] });
     expect(logic.fixSaid(record(), true).decision[0]).toBe('Claude merged this fix without a person.');
+    // An instruction's fix says so once (LAN-385, 2026-12-15: "It follows your instruction. It follows an instruction from the ops dashboard.").
+    expect(logic.fixSaid(record({ decision: 'waits', reason: 'instruction', why: 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.' }), false).decision)
+      .toEqual(['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']);
     expect(logic.fixSaid(none, false)).toEqual({ decision: ['The cause is not proven yet.', 'The cause is not proven.'], reasons: [], manager: 'sonnet, medium effort' });
     // With a plan to prove the cause, Claude acts next, not a developer; after 10 tries it goes on once a day.
     const plan = { next: 'Run a probe of the sync.', steps: '1. Probe. 2. Fix.', nextAt: '2000-01-01T00:00:00Z', tries: 2, at: '2000-01-01T00:00:00Z' };

@@ -6944,7 +6944,6 @@
       "termsLabel": "打开 Bible Brain 使用条款",
       "chipLibrary": "资料库",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "文字 {{text}} · 音频 {{audio}}",
       "forwardHelp": "跳过接下来的几秒。",
       "termsHelp": "打开 Faith Comes By Hearing 关于使用 Bible Brain 的条款。",
       "verseHelpPlays": "从这一节开始播放。"
@@ -7028,6 +7027,64 @@
       "previousChapterHelp": "阅读和播放上一章。",
       "removeHelp": "在本设备上把它从你的圣经中移除。可以在这里重新添加。",
       "searchHelp": "输入语言的名称或代码，查找它的圣经。"
+    },
+    "licence": {
+      "title": "版权和许可",
+      "publicDomain": "公有领域",
+      "allRightsReserved": "保留所有权利",
+      "textOwner": "文字 {{owner}}",
+      "audioOwner": "音频 {{owner}}",
+      "bothOwner": "文字和音频 {{owner}}",
+      "read": "阅读许可",
+      "readHelp": "在网上打开许可的全文。",
+      "fromHelp": "打开出版者分享它的页面。",
+      "fullNotice": "完整版权声明",
+      "hideNotice": "隐藏完整声明",
+      "fullNoticeHelp": "按出版者写的样子显示版权声明。",
+      "openLabel": "{{licence}}：{{name}}",
+      "openHelp": "显示它属于谁，以及你的团队可以用它做什么。",
+      "kinds": {
+        "publicDomain": {
+          "short": "可自由使用",
+          "means": "没有人拥有它的权利。你的团队可以阅读、录制、修改和分享它，用于任何用途。"
+        },
+        "cc0": {
+          "short": "可自由使用，没有条件",
+          "means": "所有者放弃了权利。你的团队可以阅读、录制、修改和分享它，用于任何用途。不需要署名。"
+        },
+        "by": {
+          "short": "任何用途，需署名",
+          "means": "你的团队可以阅读、录制、修改和分享它，用于任何用途。用这条声明为所有者署名。"
+        },
+        "bySa": {
+          "short": "可分享和修改，条件相同",
+          "means": "你的团队可以阅读、录制、修改和分享它。用这条声明为所有者署名。用它做出的作品要以同样的许可分享。"
+        },
+        "byNd": {
+          "short": "只可原样分享",
+          "means": "你的团队可以阅读、收听它，并原样转给别人，需附上这条署名。不要分享修改过的版本。"
+        },
+        "byNc": {
+          "short": "可分享和修改，不可出售",
+          "means": "你的团队可以阅读、录制、修改和分享它，需附上这条署名。不要出售它。"
+        },
+        "byNcSa": {
+          "short": "可分享和修改，不可出售，条件相同",
+          "means": "你的团队可以阅读、录制、修改和分享它，需附上这条署名。不要出售它。用它做出的作品要以同样的许可分享。"
+        },
+        "byNcNd": {
+          "short": "只可原样分享，不可出售",
+          "means": "你的团队可以阅读、收听它，并原样转给别人，需附上这条署名。不要出售它。不要分享修改过的版本。"
+        },
+        "allRightsReserved": {
+          "short": "所有者保留所有权利",
+          "means": "你的团队可以在 LangQuest 中使用它。复制它或在其他地方分享之前，请先询问所有者。"
+        },
+        "bibleBrain": {
+          "short": "通过 Bible Brain 分享",
+          "means": "所有者允许 Bible Brain 分享它。你的团队可以在 LangQuest 中阅读和收听它。复制它或在其他地方分享之前，请阅读 Bible Brain 的条款。"
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7582,8 +7639,6 @@
     "available": "有新版本",
     "update": "更新",
     "updateHelp": "打开最新版本的应用商店页面。",
-    "dismiss": "关闭",
-    "dismissHelp": "隐藏此提示，直到有更新的版本。",
     "required": "请更新应用",
     "requiredSub": "你的录音和更改仍会发送给团队。在你更新之前，团队的新内容不会到达这部手机。",
     "requiredBar": "更新后才能收到团队的工作",

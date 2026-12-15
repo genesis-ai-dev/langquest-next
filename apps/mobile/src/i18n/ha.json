@@ -7260,7 +7260,6 @@
       "termsLabel": "Buɗe sharuɗɗan amfani na Bible Brain",
       "chipLibrary": "ɗakin karatu",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Rubutu {{text}} · Sauti {{audio}}",
       "forwardHelp": "Yana tsallake 'yan daƙiƙu masu zuwa.",
       "termsHelp": "Yana buɗe sharuɗɗan Faith Comes By Hearing na amfani da Bible Brain.",
       "verseHelpPlays": "Yana kunnawa daga wannan aya."
@@ -7345,6 +7344,64 @@
       "previousChapterHelp": "Yana nunawa da kunna babin da ke gaban wannan.",
       "removeHelp": "Yana cire shi daga Littattafai Masu Tsarki naku a wannan na'ura. Kuna iya sake ƙara shi a nan.",
       "searchHelp": "Ku rubuta sunan harshe ko lambarsa don nemo Littattafai Masu Tsarkinsa."
+    },
+    "licence": {
+      "title": "Haƙƙin mallaka da lasisi",
+      "publicDomain": "Mallakar jama’a",
+      "allRightsReserved": "An kiyaye dukkan haƙƙoƙi",
+      "textOwner": "Rubutu {{owner}}",
+      "audioOwner": "Sauti {{owner}}",
+      "bothOwner": "Rubutu da sauti {{owner}}",
+      "read": "Karanta lasisin",
+      "readHelp": "Yana buɗe cikakken rubutun lasisin a yanar gizo.",
+      "fromHelp": "Yana buɗe shafin da mawallafin yake raba shi.",
+      "fullNotice": "Cikakkiyar sanarwar haƙƙin mallaka",
+      "hideNotice": "Ɓoye cikakkiyar sanarwar",
+      "fullNoticeHelp": "Yana nuna sanarwar haƙƙin mallaka kamar yadda mawallafin ya rubuta ta.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Yana nuna wanda yake mallakarsa da abin da ƙungiyarku za ta iya yi da shi.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Kyauta don amfani",
+          "means": "Babu wanda yake da haƙƙin. Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani."
+        },
+        "cc0": {
+          "short": "Kyauta don amfani, babu sharaɗi",
+          "means": "Mai shi ya bar haƙƙinsa. Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani. Ba dole ba ne a ambaci mai shi."
+        },
+        "by": {
+          "short": "Kowane amfani, tare da ambato",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani. Ku ambaci mai shi da wannan sanarwa."
+        },
+        "bySa": {
+          "short": "Raba kuma canza, sharuɗɗa iri ɗaya",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi. Ku ambaci mai shi da wannan sanarwa. Ku raba abin da kuka yi daga gare shi ƙarƙashin wannan lasisin."
+        },
+        "byNd": {
+          "short": "Raba ba tare da canji ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, saurare shi kuma ta miƙa shi kamar yadda yake, tare da wannan ambato. Kada ku raba kwafin da aka canza."
+        },
+        "byNc": {
+          "short": "Raba kuma canza, ba don sayarwa ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, tare da wannan ambato. Kada ku sayar da shi."
+        },
+        "byNcSa": {
+          "short": "Raba kuma canza, ba don sayarwa ba, sharuɗɗa iri ɗaya",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, tare da wannan ambato. Kada ku sayar da shi. Ku raba abin da kuka yi daga gare shi ƙarƙashin wannan lasisin."
+        },
+        "byNcNd": {
+          "short": "Raba ba tare da canji ba, ba don sayarwa ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, saurare shi kuma ta miƙa shi kamar yadda yake, tare da wannan ambato. Kada ku sayar da shi. Kada ku raba kwafin da aka canza."
+        },
+        "allRightsReserved": {
+          "short": "Mai shi yana riƙe da dukkan haƙƙoƙi",
+          "means": "Ƙungiyarku za ta iya amfani da shi a cikin LangQuest. Ku tambayi mai shi kafin ku kwafe shi ko ku raba shi a wasu wurare."
+        },
+        "bibleBrain": {
+          "short": "An raba ta Bible Brain",
+          "means": "Mai shi ya yarda Bible Brain ta raba shi. Ƙungiyarku za ta iya karanta shi kuma ta saurare shi a cikin LangQuest. Ku karanta sharuɗɗan Bible Brain kafin ku kwafe shi ko ku raba shi a wasu wurare."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7930,8 +7987,6 @@
     "available": "Akwai sabon sigar",
     "update": "Sabunta",
     "updateHelp": "Yana buɗe shafin shago na sabon sigar.",
-    "dismiss": "Rufe",
-    "dismissHelp": "Yana ɓoye wannan har sai sabon sigar ya fito.",
     "required": "Da fatan za a sabunta manhajar",
     "requiredSub": "Rikodinka da canje-canjenka suna zuwa ga ƙungiyarka har yanzu. Babu sabon abu daga gare su da zai iso wannan waya har sai ka sabunta.",
     "requiredBar": "Sabunta don samun aikin ƙungiyarka",

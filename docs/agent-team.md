@@ -301,6 +301,10 @@ never "started a try":
   its own, and the step that saves the fix first gives `.git` back to the
   job's user. Before 2026-12-14 a phone check made that step fail, and the
   whole fix was lost.
+- A new fix's branch is one commit on main as it is when the job `open`
+  runs, not on the job's own checkout, which can be an hour old: GitHub
+  reads a new branch against main and refuses the workflow's push of one
+  that seems to change workflow files (`newFixCommit`; 2026-12-15).
 - The workflow still does not keep the fix (it is too big, or a path is
   odd): the record says why in a person's words (reason `paths`), and the
   plan hands the fix back to Claude with the reason at the next run, up to 3
@@ -308,8 +312,15 @@ never "started a try":
 - A new try finds the issue's branch with no open pull request: its fix
   takes the branch's place, and the job opens the pull request again. With
   an open draft fix, the new change goes on that draft.
-- A step of `open` fails before the Worker heard of the try: a record with
-  no verdict, and Claude tries again, as when the manager wrote none.
+- The workflow loses the try's work: the fix job stops before it saves the
+  change (it then hands `open` a result that says so, with the instructions
+  it took: `fix-lost`), or a step of `open` fails before the Worker heard of
+  the try. The record has reason `app`, the card and the instruction's
+  answer say in a person's words that the system lost Claude's work and
+  that Claude did nothing wrong (`lostSaid`), and the plan hands the fix
+  back to Claude at the next run, up to 3 tries (`lostAgainOf`). Before
+  2026-12-15 such a try showed an older try's verdict ("a person must
+  decide"), a plan to "prove the cause", and "Claude wrote no answer".
 - A run that a person or GitHub cancelled writes nothing. After 4 hours, the
   card says "No result came back from this try" under it.
 

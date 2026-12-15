@@ -7260,7 +7260,6 @@
       "termsLabel": "Open the Bible Brain terms of use",
       "chipLibrary": "library",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Text {{text}} · Audio {{audio}}",
       "forwardHelp": "Skips past the next few seconds.",
       "termsHelp": "Opens Faith Comes By Hearing’s terms for using Bible Brain.",
       "verseHelpPlays": "Plays from this verse."
@@ -7345,6 +7344,64 @@
       "previousChapterHelp": "Reads and plays the chapter before this one.",
       "removeHelp": "Takes it out of your Bibles on this device. You can add it again here.",
       "searchHelp": "Type a language’s name or code to find its Bibles."
+    },
+    "licence": {
+      "title": "Copyright and licence",
+      "publicDomain": "Public domain",
+      "allRightsReserved": "All rights reserved",
+      "textOwner": "Text {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Text and audio {{owner}}",
+      "read": "Read the licence",
+      "readHelp": "Opens the full text of the licence on the web.",
+      "fromHelp": "Opens the page where the publisher shares it.",
+      "fullNotice": "Full copyright notice",
+      "hideNotice": "Hide the full notice",
+      "fullNoticeHelp": "Shows the copyright notice as the publisher wrote it.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Shows who owns it and what your team may do with it.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Free to use",
+          "means": "Nobody owns the rights. Your team may read it, record it, change it and share it, for any use."
+        },
+        "cc0": {
+          "short": "Free to use, no conditions",
+          "means": "The owner gave up the rights. Your team may read it, record it, change it and share it, for any use. A credit is not necessary."
+        },
+        "by": {
+          "short": "Any use, with credit",
+          "means": "Your team may read it, record it, change it and share it, for any use. Give the owner credit with this notice."
+        },
+        "bySa": {
+          "short": "Share and change, same terms",
+          "means": "Your team may read it, record it, change it and share it. Give the owner credit with this notice. Share what you make from it under this same licence."
+        },
+        "byNd": {
+          "short": "Share it unchanged",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not share changed copies of it."
+        },
+        "byNc": {
+          "short": "Share and change, not for sale",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it."
+        },
+        "byNcSa": {
+          "short": "Share and change, not for sale, same terms",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it. Share what you make from it under this same licence."
+        },
+        "byNcNd": {
+          "short": "Share it unchanged, not for sale",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not sell it. Do not share changed copies of it."
+        },
+        "allRightsReserved": {
+          "short": "The owner keeps all rights",
+          "means": "Your team may use it in LangQuest. Ask the owner before you copy it or share it in other places."
+        },
+        "bibleBrain": {
+          "short": "Shared through Bible Brain",
+          "means": "The owner lets Bible Brain share it. Your team may read it and listen to it in LangQuest. Read the Bible Brain terms before you copy it or share it in other places."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7930,13 +7987,11 @@
     "available": "New version available",
     "update": "Update",
     "updateHelp": "Opens the store page for the newest version.",
-    "dismiss": "Dismiss",
-    "dismissHelp": "Hides this until a newer version comes out.",
     "required": "Please update the app",
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
-      "due": "You will be required to update on {{date}}",
-      "grace": "You are required to update now",
+    "due": "You will be required to update on {{date}}",
+    "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },

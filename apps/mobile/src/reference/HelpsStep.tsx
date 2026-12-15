@@ -6,7 +6,7 @@
 // 172). `HelpsPage` is the same list on a ready language's Reference material
 // (Get ready's `step: 'helps'`, decision 138).
 import {
-  goesWith, helpsSize, isTemplateDoc, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
+  goesWith, helpsSize, libraryCredit, isTemplateDoc, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
   type CollectionDoc, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -35,6 +35,7 @@ import { docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguag
 import { ReferenceLanguageChip, ReferenceLanguagePage } from './ReferenceLanguagePage';
 import { useReferenceLanguages } from './useReferenceLanguages';
 import { ContentTypesRow } from './ContentTypesRow';
+import { LicenceLink } from '../sources/LicenceSheet';
 
 /** A question's page, as Get ready's others: padded at the sides, its parts apart. */
 const PAD = { paddingHorizontal: 20, gap: 14 } as const;
@@ -50,6 +51,18 @@ function onHelpPress(x: HelpItem, items: readonly HelpItem[], open: (x: HelpItem
   if (joined) { open(joined); return; }
   if (x.on && x.kind === 'guide' && x.doc.format === 'collection@1' && patternOf(x.doc)) return;
   toggle(x);
+}
+
+/**
+ * Under a row: its licence by its one name ("CC BY-SA 4.0"), a tap from its
+ * details (LAN-2; Caleb, 2026-12-15), then what else goes there. Nothing
+ * when it names no licence and nothing else goes there.
+ */
+function withLicence(x: HelpItem, other: ReactNode): ReactNode {
+  const credit = libraryCredit(x.doc);
+  if (!credit?.licence) return other;
+  const licence = <LicenceLink name={x.name} credit={credit} />;
+  return other ? <View style={{ gap: 2 }}>{licence}{other}</View> : licence;
 }
 
 /** What help mode says a help's switch does, as onHelpPress decides it: a guide set asks which language; anything else is offered or not. */
@@ -247,7 +260,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
       <HelpRow key={b.key} of="getReady.bible">
         <CheckRow label={`${languageLabel(doc.language)} · ${doc.abbreviation}`} sub={holdsLine(doc, h.get)} checked={b.on} highlight={search.query} last={last}
           disabled={!h.may || h.busy} onToggle={() => void h.toggle(b)} playLabel={t('admin.checkRow.hear', { name: b.name })} playHelp={t('getReady.helps.openBibleHelp')}
-          {...(b.itemId ? { onPlay: () => ctx.go('bible_explore', { itemId: b.itemId!, languageId }) } : {})} />
+          {...(b.itemId ? { onPlay: () => ctx.go('bible_explore', { itemId: b.itemId!, languageId }) } : {})} below={withLicence(b, undefined)} />
       </HelpRow>
     );
   };
@@ -256,7 +269,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     return (
       <HelpRow key={g.key} of="getReady.guide">
         <SwitchRow icon="star" label={label} highlight={search.query} sub={[fromLine(g), guideLanguageLine(g), onOff(g), comes(g)].filter(Boolean).join(' · ')}
-          on={g.on} disabled={!h.may || h.busy || !!g.waits} help={helpItemLine(g, h.items)} onToggle={() => press(g)} last={last} below={search.below(g, label, links)} />
+          on={g.on} disabled={!h.may || h.busy || !!g.waits} help={helpItemLine(g, h.items)} onToggle={() => press(g)} last={last} below={withLicence(g, search.below(g, label, links))} />
       </HelpRow>
     );
   };
@@ -265,7 +278,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     return (
       <HelpRow key={x.key} of="getReady.words">
         <SwitchRow icon="key" iconColor={TINT.amberText} label={label} highlight={search.query} sub={[fromLine(x), guideLanguageLine(x), wordsLine(x), onOff(x)].filter(Boolean).join(' · ')}
-          on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, label, links)} />
+          on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={withLicence(x, search.below(x, label, links))} />
       </HelpRow>
     );
   };
@@ -273,7 +286,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     <HelpRow key={x.key} of="getReady.note">
       <SwitchRow icon="note" label={x.name} highlight={search.query}
         sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · ')}
-        on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, x.name, links)} />
+        on={x.on} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={withLicence(x, search.below(x, x.name, links))} />
     </HelpRow>
   );
   const rowOf = (x: HelpItem, last: boolean) => (x.kind === 'source' ? bibleRow(x, last) : x.kind === 'guide' ? guideRow(x, last) : x.kind === 'words' ? wordRow(x, last) : noteRow(x, last));
@@ -358,7 +371,7 @@ export function HelpsPage({ ctx }: { ctx: Ctx }) {
     return (
       <HelpRow key={x.key} of={`getReady.${x.kind}`}>
         <SwitchRow label={label} sub={sub} on={x.on} highlight={search.query} disabled={!h.may || h.busy || !!x.waits} help={helpItemLine(x, h.items)}
-          onToggle={() => onHelpPress(x, h.items, sheet.open, (item) => void h.toggle(item))} last={last} below={search.below(x, label, links)} />
+          onToggle={() => onHelpPress(x, h.items, sheet.open, (item) => void h.toggle(item))} last={last} below={withLicence(x, search.below(x, label, links))} />
       </HelpRow>
     );
   };

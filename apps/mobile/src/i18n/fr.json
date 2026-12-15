@@ -7576,7 +7576,6 @@
       "termsLabel": "Ouvrir les conditions d’utilisation de Bible Brain",
       "chipLibrary": "bibliothèque",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Texte {{text}} · Audio {{audio}}",
       "forwardHelp": "Avance de quelques secondes.",
       "termsHelp": "Ouvre les conditions de Faith Comes By Hearing pour l’utilisation de Bible Brain.",
       "verseHelpPlays": "Lit à partir de ce verset."
@@ -7662,6 +7661,64 @@
       "previousChapterHelp": "Affiche et lit le chapitre précédent.",
       "removeHelp": "La retire de vos Bibles sur cet appareil. Vous pouvez la rajouter ici.",
       "searchHelp": "Tapez le nom ou le code d’une langue pour trouver ses Bibles."
+    },
+    "licence": {
+      "title": "Droits d’auteur et licence",
+      "publicDomain": "Domaine public",
+      "allRightsReserved": "Tous droits réservés",
+      "textOwner": "Texte {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Texte et audio {{owner}}",
+      "read": "Lire la licence",
+      "readHelp": "Ouvre le texte complet de la licence sur le web.",
+      "fromHelp": "Ouvre la page où l’éditeur le partage.",
+      "fullNotice": "Mention complète des droits d’auteur",
+      "hideNotice": "Masquer la mention complète",
+      "fullNoticeHelp": "Montre la mention des droits d’auteur telle que l’éditeur l’a écrite.",
+      "openLabel": "{{licence}} : {{name}}",
+      "openHelp": "Montre à qui il appartient et ce que votre équipe peut en faire.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Libre d’utilisation",
+          "means": "Personne ne détient les droits. Votre équipe peut le lire, l’enregistrer, le modifier et le partager, pour tout usage."
+        },
+        "cc0": {
+          "short": "Libre d’utilisation, sans condition",
+          "means": "Le propriétaire a renoncé à ses droits. Votre équipe peut le lire, l’enregistrer, le modifier et le partager, pour tout usage. Aucune mention n’est nécessaire."
+        },
+        "by": {
+          "short": "Tout usage, avec mention",
+          "means": "Votre équipe peut le lire, l’enregistrer, le modifier et le partager, pour tout usage. Mentionnez le propriétaire avec cette mention."
+        },
+        "bySa": {
+          "short": "Partager et modifier, mêmes conditions",
+          "means": "Votre équipe peut le lire, l’enregistrer, le modifier et le partager. Mentionnez le propriétaire avec cette mention. Partagez ce que vous en faites sous cette même licence."
+        },
+        "byNd": {
+          "short": "Partager sans modification",
+          "means": "Votre équipe peut le lire, l’écouter et le transmettre tel quel, avec cette mention. Ne partagez pas de copies modifiées."
+        },
+        "byNc": {
+          "short": "Partager et modifier, pas pour la vente",
+          "means": "Votre équipe peut le lire, l’enregistrer, le modifier et le partager, avec cette mention. Ne le vendez pas."
+        },
+        "byNcSa": {
+          "short": "Partager et modifier, pas pour la vente, mêmes conditions",
+          "means": "Votre équipe peut le lire, l’enregistrer, le modifier et le partager, avec cette mention. Ne le vendez pas. Partagez ce que vous en faites sous cette même licence."
+        },
+        "byNcNd": {
+          "short": "Partager sans modification, pas pour la vente",
+          "means": "Votre équipe peut le lire, l’écouter et le transmettre tel quel, avec cette mention. Ne le vendez pas. Ne partagez pas de copies modifiées."
+        },
+        "allRightsReserved": {
+          "short": "Le propriétaire garde tous les droits",
+          "means": "Votre équipe peut l’utiliser dans LangQuest. Demandez au propriétaire avant de le copier ou de le partager ailleurs."
+        },
+        "bibleBrain": {
+          "short": "Partagé par Bible Brain",
+          "means": "Le propriétaire permet à Bible Brain de le partager. Votre équipe peut le lire et l’écouter dans LangQuest. Lisez les conditions de Bible Brain avant de le copier ou de le partager ailleurs."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -8278,8 +8335,6 @@
     "available": "Nouvelle version disponible",
     "update": "Mettre à jour",
     "updateHelp": "Ouvre la page de la boutique pour la dernière version.",
-    "dismiss": "Fermer",
-    "dismissHelp": "Masque ce message jusqu’à la sortie d’une version plus récente.",
     "required": "Veuillez mettre à jour l’application",
     "requiredSub": "Vos enregistrements et modifications partent toujours vers votre équipe. Rien de nouveau de leur part n’arrive sur ce téléphone avant la mise à jour.",
     "requiredBar": "Mettez à jour pour recevoir le travail de votre équipe",

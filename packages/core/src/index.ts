@@ -10,6 +10,7 @@ export * from './validate';
 export * from './indexes';
 export * from './org';
 export * from './license';
+export * from './sourceCredit';
 export * from './materials';
 export * from './version';
 export * from './carriedApk';
