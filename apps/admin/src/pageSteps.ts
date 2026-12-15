@@ -69,6 +69,18 @@ function fixStepSaid(d) {
   if (!d.verdict) return 'ended the try with no result. It tries again';
   return { not_a_bug: 'found that it is not a bug', unconfirmed: 'did not prove the cause yet', decision: 'found that a person must decide' }[d.verdict] || 'made no change';
 }
+/**
+ * Whether the fix of a fix step is proven, and how (migration 20261215223000 adds proven, pictures and proved to the
+ * step): Claude's words, the pictures before and after, or the test that fails without the fix. '' for a step from
+ * before that migration, which does not hold it, and for a step with no change.
+ */
+function fixProofSaid(d) {
+  if (!('proved' in d) || !/^wrote the fix/.test(fixStepSaid(d))) return '';
+  if (d.reason === 'checks' || d.reason === 'cause') return 'Fix not proven: ' + (d.proven || 'no test shows that it works.');
+  if (d.proven) return 'Fix proven: ' + d.proven;
+  if (d.pictures) return 'Fix proven: the pictures show the screen before the fix and with it.';
+  return d.proved ? 'Fix proven: a test fails without the fix and passes with it.' : 'Fix not proven: no test shows that it works.';
+}
 /** Hours after which a try with no later step shows that no result came back (the fix jobs take at most about 2.5). */
 const TRY_HOURS = 4;
 /** The kinds of step a try's result writes. */
@@ -101,7 +113,10 @@ function stepSaid(s, issue) {
   }
   if (s.kind === 'fix') {
     const who = MODEL_SAID[d.model] ? 'Issue manager: ' + MODEL_SAID[d.model] + (d.effort ? ', ' + d.effort + ' effort' : '') + '.' : '';
-    return { ...x, said: fixStepSaid(d), sub: [d.cause ? 'Cause: ' + d.cause : '', who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
+    // A fix with a cause: the step says that Claude proved the cause, and whether it proved the fix, and how (Caleb
+    // Koster, 2026-12-15, on LAN-378: the steps said "started a try" and then only "wrote the fix").
+    const said = fixStepSaid(d), proved = d.cause && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
+    return { ...x, said: proved, sub: [d.cause ? 'Cause: ' + d.cause : '', fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
   if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };

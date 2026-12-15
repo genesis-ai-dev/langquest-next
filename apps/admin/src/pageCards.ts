@@ -22,6 +22,7 @@ export const CARD_CSS = String.raw`
 .icard.line .itags .tag.watch { color: var(--amber); background: var(--amberbg); }
 .icard .nobox { margin: 0; font-size: 12.5px; color: var(--muted); }
 .icard .inext { margin: 0; font-weight: 600; color: var(--ink); }
+.icard .ifixwords { margin: 0 0 4px; color: var(--ink); }
 .icard .eachissue { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .icard .eachissue a { color: var(--primary); font-weight: 600; }
 .icard.hit, .pc.hit { box-shadow: 0 0 0 3px var(--primary); animation: cardhit 2.6s ease-out 1; }
@@ -141,7 +142,9 @@ function lineCard(a, group) {
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
-  const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button dark') : '') +
+  // A fix of Claude's that waits on a developer: one tap merges it, as on the issue's own card (pageIssues.ts mergeButton).
+  const merge = way.pill[1] === 'you' && pr && f.state === 'open' ? mergeButton(issue, shown, notes) : '';
+  const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + merge + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
     (pr && f.state !== 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
     (link ? outLink(link, 'Open the page', 'button') : '') +
     (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue) + ' in Linear', 'button') : '') +
@@ -171,8 +174,11 @@ function lineCard(a, group) {
           ['Came back', a.backWhy ? '<p>' + esc(a.backWhy) + '</p>' : ''],
           ['Wrong', row && row.problem ? '<p>' + esc(row.problem) + '</p>' : ''],
           ['Known', row && row.known ? '<p>' + esc(row.known) + '</p>' : ''],
+          // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+          shown && fixProof(shown) ? [fixProof(shown).label, fixProof(shown).html] : ['Fix', ''],
           // The cause is not proven yet: what Claude does next, and when, leads (pageIssues.ts planLine).
-          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
+          // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
+          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
         ],
         bar: side,
         more: (way.at ? '<div class="iprog">' + stepsHtml(way.steps, way.at) + '</div>' : '') +

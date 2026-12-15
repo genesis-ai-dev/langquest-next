@@ -65,7 +65,7 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
       ['Claude', 'started a try to prove the cause and fix it'],
       ['Claude', 'made a plan: Read the downloads of the 3 phones that hit it'],
       ['Claude', 'started a try to prove the cause and fix it'],
-      ['Claude', 'wrote the fix. It keeps the rules, so it merges by itself when its checks pass'],
+      ['Claude', 'proved the cause and wrote the fix. It keeps the rules, so it merges by itself when its checks pass'],
       ['A second Claude', 'checked the work as the reviewer'],
       ['', 'Pull request 700 merged. It fixes LAN-9.'],
       ['', 'LAN-9 closed in Linear as Done.']
@@ -75,6 +75,19 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
     expect(t[4]!.sub).toBe('Cause: The retry dropped the language id. Issue manager: Opus, high effort.');
     expect(t[4]!.look).toBe('done');
     expect(t.every((e) => e.run === RUN || e.who === '')).toBe(true);
+  });
+
+  it('says whether Claude proved that the fix works, and how (LAN-378, 2026-12-15)', () => {
+    const fix = (detail: Row) => logic.issueTimeline([step('fix', '2026-12-04T09:07:00Z', { decision: 'waits', reason: 'review', verdict: 'fix', cause: 'The second tap asks for the screen that is already open.', ...detail }, 918)], [], 'LAN-378')[0]!;
+    expect(fix({}).said).toBe('proved the cause and wrote the fix. A developer must read it first');
+    // A step from before the step held the proof says nothing of it.
+    expect(fix({}).sub).toBe('Cause: The second tap asks for the screen that is already open.');
+    expect(fix({ proved: true }).sub).toBe('Cause: The second tap asks for the screen that is already open. Fix proven: a test fails without the fix and passes with it.');
+    expect(fix({ proved: true, proven: 'A new test taps Start the study twice.' }).sub).toContain('Fix proven: A new test taps Start the study twice.');
+    expect(fix({ proved: false, pictures: true }).sub).toContain('Fix proven: the pictures show the screen before the fix and with it.');
+    expect(fix({ proved: false }).sub).toContain('Fix not proven: no test shows that it works.');
+    expect(fix({ proved: true, reason: 'checks' }).sub).toContain('Fix not proven: no test shows that it works.');
+    expect(fix({ cause: null, proved: true }).said).toBe('wrote the fix. A developer must read it first');
   });
 
   it('keeps the watch\'s find when no step says it filed the issue, and an admin\'s tap as a person\'s step', () => {

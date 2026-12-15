@@ -282,6 +282,11 @@ export interface IssueCard {
   title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null;
   /** What else stands between the person and what they expected, found on the whole path (docs/card-words.md). */
   also?: string | null;
+  /**
+   * How Claude knows the fix works, in plain words: what the test or the pictures show (Caleb Koster, 2026-12-15, on
+   * LAN-378: the card said only "Claude wrote the fix"). docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+   */
+  proven?: string | null;
 }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
@@ -558,7 +563,7 @@ export const CARD_MAX = 2000;
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -570,9 +575,11 @@ function cardOf(v: unknown, where: string): IssueCard | null {
   if (absent(v)) return null;
   if (!isObj(v)) throw new LookedError(`${where}: an object`);
   const base = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
-  // The database keeps a card of at most CARD_MAX characters: "Also found" goes first when all lines are long.
+  // The database keeps a card of at most CARD_MAX characters: "Also found", then how the fix is proven, go first when all lines are long.
+  const proven = lineOf(v, 'proven', where);
+  const withProof = proven && JSON.stringify({ ...base, proven }).length <= CARD_MAX ? { ...base, proven } : base;
   const also = lineOf(v, 'also', where);
-  const card = also && JSON.stringify({ ...base, also }).length <= CARD_MAX ? { ...base, also } : base;
+  const card = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
   return card;
 }

@@ -269,7 +269,26 @@ function causeOf(r, record) {
   }
   if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
   return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
-    html: r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+    html: record.card && record.card.known ? '<p>' + esc(record.card.known) + '</p>' : r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+}
+/**
+ * Whether Claude proved that its fix works, and how, as the card's Fix line (Caleb Koster, 2026-12-15, on LAN-378: the
+ * card said only "Claude wrote the fix", and nowhere that Claude proved the cause and the fix). Claude's own words
+ * (fix.json card.proven) first; else what the record holds: the pictures before and after a display fix, or the test
+ * that fails without the fix and passes with it (the manager's proof, the user-issues skill). Null with no pull request.
+ * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+ */
+function fixProof(fix) {
+  if (!fix || !fix.pr) return null;
+  const words = fix.card && fix.card.proven;
+  const reviewer = fix.reason === 'reviewer' ? '<small class="muted">A second Claude read the change and asks a developer to look. Its words are under Details.</small>' : '';
+  const not = (said) => ({ state: 'not', label: 'Fix · not proven', words: 'Fix not proven', html: '<p>' + esc(said) + '</p>' + reviewer });
+  if (fix.reason === 'checks') return not('A test or a check fails with the fix. ' + (words || ''));
+  if (fix.reason === 'cause') return not(words || 'No test in the change shows that the fix works. Read the change before you merge it.');
+  const said = words || (fix.beforeAfter ? 'The pictures show the screen before the fix and with it.'
+    : fix.proof ? 'A test in the change fails without the fix and passes with it.' : '');
+  return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
+    : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
 /** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 const PLAN_TRIES = 10;
@@ -627,24 +646,42 @@ document.addEventListener('click', (e) => {
   if (b) showShots(b.dataset.shots);
 });
 /**
- * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer and came with the screen
- * before and after it: the developer looks at the two pictures and approves with one tap, which sends "merge it"
- * (Caleb Koster, 2026-12-04: a screen change waits on a developer; the card shows the pictures and awaits the yes).
+ * What the fix changes for the people, in plain words, on the card of an issue with a fix of Claude's: the line the
+ * issue manager wrote as "The fix" on its card (fix.json card.solution; the user-issues skill, "The card"). Caleb
+ * Koster, 2026-12-15, on LAN-295: the card said only that pull request 1152 waits, and he had to ask Claude in the
+ * card what the change was for. Only under the pull request the record is of (fixFor), and empty when the manager
+ * wrote no words for it.
  */
-function mergeButton(issue, way, fix) {
-  return issue && way.tab === 'you' && fix && fix.pr && fix.decision === 'waits' && fix.beforeAfter
-    ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge</button>' : '';
+function fixWords(fix) {
+  const words = fix && fix.pr && fix.card && fix.card.solution;
+  return words ? '<p class="ifixwords"><b>What the fix changes:</b> ' + esc(words) + '</p>' : '';
+}
+/**
+ * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer: one tap sends "merge it", and
+ * the team makes the pull request ready and turns on auto-merge, so it merges when its checks pass
+ * (scripts/user-issues.mjs, "Merge it"). Caleb Koster, 2026-12-15: every fix that waits on a developer has the
+ * button, not only a screen change with its two pictures (2026-12-04). None while a check fails (the gate holds such
+ * a fix whatever the word) or while a message to Claude on the issue waits for its answer.
+ * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+ */
+function mergeButton(issue, fix, notes) {
+  const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working' || (n.local && n.state === 'sending'));
+  return issue && fix && fix.pr && fix.decision === 'waits' && fix.reason !== 'checks' && !asked
+    ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge pull request ' + esc(fix.pr) + '</button>' : '';
 }
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
   const pr = way.pr;
+  const shown = fixFor(record, pr);
+  const words = fixWords(shown);
   // A merged pull request that names the issue while Linear still has it open: a part of the work, not the fix.
   const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + ' in Linear.' : '';
   const solution = {
-    you: () => pr ? prLink(pr) + ' waits on its merge.' + (pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
-    claude: () => prLink(pr) + ' merges without a person when its checks pass.' + (pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
-    merged: () => (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' Linear says ' + esc(r.state || 'open') + '.',
+    // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
+    you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
+    claude: () => words + prLink(pr) + ' merges without a person when its checks pass.' + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
+    merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' Linear says ' + esc(r.state || 'open') + '.',
     nofix: () => planGoing(record) ? 'Claude proves the cause first, then writes the fix. ' + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
     open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
@@ -652,7 +689,8 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   }[way.tab]();
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
@@ -662,8 +700,9 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
   const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + fixIdea
     : way.gone ? '' : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
-  const pics = fixPictures(record, r.issue, !!fixFor(record, way.pr), r.issue && diagrams ? diagrams[r.issue] : null);
-  const fix = fixLine(fixFor(record, way.pr), way);
+  const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
+  const fix = fixLine(shown, way);
+  const merge = way.tab === 'you' ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
   const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
   return issueCard({
@@ -680,11 +719,13 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Wrong', r.problem ? '<p>' + esc(r.problem) + '</p>' : keys],
         cause ? [cause.label, cause.html] : ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
         ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
+        // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
+        proof ? [proof.label, proof.html] : ['Fix', ''],
         ['Next', next]
       ],
-      // A change of Claude's that waits on a developer, with the screen before and after it: one tap approves it (mergeButton).
-      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + mergeButton(r.issue, way, fixFor(record, pr)) +
-        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (mergeButton(r.issue, way, fixFor(record, pr)) ? '' : ' dark')) : '') +
+      // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
+      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
+        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
         (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : ''),
       more: '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +

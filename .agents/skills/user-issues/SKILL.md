@@ -791,8 +791,30 @@ the order of a report:
 - `known`: the cause, as you proved it, in plain words ("More Bibles reads
   only the team's main reference language. More Bibles also asks for the
   code swa, and Bible Brain files Swahili under swh.").
-- `solution`: the fix, or the one choice a person must make ("Show the
-  Bibles of each team language, under its own heading.").
+- `solution`: what your fix changes for the people once it merges, or the
+  one choice a person must make. The dashboard shows it as "What the fix
+  changes" beside the button that merges your pull request, so a developer
+  knows what they merge without reading the code (Caleb Koster,
+  2026-12-15, on LAN-295: the card said only that pull request 1152
+  waits). Start from the people, as `problem` does: the first sentence
+  names the role and what that person sees or gets after the merge ("The
+  Kabwa team's admin sees the Bibles of each team language in More
+  Bibles, under its own heading."). Then, in a second sentence if needed,
+  what stays the same for them. Never say who merges or reviews the
+  change, or that it waits: the card says that already. Name no file,
+  function or test. When you change the fix, write `solution` again for
+  the change as it is now.
+- `proven` (needed with a change): how you know the fix works, in plain
+  words, for a reader who will not open the test. Say what your test does
+  as the person did, and that it fails without the fix and passes with it;
+  or what the pictures before and after show; or what the phone check
+  showed ("A new test taps Start the study twice, as the translator did. The
+  test fails without the fix and passes with it."). When nothing proves
+  that the fix works, say so ("No test shows it: a developer must try it on
+  a phone."). The card shows it as "Fix · proven" or "Fix · not proven"
+  (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote
+  the fix", and nowhere that Claude proved the cause and the fix). Name no
+  file or test name.
 
 - `also` (optional): what else stands between the person and what they
   expected, which you found when you followed the whole path ("No alert
@@ -1012,7 +1034,8 @@ of what a person sent.
     "context": "A translator opens a book with more than nine chapters in the passage list.",
     "problem": "The passage list shows chapter 10 before chapter 9. The translator expected the chapters in number order.",
     "known": "The passage list sorts the chapter labels as words, not as numbers.",
-    "solution": "Sort the chapters by number. The fix merges when its checks pass."
+    "solution": "A translator sees the chapters of a book in number order: chapter 9, then chapter 10.",
+    "proven": "A new test opens a book with 11 chapters, as the translator did. The test fails without the fix and passes with it."
   }
 }
 ```
