@@ -9,7 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { sizeLibraryRun } from '../../../server/librarySizes';
+import { documentsLeft, sizeLibraryRun } from '../../../server/librarySizes';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
@@ -180,7 +180,7 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { documentsSized: 0, sizeLookups: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
     const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed'] as const;
     const failures = new Map<number, unknown>();
@@ -219,10 +219,16 @@ export default {
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
     // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
-    // batches of those with no size yet, each file they name without a size looked up in the file store.
-    const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then((r) => {
+    // batches of those with no size yet, each file they name without a size looked up in the file store, and how
+    // many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
+    const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then(async (r) => {
       n.documentsSized = r.sized;
       n.sizeLookups = r.lookups;
+      n.sizeFound = r.found;
+      n.documentsLeft = r.sized === 0 && r.left === 0 ? 0 : await documentsLeft(serviceClient(env)).catch((e: unknown) => {
+        console.error('library sizes left', e);
+        return -1;
+      });
     }).catch(failed('sizesFailed', 'library sizes'));
     const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);

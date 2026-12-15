@@ -426,6 +426,11 @@ do $$ declare n int; v_orgs text[]; begin
   if exists (select 1 from public.library_documents_unsized(2, 500, 2000000000) u where u.hash = pg_temp.h('G')) then raise exception 'a sized document offered again'; end if;
   if not exists (select 1 from public.library_documents_unsized(3, 500, 2000000000) u where u.hash = pg_temp.h('G')) then raise exception 'a newer version does not take it again'; end if;
   if not exists (select 1 from public.library_documents_unsized(2, 500, 2000000000) u where u.hash = pg_temp.h('K')) then raise exception 'a document with no size is not offered'; end if;
+  -- The count of what is left is the documents the pass is offered, and grows by the sized one when core's version moves on.
+  if public.library_documents_unsized_count(2) <> (select count(*) from public.library_documents_unsized(2, 500, 2000000000)) then
+    raise exception 'documents left counted wrong: % of %', public.library_documents_unsized_count(2), (select count(*) from public.library_documents_unsized(2, 500, 2000000000));
+  end if;
+  if public.library_documents_unsized_count(3) <> public.library_documents_unsized_count(2) + 1 then raise exception 'a newer version does not count the sized document again'; end if;
 end $$;
 select set_config('request.jwt.claim.sub', 'carol', false);
 do $$ declare r record; n int := 0; begin
@@ -448,6 +453,7 @@ select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   if has_table_privilege('authenticated', 'public.library_document_sizes', 'select')
      or has_function_privilege('authenticated', 'public.library_documents_unsized(int, int, int)', 'execute')
+     or has_function_privilege('authenticated', 'public.library_documents_unsized_count(int)', 'execute')
      or has_function_privilege('authenticated', 'public.library_document_sizes_put(jsonb)', 'execute')
      or not has_function_privilege('authenticated', 'public.library_sizes(text, text[])', 'execute') then
     raise exception 'the sizes are not granted as they should be';
