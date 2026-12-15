@@ -112,6 +112,19 @@ export function offerFor(input: { running: string | null; versions: PlatformVers
   return 'available';
 }
 
+/**
+ * Whether the small update inside the app (UpdateBanner.tsx) shows its line beside this bar. Not
+ * while the "new version available" bar shows: two bars about updates, one above the other,
+ * confuse people, and the store version is the one that brings everything. Once the person
+ * closes that bar, the line shows again, for a person who cannot install the store version yet.
+ * The bars with no close button (`due`, `grace`, `required`) leave the line, so a person who
+ * cannot install the store version still gets the small update
+ * (docs/decisions/2026-12-15-one-update-bar-at-a-time.md).
+ */
+export function showsUpdateLine(offer: Offer): boolean {
+  return offer !== 'available';
+}
+
 /** The store page where the person gets the newest version. */
 export function storeUrl(platform: Platform): string {
   return platform === 'ios'

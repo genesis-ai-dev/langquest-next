@@ -25,6 +25,10 @@ import { keepOpenPage } from '../shell/reopen';
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
  *
+ * While the bar for a newer store version shows (`hidden`, `showsUpdateLine`), this line waits
+ * under it and shows once that bar is closed: one bar about updates at a time. Its looks and its
+ * counts of failures go on.
+ *
  * It also re-checks when the app comes back to the foreground: a device that
  * lives in a pocket between sessions may go days without a cold start.
  *
@@ -36,7 +40,7 @@ import { keepOpenPage } from '../shell/reopen';
  * `checkAutomatically` `ON_LOAD`) waits for nothing until a store build carries
  * `NEVER` (updatesHeldModel.ts, `updatesLookByThemselves`).
  */
-export function UpdateBanner() {
+export function UpdateBanner(props: { hidden?: boolean }) {
   const u = Updates.useUpdates();
   const status = updateStatus(u);
   const pending = u.isUpdatePending;
@@ -76,7 +80,7 @@ export function UpdateBanner() {
     })().catch((e: unknown) => noteExpected('update reload', e));
   }, [status?.action]);
 
-  if (!status) return null;
+  if (!status || props.hidden) return null;
   const ready = status.kind === 'ready' && !recording;
   const body = (
     <View style={[styles.banner, ready ? styles.ready : styles.quiet]}>

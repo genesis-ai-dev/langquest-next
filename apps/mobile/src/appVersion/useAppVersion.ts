@@ -4,7 +4,7 @@ import { AppState, Linking, Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
 import { appVersions } from '../server/appVersions';
 import {
-  afterAnswer, dayOf, daysBelow, dueToAsk, offerFor, storeUrl, updateBy, versionsFromRows, type BelowDays, type Offer, type PlatformVersions
+  afterAnswer, dayOf, daysBelow, dueToAsk, offerFor, showsUpdateLine, storeUrl, updateBy, versionsFromRows, type BelowDays, type Offer, type PlatformVersions
 } from './appVersionModel';
 import { setBelowMinimum } from './syncGate';
 import { readVersionCache, saveBelowDays, saveDismissed, saveVersions } from './versionCache';
@@ -82,5 +82,5 @@ export function useAppVersion(signedIn: boolean) {
   }, []);
 
   const by = offer === 'due' || offer === 'available' ? updateBy(running, versions) : null;
-  return { offer, updateBy: by, dismiss, openStore, platform: PLATFORM };
+  return { offer, updateBy: by, dismiss, openStore, platform: PLATFORM, showsUpdateLine: showsUpdateLine(offer) };
 }

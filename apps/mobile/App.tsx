@@ -163,7 +163,8 @@ export default function App() {
       <AppLockGate actorId={who === undefined ? undefined : who.signedIn ? who.actorId : null}>
       <SafeAreaView style={styles.root}>
         <StatusBar style="dark" />
-        <UpdateBanner />
+        {/* One bar about updates at a time: the small update's line waits while the store version's bar shows (showsUpdateLine). */}
+        <UpdateBanner hidden={!appVersion.showsUpdateLine} />
         <AppVersionPrompt offer={appVersion.offer} updateBy={appVersion.updateBy} onUpdate={appVersion.openStore} onDismiss={appVersion.dismiss} />
         {serverConfigError ? (
           <Fatal title={t('shell.errors.notConfigured')} detail={serverConfigError} />
