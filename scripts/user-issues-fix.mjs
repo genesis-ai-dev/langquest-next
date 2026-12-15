@@ -118,6 +118,28 @@ export function refusalSaid(reason, again = false) {
 }
 
 /**
+ * The card's words for a try whose work the workflow lost after Claude wrote it: the fix job stopped before it saved
+ * the change, or a later step could not save it on GitHub (LAN-385, 2026-12-14: lost three times, and the card said
+ * "a person must decide" and "Claude wrote no answer"). It was not Claude's mistake, and nobody must act.
+ */
+export function lostSaid(again) {
+  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : 'Claude tried 3 times. Send a new message on this card to make Claude try again.'}`;
+}
+
+/** The next step of a try whose work the workflow lost (lostSaid): Claude writes the fix again, up to TRIES tries. */
+export function lostAgainOf(tryNo = 1) {
+  if (tryNo >= TRIES) return null;
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the workflow lost the last fix before it made a pull request.`,
+    steps: 'Write the same change again. The last try was not wrong: a step of the workflow failed after it.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
+/** The fix job's result when it stopped before it saved Claude's change (fixLost): it says so, and names the instructions it took. */
+export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
+
+/**
  * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
  * run, and the manager writes the fix again with the reason, up to TRIES tries, as for a check that failed (retryOf).
  * Before, a refused fix waited for an admin's new message (LAN-385, 2026-12-14). Null after the TRIES-th try.
@@ -300,6 +322,15 @@ export function noFixComment(reason, run, next = null, now = Date.now()) {
   if (!next) return [`**Claude looked for a fix and wrote none.** ${reason}`, '', `The watch for user issues: ${run}`].join('\n');
   const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
   return [`**The cause is not proven yet. Claude goes on.** ${reason}`, '', `**Next (at about ${at} UTC):** ${next.do}`, ...(next.steps ? ['', `The plan: ${next.steps}`] : []), '', `The watch for user issues: ${run}`].join('\n');
+}
+/**
+ * What the issue is told when the workflow did not keep Claude's fix (refusalSaid) or lost it (lostSaid): no
+ * "the cause is not proven" (noFixComment), which was not true then. `next` null: Claude tried TRIES times.
+ */
+export function againComment(said, run, next = null, now = Date.now()) {
+  if (!next) return [`**Claude's fix was not kept.** ${said}`, '', `The watch for user issues: ${run}`].join('\n');
+  const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return [`**Claude's fix was not kept. Claude writes it again.** ${said}`, '', `**Next (at about ${at} UTC):** ${next.do}`, '', `The watch for user issues: ${run}`].join('\n');
 }
 /** What the issue is told when a new fix did not pass the gate and Claude writes it again (agent-team.mjs retryOf). */
 export function retryComment(why, run, next, checks, now = Date.now()) {

@@ -417,7 +417,16 @@ jobs:
         run: |
           sudo chown -R "$(id -u):$(id -g)" "$GIT_DIR"
           node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues
+      # A step failed before the patch step saved its result: the job still hands the job `open` a result that says
+      # so, with the instructions it took, so their answer is true and Claude writes the fix again (fixLost).
+      - name: The change was lost, said
+        if: ${{ failure() }}
+        env:
+          FIX_OUT: ${{ runner.temp }}/fix-out
+          FIX_NOTES: ${{ runner.temp }}/notes.json
+        run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-lost .user-issues
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
         with:
           name: user-issue-fix-${{ matrix.issue }}
           path: ${{ runner.temp }}/fix-out/
