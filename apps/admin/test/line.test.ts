@@ -93,7 +93,8 @@ describe('the Research page\'s timeline', () => {
 });
 
 describe('the Tutorial videos page\'s timeline', () => {
-  const s = (o: object) => ({ id: 's1', kind: 'screen', tutorial: 'record', title: 'A cut word', detail: 'd', madeAt: at(0), decision: null, decidedAt: null, issue: null, ...o });
+  type Sg = Parameters<typeof changeMoments>[0];
+  const s = (o: object): Sg => ({ id: 's1', kind: 'screen', tutorial: 'record', title: 'A cut word', detail: 'd', madeAt: at(0), decision: null, decidedAt: null, issue: null, ...o }) as Sg;
   const film = (h: number) => ({ tutorial: 'record', language: 'en', madeAt: at(h) });
 
   it('waits on the admin until an answer, then Claude, the test film, the merge, and ends at the next film', () => {
