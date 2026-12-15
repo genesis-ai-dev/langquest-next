@@ -359,6 +359,8 @@ export interface UploadLanguage {
   weeks: number[];
   /** Recorded, a day each, the oldest first: 42 days ending today. */
   recorded: number[];
+  /** Arrived, a day each, the oldest first: 56 days ending today. Absent before migration 20261215233000_ops_uploads_arrived_days.sql. */
+  arrivedDays?: number[];
   /** Recorded in the last 42 days, by the hour of the day (UTC). */
   hours: number[];
 }
