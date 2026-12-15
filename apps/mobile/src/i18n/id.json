@@ -862,6 +862,7 @@
       "emailUnavailable": "Undangan ini tidak dapat dikirim lagi. Buat yang baru.",
       "emailRetry": "Undangan tidak dapat dikirim. Coba lagi.",
       "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau bagikan kode atau tautan.",
+      "emailTooMany": "Anda mengirim banyak email undangan hari ini. Bagikan kode atau tautan, atau coba lagi besok.",
       "byEmailHelp": "Mengirim undangan ke alamat email mereka, bukan menunjukkan kode.",
       "byNameHelp": "Membuat kode yang mencantumkan nama, untuk satu orang atau satu kelompok."
     },
