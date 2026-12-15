@@ -753,6 +753,10 @@ interface UserIssueRow {
   context?: string | null; problem?: string | null; solution?: string | null;
   /** What the records show and what they do not (migration 20261121231500_user_issue_known.sql), or the cause the manager found (withCards). */
   known?: string | null;
+  /** The lines are the issue manager's card, written once it knew the cause (withCards), not the watch's first guess. */
+  carded?: boolean;
+  /** The manager's line "Also found": what else stands between the person and what they expected (withCards). */
+  also?: string | null;
 }
 
 /**
@@ -773,6 +777,8 @@ interface UserIssueNote {
   /** waiting: no run took it yet; working: a run has it; answered; stopped: two runs took it and neither answered. */
   state: 'waiting' | 'working' | 'answered' | 'stopped';
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
+  /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
+  thread?: string | null;
 }
 
 /**
@@ -822,7 +828,7 @@ interface UserIssueFix {
    * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
    * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
    */
-  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null } | null;
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null } | null;
 }
 
 /**
@@ -833,7 +839,7 @@ interface UserIssueFix {
 export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueFix>): UserIssueRow[] {
   return rows.map((r) => {
     const c = r.issue ? fixes[r.issue]?.card : null;
-    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null } : r;
+    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: true } : r;
   });
 }
 

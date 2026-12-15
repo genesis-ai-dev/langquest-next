@@ -20,12 +20,14 @@
 //                                                                that failed a pull request of their own fixed, and starts at
 //                                                                most three accepted changes: <dir>/<id>.json each
 //   node scripts/tutorial-review.mjs fix-patch <dir>             after Claude: its change as a patch, and its fix.json, checked
-//   node scripts/tutorial-review.mjs fix-paths <patch> <video>   refuses a patch that changes more than the video's own file and
-//                                                                lines, or adds code that reaches outside the video's steps
+//   node scripts/tutorial-review.mjs fix-paths <patch> <input>   refuses a patch that changes more than its fix may (fixScope:
+//                                                                the video, or also the shared film code and one language's
+//                                                                app words), or adds code that reaches outside the films' steps
 //   node scripts/tutorial-review.mjs vet-out <dir>               after the second Claude: its verdict.json, checked
 //   node scripts/tutorial-review.mjs fix-open <dir> <id>         pushes the patch to tutorial-fix/<id>, opens its pull request
-//                                                                with LangQuest's GitHub App and turns on auto-merge, and tells
-//                                                                the Worker; or tells it why there is none
+//                                                                with LangQuest's GitHub App, starts its test film, and tells
+//                                                                the Worker; or tells it why there is none. queue turns on
+//                                                                auto-merge once that test film passed
 //
 // fetch, send, queue and fix-open sign in with the OpenID Connect token
 // GitHub gives the job (`id-token: write`); the Worker lets in this workflow
@@ -42,10 +44,10 @@ import { cardWordProblems, fixNote } from './card-words.mjs';
 // The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
 import { DISGUISE } from './watch-model.mjs';
 import { oidcToken } from './gh.mjs';
-import { checkFix, checkResults, checkVet, codeRefusal, cut, FIX_BOT, FIXABLE, fixBranch, fixedElsewhere, fixPull, fixRefusal, github, ID, isObj, oldPathsOf, OPEN_HOURS, openVerdict, pathsOf, prStateOf, refilm, REPO, VIDEO } from './tutorial-review-fix.mjs';
+import { checkFix, checkResults, checkVet, codeRefusal, cut, dispatchTestFilm, FIX_BOT, FIXABLE, fixBranch, fixedElsewhere, fixPull, fixRefusal, fixScope, github, ID, isObj, oldPathsOf, OPEN_HOURS, openVerdict, pathsOf, prStateOf, refilm, REPO, TEST_WAIT_MINUTES, testVerdict, VIDEO, wordsRefusal, WORDS_FILE } from './tutorial-review-fix.mjs';
 
 // What the tests and the watch import from here about an accepted change lives in tutorial-review-fix.mjs.
-export { addedLines, checkFix, checkResults, checkVet, CODE_REFUSED, codeRefusal, FIX_LIMITS, FIXABLE, fixBranch, fixedElsewhereOf, fixPull, fixRefusal, namedFiles, oldPathsOf, OPEN_HOURS, openVerdict, pathsOf, pictureLabel, picturesMarkdown, prStateOf, refilmInputs } from './tutorial-review-fix.mjs';
+export { addedLines, checkFix, checkResults, checkVet, CODE_REFUSED, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixedElsewhereOf, fixPull, fixRefusal, fixScope, namedFiles, oldPathsOf, OPEN_HOURS, openVerdict, pathsOf, pictureLabel, picturesMarkdown, prStateOf, refilmInputs, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal } from './tutorial-review-fix.mjs';
 
 export const API = process.env.TUTORIAL_REVIEW_API ?? 'https://next.langquest.org/api/tutorial-review';
 /** What the Worker expects the token to be for (apps/web/worker/tutorialReview.ts REVIEW_RULE). */
@@ -126,6 +128,15 @@ export async function problemsOf(review, state, changes, sha, env) {
   }
   entries(review, 'attach').forEach((a, n) => {
     if (!waiting.has(a?.suggestion)) problems.push(`attach[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
+  });
+  // Only a waiting suggestion that the database would take as clear (decisions.md 186, amended 2026-12-14).
+  const acceptable = new Map((state.suggestions ?? []).map((s) => [s.id, s]));
+  entries(review, 'accept').forEach((a, n) => {
+    const s = acceptable.get(a?.suggestion);
+    if (!s || s.decision) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which is no waiting suggestion's id in state.json.`);
+    else if (s.editedAt) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which an admin edited: it waits for a person.`);
+    else if (!['script', 'screen', 'voice'].includes(s.kind) || !s.tutorial) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, a ${s.kind} suggestion: only a change to one video's script, screens or voice is clear.`);
+    else if ((s.inputs ?? []).some((i) => i?.kind === 'comment')) problems.push(`accept[${n}].suggestion is ${shown(a?.suggestion)}, which a comment asked for: it waits for a person.`);
   });
   const placed = new Set(refs.map(([, ref]) => ref));
   for (const i of state.inputs ?? []) {
@@ -361,7 +372,7 @@ async function send(dir) {
   };
   if (files.size) console.log(`pictures: ${sent.size} of ${files.size} sent`);
   const done = await call('POST', withRun(review, git('rev-parse', 'HEAD').trim(), process.env));
-  console.log(`sent: ${done.code} code changes, ${done.looked} looked at, ${done.suggested} suggestions${done.pictured ? `, pictures for ${done.pictured} more` : ''}${done.skipped ? `, ${done.skipped} ids the database did not know` : ''}`);
+  console.log(`sent: ${done.code} code changes, ${done.looked} looked at, ${done.suggested} suggestions${done.pictured ? `, pictures for ${done.pictured} more` : ''}${done.accepted ? `, ${done.accepted} waiting suggestions accepted as clear` : ''}${done.skipped ? `, ${done.skipped} ids the database did not know` : ''}`);
   if (done.skipped) console.log(`::warning::${done.skipped} inputs or suggestions named in review.json were not found`);
 }
 
@@ -382,7 +393,9 @@ async function queue(dir) {
   mkdirSync(dir, { recursive: true });
   const waiting = await call('GET', undefined, '/fixes');
   const updates = [];
-  for (const { id, pr, at } of waiting.open ?? []) {
+  // Fixes whose test film passed: auto-merge is turned on below, with LangQuest's GitHub App.
+  const ready = [];
+  for (const { id, pr, at, tutorial } of waiting.open ?? []) {
     const got = await github('GET', `/pulls/${pr}`);
     if (got.status !== 200) {
       console.log(`::warning::PR ${pr}: GitHub answered ${got.status}`);
@@ -394,14 +407,42 @@ async function queue(dir) {
       continue;
     }
     const runs = await github('GET', `/commits/${got.json.head?.sha}/check-runs?check_name=gate&per_page=20`);
-    const why = openVerdict(runs.status === 200 ? runs.json.check_runs : [], at);
+    let why = openVerdict(runs.status === 200 ? runs.json.check_runs : [], at);
+    let note = why ? fixNote(/did not merge/.test(why) ? 'tooSlow' : 'checksFailed', '', why) : null;
+    // A fix opened since 2026-12-14 waits for its test film before auto-merge (decisions.md 186, amended then).
+    if (!why && !got.json.auto_merge && got.json.head?.ref === fixBranch(id)) {
+      const branch = fixBranch(id);
+      const films = await github('GET', `/actions/workflows/tutorials.yml/runs?branch=${encodeURIComponent(branch)}&event=workflow_dispatch&per_page=10`);
+      const list = films.status === 200 ? films.json.workflow_runs ?? [] : [];
+      const verdict = testVerdict(list);
+      if (verdict?.passed) ready.push({ id, pr });
+      else if (verdict) {
+        why = `The test film of the video did not pass (${verdict.conclusion}): it stopped, or the frame check found a fault${verdict.url ? ` (${verdict.url})` : ''}. The pull request is closed.`;
+        note = fixNote('filmHeld', '', why);
+      } else if (!list.length && films.status === 200 && Date.now() - Date.parse(at ?? '') > TEST_WAIT_MINUTES * 60_000 && VIDEO.test(tutorial ?? '')) {
+        const files = await github('GET', `/pulls/${pr}/files?per_page=100`);
+        if (files.status === 200) await dispatchTestFilm(branch, tutorial, files.json.map((f) => f.filename));
+      }
+    }
     if (!why) continue;
     const closed = await github('PATCH', `/pulls/${pr}`, { state: 'closed' });
     if (closed.status !== 200) {
       console.log(`::warning::PR ${pr}: GitHub answered ${closed.status} to closing it`);
       continue;
     }
-    updates.push({ id, state: 'failed', pr, note: fixNote(/did not merge/.test(why) ? 'tooSlow' : 'checksFailed', '', why) });
+    updates.push({ id, state: 'failed', pr, note });
+  }
+  for (const { pr } of ready) {
+    if (!process.env.PR_TOKEN) {
+      console.log(`::warning::PR ${pr}: its test film passed, but no token from LangQuest's GitHub App turns on auto-merge.`);
+      continue;
+    }
+    try {
+      execFileSync('gh', ['pr', 'merge', String(pr), '--auto', '-R', REPO], { env: { ...process.env, GH_TOKEN: process.env.PR_TOKEN }, stdio: 'inherit' });
+      console.log(`PR ${pr}: its test film passed; auto-merge is on`);
+    } catch {
+      console.log(`::warning::PR ${pr}: its test film passed, but auto-merge was not turned on; the next fix run tries again.`);
+    }
   }
   const refilmed = await refilm(waiting.refilm ?? []);
   const elsewhere = await fixedElsewhere(waiting.failed ?? []);
@@ -415,7 +456,7 @@ async function queue(dir) {
   elsewhere.forEach((r, n) => console.log(`${r.id.slice(0, 8)}: its change failed; PR ${r.pr} fixed it${r.file ? ` (${r.file})` : ''} and the video was filmed again${known[n] === 'ok' ? '' : ` (${known[n] ?? 'not sent'})`}`));
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
   const started = take.filter((_, n) => results[moved + n] === 'ok');
-  for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
+  for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify({ ...s, scope: fixScope(s) }, null, 2));
   console.log(started.length ? `started: ${started.map((s) => `${s.id.slice(0, 8)} (${s.tutorial})`).join(', ')}` : claude ? 'no accepted change waits' : 'no Claude token: no change started');
   output({ fixes: JSON.stringify(started.map((s) => s.id)) });
 }
@@ -448,14 +489,43 @@ function fixPatch(dir) {
   console.log(fix.already ? 'no change needed' : fix.noFix ? 'no fix' : `a fix: ${patch.length} bytes`);
 }
 
-/** Refuses a patch that changes more than the video's own file and lines: the paths as git reads them, before it is applied. */
-async function fixPaths(patchPath, video) {
+/**
+ * Refuses a patch that changes more than a fix may (fixRefusal, with the suggestion's fixScope), adds code that
+ * reaches outside the videos' steps (codeRefusal), or changes one language's app words other than by mending
+ * texts that are there (wordsRefusal): the paths as git reads them, before it is applied. `suggestion` is the
+ * suggestion's file, or the video's id (scope `video`).
+ */
+async function fixPaths(patchPath, suggestion) {
+  const s = existsSync(suggestion ?? '') ? readJson(suggestion) : { tutorial: suggestion, clear: true, inputs: [{ kind: 'comment' }] };
+  const video = s.tutorial;
+  const scope = fixScope(s);
   const patch = readFileSync(patchPath);
   const paths = [...new Set([...pathsOf(git('apply', '--numstat', '-z', patchPath)), ...oldPathsOf(patch.toString('utf8'))])];
-  const reason = fixRefusal(paths, patch.length, video) ?? codeRefusal(patch.toString('utf8'), video);
+  const reason = fixRefusal(paths, patch.length, video, scope) ?? codeRefusal(patch.toString('utf8'), video) ?? wordsOf(patchPath, paths);
   if (reason) throw new Error(`refused the fix: ${reason}`);
   git('apply', '--check', patchPath);
-  console.log(`the fix changes only ${video} and its lines, and adds no code that reaches outside them`);
+  console.log(`the fix changes only what a fix may (${scope === 'film' ? 'the video, the film code the videos share, other languages\' lines and one language\'s app words' : `${video} and its lines`}), and adds no code that reaches outside them`);
+}
+
+/** wordsRefusal for each app words file the patch changes: the file before, and after the patch, in an index of its own. */
+function wordsOf(patchPath, paths) {
+  const words = paths.filter((p) => WORDS_FILE.test(p));
+  if (!words.length) return null;
+  const index = join(process.env.RUNNER_TEMP ?? '/tmp', `tutorial-fix-index-${process.pid}`);
+  const env = { ...process.env, GIT_INDEX_FILE: index };
+  try {
+    execFileSync('git', ['read-tree', 'HEAD'], { env });
+    execFileSync('git', ['apply', '--cached', patchPath], { env });
+    for (const p of words) {
+      const before = execFileSync('git', ['show', `HEAD:${p}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+      const after = execFileSync('git', ['show', `:${p}`], { env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+      const why = wordsRefusal(before, after);
+      if (why) return `${p}: ${why}`;
+    }
+    return null;
+  } finally {
+    rmSync(index, { force: true });
+  }
 }
 
 /** After the second Claude: its verdict, checked, in VET_OUT. Runs nothing of the patch. */
@@ -504,7 +574,7 @@ async function fixOpen(dir, id) {
   let reason = fix.noFix || (existsSync(patchPath) ? null : 'Its patch is missing.');
   if (!reason) {
     try {
-      await fixPaths(patchPath, suggestion.tutorial);
+      await fixPaths(patchPath, join(dir, 'input', `${id}.json`));
     } catch (e) {
       reason = e instanceof Error ? e.message : String(e);
       why = 'safety';
@@ -529,12 +599,10 @@ async function fixOpen(dir, id) {
     console.log(`::error title=Needs you%3A tutorial fix pull request::GitHub answered ${made.status} (${String(made.json.message ?? '').slice(0, 200)}) to the App opening the fix for ${id}; the branch ${branch} is pushed. The App needs Pull requests write on this repository.`);
     return tell('failed', null, fixNote('noAccess', '', `GitHub did not let the App open the pull request (${made.status}); the branch ${branch} is pushed.`));
   }
-  // Merges itself through the merge queue once its checks pass; a later queue closes it if they fail.
-  try {
-    execFileSync('gh', ['pr', 'merge', String(made.json.number), '--auto', '-R', REPO], { env: { ...process.env, GH_TOKEN: process.env.PR_TOKEN }, stdio: 'inherit' });
-  } catch {
-    console.log(`::warning::PR ${made.json.number}: auto-merge was not turned on; if it has not merged in ${OPEN_HOURS} hours, a fix run closes it.`);
-  }
+  // The video is filmed from the branch as a test that puts nothing on YouTube; a later queue turns on auto-merge
+  // once that film passed, or closes it (decisions.md 186, amended 2026-12-14).
+  const paths = pathsOf(git('apply', '--numstat', '-z', patchPath));
+  if (!(await dispatchTestFilm(branch, suggestion.tutorial, paths))) console.log(`::warning::PR ${made.json.number}: the test film did not start; a fix run asks for it again in ${TEST_WAIT_MINUTES} minutes.`);
   return tell('open', made.json.number, null);
 }
 

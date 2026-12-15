@@ -64,7 +64,11 @@ export interface StatusFile {
  * A suggestion's fix (server/tutorialFeedback.ts FIX_STATES): Claude writes it as a pull request that merges itself when
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
-interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null }
+/** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). */
+interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number }
+/** A failed change Claude tries again by itself, as ops.tutorial_fix_retries says: its test film, checks, merge or job failed. */
+const RETRIES = 3;
+const RETRIED: readonly string[] = ['filmHeld', 'checksFailed', 'tooSlow', 'broke'];
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge
@@ -501,8 +505,10 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
       next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
-    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude's change merges itself when its checks pass (PR ${fix.pr})`, detail: `${yes} If a check fails, or it does not merge within a day, Claude closes it and asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
-    if (fix?.state === 'failed' && !s.app && !fixedBy) {
+    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must pass the frame check, and the checks must pass. If one fails, Claude closes the change and tries again, up to 3 times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
+    const retrying = fix?.state === 'failed' && !s.app && !fixedBy && (fix.tries ?? RETRIES) < RETRIES && now - Date.parse(fix.at) < 3 * 24 * 3600_000 && /^why=/.test(fix.note ?? '') && RETRIED.includes(stoppedOf(fix.note).why);
+    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${RETRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
+    if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
       const stopped = stoppedOf(fix.note);
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';
       admin.push({ kind: 'fixFailed', title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
@@ -511,8 +517,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         about: `${s.kind === 'instruction' ? 'You told Claude to change' : s.clear ? 'Claude found a mistake in' : 'You accepted a change to'} ${video}${s.tutorial ? `, in ${langName(s.language ?? 'en')}` : ''}. Claude tried to make the change and stopped before the end.`,
         next: stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) } : {}) });
     }
-    if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, the pull request merges itself when its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
-    if (s.decision === 'accepted' && !fix && s.tutorial && FIXABLE.has(s.kind)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request that merges itself when its checks pass.`, at: s.decidedAt });
+    if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
+    if (s.decision === 'accepted' && !fix && s.tutorial && FIXABLE.has(s.kind)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
     if (fix && s.tutorial) changes.push({ at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
       by: s.kind === 'instruction' ? 'instruction' : s.clear ? 'claude' : 'admin', state: fix.state, pr: fixedBy?.pr ?? fix.pr, link: fixedBy ? pr(fixedBy.pr) : fix.pr ? pr(fix.pr) : fix.run, note: fix.state === 'failed' ? stoppedSaid(stoppedOf(fix.note)) : fix.note,
       pictures: s.pictures ?? [], after: s.after ?? [], ...(fixedBy ? { fixedBy } : {}) });
@@ -545,7 +551,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'merged' || ap?.stage === 'filming') add({ key: 'filming', text: 'App fix merged, filmed again now', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
-        if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
+        if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its test film and checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
         if (sg.fix?.state === 'working') add({ key: 'fixing', text: 'Claude writes the change', level: 'info' });
         if (sg.decision === 'accepted' && !sg.fix && FIXABLE.has(sg.kind)) add({ key: 'toFix', text: sg.kind === 'instruction' ? 'Claude has your instruction' : sg.clear ? 'Clear fix, Claude starts it next' : 'Accepted, Claude starts the change next', level: 'info' });
         // A fix merged after the last night's status is filmed by the next night.
@@ -610,7 +616,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
           title: `${decided}: ${sg.title}`, lines: [...about, ...(sg.clear ? ['Claude checked that the video is wrong against the app and that there is one right fix, so no person was asked.'] : []), ...(sg.reason ? [`Why: ${sg.reason}`] : [])],
           links: sg.issueUrl ? [{ text: `Linear ${sg.issue}`, href: sg.issueUrl }] : [], films: [], ...shown
         } });
-        const fixState = sg.fix?.state === 'unneeded' ? 'no change needed' : sg.fix?.state === 'open' ? 'open, merges itself when checks pass' : sg.fix?.state;
+        const fixState = sg.fix?.state === 'unneeded' ? 'no change needed' : sg.fix?.state === 'open' ? 'open, merges itself when its test film and checks pass' : sg.fix?.state;
         if (sg.fix && recent(sg.fix.at)) marks.push({ at: sg.fix.at, kind: 'fix', cause: sg.fix.state, text: `Fix ${fixState}${sg.fix.pr ? ` (PR ${sg.fix.pr})` : ''}`, ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}), detail: {
           title: `Fix: ${fixState}`, lines: [sg.title, ...(sg.fix.state === 'failed' ? [stoppedSaid(stoppedOf(sg.fix.note)), ...(stoppedOf(sg.fix.note).technical ? [`Details: ${stoppedOf(sg.fix.note).technical}`] : [])]
             : sg.fix.note ? [`Why: ${sg.fix.note}`] : [])],

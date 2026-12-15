@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixNoteParts, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -71,14 +71,44 @@ describe('the checks that make Claude mend its words', () => {
     const value = { file: [{ title: 'Audio will not play', problem: 'It fails in snapshot_units_staged.', cause: 'apps/mobile/src/x.ts line 4' }] };
     expect(fileProblems(value)).toEqual([
       'file[0].problem: Has a code word ("snapshot_units_staged"). Name the thing by what it does.',
-      'file[0].problem: Starts with "It". Start with the name of the thing, so a person who reads only this line knows what it is about.'
+      'file[0].problem: Starts with "It". Start with the name of the thing, so a person who reads only this line knows what it is about.',
+      'file[0].problem: Names no person in its first sentence. Start from a role: a translator, a reviewer, an admin, a partner, a developer, or a person who wants to do harm.',
+      'file[0].problem: Does not say what the person does or owns in LangQuest. Name the work or the data: recordings, passages, reviews, feedback, a download.'
     ]);
+    expect(fileProblems(value, undefined, { people: false })).toHaveLength(2);
     const dir = mkdtempSync(join(tmpdir(), 'card-words-'));
     writeFileSync(join(dir, 'bad.json'), JSON.stringify(value));
-    writeFileSync(join(dir, 'good.json'), JSON.stringify({ file: [{ problem: 'Reference audio does not play in the web app.' }] }));
+    writeFileSync(join(dir, 'good.json'), JSON.stringify({ file: [{ problem: 'A translator taps Play on the reference audio in the web app. The audio does not play.' }], why: 'needsChoice' }));
     const run = (f: string) => { try { execFileSync(process.execPath, ['scripts/card-words.mjs', join(dir, f)], { stdio: 'pipe' }); return 0; } catch (e) { return (e as { status: number }).status; } };
     expect(run('bad.json')).toBe(1);
     expect(run('good.json')).toBe(0);
+  });
+
+  it('holds the issue manager\'s choice to card words and a length the card shows whole, with no "Let\'s say"', () => {
+    // LAN-380's choice, as the issue manager wrote it on 2026-12-04, with its end: 111 words, kept to 600 characters, so the card ended "3. Keep…".
+    const long = 'Android phones cannot turn on notifications. The Android app has no link to a Google push project, so Google refuses each phone. '
+      + 'Only a person can make that project and its keys. Choose one: 1. Recommended: make a Google push project for the Android app. Add its settings file to the app. '
+      + 'Give its server key to the service that sends our push messages. Then make a new Android store build. Claude then reads the records and confirms that Android '
+      + 'phones turn on notifications. 2. Hide the Notifications switch on Android until you do option 1. Claude then writes that change for your review. 3. Keep the switch as it is.';
+    const card = { problem: 'A reviewer on Android turns on Notifications on Me. The switch goes back to off, and the reviewer gets no alert.',
+      known: 'Android gives a push address only to apps with a Google push project. Our Android app has none. All 11 failures are on Android, on 6 app versions.',
+      solution: 'Make the Google push project, or remove the switch.' };
+    expect(fileProblems({ verdict: 'decision', why: long, card })).toEqual(['why: Has 111 words. Use 70 or fewer here; put the rest under Details.',
+      'card: The card shows 169 words (problem, known, also, solution and why). Use 150 or fewer: keep one fact for each line, and put the rest under Details.']);
+    expect(fileProblems({ verdict: 'decision', why: 'A reviewer on Android cannot turn on alerts. Choose: remove the switch, or make a Google push project.', card })).toEqual([]);
+    // A research item's why is still a people line that starts with a case.
+    expect(fileProblems({ items: [{ why: 'The server job image can change under us.' }] }).some((p) => /Let's say/.test(p))).toBe(true);
+  });
+
+  it('holds a manager who proved the cause to a card with the cause, its proof in numbers, and a short face (LAN-380)', () => {
+    const card = { problem: 'A reviewer on Android turns on Notifications on Me. The switch goes back to off.', known: 'Android refuses each phone, because our Android app has no Google push project. All 11 failures are on Android.', solution: 'Make the Google push project.' };
+    expect(causeProblems({ verdict: 'unconfirmed' })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision' })[0]).toMatch(/^card: Missing/);
+    expect(causeProblems({ verdict: 'review', card: { ...card, known: '' } })[0]).toMatch(/^card\.known: Missing/);
+    expect(causeProblems({ verdict: 'fix', card: { ...card, known: 'Our Android app has no Google push project.' } })[0]).toMatch(/^card\.known: Gives no proof in numbers/);
+    expect(causeProblems({ verdict: 'not_a_bug', card: { ...card, known: 'The switch does what it is meant to do.' } })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision', card })).toEqual([]);
+    expect(causeProblems({ verdict: 'decision', card: { ...card, also: 'word '.repeat(CARD_FACE_WORDS) } })[0]).toMatch(/^card: The card shows \d+ words/);
   });
 
   it('lists a tutorial suggestion\'s words that break the standard, but not its part for the fix', () => {
@@ -87,5 +117,50 @@ describe('the checks that make Claude mend its words', () => {
     const p = wordProblems(review);
     expect(p.every((x) => x.startsWith('suggestions[1]'))).toBe(true);
     expect(p.some((x) => /title: Names a file \("status-fr\.json"\)/.test(x))).toBe(true);
+  });
+});
+
+// Caleb Koster, 2026-12-14, on LAN-448: "It all comes back to the people and their data. Every issue must be tied
+// to this." The research card he could not read, word for word.
+const LAN_448 = {
+  tag: 'job-base-image-node-tag-not-digest', decision: 'recommend',
+  title: 'The server job image starts from a Node image tag that its publisher can change',
+  why: 'If the tag points to bad code, the next merge to main runs that code next to the database key. That key can read and change all translation work. A digest pin stops a changed tag from reaching the job.',
+  ask: { why: 'A digest pin changes the deploy image and its version test. It also holds back Debian patches until someone moves the pin.',
+    choices: [{ label: 'Pin the Node image to its digest', then: 'The fix team adds the digest to the FROM line, lets the toolchain test accept it, and checks that Dependabot moves the digest.' },
+      { label: 'Keep the tag', then: 'The team watches the Node image and says if its tag changes in a way it should not.' }] }
+};
+
+describe('every card starts from the people and their data', () => {
+  it('rejects the LAN-448 card: no person, no case, developer words', () => {
+    const p = researchItemProblems(LAN_448);
+    expect(p.some((x) => x.startsWith('job-base-image-node-tag-not-digest.title: Names no person'))).toBe(true);
+    expect(p.some((x) => /\.why: Does not start with "Let's say"/.test(x))).toBe(true);
+    expect(p.some((x) => /\.why: Names no person in its first sentence/.test(x))).toBe(true);
+    expect(p.some((x) => /ask\.choices\[0\]\.then: Uses "digest"/.test(x))).toBe(true);
+  });
+
+  it('lets through a card that starts from a role and what that person does or owns', () => {
+    expect(researchItemProblems({
+      ...LAN_448,
+      title: 'A stranger who changes an outside system could read and change every team\'s translation work',
+      why: 'Let\'s say a person who wants to do harm changes the Node system that our server jobs start from. Each day translators record and review passages, and the server jobs keep that work. At the next merge, the server jobs run that person\'s code with the database key.',
+      ask: { why: 'A fixed version keeps out a changed copy of Node. Someone must then move the version for each Node security fix.',
+        choices: [{ label: 'Fix the Node version', then: 'The server jobs run only the copy of Node that the team checked.' }, { label: 'Keep the version name only', then: 'The server jobs take each new copy of Node at the next merge.' }] }
+    })).toEqual([]);
+  });
+
+  it('needs a role, not "a person", in the first sentence, and the work by the second', () => {
+    expect(peopleProblems('A person opens the app. Nothing shows.')[0]).toMatch(/Names no person/);
+    expect(peopleProblems('An admin opens the ops dashboard. The Research page stays empty.')).toEqual([]);
+    expect(peopleProblems('A reviewer waits. Nothing happens.')[0]).toMatch(/does or owns/);
+    expect(peopleProblems('A translator records 30 verses offline.', { letsSay: true })[0]).toMatch(/Let's say/);
+    expect(peopleProblems('Let\'s say a translator records 30 verses offline.', { letsSay: true })).toEqual([]);
+    expect(titlePeopleProblems('Reference audio will not download in the web app')).toEqual([]);
+    expect(titlePeopleProblems('The server job image starts from a tag')).toHaveLength(1);
+  });
+
+  it('checks only the words of a rejected item: its why says why it does not touch us', () => {
+    expect(researchItemProblems({ tag: 'x', decision: 'reject', title: 'Translators never reach this code', why: 'The app never runs this code on a phone.' })).toEqual([]);
   });
 });

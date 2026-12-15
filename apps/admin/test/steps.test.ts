@@ -27,6 +27,9 @@ const draw = new Function(`
   const userIssuesData = () => udata;
   const claimTag = () => '', claimButton = () => '', closeButton = () => '';
   const mineClaims = () => null;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   ${ISSUE_LOGIC}
@@ -131,8 +134,13 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
     const back = logic.issueTimeline([...tried, step('fix', '2026-11-24T00:37:00Z', { decision: 'none', reason: 'app', verdict: 'review' })], [], 'LAN-315', [], now);
     expect(back.map((e) => [e.said, e.look])).toEqual([
       ['started a try to prove the cause and fix it', ''],
-      ['wrote a fix. GitHub did not let the workflow open its pull request, so Claude tries again', '']
+      ['wrote a fix, but the system lost it before it made a pull request. Claude tries again', '']
     ]);
+    // A fix the workflow lost or refused never shows the verdict of an older try (LAN-385: "found that a person must decide").
+    const lost = logic.issueTimeline([...tried, step('fix', '2026-11-24T00:37:00Z', { decision: 'none', reason: 'app', verdict: 'decision' })], [], 'LAN-315', [], now);
+    expect(lost[1]!.said).toBe('wrote a fix, but the system lost it before it made a pull request. Claude tries again');
+    const refused = logic.issueTimeline([...tried, step('fix', '2026-11-24T00:37:00Z', { decision: 'none', reason: 'paths', verdict: 'decision' })], [], 'LAN-315', [], now);
+    expect(refused[1]!.said).toBe('wrote a fix that also changed files a fix may not change. Claude writes it again');
     // A try on an instruction has its result in Claude's answer.
     expect(logic.stepsBetween(tried, 'LAN-315', '2026-11-24T00:30:00Z', '2026-11-24T00:40:00Z', now)[0]!.look).toBe('');
     expect(logic.stepsBetween(tried, 'LAN-315', '2026-11-24T00:30:00Z', null, now)[0]!.look).toBe('bad');

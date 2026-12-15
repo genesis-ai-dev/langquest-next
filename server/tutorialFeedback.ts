@@ -208,7 +208,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -232,6 +232,12 @@ export interface Review {
    * suggestion's `title` and `detail` again in plain words, which the database keeps unless an admin edited it.
    */
   pictures: { suggestion: string; when: 'now' | 'after'; pictures: Picture[]; title?: string; detail?: string }[];
+  /**
+   * Waiting suggestions the look now finds clear, and accepts itself (decisions.md 186, amended 2026-12-14): the
+   * database takes only one that changes one video's script, screens or voice, that no admin edited, and that no
+   * comment asked for (`ops_tutorial_reviewed`).
+   */
+  accept: { suggestion: string }[];
 }
 
 export class ReviewError extends Error {
@@ -370,7 +376,12 @@ export function parseReview(input: unknown): Review {
     if (!shown.length && !Object.keys(words).length) throw new ReviewError(`${where}.pictures: at least one, or new words`);
     return { suggestion: p['suggestion'], when: when as 'now' | 'after', pictures: shown, ...words };
   });
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures };
+  const accept = (input['accept'] === undefined ? [] : list(input, 'accept', REVIEW_MAX.accept)).map((a, n) => {
+    const where = `accept[${n}]`;
+    if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    return { suggestion: a['suggestion'] };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------

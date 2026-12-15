@@ -17,7 +17,7 @@ import { studyFolder } from '../study/studyFiles';
 const linkKeys = new Map<string, string>();
 const LINK_KEYS_KEPT = 20_000;
 
-async function linkKeyOf(url: string): Promise<string> {
+export async function linkKeyOf(url: string): Promise<string> {
   const held = linkKeys.get(url);
   if (held) return held;
   const key = (await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, url)).toLowerCase();

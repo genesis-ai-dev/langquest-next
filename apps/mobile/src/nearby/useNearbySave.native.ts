@@ -1,7 +1,9 @@
+import { NO_CHOICE, type ContentChoice } from '@langquest-next/core';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen, mayStartDownload } from '../sync/bookDownload';
+import { contentChoices, keepChoiceFor } from '../sync/contentChoice';
 import { fits, noRoomWords } from '../sync/offlineModel';
 import { useKeptOffline } from '../sync/useKeptOffline';
 import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
@@ -35,13 +37,15 @@ export function useNearbyHolders(ctx: Ctx, languageId: string): ReadonlyMap<stri
 
 /**
  * Save these passages from this teammate's phone: kept offline first, after the same room check a book's download
- * makes, then the room asked to meet them at once. Said in a toast, and nothing kept, when they would not fit.
+ * makes, then the room asked to meet them at once. Said in a toast, and nothing kept, when they would not fit. `choice`:
+ * what the person included on the download's list (docs/offline-content-plan.md section 6), kept with every passage of
+ * the save; without one (a chapter's or a passage's one tap) the passages newly kept take the remembered choice.
  */
-export function useNearbySaveStart(ctx: Ctx): (holder: NearbyHolder, what: string, unitIds: readonly string[], sheet?: boolean) => Promise<void> {
+export function useNearbySaveStart(ctx: Ctx): (holder: NearbyHolder, what: string, unitIds: readonly string[], sheet?: boolean, choice?: ContentChoice) => Promise<void> {
   const { keptUnits, keepOffline, offlineCost, store } = ctx.language.blobs;
   const { orgId, languageId } = ctx.language;
   const toast = ctx.toast;
-  return useCallback(async (holder, what, unitIds, sheet = false) => {
+  return useCallback(async (holder, what, unitIds, sheet = false, choice) => {
     // One download at a time (docs/book-download-plan.md): another book's under way is said, and this one waits.
     if (!mayStartDownload(ctx, what)) return;
     const cost = await offlineCost(unitIds).catch((e: unknown) => { noteExpected('nearby save: cost', e); return null; });
@@ -52,6 +56,8 @@ export function useNearbySaveStart(ctx: Ctx): (holder: NearbyHolder, what: strin
       return;
     }
     const added = unitIds.filter((u) => !keptUnits.has(u));
+    // Before they are kept, so what fetches for them reads the choice they came with.
+    if (languageId) keepChoiceFor(orgId, languageId, choice ? unitIds : added, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
     await keepOffline(unitIds, true);
     nearbySaveStart({ orgId, languageId, holder, what, unitIds, added });
     // A book's save opens its sheet; a chapter's stays one tap, its button and the book's line saying how it goes.

@@ -245,7 +245,8 @@ export class NearbyFilesStep {
         })
       : [];
     // A source's chapter audio last, after backups (Carl, 2026-11-24): large, and the phone can play it from the web meanwhile.
-    const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source').map((f) => f.hash));
+    // Films with it (2026-12-11): larger still, and nobody's recording waits behind one.
+    const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source' || f.kind === 'film').map((f) => f.hash));
     // On a newcomer's join its book's chapters come before backups (Carl, 2026-12-09): the person works offline, and
     // whatever comes before backups is in when the new phone offers to start (`files.backupsBegan`).
     const inOrder = newcomerJoin

@@ -13,9 +13,11 @@ import { DISGUISE } from './watch-model.mjs';
 // checkout with no key and no shell; `check` applies the patch and runs typecheck and the videos'
 // tests with no key at all; `vet` has a second Claude read only the patch, never what was asked;
 // `open` runs nothing of the patch, pushes it, opens its pull request with LangQuest's GitHub App
-// (whose pull requests start the checks) and turns on auto-merge: no person reads it, and the merge
-// queue merges it when guardrails pass. The merge films the video again (183). A pull request whose
-// checks fail, or that has not merged within a day, is closed by a later `queue`, and its fix failed.
+// (whose pull requests start the checks) and films the changed video from its branch, as a test that
+// puts nothing on YouTube. A later `queue` turns on auto-merge once that film passed the frame check (or
+// closes it, and the fix is tried again, up to 3 times: decisions.md 186, amended 2026-12-14): no person
+// reads it, and the merge queue merges it when guardrails pass. The merge films the video again (183). A
+// pull request whose checks fail, or that has not merged within a day, is closed by a later `queue`.
 
 /** The changes Claude makes; a code change goes to Linear and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
 export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
@@ -84,17 +86,129 @@ export function openVerdict(gateRuns, at, now = Date.now()) {
 }
 
 /**
- * Why a fix may not go on, or null. It changes only the video's own file (e2e/tutorials/<video>.ts) and
- * what other languages say (e2e/tutorials/lines/<language>.json): not the app, not the filming, not a test.
+ * What a fix may change (decisions.md 186, amended 2026-12-14). `video`: only the video's own file
+ * (e2e/tutorials/<video>.ts) and what other languages say (e2e/tutorials/lines/<language>.json). `film`: also
+ * the film code the videos share and its tests (e2e/tutorials/<name>.ts, never FILM_PIPELINE), and the app's
+ * words in one language other than English (apps/mobile/src/i18n/<language>.json, values only: wordsRefusal).
+ * A change that a stranger's comment shaped, and no person accepted, stays `video`.
  */
-export function fixRefusal(paths, bytes, video) {
+export function fixScope(suggestion) {
+  const fromComment = (Array.isArray(suggestion?.inputs) ? suggestion.inputs : []).some((i) => i?.kind === 'comment');
+  return fromComment && suggestion?.clear === true ? 'video' : 'film';
+}
+
+/**
+ * The film code no fix changes: what decides which videos are filmed, the frame check that passes them, what goes
+ * up and how, and what a person chooses (which videos there are, the voices, the tune, the readings, YouTube's
+ * words). A fix that needs one of these needs a person.
+ */
+export const FILM_PIPELINE = ['affected', 'all', 'compose', 'frame-check', 'look', 'make-readings', 'make-videos', 'nightly', 'playlists', 'put-in-release',
+  'readings', 'screen-videos', 'screens', 'translate-lines', 'tune', 'tutorial', 'voices', 'why'];
+const FILM_FILE = /^e2e\/tutorials\/([a-z0-9]+(?:-[a-z0-9]+)*)(\.test)?\.ts$/;
+/** An app language's words, other than English (the app's own words are written in English first). */
+export const WORDS_FILE = /^apps\/mobile\/src\/i18n\/([a-z]{2,3}(?:-[A-Z][a-z]{3})?)\.json$/;
+
+/**
+ * The languages a fix's test film is made in, as tutorials.yml's `languages` input: empty, for the languages filmed
+ * each night, when the change touches code (a .ts file says the same in every language); else the languages whose
+ * lines or app words it changed.
+ */
+export function testLanguages(paths) {
+  if (paths.some((p) => p.endsWith('.ts'))) return '';
+  const out = new Set();
+  for (const p of paths) {
+    const m = /^e2e\/tutorials\/lines\/([A-Za-z-]{2,12})\.json$/.exec(p) ?? WORDS_FILE.exec(p);
+    if (m && LANGUAGE.test(m[1])) out.add(m[1]);
+  }
+  return [...out].sort().join(',');
+}
+
+/** A test film that started no run in this long is asked for again. */
+export const TEST_WAIT_MINUTES = 30;
+
+/**
+ * Where a fix's test film is (decisions.md 186, amended 2026-12-14), from tutorials.yml's runs on the fix's
+ * branch: null while none has finished (or none started), `passed` when the newest finished green (every video
+ * named filmed, and the frame check found nothing wrong), else `failed` with its run.
+ */
+export function testVerdict(runs) {
+  const newest = [...(runs ?? [])].sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
+  if (!newest || newest.status !== 'completed') return null;
+  if (newest.conclusion === 'success') return { passed: true, url: newest.html_url ?? null };
+  return { passed: false, url: newest.html_url ?? null, conclusion: newest.conclusion ?? 'unknown' };
+}
+
+/** The test film of a fix: tutorials.yml on its branch, for its video, in test mode (nothing goes up). */
+export async function dispatchTestFilm(branch, video, paths, token = process.env.GITHUB_TOKEN) {
+  const inputs = { videos: video, languages: testLanguages(paths), test: 'true' };
+  const sent = await github('POST', '/actions/workflows/tutorials.yml/dispatches', { ref: branch, inputs }, token);
+  if (sent.status !== 204) console.log(`::warning::GitHub answered ${sent.status} to the test film of ${video} on ${branch} (${String(sent.json.message ?? '').slice(0, 200)})`);
+  else console.log(`test film: ${video} on ${branch} (${inputs.languages || 'the nightly languages'})`);
+  return sent.status === 204;
+}
+
+/**
+ * Why a fix may not go on, or null. With scope `video` it changes only the video's own file and what other
+ * languages say; with `film` also the shared film code and one language's app words (fixScope). Never the
+ * filming's pipeline, the app's code, English, a workflow or a script.
+ */
+export function fixRefusal(paths, bytes, video, scope = 'video') {
   if (!VIDEO.test(video ?? '')) return 'it names no video';
   if (!paths.length) return 'it changes nothing';
-  const allowed = (p) => p === `e2e/tutorials/${video}.ts` || /^e2e\/tutorials\/lines\/[A-Za-z-]{2,12}\.json$/.test(p);
+  const lines = (p) => /^e2e\/tutorials\/lines\/[A-Za-z-]{2,12}\.json$/.test(p);
+  const film = (p) => {
+    const m = FILM_FILE.exec(p);
+    return !!m && !FILM_PIPELINE.includes(m[1]);
+  };
+  const words = (p) => { const m = WORDS_FILE.exec(p); return !!m && m[1] !== 'en'; };
+  const allowed = scope === 'film' ? (p) => p === `e2e/tutorials/${video}.ts` || lines(p) || film(p) || words(p) : (p) => p === `e2e/tutorials/${video}.ts` || lines(p);
   const bad = paths.find((p) => !allowed(p));
-  if (bad !== undefined) return `it changes ${bad}; a fix changes only e2e/tutorials/${video}.ts and e2e/tutorials/lines/`;
+  if (bad !== undefined) {
+    return scope === 'film'
+      ? `it changes ${bad}; a fix changes only the film code the videos share (not the filming's pipeline), what other languages say, and one language's app words`
+      : `it changes ${bad}; a fix changes only e2e/tutorials/${video}.ts and e2e/tutorials/lines/`;
+  }
+  if (paths.filter(words).length > 1) return 'it changes the app\'s words in more than one language';
   if (paths.length > FIX_LIMITS.files) return `it changes ${paths.length} files, more than ${FIX_LIMITS.files}`;
   if (bytes > FIX_LIMITS.bytes) return `it is ${Math.round(bytes / 1000)} KB, more than ${FIX_LIMITS.bytes / 1000}`;
+  return null;
+}
+
+/** Every key of a words file, flattened ("common.done"), with its text. */
+function flatWords(o, at = '', out = new Map()) {
+  for (const [k, v] of Object.entries(o)) {
+    if (isObj(v)) flatWords(v, `${at}${k}.`, out);
+    else out.set(`${at}${k}`, v);
+  }
+  return out;
+}
+/** What the app fills in or marks up in a text: {{name}}, $t(key), <0>, <strong>. */
+const holes = (t) => [...String(t).matchAll(/\{\{[^}]*\}\}|\$t\([^)]*\)|<\/?[A-Za-z0-9]+\s*\/?>/g)].map((m) => m[0]).sort().join('\u0000');
+
+/**
+ * Why a change to one language's app words may not go on, or null: it may only mend the text of keys that are
+ * there, keeping what the app fills in ({{count}}, $t(...), <0>), with no new key, no key taken out, and no web
+ * address. `before` and `after` are the file's text.
+ */
+export function wordsRefusal(before, after) {
+  let a, b;
+  try {
+    a = flatWords(JSON.parse(before));
+    b = flatWords(JSON.parse(after));
+  } catch {
+    return 'the words file is not JSON after the change';
+  }
+  const changed = [];
+  for (const k of new Set([...a.keys(), ...b.keys()])) {
+    if (!a.has(k)) return `it adds the key ${k}; a fix only mends words that are there`;
+    if (!b.has(k)) return `it takes out the key ${k}`;
+    if (a.get(k) === b.get(k)) continue;
+    if (typeof a.get(k) !== 'string' || typeof b.get(k) !== 'string') return `it changes ${k}, which is not words`;
+    if (holes(a.get(k)) !== holes(b.get(k))) return `it changes what the app fills in for ${k}`;
+    if (/https?:\/\/|www\./i.test(b.get(k))) return `it puts a web address in ${k}`;
+    changed.push(k);
+  }
+  if (changed.length > 20) return `it changes ${changed.length} texts, more than 20`;
   return null;
 }
 
@@ -128,17 +242,21 @@ export function addedLines(patch, path) {
 }
 
 /**
- * Why a fix's code may not go on, or null: a line it adds to the video's own file that matches CODE_REFUSED,
- * or that imports anything but a helper next to the video (`./<name>`), the app's pure core or a type from
- * Playwright: a fix never brings in the test fixtures, which hold the database's keys. The lines files
- * (`lines/<language>.json`) are words, and are only parsed by the filming.
+ * Why a fix's code may not go on, or null: a line it adds to the video's own file, or to any film code the videos
+ * share (fixRefusal with scope `film`), that matches CODE_REFUSED, or that imports anything but a helper next to
+ * the video (`./<name>`), the app's pure core or a type from Playwright: a fix never brings in the test fixtures,
+ * which hold the database's keys. The lines files (`lines/<language>.json`) and the app's words are words, only
+ * parsed (wordsRefusal).
  */
 export function codeRefusal(patch, video) {
-  for (const line of addedLines(patch, `e2e/tutorials/${video}.ts`)) {
-    if (/^\s*(import|export)\b[^;]*\bfrom\b|^\s*import\s+['"]/.test(line) && !/^\s*import\s+(type\s+)?[\w{}\s,*]+\s+from\s+'(\.\/[a-z0-9-]+|@langquest-next\/core)'\s*;?\s*$|^\s*import\s+type\s+[\w{}\s,*]+\s+from\s+'playwright'\s*;?\s*$/.test(line)) {
-      return `it adds an import that is not a helper next to the video: ${cut(line.trim(), 120)}`;
+  const files = [...new Set([...String(patch).matchAll(/^diff --git a\/\S+ b\/(e2e\/tutorials\/[^\s/]+\.ts)$/gm)].map((m) => m[1]))];
+  for (const file of new Set([`e2e/tutorials/${video}.ts`, ...files])) {
+    for (const line of addedLines(patch, file)) {
+      if (/^\s*(import|export)\b[^;]*\bfrom\b|^\s*import\s+['"]/.test(line) && !/^\s*import\s+(type\s+)?[\w{}\s,*]+\s+from\s+'(\.\/[a-z0-9-]+|@langquest-next\/core)'\s*;?\s*$|^\s*import\s+type\s+[\w{}\s,*]+\s+from\s+'playwright'\s*;?\s*$/.test(line)) {
+        return `it adds an import that is not a helper next to the video: ${cut(line.trim(), 120)}`;
+      }
+      for (const [pattern, what] of CODE_REFUSED) if (pattern.test(line)) return `it adds code that ${what}: ${cut(line.trim(), 120)}`;
     }
-    for (const [pattern, what] of CODE_REFUSED) if (pattern.test(line)) return `it adds code that ${what}: ${cut(line.trim(), 120)}`;
   }
   return null;
 }
@@ -235,7 +353,7 @@ export function fixPull(suggestion, fix, checks, run, vet) {
     '',
     `**The second check** (a Claude that read only this change, never what was asked): ${vet?.why ?? 'not run'}`,
     '',
-    'This pull request merges itself when its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16). When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
+    'First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16 and 2026-12-14). When the test film fails, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
     '',
     `Suggestion ${suggestion.id}`
   ].join('\n');
@@ -276,7 +394,7 @@ export async function refilm(list) {
   }
   if (!merged.length) return [];
   for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {
-    const runs = await github('GET', `/actions/workflows/tutorials.yml/runs?status=${status}&per_page=1`);
+    const runs = await github('GET', `/actions/workflows/tutorials.yml/runs?branch=main&status=${status}&per_page=1`);
     if (runs.status === 200 && runs.json.total_count > 0) {
       console.log(`${merged.length} merged fix${merged.length === 1 ? '' : 'es'} in the app: a film run is ${status.replace('_', ' ')}; the next fix run films them`);
       return [];

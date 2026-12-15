@@ -40,6 +40,7 @@ import { aquiferNews } from './aquiferSource';
 import { importBiblesLanguage, type BibleTimings } from './aquiferBiblesImport';
 import { importDictLanguage } from './aquiferDictImport';
 import { importNotesLanguage } from './aquiferNotesImport';
+import type { KeptPicture } from './aquiferUbs';
 import { importUbsLanguage } from './aquiferUbsImport';
 import { importUwLanguage } from './aquiferUwImport';
 import type { KeptChapter } from './dblBibles';
@@ -97,6 +98,13 @@ export interface Cursor {
    * run reads Aquifer's 1,054 pictures once, not once a language.
    */
   pictures?: string;
+  /**
+   * LangQuest's copies of UBS's pictures the run has kept so far, by picture (`KeptPicture`), and whether every
+   * picture has been tried: the run copies them a few a step before it builds a language's set, which names each
+   * copy beside the picture's address (docs/offline-content-plan.md section 8).
+   */
+  pictureFiles?: Record<string, KeptPicture>;
+  picturesCopied?: boolean;
 }
 
 export interface ImportDeps {
@@ -171,7 +179,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
   const cursor: Cursor = {
     items: [...(run.cursor.items ?? [])], missing: [...(run.cursor.missing ?? [])], tries: run.cursor.tries ?? 0,
     ...(run.cursor.parts ? { parts: [...run.cursor.parts] } : {}),
-    ...(run.cursor.at ? { at: run.cursor.at } : {}), ...(run.cursor.pictures ? { pictures: run.cursor.pictures } : {})
+    ...(run.cursor.at ? { at: run.cursor.at } : {}), ...(run.cursor.pictures ? { pictures: run.cursor.pictures } : {}),
+    ...(run.cursor.pictureFiles ? { pictureFiles: run.cursor.pictureFiles } : {}), ...(run.cursor.picturesCopied ? { picturesCopied: true } : {})
   };
   // A DBL run's parts are Bibles, and two may be in one language: it keeps its finished parts by name.
   const done = new Set([...(run.importer === 'dbl' ? cursor.parts ?? [] : cursor.items!.map((i) => i.language)), ...cursor.missing!]);
@@ -199,8 +208,10 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
   try {
     if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles' || run.importer === 'aquifer-dict' || run.importer === 'ebible') {
       const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage, 'aquifer-dict': importDictLanguage, ebible: importEbibleLanguage }[run.importer];
-      const r: Awaited<ReturnType<typeof by>> & { pictures?: string } = await by(sb, deps, { ...run, cursor }, next);
+      const r: Awaited<ReturnType<typeof by>> & { pictures?: string; pictureFiles?: Record<string, KeptPicture>; picturesCopied?: boolean } = await by(sb, deps, { ...run, cursor }, next);
       if (r.pictures) cursor.pictures = r.pictures;
+      if (r.pictureFiles) cursor.pictureFiles = r.pictureFiles;
+      if (r.picturesCopied) cursor.picturesCopied = true;
       if ('at' in r) {
         // Part of the language is built: the next step goes on from here, and the tries start again.
         const on: Cursor = { ...cursor, tries: 0, at: r.at };

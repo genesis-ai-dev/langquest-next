@@ -104,3 +104,5 @@ Amended (2026-12-10, Carl Sauder): `sources/referenceCounts.ts`, named
 above, is now `apps/mobile/src/sync/referenceCounts.ts`, beside the counts
 it feeds (`offlineText.ts`); sources/ still works the chapters out and
 publishes them there. Nothing it does changed.
+
+Amended (2026-12-11, Carl Sauder): the two kept lists (with reference material, recordings only) and the "Keep its reference material too" switch will give way to a choice kept with each downloaded passage: the types of reference material, and the items in each, that the person included on the download's sheet, which says each one's size (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). Reference audio will be limited by the phone's room, checked before the download as the recordings are, not by its own 1 GB. Until phase 4 of docs/offline-content-plan.md is built the code stands as above.

@@ -8,9 +8,12 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow,
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
+import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { fixTryOf } from './agent-team.mjs';
+import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
@@ -64,7 +67,10 @@ describe('user-issues.mjs', () => {
     // Before Claude, from the checkout; after Claude, from the copy made before it.
     expect(steps.filter((s) => s.includes('LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}')).map((s) => /run: (.+)/.exec(s)?.[1])).toEqual([
       'node scripts/user-issues.mjs fetch .user-issues', 'node "$RUNNER_TEMP/watch/user-issues.mjs" file .user-issues',
-      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"', 'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
+      'node scripts/user-issues.mjs fix-context .user-issues "$ISSUE"',
+      // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
+      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
+      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
       'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
     ]);
   });
@@ -77,17 +83,28 @@ describe('user-issues.mjs', () => {
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
     expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
-    expect(perms('fix')).toEqual(['contents: read', 'id-token: write']);
+    // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
+    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write']);
     expect(perms('check')).toEqual(['contents: read']);
     // The push job also tells the Worker Claude's answer to an admin's instruction, by the same door as the watch job.
     expect(perms('open')).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
     // No checkout before Claude or the patch's code keeps a token on disk.
     for (const job of ['watch', 'fix', 'check', 'picture', 'vet']) expect(jobs[job]!.match(/actions\/checkout@/g)?.length, job).toBe(jobs[job]!.match(/persist-credentials: false/g)?.length);
     const fix = jobs['fix']!.split(/\n {6}- /);
-    const claude = fix.find((s) => s.includes('anthropics/claude-code-action'))!;
-    // The issue manager starts its workers with the Agent tool; they have its tools and no more. It checks its card's words itself.
-    expect(claude).toContain('--allowedTools "Read,Glob,Grep,Edit,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*),Bash(node /home/runner/work/_temp/watch/card-words.mjs:*)"');
+    // The issue manager works as a coding thread does, as a user of its own with no key, no sudo and no Docker
+    // (scripts/agent-sandbox.mjs, docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md). Its
+    // helpers have its tools. It checks its card's words itself.
+    expect(jobs['fix']).not.toContain('anthropics/claude-code-action');
+    const claude = fix.find((s) => s.startsWith('name: The issue manager writes a fix'))!;
+    expect(claude).toContain('"$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"');
+    expect(claude).toContain('AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
     expect(claude).toContain('card-words.mjs .user-issues/fix.json');
+    // The user, its firewall and its proxy come before Claude; the user's programs stop before the patch is read.
+    const at = (name: string) => fix.findIndex((s) => s.startsWith(`name: ${name}`));
+    expect(at('Claude Code, and the manager')).toBeLessThan(at('The issue manager writes a fix'));
+    expect(at("The manager's firewall and proxy")).toBeLessThan(at('The issue manager writes a fix'));
+    expect(at("The manager's programs and proxy, stopped")).toBeLessThan(at('The change, as a patch'));
+    expect(fix[at("The manager's programs and proxy, stopped")]).toContain('find /srv/agent/repo/.user-issues -type l -delete');
     expect(claude).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
     // The key reads the issue before Claude; the patch is taken with the scripts and repository copied before it.
     expect(fix.findIndex((s) => s.includes('LINEAR_API_KEY'))).toBeLessThan(fix.indexOf(claude));
@@ -116,8 +133,9 @@ describe('user-issues.mjs', () => {
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
     // The agent team signs in with its own token, billed to the organization; without it, it does nothing.
+    expect(jobs['fix']).toContain('AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(jobs['vet']).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
     for (const job of ['fix', 'vet']) {
-      expect(jobs[job], job).toContain('claude_code_oauth_token: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
       expect(jobs[job], job).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
     }
     expect(jobs['research']).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
@@ -180,8 +198,9 @@ describe('user-issues.mjs', () => {
     const look = watchSteps.findIndex((s) => s.includes('anthropics/claude-code-action'));
     expect(watchSteps.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(look);
     expect(watchSteps.find((s) => s.includes('file .user-issues'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
-    expect(jobs['fix']).toContain('run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
-    expect(jobs['fix']).toContain('max-parallel: 1');
+    expect(jobs['fix']).toContain('node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
+    // Each manager has a machine of its own and a coding thread's time, so the issues of a run go side by side.
+    expect(jobs['fix']).toContain('max-parallel: 3');
     // The checks hold no secret and share no cache that the patch could write to; setup-node caches on
     // its own when package.json names a packageManager, so the job turns that off (decisions.md 247).
     // The paths are refused before anything of the patch runs.
@@ -223,11 +242,16 @@ describe('user-issues.mjs', () => {
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
     for (const name of ['watch', 'fix']) {
       const steps = jobs[name]!.split(/\n {6}- /);
-      const claude = steps.find((s) => s.includes('anthropics/claude-code-action'))!;
-      const copy = steps.findIndex((s) => /cp scripts\/.*scripts\/prod-read\.mjs scripts\/prod-read-relay\.mjs "\$RUNNER_TEMP\/watch\/"/.test(s));
+      const claude = steps.find((s) => s.includes('anthropics/claude-code-action') || s.startsWith('name: The issue manager writes a fix'))!;
+      const copy = steps.findIndex((s) => /cp scripts\/.*scripts\/prod-read\.mjs scripts\/prod-read-relay\.mjs (scripts\/[\w.-]+ )*"\$RUNNER_TEMP\/watch\/"/.test(s));
       expect(copy, name).toBeGreaterThanOrEqual(0);
       expect(copy, name).toBeLessThan(steps.indexOf(claude));
-      expect(claude).toContain('Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)');
+      // The watch's Claude may run only the copy; the manager, as its own user, the copy put where it can read it.
+      if (name === 'watch') expect(claude).toContain('Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)');
+      else {
+        expect(claude).toContain('node /srv/agent/tools/prod-read.mjs "select ..."');
+        expect(jobs[name]).toContain('sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/');
+      }
       expect(claude).not.toContain('Bash(node scripts/');
       expect(claude).toMatch(/Never copy a row of (its|an) answer into what you write\./);
       expect(claude).toContain('prod-read.mjs --logs <source>');
@@ -239,7 +263,7 @@ describe('user-issues.mjs', () => {
     // The fix job: the reads the plan named also run in the step before Claude (fix-context, from the checkout
     // before Claude), and Claude reads their answers.
     const fixSteps = jobs['fix']!.split(/\n {6}- /);
-    const manager = fixSteps.find((s) => s.includes('anthropics/claude-code-action'))!;
+    const manager = fixSteps.find((s) => s.startsWith('name: The issue manager writes a fix'))!;
     const context = fixSteps.findIndex((s) => s.includes('node scripts/user-issues.mjs fix-context'));
     expect(context).toBeGreaterThanOrEqual(0);
     expect(context).toBeLessThan(fixSteps.indexOf(manager));
@@ -340,8 +364,8 @@ describe("Claude's decisions", () => {
     }, watch, linear);
     // The three lines of its card: one line each, cut to their limit, an address out; null where Claude wrote none.
     expect(plan.file).toEqual([{ keys: [ERR.key, FB.key], title: 'Recordings vanish', priority: 1, summary: 's', cause: 'c',
-      context: 'A person saves a recording. On Android.', problem: expect.stringMatching(/^Ask \[address\]\. It is gone\. .*…$/), known: null, solution: null, steps: null, manager: { model: 'opus', effort: 'high' } }]);
-    expect(plan.file[0]?.problem).toHaveLength(LIMITS.line);
+      context: 'A person saves a recording. On Android.', problem: expect.stringMatching(/^Ask \[address\]\. It is gone\. .*It is gone\.$/), known: null, solution: null, steps: null, manager: { model: 'opus', effort: 'high' } }]);
+    expect(plan.file[0]!.problem!.length).toBeLessThanOrEqual(LIMITS.line);
     expect(plan.noise).toEqual([{ key: NOISE.key, note: 'A wrong password, once.' }]);
     expect(plan.dropped).toEqual([]);
     expect(plan.undecided).toEqual([]);
@@ -659,7 +683,7 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, offer: null, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
     // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
     const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };
@@ -729,7 +753,7 @@ describe('a draft fix for each new issue', () => {
   it('opens a new try\'s fix on a branch an earlier try left with no pull request, and never stops there', () => {
     const src = read('scripts/user-issues.mjs');
     expect(src).not.toContain('is there already; nothing done');
-    expect(src).toContain("`${replace ? '+' : ''}HEAD:refs/heads/${branch}`");
+    expect(src).toContain("`${replace ? '+' : ''}${newFixCommit(message)}:refs/heads/${branch}`");
   });
 });
 
@@ -748,6 +772,90 @@ describe("an admin's instructions from the ops dashboard", () => {
     expect(notesToTake([{ issue: 'x; rm', ids: [A] }, { issue: 'LAN-284', ids: ['x'] }, null, { issue: 'LAN-292' }], [])).toEqual({ fixes: [], taken: [] });
     expect(noteIdsOf({ ids: [A, A, 'LAN-9', 7, B] })).toEqual([A, B]);
     expect(noteIdsOf(null)).toEqual([]);
+  });
+
+  it('says in a person\'s words that a fix Claude wrote was not kept, why, and what to do', () => {
+    expect(refusalSaid('refused the draft fix: it changes .env.development, which a draft fix may not')).toBe(
+      'Claude wrote a fix, but no pull request was made. The fix also changed a settings file of the app. Claude may not change such a file, so the system did not keep any part of the fix. Send a new message on this card to make Claude write the fix again.');
+    expect(refusalSaid('refused the draft fix: it changes 31 files, more than 30')).toContain('too many files for one fix (31 files, more than 30)');
+    expect(refusalSaid('refused the draft fix: it is 300 KB, more than 200')).toContain('too big for one fix (300 KB, more than 200)');
+    for (const r of ['refused the draft fix: it changes .github/x.yml, which a draft fix may not', 'refused the draft fix: it changes scripts/user-issues.mjs, which a draft fix may not', 'refused the draft fix: it changes nothing', 'refused the draft fix: it is 300 KB, more than 200']) {
+      expect(refusalSaid(r)).not.toContain('refused the draft fix');
+      expect(cardWordProblems(refusalSaid(r))).toEqual([]);
+      expect(cardWordProblems(refusalSaid(r, true))).toEqual([]);
+    }
+    expect(refusalSaid('refused the draft fix: it changes nothing', true)).toContain('Claude now writes the fix again by itself');
+  });
+
+  it('leaves out the sandbox\'s empty files and the paths a fix may not change, and keeps the rest of the fix', () => {
+    const { stubs, refused } = partsLeftOut([
+      { path: '.env.development', status: 'A', size: 0 },
+      { path: 'apps/mobile/.npmrc', status: 'A', size: 0 },
+      { path: 'packages/sync/yarn.lock', status: 'A', size: 0 },
+      { path: '.env.test', status: 'A', size: 12 },
+      { path: '.github/workflows/x.yml', status: 'M', size: 40 },
+      { path: 'package-lock.json', status: 'M', size: 400 },
+      { path: 'packages/sync/src/syncClient.ts', status: 'M', size: 900 },
+      { path: 'packages/sync/test/keptSweep.test.ts', status: 'A', size: 0 },
+      { path: '../outside', status: 'A', size: 0 }
+    ]);
+    // An empty new file of a sandbox name, in any folder, goes with no word; a .env file with text is a change a fix may not make.
+    expect(stubs).toEqual(['.env.development', 'apps/mobile/.npmrc', 'packages/sync/yarn.lock']);
+    expect(refused).toEqual(['.env.test', '.github/workflows/x.yml', 'package-lock.json']);
+    expect(leftOutSaid([])).toBe('');
+    const said = leftOutSaid(refused);
+    expect(said).toBe('The system kept Claude\'s fix but left out some changes. Claude changed a settings file of the app. Claude changed a file of the automatic jobs on GitHub. Claude changed the list of packages that the app uses. Claude may not change such files.');
+    expect(leftOutSaid(['.github/x.yml'])).toContain('left out one change.');
+    expect(cardWordProblems(said)).toEqual([]);
+  });
+
+  it('says plainly that the workflow lost a fix, and gives it back to Claude, up to 3 tries in all', () => {
+    // LAN-385, 2026-12-14: lost three times; the card said "a person must decide" and "Claude wrote no answer".
+    for (const again of [true, false]) expect(cardWordProblems(lostSaid(again))).toEqual([]);
+    expect(lostSaid(true)).toContain('Claude did nothing wrong. Claude now writes the fix again by itself');
+    const one = lostAgainOf(1);
+    expect(fixTryOf({ next: one?.do })).toBe(2);
+    expect(lostAgainOf(3)).toBeNull();
+    const said = againComment(lostSaid(true), RUN, one, Date.parse('2026-12-15T00:00:00Z'));
+    expect(said).toContain("**Claude's fix was not kept. Claude writes it again.**");
+    expect(said).not.toContain('The cause is not proven');
+    expect(againComment('x', RUN, null)).toContain("**Claude's fix was not kept.** x");
+  });
+
+  it('hands the job open a result when the fix job stopped before it saved the change', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'fix-lost-'));
+    const out = join(tmp, 'out'), notes = join(tmp, 'notes.json');
+    const id = '0d000000-0000-4000-8000-0000000000aa';
+    writeFileSync(notes, JSON.stringify({ ids: [id], saysMerge: false, go: false }));
+    const run = () => execFileSync('node', [new URL('./user-issues.mjs', import.meta.url).pathname, 'fix-lost', '.user-issues'], { env: { ...process.env, FIX_OUT: out, FIX_NOTES: notes, FIX_MODEL: 'opus', FIX_EFFORT: 'high' }, encoding: 'utf8' });
+    run();
+    const fix = JSON.parse(readFileSync(join(out, 'fix.json'), 'utf8'));
+    expect(fix.noFix).toBe(LOST_NOFIX);
+    expect(fix.ended).toBe(false);
+    expect(JSON.parse(readFileSync(join(out, 'notes.json'), 'utf8')).ids).toEqual([id]);
+    // A result the patch step saved stays as it is.
+    writeFileSync(join(out, 'fix.json'), '{"summary":"kept"}');
+    run();
+    expect(readFileSync(join(out, 'fix.json'), 'utf8')).toBe('{"summary":"kept"}');
+    rmSync(tmp, { recursive: true, force: true });
+    const yml = read('.github/workflows/user-issues.yml');
+    const fixJob = yml.slice(yml.indexOf('\n  fix:\n'), yml.indexOf('\n  check:\n'));
+    const steps = fixJob.split(/\n {6}- /);
+    const lost = steps.findIndex((x) => x.includes('user-issues.mjs" fix-lost .user-issues'));
+    expect(steps[lost]).toContain('if: ${{ failure() }}');
+    expect(lost).toBeGreaterThan(steps.findIndex((x) => x.includes('fix-patch .user-issues')));
+    expect(steps[lost + 1]).toContain('name: user-issue-fix-${{ matrix.issue }}');
+    expect(steps[lost + 1]).toContain('if: ${{ always() }}');
+  });
+
+  it('gives a fix the workflow did not keep back to Claude, up to 3 tries in all', () => {
+    const one = refusedAgainOf('refused the draft fix: it is 300 KB, more than 200', 1);
+    expect(one?.do).toBe('Claude writes the fix again (try 2 of 3): the workflow did not keep the last fix, because it is 300 KB, more than 200.');
+    expect(one?.inHours).toBe(0.25);
+    // The next run reads the try from the plan, as for a fix a check stopped.
+    expect(fixTryOf({ next: one?.do })).toBe(2);
+    expect(refusedAgainOf('x', 2)?.do).toContain('try 3 of 3');
+    expect(refusedAgainOf('x', 3)).toBeNull();
   });
 
   it("answers with Claude's words, or fixed ones, then what the workflow adds, and never an address", () => {
@@ -996,6 +1104,33 @@ describe('a new commit on a fix\'s branch', () => {
     writeFileSync(join(job, 'a.txt'), 'one\nTWO in the fix\n');
     sh(job)(['add', '.']);
     expect(() => onMainNow(sh(job))).toThrow(/does not merge with main as it is now/);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  // 2026-12-15: a new fix's branch on the job's hour-old main "changed" the workflow files main had changed since,
+  // and GitHub refused the workflow's push. A new fix's commit has main as it is now for its only parent.
+  it('puts a new fix on main as it is now, so its branch changes only what the fix changes', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(job, 'c.txt'), 'the fix\n');
+    sh(job)(['add', '.']);
+    const commit = newFixCommit('The fix', sh(job));
+    const main = sh(person)(['rev-parse', 'HEAD']).trim();
+    expect(sh(job)(['rev-list', '--parents', '-n', '1', commit]).trim().split(' ').slice(1)).toEqual([main]);
+    expect(sh(job)(['diff', '--name-only', main, commit]).trim()).toBe('c.txt');
+    expect(sh(job)(['log', '-1', '--format=%s', commit]).trim()).toBe('The fix');
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('puts a new fix on the job\'s checkout when it does not merge with main as it is now', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(person, 'a.txt'), 'one\nTWO on main\n');
+    sh(person)(['commit', '-qam', 'main 3']); sh(person)(['push', '-q', 'origin', 'HEAD:main']);
+    const base = sh(job)(['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(job, 'a.txt'), 'one\nTWO in the fix\n');
+    sh(job)(['add', '.']);
+    const commit = newFixCommit('The fix', sh(job));
+    expect(sh(job)(['rev-list', '--parents', '-n', '1', commit]).trim().split(' ').slice(1)).toEqual([base]);
+    expect(sh(job)(['rev-parse', 'HEAD']).trim()).toBe(commit);
     rmSync(root, { recursive: true, force: true });
   });
 });

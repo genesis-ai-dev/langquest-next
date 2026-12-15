@@ -4640,7 +4640,6 @@
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
       "keepWhat_other": "{{count, number}} 个经段的录音",
-      "keepReference": "参考资料也会一起下载。它的大小要到下载后才知道。",
       "keepRoom": "本设备还有 {{room}} 空间。",
       "keepSizeUnknown": "现在无法算出它们的大小。",
       "keepHereAlready": "它们的录音已经在本设备上。",
@@ -4675,11 +4674,6 @@
         "letGo": "不再保存。它们的音频可能会被删除以腾出空间。",
         "someStay_other": "不再保存，但属于你工作的 {{count, number}} 个经段除外。"
       }
-    },
-    "videos": {
-      "title": "视频",
-      "sub_other": "{{count, number}} 个视频 · {{minutes}} 分钟",
-      "switchHelp": "同时下载视频。本设备会记住你的选择。未下载的视频在联网时播放。"
     },
     "room": {
       "free": "本设备：可用 {{room}}",
@@ -6950,7 +6944,6 @@
       "termsLabel": "打开 Bible Brain 使用条款",
       "chipLibrary": "资料库",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "文字 {{text}} · 音频 {{audio}}",
       "forwardHelp": "跳过接下来的几秒。",
       "termsHelp": "打开 Faith Comes By Hearing 关于使用 Bible Brain 的条款。",
       "verseHelpPlays": "从这一节开始播放。"
@@ -7034,6 +7027,64 @@
       "previousChapterHelp": "阅读和播放上一章。",
       "removeHelp": "在本设备上把它从你的圣经中移除。可以在这里重新添加。",
       "searchHelp": "输入语言的名称或代码，查找它的圣经。"
+    },
+    "licence": {
+      "title": "版权和许可",
+      "publicDomain": "公有领域",
+      "allRightsReserved": "保留所有权利",
+      "textOwner": "文字 {{owner}}",
+      "audioOwner": "音频 {{owner}}",
+      "bothOwner": "文字和音频 {{owner}}",
+      "read": "阅读许可",
+      "readHelp": "在网上打开许可的全文。",
+      "fromHelp": "打开出版者分享它的页面。",
+      "fullNotice": "完整版权声明",
+      "hideNotice": "隐藏完整声明",
+      "fullNoticeHelp": "按出版者写的样子显示版权声明。",
+      "openLabel": "{{licence}}：{{name}}",
+      "openHelp": "显示它属于谁，以及你的团队可以用它做什么。",
+      "kinds": {
+        "publicDomain": {
+          "short": "可自由使用",
+          "means": "没有人拥有它的权利。你的团队可以阅读、录制、修改和分享它，用于任何用途。"
+        },
+        "cc0": {
+          "short": "可自由使用，没有条件",
+          "means": "所有者放弃了权利。你的团队可以阅读、录制、修改和分享它，用于任何用途。不需要署名。"
+        },
+        "by": {
+          "short": "任何用途，需署名",
+          "means": "你的团队可以阅读、录制、修改和分享它，用于任何用途。用这条声明为所有者署名。"
+        },
+        "bySa": {
+          "short": "可分享和修改，条件相同",
+          "means": "你的团队可以阅读、录制、修改和分享它。用这条声明为所有者署名。用它做出的作品要以同样的许可分享。"
+        },
+        "byNd": {
+          "short": "只可原样分享",
+          "means": "你的团队可以阅读、收听它，并原样转给别人，需附上这条署名。不要分享修改过的版本。"
+        },
+        "byNc": {
+          "short": "可分享和修改，不可出售",
+          "means": "你的团队可以阅读、录制、修改和分享它，需附上这条署名。不要出售它。"
+        },
+        "byNcSa": {
+          "short": "可分享和修改，不可出售，条件相同",
+          "means": "你的团队可以阅读、录制、修改和分享它，需附上这条署名。不要出售它。用它做出的作品要以同样的许可分享。"
+        },
+        "byNcNd": {
+          "short": "只可原样分享，不可出售",
+          "means": "你的团队可以阅读、收听它，并原样转给别人，需附上这条署名。不要出售它。不要分享修改过的版本。"
+        },
+        "allRightsReserved": {
+          "short": "所有者保留所有权利",
+          "means": "你的团队可以在 LangQuest 中使用它。复制它或在其他地方分享之前，请先询问所有者。"
+        },
+        "bibleBrain": {
+          "short": "通过 Bible Brain 分享",
+          "means": "所有者允许 Bible Brain 分享它。你的团队可以在 LangQuest 中阅读和收听它。复制它或在其他地方分享之前，请阅读 Bible Brain 的条款。"
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7588,8 +7639,6 @@
     "available": "有新版本",
     "update": "更新",
     "updateHelp": "打开最新版本的应用商店页面。",
-    "dismiss": "关闭",
-    "dismissHelp": "隐藏此提示，直到有更新的版本。",
     "required": "请更新应用",
     "requiredSub": "你的录音和更改仍会发送给团队。在你更新之前，团队的新内容不会到达这部手机。",
     "requiredBar": "更新后才能收到团队的工作",
@@ -8200,16 +8249,61 @@
     "other": "其他语言",
     "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
   },
-  "videoDownloads": {
-    "section": "视频",
-    "title": "手机上的视频",
-    "person": "每个人自己选",
-    "personSub": "开启，直到本人关闭",
-    "always": "始终下载",
-    "alwaysSub": "每部手机都下载其保存经文的视频",
-    "never": "从不下载",
-    "neverSub": "视频只能在联网时播放",
-    "help": "选择团队的手机是否随保存的经文下载视频。",
-    "saved": "手机上的视频：{{choice}}"
+  "contentTypes": {
+    "section": "离线",
+    "title": "手机可以下载以便离线使用的内容",
+    "none": "仅在线",
+    "helpOrg": "打开各语言的手机可以下载以便离线使用的参考资料类型。在线时，大家可以打开全部内容。",
+    "helpLanguage": "打开本团队的手机可以下载以便离线使用的参考资料类型。在线时，大家可以打开全部内容。",
+    "subOrg": "大家下载以便离线使用时从这些类型中选择。在线时，每个类型仍然可以打开。在这里关闭的类型，在所有语言中都关闭。",
+    "subLanguage": "大家下载以便离线使用时从这些类型中选择。在线时，每个类型仍然可以打开。关闭一个类型会停止新的下载；手机上已有的内容会保留。",
+    "offByOrg": "已由{{organization}}关闭",
+    "lockedHelp": "机构关闭了这个类型，所以语言无法打开它。",
+    "switchHelp": "允许手机下载这个类型以便离线使用，或停止它的新下载。手机上已有的内容会保留，在线时仍然可以打开。",
+    "savedOn": "{{type}}：手机可以下载以便离线使用",
+    "savedOff": "{{type}}：不再有新的离线下载",
+    "name": {
+      "bibleText": "圣经文本",
+      "bibleAudio": "圣经音频",
+      "guides": "学习指南",
+      "helps": "注释和词典",
+      "videos": "视频"
+    },
+    "holds": {
+      "bibleText": "供阅读的圣经",
+      "bibleAudio": "供聆听的圣经",
+      "guides": "指南及其图片和录音",
+      "helps": "学习注释、问题、词典和关键词",
+      "videos": "指南和词典中的视频"
+    }
+  },
+  "contentList": {
+    "title": "要包含的参考资料",
+    "working": "正在计算还能下载什么…",
+    "none": "这些经文段落没有可下载的参考资料。",
+    "onlineOnly": "只能在线播放",
+    "notThere": "{{name}}的手机上没有",
+    "partThere": "{{name}}的手机上有 {{there}}（共 {{size}}）",
+    "needsConnection": "需要联网",
+    "here": "已在本设备上",
+    "unknown": "大小尚不清楚",
+    "switchHelp": "把{{name}}包含在下载中，或不包含。本设备会记住你的选择。",
+    "change": {
+      "button": "包含的内容",
+      "help": "打开这些经文段落在本设备上保存内容的列表，可以添加或移除。",
+      "title": "{{name}}包含的内容",
+      "body": "您打开的内容现在下载。您关闭的内容不再保留，此设备可以清除它。",
+      "saveHelp": "保存列表。您添加的内容会下载，您移除的内容不再保留。",
+      "saved": "已保存。本设备正在更新保存的内容。"
+    },
+    "mine": {
+      "title": "随你的经文段落下载的内容",
+      "body": "你处理的经文段落会连同这些内容一起下载，以便离线使用：{{types}}。",
+      "bodyNone": "你处理的经文段落只连同录音一起下载，以便离线使用。",
+      "change": "更改下载内容",
+      "help": "打开开关，选择哪些内容随你处理的经文段落一起下载，以便离线使用。",
+      "sub": "分配给你的经文段落和你处理过的经文段落会自动下载，以便离线使用。它们会带上这里打开的内容，下一次下载的列表也从这里开始。在线时，全部内容仍然可以打开。",
+      "note": "已经下载的书卷保留自己的列表。请在该书卷上更改。"
+    }
   }
 }

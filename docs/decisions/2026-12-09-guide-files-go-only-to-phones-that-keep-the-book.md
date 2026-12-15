@@ -64,3 +64,5 @@ phone nearby keeps their book (then let phones carry other books' guides
 again, within the spare room), or the join with backups keeps people
 waiting so long that Start now is the usual way out (then move backups out
 of the join).
+
+Amended (2026-12-11, Carl Sauder): this will narrow once more: a guide's files go only to a phone that keeps the book and whose choice for it includes the guide (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). On a join the newcomer chooses on their own phone after the starting copy, so the book's guide files no longer come before they are asked for. Until phases 5 and 6 of docs/offline-content-plan.md are built the code stands as above.
