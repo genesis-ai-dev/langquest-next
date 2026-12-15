@@ -9,5 +9,5 @@ const noop = () => undefined;
  */
 export function useAppVersion(_signedIn: boolean) {
   const offer: Offer = 'none';
-  return { offer, updateBy: null, dismiss: noop, openStore: noop, platform: null, showsUpdateLine: true };
+  return { offer, updateBy: null, openStore: noop, platform: null, showsUpdateLine: true };
 }
