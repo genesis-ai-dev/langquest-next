@@ -85,8 +85,14 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
     }
     const doc = read(b.hash) as SourceDoc | null;
     if (!doc || doc.format !== 'source@1') continue;
-    if (doc.offline !== 'allowed' || doc.provider.kind !== 'library') {
+    if (doc.offline !== 'allowed') {
       items.push({ itemId: b.itemId, name: doc.name || b.name, kind: 'source', docs: [], fixed: 'onlineOnly' });
+      continue;
+    }
+    // One of LangQuest's editions from Bible Brain that FCBH lets phones keep (the seed asked): it comes as a person's
+    // own pick does, its recordings by the Bible pass and its text read ahead, and nothing says its size before.
+    if (doc.provider.kind !== 'library') {
+      items.push({ itemId: b.itemId, name: doc.name || b.name, kind: 'source', docs: [], unsized: true });
       continue;
     }
     const byBook = new Map<string, Set<number>>();

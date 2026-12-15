@@ -9,13 +9,14 @@
 // (sources/store.ts). Each passage takes what its own choice includes
 // (sync/contentChoice.ts). Waits while offline and while the microphone is
 // open, as every transfer does.
-import { choiceIncludes, choiceOfUnit, contentTypeOffered, unitsByChoice } from '@langquest-next/core';
+import { choiceIncludes, choiceOfUnit, contentTypeOffered, unitsByChoice, type LibraryDoc, type SourceDoc } from '@langquest-next/core';
 import { noteExpected } from '../diagnostics/report';
 import { heldDoc, loadDocs } from '../library/docStore';
 import { isRecording } from '../recording/recorderState';
 import type { Session } from '../shell/session';
 import { bibleBrain, myKey, readMine, textKept } from '../sources/store';
 import { chaptersOf, filesetsFor, unitCoordinates, type SourceOption } from '../sources/model';
+import { offlineOptions, sourceHashes, textAheadOptions } from '../sources/offlineModel';
 import { readContentChoices } from '../sync/contentChoice';
 import { readAskedItems } from '../study/contentList';
 import { referenceUnits } from '../sync/offlineModel';
@@ -60,17 +61,24 @@ export async function helpsAheadPass(language: LanguageHandle, org: OrgHandle, s
     }
   }
 
-  // Bible Brain's text, for the Bibles this person chose for themself that FCBH lets phones keep.
+  // Bible Brain's text that FCBH lets phones keep: of LangQuest's editions from Bible Brain the language is offered,
+  // and of the Bibles this person chose for themself.
   if (!bibleBrain || !contentTypeOffered(org.state, state, 'bible-text')) return false;
   const mine = await readMine(myKey(session.actorId, orgId, languageId));
-  let read = 0;
+  // The language's Bibles could not all be read: the person's picks still come.
+  const sources = await loadDocs(orgId, [...sourceHashes(org.state, state, mine)], { deps: false })
+    .catch((e: unknown) => { noteExpected('helps ahead: bibles', e); return new Map<string, LibraryDoc>(); });
+  const library = offlineOptions(org.state, state, mine, (h) => (sources.get(h) as SourceDoc | undefined) ?? null);
+  const picks: SourceOption[] = [];
   for (const m of mine) {
     if (m.kind !== 'biblebrain' || !m.bibleId) continue;
     const bible = await bibleBrain.keptBible(m.bibleId).catch(() => null);
-    if (!bible?.offline.text) continue;
-    const option: SourceOption = { itemId: m.itemId, kind: 'biblebrain', from: 'mine', name: m.name, abbreviation: m.abbreviation, language: m.language, bible };
+    if (bible) picks.push({ itemId: m.itemId, kind: 'biblebrain', from: 'mine', name: m.name, abbreviation: m.abbreviation, language: m.language, bible });
+  }
+  let read = 0;
+  for (const option of textAheadOptions(library, picks)) {
     for (const g of groups) {
-      if (!choiceIncludes(g.choice, 'bible-text', m.itemId)) continue;
+      if (!choiceIncludes(g.choice, 'bible-text', option.itemId)) continue;
       for (const unitId of g.unitIds) {
         const range = unitCoordinates(unitId);
         const fileset = range ? filesetsFor(option, range.book).text : null;

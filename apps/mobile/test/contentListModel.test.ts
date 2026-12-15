@@ -30,7 +30,14 @@ const docs = new Map<string, unknown>([
   [H('3'), { format: 'material@1', kind: 'terms', title: 'Key words', terms: [{ id: 't', term: 'grace' }], deps: [] }],
   [H('4'), { format: 'source@1', name: 'Berean Standard Bible', abbreviation: 'BSB', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'allowed', copyright: {},
     books: [{ book: 'GEN', name: 'Genesis', doc: H('g') }], deps: [] }],
-  [H('5'), { format: 'source@1', name: 'Stream only', abbreviation: 'SO', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'stream', copyright: {}, books: [], deps: [] }]
+  [H('5'), { format: 'source@1', name: 'Stream only', abbreviation: 'SO', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'stream', copyright: {}, books: [], deps: [] }],
+  // LangQuest's editions from Bible Brain: no content of theirs is stored, and the seed wrote whether FCBH lets phones keep them.
+  [H('6'), { format: 'source@1', name: 'World English Bible', abbreviation: 'WEB', language: 'eng', versification: H('v'),
+    provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET', NT: 'ENGWEBN_ET' }, audio: { OT: 'ENGWEBO1DA', NT: 'ENGWEBN1DA' } }, offline: 'allowed', copyright: {},
+    books: [{ book: 'GEN', name: 'Genesis' }], deps: [] }],
+  [H('7'), { format: 'source@1', name: 'English Standard Version', abbreviation: 'ESV', language: 'eng', versification: H('v'),
+    provider: { kind: 'biblebrain', bibleId: 'ENGESV', text: { NT: 'ENGESVN_ET' }, audio: { NT: 'ENGESVN2DA' } }, offline: 'stream', copyright: {},
+    books: [{ book: 'GEN', name: 'Genesis' }], deps: [] }]
 ]);
 const get = (h: string | null | undefined) => (h ? (docs.get(h) as LibraryDoc | undefined) ?? null : null);
 const ONE = 'item/GEN.1.1-1.5';
@@ -53,6 +60,17 @@ describe('the items a request has', () => {
       // FCBH lets phones keep it, and its size is not known before it comes.
       { itemId: 'bb2', name: 'Kept', kind: 'source', docs: [], unsized: true }
     ]);
+  });
+
+  it("takes a library Bible from Bible Brain along as its document allows, like a person's own pick", () => {
+    const found = ask({ bibles: [{ itemId: 'web', name: 'WEB', hash: H('6') }, { itemId: 'esv', name: 'ESV', hash: H('7') }] });
+    expect(found.items.filter((i) => i.kind === 'source')).toEqual([
+      // FCBH's /download allowed its text and audio when the seed asked: they come, their size not known before.
+      { itemId: 'web', name: 'World English Bible', kind: 'source', docs: [], unsized: true },
+      { itemId: 'esv', name: 'English Standard Version', kind: 'source', docs: [], fixed: 'onlineOnly' }
+    ]);
+    const rows = listRows(listParts(found.items, new Map()), NO_CHOICE, () => true).filter((r) => r.itemId === 'web');
+    expect(rows.map((r) => [r.key, r.on, r.fixed, r.unknown])).toEqual([['bible-text/web', true, undefined, true], ['bible-audio/web', true, undefined, true]]);
   });
 
   it("takes the part of a book of notes the passages are in, a dictionary's index and the articles on their verses, and a list of key words whole", () => {
