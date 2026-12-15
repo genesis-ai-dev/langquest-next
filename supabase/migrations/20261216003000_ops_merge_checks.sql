@@ -189,14 +189,13 @@ grant execute on function public.ops_merge_checks_done to service_role;
 -- 6. For the dashboard: each item's checks of the last 30 days, the newest first, at most 3 an item.
 create or replace function diag.ops_merge_checks() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_object_agg(x.item, x.checks), '{}'::jsonb)
-  from (select c.item, jsonb_agg(jsonb_build_object('pr', c.pr, 'mergedAt', c.merged_at, 'finding', c.finding, 'proof', c.proof,
-          'missing', c.missing, 'foundPr', c.found_pr, 'checkAt', c.check_at, 'tries', c.tries, 'firstAt', c.first_at, 'at', c.at,
-          'runUrl', c.run_url) order by c.at desc) as checks
-        from (select q.*, row_number() over (partition by q.item order by q.at desc) as k
-              from ops.merge_checks q where q.at > now() - interval '30 days') c
-        where c.k <= 3
-        group by c.item) x
+  select coalesce(jsonb_object_agg(i.item, c.checks), '{}'::jsonb)
+  from (select distinct q.item from ops.merge_checks q where q.at > now() - interval '30 days') i
+  cross join lateral (
+    select jsonb_agg(jsonb_build_object('pr', x.pr, 'mergedAt', x.merged_at, 'finding', x.finding, 'proof', x.proof,
+        'missing', x.missing, 'foundPr', x.found_pr, 'checkAt', x.check_at, 'tries', x.tries, 'firstAt', x.first_at, 'at', x.at,
+        'runUrl', x.run_url) order by x.at desc) as checks
+    from (select * from ops.merge_checks m where m.item = i.item and m.at > now() - interval '30 days' order by m.at desc limit 3) x) c
 $$;
 revoke all on function diag.ops_merge_checks from public;
 grant execute on function diag.ops_merge_checks to diag_reader;

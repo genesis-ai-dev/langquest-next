@@ -64,7 +64,7 @@ describe('what Linear hears', () => {
     expect(linearCommentFor(check(1, { pr: null }), p('still'), 'o/r')!.body).toContain('still a problem now');
   });
 
-  it('a proven fix is Live when it shipped or records proved it, else it waits for its lanes', () => {
+  it('a proven fix is Live when it shipped or records proved it, else it waits for its builds', () => {
     expect(fixedTarget({ by: 'records' }, merge, NOW).state).toBe('Live');
     expect(fixedTarget({ by: 'test' }, merge, NOW).state).toBe('Deploying');
     expect(fixedTarget({ by: 'test' }, merge, NOW + 3 * 3600_000).state).toBe('Live');

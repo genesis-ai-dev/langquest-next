@@ -137,7 +137,7 @@ export function linearCommentFor(check, p, repo) {
   return null;
 }
 
-/** Where a proven fix moves: Live when it shipped (or records proved it), else as a named one (Deploying with its lanes). */
+/** Where a proven fix moves: Live when it shipped (or records proved it), else as a named one (Deploying, until its builds report). */
 export function fixedTarget(p, merge, now = Date.now()) {
   const shipped = !merge?.sha || p.by === 'records' || now - Date.parse(merge.mergedAt ?? '') > SHIPPED_MS;
   return shipped ? { state: 'Live', line: 'Live · Claude proved the fix after it shipped' } : targetFor(merge.files ?? [], merge.sha, false);
