@@ -38,6 +38,9 @@ const draw = new Function(`
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
   let claims = null;
   const mineClaims = () => claims;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   let fixData = null;

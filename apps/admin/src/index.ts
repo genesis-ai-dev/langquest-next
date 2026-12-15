@@ -29,6 +29,7 @@ import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
+import { issueLineSection } from './sources/issueLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -338,6 +339,8 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   }
   // The line of merges on the Releases page (sources/timeline.ts): read when that page opens, and not for Needs attention, which it has no line for.
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
+  // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
+  if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);
