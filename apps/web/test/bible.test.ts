@@ -82,6 +82,21 @@ function bibleBrain(): Upstream {
       return ok({ data: { abbr: m[1], name: m[1] === 'ENGESV' ? 'English Standard Version®' : 'World English Bible', iso: 'eng', language: 'English: USA', books: BOOKS, filesets: { 'dbp-prod': m[1] === 'ENGESV' ? ESV_FILESETS : WEB_FILESETS } } });
     }
     if ((m = /^\/bibles\/filesets\/([^/]+)\/copyright$/.exec(path))) return ok({ id: m[1], copyright: { copyright: `© ${m[1]} holder` } });
+    if ((m = /^\/download\/([^/]+)\/([A-Z0-9]{3})$/.exec(path))) {
+      // A whole book's files, each with its size: FCBH's /download with no chapter.
+      if (!['ENGESVO_ET', 'ENGESVN_ET', 'ENGESVO1DA'].includes(m[1]!)) return status(403);
+      const chapters = BOOKS.find((b) => b.book_id === m![2])?.chapters ?? [];
+      if (chapters.length === 0) return status(404);
+      return ok({
+        data: [
+          ...chapters.map((c) => ({ ...audioRow(m![1]!, m![2]!, String(c)), filesize_in_bytes: 1_000_000 * c })),
+          // A second file of chapter 2 (a section): the phone fetches the first a chapter lists, so only it counts.
+          { ...audioRow(m[1]!, m[2]!, '2'), filesize_in_bytes: 77 },
+          { book_id: m[2], chapter_start: 9, path: signed('no-size.mp3') }
+        ],
+        meta: { pagination: { total: chapters.length + 2, last_page: 1 } }
+      });
+    }
     if ((m = /^\/download\/([^/]+)\/([A-Z0-9]{3})\/(\d+)$/.exec(path))) {
       // The ESV's text and OT audio may be downloaded; its NT audio and the WEB may not.
       if (!['ENGESVO_ET', 'ENGESVN_ET', 'ENGESVO1DA'].includes(m[1]!)) return status(403);
@@ -383,6 +398,39 @@ describe('the Bible routes', () => {
     await second.call('/api/bible/audio/ENGESVN1DA/MAT/2');
     // A known refusal skips /download and goes straight to the streaming link.
     expect(second.up.calls).toEqual(['/bibles/filesets/ENGESVN1DA/MAT/2']);
+  });
+
+  it("says each chapter's recording size in a book, from one call FCBH answers for the whole book, and keeps it a week", async () => {
+    const { up, call, cache } = setup();
+    const res = await call('/api/bible/sizes/audio/ENGESVO1DA/GEN');
+    expect(res.status).toBe(200);
+    // Chapter 9's file has no size: it is left out, and the phone says what is known.
+    expect(res.body).toEqual({ chapters: [{ chapter: 1, bytes: 1_000_000 }, { chapter: 2, bytes: 2_000_000 }, { chapter: 3, bytes: 3_000_000 }] });
+    expect(up.calls).toEqual(['/download/ENGESVO1DA/GEN']);
+    const kept = [...cache.store].find(([k]) => k.endsWith('/sizes/audio/ENGESVO1DA/GEN'))![1];
+    expect(kept.maxAge).toBe(7 * 86_400);
+    // No signed link is kept or passed on: only numbers.
+    expect(kept.body).not.toContain('cdn.example');
+    await call('/api/bible/sizes/audio/ENGESVO1DA/GEN');
+    expect(up.calls).toHaveLength(1);
+  });
+
+  it('gives no recording sizes for a Bible FCBH lets phones only stream, or a book it has none of', async () => {
+    const { up, call } = setup();
+    expect((await call('/api/bible/sizes/audio/ENGWEBN2DA/MAT')).status).toBe(403);
+    // The refusal is remembered as the audio route remembers it: the next ask does not call FCBH.
+    await call('/api/bible/sizes/audio/ENGWEBN2DA/MAT');
+    expect(up.calls).toEqual(['/download/ENGWEBN2DA/MAT']);
+    expect((await call('/api/bible/sizes/audio/ENGESVO1DA/FRT')).status).toBe(404);
+  });
+
+  it("measures a book's first chapter of text as a phone keeps it, for the list to say about how large its chapters are", async () => {
+    const { call } = setup();
+    const res = await call('/api/bible/sizes/text/ENGESVO_ET/GEN');
+    const verses = (await call('/api/bible/text/ENGESVO_ET/GEN/1')).body;
+    expect(res.body).toEqual({ sample: { chapter: 1, verses: 3, bytes: new TextEncoder().encode(JSON.stringify(verses)).length } });
+    expect((await call('/api/bible/sizes/text/ENGESVO_ET/EXO')).status).toBe(404);
+    expect((await call('/api/bible/sizes/video/ENGESVO_ET/GEN')).status).toBe(404);
   });
 
   it('lets a local development origin call it, and nobody else', async () => {
