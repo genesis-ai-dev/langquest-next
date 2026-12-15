@@ -447,6 +447,26 @@ no-derivatives ones too. What we hold to:
 - Each Bible and help has its own licence; the Terms of Use say the person
   using it follows it.
 
+## Licence and credit
+
+Each piece of reference material shows one licence by one name and one
+short credit (LAN-2,
+`docs/decisions/2026-12-15-one-licence-name-and-short-credit-per-source.md`).
+Core's `sourceCredit.ts` reads the notices as publishers wrote them:
+`sourceCredit` for a Bible, `libraryCredit` for anything in the library,
+`sourceLineCredit` for a set's `source` line, `findLicence` and
+`shortOwner` for the parts. The app says them (`sources/licence.ts`) and
+shows the details (`sources/LicenceSheet.tsx`):
+
+- Lists show the licence's name; a tap opens the details.
+- Readers and the review screen show one short line: owners, licence,
+  where it came from.
+- The Record screen has a © beside the Bible's name.
+- Sets of notes, pictures and words, dictionaries and guides end with
+  their owners and their licence's name, which opens the details.
+- A UBS picture shows its own credit (`pictureCredit`, from UBS's
+  `ubs-release.xml`), its licence the set's where it names none.
+
 ## Bible Brain
 
 Faith Comes By Hearing's API ([license](https://www.faithcomesbyhearing.com/bible-brain/license),

@@ -190,6 +190,45 @@ export function ubsPicture(a: AquiferArticle): UbsPicture | null {
   return { id: String(a.reference_id ?? a.content_id), url, title, links };
 }
 
+/**
+ * UBS's own list of its pictures, each with its credit and licence (LAN-2,
+ * 2026-12-15): Aquifer gives one credit for the whole set, but UBS gathered
+ * many of the pictures from the web, each under its own licence ("© H. Zell,
+ * CC BY-SA 3.0, via Wikimedia Commons"), and each must keep it.
+ */
+export const UBS_PICTURE_CREDITS = 'https://raw.githubusercontent.com/ubsicap/ubs-open-license/main/images/ubs-release.xml';
+
+const XML_ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unXml = (s: string) => s.replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, (m, name: string, dec?: string, hex?: string) =>
+  dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : XML_ENTITY[name.toLowerCase()] ?? m);
+
+/** A picture's file name without its folder, its kind or its case ("WEB-0064_bear"): how UBS's list and Aquifer's addresses name the same picture. */
+export const pictureFileKey = (urlOrName: string): string => (urlOrName.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? urlOrName).replace(/\.[a-z0-9]{2,5}$/i, '').toLowerCase();
+
+/** Each picture's credit in UBS's list (`ubs-release.xml`), by `pictureFileKey`; a picture whose credit is empty is left out. */
+export function ubsPictureCredits(xml: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of xml.matchAll(/<BibleImage\b[\s\S]*?<\/BibleImage>/g)) {
+    const file = /<FileName>([^<]+)<\/FileName>/.exec(m[0])?.[1]?.trim();
+    const credit = /<Copyright>([^<]*)<\/Copyright>/.exec(m[0])?.[1];
+    const text = credit ? unXml(credit).replace(/\s+/g, ' ').trim() : '';
+    if (file && text) out.set(pictureFileKey(file), text);
+  }
+  return out;
+}
+
+/** The books with each picture's own credit on its rows, where UBS's list has one. */
+export function withPictureCredits(books: readonly HelpBookDoc[], credits: ReadonlyMap<string, string>): HelpBookDoc[] {
+  if (!credits.size) return [...books];
+  return books.map((b) => ({
+    ...b,
+    rows: b.rows.map((r) => {
+      const credit = r.picture ? credits.get(pictureFileKey(r.picture)) : undefined;
+      return credit ? { ...r, pictureCredit: credit } : r;
+    })
+  }));
+}
+
 /** A row's picture, from its id: `"<picture>@<place>"`. */
 export const pictureOfRow = (row: Pick<HelpRow, 'id'>): string => row.id.slice(0, row.id.indexOf('@'));
 

@@ -41,6 +41,12 @@ export interface HelpRow {
    * picture from its address alone.
    */
   pictureFile?: { hash: string; format: string; bytes?: number };
+  /**
+   * The picture's own credit and licence, as its publisher gives it for this picture ("© H. Zell, CC BY-SA 3.0, via
+   * Wikimedia Commons"; UBS's ubs-release.xml): a set of pictures gathered from many places has one for each (LAN-2,
+   * 2026-12-15). Absent where the publisher gives none, and in sets imported before: the set's credit covers them.
+   */
+  pictureCredit?: string;
 }
 
 /** One book of a set, or one part of a big book (a run of its chapters). */
@@ -207,6 +213,7 @@ export function helpDocError(d: Record<string, unknown>): string | null {
         return `row ${String(r['id'])} names its picture's copy by a hash and a format`;
       }
       if (file !== undefined && r['picture'] === undefined) return `row ${String(r['id'])} has a copy of a picture it does not name`;
+      if (!optStr(r['pictureCredit']) || (r['pictureCredit'] !== undefined && r['picture'] === undefined)) return `row ${String(r['id'])} credits a picture it does not name`;
       if (ids.has(r['id'] as string)) return `row ${String(r['id'])} is repeated`;
       ids.add(r['id'] as string);
     }

@@ -7,7 +7,7 @@
 import type { HelpBookDoc, HelpsDoc, KeyWordDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  pictureFormat, pictureOfRow, picturesOfBooks, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, withPictureFiles,
+  pictureFormat, pictureOfRow, picturesOfBooks, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, withPictureFiles, ubsPictureCredits, UBS_PICTURE_CREDITS, withPictureCredits,
   UBS_LEXICONS, UBS_PICTURES, UBS_REPOS, type KeptPicture, type UbsLexicon, type UbsPicture
 } from './aquiferUbs';
 import { catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
@@ -145,7 +145,8 @@ async function ubsPictures(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, l
     if (!english) throw new ImportProblem(`${UBS_PICTURES.repo} has no English folder to take its pictures from.`);
     const pictures: UbsPicture[] = [];
     for await (const list of english.articles()) pictures.push(...list.flatMap((a) => ubsPicture(a) ?? []));
-    const books = ubsPictureBooks(pictures);
+    // Each picture's own credit and licence from UBS's list; without it the set's credit covers them, as before.
+    const books = withPictureCredits(ubsPictureBooks(pictures), await pictureCredits(deps));
     if (!books.length) throw new ImportProblem(`${UBS_PICTURES.repo} has no English picture on a verse.`);
     for (const [i, b] of books.entries()) {
       await keep(b);
@@ -192,6 +193,22 @@ async function ubsPictures(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, l
   }
   await docs.flush();
   return { item: kept.length ? await setItem(lang) : null };
+}
+
+/** UBS's credit for each picture; none when the list cannot be read (the run goes on with the set's credit). */
+async function pictureCredits(deps: ImportDeps): Promise<Map<string, string>> {
+  try {
+    const res = await deps.fetch(UBS_PICTURE_CREDITS);
+    if (!res.ok) return new Map();
+    const xml = await res.text();
+    if (deps.meter) {
+      deps.meter.bytes += xml.length;
+      deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+    }
+    return ubsPictureCredits(xml);
+  } catch {
+    return new Map();
+  }
 }
 
 /** How many of the run's English books of pictures a step reads back at once. */

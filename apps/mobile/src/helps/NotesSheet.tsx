@@ -6,7 +6,7 @@
 // A set of questions (unfoldingWord's Translation Questions) shows each
 // question over its answer; a set of pictures (UBS's) each picture over its
 // title, from the web (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md).
-import { rowsByVerse, type PlacedRow } from '@langquest-next/core';
+import { creditLine, rowsByVerse, sourceLineCredit, type PlacedRow, type SourceLicence } from '@langquest-next/core';
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -16,9 +16,20 @@ import { PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
+import { licenceName } from '../sources/licence';
+import { LicenceLine } from '../sources/LicenceSheet';
+
+/** A picture's own credit and licence ('© H. Zell · CC BY-SA 3.0'), its licence the set's where it names none (LAN-2). */
+function pictureCreditText(credit: string | undefined, setLicence: SourceLicence | null): string {
+  if (!credit) return '';
+  const c = creditLine(credit);
+  const licence = c.licence ?? setLicence;
+  return [c.owners ?? '', licence ? licenceName(licence) : ''].filter(Boolean).join(' · ');
+}
 
 export function NotesSheet(props: { name: string; sub: string; notes: readonly PlacedRow[]; source: string; orgId?: string | null; onClose: () => void }) {
   const groups = rowsByVerse(props.notes);
+  const credit = sourceLineCredit(props.source);
   return (
     <Sheet visible title={props.name} sub={props.sub} onClose={props.onClose}
       footer={<PrimaryBtn label={t('common.done')} icon="check" help={t('help.details.done')} onPress={props.onClose} />}>
@@ -32,6 +43,7 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
                   <View style={{ gap: space.xs }}>
                     <AddressPicture url={row.picture} title={row.text} file={row.pictureFile} orgId={props.orgId} />
                     <Text style={txt.h3}>{row.text}</Text>
+                    {row.pictureCredit ? <Text style={txt.xs}>{pictureCreditText(row.pictureCredit, credit?.licence ?? null)}</Text> : null}
                   </View>
                 ) : (
                   <View style={{ gap: space.xs }}>
@@ -46,7 +58,7 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
           </View>
         </HelpRow>
       ))}
-      <Text style={txt.xs}>{props.source}</Text>
+      <LicenceLine credit={credit} fallback={props.source} />
     </Sheet>
   );
 }

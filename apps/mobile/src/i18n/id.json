@@ -6944,7 +6944,6 @@
       "termsLabel": "Buka ketentuan penggunaan Bible Brain",
       "chipLibrary": "perpustakaan",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Teks {{text}} · Audio {{audio}}",
       "forwardHelp": "Melompati beberapa detik berikutnya.",
       "termsHelp": "Membuka ketentuan Faith Comes By Hearing untuk memakai Bible Brain.",
       "verseHelpPlays": "Memutar dari ayat ini."
@@ -7028,6 +7027,64 @@
       "previousChapterHelp": "Menampilkan dan memutar pasal sebelum ini.",
       "removeHelp": "Mengeluarkannya dari Alkitab Anda di perangkat ini. Anda bisa menambahkannya lagi di sini.",
       "searchHelp": "Ketik nama atau kode bahasa untuk menemukan Alkitabnya."
+    },
+    "licence": {
+      "title": "Hak cipta dan lisensi",
+      "publicDomain": "Domain publik",
+      "allRightsReserved": "Hak cipta dilindungi",
+      "textOwner": "Teks {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Teks dan audio {{owner}}",
+      "read": "Baca lisensinya",
+      "readHelp": "Membuka teks lengkap lisensi di web.",
+      "fromHelp": "Membuka halaman tempat penerbit membagikannya.",
+      "fullNotice": "Pemberitahuan hak cipta lengkap",
+      "hideNotice": "Sembunyikan pemberitahuan lengkap",
+      "fullNoticeHelp": "Menampilkan pemberitahuan hak cipta seperti yang ditulis penerbit.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Menampilkan siapa pemiliknya dan apa yang boleh dilakukan tim Anda dengannya.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Bebas dipakai",
+          "means": "Tidak ada yang memegang haknya. Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun."
+        },
+        "cc0": {
+          "short": "Bebas dipakai, tanpa syarat",
+          "means": "Pemilik melepaskan haknya. Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun. Tidak perlu mencantumkan nama pemilik."
+        },
+        "by": {
+          "short": "Keperluan apa pun, dengan kredit",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun. Cantumkan pemilik dengan pemberitahuan ini."
+        },
+        "bySa": {
+          "short": "Bagikan dan ubah, syarat sama",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya. Cantumkan pemilik dengan pemberitahuan ini. Bagikan hasil buatan Anda dengan lisensi yang sama."
+        },
+        "byNd": {
+          "short": "Bagikan tanpa diubah",
+          "means": "Tim Anda boleh membacanya, mendengarkannya, dan meneruskannya apa adanya, dengan kredit ini. Jangan bagikan salinan yang diubah."
+        },
+        "byNc": {
+          "short": "Bagikan dan ubah, tidak untuk dijual",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, dengan kredit ini. Jangan menjualnya."
+        },
+        "byNcSa": {
+          "short": "Bagikan dan ubah, tidak untuk dijual, syarat sama",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, dengan kredit ini. Jangan menjualnya. Bagikan hasil buatan Anda dengan lisensi yang sama."
+        },
+        "byNcNd": {
+          "short": "Bagikan tanpa diubah, tidak untuk dijual",
+          "means": "Tim Anda boleh membacanya, mendengarkannya, dan meneruskannya apa adanya, dengan kredit ini. Jangan menjualnya. Jangan bagikan salinan yang diubah."
+        },
+        "allRightsReserved": {
+          "short": "Pemilik memegang semua hak",
+          "means": "Tim Anda boleh memakainya di LangQuest. Tanyakan pemilik sebelum menyalin atau membagikannya di tempat lain."
+        },
+        "bibleBrain": {
+          "short": "Dibagikan melalui Bible Brain",
+          "means": "Pemilik mengizinkan Bible Brain membagikannya. Tim Anda boleh membaca dan mendengarkannya di LangQuest. Baca ketentuan Bible Brain sebelum menyalin atau membagikannya di tempat lain."
+        }
+      }
     }
   },
   "referenceLanguage": {
