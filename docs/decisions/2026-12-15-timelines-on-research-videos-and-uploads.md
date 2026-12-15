@@ -39,7 +39,7 @@ choices:
    usual day (its usual week over 7; for days recorded, the mean of the days
    before the last 7). The days recordings arrived needed a new list:
    `diag.ops_uploads()` adds `arrivedDays` (migration
-   `20261215223000_ops_uploads_arrived_days.sql`, read only). A tap opens the
+   `20261215233000_ops_uploads_arrived_days.sql`, read only). A tap opens the
    language in a window.
 
 Not chosen: a stored history of each card's pill on these pages; the facts

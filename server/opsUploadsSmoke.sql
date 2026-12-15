@@ -78,7 +78,7 @@ begin
      or jsonb_array_length(l->'weeks') <> 8 or (l->'weeks'->>7)::int <> 2
      or jsonb_array_length(l->'recorded') <> 42 or (l->'recorded'->>31)::int <> 1 or (l->'recorded'->>41)::int <> 1
      or jsonb_array_length(l->'hours') <> 24 or l->>'lastArrivedAt' is null
-     -- Both arrived today (migration 20261215223000_ops_uploads_arrived_days.sql).
+     -- Both arrived today (migration 20261215233000_ops_uploads_arrived_days.sql).
      or jsonb_array_length(l->'arrivedDays') <> 56 or (l->'arrivedDays'->>55)::int <> 2 or (l->'arrivedDays'->>54)::int <> 0 then
     raise exception 'ops_uploads language: %', l;
   end if;

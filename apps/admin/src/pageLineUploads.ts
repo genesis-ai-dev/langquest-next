@@ -72,7 +72,7 @@ lnSpec({
     const days = d.days || [], last = days.length ? days[days.length - 1].day : null;
     if (!last) return 'No days counted yet.';
     return upLineLangs.map((l, i) => {
-      // Before migration 20261215223000_ops_uploads_arrived_days.sql the days they arrived are not counted: the days they were made show.
+      // Before migration 20261215233000_ops_uploads_arrived_days.sql the days they arrived are not counted: the days they were made show.
       const made = upState.mode === 'recorded' || !l.arrivedDays;
       const segs = ulCells(made ? l.recorded : l.arrivedDays, last, ulUsual(l, made ? 'recorded' : 'arrived'), made ? 'recorded' : 'arrived');
       return { id: upKey(l), tag: l.name || l.languageId, title: l.org || l.orgId, row: i, segs, start: segs.length ? segs[0].s : 0, end: segs.length ? segs[segs.length - 1].e : null, endAs: null, now: null };

@@ -1093,7 +1093,7 @@ page says "Still counting older uploads" and raises no line.
   day a box with the recordings that arrived that day (or were made, when the
   page shows Recorded on the phone), coloured against the language's usual day.
   A tap opens the language in a window. The days they arrived come from
-  `arrivedDays` (56 days, migration `20261215223000_ops_uploads_arrived_days.sql`).
+  `arrivedDays` (56 days, migration `20261215233000_ops_uploads_arrived_days.sql`).
   The Research page (each item from found to its answer) and the Tutorial
   videos page (a Timeline tab: each change asked of a video, from asked to the
   film that has it) have the same timeline (`apps/admin/src/pageLine.ts`,
