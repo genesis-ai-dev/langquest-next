@@ -7260,7 +7260,6 @@
       "termsLabel": "Fungua masharti ya matumizi ya Bible Brain",
       "chipLibrary": "maktaba",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Maandishi {{text}} · Sauti {{audio}}",
       "forwardHelp": "Huruka sekunde chache zinazofuata.",
       "termsHelp": "Hufungua masharti ya Faith Comes By Hearing ya kutumia Bible Brain.",
       "verseHelpPlays": "Hucheza kuanzia mstari huu."
@@ -7345,6 +7344,64 @@
       "previousChapterHelp": "Husoma na kucheza sura iliyotangulia.",
       "removeHelp": "Huiondoa kwenye Biblia zako kwenye kifaa hiki. Unaweza kuiongeza tena hapa.",
       "searchHelp": "Andika jina au msimbo wa lugha ili kupata Biblia zake."
+    },
+    "licence": {
+      "title": "Hakimiliki na leseni",
+      "publicDomain": "Mali ya umma",
+      "allRightsReserved": "Haki zote zimehifadhiwa",
+      "textOwner": "Maandishi {{owner}}",
+      "audioOwner": "Sauti {{owner}}",
+      "bothOwner": "Maandishi na sauti {{owner}}",
+      "read": "Soma leseni",
+      "readHelp": "Inafungua maandishi kamili ya leseni kwenye mtandao.",
+      "fromHelp": "Inafungua ukurasa ambapo mchapishaji anaishiriki.",
+      "fullNotice": "Taarifa kamili ya hakimiliki",
+      "hideNotice": "Ficha taarifa kamili",
+      "fullNoticeHelp": "Inaonyesha taarifa ya hakimiliki kama mchapishaji alivyoiandika.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Inaonyesha mmiliki ni nani na timu yako inaweza kufanya nini nayo.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Huru kutumia",
+          "means": "Hakuna mtu anayemiliki haki. Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote."
+        },
+        "cc0": {
+          "short": "Huru kutumia, bila masharti",
+          "means": "Mmiliki aliacha haki zake. Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote. Si lazima kumtaja mmiliki."
+        },
+        "by": {
+          "short": "Matumizi yoyote, ukimtaja mmiliki",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote. Mtaje mmiliki kwa taarifa hii."
+        },
+        "bySa": {
+          "short": "Shiriki na badilisha, masharti yale yale",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki. Mtaje mmiliki kwa taarifa hii. Shiriki unachotengeneza kutokana nayo chini ya leseni hii hii."
+        },
+        "byNd": {
+          "short": "Shiriki bila kubadilisha",
+          "means": "Timu yako inaweza kuisoma, kuisikiliza na kuipitisha jinsi ilivyo, ukimtaja mmiliki. Usishiriki nakala zilizobadilishwa."
+        },
+        "byNc": {
+          "short": "Shiriki na badilisha, si kwa kuuza",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, ukimtaja mmiliki. Usiiuze."
+        },
+        "byNcSa": {
+          "short": "Shiriki na badilisha, si kwa kuuza, masharti yale yale",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, ukimtaja mmiliki. Usiiuze. Shiriki unachotengeneza kutokana nayo chini ya leseni hii hii."
+        },
+        "byNcNd": {
+          "short": "Shiriki bila kubadilisha, si kwa kuuza",
+          "means": "Timu yako inaweza kuisoma, kuisikiliza na kuipitisha jinsi ilivyo, ukimtaja mmiliki. Usiiuze. Usishiriki nakala zilizobadilishwa."
+        },
+        "allRightsReserved": {
+          "short": "Mmiliki anahifadhi haki zote",
+          "means": "Timu yako inaweza kuitumia ndani ya LangQuest. Muulize mmiliki kabla ya kuinakili au kuishiriki mahali pengine."
+        },
+        "bibleBrain": {
+          "short": "Imeshirikiwa kupitia Bible Brain",
+          "means": "Mmiliki anairuhusu Bible Brain kuishiriki. Timu yako inaweza kuisoma na kuisikiliza ndani ya LangQuest. Soma masharti ya Bible Brain kabla ya kuinakili au kuishiriki mahali pengine."
+        }
+      }
     }
   },
   "referenceLanguage": {

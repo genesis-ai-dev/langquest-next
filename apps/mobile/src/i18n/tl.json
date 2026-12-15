@@ -7260,7 +7260,6 @@
       "termsLabel": "Buksan ang mga tuntunin ng paggamit ng Bible Brain",
       "chipLibrary": "aklatan",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Teksto {{text}} · Audio {{audio}}",
       "forwardHelp": "Nilalaktawan ang susunod na ilang segundo.",
       "termsHelp": "Binubuksan ang mga tuntunin ng Faith Comes By Hearing para sa paggamit ng Bible Brain.",
       "verseHelpPlays": "Tumutugtog mula sa talatang ito."
@@ -7345,6 +7344,64 @@
       "previousChapterHelp": "Binabasa at pinapatugtog ang kabanata bago ang isang ito.",
       "removeHelp": "Inaalis ito sa iyong mga Bibliya sa device na ito. Maaari mo itong idagdag ulit dito.",
       "searchHelp": "Mag-type ng pangalan o code ng wika para hanapin ang mga Bibliya nito."
+    },
+    "licence": {
+      "title": "Karapatang-ari at lisensya",
+      "publicDomain": "Pampublikong domain",
+      "allRightsReserved": "Nakalaan ang lahat ng karapatan",
+      "textOwner": "Teksto {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Teksto at audio {{owner}}",
+      "read": "Basahin ang lisensya",
+      "readHelp": "Binubuksan ang buong teksto ng lisensya sa web.",
+      "fromHelp": "Binubuksan ang pahina kung saan ito ibinabahagi ng publisher.",
+      "fullNotice": "Buong paunawa ng karapatang-ari",
+      "hideNotice": "Itago ang buong paunawa",
+      "fullNoticeHelp": "Ipinapakita ang paunawa ng karapatang-ari ayon sa pagkakasulat ng publisher.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Ipinapakita kung sino ang may-ari at kung ano ang puwedeng gawin ng inyong team dito.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Malayang gamitin",
+          "means": "Walang may hawak ng karapatan. Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team, para sa anumang gamit."
+        },
+        "cc0": {
+          "short": "Malayang gamitin, walang kondisyon",
+          "means": "Isinuko ng may-ari ang mga karapatan. Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team, para sa anumang gamit. Hindi kailangang banggitin ang may-ari."
+        },
+        "by": {
+          "short": "Anumang gamit, may pagkilala",
+          "means": "Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team, para sa anumang gamit. Kilalanin ang may-ari gamit ang paunawang ito."
+        },
+        "bySa": {
+          "short": "Ibahagi at baguhin, parehong kondisyon",
+          "means": "Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team. Kilalanin ang may-ari gamit ang paunawang ito. Ibahagi ang gagawin ninyo mula rito sa ilalim ng parehong lisensya."
+        },
+        "byNd": {
+          "short": "Ibahagi nang walang pagbabago",
+          "means": "Puwede itong basahin, pakinggan at ipasa ng inyong team nang walang pagbabago, kasama ang pagkilalang ito. Huwag magbahagi ng binagong kopya."
+        },
+        "byNc": {
+          "short": "Ibahagi at baguhin, hindi para ibenta",
+          "means": "Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team, kasama ang pagkilalang ito. Huwag itong ibenta."
+        },
+        "byNcSa": {
+          "short": "Ibahagi at baguhin, hindi para ibenta, parehong kondisyon",
+          "means": "Puwede itong basahin, i-record, baguhin at ibahagi ng inyong team, kasama ang pagkilalang ito. Huwag itong ibenta. Ibahagi ang gagawin ninyo mula rito sa ilalim ng parehong lisensya."
+        },
+        "byNcNd": {
+          "short": "Ibahagi nang walang pagbabago, hindi para ibenta",
+          "means": "Puwede itong basahin, pakinggan at ipasa ng inyong team nang walang pagbabago, kasama ang pagkilalang ito. Huwag itong ibenta. Huwag magbahagi ng binagong kopya."
+        },
+        "allRightsReserved": {
+          "short": "Hawak ng may-ari ang lahat ng karapatan",
+          "means": "Puwede itong gamitin ng inyong team sa LangQuest. Magtanong sa may-ari bago ito kopyahin o ibahagi sa ibang lugar."
+        },
+        "bibleBrain": {
+          "short": "Ibinahagi sa pamamagitan ng Bible Brain",
+          "means": "Pinapayagan ng may-ari ang Bible Brain na ibahagi ito. Puwede itong basahin at pakinggan ng inyong team sa LangQuest. Basahin ang mga tuntunin ng Bible Brain bago ito kopyahin o ibahagi sa ibang lugar."
+        }
+      }
     }
   },
   "referenceLanguage": {

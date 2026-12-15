@@ -7576,7 +7576,6 @@
       "termsLabel": "Abrir las condiciones de uso de Bible Brain",
       "chipLibrary": "biblioteca",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Texto {{text}} · Audio {{audio}}",
       "forwardHelp": "Salta los próximos segundos.",
       "termsHelp": "Abre las condiciones de Faith Comes By Hearing para usar Bible Brain.",
       "verseHelpPlays": "Reproduce desde este versículo."
@@ -7662,6 +7661,64 @@
       "previousChapterHelp": "Muestra el texto y reproduce el capítulo anterior.",
       "removeHelp": "La quita de tus Biblias en este dispositivo. Puedes volver a agregarla aquí.",
       "searchHelp": "Escribe el nombre o el código de un idioma para encontrar sus Biblias."
+    },
+    "licence": {
+      "title": "Derechos de autor y licencia",
+      "publicDomain": "Dominio público",
+      "allRightsReserved": "Todos los derechos reservados",
+      "textOwner": "Texto {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Texto y audio {{owner}}",
+      "read": "Leer la licencia",
+      "readHelp": "Abre el texto completo de la licencia en la web.",
+      "fromHelp": "Abre la página donde el editor lo comparte.",
+      "fullNotice": "Aviso de derechos de autor completo",
+      "hideNotice": "Ocultar el aviso completo",
+      "fullNoticeHelp": "Muestra el aviso de derechos de autor como lo escribió el editor.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Muestra quién es el dueño y qué puede hacer su equipo con esto.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Libre para usar",
+          "means": "Nadie tiene los derechos. Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso."
+        },
+        "cc0": {
+          "short": "Libre para usar, sin condiciones",
+          "means": "El dueño renunció a los derechos. Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso. No es necesario dar crédito."
+        },
+        "by": {
+          "short": "Cualquier uso, con crédito",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso. Dé crédito al dueño con este aviso."
+        },
+        "bySa": {
+          "short": "Compartir y cambiar, mismas condiciones",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo. Dé crédito al dueño con este aviso. Comparta lo que haga a partir de esto con esta misma licencia."
+        },
+        "byNd": {
+          "short": "Compartir sin cambios",
+          "means": "Su equipo puede leerlo, escucharlo y pasarlo tal como está, con este crédito. No comparta copias cambiadas."
+        },
+        "byNc": {
+          "short": "Compartir y cambiar, no para vender",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, con este crédito. No lo venda."
+        },
+        "byNcSa": {
+          "short": "Compartir y cambiar, no para vender, mismas condiciones",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, con este crédito. No lo venda. Comparta lo que haga a partir de esto con esta misma licencia."
+        },
+        "byNcNd": {
+          "short": "Compartir sin cambios, no para vender",
+          "means": "Su equipo puede leerlo, escucharlo y pasarlo tal como está, con este crédito. No lo venda. No comparta copias cambiadas."
+        },
+        "allRightsReserved": {
+          "short": "El dueño conserva todos los derechos",
+          "means": "Su equipo puede usarlo en LangQuest. Pregunte al dueño antes de copiarlo o compartirlo en otros lugares."
+        },
+        "bibleBrain": {
+          "short": "Compartido por Bible Brain",
+          "means": "El dueño permite que Bible Brain lo comparta. Su equipo puede leerlo y escucharlo en LangQuest. Lea los términos de Bible Brain antes de copiarlo o compartirlo en otros lugares."
+        }
+      }
     }
   },
   "referenceLanguage": {

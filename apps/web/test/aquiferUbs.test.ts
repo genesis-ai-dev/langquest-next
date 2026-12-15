@@ -1,7 +1,8 @@
 import { validateDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import {
-  pictureFormat, picturesOfBooks, withPictureFiles, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
+  pictureFormat, picturesOfBooks, withPictureFiles, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS,
+  pictureFileKey, ubsPictureCredits, withPictureCredits
 } from '../../../server/aquiferUbs';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 
@@ -165,6 +166,27 @@ describe('the United Bible Societies\' pictures', () => {
     expect(fra.flatMap((b) => b.rows).every((r) => r.text === 'Babouin' && r.pictureFile?.hash === H)).toBe(true);
     // None kept: the books as they were.
     expect(withPictureFiles(english, {})).toEqual(english);
+  });
+
+  // LAN-2: UBS gathered many pictures from the web, each under its own licence, which each picture keeps.
+  it('gives each picture its own credit from UBS\'s list, in any language, and leaves a picture the list does not name to the set\'s credit', () => {
+    const xml = `<?xml version="1.0"?><BibleImages>
+  <BibleImage Id="WEB-0064_baboon" Type="IMG"><Collection>WEB</Collection><FileName>WEB-0064_Baboon.JPG</FileName><Copyright>© A. Person, CC BY-SA 3.0, via Example Commons</Copyright></BibleImage>
+  <BibleImage Id="PTZ-0001_vervet" Type="IMG"><FileName>vervet.jpeg</FileName><Copyright>© Example &amp; Sons by Example Societies</Copyright></BibleImage>
+  <BibleImage Id="x" Type="IMG"><FileName>empty.jpg</FileName><Copyright /></BibleImage>
+</BibleImages>`;
+    const credits = ubsPictureCredits(xml);
+    expect([...credits]).toEqual([['web-0064_baboon', '© A. Person, CC BY-SA 3.0, via Example Commons'], ['vervet', '© Example & Sons by Example Societies']]);
+    expect(pictureFileKey(`${URL}WEB-0064_baboon.jpg`)).toBe('web-0064_baboon');
+    const english = withPictureCredits(ubsPictureBooks([
+      ubsPicture(picture('2344', 1512, 'Baboon', 'WEB-0064_baboon.jpg', ['11010022']))!,
+      ubsPicture(picture('2346', 1514, 'Ape', 'ape.jpg', ['11010022']))!
+    ]), credits);
+    expect(english[0]!.rows.map((r) => r.pictureCredit)).toEqual(['© A. Person, CC BY-SA 3.0, via Example Commons', undefined]);
+    english.forEach((b) => expect(validateDoc(b)).toBeNull());
+    // Another language takes the English rows, credits and all.
+    expect(ubsPictureBooksIn(english, new Map([['1512', 'Babouin']]))[0]!.rows[0]!.pictureCredit).toBe('© A. Person, CC BY-SA 3.0, via Example Commons');
+    expect(withPictureCredits(english, new Map())).toEqual(english);
   });
 
   it('makes each language\'s pictures a set of pictures on verses of its own, with the licence', () => {
