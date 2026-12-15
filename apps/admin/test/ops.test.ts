@@ -89,7 +89,7 @@ describe('builds and stuck phones', () => {
 
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
-    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
+    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).']);
     expect(text(fleet({ quiet: quiet({ count: 4, markedCount: 40 }) }))).toEqual([]);
     expect(text(fleet({ quiet: null }))).toEqual([]);
   });
