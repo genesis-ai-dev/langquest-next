@@ -15,9 +15,11 @@
 //                                              in Linear (with the pull request that fixed each, when named);
 //                                              then what is new (watch.json), with what came with it in
 //                                              <dir>/evidence (each problem's screenshot and picture, its phones'
-//                                              records), and the team's issues in Linear (linear.json); writes
-//                                              look=<n> and grew=<n> to GITHUB_OUTPUT
-//   node scripts/user-issues.mjs file <dir>    decisions.json, as Claude wrote it: a Linear issue for each new
+//                                              records), the team's issues in Linear (linear.json), and the issues
+//                                              other agents filed that the watch does not know yet (others.json);
+//                                              writes look=<n>, grew=<n> and others=<n> to GITHUB_OUTPUT
+//   node scripts/user-issues.mjs file <dir>    each issue of others.json as a kind filed under its own issue;
+//                                              decisions.json, as Claude wrote it: a Linear issue for each new
 //                                              problem, assigned to USER_ISSUES_ASSIGNEE when set (none today), and a comment on each
 //                                              issue the team already had (reopened when it was closed) and on
 //                                              each that more people hit since; then tells the Worker what was
@@ -56,7 +58,7 @@ import { fileURLToPath } from 'node:url';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
 import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, modeHere, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
-import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
+import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
@@ -118,6 +120,14 @@ async function fetchWatch(dir) {
   const busy = watch.look.length > 0 || watch.grew.length > 0;
   const issues = busy ? await linearClient(linearKey()).issues(new Date(Date.now() - LINEAR_DAYS * 86_400_000).toISOString()) : [];
   writeFileSync(join(dir, 'linear.json'), JSON.stringify({ issues }, null, 2));
+  // The issues other agents filed that the watch does not know yet (docs/agent-team.md "Issues other agents found"):
+  // the nightly tests' failures and Ask Claude's findings. One read of Linear each run; the step `file` adds each as a
+  // kind, so the fix team takes it. A failed read waits for the next run.
+  const others = agentIssuesToAdd(await linearClient(linearKey()).agentIssues().catch((e) => {
+    console.log(`::warning::could not read the issues other agents filed in Linear (${e instanceof Error ? e.message : e}); they come next run`);
+    return [];
+  }), watch.issues);
+  writeFileSync(join(dir, 'others.json'), JSON.stringify({ issues: others }, null, 2));
   const notes = Array.isArray(watch.notes) ? watch.notes.length : 0;
   const research = Array.isArray(watch.research) ? watch.research.length : 0;
   const untried = Array.isArray(watch.untried) ? watch.untried.length : 0;
@@ -126,7 +136,8 @@ async function fetchWatch(dir) {
   const waiting = Array.isArray(watch.order) ? watch.order.length : Array.isArray(watch.due) ? watch.due.length : 0;
   // The open issues whose failure is there again now: the next step saves their logs (docs/agent-team.md "The logs of the moment").
   const back = Array.isArray(watch.back) ? watch.back.length : 0;
-  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back });
+  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back, others: others.length });
+  if (others.length) console.log(`watch: ${others.length} issues other agents filed are new to the watch: ${others.map((i) => i.identifier).join(', ')}`);
   if (back) console.log(`watch: the failure of ${back} open issue kinds is there again now: ${watch.back.map((b) => `${b.key} (${b.issue})`).join(', ')}`);
   if (waiting) console.log(`watch: ${waiting} issues wait in the order for the fix team`);
   if (untried) console.log(`watch: ${untried} open issues Claude never tried wait for room in the fix jobs`);
@@ -283,6 +294,24 @@ async function file(dir) {
   }
   // An admin's instruction goes first (docs/agent-team.md "Which issue Claude takes first").
   const noted = off ? { fixes: [], taken: [] } : notesToTake(watch.notes, []);
+  // The issues other agents filed that the watch does not know yet: each a kind of its own, filed under its issue, so
+  // the fix team takes it in the order, as any other issue (docs/agent-team.md "Issues other agents found"). A nightly
+  // flow that has no result (the phone's test driver stopped) says nothing about the app: it stays out.
+  const othersPath = join(dir, 'others.json');
+  for (const i of existsSync(othersPath) ? agentIssuesToAdd(readJson(othersPath).issues, watch.issues) : []) {
+    try {
+      const full = await api.full(i.identifier);
+      if (!full) continue;
+      if (nightlyNoResult(full.description)) {
+        console.log(`${i.identifier}: a nightly flow with no result (the phone's test driver stopped); left to the test machine`);
+        continue;
+      }
+      looked.push(agentIssueLooked({ ...i, url: full.url || i.url }));
+      console.log(`${i.identifier}: filed by another agent (${agentIssueLooked(i).key.split(':')[0]}), added for the fix team`);
+    } catch (e) {
+      console.log(`::warning::could not read ${i.identifier} (${e instanceof Error ? e.message : e}); it comes next run`);
+    }
+  }
   // What was done goes back first, also when some of it failed, so it is not done twice: then the new issues are in the order.
   if (looked.length || grew.length || opened.length || noted.taken.length || diagrams.length || priorities.length) {
     const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, states: opened, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams, priorities });
