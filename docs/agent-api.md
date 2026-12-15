@@ -310,6 +310,7 @@ One call writes a change whole or not at all. A change of more than 400 events (
 - The 600 writes an hour of every token, counted by request.
 - 60 library documents an hour for one token.
 - 200 entries in one list of a request, and 30 steps in a review flow.
+- A request body of at most 1 MB, and 6 MB for an admin control or an MCP call. The server stops reading a larger body and refuses it.
 - A token's changes count toward its person's allowance for a day, with their phone's (`429 daily_limit`).
 
 ## Webhooks and the change feed
