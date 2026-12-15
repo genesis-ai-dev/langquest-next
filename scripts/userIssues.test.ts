@@ -8,7 +8,7 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow,
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
 import { leftOutSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
@@ -753,7 +753,7 @@ describe('a draft fix for each new issue', () => {
   it('opens a new try\'s fix on a branch an earlier try left with no pull request, and never stops there', () => {
     const src = read('scripts/user-issues.mjs');
     expect(src).not.toContain('is there already; nothing done');
-    expect(src).toContain("`${replace ? '+' : ''}HEAD:refs/heads/${branch}`");
+    expect(src).toContain("`${replace ? '+' : ''}${newFixCommit(message)}:refs/heads/${branch}`");
   });
 });
 
@@ -1065,6 +1065,33 @@ describe('a new commit on a fix\'s branch', () => {
     writeFileSync(join(job, 'a.txt'), 'one\nTWO in the fix\n');
     sh(job)(['add', '.']);
     expect(() => onMainNow(sh(job))).toThrow(/does not merge with main as it is now/);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  // 2026-12-15: a new fix's branch on the job's hour-old main "changed" the workflow files main had changed since,
+  // and GitHub refused the workflow's push. A new fix's commit has main as it is now for its only parent.
+  it('puts a new fix on main as it is now, so its branch changes only what the fix changes', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(job, 'c.txt'), 'the fix\n');
+    sh(job)(['add', '.']);
+    const commit = newFixCommit('The fix', sh(job));
+    const main = sh(person)(['rev-parse', 'HEAD']).trim();
+    expect(sh(job)(['rev-list', '--parents', '-n', '1', commit]).trim().split(' ').slice(1)).toEqual([main]);
+    expect(sh(job)(['diff', '--name-only', main, commit]).trim()).toBe('c.txt');
+    expect(sh(job)(['log', '-1', '--format=%s', commit]).trim()).toBe('The fix');
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('puts a new fix on the job\'s checkout when it does not merge with main as it is now', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(person, 'a.txt'), 'one\nTWO on main\n');
+    sh(person)(['commit', '-qam', 'main 3']); sh(person)(['push', '-q', 'origin', 'HEAD:main']);
+    const base = sh(job)(['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(job, 'a.txt'), 'one\nTWO in the fix\n');
+    sh(job)(['add', '.']);
+    const commit = newFixCommit('The fix', sh(job));
+    expect(sh(job)(['rev-list', '--parents', '-n', '1', commit]).trim().split(' ').slice(1)).toEqual([base]);
+    expect(sh(job)(['rev-parse', 'HEAD']).trim()).toBe(commit);
     rmSync(root, { recursive: true, force: true });
   });
 });
