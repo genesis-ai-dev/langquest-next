@@ -5,8 +5,9 @@
  * core's `documentSizeOf`, with the size of each file the document names
  * without one looked up in the file store. Every ten minutes the Worker runs
  * up to ten batches one after another (`sizeLibraryRun`,
- * apps/web/worker/index.ts); `npm run library:sizes` runs them until nothing
- * is left, without the file store.
+ * apps/web/worker/index.ts) and counts what is left (`documentsLeft`);
+ * `npm run library:sizes` runs them until nothing is left, without the file
+ * store.
  */
 import { contentFilesOf, documentSizeOf, isHash, SIZES_VERSION, validateDoc, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -15,7 +16,7 @@ import { DbError } from './dbError';
 export interface SizeDeps {
   /** The size of a file in the store by its key (`<org>/_org/<hash>.<ext>`), or undefined when it is not there. */
   head?: (key: string) => Promise<number | undefined>;
-  /** Look-ups in the file store one run may make (a Worker's run has a limit on the calls it makes). */
+  /** Look-ups in the file store one run may make (`RUN_LOOKUPS`). */
   maxLookups?: number;
   /** Look-ups this run made before this batch: the run's first document alone may go past `maxLookups`. */
   spent?: number;
@@ -26,9 +27,21 @@ export interface SizeDeps {
 /**
  * Batches one Worker run takes, one after another. A batch is 60 documents and at most about 8 MB of their text
  * (`library_documents_unsized`), and its text is let go before the next is read, so a run never holds more than one.
- * Ten take about 600 documents a run, 86,000 a day.
+ * Ten take about 600 documents a run, 86,000 a day, when their files name their sizes.
  */
 export const RUN_BATCHES = 10;
+
+/**
+ * Look-ups in the file store one run makes at most. Cloudflare lets a paid Worker's run make 10,000 calls, R2's
+ * included (developers.cloudflare.com/workers/platform/limits, 2026-11-25); the run's other parts make a few dozen.
+ * A document whose files name no size takes about 20 (2026-12-15), so a run sizes about 200 of them, where 600
+ * look-ups sized 30. At `LOOKUPS_AT_ONCE`, about 0.2 s each, 4,000 take about two and a half minutes, well inside
+ * the ten before the next run and the 15 a scheduled run may take.
+ */
+export const RUN_LOOKUPS = 4000;
+
+/** A document's look-ups in flight at once: a Worker keeps six connections open at a time and queues the rest. */
+export const LOOKUPS_AT_ONCE = 6;
 
 /** The organization LangQuest publishes its library under: where its copies of files are kept (apps/web/worker/blobs.ts). */
 const LIBRARY_ORG = 'langquest';
@@ -37,6 +50,14 @@ interface Unsized { hash: string; body: string; bytes: number; orgs: string[] | 
 
 /** A document's size where its body does not read: its own bytes, under no type, so the pass does not take it again. */
 const unread = (bytes: number): DocumentSize => ({ v: SIZES_VERSION, type: 'setup', text: Math.max(0, bytes), files: [] });
+
+/** Runs `f` on each item, at most `n` at a time. */
+async function eachAtMost<T>(items: readonly T[], n: number, f: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) await f(items[next++]!);
+  }));
+}
 
 /** The document a body holds, or null when it is not one this build reads. */
 function docOf(body: string): LibraryDoc | null {
@@ -56,16 +77,19 @@ export function fileKeys(file: ContentFile, orgs: readonly string[]): string[] {
 
 /**
  * Work out one batch. Returns how many documents it sized, how many of those did not read, how
- * many it left for the next run (it ran out of look-ups), and the look-ups it made.
+ * many it left for the next run (it ran out of look-ups), the look-ups it made and the files they found.
  */
-export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = {}): Promise<{ sized: number; unread: number; left: number; lookups: number }> {
+export async function sizeLibraryDocuments(
+  sb: SupabaseClient, deps: SizeDeps = {}
+): Promise<{ sized: number; unread: number; left: number; lookups: number; found: number }> {
   const { data, error } = await sb.rpc('library_documents_unsized', { p_v: SIZES_VERSION, p_limit: deps.limit ?? 60 });
   if (error) throw new DbError('library_documents_unsized', error.code, `library_documents_unsized: ${error.message}`);
   const todo = (data ?? []) as Unsized[];
   const rows: { hash: string; v: number; sizes: DocumentSize }[] = [];
-  const maxLookups = deps.maxLookups ?? 600;
+  const maxLookups = deps.maxLookups ?? RUN_LOOKUPS;
   const spent = deps.spent ?? 0;
   let lookups = 0;
+  let foundFiles = 0;
   let notRead = 0;
   let left = 0;
   for (const d of todo) {
@@ -75,20 +99,23 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
       rows.push({ hash: d.hash, v: SIZES_VERSION, sizes: unread(d.bytes) });
       continue;
     }
-    // The files the document names without a size, each looked up where it may be kept.
+    // The files the document names without a size, each looked up where it may be kept, its places one after
+    // another and `LOOKUPS_AT_ONCE` files at a time.
     const found = new Map<string, number>();
-    if (deps.head) {
+    const head = deps.head;
+    if (head) {
       const missing = documentSizeOf(doc, d.bytes).files.some((p) => p.unsized > 0);
       if (missing) {
         const wanted = contentFilesOf(doc).filter((f) => f.bytes === undefined && isHash(f.hash));
         if (spent + lookups + wanted.length * 2 > maxLookups && (rows.length > 0 || spent > 0)) { left = todo.length - rows.length; break; }
-        for (const file of wanted) {
+        await eachAtMost(wanted, LOOKUPS_AT_ONCE, async (file) => {
           for (const key of fileKeys(file, d.orgs ?? [])) {
             lookups += 1;
-            const size = await deps.head(key);
+            const size = await head(key);
             if (size !== undefined && size > 0) { found.set(file.hash!, size); break; }
           }
-        }
+        });
+        foundFiles += found.size;
       }
     }
     rows.push({ hash: d.hash, v: SIZES_VERSION, sizes: documentSizeOf(doc, d.bytes, (f) => (f.hash ? found.get(f.hash) : undefined)) });
@@ -97,7 +124,7 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
     const put = await sb.rpc('library_document_sizes_put', { p_rows: rows });
     if (put.error) throw new DbError('library_document_sizes_put', put.error.code, `library_document_sizes_put: ${put.error.message}`);
   }
-  return { sized: rows.length, unread: notRead, left, lookups };
+  return { sized: rows.length, unread: notRead, left, lookups, found: foundFiles };
 }
 
 /**
@@ -106,17 +133,28 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
  */
 export async function sizeLibraryRun(
   sb: SupabaseClient, deps: Omit<SizeDeps, 'spent'> & { batches?: number } = {}
-): Promise<{ sized: number; unread: number; left: number; lookups: number; batches: number }> {
-  const total = { sized: 0, unread: 0, left: 0, lookups: 0, batches: 0 };
-  const maxLookups = deps.maxLookups ?? 600;
+): Promise<{ sized: number; unread: number; left: number; lookups: number; found: number; batches: number }> {
+  const total = { sized: 0, unread: 0, left: 0, lookups: 0, found: 0, batches: 0 };
+  const maxLookups = deps.maxLookups ?? RUN_LOOKUPS;
   for (let i = 0; i < (deps.batches ?? RUN_BATCHES); i++) {
     const r = await sizeLibraryDocuments(sb, { ...deps, maxLookups, spent: total.lookups });
     total.sized += r.sized;
     total.unread += r.unread;
     total.lookups += r.lookups;
+    total.found += r.found;
     total.left = r.left;
     total.batches += 1;
     if (r.sized === 0 || r.left > 0 || total.lookups >= maxLookups) break;
   }
   return total;
+}
+
+/**
+ * How many documents have no size of core's version yet: what the pass has left
+ * (migration 20261215170000_library_documents_left.sql).
+ */
+export async function documentsLeft(sb: SupabaseClient): Promise<number> {
+  const { data, error } = await sb.rpc('library_documents_unsized_count', { p_v: SIZES_VERSION });
+  if (error) throw new DbError('library_documents_unsized_count', error.code, `library_documents_unsized_count: ${error.message}`);
+  return Number(data ?? 0);
 }

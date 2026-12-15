@@ -227,7 +227,12 @@ read the documents first.
   size, one after another (`server/librarySizes.ts` `sizeLibraryRun`, about
   86,000 a day), and for a file the document names by hash
   without a size it looks in the file store, under each organization that
-  reads the document and then LangQuest's copy. `npm run library:sizes` does
+  reads the document and then LangQuest's copy: up to 4,000 look-ups a run,
+  six at a time (`RUN_LOOKUPS`; a document whose files name no size takes
+  about 20). Its job run says what it sized, the look-ups it made and the
+  files they found, and how many documents are left (`worker_cron`'s
+  `documentsSized`, `sizeLookups`, `sizeFound`, `documentsLeft`, -1 when the
+  count failed). `npm run library:sizes` does
   the same at once without the file store, after a seed; the local stack runs
   it after its library step (`scripts/local-db.mjs`), since nothing fires the
   Worker's ten-minute run locally. A new version of
