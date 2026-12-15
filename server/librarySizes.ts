@@ -3,9 +3,10 @@
  * (docs/offline-content-plan.md section 5, migration
  * 20261211190000_library_document_sizes.sql): for documents with no size yet,
  * core's `documentSizeOf`, with the size of each file the document names
- * without one looked up in the file store. The Worker runs a batch every ten
- * minutes (apps/web/worker/index.ts); `npm run library:sizes` runs it until
- * nothing is left, without the file store.
+ * without one looked up in the file store. Every ten minutes the Worker runs
+ * up to ten batches one after another (`sizeLibraryRun`,
+ * apps/web/worker/index.ts); `npm run library:sizes` runs them until nothing
+ * is left, without the file store.
  */
 import { contentFilesOf, documentSizeOf, isHash, SIZES_VERSION, validateDoc, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -16,9 +17,18 @@ export interface SizeDeps {
   head?: (key: string) => Promise<number | undefined>;
   /** Look-ups in the file store one run may make (a Worker's run has a limit on the calls it makes). */
   maxLookups?: number;
-  /** Documents one run takes. */
+  /** Look-ups this run made before this batch: the run's first document alone may go past `maxLookups`. */
+  spent?: number;
+  /** Documents one batch takes. */
   limit?: number;
 }
+
+/**
+ * Batches one Worker run takes, one after another. A batch is 60 documents and at most about 8 MB of their text
+ * (`library_documents_unsized`), and its text is let go before the next is read, so a run never holds more than one.
+ * Ten take about 600 documents a run, 86,000 a day.
+ */
+export const RUN_BATCHES = 10;
 
 /** The organization LangQuest publishes its library under: where its copies of files are kept (apps/web/worker/blobs.ts). */
 const LIBRARY_ORG = 'langquest';
@@ -54,6 +64,7 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
   const todo = (data ?? []) as Unsized[];
   const rows: { hash: string; v: number; sizes: DocumentSize }[] = [];
   const maxLookups = deps.maxLookups ?? 600;
+  const spent = deps.spent ?? 0;
   let lookups = 0;
   let notRead = 0;
   let left = 0;
@@ -70,7 +81,7 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
       const missing = documentSizeOf(doc, d.bytes).files.some((p) => p.unsized > 0);
       if (missing) {
         const wanted = contentFilesOf(doc).filter((f) => f.bytes === undefined && isHash(f.hash));
-        if (lookups + wanted.length * 2 > maxLookups && rows.length > 0) { left = todo.length - rows.length; break; }
+        if (spent + lookups + wanted.length * 2 > maxLookups && (rows.length > 0 || spent > 0)) { left = todo.length - rows.length; break; }
         for (const file of wanted) {
           for (const key of fileKeys(file, d.orgs ?? [])) {
             lookups += 1;
@@ -87,4 +98,25 @@ export async function sizeLibraryDocuments(sb: SupabaseClient, deps: SizeDeps = 
     if (put.error) throw new DbError('library_document_sizes_put', put.error.code, `library_document_sizes_put: ${put.error.message}`);
   }
   return { sized: rows.length, unread: notRead, left, lookups };
+}
+
+/**
+ * One run: batches one after another (`RUN_BATCHES`) until one finds nothing to size or the run is out of
+ * look-ups, which its batches share. What it sized stays sized when a later batch fails, and the error goes on.
+ */
+export async function sizeLibraryRun(
+  sb: SupabaseClient, deps: Omit<SizeDeps, 'spent'> & { batches?: number } = {}
+): Promise<{ sized: number; unread: number; left: number; lookups: number; batches: number }> {
+  const total = { sized: 0, unread: 0, left: 0, lookups: 0, batches: 0 };
+  const maxLookups = deps.maxLookups ?? 600;
+  for (let i = 0; i < (deps.batches ?? RUN_BATCHES); i++) {
+    const r = await sizeLibraryDocuments(sb, { ...deps, maxLookups, spent: total.lookups });
+    total.sized += r.sized;
+    total.unread += r.unread;
+    total.lookups += r.lookups;
+    total.left = r.left;
+    total.batches += 1;
+    if (r.sized === 0 || r.left > 0 || total.lookups >= maxLookups) break;
+  }
+  return total;
 }

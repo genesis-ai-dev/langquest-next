@@ -223,8 +223,9 @@ read the documents first.
   request's documents.
 - **The server keeps each document's size** (`library_document_sizes`). A
   document is named by its hash and never changes, so it is worked out once.
-  The Worker's ten-minute run takes a batch of documents with no size
-  (`server/librarySizes.ts`), and for a file the document names by hash
+  The Worker's ten-minute run takes up to ten batches of 60 documents with no
+  size, one after another (`server/librarySizes.ts` `sizeLibraryRun`, about
+  86,000 a day), and for a file the document names by hash
   without a size it looks in the file store, under each organization that
   reads the document and then LangQuest's copy. `npm run library:sizes` does
   the same at once without the file store, after a seed; the local stack runs
