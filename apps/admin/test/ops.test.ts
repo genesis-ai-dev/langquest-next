@@ -635,6 +635,10 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
     expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
     expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]?.carded).toBe(true);
+    // Only the fix line, written later for a record from before the managers wrote cards: the watch's lines stay, not as the manager's card.
+    const only = { title: null, context: null, problem: null, known: null, solution: 'A translator sees the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card: only } })[0]).toMatchObject({ problem: 'The watch\'s problem.', solution: only.solution, carded: false });
   });
 });
 

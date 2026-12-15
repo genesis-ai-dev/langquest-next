@@ -188,11 +188,12 @@ function researchCard(item, way, tab, d) {
       ['Found', '<p>' + esc(item.found) + '</p>'],
       ['Deadline', item.deadline ? '<b>' + esc(item.deadline) + '</b>' : ''],
       ['Where', where.length ? '<div class="rlinks">' + where.join('') + '</div>' : ''],
-      ['Claude', fixLine(fix, { tab: '' })]
+      // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
+      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : '']
     ],
     pill: way.pill,
-    side: choicesHtml(item, notes) +
-      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button dark') : '') +
+    side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +
+      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
       (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''

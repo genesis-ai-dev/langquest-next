@@ -241,7 +241,7 @@ describe('the cards', () => {
     expect(html).not.toContain('Run the build again.</dd>');
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
-      .toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on its merge.');
+      .toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');
   });
 
   it('says so when the pull requests could not be read, and never says No fix yet then', () => {
@@ -505,12 +505,28 @@ describe('the cards', () => {
     expect(shown).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="after"><span class="cap">After</span>');
     expect(shown).toContain('data-after="with the fix, pull request 7"');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
-    // A change that merges by itself has no Merge button; one that waits on a developer, with its two pictures, has one (2026-12-04).
+    // A change that merges by itself has no Merge button; every one that waits on a developer has one (2026-12-15, LAN-295),
+    // with its pictures or without them.
     expect(shown).not.toContain('data-issuemerge');
+    const merge = '<button type="button" class="primary" data-issuemerge="LAN-9">Merge pull request 7</button>';
     const approve = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true, decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(approve).toContain('<button type="button" class="primary" data-issuemerge="LAN-9">Merge</button>');
+    expect(approve).toContain(merge);
     expect(approve).toContain('data-what="after"');
-    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-issuemerge');
+    const plain = (over: Row = {}) => draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'review', why: 'The change is in a server job.', ...over }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(plain()).toContain(merge);
+    expect(plain()).toContain('>Review pull request 7</a>');
+    expect(plain()).not.toContain('Review pull request 7" class="button dark"');
+    // Not while a check fails (the gate holds it whatever the word), nor while a message to Claude waits for its answer.
+    expect(plain({ reason: 'checks' })).not.toContain('data-issuemerge');
+    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'review' }) }, notes: { 'LAN-9': [{ id: 'n1', text: 'merge it', state: 'waiting', at: '2026-12-15T21:00:00Z' }] }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-issuemerge');
+    // What the fix changes for the people, in Claude's plain words, leads the Next line; the pull request's title, written
+    // for a developer, shows only when Claude wrote no words (Caleb Koster, 2026-12-15, on LAN-295 and pull request 1152).
+    const said = plain({ card: { title: null, context: null, problem: 'Admins see a warning each day.', known: '121 runs stopped at the limit.', solution: 'Admins see the warning only when a <video> upload fails.' } });
+    expect(said).toContain('<p class="ifixwords"><b>What the fix changes:</b> Admins see the warning only when a &#60;video&#62; upload fails.</p>');
+    expect(said).toContain('waits on a developer\'s merge.');
+    expect(said).not.toContain('<small class="muted">A fix</small>');
+    expect(plain()).toContain('<small class="muted">A fix</small>');
+    expect(plain()).not.toContain('ifixwords');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');

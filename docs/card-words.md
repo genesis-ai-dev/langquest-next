@@ -52,6 +52,17 @@ audio does not download."
 | A missing test, a cleanup | The developer who changes the code next, and the translator who would lose work if the change breaks |
 | A store rule or a date | The teams who would lose the app, or an update, and when |
 
+### What the fix changes
+
+A card with a fix of Claude's says, first on its Next line, what the fix
+changes for the people once it merges: the issue manager's `card.solution`
+(Caleb Koster, 2026-12-15, on LAN-295). It starts from the role and what
+that person sees after the merge ("An admin of the team sees the YouTube
+upload warning only when a tutorial video upload fails."), and never says who
+merges or reviews it, or that it waits: the card says that beside it, with
+the button "Merge pull request N". `fixWordsProblems` in
+`scripts/card-words.mjs` checks it.
+
 ## Find, prove and explain the cause
 
 Caleb Koster, 2026-12-14, on LAN-380 (the Notifications switch on Me goes

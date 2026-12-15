@@ -156,6 +156,23 @@ export function titlePeopleProblems(title) {
  */
 export const PEOPLE_FIELDS = { problem: { letsSay: false }, why: { letsSay: true } };
 
+/** Words in the fix line that say how the fix gets in, which the card already says beside it. */
+const MERGE_TALK = /\b(merges?|merged|merging|pull request|draft fix|reviews? the change|reads? the change|waits? (for|on) a developer)\b/i;
+/**
+ * What in the fix line of the issue manager's card (fix.json card.solution) breaks the rule: the line is "What the fix
+ * changes" beside the button that merges the fix (Caleb Koster, 2026-12-15, on LAN-295). It starts from the people, as
+ * `problem` does, and says what they see after the merge, never how the fix gets in. Only for a verdict with a change.
+ */
+export function fixWordsProblems(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return ['Is empty. Say what your fix changes for the people once it merges.'];
+  const out = peopleProblems(t);
+  if (MERGE_TALK.test(t)) out.push('Says how the fix gets in (a merge, a review, a wait). The card says that beside it: say only what changes for the people.');
+  return out;
+}
+/** The verdicts of fix.json that come with a change, whose card.solution is "What the fix changes". */
+const CHANGE_VERDICTS = ['fix', 'review', 'approved'];
+
 /** Whether a text keeps the standard. */
 export const plainEnough = (text, opts) => cardWordProblems(text, opts).length === 0;
 
@@ -284,9 +301,12 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
   const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
+  // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
+  const fixLine = fix && CHANGE_VERDICTS.includes(value.verdict) && value.card && typeof value.card === 'object'
+    ? fixWordsProblems(value.card.solution).map((p) => `card.solution: ${p}`) : [];
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
-  return [...words, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
+  return [...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

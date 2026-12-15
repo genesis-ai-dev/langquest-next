@@ -839,7 +839,9 @@ interface UserIssueFix {
 export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueFix>): UserIssueRow[] {
   return rows.map((r) => {
     const c = r.issue ? fixes[r.issue]?.card : null;
-    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: true } : r;
+    // A card with only the fix line (migration 20261215221500, for a record from before the managers wrote cards) is
+    // not the manager's card: the watch's other lines stay, and the page does not read them as the proven cause.
+    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: !!c.problem } : r;
   });
 }
 
