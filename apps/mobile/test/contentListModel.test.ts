@@ -4,7 +4,7 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
 import {
-  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart
+  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAllOff, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart
 } from '../src/study/contentListModel';
 import { keysToFree } from '../src/sources/offlineModel';
 
@@ -282,6 +282,18 @@ describe('the rows of the list', () => {
   it("gives a type's own row, with each item off, what turning it on adds: its items fold under it", () => {
     const choice = withChoice(withChoice(NO_CHOICE, 'bible-text', 'ulb', false), 'bible-text', 'bsb', false);
     expect(listRows(parts, choice, all).find((r) => r.key === 'bible-text')).toMatchObject({ on: false, bytes: 700_000, unknown: false });
+  });
+
+  // Carl, 2026-12-15: a download remembers its list's choice, so with every switch off the sheet says what that carries on to.
+  it('says when every switch is off, and never of a list with no switch to turn', () => {
+    const off = withChoice(withChoice(withChoice(NO_CHOICE, 'bible-text', undefined, false), 'bible-audio', undefined, false), 'guides', undefined, false);
+    expect(listAllOff(listRows(parts, off, all))).toBe(true);
+    expect(listAllOff(listRows(parts, NO_CHOICE, all))).toBe(false);
+    expect(listAllOff(listRows(parts, withChoice(off, 'bible-text', 'ulb', true), all))).toBe(false);
+    expect(listAllOff(listRows(parts, withChoice(off, 'videos', undefined, true), all))).toBe(false);
+    // A Bible that plays online only has no switch: a list of it alone has nothing to turn off.
+    expect(listAllOff(listRows([part('bible-audio', 'bb', 0, { size: null, fixed: 'onlineOnly' })], off, all))).toBe(false);
+    expect(listAllOff([])).toBe(false);
   });
 
   it('shows only the types the admins offer', () => {

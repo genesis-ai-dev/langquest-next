@@ -16,7 +16,7 @@ import { LinkBtn, Toggle } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { rowSizeWords, type ListRow } from './contentListModel';
+import { listAllOff, rowSizeWords, type ListRow } from './contentListModel';
 
 export function ContentRows(props: {
   /** Null while the list is worked out. */
@@ -24,6 +24,11 @@ export function ContentRows(props: {
   onToggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void;
   /** No sizes: the remembered choice is for no passages in particular. */
   plain?: boolean;
+  /**
+   * A download's list, whose choice this phone remembers: with every switch off it says what that carries on to, the
+   * next download's list and the passages a person works on (Carl, 2026-12-15).
+   */
+  remembers?: boolean;
   /** A list from a teammate's phone: their name, for the rows that say what that phone has. */
   teammate?: string;
   testID?: string;
@@ -65,6 +70,7 @@ export function ContentRows(props: {
           </HelpRow>
         );
       })}
+      {props.remembers && listAllOff(props.rows) ? <Text testID={`${id}-all-off`} style={[txt.smMuted, styles.allOff]}>{t('contentList.allOff')}</Text> : null}
     </View>
   );
 }
@@ -73,5 +79,6 @@ const styles = StyleSheet.create({
   list: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   item: { paddingStart: space.lg },
-  fold: { alignSelf: 'flex-start' }
+  fold: { alignSelf: 'flex-start' },
+  allOff: { paddingTop: space.sm }
 });

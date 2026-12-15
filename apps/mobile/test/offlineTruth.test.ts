@@ -1,7 +1,7 @@
 // Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
 import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
-import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
+import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepConfirm, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import { waitingHere } from '../src/sync/uploadsModel';
 
@@ -317,12 +317,12 @@ describe("a book's download line tells the truth", () => {
   it('asks before a book downloads, saying how much its recordings are and the room there is', () => {
     const cost = { bytes: 240 * MB, files: 120, here: 0, room: 3 * 1024 * MB };
     expect(keepAsk('Luke', 97, cost, false)).toEqual({
-      title: 'Download Luke for offline?', size: '240 MB', what: 'Recordings for 97 passages',
+      title: 'Download Luke for offline?', size: '240 MB', what: "Your team's recordings for 97 passages",
       lines: ['This device has room for 3 GB.'],
-      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB,
+      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB, none: false,
       help: "Keeps every passage's recordings and reference material on this device, so they work without a connection."
     });
-    expect(keepAsk('Luke', 1, cost, false).what).toBe('Recordings for 1 passage');
+    expect(keepAsk('Luke', 1, cost, false).what).toBe("Your team's recordings for 1 passage");
     // A browser cannot say how much room it has: nothing is said of it.
     expect(keepAsk('Luke', 97, { ...cost, room: null }, false).lines).toEqual([]);
     // Offline where Share nearby runs, a teammate's phone brings them.
@@ -330,6 +330,28 @@ describe("a book's download line tells the truth", () => {
       lines: expect.arrayContaining(["They come from teammates' phones when you meet, or from the internet once you're online."]),
       help: expect.stringMatching(/^Keeps every passage's recordings and reference material on this phone\./)
     });
+  });
+
+  // Carl, 2026-12-15: with every switch off and no recordings to fetch, "Download" downloaded nothing. The passages are
+  // still kept, so their recordings come as they are made: the button says so, and no download follows.
+  it('keeps the passages with no download where nothing would come now, else says what the download comes to', () => {
+    const nothing = keepAsk('Genesis', 50, { bytes: 0, files: 0, here: 0, room: null }, false);
+    expect(nothing.none).toBe(true);
+    // Their recordings are on this device already: nothing of them comes either.
+    expect(keepAsk('Genesis', 50, { bytes: 0, files: 0, here: 8, room: null }, false).none).toBe(true);
+    // Not worked out: something may come.
+    expect(keepAsk('Genesis', 50, { bytes: null, files: null, here: null, room: null }, false).none).toBe(false);
+    const recordings = keepAsk('Genesis', 50, { bytes: 1.7 * MB, files: 8, here: 0, room: null }, false);
+    expect(recordings.none).toBe(false);
+
+    expect(keepConfirm(nothing, { bytes: 0, atLeast: false })).toEqual({ label: 'Keep for offline', download: false });
+    // A part switched on whose size is not known, or a list still being worked out, may bring something.
+    expect(keepConfirm(nothing, { bytes: 0, atLeast: true })).toEqual({ label: 'Download', download: true });
+    expect(keepConfirm(nothing, null)).toEqual({ label: 'Download', download: true });
+    expect(keepConfirm(nothing, { bytes: 2 * MB, atLeast: false })).toEqual({ label: 'Download · 2 MB', download: true });
+    // Every switch off: the recordings alone.
+    expect(keepConfirm(recordings, { bytes: 0, atLeast: false })).toEqual({ label: 'Download · 1.7 MB', download: true });
+    expect(keepConfirm(recordings, { bytes: 2 * MB, atLeast: false })).toEqual({ label: 'Download · 3.7 MB', download: true });
   });
 
   // Carl, 2026-12-02: while his own passages came down, a tap on Download took seconds to open the sheet, since it asked

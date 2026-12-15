@@ -272,9 +272,11 @@ export interface KeepAsk {
   confirm: string;
   /** What help mode says of that button. */
   help: string;
-  /** The recordings' size and the room, as numbers: the sheet adds a book's videos to them. */
+  /** The recordings' size and the room, as numbers: the sheet adds what its list includes to them. */
   bytes: number;
   room: number | null;
+  /** Nothing of the recordings is to fetch: none are made yet, or they are on this device already. */
+  none: boolean;
 }
 
 /**
@@ -304,8 +306,21 @@ export function keepAsk(name: string, count: number, cost: GroupCost, fromTeamma
     title: t('offline.group.keepTitle', { name }), size, what: t('offline.group.keepWhat', { count }), lines,
     confirm: size ? t('offline.group.downloadButtonSize', { size }) : t('offline.group.downloadButton'),
     help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'),
-    bytes, room: cost.room
+    bytes, room: cost.room, none: cost.bytes === 0 && !cost.files
   };
+}
+
+/**
+ * The size sheet's button, from what its list includes (`extra`, study/contentListModel.ts `listTotal`; null while the
+ * list is worked out): the download's size, recordings and list together. Where nothing would come now, no recordings
+ * to fetch and nothing switched on left to fetch, it says "Keep for offline" and starts no download: the passages are
+ * still kept, so their recordings come as they are made (Carl, 2026-12-15: with every switch off, "Download" downloaded
+ * nothing). A part switched on whose size is not known may bring something, so it downloads.
+ */
+export function keepConfirm(ask: KeepAsk, extra: { bytes: number; atLeast: boolean } | null): { label: string; download: boolean } {
+  if (ask.none && extra && extra.bytes === 0 && !extra.atLeast) return { label: t('offline.group.keepButton'), download: false };
+  const label = extra && extra.bytes > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(ask.bytes + extra.bytes) }) : ask.confirm;
+  return { label, download: true };
 }
 
 /**

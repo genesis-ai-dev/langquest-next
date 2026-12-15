@@ -567,7 +567,7 @@ Expected:
   (it closes, with the toast for too little room, where they no longer
   fit); with no size shown yet it opens once they are asked: the size of the
   recordings to come said large (none when there are none to fetch), with
-  "Recordings for 96 passages" under it, then "Their reference material
+  "Your team's recordings for 96 passages" under it, then "Their reference material
   comes too. Its size isn't known until it arrives." and, on a phone that
   can say, "This device has room for {room}."; "Download · {size}" (or
   "Download") and Cancel. Where there is no size it says why: "Their
@@ -662,7 +662,7 @@ Steps:
 4. Turn "Bible text" on and tap "Save". Tap "Change" again.
 
 Expected:
-- Step 1: "Download Luke for offline?", "Recordings for 97 passages", then
+- Step 1: "Download Luke for offline?", "Your team's recordings for 97 passages", then
   "Reference material to include" with a row "Bible text", the Bible's name
   under it, its size and a switch, on. A size is the size that is known,
   never "or more"; with none known the row says "Size not known yet".
