@@ -266,8 +266,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   isolate (`worker_requests`: `<route>_<2xx…5xx>`, `<route>_429` for a rate
   limit's refusal, and the time taken as `<route>_lt100ms`, `_lt1s`,
   `_lt10s` or `_over10s`; routes include `device` and `links`, the two
-  rate-limited ones, `bible`, Bible Brain through the Worker, whose answers
-  not yet cached wait on Faith Comes By Hearing, and `ops`, the ops
+  rate-limited ones, `bible`, the Worker's Bible routes answered with no
+  call to Bible Brain (from its cache), `bible_brain`, a Bible request that waited on Faith Comes By
+  Hearing (its time does not make the ops dashboard call a route slow,
+  LAN-382), and `ops`, the ops
   dashboard), invitation email (`invite_email`, from
   `send-invite`, with the email service's code), Forgot password email
   (`password_reset_email`, from `password-reset`, likewise, and `askedV2`

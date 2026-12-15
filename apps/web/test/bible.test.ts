@@ -433,6 +433,34 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/sizes/video/ENGESVO_ET/GEN')).status).toBe(404);
   });
 
+  it('says when a request waits on Bible Brain, and not when the cache answers it (LAN-382)', async () => {
+    const up = bibleBrain();
+    const cache = new MemoryCache();
+    let waits = 0;
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, upstream: () => { waits++; } }
+    };
+    const get = async (path: string) => {
+      const before = waits;
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      seen.push(await res.text());
+      return { status: res.status, waited: waits > before };
+    };
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: false });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: false });
+    // A search of the survey's list never calls Bible Brain.
+    expect(await get('/api/bible/numbered?q=ENGKJV')).toEqual({ status: 200, waited: false });
+    // A book's recording sizes wait on Bible Brain once, then come from the cache for a week.
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: false });
+    // A file comes from Bible Brain's file host each time, even with its link in the cache.
+    await get('/api/bible/audio/ENGESVO1DA/GEN/1');
+    expect(await get('/api/bible/file/ENGESVO1DA/GEN/1')).toEqual({ status: 200, waited: true });
+  });
+
   it('lets a local development origin call it, and nobody else', async () => {
     const { call } = setup();
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'good', { origin: 'http://localhost:8081' })).headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
