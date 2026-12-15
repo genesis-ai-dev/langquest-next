@@ -7,7 +7,7 @@ import {
   afterAnswer, dayOf, daysBelow, dueToAsk, offerFor, showsUpdateLine, storeUrl, updateBy, versionsFromRows, type BelowDays, type Offer, type PlatformVersions
 } from './appVersionModel';
 import { setBelowMinimum } from './syncGate';
-import { readVersionCache, saveBelowDays, saveDismissed, saveVersions } from './versionCache';
+import { readVersionCache, saveBelowDays, saveVersions } from './versionCache';
 
 const PLATFORM = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : null;
 const RUNNING = PLATFORM ? Application.nativeApplicationVersion : null;
@@ -24,7 +24,6 @@ const RUNNING = PLATFORM ? Application.nativeApplicationVersion : null;
  */
 export function useAppVersion(signedIn: boolean) {
   const [versions, setVersions] = useState<PlatformVersions | null>(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
   const [below, setBelow] = useState<BelowDays | null>(null);
   const belowNow = useRef<BelowDays | null>(null);
   // An answer counts a day only after the saved days are read, so none is lost.
@@ -37,7 +36,6 @@ export function useAppVersion(signedIn: boolean) {
     cacheRead.current = readVersionCache().then((cached) => {
       if (!active) return;
       if (cached.versions) setVersions((now) => now ?? cached.versions);
-      setDismissed(cached.dismissed);
       belowNow.current = cached.belowDays;
       setBelow(cached.belowDays);
     }, (e: unknown) => noteExpected('app versions read', e));
@@ -69,18 +67,13 @@ export function useAppVersion(signedIn: boolean) {
     return () => sub.remove();
   }, [signedIn]);
 
-  const offer: Offer = PLATFORM ? offerFor({ running, versions, dismissed, now: Date.now(), daysBelow: daysBelow(below, running) }) : 'none';
+  const offer: Offer = PLATFORM ? offerFor({ running, versions, now: Date.now(), daysBelow: daysBelow(below, running) }) : 'none';
   useEffect(() => { setBelowMinimum(offer === 'required'); }, [offer]);
 
-  const dismiss = useCallback(() => {
-    if (!versions?.version) return;
-    setDismissed(versions.version);
-    void saveDismissed(versions.version);
-  }, [versions?.version]);
   const openStore = useCallback(() => {
     if (PLATFORM) void Linking.openURL(storeUrl(PLATFORM)).catch((e: unknown) => noteExpected('store page', e));
   }, []);
 
   const by = offer === 'due' || offer === 'available' ? updateBy(running, versions) : null;
-  return { offer, updateBy: by, dismiss, openStore, platform: PLATFORM, showsUpdateLine: showsUpdateLine(offer) };
+  return { offer, updateBy: by, openStore, platform: PLATFORM, showsUpdateLine: showsUpdateLine(offer) };
 }

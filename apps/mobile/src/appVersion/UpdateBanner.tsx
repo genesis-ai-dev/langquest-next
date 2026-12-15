@@ -25,9 +25,9 @@ import { keepOpenPage } from '../shell/reopen';
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
  *
- * While the bar for a newer store version shows (`hidden`, `showsUpdateLine`), this line waits
- * under it and shows once that bar is closed: one bar about updates at a time. Its looks and its
- * counts of failures go on.
+ * While a bar for a newer store version shows (`hidden`, `showsUpdateLine`), this line waits
+ * under it, until the person updates from the store: one bar about updates at a time. Its looks
+ * and its counts of failures go on.
  *
  * It also re-checks when the app comes back to the foreground: a device that
  * lives in a pocket between sessions may go days without a cold start.

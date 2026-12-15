@@ -31,3 +31,5 @@ Reverse if: people close the store bar and then miss the store version for
 long, so it should come back (then show it again after some days); or the
 wait at the first start of a store version times out often enough that it
 only delays people.
+
+Amended (2026-12-15, Caleb Koster): no store bar has a close button now. Caleb chose (2026-12-15) that "New version available" loses its × too, so the store bar stays until the person updates from the store, and the over-the-air line shows only while no store bar shows (`showsUpdateLine` is true only for `none`). A person who cannot install the store version gets no over-the-air update while the store bar shows; Caleb accepted this. A version closed before this change ('app-versions:dismissed') is no longer read, so its bar comes back.

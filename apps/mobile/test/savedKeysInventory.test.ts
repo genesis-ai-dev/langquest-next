@@ -62,7 +62,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'nearbySizes:': 'own',
   // The passages a join gave, until the newcomer's download list for them was shown (nearby/joinList.ts): the join writes it.
   'join-list:': 'join',
-  'app-versions:below-days': 'own', 'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
+  'app-versions:below-days': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',
   // Ids and parts of keys the search finds, not saved keys.
