@@ -19,11 +19,22 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
+function pushRunCounts(p) {
+  const { errors, ...counts } = p;
+  return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
+}
+function expoErrorCode(details) {
+  const code = details?.error;
+  return typeof code === "string" && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : "other";
+}
 function pushFailureClass(p) {
+  const expo = Object.entries(p.errors ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    const top = Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    return top === "ticket_error" && expo ? `ticket_error:${expo}` : top;
   }
+  if (p.receiptErrors > 0) return `receipt_error:${expo ?? "other"}`;
   return p.receiptsError ? "receipts_unread" : null;
 }
 var UNAUTHORIZED_EVERY_MS = 6e4;
@@ -73,7 +84,12 @@ async function deliverPushes(service, fetcher = fetch) {
     unregistered: 0,
     receipts: 0,
     receiptErrors: 0,
-    receiptsError: 0
+    receiptsError: 0,
+    errors: {}
+  };
+  const note = (details) => {
+    const c = expoErrorCode(details);
+    counts.errors[c] = (counts.errors[c] ?? 0) + 1;
   };
   const claimed = await service.rpc("claim_notification_pushes");
   check(claimed, "claim_notification_pushes");
@@ -136,7 +152,10 @@ async function deliverPushes(service, fetcher = fetch) {
         } else if (ticket?.details?.error === "DeviceNotRegistered") {
           check(await service.from("push_tokens").delete().eq("token", token), "push_tokens");
           counts.unregistered += 1;
-        } else error = "ticket_error";
+        } else {
+          error = "ticket_error";
+          note(ticket?.details);
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -181,6 +200,7 @@ async function deliverPushes(service, fetcher = fetch) {
       hasNot.push(receipt.ticket_id);
     } else if (status.status === "error") {
       counts.receiptErrors += 1;
+      note(status.details);
       back.push({ id: receipt.notification_id, error: "receipt_error" });
       hasNot.push(receipt.ticket_id);
     } else has.push(receipt.ticket_id);
@@ -295,7 +315,7 @@ Deno.serve(async (request) => {
       startedAt,
       ms: Date.now() - startedAt,
       outcome: allFailed ? "error" : failure ? "partial" : "ok",
-      n: { ...pushes },
+      n: pushRunCounts(pushes),
       ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });

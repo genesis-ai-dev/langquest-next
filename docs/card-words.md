@@ -7,15 +7,112 @@ this standard. Caleb Koster set it on 2026-11-24, after a card said "Claude
 could not make the change" with no reason and a paragraph of file paths
 (docs/decisions/2026-11-24-every-dashboard-card-follows-one-word-standard.md).
 
+Caleb Koster added the first rule on 2026-12-14, after a research card
+(LAN-448) about the server jobs' Node image told him nothing about who it
+touched: "It all comes back to the people and their data. Every issue
+must be tied to this."
+(docs/decisions/2026-12-14-every-card-starts-from-the-people.md).
+
 The reader opens the card fresh. The reader does not know the code, the
 logs or what happened before. The reader often reads on a phone, between
 other work.
 
+## Start from the people
+
+Every card, issue, research item and answer starts from a person in
+LangQuest and their work, and ends with the code:
+
+1. **Who.** A real role: a translator, a reviewer, a consultant, an
+   organization admin, a partner program, a developer of the team. For a
+   security hole, the person who wants to do harm, and the person whose
+   work is at risk. For data at risk, the person whose data it is. "A
+   person" alone names nobody.
+2. **Their day.** What that person does in LangQuest when it happens:
+   records verses offline, reviews a passage, downloads a language, sends
+   feedback, joins a team, opens the ops dashboard.
+3. **What they see or lose**, with numbers.
+4. **How**, in common words.
+5. **The code last**: files, lines, packages and versions, under Details
+   or "What Claude found".
+
+A risk that nobody hit yet is a case that starts "Let's say": "Let's say a
+person who wants to do harm changes the Node system that our server jobs
+start from. Each day translators record and review passages, and the
+server jobs keep that work. At the next merge, the server jobs run that
+person's code with the database key." A problem people hit says who hit
+it: "A translator taps Play on the reference audio in the web app. The
+audio does not download."
+
+| Kind of card | Who it starts from |
+| --- | --- |
+| A security hole | The person who wants to do harm, and the person whose work is at risk |
+| Data at risk, privacy | The person whose data it is |
+| A bug people hit | The role who hit it, on which screen, doing what |
+| A slow or costly path | Who waits, or who pays, and how much |
+| A missing test, a cleanup | The developer who changes the code next, and the translator who would lose work if the change breaks |
+| A store rule or a date | The teams who would lose the app, or an update, and when |
+
+## Find, prove and explain the cause
+
+Caleb Koster, 2026-12-14, on LAN-380 (the Notifications switch on Me goes
+back to off on Android): "the root cause of any issue needs to be determined
+by the agentic team(s). If it cannot be determined, it needs to explain why,
+or what I need to do to enable the agents to have the tools they need". The
+issue manager had proven the cause, but the card showed the watch's first
+guess, a wrong fact ("All hits are on one update"), a stale idea of a fix,
+and a choice cut off in the middle. He approved this card in its place:
+
+> **LAN-380 The Notifications switch never turns on for Android phones**
+> 3 people and Google's test robot · since 29 October · cause proven · waits on your choice
+> **Wrong:** A reviewer on Android turns on Notifications on Me. The phone shows a failure message, and the switch goes back to off. The reviewer gets no alert on the lock screen. The Inbox still shows the request.
+> **Cause (proven):** Android gives a push address only to apps that have a Google push project. Our Android app has none. All 11 failures are on Android, on 6 app versions.
+> **Also found:** No alert has reached any phone. Expo refused all 114 alerts to the one iPhone that has a push address.
+> **Choose:** 1. Remove the switch. Alerts stay in the Inbox only. 2. Make alerts work: you make the Google push project, and Claude finds why the iPhone alerts fail.
+
+The rules that card keeps, for every issue card of every agent team:
+
+1. **Diagnose: say the state of the cause.** Every card says on its top
+   line and on its Cause line one of: the cause is proven, the cause is not
+   proven yet, or there is no bug. The dashboard writes the state from the
+   manager's verdict (`causeOf` in `apps/admin/src/pageIssues.ts`).
+2. **Prove it with numbers.** A proven cause comes with its proof in one
+   sentence: what the records or a test show, how many, on which phones or
+   versions, since when. `card-words.mjs` refuses a manager's cause with no
+   number in it.
+3. **Not proven yet: say what is missing.** Say what Claude checked, what
+   the records do not show, and what Claude does next and when (the plan);
+   or, when only a person can give Claude what it needs (a setting, a
+   dashboard, a key), say what that is and what Claude does once it is
+   there. Never a guess as a cause.
+4. **Only facts the run read.** Every number, and every "all", "every",
+   "none", "only" or "one", comes from a read in the same run. Count the
+   people apart from test accounts and Google's or Apple's test robots, and
+   name those apart.
+5. **Say what the part does.** When the problem is a control or a feature
+   (a switch, a button, a job), the card says what it does for the person,
+   read from the code, so a reader knows what "it does not work" takes away.
+6. **Look at the whole path: the prognosis.** Before a fix or a choice,
+   follow the person's goal to its end (for a switch that turns on alerts:
+   that an alert reaches the phone, not only that the switch stays on). Say
+   in "Also found" what else stands between the person and what they
+   expected, and whether the fix gives it to them.
+7. **Choose in a few words.** A choice has at most three options. Each
+   option says who does what, and what the people get. One is recommended
+   when Claude can tell.
+8. **Short and whole.** The face of the card (Wrong, Cause, Also found,
+   Next and the choice) has at most 150 words, and the choice at most 70.
+   Nothing is cut in the middle of a word or a sentence: a text that is
+   too long is shortened by Claude before it is saved
+   (`card-words.mjs`), and a cut ends at a whole sentence.
+9. **Claude's proven cause replaces the first guess.** Once the manager
+   proves the cause, its card replaces the watch's lines, and the watch's
+   old idea of a fix leaves the card's face.
+
 ## The shape of a card
 
-1. **What this is about.** Start from high up: which part of the system
-   (a tutorial video, the app, a server job, a store), which language or
-   screen, and what a person sees. One or two sentences.
+1. **What this is about.** Start from high up: who it touches, which part
+   of the system (a tutorial video, the app, a server job, a store), which
+   language or screen, and what that person sees. One or two sentences.
 2. **What is wrong, or what was asked.** Zoom in one step: what goes wrong,
    for whom, and how much. Two or three sentences.
 3. **Why Claude stopped**, on a card that says Claude could not act. Say one
@@ -69,9 +166,29 @@ sentences for the card. For "A person must choose", `plain` lists the
 choices as "1. ... 2. ...", the recommended one first. The technical reason
 stays in `noFix`, which goes under Details.
 
+When Claude wrote a fix and the workflow did not keep it (it changed a file
+that a fix may not change, or it was too big), the issue's card and its
+answer say so first: that Claude wrote a fix, that no pull request was
+made, why in a person's words (the kind of file, never its path), and that
+Claude writes the fix again by itself (up to 3 tries; after that, send a new
+message) (`scripts/user-issues-fix.mjs` `refusalSaid`). When the system left
+out only a part of the fix and kept the rest, the card and the pull request
+start with that part, by the kind of file (`leftOutSaid`). Before 2026-12-14 the card
+showed Claude's "I wrote the fix" and then the workflow's own words,
+`refused the draft fix: it changes .env.development, ...`, which a reader
+could not follow.
+
 ## How the standard is kept
 
-- `scripts/card-words.mjs` holds the rules. The dashboard, the checks of
+- `scripts/card-words.mjs` holds the rules. `peopleProblems` checks a
+  people line: its first sentence names a role (`PEOPLE`), its first two
+  sentences what the person does or owns (`DAILY`), and a case starts
+  with "Let's say". The command line checks the `problem` line of each
+  file with it, and `researchItemProblems` checks a research item's
+  title, `why` and choice.
+- The research team's report is checked in code: after the editor and
+  after the twins lead, one session writes again each item whose words
+  break the standard (`scripts/research-run.mjs` `mend`). The dashboard, the checks of
   what Claude wrote, and the tests use this one file.
 - `apps/admin/test/cardWords.test.ts` reads every fixed text the Tutorial
   videos page builds. A text that breaks the standard fails the test.

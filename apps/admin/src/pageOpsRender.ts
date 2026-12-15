@@ -9,7 +9,7 @@ const installLink = (id) => id ? '<button class="link" data-q="' + esc(id) + '">
 function silentPhones(q) {
   if (!q) return '<p class="muted">Could not read them (the database lacks diag.ops_quiet_accounts).</p>';
   const devices = (a) => Object.entries(a.devices || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => num(n) + ' ' + esc(k)).join(', ');
-  let h = '<p>' + num(q.count) + ' quiet for 3 days while another device of the same person reports.' +
+  let h = '<p>' + num(q.count) + ' sent no diagnostics for 3 days while their work still arrives and another device of the same person reports.' +
     (q.markedCount ? ' ' + num(q.markedCount) + ' more on accounts marked not an issue.' : '') + '</p>';
   if (q.accounts.length) {
     h += table([

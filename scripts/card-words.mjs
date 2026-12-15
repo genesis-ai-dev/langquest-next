@@ -7,7 +7,7 @@
 //   node scripts/card-words.mjs <file.json> [field ...]
 //       Reads the JSON file, finds each string under one of the fields (by default
 //       CARD_FIELDS), and prints each line that breaks the standard, with where it
-//       is. Exits 1 when one does. Claude runs it on what it wrote for a card, and
+//       is. A line of PEOPLE_FIELDS (`problem`, `why`) must also start from the people. Exits 1 when one does. Claude runs it on what it wrote for a card, and
 //       mends its words until it passes.
 //
 // The dashboard, the scripts that check what Claude wrote, and the tests import
@@ -25,10 +25,37 @@ export const LIMITS = { sentence: 25, line: 70 };
  */
 export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml', 'cron', 'endpoint', 'stdout', 'stderr', 'null', 'undefined',
   'boolean', 'enum', 'async', 'webhook', 'repo', 'typecheck', 'lint', 'schema', 'hyperdrive', 'tuple', 'tuples', 'autovacuum', 'dotenvx',
-  'wrangler', 'token', 'patch', 'diff', 'stack trace', 'env var', 'refactor', 'mutex', 'fixture', 'regexp', 'stub', 'mock'];
+  'wrangler', 'token', 'patch', 'diff', 'stack trace', 'env var', 'refactor', 'mutex', 'fixture', 'regexp', 'stub', 'mock',
+  'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'solution', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'plain', 'answer', 'caption'];
+
+/**
+ * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
+ * (Caleb Koster, 2026-12-14, on LAN-380: "ideally the card shouldn't even be that long"). The card he approved had 130.
+ */
+export const CARD_FACE_WORDS = 150;
+
+/** The verdicts of a manager who proved the cause: its card says the cause (docs/card-words.md, "Find, prove and explain the cause"). */
+const PROVEN = ['fix', 'review', 'decision', 'not_a_bug'];
+
+/**
+ * What the card of an issue manager who proved the cause lacks (docs/card-words.md, "Find, prove and explain the cause"):
+ * the card itself, its cause line (`known`), the proof in numbers in it, and a face short enough to read at once.
+ */
+export function causeProblems(fix) {
+  if (!PROVEN.includes(fix.verdict)) return [];
+  const card = fix.card && typeof fix.card === 'object' && !Array.isArray(fix.card) ? fix.card : null;
+  if (!card) return ['card: Missing. You proved the cause: write the card again, with the cause in `known`, as the skill\'s part "The card" says.'];
+  const out = [];
+  const known = String(card.known ?? '').trim();
+  if (!known) out.push('card.known: Missing. Write the cause you proved, then the proof: what the records or a test show, in numbers.');
+  else if (fix.verdict !== 'not_a_bug' && !/\d/.test(known)) out.push('card.known: Gives no proof in numbers. Say how many records, people, phones or versions show the cause, and since when.');
+  const face = [card.problem, card.known, card.also, card.solution, fix.why].reduce((n, t) => n + wordsOf(String(t ?? '')).length, 0);
+  if (face > CARD_FACE_WORDS) out.push(`card: The card shows ${face} words (problem, known, also, solution and why). Use ${CARD_FACE_WORDS} or fewer: keep one fact for each line, and put the rest under Details.`);
+  return out;
+}
 
 /** Words that are the names of things and look like code: allowed. */
 const NAMES = /^(iPhone|iPad|iOS|iPadOS|macOS|eSIM|YouTube|LangQuest|GitHub|TestFlight|WhatsApp|PowerPoint|JavaScript|OpenAI)$/;
@@ -76,6 +103,59 @@ export function cardWordProblems(text, { max = LIMITS.line } = {}) {
   return out;
 }
 
+/**
+ * The people a card starts from (Caleb Koster, 2026-12-14, on LAN-448: "It all comes back to the people and their
+ * data. Every issue must be tied to this."). The roles of LangQuest and of the people around it, and the person who
+ * wants to do harm, for a security card. "A person" alone names no role, so it does not count.
+ * Matched as whole words, any case, with their plural.
+ */
+export const PEOPLE = ['translator', 'reviewer', 'consultant', 'checker', 'back translator', 'coordinator', 'admin', 'organization admin',
+  'team', 'teammate', 'member', 'owner', 'viewer', 'listener', 'reader', 'partner', 'partner program', 'community', 'developer',
+  'person who wants to do harm', 'someone who wants to do harm', 'stranger', 'thief', 'attacker'];
+
+/**
+ * What the people of LangQuest do and own each day: their work and data. A card says which of these a person
+ * would see go wrong or lose. Matched as whole words, any case, with the ending of a plural or a verb ("record" finds "recordings").
+ */
+export const DAILY = ['record', 'recording', 'part', 'passage', 'verse', 'chapter', 'book', 'bible', 'translation', 'translate', 'review', 'check',
+  'feedback', 'note', 'key word', 'question', 'work', 'download', 'upload', 'sync', 'share', 'play', 'listen', 'audio', 'video', 'tutorial',
+  'language', 'project', 'invite', 'join', 'sign in', 'sign-in', 'account', 'password', 'email', 'name', 'phone', 'app', 'export', 'publish',
+  'reference', 'study guide', 'screen', 'dashboard', 'issue', 'fix', 'release', 'update', 'store', 'data', 'privacy', 'notification', 'alert', 'inbox'];
+
+/** The first word of `list` in `text`: whole words, any case, with the endings of a plural or a verb. */
+const said = (list, text) => list.find((w) => new RegExp(`\\b${w.replace(/ /g, '\\s+')}(?:s|es|ed|d|ing|ings|'s|s')?\\b`, 'i').test(text));
+
+/**
+ * What in a card's people line breaks the rule "start from the people" (docs/card-words.md, "Start from the
+ * people"). The first sentence names a role (PEOPLE) and the second at the latest what that person does or owns
+ * each day (DAILY). `letsSay`: the line is a case, so it starts with "Let's say" (a risk that nobody hit yet).
+ * Empty when the line keeps the rule.
+ */
+export function peopleProblems(text, { letsSay = false } = {}) {
+  const t = String(text ?? '').trim();
+  if (!t) return [];
+  const out = [];
+  const [first = '', second = ''] = sentencesOf(t);
+  if (letsSay && !/^let['’]s\s+say\b/i.test(t)) out.push('Does not start with "Let\'s say". Start with a case: "Let\'s say a translator records 30 verses offline..."');
+  if (!said(PEOPLE, first)) out.push(`Names no person in its first sentence. Start from a role: a translator, a reviewer, an admin, a partner, a developer, or a person who wants to do harm.`);
+  if (!said(DAILY, `${first} ${second}`)) out.push('Does not say what the person does or owns in LangQuest. Name the work or the data: recordings, passages, reviews, feedback, a download.');
+  return out;
+}
+
+/** What in a card's title breaks "start from the people": a title names a person, or what people do or own. */
+export function titlePeopleProblems(title) {
+  const t = String(title ?? '').trim();
+  if (!t || said(PEOPLE, t) || said(DAILY, t) || /\bpeople\b|\bperson\b/i.test(t)) return [];
+  return [`Names no person and none of their work. Say what people see or lose ("Translators' recordings ...", "An admin cannot ...").`];
+}
+
+/**
+ * The lines of a card that start from the people, and how: the field, and whether it is a case ("Let's say").
+ * `problem`: a user issue's Wrong line, as the watch and the issue manager write it. `why`: a research item's
+ * "What it means for people" line (a `why` of one word is a reason of WHY_STOPPED, not a line).
+ */
+export const PEOPLE_FIELDS = { problem: { letsSay: false }, why: { letsSay: true } };
+
 /** Whether a text keeps the standard. */
 export const plainEnough = (text, opts) => cardWordProblems(text, opts).length === 0;
 
@@ -99,6 +179,8 @@ export const WHY_STOPPED = {
     youCan: 'Tell Claude again in other words. Say what a viewer must see.', act: 'tell' },
   checksFailed: { label: 'The tests failed', says: 'Claude made the change, but the tests on the change failed. Claude closed the change.',
     youCan: 'Press "Try again". Claude then writes the change again.', act: 'retry' },
+  filmHeld: { label: 'The test film failed', says: 'Claude made the change and filmed the video as a test. The film stopped, or the frame check found a fault. Claude closed the change.',
+    youCan: 'Wait: Claude tries again with the new film, up to 3 times. After that, tell Claude what to do.', act: 'tell' },
   tooSlow: { label: 'The change did not merge in time', says: 'Claude made the change, but the change did not merge within a day. Claude closed the change.',
     youCan: 'Press "Try again".', act: 'retry' },
   safety: { label: 'A safety check stopped it', says: 'Claude made the change, but a safety check stopped the change before the merge.',
@@ -149,6 +231,33 @@ export function whyOfNote(note, app = false) {
   return 'unknown';
 }
 
+/**
+ * What in a research item's words (scripts/agent-research.mjs, .agents/skills/research-team/SKILL.md) breaks the
+ * standard, each as "<tag>.<field>: what to do". The title and "What it means for people" (`why`) start from the
+ * people; `why` is a "Let's say" case, then how it happens. The choice a developer makes (`ask`) says what people
+ * see with each choice. `found` is for a developer and may name files, so it is not checked. A rejected item's
+ * `why` says why it does not touch us: only its words are checked.
+ */
+export function researchItemProblems(item) {
+  if (!item || typeof item !== 'object') return [];
+  const at = (f) => `${item.tag ?? 'item'}.${f}`;
+  const out = [];
+  const add = (f, list) => out.push(...list.map((p) => `${at(f)}: ${p}`));
+  add('title', [...cardWordProblems(item.title, { max: 25 }), ...titlePeopleProblems(item.title)]);
+  add('why', cardWordProblems(item.why, { max: 100 }));
+  if (item.decision !== 'reject') add('why', peopleProblems(item.why, { letsSay: true }));
+  const ask = item.ask && typeof item.ask === 'object' ? item.ask : null;
+  if (ask) {
+    add('ask.why', cardWordProblems(ask.why));
+    for (const [n, c] of (Array.isArray(ask.choices) ? ask.choices : []).entries()) {
+      if (!c || typeof c !== 'object') continue;
+      add(`ask.choices[${n}].label`, cardWordProblems(c.label, { max: 15 }));
+      add(`ask.choices[${n}].then`, cardWordProblems(c.then));
+    }
+  }
+  return out;
+}
+
 /** Every string in a JSON value under one of the fields, with its place ("file[0].problem"). */
 export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   if (Array.isArray(value)) return value.flatMap((v, i) => cardTexts(v, fields, `${at}[${i}]`));
@@ -160,9 +269,24 @@ export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   });
 }
 
-/** The problems in a JSON value's card texts, each as one line: where, then what to do. */
-export function fileProblems(value, fields = CARD_FIELDS) {
-  return cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`));
+/** The issue manager's fix.json (the user-issues skill, "Writing a draft fix"): its verdict is a word of the team's. */
+export const isFixFile = (value) => !!value && typeof value === 'object' && !Array.isArray(value) && typeof value.verdict === 'string';
+
+/**
+ * The problems in a JSON value's card texts, each as one line: where, then what to do. With the people rule (the
+ * default), each line of PEOPLE_FIELDS starts from the people too.
+ */
+export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}) {
+  const fix = isFixFile(value);
+  // The issue manager's `why` stands on the card under "Claude needs your choice" or the reason it waits: card words,
+  // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
+  const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
+    ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
+  if (!people) return words;
+  // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
+  const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
+  return [...words, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

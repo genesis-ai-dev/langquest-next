@@ -1,0 +1,226 @@
+// What reference material downloads for offline, and who chooses it
+// (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md,
+// docs/offline-content-plan.md): a book's download list (MAP-037), the
+// person's own choice on Sync and offline (SYNC-036), and the admins'
+// switches for each type (SETUP-089). Their specs are in 04-map.md,
+// 12-sync-and-offline.md and 09-language-setup.md.
+//
+// One world for the file, apart from the others: SETUP-089 turns a type off
+// for the whole organization, which every list here reads. The local library
+// has no Bible and its FIA guides miss Luke, so the world is the study
+// tests' (study-helpers.ts: the organization's own guides for Luke 15 and
+// John 3, and its own small Bible, "Test Library Bible", with Luke 15's
+// text), with that Bible recommended in Alpha. A Bible the language
+// recommends is a row of its own in a book's list, Bible text.
+import type { Browser, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import type { AccountKey } from './fixture';
+import { back, button, byId, expect, expectToast, tab, test, text } from './support';
+import { headerTitle } from './nav-helpers';
+import { act, device, langAs, useRunWorld } from './reviewing-helpers';
+import { languagePage, referenceLibrary, setup } from './setup-helpers';
+import { offerStudyWorld } from './study-helpers';
+import { openSync, toTab } from './sync-helpers';
+
+const world = useRunWorld('12-offline-content', async (w) => {
+  await offerStudyWorld(w);
+  const admin = await langAs(w, 'ADMIN');
+  await act(admin, () => [{ id: randomUUID(), type: 'v1.ReferenceSet', payload: { itemId: 'ui-test.bible', state: 'recommended' } } as never],
+    'ADMIN recommends the Test Library Bible in Alpha');
+});
+
+const ALL_FOUR = 'Bible text, Bible audio, Study guides and Notes and dictionaries';
+const DOWNLOAD_ALL = /^Download( · .+)?$/;
+
+const closeSheet = (page: Page) => page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 } });
+
+/** A switch in a download list (ContentRows): react-native-web keeps its state on the checkbox inside. */
+const listSwitch = (page: Page, id: string) => byId(page, id).locator('input');
+/** The person's choice on Sync and offline: its words, under Ready for offline. */
+const takeAlong = (page: Page) => text(page, /^Passages you work on download for offline with/);
+
+async function on(browser: Browser, who: AccountKey) {
+  return device(browser, world(), who);
+}
+
+/** Luke, on Alpha's map, once its download button knows how much there is. */
+async function luke(page: Page): Promise<void> {
+  await toTab(page, 'map');
+  await expect.poll(() => headerTitle(page)).toMatch(/^(Progress|Alpha)$/);
+  if (await headerTitle(page) === 'Progress') await button(page, /^Alpha: /).click();
+  await button(page, /^Luke\./).click();
+  await expect.poll(() => headerTitle(page)).toBe('Luke');
+  await expect(byId(page, 'book-offline-download')).toHaveAttribute('aria-label', DOWNLOAD_ALL, { timeout: 60_000 });
+}
+
+/** The book's "Download", until its sheet is up: the button redraws as it counts, and a tap then can be lost. */
+async function downloadSheet(page: Page): Promise<void> {
+  const title = text(page, 'Download Luke for offline?');
+  await expect(async () => {
+    if (!(await title.isVisible())) await byId(page, 'book-offline-download').click({ timeout: 5_000 });
+    await expect(title).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+/**
+ * Back until the Manage tab shows, then to Org home. Not sync-helpers' `toTab`: a language's reference library and the
+ * page under it are both headed "Reference material", and it takes a Back that keeps the heading for a lost tap.
+ */
+async function manage(page: Page): Promise<void> {
+  await expect(async () => {
+    if (!(await tab(page, 'manage').isVisible())) await back(page).click({ timeout: 3_000 });
+    await expect(tab(page, 'manage')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await tab(page, 'manage').click();
+}
+
+/** The organization's reference material, from the Manage tab: Org home, Setup, Reference material. */
+async function orgReference(page: Page): Promise<void> {
+  await manage(page);
+  await expect(text(page, world().orgName)).toBeVisible();
+  await setup(page);
+  await text(page, 'Reference material').click();
+  await expect(byId(page, 'content-types')).toBeVisible();
+}
+
+/** Sync and offline, with Ready for offline open. */
+async function readyForOffline(page: Page): Promise<void> {
+  await openSync(page);
+  // Its button redraws while it counts what is here, and a tap then can be lost.
+  const title = text(page, 'What your passages take along');
+  await expect(async () => {
+    if (!(await title.isVisible())) await byId(page, 'sync-ready').click({ timeout: 5_000 });
+    await expect(title).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+test('MAP-037 A book\'s download list: a type turned off stays behind, and a kept book changes its list', async ({ browser }) => {
+  // A device of its own: what is kept is the device's, and VIEW keeps nothing by default.
+  const { context, page } = await on(browser, 'VIEW');
+  await luke(page);
+  await downloadSheet(page);
+  // Under the recordings, what the passages take along: the Bible Alpha recommends, by its type and name.
+  await expect(text(page, 'Reference material to include')).toBeVisible();
+  const bible = byId(page, 'keep-list-bible-text');
+  await expect(bible).toContainText('Bible text');
+  await expect(bible).toContainText('Test Library Bible');
+  // A row's size is the size it knows, never "or more" (Carl, 2026-12-14).
+  await expect(bible).not.toContainText('or more');
+  await expect(listSwitch(page, 'keep-list-bible-text-switch')).toBeChecked();
+  await byId(page, 'keep-list-bible-text-switch').click();
+  await expect(listSwitch(page, 'keep-list-bible-text-switch')).not.toBeChecked();
+  // The sheet's own Download, the last one on the screen.
+  await page.getByRole('button', { name: DOWNLOAD_ALL }).locator('visible=true').last().click();
+  await expect(text(page, 'Download Luke for offline?')).toBeHidden();
+  // Once nothing is left to come, a kept book can change what it takes along (offline.tsx: a phone shows it then).
+  await expect(byId(page, 'book-offline-change')).toBeVisible({ timeout: 180_000 });
+  await byId(page, 'book-offline-change').click();
+  await expect(text(page, 'What Luke includes')).toBeVisible();
+  await expect(text(page, 'What you turn on downloads now. What you turn off is no longer kept, so this device can clear it.')).toBeVisible();
+  // The book kept the list it was downloaded with. (The Bible's text may be here anyway: a book's document is its text
+  // and names its recordings, so it comes when a passage takes either, and Bible audio was on; offlineModel.ts.)
+  await expect(listSwitch(page, 'keep-change-list-bible-text-switch')).not.toBeChecked();
+  // Turned on and saved: the list says the Bible is here.
+  await byId(page, 'keep-change-list-bible-text-switch').click();
+  await expect(listSwitch(page, 'keep-change-list-bible-text-switch')).toBeChecked();
+  await button(page, 'Save').click();
+  await expectToast(page, 'Saved. This device is updating what it keeps.');
+  await expect(async () => {
+    if (!(await text(page, 'What Luke includes').isVisible())) await byId(page, 'book-offline-change').click({ timeout: 5_000 });
+    await expect(byId(page, 'keep-change-list-bible-text')).toContainText('On this device', { timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
+  await expect(listSwitch(page, 'keep-change-list-bible-text-switch')).toBeChecked();
+  await context.close();
+});
+
+test('SYNC-036 What your passages take along: the person\'s choice, for offline, and the next download starts from it', async ({ browser }) => {
+  const { context, page } = await on(browser, 'VIEW');
+  await readyForOffline(page);
+  // Every type the admins offer; Videos is off in a language until it is turned on (SETUP-089).
+  await expect(takeAlong(page)).toHaveText(`Passages you work on download for offline with: ${ALL_FOUR}.`);
+  await button(page, 'Change what comes').click();
+  // The sheet says it is for offline, and that online all of it still opens (Carl, 2026-12-14).
+  await expect(text(page, /Online, all of it still opens\.$/)).toBeVisible();
+  await expect(text(page, 'A book you already downloaded keeps its own list. Change it on the book.')).toBeVisible();
+  for (const type of ['bible-text', 'bible-audio', 'guides', 'helps']) {
+    await expect(listSwitch(page, `content-mine-list-${type}-switch`), type).toBeChecked();
+  }
+  await expect(byId(page, 'content-mine-list-videos')).toHaveCount(0);
+  // No sizes: the choice is for no passages in particular.
+  await expect(byId(page, 'content-mine-list')).not.toContainText(/\d (KB|MB|GB)|Size not known yet/);
+  for (const type of ['bible-text', 'helps']) {
+    await byId(page, `content-mine-list-${type}-switch`).click();
+    await expect(listSwitch(page, `content-mine-list-${type}-switch`), type).not.toBeChecked();
+  }
+  await closeSheet(page);
+  await expect(takeAlong(page)).toHaveText('Passages you work on download for offline with: Bible audio and Study guides.');
+  // Kept on the device: it is there after a reload.
+  await page.reload();
+  await readyForOffline(page);
+  await expect(takeAlong(page)).toHaveText('Passages you work on download for offline with: Bible audio and Study guides.');
+  // The next book's list starts from it: Bible text starts off.
+  await luke(page);
+  await downloadSheet(page);
+  await expect(byId(page, 'keep-list-bible-text')).toBeVisible();
+  await expect(listSwitch(page, 'keep-list-bible-text-switch')).not.toBeChecked();
+  await button(page, 'Cancel').click();
+  await context.close();
+});
+
+test('SETUP-089 What phones may download for offline: the organization limits, a language narrows, and people follow', async ({ browser }) => {
+  const w = world();
+  const viewer = await on(browser, 'VIEW');
+  await readyForOffline(viewer.page);
+  await expect(takeAlong(viewer.page)).toHaveText(`Passages you work on download for offline with: ${ALL_FOUR}.`);
+
+  // The organization's reference material: every type, under Offline, and words that say it is for offline.
+  const { context: adminContext, page: admin } = await on(browser, 'ADMIN');
+  await orgReference(admin);
+  const row = byId(admin, 'content-types');
+  await expect(row).toContainText('What phones may download for offline');
+  await expect(row).toContainText('Bible text, Bible audio, Study guides, Notes and dictionaries and Videos');
+  await row.click();
+  await expect(text(admin, 'People choose from these types when they download for offline. Online, every type still opens. A type turned off here is off in every language.')).toBeVisible();
+  for (const type of ['bible-text', 'bible-audio', 'guides', 'helps', 'videos']) {
+    await expect(byId(admin, `content-type-${type}`), type).toHaveAttribute('aria-checked', 'true');
+  }
+  // Turned off for the whole organization.
+  await byId(admin, 'content-type-helps').click();
+  await expectToast(admin, 'Notes and dictionaries: no new offline downloads');
+  await expect(byId(admin, 'content-type-helps')).toHaveAttribute('aria-checked', 'false');
+
+  // In Alpha it is off and says who turned it off; Videos is off there until the language turns it on.
+  await closeSheet(admin);
+  await manage(admin);
+  await languagePage(admin, w, 'Alpha');
+  await referenceLibrary(admin);
+  await expect(byId(admin, 'content-types')).toContainText('Bible text, Bible audio and Study guides');
+  await byId(admin, 'content-types').click();
+  await expect(text(admin, 'People choose from these types when they download for offline. Online, every type still opens. Turning a type off stops new downloads; what a phone has stays.')).toBeVisible();
+  await expect(byId(admin, 'content-type-helps')).toHaveAttribute('aria-checked', 'false');
+  await expect(byId(admin, 'content-type-helps')).toContainText(`Turned off by ${w.orgName}`);
+  // A language cannot turn on what the organization turned off.
+  await expect(byId(admin, 'content-type-helps')).toHaveAttribute('aria-disabled', 'true');
+  await expect(byId(admin, 'content-type-videos')).toHaveAttribute('aria-checked', 'false');
+  await expect(byId(admin, 'content-type-videos')).not.toContainText('Turned off by');
+
+  // The viewer's phone follows: Notes and dictionaries is no longer theirs to take along.
+  await expect(takeAlong(viewer.page)).toHaveText('Passages you work on download for offline with: Bible text, Bible audio and Study guides.', { timeout: 60_000 });
+
+  // The language turns Videos on, and off again.
+  await byId(admin, 'content-type-videos').click();
+  await expectToast(admin, 'Videos: phones may download it for offline');
+  await expect(byId(admin, 'content-type-videos')).toHaveAttribute('aria-checked', 'true');
+  await byId(admin, 'content-type-videos').click();
+  await expect(byId(admin, 'content-type-videos')).toHaveAttribute('aria-checked', 'false');
+  await closeSheet(admin);
+
+  // Back on for the organization, and the viewer's list has it again.
+  await orgReference(admin);
+  await byId(admin, 'content-types').click();
+  await byId(admin, 'content-type-helps').click();
+  await expectToast(admin, 'Notes and dictionaries: phones may download it for offline');
+  await expect(takeAlong(viewer.page)).toHaveText(`Passages you work on download for offline with: ${ALL_FOUR}.`, { timeout: 60_000 });
+  await adminContext.close();
+  await viewer.context.close();
+});

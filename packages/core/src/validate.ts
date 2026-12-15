@@ -1,3 +1,4 @@
+import { contentTypeIdReads } from './contentTypes';
 import { SHOWN, type AnyEvent } from './events';
 import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
@@ -156,6 +157,10 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('languageId') ?? bool('removed');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
+    case 'v1.OrgContentTypeOffered':
+    case 'v1.ContentTypeOffered':
+      // A plain word, of this build's types or a later one's (contentTypes.ts `contentTypeIdReads`).
+      return (contentTypeIdReads(p['type']) ? null : 'type must be a type of reference material: a short lowercase word') ?? bool('offered');
     case 'v1.OrgKeyTermFieldDefined':
       return addedField();
     case 'v1.OrgKeyTermFieldOptionSet':

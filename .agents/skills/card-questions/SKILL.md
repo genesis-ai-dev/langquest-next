@@ -20,6 +20,15 @@ and when Claude cannot act, say the plain reason and the one action that
 Caleb can take. `node scripts/card-words.mjs <file.json>` lists the lines
 that break it.
 
+Tie every answer to the people and their data (Caleb Koster, 2026-12-14:
+"It all comes back to the people and their data."). After the result,
+say who it touches and how: which role (a translator, a reviewer, an
+organization admin, a partner program, a developer of the team), doing
+which daily work in LangQuest, sees or loses what. A cost or a number is
+also about people: who pays, who waits, whose work grows. Give a case
+when it helps: "Let's say a team of 12 translators records 200 verses a
+day ...". Files and lines come last.
+
 ## What you get
 
 `.questions/questions.json` is a list. Each question has:
@@ -60,7 +69,11 @@ that break it.
    phone it is. The store review account (and Google Play's robot that signs
    in with it on every Android build), Claude's test account and developers'
    builds are not people in the field (`docs/diagnostics.md`, "Who hit it").
-5. When the answer needs public facts (a price, a plan's limits, a
+5. When the answer says why something happens, say whether the cause is
+   proven, with the proof in numbers, or what is still not shown and what
+   would show it (docs/card-words.md, "Find, prove and explain the
+   cause"). Never write a guess as a cause.
+6. When the answer needs public facts (a price, a plan's limits, a
    provider's choices), do not guess and do not answer from memory. Put what
    to look up in `web` (below). A second step, with the web, finishes the
    answer from your draft.
@@ -81,8 +94,9 @@ Write `.questions/answers.json` and nothing else:
 
 - `answer`: 1 to 8000 characters. Write for the admin, in ASD-STE100
   Simplified Technical English: short sentences, active voice, one name for
-  each thing, no idioms. The result first, in one sentence. Then the facts
-  that back it, with numbers. Then what to do, as numbered steps, one action
+  each thing, no idioms. The result first, in one sentence. Then who it
+  touches and what they see or lose (part "Words on the dashboard"). Then
+  the facts that back it, with numbers. Then what to do, as numbered steps, one action
   in each step. Put a command or a file path in a block of code. Name a file
   of the code as `path:line`.
 - `web`: null, or what the second step must look up on public web pages, in

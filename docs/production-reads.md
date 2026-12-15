@@ -110,9 +110,14 @@ token, and the gate still holds every read to agent_reader, read only.
 
 A step stops the relay after Claude, and before any Claude that has the web
 (`WebFetch`, `WebSearch`), so that a read cannot reach a web page. The relay
-also stops itself after an hour. `scripts/prodReadRelay.test.ts` checks both
-workflows for this
+also stops itself after an hour (`RELAY_MINUTES`; the fix job sets 150).
+`scripts/prodReadRelay.test.ts` checks both workflows for this
 (`docs/decisions/2026-11-24-agent-teams-read-production-while-claude-runs.md`).
+One Claude reads while it has the web: the issue manager, which works as
+its own Linux user behind a firewall, searches the web and opens only the
+sites of a list (`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`,
+docs/agent-team.md "The manager's machine"). It runs its copy as
+`node /srv/agent/tools/prod-read.mjs`.
 
 | Job | Claude that reads |
 |---|---|

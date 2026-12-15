@@ -14,6 +14,7 @@ import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './
 import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage';
 import { KeptLines, lineRow } from './keptLines';
 import { CutGoneError, KeptFill, type FillRows } from './keptFill';
+import { sweepHiddenRows } from './keptSweep';
 import { MemoryStore } from './memoryStore';
 import type { KeptRecord } from './types';
 import { Checkpoints, CopyMark, KEPT_CHECKPOINT_FORMAT, SnapshotPieces } from './checkpoints';
@@ -254,8 +255,28 @@ export class SyncClient<S = LanguageState> {
         // what a fill of before says is still to come belongs to a checkpoint that build dropped (decisions.md 147).
         await this.commit({ meta: this.fill.clear() });
       }
-      return this.foldLocal(snapshot, { started, readMs, staleSeq, reason });
+      const state = await this.foldLocal(snapshot, { started, readMs, staleSeq, reason });
+      this.sweepKept();
+      return state;
     });
+  }
+
+  private sweeping: Promise<number> = Promise.resolve(0);
+
+  /**
+   * Delete, in the background, the rows a `clear` or `replaceFrom` hid: the writes above only hide a language's
+   * old rows, and the store deletes them a few hundred a write, with a pause between, so neither this open nor
+   * any other save waits for them (LAN-385). Each load starts it, so a sweep cut short by a restart goes on.
+   */
+  private sweepKept(): void {
+    if (!this.kept) return;
+    this.sweeping = sweepHiddenRows(this.opts.store, { ...(this.opts.sweepPauseMs !== undefined ? { pauseMs: this.opts.sweepPauseMs } : {}) })
+      .catch((err: unknown) => { this.opts.diag?.expected('kept sweep', errorName(err), diagCodeOf(err), this.stream()); return 0; });
+  }
+
+  /** The sweep the last load started, ended: how many hidden rows it deleted (tests). */
+  keptSwept(): Promise<number> {
+    return this.sweeping;
   }
 
   /** The end of a load: fold the local log onto `snapshot` (or from empty), bring in what a language kept on disk needs, keep it, record it, publish. */
@@ -484,7 +505,9 @@ export class SyncClient<S = LanguageState> {
    * partial. A redaction waiting on the old checkpoint waits no more: it is
    * gone, and `snapshotMinSeq` still turns away a snapshot from before it.
    * The rows a language keeps on disk and every line came from this
-   * checkpoint, so they go with it (decisions.md 143).
+   * checkpoint, so they go with it (decisions.md 143): hidden in this write,
+   * and deleted after it in the background (`sweepKept`), since deleting a
+   * big language's rows here held the open for seconds (LAN-385).
    */
   private async dropStaleCheckpoint(copyLost = false): Promise<void> {
     await this.commit({

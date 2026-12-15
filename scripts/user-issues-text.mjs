@@ -25,9 +25,17 @@ export const redact = (text) => String(text ?? '').replace(ADDRESSES, '[address]
  */
 export const lines = (t) => String(t ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '  ').replace(/[ \u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n');
 
+/**
+ * A text cut to its most characters, addresses out. A card shows the words, so a cut ends at the last whole sentence
+ * that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in its first third
+ * is cut in a word, with "…".
+ */
 export const cut = (text, max) => {
   const t = redact(text).trim();
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? ', '.\n', '!\n', '?\n'].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
 };
 
 /** The kinds an issue says it is about: its "Kinds" lines, as issueDescription writes them. */

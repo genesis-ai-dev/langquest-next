@@ -75,12 +75,35 @@ export function offlineOptions(
   return out.filter((o) => o.doc?.offline === 'allowed');
 }
 
-/** The book documents of the options for the books the scope's passages are in (a source lists every book it has). */
-export function bookHashesFor(scope: Iterable<string>, options: readonly SourceOption[]): Set<string> {
+/**
+ * The Bibles whose text Bible Brain gives, for kept passages to read ahead (helps/helpsAhead.ts): of `library`
+ * (`offlineOptions`), LangQuest's editions from Bible Brain whose document says phones may keep them (the seed found
+ * FCBH's `/download` allows their text and their audio), and of `picks`, the person's own whose last answer from the
+ * Worker allows their text. A library Bible's own text is its books' documents, which the Bible pass brings.
+ */
+export function textAheadOptions(library: readonly SourceOption[], picks: readonly SourceOption[]): SourceOption[] {
+  return [
+    ...library.filter((o) => o.doc?.provider.kind === 'biblebrain' && o.doc.offline === 'allowed'),
+    ...picks.filter((o) => o.kind === 'biblebrain' && !!o.bible?.offline.text)
+  ];
+}
+
+/**
+ * Does this passage take this Bible along: its text, or its recordings? What each kept passage's
+ * choice says (docs/offline-content-plan.md section 2); absent, every passage takes every Bible.
+ */
+export type Takes = (unitId: string, o: SourceOption, what: 'text' | 'audio') => boolean;
+
+/**
+ * The book documents of the options for the books the scope's passages are in (a source lists every book it has): only
+ * of a Bible the passage takes the text or the recordings of, since a book's document is its text and names its recordings.
+ */
+export function bookHashesFor(scope: Iterable<string>, options: readonly SourceOption[], takes?: Takes): Set<string> {
   const out = new Set<string>();
   for (const unitId of scope) {
     const book = unitCoordinates(unitId)?.book;
     for (const o of options) {
+      if (takes && !takes(unitId, o, 'text') && !takes(unitId, o, 'audio')) continue;
       const h = book ? o.doc?.books.find((b) => b.book === book)?.doc : undefined;
       if (h) out.add(h);
     }
@@ -126,16 +149,19 @@ export function wantedChapters(scope: Iterable<string>, options: readonly Source
  * document they need is not on this device and could not be read
  * (`readFailed`); their button must not call them ready. A document the
  * server answered without is not there at all, and wants nothing. A passage
- * with no place in the Bible wants nothing whatever is read.
+ * with no place in the Bible wants nothing whatever is read. `takes`: a
+ * passage wants the recordings only of the Bibles its choice includes.
  */
 export function wantsByUnit(
-  scope: Iterable<string>, options: readonly SourceOption[], docs: ReadonlyMap<string, unknown>, readFailed: { sources: boolean; books: boolean }
+  scope: Iterable<string>, options: readonly SourceOption[], docs: ReadonlyMap<string, unknown>, readFailed: { sources: boolean; books: boolean },
+  takes?: Takes
 ): { wants: Want[]; perUnit: Map<string, string[]>; unknown: Set<string> } {
   const wants = new Map<string, Want>();
   const perUnit = new Map<string, string[]>();
   const unknown = new Set<string>();
   for (const unitId of scope) {
-    const mine = wantedChapters([unitId], options, docs);
+    const taken = takes ? options.filter((o) => takes(unitId, o, 'audio')) : options;
+    const mine = wantedChapters([unitId], taken, docs);
     perUnit.set(unitId, [...new Set(mine.map((w) => w.key))]);
     for (const w of mine) if (!wants.has(w.key)) wants.set(w.key, w);
     const book = unitCoordinates(unitId)?.book;
@@ -145,7 +171,17 @@ export function wantsByUnit(
       const h = o.doc?.provider.kind === 'library' ? o.doc.books.find((b) => b.book === book)?.doc : undefined;
       return !!h && !docs.has(h);
     };
-    if (readFailed.books && options.some(bookMissing)) unknown.add(unitId);
+    if (readFailed.books && taken.some(bookMissing)) unknown.add(unitId);
   }
   return { wants: [...wants.values()], perUnit, unknown };
+}
+
+/**
+ * The chapters to free when a person removes a Bible's recordings from what they keep, or lets a book go
+ * (docs/offline-content-plan.md section 2, "A kept book can change"): those this language wanted when last worked
+ * out (`before`) and wants no longer (`now`), unless another language on this phone still wants them (`others`).
+ * Never a chapter this language did not itself want before: another language's files are its own to free.
+ */
+export function keysToFree(before: Iterable<string>, now: ReadonlySet<string>, others: ReadonlySet<string>): string[] {
+  return [...new Set(before)].filter((k) => !now.has(k) && !others.has(k));
 }

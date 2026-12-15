@@ -322,12 +322,13 @@ export function Pills(props: { children: ReactNode }) {
 export function CheckRow(props: { label: string; sub?: string; checked: boolean; onToggle: () => void; onPlay?: () => void; playLabel?: string; last?: boolean; disabled?: boolean; detail?: string;
   /** What help mode says the play button does. */ playHelp?: string;
   /** Draws `sub` in the style given, as the caller needs it: an organization it names with its blue check (verified/VerifiedSeal.tsx OrgLine, decisions.md 173). */ drawSub?: (style: StyleProp<TextStyle>) => ReactNode;
-  /** Words someone searched for: lit where they appear in the label. */ highlight?: string }) {
+  /** Words someone searched for: lit where they appear in the label. */ highlight?: string;
+  /** Under the row's words and apart from its tap, as a switch row's: a licence's name, which opens its own details. */ below?: ReactNode }) {
   const onToggle = useHelpSpot(props.label, props.detail ?? (props.checked ? t('admin.checkRow.offered') : t('admin.checkRow.notOffered')), props.onToggle);
   const playLabel = props.playLabel ?? t('admin.checkRow.hear', { name: props.label });
   const onPlay = useHelpSpot(playLabel, props.playHelp, props.onPlay);
-  return (
-    <View style={[styles.checkLine, !props.last && styles.rowBorder]}>
+  const line = (
+    <View style={[styles.checkLine, !props.last && !props.below && styles.rowBorder]}>
       <Pressable onPress={onToggle.onPress} disabled={props.disabled} accessibilityRole="checkbox" {...a11yState({ checked: props.checked, disabled: !!props.disabled }, 'checkbox')}
         // The web reads its state from aria-* (react-native-web ignores accessibilityState there).
         aria-checked={props.checked} aria-disabled={!!props.disabled}
@@ -348,6 +349,14 @@ export function CheckRow(props: { label: string; sub?: string; checked: boolean;
           <HelpBadge spot={onPlay} />
         </Pressable>
       ) : null}
+    </View>
+  );
+  if (!props.below) return line;
+  return (
+    <View style={[styles.switchRowBox, !props.last && styles.rowBorder]}>
+      {line}
+      {/* Lined up with the words, past the tick box. */}
+      <View style={[styles.switchBelow, { paddingLeft: space.lg + 28 + space.md }]}>{props.below}</View>
     </View>
   );
 }
