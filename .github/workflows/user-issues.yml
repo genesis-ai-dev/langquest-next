@@ -412,7 +412,11 @@ jobs:
           FIX_OUT: ${{ runner.temp }}/fix-out
           FIX_PRIVATE: ${{ runner.temp }}/private.json
           FIX_NOTES: ${{ runner.temp }}/notes.json
-        run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues
+        # The helpers run as root: a folder one of them made in the checkout's .git must not stop this step from
+        # saving the fix (LAN-385, 2026-12-14: the phone helper's objects did, and the fix was lost).
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "$GIT_DIR"
+          node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: user-issue-fix-${{ matrix.issue }}

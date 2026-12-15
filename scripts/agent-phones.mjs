@@ -90,10 +90,17 @@ async function gh(method, path, body) {
   return text ? JSON.parse(text) : null;
 }
 
-/** The manager's change: a diff of its copy against the job's checkout, with an index of the helper's own. */
+/**
+ * The manager's change: a diff of its copy against the job's checkout, with an index and an object folder of the
+ * helper's own. This helper runs as root: an object it wrote into the checkout's .git would make a folder there
+ * that the job's own user cannot write, and the step that saves the fix then failed and lost it (LAN-385,
+ * 2026-12-14). It reads the checkout's objects and writes none.
+ */
 function managerChange(n) {
   const index = join(process.env.RUNNER_TEMP || '/tmp', `phone-index-${n}`);
-  const env = { ...process.env, GIT_DIR: process.env.BASE_GIT, GIT_WORK_TREE: join(AGENT_ROOT, 'repo'), GIT_INDEX_FILE: index };
+  const objects = join(process.env.RUNNER_TEMP || '/tmp', `phone-objects-${n}`);
+  mkdirSync(objects, { recursive: true });
+  const env = { ...process.env, GIT_DIR: process.env.BASE_GIT, GIT_WORK_TREE: join(AGENT_ROOT, 'repo'), GIT_INDEX_FILE: index, GIT_OBJECT_DIRECTORY: objects, GIT_ALTERNATE_OBJECT_DIRECTORIES: join(process.env.BASE_GIT, 'objects') };
   const git = (args) => {
     const r = spawnSync('git', ['-c', 'safe.directory=*', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: join(AGENT_ROOT, 'repo'), env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) throw new Error(`git ${args[0]}: ${String(r.stderr).trim().slice(0, 200)}`);
@@ -110,6 +117,7 @@ function managerChange(n) {
     return git(['diff', '--cached', '--binary', 'HEAD']);
   } finally {
     rmSync(index, { force: true });
+    rmSync(objects, { recursive: true, force: true });
   }
 }
 

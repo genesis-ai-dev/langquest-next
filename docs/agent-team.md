@@ -296,6 +296,11 @@ never "started a try":
   the rest of the fix goes on as a draft a developer reads, and the card and
   the pull request start with what was left out (`partsLeftOut`,
   `leftOutSaid`). Before 2026-12-14 one such file cost the whole fix.
+- The helpers that run as root (the phone helper) never write into the
+  checkout's `.git`: the phone helper keeps its git objects in a folder of
+  its own, and the step that saves the fix first gives `.git` back to the
+  job's user. Before 2026-12-14 a phone check made that step fail, and the
+  whole fix was lost.
 - The workflow still does not keep the fix (it is too big, or a path is
   odd): the record says why in a person's words (reason `paths`), and the
   plan hands the fix back to Claude with the reason at the next run, up to 3
