@@ -257,13 +257,15 @@ export function choicesOf(raw) {
 export function cardOf(raw) {
   if (!isObj(raw)) return null;
   const also = cut(redact(text(raw.also)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(also ? { also } : {}) };
+  // How Claude knows the fix works, in plain words (2026-12-15, LAN-378): the card's "Fix · proven" line.
+  const proven = cut(redact(text(raw.proven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(proven ? { proven } : {}), ...(also ? { also } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
 /** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
 export function cardText(card) {
-  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['Also found', card.also], ['The fix', card.solution]]
+  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['Also found', card.also], ['The fix', card.solution], ['How Claude knows the fix works', card.proven]]
     .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
 }
 

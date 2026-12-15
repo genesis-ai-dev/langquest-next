@@ -125,6 +125,10 @@ approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
 above, and "a dashboard card should show the before and after images and
 await approval from a dev"
 (docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+Since 2026-12-15 every fix that waits on a developer has the button, named
+"Merge pull request N", with or without pictures, under the manager's line
+"What the fix changes" for people
+(docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md).
 
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager runs the steps itself on its

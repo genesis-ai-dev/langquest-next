@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -109,6 +109,23 @@ describe('the checks that make Claude mend its words', () => {
     expect(causeProblems({ verdict: 'not_a_bug', card: { ...card, known: 'The switch does what it is meant to do.' } })).toEqual([]);
     expect(causeProblems({ verdict: 'decision', card })).toEqual([]);
     expect(causeProblems({ verdict: 'decision', card: { ...card, also: 'word '.repeat(CARD_FACE_WORDS) } })[0]).toMatch(/^card: The card shows \d+ words/);
+  });
+
+  it('holds the fix line of a change to what changes for the people, never how it gets in (LAN-295, 2026-12-15)', () => {
+    const card = { problem: 'An admin of the team sees a warning on the ops dashboard every day.', known: 'Since Dec 1, 121 upload runs stopped only at a YouTube limit.' };
+    // LAN-295's line, as the issue manager wrote it: no person, and the line of LAN-385 says how it gets in.
+    expect(fixWordsProblems('Count a stop at a YouTube limit as a full run. A failed upload still gives the warning.')[0]).toMatch(/^Names no person/);
+    expect(fixWordsProblems('An admin sees old recordings go at once. A developer reads the change first.')).toEqual([
+      'Says how the fix gets in (a merge, a review, a wait). The card says that beside it: say only what changes for the people.']);
+    expect(fixWordsProblems('An admin sees the upload warning only when a tutorial video upload fails.')).toEqual([]);
+    expect(fileProblems({ verdict: 'review', card: { ...card, solution: 'Count a stop at a YouTube limit as a full run.' } }).some((x) => x.startsWith('card.solution: Names no person'))).toBe(true);
+    const proven = 'A new test runs a morning of uploads that stops at the daily limit. The test fails without the fix and passes with it.';
+    expect(fileProblems({ verdict: 'review', card: { ...card, proven, solution: 'An admin sees the upload warning only when a video upload fails.' } }).filter((x) => x.startsWith('card.'))).toEqual([]);
+    // How Claude knows the fix works is on every card with a change (LAN-378, 2026-12-15).
+    expect(fileProblems({ verdict: 'fix', card: { ...card, solution: 'An admin sees the upload warning only when a video upload fails.' } })).toContain(
+      'card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show.');
+    // A choice is not a change: its line names the choice.
+    expect(fileProblems({ verdict: 'decision', why: 'An admin chooses: a larger plan, or fewer videos.', card: { ...card, solution: 'Choose a larger plan.' } }).filter((x) => x.startsWith('card.solution'))).toEqual([]);
   });
 
   it('lists a tutorial suggestion\'s words that break the standard, but not its part for the fix', () => {
