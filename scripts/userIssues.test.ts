@@ -198,7 +198,7 @@ describe('user-issues.mjs', () => {
     const look = watchSteps.findIndex((s) => s.includes('anthropics/claude-code-action'));
     expect(watchSteps.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(look);
     expect(watchSteps.find((s) => s.includes('file .user-issues'))).toContain('GIT_DIR: ${{ runner.temp }}/base.git');
-    expect(jobs['fix']).toContain('run: node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
+    expect(jobs['fix']).toContain('node "$RUNNER_TEMP/watch/user-issues.mjs" fix-patch .user-issues');
     // Each manager has a machine of its own and a coding thread's time, so the issues of a run go side by side.
     expect(jobs['fix']).toContain('max-parallel: 3');
     // The checks hold no secret and share no cache that the patch could write to; setup-node caches on

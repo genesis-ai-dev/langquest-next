@@ -83,6 +83,20 @@ describe('the workflows', () => {
     expect(fix).toContain('sudo install -m 644 "$RUNNER_TEMP/watch/agent-phone.mjs" /srv/agent/tools/phone.mjs');
     expect(fix).toContain('/srv/agent/tools/phone.mjs start');
   });
+
+  it('never leaves a folder in the checkout\'s .git that the step that saves the fix cannot write', () => {
+    // LAN-385, 2026-12-14: the helper, as root, wrote objects into base.git, and the patch step's git add failed.
+    const helper = read('scripts/agent-phones.mjs');
+    const change = helper.slice(helper.indexOf('function managerChange'), helper.indexOf('async function findRun'));
+    expect(change).toContain('GIT_OBJECT_DIRECTORY: objects');
+    expect(change).toContain("GIT_ALTERNATE_OBJECT_DIRECTORIES: join(process.env.BASE_GIT, 'objects')");
+    expect(change).toContain('rmSync(objects, { recursive: true, force: true })');
+    const yml = read('.github/workflows/user-issues.yml');
+    const fix = yml.slice(yml.indexOf('\n  fix:\n'), yml.indexOf('\n  check:\n'));
+    const patch = fix.split(/\n {6}- /).find((s) => s.includes('fix-patch .user-issues')) ?? '';
+    expect(patch.indexOf('sudo chown -R "$(id -u):$(id -g)" "$GIT_DIR"')).toBeGreaterThan(-1);
+    expect(patch.indexOf('sudo chown')).toBeLessThan(patch.indexOf('fix-patch .user-issues'));
+  });
 });
 
 describe('the Linear read', () => {
