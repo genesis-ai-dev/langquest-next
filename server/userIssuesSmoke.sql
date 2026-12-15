@@ -1052,4 +1052,33 @@ begin
 end $$;
 rollback to savepoint lessons;
 
+-- Migration 20261215234500_nightly_kinds.sql: a nightly test's failure is a kind of the watch, filed under its own
+-- issue, and the fix team takes it in the order as an issue Claude never tried.
+savepoint nightly;
+set local role service_role;
+do $$
+declare
+  v jsonb;
+begin
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/990',
+    'looked', jsonb_build_array(jsonb_build_object('key', 'nightly:LAN-990', 'verdict', 'filed', 'issue', 'LAN-990', 'issueUrl', 'https://linear.app/x/issue/LAN-990',
+      'people', 0, 'count', 1, 'title', 'The nightly test "SETUP-075 A flow" fails on the phone'))));
+  v := public.ops_user_issue_order();
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'issue' = 'LAN-990' and x->>'from' = 'untried'), 'the nightly failure waits for the fix team: %', v;
+  -- An issue Claude found elsewhere (label "Found by Claude") takes the same path.
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/992',
+    'looked', jsonb_build_array(jsonb_build_object('key', 'found:LAN-992', 'verdict', 'filed', 'issue', 'LAN-992', 'issueUrl', 'https://linear.app/x/issue/LAN-992',
+      'people', 0, 'count', 1, 'title', 'Old recordings play no sound on the web'))));
+  v := public.ops_user_issue_order();
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'issue' = 'LAN-992' and x->>'from' = 'untried'), 'the found issue waits for the fix team: %', v;
+  begin
+    perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/991',
+      'looked', jsonb_build_array(jsonb_build_object('key', 'tonight:LAN-991', 'verdict', 'filed', 'issue', 'LAN-991', 'issueUrl', 'https://linear.app/x/issue/LAN-991', 'people', 0, 'count', 1))));
+    assert false, 'a family the table does not know';
+  exception when check_violation or sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+rollback to savepoint nightly;
+
 rollback;

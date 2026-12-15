@@ -169,7 +169,7 @@ export const ISSUE_LOGIC = String.raw`
  * A person who sent it wins over every other key: a report the watch added to an issue it filed for a
  * phone's records keeps "A person sent it", though its key does not come first.
  */
-const ISSUE_SOURCES = { job: 'Server jobs', worker: 'Web traffic', feedback: 'A person sent it', ops: 'The ops dashboard' };
+const ISSUE_SOURCES = { job: 'Server jobs', worker: 'Web traffic', feedback: 'A person sent it', ops: 'The ops dashboard', nightly: 'The nightly tests', found: 'Claude found it' };
 const PHONE_FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot'];
 function issueSource(keys) {
   if ((keys || []).some((k) => String(k).startsWith('feedback:'))) return ISSUE_SOURCES.feedback;
