@@ -77,7 +77,7 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
       const kept: BibleBrainKept = (type, c) =>
         (type === 'bible-text' ? textKept(c.fileset, c.book, c.chapter) : !!keptAudio(store, bbKey(c.fileset, c.book, c.chapter)));
       const ask = { org, state, unitIds: units.split('\n'), bibles, guides };
-      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept });
+      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept, bibleBrain });
       if (live) setParts({ key, parts: found });
     };
     run().catch((e: unknown) => { noteExpected('content list', e); if (live) setParts({ key, parts: [] }); });

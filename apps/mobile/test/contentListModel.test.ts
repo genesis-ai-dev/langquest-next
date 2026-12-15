@@ -3,7 +3,9 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
-import { askedDocs, askedItems, fromTeammate, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart } from '../src/study/contentListModel';
+import {
+  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart
+} from '../src/study/contentListModel';
 import { keysToFree } from '../src/sources/offlineModel';
 
 // A download's list (docs/offline-content-plan.md section 2): the items the passages have, under the
@@ -97,6 +99,26 @@ describe('the items a request has', () => {
     ]);
   });
 
+  it("keeps a Bible Brain Bible in the list, with no chapters, when the passages' verses cannot be placed", () => {
+    const found = ask({ unitIds: ['unit-without-coordinates'], bibles: [{ itemId: 'web', name: 'WEB', hash: H('6') }, { itemId: 'pick', name: 'Pick', biblebrain: true, keep: true, text: { NT: 'P' }, books: ['MAT'] }] });
+    expect(found.items.filter((i) => i.kind === 'source')).toEqual([
+      { itemId: 'web', name: 'World English Bible', kind: 'source', docs: [], unsized: true },
+      { itemId: 'pick', name: 'Pick', kind: 'source', docs: [], unsized: true }
+    ]);
+  });
+
+  it("gives each Bible Brain chapter its verses where the template's numbering is read, for its text's size", () => {
+    const state = { ...emptyLanguageState(), template: reg({ docHash: H('t') }) } as unknown as ReturnType<typeof emptyLanguageState>;
+    const more = new Map<string, unknown>([
+      [H('t'), { format: 'template@2', structure: 'bible', bible: { versification: H('n') } }],
+      [H('n'), { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { GEN: [31, 25, 24] }, mappedVerses: {} }]
+    ]);
+    const found = ask({ state, get: (h) => (h && more.has(h) ? (more.get(h) as LibraryDoc) : get(h)), bibles: [{ itemId: 'web', name: 'WEB', hash: H('6') }] });
+    expect(found.items.find((i) => i.itemId === 'web')!.chapters).toEqual({
+      'bible-text': [{ fileset: 'ENGWEBO_ET', book: 'GEN', chapter: 1, verses: 31 }, { fileset: 'ENGWEBO_ET', book: 'GEN', chapter: 2, verses: 25 }, { fileset: 'ENGWEBO_ET', book: 'GEN', chapter: 3, verses: 24 }]
+    });
+  });
+
   it("takes the part of a book of notes the passages are in, a dictionary's index and the articles on their verses, and a list of key words whole", () => {
     const { items, toRead } = ask();
     const by = (id: string) => items.find((i) => i.itemId === id)!.docs.map((d) => d.hash);
@@ -175,7 +197,7 @@ describe('what is still to fetch of each', () => {
     };
     // All its text is here, and one of its two recordings.
     const kept = (type: 'bible-text' | 'bible-audio', c: { chapter: number }) => type === 'bible-text' || c.chapter === 1;
-    const parts = listParts([item], new Map(), kept);
+    const parts = listParts([item], new Map(), { kept });
     expect(parts).toEqual([
       { type: 'bible-text', itemId: 'web', name: 'WEB', size: { bytes: 0, files: 0, unsized: 0 } },
       { type: 'bible-audio', itemId: 'web', name: 'WEB', size: null }
@@ -183,6 +205,50 @@ describe('what is still to fetch of each', () => {
     expect(listRows(parts, NO_CHOICE, () => true).map((r) => [r.key, rowSizeWords(r)])).toEqual([['bible-text', 'On this device'], ['bible-audio', 'Size not known yet']]);
     // Asked of no phone, nothing is known to be here.
     expect(listParts([item], new Map()).map((p) => p.size)).toEqual([null, null]);
+  });
+
+  describe("a Bible Brain Bible's size before it comes", () => {
+    const web: AskedItem = {
+      itemId: 'web', name: 'WEB', kind: 'source', docs: [], unsized: true,
+      chapters: {
+        'bible-text': [{ fileset: 'T', book: 'GEN', chapter: 1, verses: 30 }, { fileset: 'T', book: 'GEN', chapter: 2 }, { fileset: 'T', book: 'EXO', chapter: 1 }],
+        'bible-audio': [{ fileset: 'A', book: 'GEN', chapter: 1 }, { fileset: 'A', book: 'GEN', chapter: 2 }, { fileset: 'A', book: 'GEN', chapter: 3 }]
+      }
+    };
+
+    it('asks each book once, and none whose chapters are all here', () => {
+      const kept = (type: 'bible-text' | 'bible-audio', c: { book: string }) => type === 'bible-text' && c.book === 'EXO';
+      expect(bibleBrainBooks([web, web], kept)).toEqual([{ type: 'bible-text', fileset: 'T', book: 'GEN' }, { type: 'bible-audio', fileset: 'A', book: 'GEN' }]);
+      expect(bibleBrainBooks([{ ...web, unsized: false, fixed: 'onlineOnly' }])).toEqual([]);
+    });
+
+    it('sums the recordings FCBH lists exactly, and says about how large the text is from its verses', () => {
+      const size = bibleBrainSizes([
+        { type: 'bible-audio', fileset: 'A', book: 'GEN', chapters: [{ chapter: 1, bytes: 2_000_000 }, { chapter: 2, bytes: 1_000_000 }, { chapter: 3, bytes: 1_500_000 }] },
+        // A chapter of 20 verses measured 10 KB: half a KB a verse.
+        { type: 'bible-text', fileset: 'T', book: 'GEN', sample: { chapter: 1, verses: 20, bytes: 10_240 } },
+        { type: 'bible-text', fileset: 'T', book: 'EXO', sample: { chapter: 1, verses: 22, bytes: 11_000 } }
+      ]);
+      const parts = listParts([web], new Map(), { kept: (type, c) => type === 'bible-audio' && c.chapter === 3, size });
+      expect(parts).toEqual([
+        // 30 verses at half a KB, a chapter with no verse count as large as the one measured, and Exodus's measured chapter.
+        { type: 'bible-text', itemId: 'web', name: 'WEB', size: { bytes: 15_360 + 10_240 + 11_000, files: 3, unsized: 0 }, about: true },
+        // Chapter 3 is here: 3 MB still to fetch.
+        { type: 'bible-audio', itemId: 'web', name: 'WEB', size: { bytes: 3_000_000, files: 2, unsized: 0 } }
+      ]);
+      const rows = listRows(parts, NO_CHOICE, () => true);
+      expect(rows.map((r) => rowSizeWords(r))).toEqual(['About 36 KB', '2.9 MB']);
+    });
+
+    it('says the part it knows alone where FCBH lists no size for a chapter, and no size where it was not asked', () => {
+      const size = bibleBrainSizes([{ type: 'bible-audio', fileset: 'A', book: 'GEN', chapters: [{ chapter: 1, bytes: 2_097_152 }] }]);
+      const parts = listParts([web], new Map(), { size });
+      expect(parts.map((p) => [p.type, p.size, p.about ?? false])).toEqual([
+        ['bible-text', null, false],
+        ['bible-audio', { bytes: 2_097_152, files: 1, unsized: 2 }, false]
+      ]);
+      expect(listRows(parts, NO_CHOICE, () => true).map((r) => rowSizeWords(r))).toEqual(['Size not known yet', '2 MB']);
+    });
   });
 });
 
@@ -211,6 +277,11 @@ describe('the rows of the list', () => {
     expect(rows.find((r) => r.key === 'bible-text')).toMatchObject({ on: true, bytes: 300_000 });
     expect(rows.find((r) => r.key === 'bible-text/ulb')!.on).toBe(false);
     expect(listTotal(rows).bytes).toBe(300_000 + 127_000_000 + 35_000_000 + 310_000_000);
+  });
+
+  it("gives a type's own row, with each item off, what turning it on adds: its items fold under it", () => {
+    const choice = withChoice(withChoice(NO_CHOICE, 'bible-text', 'ulb', false), 'bible-text', 'bsb', false);
+    expect(listRows(parts, choice, all).find((r) => r.key === 'bible-text')).toMatchObject({ on: false, bytes: 700_000, unknown: false });
   });
 
   it('shows only the types the admins offer', () => {

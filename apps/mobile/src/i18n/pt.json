@@ -9027,6 +9027,12 @@
     "needsConnection": "Precisa de conexão",
     "here": "Neste dispositivo",
     "unknown": "Tamanho ainda não conhecido",
+    "about": "Cerca de {{size}}",
+    "each": {
+      "show": "Ver cada Bíblia",
+      "hide": "Ocultar cada Bíblia",
+      "help": "Mostra cada Bíblia com seu tamanho e seu interruptor, ou as agrupa sob o total."
+    },
     "switchHelp": "Inclui {{name}} no download, ou deixa de fora. Este dispositivo lembra a sua escolha.",
     "change": {
       "button": "O que inclui",

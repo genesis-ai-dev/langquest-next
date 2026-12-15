@@ -19,8 +19,11 @@ export interface AskedDoc { hash: string; chapters?: number[] }
 /** The two types a Bible is in. */
 export type BibleType = 'bible-text' | 'bible-audio';
 
-/** A chapter of a Bible from Bible Brain: what a phone keeps of its text or its recordings (`textKept`, `bbKey`). */
-export interface BibleBrainChapter { fileset: string; book: string; chapter: number }
+/**
+ * A chapter of a Bible from Bible Brain: what a phone keeps of its text or its recordings (`textKept`, `bbKey`), with
+ * its verses where the template's numbering is read (for its text's size, `bibleBrainSizes`).
+ */
+export interface BibleBrainChapter { fileset: string; book: string; chapter: number; verses?: number }
 
 /** Is this chapter of a Bible Brain Bible's text, or of its recordings, on this phone? */
 export type BibleBrainKept = (type: BibleType, c: BibleBrainChapter) => boolean;
@@ -102,6 +105,7 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
   const template = read(o.state.template?.value?.docHash) as TemplateDoc | null;
   if (template?.bible) read(template.bible.versification);
   const ranges = rangesOf(o.state, o.unitIds, o.get);
+  const numbering = template?.bible ? (o.get(template.bible.versification) as VersificationDoc | null) : null;
   const items: AskedItem[] = [];
 
   // A Bible from Bible Brain: of its text and of its recordings, the chapters the passages are in, where it has their
@@ -110,20 +114,22 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
     const out: Partial<Record<BibleType, BibleBrainChapter[]>> = {};
     for (const [type, set] of [['bible-text', sets.text], ['bible-audio', sets.audio]] as const) {
       const seen = new Set<string>();
-      for (const { range } of ranges) {
+      for (const { range, v11n } of ranges) {
         const fileset = set?.[testamentOf(range.book)];
         if (!fileset || (books?.length && !books.includes(range.book))) continue;
         for (const chapter of chaptersOf(range)) {
           if (seen.has(`${range.book}.${chapter}`)) continue;
           seen.add(`${range.book}.${chapter}`);
-          (out[type] ??= []).push({ fileset, book: range.book, chapter });
+          const verses = (v11n ?? numbering)?.maxVerses[range.book]?.[chapter - 1];
+          (out[type] ??= []).push({ fileset, book: range.book, chapter, ...(verses ? { verses } : {}) });
         }
       }
     }
     return out;
   };
-  // A Bible Brain Bible: it comes where FCBH lets phones keep it, and nothing says its size before. One whose filesets are
-  // known lists only the types it has for these passages, and none at all when it has nothing of them.
+  // A Bible Brain Bible: it comes where FCBH lets phones keep it. One whose filesets are known lists only the types it
+  // has for these passages, and none at all when it has nothing of them; where the passages' verses cannot be placed,
+  // or its filesets are not known, it is listed as it is, both types and no chapters.
   const bibleBrainItem = (b: ListedBible, name: string, keep: boolean, chapters: AskedItem['chapters']): void => {
     if (chapters && Object.keys(chapters).length === 0) return;
     items.push({ itemId: b.itemId, name, kind: 'source', docs: [], ...(chapters ? { chapters } : {}), ...(keep ? { unsized: true } : { fixed: 'onlineOnly' as const }) });
@@ -132,7 +138,7 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
   // Bibles: each book the passages are in, and of its recordings the passages' chapters.
   for (const b of o.bibles) {
     if (b.biblebrain) {
-      bibleBrainItem(b, b.name, !!b.keep, b.text || b.audio ? bibleBrainChapters(b, b.books) : undefined);
+      bibleBrainItem(b, b.name, !!b.keep, ranges.length > 0 && (b.text || b.audio) ? bibleBrainChapters(b, b.books) : undefined);
       continue;
     }
     const doc = read(b.hash) as SourceDoc | null;
@@ -140,7 +146,7 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
     // One of LangQuest's editions from Bible Brain: phones keep it where its document says FCBH allows (the seed asked),
     // its recordings by the Bible pass and its text read ahead, as a person's own pick.
     if (doc.provider.kind === 'biblebrain') {
-      bibleBrainItem(b, doc.name || b.name, doc.offline === 'allowed', bibleBrainChapters(doc.provider, doc.books.map((x) => x.book)));
+      bibleBrainItem(b, doc.name || b.name, doc.offline === 'allowed', ranges.length > 0 ? bibleBrainChapters(doc.provider, doc.books.map((x) => x.book)) : undefined);
       continue;
     }
     if (doc.offline !== 'allowed') {
@@ -206,8 +212,62 @@ export function askedDocs(items: readonly AskedItem[]): string[] {
 /** One item's share of one type. `size` null: not known (a document's size could not be had, or Bible Brain's recordings). */
 export interface ListPart {
   type: ContentTypeId; itemId: string; name: string; size: TypeSize | null; fixed?: 'onlineOnly';
+  /** `size` is about what it comes to, not exact: a Bible Brain Bible's text, worked out from its verses. */
+  about?: true;
   /** In a list from a teammate's phone (`fromTeammate`): the bytes of `size` that phone holds; null when it never said. */
   there?: number | null;
+}
+
+/**
+ * What the Worker says of a book of a Bible Brain Bible before it comes (`/api/bible/sizes`, docs/reference-material.md
+ * "Bible Brain's sizes"): its recordings' sizes by chapter as FCBH lists its files, or a chapter of its text measured as
+ * a phone keeps it.
+ */
+export type BibleBrainBook =
+  | { type: 'bible-audio'; fileset: string; book: string; chapters: readonly { chapter: number; bytes: number }[] }
+  | { type: 'bible-text'; fileset: string; book: string; sample: { chapter: number; verses: number; bytes: number } };
+
+/** A Bible Brain chapter's size before it comes, `about` when worked out rather than listed; undefined when not known. */
+export type BibleBrainSize = (type: BibleType, c: BibleBrainChapter) => { bytes: number; about?: true } | undefined;
+
+/** What the list knows of Bible Brain's chapters: which are on this phone, and how large the rest are. */
+export interface BibleBrainSide { kept?: BibleBrainKept | undefined; size?: BibleBrainSize | undefined }
+
+/** The books of Bible Brain Bibles whose sizes the list asks the Worker, each once: those with a chapter not on this phone. */
+export function bibleBrainBooks(items: readonly AskedItem[], kept?: BibleBrainKept): { type: BibleType; fileset: string; book: string }[] {
+  const out = new Map<string, { type: BibleType; fileset: string; book: string }>();
+  for (const item of items) {
+    if (!item.unsized || !item.chapters) continue;
+    for (const type of TYPES_OF.source as readonly BibleType[]) {
+      for (const c of item.chapters[type] ?? []) {
+        if (kept?.(type, c)) continue;
+        out.set(`${type}/${c.fileset}/${c.book}`, { type, fileset: c.fileset, book: c.book });
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * A chapter's size from what the Worker said: a recording's as FCBH lists it; a text's about, as large as the chapter
+ * measured, verse for verse where the template's numbering says how many verses it has.
+ */
+export function bibleBrainSizes(books: readonly BibleBrainBook[]): BibleBrainSize {
+  const audio = new Map<string, number>();
+  const text = new Map<string, { verses: number; bytes: number }>();
+  for (const b of books) {
+    if (b.type === 'bible-audio') for (const c of b.chapters) audio.set(`${b.fileset}/${b.book}/${c.chapter}`, c.bytes);
+    else text.set(`${b.fileset}/${b.book}`, b.sample);
+  }
+  return (type, c) => {
+    if (type === 'bible-audio') {
+      const bytes = audio.get(`${c.fileset}/${c.book}/${c.chapter}`);
+      return bytes === undefined ? undefined : { bytes };
+    }
+    const s = text.get(`${c.fileset}/${c.book}`);
+    if (!s || s.bytes <= 0) return undefined;
+    return { bytes: c.verses && s.verses > 0 ? Math.round((c.verses * s.bytes) / s.verses) : s.bytes, about: true };
+  };
 }
 
 /**
@@ -232,7 +292,7 @@ const TYPES_OF: Record<AskedItem['kind'], readonly ContentTypeId[]> = { source: 
  * type an item has nothing of is left out, except the type an item is
  * (a Bible is Bible text even while nothing of it is left to fetch).
  */
-export function listParts(items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, kept?: BibleBrainKept): ListPart[] {
+export function listParts(items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, bibleBrain: BibleBrainSide = {}): ListPart[] {
   const out: ListPart[] = [];
   for (const item of items) {
     const [own] = TYPES_OF[item.kind];
@@ -243,12 +303,25 @@ export function listParts(items: readonly AskedItem[], sizes: ReadonlyMap<string
       continue;
     }
     if (item.unsized) {
-      // Its size is not known before it comes; once every chapter the passages are in is kept, nothing is left to fetch.
+      // A Bible from Bible Brain: of the chapters the passages are in, those not on this phone, as large as the Worker
+      // says (`bibleBrainSizes`); the part it cannot say is left out, as a document's file with no size is.
       for (const type of TYPES_OF.source as readonly BibleType[]) {
         if (!types.includes(type)) continue;
-        const chapters = item.chapters?.[type];
-        const here = !!kept && !!chapters?.length && chapters.every((c) => kept(type, c));
-        out.push({ type, itemId: item.itemId, name: item.name, size: here ? { bytes: 0, files: 0, unsized: 0 } : null });
+        const chapters = item.chapters?.[type] ?? [];
+        const missing = chapters.filter((c) => !bibleBrain.kept?.(type, c));
+        let bytes = 0;
+        let known = 0;
+        let about = false;
+        for (const c of missing) {
+          const s = bibleBrain.size?.(type, c);
+          if (!s) continue;
+          bytes += s.bytes;
+          known += 1;
+          about ||= !!s.about;
+        }
+        const here = chapters.length > 0 && missing.length === 0;
+        const size = here ? { bytes: 0, files: 0, unsized: 0 } : known > 0 ? { bytes, files: known, unsized: missing.length - known } : null;
+        out.push({ type, itemId: item.itemId, name: item.name, size, ...(about && !here ? { about: true as const } : {}) });
       }
       continue;
     }
@@ -295,6 +368,8 @@ export interface ListRow {
   fixed?: 'onlineOnly' | 'notThere';
   /** Nothing of it is left to fetch: it is on this phone already. */
   here: boolean;
+  /** Its size is about what it comes to, not exact (a Bible Brain Bible's text): it says "About". */
+  about?: boolean;
   /** In a list from a teammate's phone: the bytes of `bytes` that phone holds, which is what the download brings. */
   there?: number;
 }
@@ -318,6 +393,7 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
       atLeast: sized.some((p) => p.size!.unsized > 0) || (sized.length > 0 && sized.length < ps.length),
       unknown: sized.length === 0,
       here: ps.length > 0 && sized.length === ps.length && sized.every(hereAlready),
+      ...(sized.some((p) => p.about) ? { about: true } : {}),
       ...(teammate ? { there: ps.reduce((n, p) => n + (p.there ?? 0), 0) } : {})
     };
   };
@@ -340,8 +416,10 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
     } else if (mine.length === 1) {
       rows.push(one(mine[0]!, t.id, false));
     } else {
-      // The type's own row is on while any of its items is: its switch turns them all.
-      rows.push({ key: t.id, type: t.id, ...sum(open.filter((p) => choiceIncludes(choice, t.id, p.itemId))), on: open.some((p) => choiceIncludes(choice, t.id, p.itemId)), ...(open.length ? {} : { fixed: mine.every((p) => fixedOf(p) === 'notThere') ? 'notThere' as const : 'onlineOnly' as const }) });
+      // The type's own row is on while any of its items is: its switch turns them all. It says what its items on come
+      // to, and with none on, what turning it on adds; the items fold under it (ContentRows.tsx).
+      const chosen = open.filter((p) => choiceIncludes(choice, t.id, p.itemId));
+      rows.push({ key: t.id, type: t.id, ...sum(chosen.length ? chosen : open), on: chosen.length > 0, ...(open.length ? {} : { fixed: mine.every((p) => fixedOf(p) === 'notThere') ? 'notThere' as const : 'onlineOnly' as const }) });
       for (const p of mine) rows.push(one(p, `${t.id}/${p.itemId}`, true));
     }
   }
@@ -376,9 +454,10 @@ const sizeWords = (bytes: number) => formatBytes(bytes > 0 && bytes < 1024 ? 102
  * needs a connection.
  *
  * Where some file's size is not known (`atLeast`) the row says the size that is, alone, never "or more" (Carl,
- * 2026-12-14); where none of it is, that it is not known.
+ * 2026-12-14); where none of it is, that it is not known. A size worked out rather than listed (`about`, a Bible Brain
+ * Bible's text) says "About" (Carl, 2026-12-15).
  */
-export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there'>, teammate?: string): string {
+export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there' | 'about'>, teammate?: string): string {
   if (row.fixed === 'notThere') return t('contentList.notThere', { name: teammate ?? '' });
   if (row.fixed) return teammate === undefined ? t('contentList.onlineOnly') : t('contentList.needsConnection');
   if (row.here) return t('contentList.here');
@@ -386,5 +465,5 @@ export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' 
   if (row.there !== undefined) {
     return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: sizeWords(row.there), size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
   }
-  return sizeWords(row.bytes);
+  return row.about ? t('contentList.about', { size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
 }

@@ -8287,6 +8287,12 @@
     "needsConnection": "Perlu koneksi",
     "here": "Di perangkat ini",
     "unknown": "Ukuran belum diketahui",
+    "about": "Sekitar {{size}}",
+    "each": {
+      "show": "Tampilkan tiap Alkitab",
+      "hide": "Sembunyikan tiap Alkitab",
+      "help": "Menampilkan tiap Alkitab dengan ukuran dan sakelarnya sendiri, atau melipatnya di bawah total."
+    },
     "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
     "change": {
       "button": "Apa isinya",

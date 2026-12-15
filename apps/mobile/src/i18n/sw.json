@@ -8657,6 +8657,12 @@
     "needsConnection": "Inahitaji mtandao",
     "here": "Kwenye kifaa hiki",
     "unknown": "Ukubwa bado haujulikani",
+    "about": "Takriban {{size}}",
+    "each": {
+      "show": "Onyesha kila Biblia",
+      "hide": "Ficha kila Biblia",
+      "help": "Huonyesha kila Biblia na ukubwa wake na swichi yake, au huzikunja chini ya jumla."
+    },
     "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
     "change": {
       "button": "Kinajumuisha nini",

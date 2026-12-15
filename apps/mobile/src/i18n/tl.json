@@ -8657,6 +8657,12 @@
     "needsConnection": "Kailangan ng koneksyon",
     "here": "Nasa device na ito",
     "unknown": "Hindi pa alam ang laki",
+    "about": "Mga {{size}}",
+    "each": {
+      "show": "Ipakita ang bawat Bibliya",
+      "hide": "Itago ang bawat Bibliya",
+      "help": "Ipinapakita ang bawat Bibliya kasama ang sarili nitong laki at switch, o itinitiklop ang mga ito sa ilalim ng kabuuan."
+    },
     "switchHelp": "Isinasama ang {{name}} sa download, o iniiwan ito. Tinatandaan ng device na ito ang pinili mo.",
     "change": {
       "button": "Ano ang kasama",
