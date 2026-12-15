@@ -1,6 +1,6 @@
 import { canonicalJson, SIZES_VERSION, type DocumentSize } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fileKeys, sizeLibraryDocuments } from '../server/librarySizes';
+import { fileKeys, sizeLibraryDocuments, sizeLibraryRun } from '../server/librarySizes';
 
 // The pass that works out how much each library document brings with it
 // (server/librarySizes.ts, docs/offline-content-plan.md section 5).
@@ -71,6 +71,37 @@ describe('the pass that sizes library documents', () => {
     expect(none.calls).toEqual(['library_documents_unsized']);
     const broken = { rpc: () => Promise.resolve({ data: null, error: { code: '57014', message: 'canceled' } }) } as unknown as SupabaseClient;
     await expect(sizeLibraryDocuments(broken)).rejects.toThrow('library_documents_unsized: canceled');
+  });
+
+  it('takes batches one after another in a run until one finds nothing, and no more than the run may take', async () => {
+    // Each batch the database is asked for is the next three documents with no size.
+    const all = Array.from({ length: 7 }, (_, i) => ({ hash: h(String(i)), body: guide, bytes: guide.length, orgs: ['org1'] }));
+    const put: string[] = [];
+    let asked = 0;
+    const sb = {
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        if (fn === 'library_documents_unsized') { asked++; return Promise.resolve({ data: all.filter((d) => !put.includes(d.hash)).slice(0, 3), error: null }); }
+        put.push(...(args['p_rows'] as Put[]).map((p) => p.hash));
+        return Promise.resolve({ data: 0, error: null });
+      }
+    } as unknown as SupabaseClient;
+    expect(await sizeLibraryRun(sb, { batches: 2 })).toMatchObject({ sized: 6, batches: 2 });
+    // The next run takes what is left, then asks once more and finds nothing.
+    expect(await sizeLibraryRun(sb, { batches: 10 })).toMatchObject({ sized: 1, batches: 2 });
+    expect(put).toEqual(all.map((d) => d.hash));
+    expect(asked).toBe(4);
+  });
+
+  it("shares one run's look-ups among its batches: only the run's first document may go past them", async () => {
+    const { sb, put } = fake(['a', 'b'].map((c) => ({ hash: h(c), body: guide, bytes: guide.length, orgs: ['org1'] })));
+    // Each document wants two look-ups for each of its two files without a size; the run may make five.
+    const r = await sizeLibraryRun(sb, { head: () => Promise.resolve(undefined), maxLookups: 5 });
+    expect(put.map((p) => p.hash)).toEqual([h('a')]);
+    expect(r).toMatchObject({ sized: 1, left: 1, batches: 1 });
+    // A later batch's first document gets no such leave: with the run's look-ups spent, it waits for the next run.
+    const later = fake([{ hash: h('c'), body: guide, bytes: guide.length, orgs: ['org1'] }]);
+    expect(await sizeLibraryDocuments(later.sb, { head: () => Promise.resolve(undefined), maxLookups: 5, spent: 4 })).toMatchObject({ sized: 0, left: 1 });
+    expect(later.put).toEqual([]);
   });
 
   it('names a file\'s keys only when it is kept by hash', () => {

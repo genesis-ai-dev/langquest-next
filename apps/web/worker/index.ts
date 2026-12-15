@@ -9,7 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { sizeLibraryDocuments } from '../../../server/librarySizes';
+import { sizeLibraryRun } from '../../../server/librarySizes';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
@@ -218,9 +218,9 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): a batch of
-    // those with no size yet, each file it names without a size looked up in the file store.
-    const sizes = sizeLibraryDocuments(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then((r) => {
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
+    // batches of those with no size yet, each file they name without a size looked up in the file store.
+    const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then((r) => {
       n.documentsSized = r.sized;
       n.sizeLookups = r.lookups;
     }).catch(failed('sizesFailed', 'library sizes'));
