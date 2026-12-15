@@ -4796,8 +4796,10 @@
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
       "keepTitle": "Download {{name}} for offline?",
-      "keepWhat_one": "Recordings for {{count, number}} passage",
-      "keepWhat_other": "Recordings for {{count, number}} passages",
+      "keepWhat_one": "Your team's recordings for {{count, number}} passage",
+      "keepWhat_other": "Your team's recordings for {{count, number}} passages",
+      "keepButton": "Keep for offline",
+      "keptToast": "{{name}} is kept for offline. New recordings come as they're made.",
       "keepRoom": "This device has room for {{room}}.",
       "keepSizeUnknown": "Their size couldn't be worked out now.",
       "keepHereAlready": "Their recordings are on this device already.",
@@ -8657,7 +8659,14 @@
     "needsConnection": "Needs a connection",
     "here": "On this device",
     "unknown": "Size not known yet",
+    "about": "About {{size}}",
+    "each": {
+      "show": "Show each one",
+      "hide": "Hide each one",
+      "help": "Shows each one with its own size and switch, or folds them under the total."
+    },
     "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
+    "allOff": "Your next download starts with all of these off too, and passages you work on download with their recordings only.",
     "change": {
       "button": "What it includes",
       "help": "Opens the list of what these passages keep on this device, to add to it or remove from it.",

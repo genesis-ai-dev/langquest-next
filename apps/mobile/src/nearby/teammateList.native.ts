@@ -23,7 +23,9 @@ import { holdsContentFile, teammateOffers } from './nearbySizes.native';
 export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: string; languageId: string; key: string }): Promise<ListPart[]> {
   const read = await readAskedItems(ask, { orgId: o.orgId, online: false });
   // A Bible Brain recording a phone may keep still comes only from Bible Brain.
-  const items = read.map((i) => (i.unsized ? { itemId: i.itemId, name: i.name, kind: i.kind, docs: i.docs, fixed: 'onlineOnly' as const } : i));
+  const items = read.map((i) => (i.unsized
+    ? { itemId: i.itemId, name: i.name, kind: i.kind, docs: i.docs, ...(i.chapters ? { chapters: i.chapters } : {}), fixed: 'onlineOnly' as const }
+    : i));
   const offers = await teammateOffers(o.orgId, o.languageId, o.key);
   const held = nearbySaveState().libLists.get(o.key) ?? new Set<string>();
   const need = new Map<string, DocumentSize | null>();
