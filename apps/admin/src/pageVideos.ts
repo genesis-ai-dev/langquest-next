@@ -95,7 +95,7 @@ svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
 
 /** Pure: apps/admin/test/videoPage.test.ts runs these with new Function. */
 export const VIDEO_LOGIC = String.raw`
-const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made']];
+const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made'], ['line', 'Timeline']];
 /**
  * What each tab holds (sources/videos.ts Videos): the cards that wait on an admin, the cards Claude acts on next with
  * the workers' jobs, the videos, and the changes Claude made. Paused languages are a standing state, not something
@@ -105,7 +105,7 @@ const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', '
 function videoTabs(d, chosen) {
   const cards = d.admin.filter((a) => a.kind !== 'paused');
   const you = cards.filter((a) => a.who === 'you'), claude = cards.filter((a) => a.who !== 'you');
-  const count = { you: you.length, auto: claude.length + d.worker.length, videos: d.videos.length, changes: (d.changes || []).length };
+  const count = { you: you.length, auto: claude.length + d.worker.length, videos: d.videos.length, changes: (d.changes || []).length, line: (d.line || []).length };
   const tab = VIDEO_TABS.some((t) => t[0] === chosen) ? chosen : you.length ? 'you' : 'videos';
   return { you, claude, paused: d.admin.filter((a) => a.kind === 'paused'), count, tab };
 }
@@ -211,6 +211,8 @@ function videoPart(raw) {
     setTimeout(() => layoutTimelines(), 0);
     h += '<div id="video-rows">' + videoRows() + '</div>' + t.paused.map((a) => '<p class="vpaused"><b>' + esc(a.title) + '.</b> ' + esc(a.detail) + ' ' + esc(a.next) + ' ' + cardLink(a) + '</p>').join('');
   }
+  // Each change asked of a video, from when it was asked to the film that has it (pageLineVideos.ts).
+  if (t.tab === 'line') h += videoLine();
   if (t.tab === 'changes') {
     const changes = d.changes || [];
     h += changes.length ? table([

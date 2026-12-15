@@ -162,7 +162,7 @@ export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION, now = Date.now(
   if (old > 0) out.push({ level: 'watch', key: 'old-reducer', text: `${plural(old, 'install')} heard from this week still run an older reducer than ${reducer}: they need a store update.` });
   const lost = f.stuck.filter((s) => num(s.lostRecordings) > 0).length;
   if (lost > 0) out.push({ level: 'urgent', key: 'stuck-lost-recordings', watchKey: 'device:lostRecordings', text: `${plural(lost, 'install')} lost recordings before sending them (Stuck phones).` });
-  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).` });
+  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).` });
   const recent = f.toMap.filter((d) => d.kind === 'open').slice(-1)[0];
   // The time is the download alone: a phone that opens a language with no connection waits, and that wait is not a slow download.
   if (recent && recent.count >= 5 && num(recent.p95Ms) > FIRST_DOWNLOAD_SLOW_MS) {
@@ -359,6 +359,8 @@ export interface UploadLanguage {
   weeks: number[];
   /** Recorded, a day each, the oldest first: 42 days ending today. */
   recorded: number[];
+  /** Arrived, a day each, the oldest first: 56 days ending today. Absent before migration 20261215233000_ops_uploads_arrived_days.sql. */
+  arrivedDays?: number[];
   /** Recorded in the last 42 days, by the hour of the day (UTC). */
   hours: number[];
 }
@@ -839,7 +841,9 @@ interface UserIssueFix {
 export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueFix>): UserIssueRow[] {
   return rows.map((r) => {
     const c = r.issue ? fixes[r.issue]?.card : null;
-    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: true } : r;
+    // A card with only the fix line (migration 20261215221500, for a record from before the managers wrote cards) is
+    // not the manager's card: the watch's other lines stay, and the page does not read them as the proven cause.
+    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: !!c.problem } : r;
   });
 }
 

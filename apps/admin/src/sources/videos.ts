@@ -5,6 +5,7 @@ import type { HeldFilm } from '../../../../server/tutorialIntakeModel';
 import { diagConnection, withDiag, type Query } from '../db';
 import { failed, ok, type Section } from '../section';
 import { filmingSection, type Filming } from './filming';
+import { changeLine, type LineChange } from './videoLine';
 import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
@@ -146,6 +147,8 @@ interface Watch { film: 'held' | 'langquest' | 'youtube'; label: string; links: 
 
 export interface AdminItem {
   kind: 'approve' | 'appFix' | 'fixFailed' | 'fixed' | 'held' | 'fails' | 'reply' | 'comment' | 'screen' | 'publish' | 'connect' | 'empty' | 'paused';
+  /** The suggestion the card is about (the timeline opens it). */
+  sid?: string;
   /** The problem, in a line. */
   title: string;
   /** What is wrong, as found. */
@@ -239,6 +242,8 @@ export interface Videos {
   admin: AdminItem[];
   worker: WorkerItem[];
   changes: ChangeItem[];
+  /** Each change asked of a video, for the timeline (sources/videoLine.ts). */
+  line?: LineChange[];
   /** Whether each source answered: a list built without one says so on the page. */
   missing: string[];
   /** diag.ops_card_record('video'): who did what on each video's cards, and what Claude did; newest first. Absent before migration 20261121213000_ops_card_record.sql. */
@@ -481,7 +486,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const where = s.tutorial ? { tutorial: s.tutorial, language: s.language ?? 'en' } : {};
     const pictures = s.pictures?.length ? { pictures: s.pictures } : {};
     const appFixable = s.kind === 'code' && !!s.tutorial;
-    if (!s.decision) admin.push({ kind: 'approve', title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
+    if (!s.decision) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
       ...(appFixable ? { fixApp: s.id } : {}),
       next: FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The next night films it again. Nothing happens until you answer.'
         : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file in Linear: a person fixes it later. Nothing happens until you answer.'
@@ -492,7 +497,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       const fixed = s.app!.fix;
       const why = appWhy(s.app!, app.stage);
       const link = app.pr ? pr(app.pr) : s.issueUrl ?? undefined;
-      admin.push({ kind: 'appFix', title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
+      admin.push({ kind: 'appFix', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
           before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst },
@@ -501,7 +506,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const fix = s.fix;
     // A change that failed and a pull request of its own fixed later: it says so, for a day, and waits on nobody.
     const fixedBy = fix?.state === 'failed' && !s.app ? s.fixedBy ?? null : null;
-    if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
+    if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', sid: s.id, title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
       next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
@@ -511,7 +516,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
       const stopped = stoppedOf(fix.note);
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';
-      admin.push({ kind: 'fixFailed', title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
+      admin.push({ kind: 'fixFailed', sid: s.id, title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
         ...(fix.pr ? { link: pr(fix.pr) } : fix.run ? { link: fix.run } : {}), stopped,
         ...(s.tutorial ? { fixApp: s.id } : {}),
         about: `${s.kind === 'instruction' ? 'You told Claude to change' : s.clear ? 'Claude found a mistake in' : 'You accepted a change to'} ${video}${s.tutorial ? `, in ${langName(s.language ?? 'en')}` : ''}. Claude tried to make the change and stopped before the end.`,
@@ -737,7 +742,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     languages: languages.map((l) => ({ language: l, nightly: isNightly(l), statusAt: status[l]?.at ?? null,
       issues: new Set(admin.filter((a) => a.language === l && a.tutorial && a.who === 'you').map((a) => a.tutorial)).size
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
-    videos, admin, worker, changes, missing
+    videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now)
   };
 }
 

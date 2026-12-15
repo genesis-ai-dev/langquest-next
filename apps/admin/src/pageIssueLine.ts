@@ -174,20 +174,23 @@ function ilSpanSaid(hours) {
 /** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab. */
 export const IL_SCRIPT = String.raw`
 // ---- the User issues page's timeline (pageIssueLine.ts) ----
-/** Cards or Timeline, kept in this browser. */
-let ilMode = (() => { try { return localStorage.getItem('lq-issue-view') === 'line' ? 'line' : 'cards'; } catch { return 'cards'; } })();
+/**
+ * Cards or Timeline, kept in this browser; the Timeline first. A new name for the kept choice, so a Cards chosen
+ * while the cards were the first view does not hide the timeline.
+ */
+let ilMode = (() => { try { return localStorage.getItem('lq-issue-view2') === 'cards' ? 'cards' : 'line'; } catch { return 'line'; } })();
 /** Every step of each issue (sources/issueLine.ts), when it was read, and the issues the page drew last. */
 let ILD = null, ilReadAt = 0, ilBusy = false, ilFail = '', ilIssues = [];
 // The tab the page shows: issueTab is null until a tap, and the page then opens on issueTabs' first tab with issues.
 let ilTab = 'all';
 /** The link that opened a card over the timeline (pageCards.ts markedAt): it opens once. */
 let ilMarked = 0;
-/** Hours on screen (null: all), the time at the screen's middle (null: the newest), the issue whose card is open. */
-let ilHours = null, ilMid = null, ilSel = '';
+/** Hours on screen (null: all; the last week first), the time at the screen's middle (null: the newest), the issue whose card is open. */
+let ilHours = 168, ilMid = null, ilSel = '';
 let ilT0 = 0, ilT1 = 0, ilPx = 1, ilNow = Date.now();
 /** The items and rows of the last drawing, for the strip while the line scrolls. */
 let ilLast = { items: [], rows: 0 };
-const IL_ROW = 40, IL_AX = 30, IL_PRESETS = [['all', 'All'], ['336', '2 weeks'], ['72', '3 days'], ['24', '1 day']];
+const IL_ROW = 40, IL_AX = 30, IL_PRESETS = [['all', 'All'], ['336', '2 weeks'], ['168', '1 week'], ['72', '3 days'], ['24', '1 day']];
 
 /** The switch beside the tabs. */
 const ilSwitch = () => '<div class="il-seg" role="group" aria-label="Show issues as">' +
@@ -424,7 +427,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-ilview]');
   if (!b) return;
   ilMode = b.dataset.ilview === 'line' ? 'line' : 'cards';
-  try { localStorage.setItem('lq-issue-view', ilMode); } catch {}
+  try { localStorage.setItem('lq-issue-view2', ilMode); } catch {}
   const g = groupOf('userissues'), el = g && $('body-' + g.id);
   if (el) { drawnHtml.delete(el); drawBody(g); }
 });

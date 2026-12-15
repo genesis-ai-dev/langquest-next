@@ -440,6 +440,16 @@ export function listTotal(rows: readonly ListRow[]): { bytes: number; atLeast: b
   return { bytes, atLeast };
 }
 
+/**
+ * Is every switch the list has off? A download remembers its list's choice, which the next download's list starts from
+ * and a person's own passages take along, so with none on the sheet says so (Carl, 2026-12-15). A list with no switch at
+ * all (nothing to download, or only what plays online) has nothing to say it of.
+ */
+export function listAllOff(rows: readonly ListRow[]): boolean {
+  const open = rows.filter((r) => !r.fixed);
+  return open.length > 0 && open.every((r) => !r.on);
+}
+
 /** The guide item's name as people know it, from the library, or what the source calls itself. */
 export function guideItemName(library: OrgState['library'] | undefined, key: string, fallback: string): string {
   return libraryItemView(library ?? {}, key)?.name || fallback;

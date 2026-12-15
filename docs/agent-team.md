@@ -125,6 +125,10 @@ approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
 above, and "a dashboard card should show the before and after images and
 await approval from a dev"
 (docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+Since 2026-12-15 every fix that waits on a developer has the button, named
+"Merge pull request N", with or without pictures, under the manager's line
+"What the fix changes" for people
+(docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md).
 
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager runs the steps itself on its
@@ -555,6 +559,49 @@ admin's instruction from its card
 The Overview's "On its way" shows the next run's issues and how many wait
 after them; an issue where Claude stopped, or whose draft fix waits to be
 read, is under "This week, you decide".
+
+## Issues other agents found
+
+Other agents file issues in Linear that the fix team did not take: the
+nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
+(`scripts/nightly-report.mjs`) file each failing flow or test, titled
+`Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
+finds while it does other work with the label "Found by Claude"
+(`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
+`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`).
+Before 2026-12-15 nothing more
+happened: the fix team takes only the issues the watch knows, so they waited
+for a developer
+(`docs/decisions/2026-12-15-nightly-test-failures-go-to-the-fix-team.md`).
+
+```mermaid
+flowchart LR
+  N[Nightly report: Nightly: flow phone<br/>Claude: label Found by Claude] --> L[(Linear)]
+  L --> W[The watch reads<br/>these open issues]
+  W --> K[A kind nightly:LAN-x or found:LAN-x,<br/>filed under that issue]
+  K --> O[The order: never tried]
+  O --> F[The issue manager:<br/>proves the cause, fixes]
+```
+
+- **Each run reads them** (`agentIssues()` in
+  `scripts/user-issues-linear.mjs`, one read), and `agentIssuesToAdd` in
+  `scripts/user-issues-text.mjs` keeps the open ones of a family
+  (`agentFamily`: a nightly title with a `[...]` at the end, or the label),
+  that no developer has In Progress or In Review, and that no kind names
+  yet: 10 a run at most, the oldest first. A whole nightly run that broke
+  ("Nightly: the iPhone simulator phone tests") and a tutorial film job have
+  no `[...]`: the first is the test machine, the second the tutorial agents'.
+- **Each becomes a kind of its own**, `nightly:<issue>` or `found:<issue>`,
+  filed under that issue (the step `file`), as prayer-robin's one issue list
+  takes every source as a signal of one issue. It is then an issue Claude
+  never tried, and the fix team takes it in the order, as any other, with the
+  same rules: prove the cause, 3 tries, the gate.
+- **A flow with no result stays out**: when the phone's test driver
+  stopped (`driverNote`), the failure says nothing about the app.
+- **The issue manager runs a nightly flow again** with the phone tests or
+  the web UI tests, then proves which one is wrong: the app, or a test that
+  looks for what the app no longer shows on purpose (the skill, "What a key
+  means").
 
 ## The research team
 

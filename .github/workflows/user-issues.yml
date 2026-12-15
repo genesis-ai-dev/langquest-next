@@ -195,7 +195,7 @@ jobs:
         run: node "$RUNNER_TEMP/watch/prod-read-relay.mjs" stop
       - name: File in Linear, and tell the Worker
         id: file
-        if: steps.watch.outputs.look != '0' || steps.watch.outputs.grew != '0' || (steps.logs.outputs.back != '' && steps.logs.outputs.back != '0') || steps.watch.outputs.notes != '0' || steps.watch.outputs.research != '0' || (steps.watch.outputs.untried != '' && steps.watch.outputs.untried != '0') || (steps.watch.outputs.waiting != '' && steps.watch.outputs.waiting != '0') || (needs.follow.outputs.repairs != '' && needs.follow.outputs.repairs != '[]')
+        if: steps.watch.outputs.look != '0' || steps.watch.outputs.grew != '0' || (steps.logs.outputs.back != '' && steps.logs.outputs.back != '0') || steps.watch.outputs.notes != '0' || steps.watch.outputs.research != '0' || (steps.watch.outputs.untried != '' && steps.watch.outputs.untried != '0') || (steps.watch.outputs.waiting != '' && steps.watch.outputs.waiting != '0') || (steps.watch.outputs.others != '' && steps.watch.outputs.others != '0') || (needs.follow.outputs.repairs != '' && needs.follow.outputs.repairs != '[]')
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           # The issues whose pull requests `follow` hands back to the fix team (ids only; the script checks them).

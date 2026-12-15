@@ -8,13 +8,14 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
+import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
-import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
+import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
 
@@ -283,8 +284,8 @@ describe('user-issues.mjs', () => {
     expect(model.LESSON_MAX).toBe(LESSON_MAX);
     expect(model.PLAN_TEXT).toBe(PLAN_TEXT);
     expect(model.maskLogLine).toBe(maskLine);
-    // The table's check, as the newest migration that sets it: slowness and snapshots joined on 2026-11-21.
-    const sql = read('supabase/migrations/20261121031500_user_issue_watch_gaps.sql');
+    // The table's check, as the newest migration that sets it: the nightly tests' failures joined on 2026-12-15.
+    const sql = read('supabase/migrations/20261215234500_nightly_kinds.sql');
     // Postgres allows no repetition count over 255, so the table says the length on its own.
     expect(sql).toContain(`check (length(key) <= 300 and key ~ '^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]+$')`);
     // A tag a record left out is a dash, which a key may hold; never a question mark.
@@ -690,6 +691,9 @@ describe('a draft fix for each new issue', () => {
     expect(checkFix({ summary: 'S', card }).card).toEqual({ ...card, context: 'The Kabwa team opens More Bibles. Ask [address]' });
     expect(cardOf({ ...card, solution: '' })).toBeNull();
     expect(cardOf('a card')).toBeNull();
+    // How Claude knows the fix works (2026-12-15, LAN-378): kept, and in Linear under its own name.
+    expect(cardOf({ ...card, proven: 'A new test taps Start twice.' })).toMatchObject({ proven: 'A new test taps Start twice.' });
+    expect(cardText({ ...card, proven: 'A new test taps Start twice.' })).toContain('**How Claude knows the fix works:** A new test taps Start twice.');
     expect(cardOf({ ...card, title: '', known: 'x'.repeat(400) })).toMatchObject({ title: null, known: expect.stringMatching(new RegExp(`^x{1,${LIMITS.line}}…?$`)) });
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');
@@ -1314,5 +1318,65 @@ describe('"merge it" on a fix that does not merge (LAN-220)', () => {
     const answer = 'I merge the draft fix as it is on its branch.\n\nI changed nothing. The checkout matches the branch.\n\nThe draft fix merges when its checks pass.';
     expect(dropMergeClaims(answer)).toBe('I changed nothing. The checkout matches the branch.');
     expect(dropMergeClaims('It does not merge by itself. I changed nothing.')).toBe('It does not merge by itself. I changed nothing.');
+  });
+});
+
+describe('issues other agents found (docs/agent-team.md "Issues other agents found")', () => {
+  const issue = (identifier, title, extra = {}) => ({ identifier, title, url: `https://linear.app/x/issue/${identifier}`, createdAt: '2026-12-10T00:00:00Z', state: 'Backlog', stateType: 'backlog', ...extra });
+  const flow = issue('LAN-434', 'Nightly: SETUP-075 A ready language\'s Review flow: its checks, the others, and the organization\'s [phone]');
+
+  it('takes each open failure of one flow that no kind names yet, the oldest first', () => {
+    const older = issue('LAN-372', 'Nightly: P0 Sign out with work waiting hands it over [iPhone simulator]', { createdAt: '2026-12-01T00:00:00Z' });
+    expect(agentIssuesToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
+    expect(agentIssuesToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
+  });
+
+  it('leaves out a whole run, a tutorial film job, a closed issue and one a developer works on', () => {
+    const left = [
+      issue('LAN-424', 'Nightly: the iPhone simulator phone tests'),
+      issue('LAN-305', 'Nightly: the tutorials-en job'),
+      issue('LAN-500', 'Nightly: X-1 a flow [phone]', { state: 'Live', stateType: 'completed' }),
+      issue('LAN-501', 'Nightly: X-2 a flow [phone]', { state: 'In Progress', stateType: 'started' }),
+      issue('LAN-502', 'Nightly: X-3 a flow [phone]', { state: 'In Review', stateType: 'started' }),
+      issue('LAN-503', 'User issue: X-4 [phone]')
+    ];
+    expect(agentIssuesToAdd(left, [])).toEqual([]);
+  });
+
+  it('adds at most AGENT_ISSUES_MAX a run', () => {
+    const many = Array.from({ length: AGENT_ISSUES_MAX + 5 }, (_, n) => issue(`LAN-${600 + n}`, `Nightly: F-${n} a flow [phone]`));
+    expect(agentIssuesToAdd(many, [])).toHaveLength(AGENT_ISSUES_MAX);
+  });
+
+  it('files each as a kind of its own under its issue, which the Worker and the table take', () => {
+    const looked = agentIssueLooked(flow);
+    expect(looked.key).toBe('nightly:LAN-434');
+    expect(KEY.test(looked.key)).toBe(true);
+    expect(looked).toMatchObject({ verdict: 'filed', issue: 'LAN-434', issueUrl: flow.url, people: 0, count: 1 });
+    expect(looked.title).toMatch(/^The nightly test "SETUP-075 .*" fails on the phone$/);
+    expect(() => model.parseLooked({ sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', looked: [looked] })).not.toThrow();
+  });
+
+  it('leaves out a flow that has no result because the phone\'s test driver stopped', () => {
+    expect(nightlyNoResult('Maestro\'s driver on the phone stopped, so this flow has no result: the failure says nothing about the app.')).toBe(true);
+    expect(nightlyNoResult('**What went wrong:** the Review flow shows no checks.')).toBe(false);
+  });
+
+  it('takes an issue Claude found elsewhere by its label, as a kind of the family found', () => {
+    const found = issue('LAN-700', 'Old recordings play no sound on the web', { labels: [FOUND_LABEL] });
+    const other = issue('LAN-701', 'A developer\'s own issue', { labels: ['Bug'] });
+    expect(agentFamily(found)).toBe('found');
+    expect(agentFamily(flow)).toBe('nightly');
+    expect(agentFamily(other)).toBeNull();
+    expect(agentIssuesToAdd([found, other], []).map((i) => i.identifier)).toEqual(['LAN-700']);
+    const looked = agentIssueLooked(found);
+    expect(looked).toMatchObject({ key: 'found:LAN-700', verdict: 'filed', issue: 'LAN-700', title: 'Old recordings play no sound on the web' });
+    expect(KEY.test(looked.key)).toBe(true);
+    expect(() => model.parseLooked({ sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', looked: [looked] })).not.toThrow();
+  });
+
+  it('runs the step that adds them, also when nothing else is new', () => {
+    const wf = readFileSync('.github/workflows/user-issues.yml', 'utf8');
+    expect(wf).toContain("(steps.watch.outputs.others != '' && steps.watch.outputs.others != '0')");
   });
 });

@@ -89,7 +89,7 @@ describe('builds and stuck phones', () => {
 
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
-    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
+    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).']);
     expect(text(fleet({ quiet: quiet({ count: 4, markedCount: 40 }) }))).toEqual([]);
     expect(text(fleet({ quiet: null }))).toEqual([]);
   });
@@ -635,6 +635,10 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
     expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
     expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]?.carded).toBe(true);
+    // Only the fix line, written later for a record from before the managers wrote cards: the watch's lines stay, not as the manager's card.
+    const only = { title: null, context: null, problem: null, known: null, solution: 'A translator sees the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card: only } })[0]).toMatchObject({ problem: 'The watch\'s problem.', solution: only.solution, carded: false });
   });
 });
 

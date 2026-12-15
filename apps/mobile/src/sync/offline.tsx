@@ -24,7 +24,7 @@ import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
 import { sentences, withStudy, type KeptOffline } from './offlineText';
 import { useKeptCountOf } from './useKeptOffline';
-import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
+import { fillBanner, groupSpoken, keepConfirm, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceOf } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
@@ -230,22 +230,23 @@ function RemoveSheet(props: { name: string; stay: number; visible: boolean; onCl
  * section 2), and the room there is, with Download and Cancel (Carl,
  * 2026-11-25). The recordings' size is asked again at the tap, as before, so
  * it is the size now; the button says the recordings and what is switched on
- * together.
+ * together. Where nothing would come now it says "Keep for offline", and
+ * `onKeep` is told no download follows (`keepConfirm`).
  */
 function KeepSheet(props: {
   ask: KeepAsk | null; rows: readonly ListRow[] | null; onToggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void;
-  visible: boolean; onClose: () => void; onKeep: () => void;
+  visible: boolean; onClose: () => void; onKeep: (download: boolean) => void;
 }) {
   const ask = props.ask;
-  const extra = props.rows ? listTotal(props.rows).bytes : 0;
-  const total = (ask?.bytes ?? 0) + extra;
+  const extra = props.rows ? listTotal(props.rows) : null;
+  const total = (ask?.bytes ?? 0) + (extra?.bytes ?? 0);
   const room = useRoom(ask?.room ?? null);
-  const confirm = ask && extra > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(total) }) : ask?.confirm ?? '';
+  const button = ask ? keepConfirm(ask, extra) : null;
   return (
     <Sheet visible={props.visible} title={ask?.title ?? ''} onClose={props.onClose}
-      footer={ask ? (
+      footer={ask && button ? (
         <View style={{ gap: space.sm }}>
-          <PrimaryBtn label={confirm} icon="download" onPress={() => { props.onClose(); props.onKeep(); }} help={ask.help} />
+          <PrimaryBtn label={button.label} icon="download" onPress={() => { props.onClose(); props.onKeep(button.download); }} help={ask.help} />
           <GhostBtn label={t('common.cancel')} onPress={props.onClose} full help={t('offline.group.keepCancelHelp')} />
         </View>
       ) : undefined}>
@@ -257,8 +258,9 @@ function KeepSheet(props: {
           </View>
           {ask.lines.map((line) => <Text key={line} style={txt.body}>{line}</Text>)}
           <Text style={txt.label}>{t('contentList.title')}</Text>
-          <ContentRows testID="keep-list" rows={props.rows} onToggle={props.onToggle} />
-          <RoomLine bytes={total} room={room} />
+          <ContentRows testID="keep-list" rows={props.rows} onToggle={props.onToggle} remembers />
+          {/* Nothing comes now: there is no share of the room to say. */}
+          {button?.download === false ? null : <RoomLine bytes={total} room={room} />}
         </>
       ) : null}
     </Sheet>
@@ -508,7 +510,13 @@ function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: str
   const sheets = (
     <>
       <KeepSheet ask={keeping?.ask ?? null} rows={list.rows} onToggle={list.toggle} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
-        onKeep={() => { content.remember(list.choice); group.startDownload(name, list.choice); list.reset(); }} />
+        onKeep={(download) => {
+          content.remember(list.choice);
+          // Nothing to fetch now: kept, so their recordings come as they are made, with no download to follow.
+          if (download) group.startDownload(name, list.choice);
+          else { group.keep(list.choice); ctx.toast(t('offline.group.keptToast', { name })); }
+          list.reset();
+        }} />
       {server ? (
         <DownloadSheet visible={server.sheet} what={name} words={server.words} state={server.state} parts={server.parts}
           onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />

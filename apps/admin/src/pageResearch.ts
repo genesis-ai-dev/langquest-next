@@ -188,11 +188,14 @@ function researchCard(item, way, tab, d) {
       ['Found', '<p>' + esc(item.found) + '</p>'],
       ['Deadline', item.deadline ? '<b>' + esc(item.deadline) + '</b>' : ''],
       ['Where', where.length ? '<div class="rlinks">' + where.join('') + '</div>' : ''],
-      ['Claude', fixLine(fix, { tab: '' })]
+      // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
+      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
+      // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : [])
     ],
     pill: way.pill,
-    side: choicesHtml(item, notes) +
-      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button dark') : '') +
+    side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +
+      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
       (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
@@ -217,9 +220,11 @@ function researchHtml(raw) {
   return researchHead(d.reports, rep) + stats + researchMap(rep, team, waiting) +
     '<h3 class="part">The week</h3>' + researchWeek(team) + researchBeats(rep) +
     '<h3 class="part">What the team found</h3>' +
-    (rows.length ? '<div class="rlist"><div class="itabs" role="group" aria-label="What the team found, by state">' +
+    (rows.length ? '<div class="rlist"><div class="ln-top"><div class="itabs" role="group" aria-label="What the team found, by state">' +
       RESEARCH_TABS.map((x) => '<button type="button" data-rtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
-      '<div class="icards">' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
+      // The timeline (pageLineResearch.ts) draws these items; a card opened over it comes from the card list, hidden under it.
+      lnSwitch('research') + '</div>' + researchLine(rows, d, t.tab) +
+      '<div class="icards"' + (lnOn('research') ? ' hidden' : '') + '>' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
     (rep && rep.minutes ? '<p class="rtime">The team took ' + num(Math.round(rep.minutes)) + ' minutes' + (rep.turns ? ' and ' + num(rep.turns) + ' turns' : '') + '. It stops at 50 minutes. It uses the agent team\'s own Claude account.</p>' : '');
 }
 document.addEventListener('click', (e) => {

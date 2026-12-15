@@ -4953,9 +4953,11 @@
       "downloadButton": "Baixar",
       "downloadButtonSize": "Baixar · {{size}}",
       "keepTitle": "Baixar {{name}} para usar sem internet?",
-      "keepWhat_one": "Gravações de {{count, number}} passagem",
-      "keepWhat_many": "Gravações de {{count, number}} de passagens",
-      "keepWhat_other": "Gravações de {{count, number}} passagens",
+      "keepWhat_one": "Gravações da sua equipe para {{count, number}} passagem",
+      "keepWhat_many": "Gravações da sua equipe para {{count, number}} de passagens",
+      "keepWhat_other": "Gravações da sua equipe para {{count, number}} passagens",
+      "keepButton": "Guardar para usar sem internet",
+      "keptToast": "{{name}} fica guardado para usar sem internet. As gravações novas vêm à medida que são feitas.",
       "keepRoom": "Este aparelho tem espaço para {{room}}.",
       "keepSizeUnknown": "Não foi possível calcular o tamanho agora.",
       "keepHereAlready": "As gravações delas já estão neste aparelho.",
@@ -9034,6 +9036,7 @@
       "help": "Mostra cada um com seu tamanho e seu interruptor, ou os agrupa sob o total."
     },
     "switchHelp": "Inclui {{name}} no download, ou deixa de fora. Este dispositivo lembra a sua escolha.",
+    "allOff": "Seu próximo download também começa com tudo isto desligado, e as passagens em que você trabalha são baixadas só com as gravações.",
     "change": {
       "button": "O que inclui",
       "help": "Abre a lista do que estas passagens guardam neste dispositivo, para acrescentar ou retirar.",

@@ -21,7 +21,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
-import { failureCode, publishOutcome, publishTutorials, type Channel, type Due, type PublishReport, type Up } from './tutorialPublisher';
+import { failureCode, publishOutcome, publishTutorials, type Channel, type Due, type PublishReport, type Recent, type Up } from './tutorialPublisher';
 import { bannerPath } from './youtube';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
@@ -76,7 +76,8 @@ try {
     published: (video, youtubeId, failed) => rpc<void>('ops_tutorial_published', {
       p_tutorial: video.tutorial, p_language: video.language, p_sha256: video.sha256, p_youtube_id: youtubeId, p_failed: failed
     }),
-    stopping: () => stopping
+    stopping: () => stopping,
+    recent: () => rpc<Recent[]>('ops_youtube_uploads_recent', {})
   }, report);
 } catch (e) {
   error = e;

@@ -52,6 +52,23 @@ audio does not download."
 | A missing test, a cleanup | The developer who changes the code next, and the translator who would lose work if the change breaks |
 | A store rule or a date | The teams who would lose the app, or an update, and when |
 
+### What the fix changes
+
+A card with a fix of Claude's says, first on its Next line, what the fix
+changes for the people once it merges: the issue manager's `card.solution`
+(Caleb Koster, 2026-12-15, on LAN-295). It starts from the role and what
+that person sees after the merge ("An admin of the team sees the YouTube
+upload warning only when a tutorial video upload fails."), and never says who
+merges or reviews it, or that it waits: the card says that beside it, with
+the button "Merge pull request N". `fixWordsProblems` in
+`scripts/card-words.mjs` checks it.
+
+Beside the cause, the card says whether Claude proved that the fix works,
+and how: "Fix · proven" or "Fix · not proven", with the manager's `proven`
+line ("A new test taps Start the study twice, as the translator did. The
+test fails without the fix and passes with it."). Never only "Claude wrote
+the fix" (Caleb Koster, 2026-12-15, on LAN-378).
+
 ## Find, prove and explain the cause
 
 Caleb Koster, 2026-12-14, on LAN-380 (the Notifications switch on Me goes
@@ -198,5 +215,14 @@ could not follow.
   `node scripts/card-words.mjs .user-issues/decisions.json` and mends each
   line it prints before it finishes. The issue manager does the same on
   `.user-issues/fix.json`, whose `card` replaces the watch's card.
+- Ask Claude (the box on each card) runs
+  `node scripts/card-words.mjs .questions/answers.json` on its answers.
+  An answer may be long, so `answerProblems` checks only its first
+  paragraph as card words, the people and their daily work in the first two
+  paragraphs, and each sentence's length; code, tables and steps stay. The
+  workflow's step `words` checks the answers again, and a Claude that only
+  mends words mends what still breaks the standard. A problem the answer
+  sends to the fix team (`fix`) is filed only when its title and problem
+  keep the standard (`foundFixProblems`).
 - On a card, Claude's plain words that break the standard go under Details;
   the fixed words of the reason stay in view.

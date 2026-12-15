@@ -29,7 +29,7 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'plain', 'answer', 'caption'];
 
 /**
  * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
@@ -156,6 +156,23 @@ export function titlePeopleProblems(title) {
  */
 export const PEOPLE_FIELDS = { problem: { letsSay: false }, why: { letsSay: true } };
 
+/** Words in the fix line that say how the fix gets in, which the card already says beside it. */
+const MERGE_TALK = /\b(merges?|merged|merging|pull request|draft fix|reviews? the change|reads? the change|waits? (for|on) a developer)\b/i;
+/**
+ * What in the fix line of the issue manager's card (fix.json card.solution) breaks the rule: the line is "What the fix
+ * changes" beside the button that merges the fix (Caleb Koster, 2026-12-15, on LAN-295). It starts from the people, as
+ * `problem` does, and says what they see after the merge, never how the fix gets in. Only for a verdict with a change.
+ */
+export function fixWordsProblems(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return ['Is empty. Say what your fix changes for the people once it merges.'];
+  const out = peopleProblems(t);
+  if (MERGE_TALK.test(t)) out.push('Says how the fix gets in (a merge, a review, a wait). The card says that beside it: say only what changes for the people.');
+  return out;
+}
+/** The verdicts of fix.json that come with a change, whose card.solution is "What the fix changes". */
+const CHANGE_VERDICTS = ['fix', 'review', 'approved'];
+
 /** Whether a text keeps the standard. */
 export const plainEnough = (text, opts) => cardWordProblems(text, opts).length === 0;
 
@@ -258,6 +275,53 @@ export function researchItemProblems(item) {
   return out;
 }
 
+/**
+ * The prose of a long answer (Ask Claude, the card-questions skill): its paragraphs, with blocks of code,
+ * the rows of a table and the code marks inside a sentence taken out, as a person reads past those.
+ */
+export function answerProse(text) {
+  return String(text ?? '').replace(/```[\s\S]*?(```|$)/g, '\n\n').split(/\n\s*\n/)
+    .map((p) => p.split('\n').filter((l) => !/^\s*\|/.test(l) && !/^ {4}/.test(l)).join('\n').replace(/`[^`\n]*`/g, 'code').trim())
+    .filter((p) => /[A-Za-z0-9]/.test(p));
+}
+
+/**
+ * What in a long answer to an admin's question breaks the standard (the card-questions skill, "What you write";
+ * docs/card-words.md). An answer may run long, with steps, code and a table, so only this is checked: the first
+ * paragraph says the result in card words; the first two paragraphs name the people (PEOPLE) and their daily work
+ * (DAILY); and no sentence of the prose has more than LIMITS.sentence words. Empty when the answer keeps it.
+ */
+export function answerProblems(text) {
+  const paragraphs = answerProse(text);
+  if (!paragraphs.length) return [];
+  const out = cardWordProblems(paragraphs[0]).map((p) => `The first paragraph: ${p}`);
+  const top = paragraphs.slice(0, 2).join(' ');
+  if (!said(PEOPLE, top)) out.push('Names no person in its first two paragraphs. After the result, say who it touches: a translator, a reviewer, an admin, a partner, a developer.');
+  if (!said(DAILY, top)) out.push('Names no daily work in its first two paragraphs. Say what that person does or owns that goes wrong: recordings, reviews, a download, an account.');
+  const long = paragraphs.slice(1).flatMap(sentencesOf).map((s) => [s, wordsOf(s).length]).filter(([, n]) => n > LIMITS.sentence);
+  for (const [s, n] of long.slice(0, 5)) out.push(`A sentence has ${n} words ("${s.slice(0, 60)}..."). Use ${LIMITS.sentence} or fewer: one fact in each sentence.`);
+  if (long.length > 5) out.push(`${long.length - 5} more sentences have more than ${LIMITS.sentence} words.`);
+  return out;
+}
+
+/**
+ * What in a change Claude found and sends to the fix team (`fix` in an answer of the card-questions skill) breaks
+ * the standard: a title of an issue that names the people, and a problem that starts from them.
+ */
+export function foundFixProblems(fix) {
+  if (!fix || typeof fix !== 'object' || Array.isArray(fix)) return ['Is not an object with a title and a problem.'];
+  const out = [];
+  if (!String(fix.title ?? '').trim()) out.push('title: Missing.');
+  else out.push(...[...cardWordProblems(fix.title, { max: 20 }), ...titlePeopleProblems(fix.title)].map((p) => `title: ${p}`));
+  if (!String(fix.problem ?? '').trim()) out.push('problem: Missing.');
+  else out.push(...[...cardWordProblems(fix.problem), ...peopleProblems(fix.problem)].map((p) => `problem: ${p}`));
+  return out;
+}
+
+/** The answers of the card-questions skill (answers.json, web-answers.json): a list of { id, answer }. */
+export const isAnswersFile = (value) => Array.isArray(value) && value.length > 0
+  && value.every((a) => !!a && typeof a === 'object' && typeof a.id === 'string' && typeof a.answer === 'string');
+
 /** Every string in a JSON value under one of the fields, with its place ("file[0].problem"). */
 export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   if (Array.isArray(value)) return value.flatMap((v, i) => cardTexts(v, fields, `${at}[${i}]`));
@@ -277,6 +341,11 @@ export const isFixFile = (value) => !!value && typeof value === 'object' && !Arr
  * default), each line of PEOPLE_FIELDS starts from the people too.
  */
 export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}) {
+  // Ask Claude's answers are long: answerProblems checks them, and the change each sends to the fix team.
+  if (isAnswersFile(value)) {
+    return value.flatMap((a, i) => [...answerProblems(a.answer).map((p) => `[${i}].answer: ${p}`),
+      ...(a.fix == null ? [] : foundFixProblems(a.fix).map((p) => `[${i}].fix.${p}`))]);
+  }
   const fix = isFixFile(value);
   // The issue manager's `why` stands on the card under "Claude needs your choice" or the reason it waits: card words,
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
@@ -284,9 +353,14 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
   const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
+  // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
+  // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").
+  const fixLine = fix && CHANGE_VERDICTS.includes(value.verdict) && value.card && typeof value.card === 'object'
+    ? [...fixWordsProblems(value.card.solution).map((p) => `card.solution: ${p}`),
+      ...(String(value.card.proven ?? '').trim() ? [] : ['card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show.'])] : [];
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
-  return [...words, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
+  return [...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
