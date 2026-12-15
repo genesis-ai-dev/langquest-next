@@ -174,6 +174,8 @@ function lineCard(a, group) {
           ['Came back', a.backWhy ? '<p>' + esc(a.backWhy) + '</p>' : ''],
           ['Wrong', row && row.problem ? '<p>' + esc(row.problem) + '</p>' : ''],
           ['Known', row && row.known ? '<p>' + esc(row.known) + '</p>' : ''],
+          // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+          shown && fixProof(shown) ? [fixProof(shown).label, fixProof(shown).html] : ['Fix', ''],
           // The cause is not proven yet: what Claude does next, and when, leads (pageIssues.ts planLine).
           // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
           ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]

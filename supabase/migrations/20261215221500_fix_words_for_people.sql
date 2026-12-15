@@ -9,6 +9,10 @@
 -- changes. A row changes only while it still holds the same pull request and the same old line, so a newer run's
 -- words win. A record with no card gets a card with only this line; the page keeps the watch's other lines for it
 -- (apps/admin/src/sources/ops.ts withCards).
+--
+-- The 9 records with no card (from before 2026-12-04, when the managers started to write cards) also get the cause in
+-- plain words (`known`), from the cause each pull request proved: their card's "Cause · proven" line showed the code's
+-- file and line (Caleb Koster, 2026-12-15, on LAN-378). Only while the card has no cause line.
 
 update ops.user_issue_fixes f
   set card = coalesce(f.card, '{}'::jsonb) || jsonb_build_object('solution', v.words)
@@ -67,3 +71,18 @@ update ops.user_issue_fixes f
   ($w$LAN-460$w$, 1166, $w$Each open door stops reading at a fixed size and refuses a larger message at once. A developer reviews the change.$w$, $w$A reviewer who sends an answer on a review link still gets through when a person who wants to do harm sends huge messages. The server refuses each message over a fixed size at once, so the server keeps its memory.$w$)
   ) as v(issue, pr, old, words)
   where f.issue = v.issue and f.pr = v.pr and coalesce(f.card->>'solution', '') = v.old;
+
+update ops.user_issue_fixes f
+  set card = coalesce(f.card, '{}'::jsonb) || jsonb_build_object('known', v.known)
+  from (values
+  ($w$LAN-318$w$, $w$Study files come from a public source that answers 'refused' for a file that the source does not have. The app counted each such answer as a refused sign-in: on up to 5 phones a day, 12 to 220 times a day.$w$),
+  ($w$LAN-333$w$, $w$Clean up in the web app downloads its program the first time Clean up runs in a tab. The browser was offline from Nov 10, so all 6 tries failed, and the app showed each try as an error.$w$),
+  ($w$LAN-343$w$, $w$A web download on a connection that died with no error waits with no end. No time limit stopped the download, so recordings and Bible audio stopped until a reload of the tab.$w$),
+  ($w$LAN-344$w$, $w$The upload job read a short YouTube rate limit as the end of YouTube's daily limit, and stopped for every channel. Only the run after midnight has units, so the videos waited a whole day.$w$),
+  ($w$LAN-345$w$, $w$The export reads each audio file one time. One short server error on 1 file ended an export that can run for hours.$w$),
+  ($w$LAN-347$w$, $w$The watch held back only 1 kind of 'Could not read' line. A one-time failure to ask a server job how it is went to Linear as LAN-302.$w$),
+  ($w$LAN-352$w$, $w$The check row of a back translation read only the consultant check. A consultant check that passed before the back translation was made showed the back translation as checked.$w$),
+  ($w$LAN-375$w$, $w$The app asked for the blue checks before the person signed in. The server answers that question only for signed-in people, so the server refused each time.$w$),
+  ($w$LAN-378$w$, $w$After the first tap, the app already counts the study guide as open, while the passage page still takes taps. The second tap asks to move from the study guide to the study guide, and the app refuses that move.$w$)
+  ) as v(issue, known)
+  where f.issue = v.issue and f.card->>'known' is null and f.card->>'problem' is null;

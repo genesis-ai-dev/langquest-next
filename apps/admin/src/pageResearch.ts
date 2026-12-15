@@ -189,7 +189,9 @@ function researchCard(item, way, tab, d) {
       ['Deadline', item.deadline ? '<b>' + esc(item.deadline) + '</b>' : ''],
       ['Where', where.length ? '<div class="rlinks">' + where.join('') + '</div>' : ''],
       // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
-      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : '']
+      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
+      // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : [])
     ],
     pill: way.pill,
     side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +

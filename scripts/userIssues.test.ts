@@ -8,7 +8,7 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, retryComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
@@ -690,6 +690,9 @@ describe('a draft fix for each new issue', () => {
     expect(checkFix({ summary: 'S', card }).card).toEqual({ ...card, context: 'The Kabwa team opens More Bibles. Ask [address]' });
     expect(cardOf({ ...card, solution: '' })).toBeNull();
     expect(cardOf('a card')).toBeNull();
+    // How Claude knows the fix works (2026-12-15, LAN-378): kept, and in Linear under its own name.
+    expect(cardOf({ ...card, proven: 'A new test taps Start twice.' })).toMatchObject({ proven: 'A new test taps Start twice.' });
+    expect(cardText({ ...card, proven: 'A new test taps Start twice.' })).toContain('**How Claude knows the fix works:** A new test taps Start twice.');
     expect(cardOf({ ...card, title: '', known: 'x'.repeat(400) })).toMatchObject({ title: null, known: expect.stringMatching(new RegExp(`^x{1,${LIMITS.line}}…?$`)) });
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');

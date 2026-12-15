@@ -269,7 +269,26 @@ function causeOf(r, record) {
   }
   if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
   return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
-    html: r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+    html: record.card && record.card.known ? '<p>' + esc(record.card.known) + '</p>' : r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+}
+/**
+ * Whether Claude proved that its fix works, and how, as the card's Fix line (Caleb Koster, 2026-12-15, on LAN-378: the
+ * card said only "Claude wrote the fix", and nowhere that Claude proved the cause and the fix). Claude's own words
+ * (fix.json card.proven) first; else what the record holds: the pictures before and after a display fix, or the test
+ * that fails without the fix and passes with it (the manager's proof, the user-issues skill). Null with no pull request.
+ * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+ */
+function fixProof(fix) {
+  if (!fix || !fix.pr) return null;
+  const words = fix.card && fix.card.proven;
+  const reviewer = fix.reason === 'reviewer' ? '<small class="muted">A second Claude read the change and asks a developer to look. Its words are under Details.</small>' : '';
+  const not = (said) => ({ state: 'not', label: 'Fix · not proven', words: 'Fix not proven', html: '<p>' + esc(said) + '</p>' + reviewer });
+  if (fix.reason === 'checks') return not('A test or a check fails with the fix. ' + (words || ''));
+  if (fix.reason === 'cause') return not(words || 'No test in the change shows that the fix works. Read the change before you merge it.');
+  const said = words || (fix.beforeAfter ? 'The pictures show the screen before the fix and with it.'
+    : fix.proof ? 'A test in the change fails without the fix and passes with it.' : '');
+  return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
+    : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
 /** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 const PLAN_TRIES = 10;
@@ -670,7 +689,8 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   }[way.tab]();
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
   const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
   // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
   // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
   const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
@@ -699,6 +719,8 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Wrong', r.problem ? '<p>' + esc(r.problem) + '</p>' : keys],
         cause ? [cause.label, cause.html] : ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
         ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
+        // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
+        proof ? [proof.label, proof.html] : ['Fix', ''],
         ['Next', next]
       ],
       // A change of Claude's that waits on a developer: one tap merges it (mergeButton).

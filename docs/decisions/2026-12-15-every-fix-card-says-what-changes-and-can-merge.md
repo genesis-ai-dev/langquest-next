@@ -1,4 +1,4 @@
-# Every card with a fix of Claude's says what the fix changes for people, and can merge it
+# Every card with a fix of Claude's says what the fix changes for people, whether it is proven, and can merge it
 
 Date: 2026-12-15 · By: Caleb Koster · Status: accepted
 
@@ -26,6 +26,21 @@ showed only for a screen change with its two pictures.
   the card says that beside it. The `user-issues` skill says so, and
   `scripts/card-words.mjs` `fixWordsProblems` checks it for a `fix.json`
   with a change, which the manager already runs before it finishes.
+- **The card says whether Claude proved the fix, and how.** Caleb Koster,
+  2026-12-15, on [LAN-378](https://linear.app/frontierrandd/issue/LAN-378):
+  "The card on LAN-378 says claude started a try to prove the cause and fix
+  it, then it just says claude wrote the fix. No where does it say that it
+  proved the cause and its fix successfully. This should be standard in all
+  cards." A card with a fix has a "Fix · proven" or "Fix · not proven" line
+  beside "Cause · proven" (`fixProof`): the manager's new card line
+  `proven` (how it knows the fix works, in plain words), else the pictures
+  before and after, else the manager's proof (a test that fails without the
+  fix and passes with it). A fix the gate held for a failed check or for no
+  test is "not proven", and a reviewer's doubt shows under it. On Steps, a
+  fix with a cause reads "proved the cause and wrote the fix", and its line
+  says how the fix is proven (migration `20261215223000_fix_step_proof.sql`
+  adds that to each new fix step). `card-words.mjs` asks the manager for
+  `proven` on every change.
 - **Every fix that waits on a developer has "Merge pull request N".** The
   button sends "merge it", the instruction the team already reads as a
   developer's yes: the team makes the draft ready and turns on auto-merge,

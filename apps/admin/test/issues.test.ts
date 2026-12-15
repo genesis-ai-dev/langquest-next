@@ -527,6 +527,16 @@ describe('the cards', () => {
     expect(said).not.toContain('<small class="muted">A fix</small>');
     expect(plain()).toContain('<small class="muted">A fix</small>');
     expect(plain()).not.toContain('ifixwords');
+    // Whether Claude proved that the fix works, and how, beside the cause (Caleb Koster, 2026-12-15, on LAN-378).
+    expect(plain()).toContain('<dt>Fix · proven</dt><dd><p>A test in the change fails without the fix and passes with it.</p></dd>');
+    expect(plain()).toContain('Fix proven');
+    expect(plain({ card: { problem: 'P.', solution: 'S.', proven: 'A new test taps Start twice, as the translator did.' } })).toContain('<dt>Fix · proven</dt><dd><p>A new test taps Start twice, as the translator did.</p></dd>');
+    expect(plain({ proof: null, beforeAfter: true })).toContain('<p>The pictures show the screen before the fix and with it.</p>');
+    expect(plain({ proof: null })).toContain('<dt>Fix · not proven</dt><dd><p>Claude wrote no proof that the fix works. Read the change before you merge it.</p></dd>');
+    expect(plain({ reason: 'cause' })).toContain('<dt>Fix · not proven</dt>');
+    expect(plain({ reason: 'reviewer' })).toContain('A second Claude read the change and asks a developer to look.');
+    // A record from before the managers wrote cards, given the cause in plain words later: that, not the code's place.
+    expect(plain({ cause: 'listModel.ts line 42.', card: { known: 'The list sorts the chapters as words.', solution: 'S.' } })).toContain('<dt>Cause · proven</dt><dd><p>The list sorts the chapters as words.</p></dd>');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');

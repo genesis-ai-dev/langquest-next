@@ -29,7 +29,7 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'plain', 'answer', 'caption'];
 
 /**
  * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
@@ -302,8 +302,10 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
   const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
   // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
+  // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").
   const fixLine = fix && CHANGE_VERDICTS.includes(value.verdict) && value.card && typeof value.card === 'object'
-    ? fixWordsProblems(value.card.solution).map((p) => `card.solution: ${p}`) : [];
+    ? [...fixWordsProblems(value.card.solution).map((p) => `card.solution: ${p}`),
+      ...(String(value.card.proven ?? '').trim() ? [] : ['card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show.'])] : [];
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
   return [...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];

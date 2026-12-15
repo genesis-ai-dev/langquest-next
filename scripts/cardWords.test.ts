@@ -119,7 +119,11 @@ describe('the checks that make Claude mend its words', () => {
       'Says how the fix gets in (a merge, a review, a wait). The card says that beside it: say only what changes for the people.']);
     expect(fixWordsProblems('An admin sees the upload warning only when a tutorial video upload fails.')).toEqual([]);
     expect(fileProblems({ verdict: 'review', card: { ...card, solution: 'Count a stop at a YouTube limit as a full run.' } }).some((x) => x.startsWith('card.solution: Names no person'))).toBe(true);
-    expect(fileProblems({ verdict: 'review', card: { ...card, solution: 'An admin sees the upload warning only when a video upload fails.' } }).filter((x) => x.startsWith('card.solution'))).toEqual([]);
+    const proven = 'A new test runs a morning of uploads that stops at the daily limit. The test fails without the fix and passes with it.';
+    expect(fileProblems({ verdict: 'review', card: { ...card, proven, solution: 'An admin sees the upload warning only when a video upload fails.' } }).filter((x) => x.startsWith('card.'))).toEqual([]);
+    // How Claude knows the fix works is on every card with a change (LAN-378, 2026-12-15).
+    expect(fileProblems({ verdict: 'fix', card: { ...card, solution: 'An admin sees the upload warning only when a video upload fails.' } })).toContain(
+      'card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show.');
     // A choice is not a change: its line names the choice.
     expect(fileProblems({ verdict: 'decision', why: 'An admin chooses: a larger plan, or fewer videos.', card: { ...card, solution: 'Choose a larger plan.' } }).filter((x) => x.startsWith('card.solution'))).toEqual([]);
   });

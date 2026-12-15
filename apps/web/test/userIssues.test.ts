@@ -52,6 +52,8 @@ describe('what the workflow sends back', () => {
     expect(() => one({ card: { ...card, problem: 'x'.repeat(301) } })).toThrow(/at most 300/);
     expect(() => one({ card: { ...card, context: 'Ask a@b.org' } })).toThrow(/no address/);
     expect(() => one({ card: 'a card' })).toThrow(/an object/);
+    // How Claude knows the fix works (2026-12-15, LAN-378): kept as sent.
+    expect(one({ card: { ...card, proven: 'A new test taps Start twice.' } }).card).toEqual({ ...card, proven: 'A new test taps Start twice.' });
   });
 
   it('takes new issues, known ones, noise and grown kinds', () => {

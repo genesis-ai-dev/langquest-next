@@ -63,6 +63,12 @@ merges or reviews it, or that it waits: the card says that beside it, with
 the button "Merge pull request N". `fixWordsProblems` in
 `scripts/card-words.mjs` checks it.
 
+Beside the cause, the card says whether Claude proved that the fix works,
+and how: "Fix · proven" or "Fix · not proven", with the manager's `proven`
+line ("A new test taps Start the study twice, as the translator did. The
+test fails without the fix and passes with it."). Never only "Claude wrote
+the fix" (Caleb Koster, 2026-12-15, on LAN-378).
+
 ## Find, prove and explain the cause
 
 Caleb Koster, 2026-12-14, on LAN-380 (the Notifications switch on Me goes
