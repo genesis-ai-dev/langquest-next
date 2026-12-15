@@ -693,6 +693,11 @@ describe('a draft fix for each new issue', () => {
     // How Claude knows the fix works (2026-12-15, LAN-378): kept, and in Linear under its own name.
     expect(cardOf({ ...card, proven: 'A new test taps Start twice.' })).toMatchObject({ proven: 'A new test taps Start twice.' });
     expect(cardText({ ...card, proven: 'A new test taps Start twice.' })).toContain('**How Claude knows the fix works:** A new test taps Start twice.');
+    // How Claude proved the cause (2026-12-15, LAN-322): kept, and Linear says whether the cause is proven.
+    expect(cardOf({ ...card, causeProof: 'All 12 lists left out Swahili. Ask a@b.org' })).toMatchObject({ causeProof: 'All 12 lists left out Swahili. Ask [address]' });
+    expect(cardText({ ...card, causeProof: 'All 12 lists left out Swahili.' })).toContain('**The cause (proven):** The list reads only the main reference language.\n\n**How Claude proved the cause:** All 12 lists left out Swahili.');
+    expect(cardText(card)).toContain('**The cause (not proven yet):** The list reads only the main reference language.');
+    expect(cardText(card)).not.toContain('How Claude proved the cause');
     expect(cardOf({ ...card, title: '', known: 'x'.repeat(400) })).toMatchObject({ title: null, known: expect.stringMatching(new RegExp(`^x{1,${LIMITS.line}}…?$`)) });
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');
@@ -715,7 +720,7 @@ describe('a draft fix for each new issue', () => {
     const issue = { id: 'x', identifier: 'LAN-381', title: `${PREFIX}Swahili Bible missing`, description };
     const out = cardInLinear(issue, card);
     expect(out?.title).toBe(`${PREFIX}Swahili Bibles missing from More Bibles`);
-    expect(out?.description).toMatch(/^\*\*Who and where:\*\* The Kabwa team opens More Bibles\.\n\n\*\*What is wrong:\*\* The list shows only English Bibles\.\n\n\*\*The cause:\*\* .+\n\n\*\*The fix:\*\* Show the Bibles of each team language\.\n\n/);
+    expect(out?.description).toMatch(/^\*\*Who and where:\*\* The Kabwa team opens More Bibles\.\n\n\*\*What is wrong:\*\* The list shows only English Bibles\.\n\n\*\*The cause \(not proven yet\):\*\* .+\n\n\*\*The fix:\*\* Show the Bibles of each team language\.\n\n/);
     expect(out?.description).not.toContain('A first guess.');
     expect(out?.description.slice(out.description.indexOf(WATCH_SAW))).toBe(description.slice(description.indexOf(WATCH_SAW)));
     // The same card again changes nothing; an issue a person filed keeps the person's words; no card, no change.

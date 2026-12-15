@@ -443,6 +443,16 @@ your reasons on the issue's card on the ops dashboard.
 
 You own this one issue. **Prove the root cause, then fix it.** A change
 that hides a symptom (a retry, a wider catch, a longer wait) is not a fix.
+**Reproduce the problem as the person hit it.** Make it happen again on
+the same path the person took: a UI test on the local stack that taps what
+the person tapped, a test through the real hook, route or job the person
+used, or the production records of the cases people reported. A test of
+one helper or rule, apart from that path, shows what the rule does, not
+that the person's problem happens there. Say plainly on the card whether
+you reproduced it and how (`causeProof`, `proven`), or what you proved and
+what you did not (`notProven`). An admin must never have to ask (Caleb
+Koster, 2026-12-15, on LAN-378: the card said "Cause · proven" and "Fix ·
+proven" from a test of one rule; nobody had tapped twice in the app).
 **Never stop at "the cause is not proven".** A developer who reads that can
 only answer "then prove it". When you cannot prove the cause in this run,
 make a plan that proves it, and the team carries it out without a person:
@@ -581,7 +591,7 @@ Your verdict (`verdict` in `fix.json`) is one of:
 
 | `verdict` | When | The change |
 | --- | --- | --- |
-| `fix` | A real bug. You proved the cause. The change is small and local, has a test that fails without it, and makes no product choice. | Yes |
+| `fix` | A real bug. You proved the cause, and say how in `card.causeProof`. The change is small and local, has a test that fails without it, and makes no product choice. | Yes |
 | `review` | A real bug with a change that is larger or has more risk, or one in a place that always waits (below). | Yes |
 | `decision` | The fix needs a choice from a developer: the appearance of the app, the user experience, the navigation, or what the words say. | What you recommend, or none |
 | `not_a_bug` | The app does what it is meant to do. | None |
@@ -804,18 +814,45 @@ the order of a report:
   change, or that it waits: the card says that already. Name no file,
   function or test. When you change the fix, write `solution` again for
   the change as it is now.
-- `proven` (needed with a change): how you know the fix works, in plain
+- `proven` (with a change, this or `notProven`): how you know the fix works, in plain
   words, for a reader who will not open the test. Say what your test does
   as the person did, and that it fails without the fix and passes with it;
   or what the pictures before and after show; or what the phone check
   showed ("A new test taps Start the study twice, as the translator did. The
   test fails without the fix and passes with it."). When nothing proves
-  that the fix works, say so ("No test shows it: a developer must try it on
-  a phone."). The card shows it as "Fix · proven" or "Fix · not proven"
-  (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote
-  the fix", and nowhere that Claude proved the cause and the fix). Name no
-  file or test name.
+  that the fix works, write `notProven` in its place ("No test shows it: a
+  developer must try it on a phone."). The card shows `proven` as "Fix ·
+  proven" (Caleb Koster,
+  2026-12-15, on LAN-378: the card said only "Claude wrote the fix", and
+  nowhere that Claude proved the cause and the fix). Name no file or test
+  name. Write `proven` only when your test does what the person did, on
+  the same path, and fails without the fix.
+- `notProven` (in place of `proven`): what your test proves and what it
+  does not, when it does less than the person did ("A test checks the rule
+  for a second tap. No test taps Start the study twice in the app."). The
+  card shows "Fix · not proven" with it. With `notProven` the verdict is
+  `review`, never `fix`.
 
+- `causeProof` (only when you proved the cause): how you proved it, in
+  plain words with numbers: what you read or ran, what it shows, and how
+  many of the reported cases it explains ("All 263 slow syncs since Dec 1
+  came from tabs that were hidden at the time. The records give the time
+  each tab was hidden."). The card says "Cause · proven" only with this
+  line, never from your verdict; leave it out and the card says "Cause ·
+  not proven yet" and shows your cause as what you found so far (Caleb
+  Koster, 2026-12-15, on LAN-322: the card said the cause was proven, and
+  Claude, asked on the same card, said it was not). What proves a cause:
+  a read of production, the logs or a test that shows the cause in the
+  cases people reported, or a test on main that does what the person did,
+  on the same path, and fails as they saw it. What does not: a test of one
+  helper or rule apart from that path, one example, a cause that
+  explains only some of the cases (say which share in `known`, and leave
+  `causeProof` out), a guess from the code, or the test of your fix, which
+  shows what your change does and not why people saw the problem. When
+  your plan in `next` is to find out whether this is the cause, it is not
+  proven: leave `causeProof` out. The verdict `fix` needs it;
+  `card-words.mjs` refuses `fix` without it, a `causeProof` with no
+  number, and one with `unconfirmed`.
 - `also` (optional): what else stands between the person and what they
   expected, which you found when you followed the whole path ("No alert
   has reached any phone. Expo refused all 114 alerts to the one iPhone
@@ -824,10 +861,11 @@ the order of a report:
 **Find, prove and explain the cause** (docs/card-words.md, the rules
 Caleb approved on LAN-380). In short:
 
-1. The card's `known` is the cause you proved and its proof in one
-   sentence with numbers: how many records, people, phones or versions,
-   since when. `card-words.mjs` refuses a `known` with no number, and a
-   verdict past `unconfirmed` with no card.
+1. The card's `known` is the cause you found, in one sentence with
+   numbers: how many records, people, phones or versions, since when.
+   `card-words.mjs` refuses a `known` with no number, and a verdict past
+   `unconfirmed` with no card. Write `causeProof` only when you proved it
+   (above): the card says the state of the cause from that line alone.
 2. Say in `context` what the part does for the person, from the code: what
    the switch, button or job does. On LAN-380 nobody said that the switch
    asks the phone for a push address.
@@ -1034,6 +1072,7 @@ of what a person sent.
     "context": "A translator opens a book with more than nine chapters in the passage list.",
     "problem": "The passage list shows chapter 10 before chapter 9. The translator expected the chapters in number order.",
     "known": "The passage list sorts the chapter labels as words, not as numbers.",
+    "causeProof": "A new test on main opens a book with 11 chapters and gets 10, 11, 9, as the 3 translators saw it.",
     "solution": "A translator sees the chapters of a book in number order: chapter 9, then chapter 10.",
     "proven": "A new test opens a book with 11 chapters, as the translator did. The test fails without the fix and passes with it."
   }
@@ -1124,7 +1163,12 @@ to the draft fix"), and the steps you will take for it, in order:
 
 A question gets an answer, not a change: change no code for it (leave the
 draft fix as it is, or write `noFix` when there is none), read the code,
-production and the logs you need, and answer in `answer`. When the answer
+production and the logs you need, and answer in `answer`. When the question
+is whether the cause or the fix is proven, your answer and your card say
+the same: answer yes only when you write `card.causeProof` (or the card's
+`proven`, for the fix) in this run, and leave it out when you answer no.
+The card shows the line, so a yes with no line, or a line with a no,
+makes the card disagree with you (LAN-322, 2026-12-15). When the answer
 finds a change worth making that you did not make, name it in `offer`
 (below): the card shows a button, "Make this change", and the admin's tap
 sends it back to you as an instruction.
@@ -1299,7 +1343,10 @@ Agree only when all of these are true:
 2. The cause is a root cause in the code you can read, not a symptom
    hidden by a retry, a wider catch, a longer wait or a removed check.
 3. A test in the patch fails without the change, by your reading of it,
-   and tests what a person would see go wrong. For a display fix
+   and tests what a person would see go wrong, on the path the person
+   took (the screen, hook, route or job), not only a helper or a rule
+   apart from it. When `card.proven` or `card.causeProof` says more than
+   the test does, do not agree, and say what the test does not prove. For a display fix
    (`"display": true` in `fix.json`) the proof is the two pictures in its
    place: `.user-issues-vet/before.jpg` shows the bug the manager names,
    `after.jpg` shows the same screen without it, and nothing else on the

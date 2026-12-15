@@ -1,6 +1,6 @@
 # Every issue card says whether its cause is proven, and proves it with numbers
 
-Date: 2026-12-14 · By: Caleb Koster · Status: accepted
+Date: 2026-12-14 · By: Caleb Koster · Status: partly superseded by 2026-12-15-a-cause-is-proven-only-with-its-proof
 
 Reason: on 2026-12-14 Caleb read the card of LAN-380 (the Notifications
 switch on Me goes back to off on Android) and found no sign that anyone had
@@ -62,3 +62,10 @@ words name it apart until the watch counts it apart.
 Reverse if: a card shows a cause that later proves wrong more than once,
 because the state came from the verdict alone; then the state needs a proof
 of its own (a test, a read) that the dashboard can check.
+
+Amended (2026-12-15, Caleb Koster): the "Reverse if" came true on LAN-322,
+where the card said "Cause · proven" from the verdict `review` while the
+cause was not proven. The state now comes from the manager's own proof of
+the cause, not from its verdict:
+`docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md`.
+The other rules of this decision stay.
