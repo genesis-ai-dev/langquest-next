@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  afterAnswer, compareVersions, dayOf, daysBelow, GRACE_DAYS, offerFor, parseBelowDays, storeUrl, updateBy, versionParts
+  afterAnswer, compareVersions, dayOf, daysBelow, GRACE_DAYS, offerFor, parseBelowDays, showsUpdateLine, storeUrl, updateBy, versionParts
 } from '../src/appVersion/appVersionModel';
 
 // Telling people to update (appVersionModel.ts, decisions.md 154).
@@ -80,6 +80,18 @@ describe('what a phone shows', () => {
 
   it('never stops a version that it cannot read', () => {
     expect(offerFor({ running: null, versions: ios('2026.1101.900', '9999'), dismissed: null, now, daysBelow: 0 })).toBe('none');
+  });
+});
+
+// One bar about updates at a time (2026-12-15-one-update-bar-at-a-time).
+describe('the small update line beside the store bar', () => {
+  it('waits while the bar for a newer store version shows, and shows once that bar is closed', () => {
+    expect(showsUpdateLine('available')).toBe(false);
+    expect(showsUpdateLine('none')).toBe(true);
+  });
+
+  it('stays beside a bar with no close button, so a person who cannot install still gets it', () => {
+    for (const offer of ['due', 'grace', 'required'] as const) expect(showsUpdateLine(offer), offer).toBe(true);
   });
 });
 

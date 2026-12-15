@@ -77,3 +77,5 @@ from the relay is a whole-request answer (426) that the phone reads as
 still sends its own work. If a per-build stop is ever needed it gets its own
 setting, not `min_client_version`. Caleb should see this, since 154 is his
 entry.
+
+Amended (2026-12-15, Caleb Koster): while the "new version available" bar shows, the over-the-air update's line waits under it, and shows once the person closes the bar; bars with no close button leave the line beside them (2026-12-15-one-update-bar-at-a-time).
