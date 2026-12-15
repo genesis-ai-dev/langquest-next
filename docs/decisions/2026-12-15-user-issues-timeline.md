@@ -47,3 +47,11 @@ the steps hold the same facts.
 
 Reverse if: admins never open the timeline, or the bars and the cards' pills
 disagree often enough that the page would need a stored record of each pill.
+
+Amended (2026-12-15, Caleb Koster): Caleb asked for the Timeline, not the
+Cards, as the view the page opens with, and for the last week, not All, as
+the first zoom. The page now opens on the Timeline with "1 week" on screen
+and the newest time at the right; "1 week" joins the zoom buttons between
+"2 weeks" and "3 days". The browser still keeps the admin's choice of Cards
+or Timeline, under a new name (`lq-issue-view2`), so a Cards chosen while
+the cards were the first view does not hide the timeline once.
