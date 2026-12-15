@@ -8,6 +8,7 @@ import { useIsRecording } from '../recording/useIsRecording';
 import { BUILD_ID } from '../build/webBuild';
 import { flushDrafts } from '../drafts/flushDrafts';
 import { keepOpenPage } from '../shell/reopen';
+import { waitForSaves } from '../storage/savesBeforeRestart';
 
 /**
  * The web's update line (UpdateBanner.tsx is the phones', on expo-updates,
@@ -18,9 +19,10 @@ import { keepOpenPage } from '../shell/reopen';
  */
 const HOUR = 3_600_000;
 
-/** The reload keeps the page and what is being typed first, as the phones' restart does (shell/reopen.ts). */
+/** The reload keeps the page and what is being typed first, and each tap's write, as the phones' restart does (shell/reopen.ts). */
 async function reloadKeepingPage(): Promise<void> {
   await flushDrafts();
+  await waitForSaves();
   await keepOpenPage();
   window.location.reload();
 }
