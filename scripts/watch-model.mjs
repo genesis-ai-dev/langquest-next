@@ -11,8 +11,10 @@
 /**
  * Where a kind comes from: the first part of its key. `ops`: a line of the ops dashboard the records do
  * not hold (apps/admin/src/alertKinds.ts), which the app Worker reads from the dashboard's Worker for each watch.
+ * `nightly`: a flow or test of the nightly tests that fails, which the watch takes from its issue in Linear
+ * (scripts/user-issues-text.mjs nightlyToAdd), so the fix team takes it as any other issue.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops'];
+export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly'];
 
 /**
  * A kind of problem, as the database names it: its family, then the record's code-like tags

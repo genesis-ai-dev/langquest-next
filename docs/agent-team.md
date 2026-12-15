@@ -560,6 +560,42 @@ The Overview's "On its way" shows the next run's issues and how many wait
 after them; an issue where Claude stopped, or whose draft fix waits to be
 read, is under "This week, you decide".
 
+## Nightly test failures
+
+The nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web
+tests (`scripts/nightly-report.mjs`) file each failing flow or test in
+Linear, titled `Nightly: <flow or test> [<phone or browser>]`. Before
+2026-12-15 nothing more happened: the fix team takes only the issues the
+watch knows, so a failure waited for a developer
+(`docs/decisions/2026-12-15-nightly-test-failures-go-to-the-fix-team.md`).
+
+```mermaid
+flowchart LR
+  N[Nightly report files<br/>Nightly: flow phone] --> L[(Linear)]
+  L --> W[The watch reads the<br/>open Nightly issues]
+  W --> K[A kind nightly:LAN-x,<br/>filed under that issue]
+  K --> O[The order: never tried]
+  O --> F[The issue manager:<br/>runs the flow, proves app or test, fixes]
+```
+
+- **Each run reads them** (`nightly()` in `scripts/user-issues-linear.mjs`,
+  one read), and `nightlyToAdd` in `scripts/user-issues-text.mjs` keeps the
+  open ones that are one flow or test (a `[...]` at the end), that no
+  developer has In Progress or In Review, and that no kind names yet: 10 a
+  run at most, the oldest first. A whole run that broke ("Nightly: the
+  iPhone simulator phone tests") and a tutorial film job have no `[...]`:
+  the first is the test machine, the second the tutorial agents'.
+- **Each becomes a kind of its own**, `nightly:<issue>`, filed under that
+  issue (the step `file`), as prayer-robin's one issue list takes every
+  source as a signal of one issue. It is then an issue Claude never tried,
+  and the fix team takes it in the order, as any other, with the same rules:
+  prove the cause, 3 tries, the gate.
+- **A flow with no result stays out**: when the phone's test driver
+  stopped (`driverNote`), the failure says nothing about the app.
+- **The issue manager runs it again** with the phone tests or the web UI
+  tests, then proves which one is wrong: the app, or a test that looks for
+  what the app no longer shows on purpose (the skill, "What a key means").
+
 ## The research team
 
 The fix team repairs one issue in one place. One time each day (13:23 UTC,

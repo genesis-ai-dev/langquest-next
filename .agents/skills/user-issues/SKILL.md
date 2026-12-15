@@ -206,6 +206,21 @@ A key is the family, then the record's own code-like tags
   dashboard can show who works on it and when it clears
   (`docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`). Read the
   code that raises it (`apps/admin/src/sources/`) to tell what it measures.
+- `nightly:<issue>`: one flow or test of the nightly tests that fails on one
+  phone or browser (`docs/agent-team.md`, "Nightly test failures"). The
+  nightly report filed it in Linear; the watch added it so that the fix team
+  takes it. You never decide it: it comes to the issue manager. Its
+  `description` has what went wrong, the flow's or test's file, the error and
+  the run. No person hit it yet, so ask first who would: the people who do
+  that job in the app (a translator who records, a reviewer, an admin who
+  sets up a language). Run the flow again yourself (a phone flow:
+  `node /srv/agent/tools/phone.mjs start android|ios <the flow's tag>`; a
+  web test: `npm run test:ui:web -- e2e/ui/<file> --project phone`). Then
+  prove which one is wrong: the app (fix the app, as for any issue), or the
+  test, which looks for what the app no longer shows on purpose (fix the
+  flow or the test, and say which change of the app made it old). When the
+  test machine failed (a blank screen, no connection, a system dialog), say
+  so in `not_a_bug` with what you saw.
 
 The phones' files are those same records, which `npm run diag` and the ops
 dashboard read; the issue lists the installs so a developer can read more

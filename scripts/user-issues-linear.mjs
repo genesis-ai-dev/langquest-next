@@ -55,6 +55,17 @@ export function linearClient(key, fetchImpl = fetch) {
       } while (after && out.length < LINEAR_MAX);
       return out;
     },
+    /**
+     * The team's open issues of the nightly tests (scripts/nightly-report.mjs PREFIX), the oldest first: one read,
+     * for the watch to add the failures it does not know yet (user-issues-text.mjs nightlyToAdd).
+     */
+    async nightly() {
+      const data = await gql(`query($key: String!) {
+        issues(first: 100, orderBy: createdAt, filter: { team: { key: { eq: $key } }, title: { startsWith: "Nightly: " },
+          state: { type: { nin: ["completed", "canceled"] } } }) {
+          nodes { identifier title url createdAt state { name type } } } }`, { key: TEAM_KEY });
+      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type }));
+    },
     /** The watch's issues by their ids (LAN-12): state, when closed, and the links on each (pull requests). */
     async states(identifiers) {
       const numbers = identifiers.map((id) => Number(id.split('-')[1])).filter((n) => Number.isInteger(n) && n > 0);

@@ -320,6 +320,50 @@ export function statesToSend(known, issues, merges) {
 }
 
 /**
+ * A failure of the nightly tests, as the nightly reports file it in Linear (scripts/nightly-report.mjs PREFIX,
+ * scripts/phone-tests.mjs): "Nightly: <the flow or test> [<where it ran>]". One flow or test on one phone or browser.
+ * A whole run that broke ("Nightly: the iPhone simulator phone tests") or a tutorial film job has no "[...]": the
+ * first is the test machine, the second the tutorial agents' (docs/agent-team.md "Nightly test failures").
+ */
+export const NIGHTLY_TITLE = /^Nightly: (.{1,190}) \[([^\]\n]{1,60})\]$/;
+/** The nightly failures a run adds to the watch at most: each is one Linear read. The rest come next run. */
+export const NIGHTLY_MAX = 10;
+/** Linear states in which a developer works on an issue: Claude leaves it alone. */
+const WORKED = ['In Progress', 'In Review'];
+
+/**
+ * The nightly test failures the watch does not know yet (docs/agent-team.md "Nightly test failures"): open
+ * issues of the team in Linear (the fetch's linear.json) whose title is one failing flow or test, that no
+ * developer works on, and that no kind of the watch names yet (`known`: watch.json `issues`). Each becomes a
+ * kind of its own (`nightly:<issue>`), filed under its own issue, so the fix team takes it as it takes any
+ * other issue: once, in the order. The oldest first, at most NIGHTLY_MAX.
+ */
+export function nightlyToAdd(linear, known) {
+  const named = new Set((Array.isArray(known) ? known : []).map((k) => k?.issue));
+  return (Array.isArray(linear) ? linear : [])
+    .filter((i) => i && ISSUE_ID.test(i.identifier ?? '') && NIGHTLY_TITLE.test(i.title ?? '') && !named.has(i.identifier)
+      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType) && !WORKED.includes(i.state))
+    .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || a.identifier.localeCompare(b.identifier))
+    .slice(0, NIGHTLY_MAX);
+}
+
+/**
+ * Whether a nightly failure says nothing about the app: Maestro's driver on the phone stopped, so the flow has
+ * no result (scripts/phone-tests.mjs driverNote). Such a failure stays with the test machine's own issue.
+ */
+export const nightlyNoResult = (description) => /driver on the phone stopped, so this flow has no result/.test(String(description ?? ''));
+
+/** The kind a nightly failure adds to the watch: filed under its own issue, with the failure's name as its title. */
+export function nightlyLooked(issue) {
+  const m = NIGHTLY_TITLE.exec(issue.title ?? '');
+  return {
+    key: `nightly:${issue.identifier}`, verdict: 'filed', issue: issue.identifier, issueUrl: issue.url, people: 0, count: 1, note: null,
+    title: m ? `The nightly test "${m[1]}" fails on the ${m[2]}`.slice(0, 200) : null,
+    context: null, problem: null, known: null, solution: null, fixedBy: null, fixedAt: null
+  };
+}
+
+/**
  * Each open issue's priority in Linear (0 none, 1 Urgent, 2 High, 3 Medium, 4 Low), for the order the fix
  * team takes them (docs/agent-team.md "Which issue Claude takes first"). Sent each run: a developer who
  * changes a priority in Linear changes the order at the next run.
