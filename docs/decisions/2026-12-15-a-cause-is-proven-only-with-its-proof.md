@@ -66,7 +66,7 @@ Decision:
 - A fix of a cause that is not proven is "Fix · not proven": its test shows
   what the change does, not that the change ends the problem.
 - The fix step holds `causeProof` (migration
-  `20261215234500_cause_proof_step.sql`) and says "proved the cause" only
+  `20261215235900_cause_proof_step.sql`) and says "proved the cause" only
   with it, and "Cause, proven" or "Cause, not proven" under it.
 - Linear's card text names the cause "(proven)" or "(not proven yet)" by
   the same rule.

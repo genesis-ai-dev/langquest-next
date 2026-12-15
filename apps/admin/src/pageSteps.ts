@@ -73,7 +73,7 @@ function fixStepSaid(d) {
  * Whether the fix of a fix step is proven, and how (migration 20261215223000 adds proven, pictures and proved to the
  * step): Claude's words, the pictures before and after, or the test that fails without the fix. '' for a step from
  * before that migration, which does not hold it, and for a step with no change. A fix of a cause that is not proven
- * (no causeProof, migration 20261215234500) is not proven either: its test shows only what the change does.
+ * (no causeProof, migration 20261215235900) is not proven either: its test shows only what the change does.
  */
 function fixProofSaid(d) {
   if (!('proved' in d) || !/^wrote the fix/.test(fixStepSaid(d))) return '';
@@ -86,7 +86,7 @@ function fixProofSaid(d) {
 }
 /**
  * The cause of a fix step: proven only when the manager wrote how it proved it (causeProof, fix.json card.causeProof,
- * migration 20261215234500). A step from before that holds none, so it never says that the cause was proven
+ * migration 20261215235900). A step from before that holds none, so it never says that the cause was proven
  * (Caleb Koster, 2026-12-15, on LAN-322: the steps said "proved the cause" under a cause that began "Not proven").
  */
 function causeSaid(d) {
