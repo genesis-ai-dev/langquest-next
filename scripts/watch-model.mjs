@@ -12,9 +12,10 @@
  * Where a kind comes from: the first part of its key. `ops`: a line of the ops dashboard the records do
  * not hold (apps/admin/src/alertKinds.ts), which the app Worker reads from the dashboard's Worker for each watch.
  * `nightly`: a flow or test of the nightly tests that fails, which the watch takes from its issue in Linear
- * (scripts/user-issues-text.mjs nightlyToAdd), so the fix team takes it as any other issue.
+ * (scripts/user-issues-text.mjs agentIssuesToAdd), so the fix team takes it as any other issue. `found`: an issue
+ * another agent of the dashboard found and filed with the label FOUND_LABEL (Ask Claude), taken the same way.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly'];
+export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops', 'nightly', 'found'];
 
 /**
  * A kind of problem, as the database names it: its family, then the record's code-like tags
@@ -28,6 +29,11 @@ export const KEY = new RegExp(`^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]{1,
 export const ISSUE_PREFIX = 'User issue: ';
 /** The Linear label every such issue carries (the watch makes it when missing). */
 export const ISSUE_LABEL = 'User issue';
+/**
+ * The Linear label of an issue that an agent of the dashboard found and filed for the fix team (Ask Claude's
+ * answers, scripts/card-questions.mjs): the watch takes each open one as a kind (`found:<issue>`).
+ */
+export const FOUND_LABEL = 'Found by Claude';
 
 /** An address, as the Worker refuses one in what the watch sends: no address may ride along (docs/diagnostics.md). */
 export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;

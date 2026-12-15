@@ -54,7 +54,7 @@ function readsSaid(r) {
   return listSaid(parts);
 }
 /** Where the watch found a kind of problem, by its family (server/userIssues.ts FAMILIES). */
-const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.' };
+const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.' };
 const MODEL_SAID = { opus: 'Opus', sonnet: 'Sonnet' };
 /** What a fix record says the team did (ops.user_issue_fixes: decision, reason, verdict). */
 function fixStepSaid(d) {

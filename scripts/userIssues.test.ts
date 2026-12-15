@@ -13,9 +13,9 @@ import {
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
-import { nightlyLooked, nightlyNoResult, nightlyToAdd, NIGHTLY_MAX } from './user-issues-text.mjs';
+import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
-import { FAMILIES, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
+import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
 
@@ -1321,14 +1321,14 @@ describe('"merge it" on a fix that does not merge (LAN-220)', () => {
   });
 });
 
-describe('the nightly tests\' failures (docs/agent-team.md "Nightly test failures")', () => {
+describe('issues other agents found (docs/agent-team.md "Issues other agents found")', () => {
   const issue = (identifier, title, extra = {}) => ({ identifier, title, url: `https://linear.app/x/issue/${identifier}`, createdAt: '2026-12-10T00:00:00Z', state: 'Backlog', stateType: 'backlog', ...extra });
   const flow = issue('LAN-434', 'Nightly: SETUP-075 A ready language\'s Review flow: its checks, the others, and the organization\'s [phone]');
 
   it('takes each open failure of one flow that no kind names yet, the oldest first', () => {
     const older = issue('LAN-372', 'Nightly: P0 Sign out with work waiting hands it over [iPhone simulator]', { createdAt: '2026-12-01T00:00:00Z' });
-    expect(nightlyToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
-    expect(nightlyToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
+    expect(agentIssuesToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
+    expect(agentIssuesToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
   });
 
   it('leaves out a whole run, a tutorial film job, a closed issue and one a developer works on', () => {
@@ -1340,16 +1340,16 @@ describe('the nightly tests\' failures (docs/agent-team.md "Nightly test failure
       issue('LAN-502', 'Nightly: X-3 a flow [phone]', { state: 'In Review', stateType: 'started' }),
       issue('LAN-503', 'User issue: X-4 [phone]')
     ];
-    expect(nightlyToAdd(left, [])).toEqual([]);
+    expect(agentIssuesToAdd(left, [])).toEqual([]);
   });
 
-  it('adds at most NIGHTLY_MAX a run', () => {
-    const many = Array.from({ length: NIGHTLY_MAX + 5 }, (_, n) => issue(`LAN-${600 + n}`, `Nightly: F-${n} a flow [phone]`));
-    expect(nightlyToAdd(many, [])).toHaveLength(NIGHTLY_MAX);
+  it('adds at most AGENT_ISSUES_MAX a run', () => {
+    const many = Array.from({ length: AGENT_ISSUES_MAX + 5 }, (_, n) => issue(`LAN-${600 + n}`, `Nightly: F-${n} a flow [phone]`));
+    expect(agentIssuesToAdd(many, [])).toHaveLength(AGENT_ISSUES_MAX);
   });
 
   it('files each as a kind of its own under its issue, which the Worker and the table take', () => {
-    const looked = nightlyLooked(flow);
+    const looked = agentIssueLooked(flow);
     expect(looked.key).toBe('nightly:LAN-434');
     expect(KEY.test(looked.key)).toBe(true);
     expect(looked).toMatchObject({ verdict: 'filed', issue: 'LAN-434', issueUrl: flow.url, people: 0, count: 1 });
@@ -1362,8 +1362,21 @@ describe('the nightly tests\' failures (docs/agent-team.md "Nightly test failure
     expect(nightlyNoResult('**What went wrong:** the Review flow shows no checks.')).toBe(false);
   });
 
+  it('takes an issue Claude found elsewhere by its label, as a kind of the family found', () => {
+    const found = issue('LAN-700', 'Old recordings play no sound on the web', { labels: [FOUND_LABEL] });
+    const other = issue('LAN-701', 'A developer\'s own issue', { labels: ['Bug'] });
+    expect(agentFamily(found)).toBe('found');
+    expect(agentFamily(flow)).toBe('nightly');
+    expect(agentFamily(other)).toBeNull();
+    expect(agentIssuesToAdd([found, other], []).map((i) => i.identifier)).toEqual(['LAN-700']);
+    const looked = agentIssueLooked(found);
+    expect(looked).toMatchObject({ key: 'found:LAN-700', verdict: 'filed', issue: 'LAN-700', title: 'Old recordings play no sound on the web' });
+    expect(KEY.test(looked.key)).toBe(true);
+    expect(() => model.parseLooked({ sha: 'a'.repeat(40), runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/1', looked: [looked] })).not.toThrow();
+  });
+
   it('runs the step that adds them, also when nothing else is new', () => {
     const wf = readFileSync('.github/workflows/user-issues.yml', 'utf8');
-    expect(wf).toContain("(steps.watch.outputs.nightly != '' && steps.watch.outputs.nightly != '0')");
+    expect(wf).toContain("(steps.watch.outputs.others != '' && steps.watch.outputs.others != '0')");
   });
 });

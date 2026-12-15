@@ -206,8 +206,15 @@ A key is the family, then the record's own code-like tags
   dashboard can show who works on it and when it clears
   (`docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`). Read the
   code that raises it (`apps/admin/src/sources/`) to tell what it measures.
+- `found:<issue>`: an issue that Claude found while it did other work (an
+  answer to an admin's question, a look of another agent) and filed in Linear
+  with the label "Found by Claude" (`docs/agent-team.md`, "Issues other agents
+  found"). It comes to the issue manager as an issue Claude never tried. Its
+  `description` says what Claude saw and where. Prove it first, as any other
+  issue: read the code, read production, run the tests. When it is not true,
+  say so as `not_a_bug`.
 - `nightly:<issue>`: one flow or test of the nightly tests that fails on one
-  phone or browser (`docs/agent-team.md`, "Nightly test failures"). The
+  phone or browser (`docs/agent-team.md`, "Issues other agents found"). The
   nightly report filed it in Linear; the watch added it so that the fix team
   takes it. You never decide it: it comes to the issue manager. Its
   `description` has what went wrong, the flow's or test's file, the error and
