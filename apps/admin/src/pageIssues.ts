@@ -721,7 +721,9 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
         // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
         proof ? [proof.label, proof.html] : ['Fix', ''],
-        ['Next', next]
+        ['Next', next],
+        // What the after-merge check found: fixed and proven, maybe, or still a problem (pageMergeChecks.ts).
+        ...(r.issue && mergeCheckLine(r.issue) ? [mergeCheckLine(r.issue)] : [])
       ],
       // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
       bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
@@ -1046,7 +1048,9 @@ function adminCard(a) {
       ['Context', from + inputs],
       ['Issue', (plain ? '<p class="setup">' + esc(plain) + '</p>' : '') + (technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '')],
       ['Watch', watchHtml(a.watch)],
-      [ins ? '' : 'Solution', ins ? '' : esc(a.next)]
+      [ins ? '' : 'Solution', ins ? '' : esc(a.next)],
+      // What the after-merge check found for a suggestion, or for its Linear issue (pageMergeChecks.ts).
+      ...(a.suggestion ? [mergeCheckLine(a.suggestion.issue) || mergeCheckLine('tutorial:' + a.suggestion.id)].filter(Boolean) : [])
     ],
     pill: cardPill(a),
     steps: a.app ? appSteps(a) : [VIDEO_STEPS, videoWay(a).at],

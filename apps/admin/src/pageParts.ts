@@ -25,6 +25,7 @@ import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { MERGE_CHECK_CSS, MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from './pageMergeChecks';
 import { HOLD_CSS } from './pageHold';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
@@ -49,7 +50,7 @@ import { GLANCE, METRICS } from './sources/history';
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
   SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS
@@ -87,6 +88,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   RESOLVE_LOGIC, RESOLVE_SCRIPT,
   heading('what each PR and LAN number is about, in a box over it (pageRefs.ts)'),
   REF_LOGIC, REF_SCRIPT,
+  heading('the line "After the merge" on a card: what the after-merge check found (pageMergeChecks.ts)'),
+  MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
