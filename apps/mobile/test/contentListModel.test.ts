@@ -32,13 +32,20 @@ const docs = new Map<string, unknown>([
     books: [{ book: 'GEN', name: 'Genesis', doc: H('g') }], deps: [] }],
   [H('5'), { format: 'source@1', name: 'Stream only', abbreviation: 'SO', language: 'eng', versification: H('v'), provider: { kind: 'library' }, offline: 'stream', copyright: {}, books: [], deps: [] }],
   // LangQuest's editions from Bible Brain: no content of theirs is stored, and the seed wrote whether FCBH lets phones keep them.
+  // The World English Bible's recordings are of the New Testament only, as on Bible Brain.
   [H('6'), { format: 'source@1', name: 'World English Bible', abbreviation: 'WEB', language: 'eng', versification: H('v'),
-    provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET', NT: 'ENGWEBN_ET' }, audio: { OT: 'ENGWEBO1DA', NT: 'ENGWEBN1DA' } }, offline: 'allowed', copyright: {},
-    books: [{ book: 'GEN', name: 'Genesis' }], deps: [] }],
+    provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET', NT: 'ENGWEBN_ET' }, audio: { NT: 'ENGWEBN2DA' } }, offline: 'allowed', copyright: {},
+    books: [{ book: 'GEN', name: 'Genesis' }, { book: 'MAT', name: 'Matthew' }], deps: [] }],
   [H('7'), { format: 'source@1', name: 'English Standard Version', abbreviation: 'ESV', language: 'eng', versification: H('v'),
-    provider: { kind: 'biblebrain', bibleId: 'ENGESV', text: { NT: 'ENGESVN_ET' }, audio: { NT: 'ENGESVN2DA' } }, offline: 'stream', copyright: {},
-    books: [{ book: 'GEN', name: 'Genesis' }], deps: [] }]
+    provider: { kind: 'biblebrain', bibleId: 'ENGESV', text: { OT: 'ENGESVO_ET', NT: 'ENGESVN_ET' }, audio: { NT: 'ENGESVN2DA' } }, offline: 'stream', copyright: {},
+    books: [{ book: 'GEN', name: 'Genesis' }], deps: [] }],
+  // Bible Brain has no Bible of this one in the Old Testament.
+  [H('8'), { format: 'source@1', name: 'A New Testament', abbreviation: 'NT', language: 'eng', versification: H('v'),
+    provider: { kind: 'biblebrain', bibleId: 'ENGNT', text: { NT: 'ENGNTN_ET' }, audio: { NT: 'ENGNTN2DA' } }, offline: 'allowed', copyright: {},
+    books: [{ book: 'MAT', name: 'Matthew' }], deps: [] }]
 ]);
+/** Chapters 1 to 3 of Genesis in a Bible Brain fileset: what the two passages below are in. */
+const genesis = (fileset: string) => [1, 2, 3].map((chapter) => ({ fileset, book: 'GEN', chapter }));
 const get = (h: string | null | undefined) => (h ? (docs.get(h) as LibraryDoc | undefined) ?? null : null);
 const ONE = 'item/GEN.1.1-1.5';
 const TWO = 'item/GEN.2.1-3.4';
@@ -62,15 +69,32 @@ describe('the items a request has', () => {
     ]);
   });
 
-  it("takes a library Bible from Bible Brain along as its document allows, like a person's own pick", () => {
-    const found = ask({ bibles: [{ itemId: 'web', name: 'WEB', hash: H('6') }, { itemId: 'esv', name: 'ESV', hash: H('7') }] });
+  it("takes a library Bible from Bible Brain along as its document allows, like a person's own pick, only of what it has for the passages", () => {
+    const found = ask({ bibles: [{ itemId: 'web', name: 'WEB', hash: H('6') }, { itemId: 'esv', name: 'ESV', hash: H('7') }, { itemId: 'nt', name: 'NT', hash: H('8') }] });
     expect(found.items.filter((i) => i.kind === 'source')).toEqual([
-      // FCBH's /download allowed its text and audio when the seed asked: they come, their size not known before.
-      { itemId: 'web', name: 'World English Bible', kind: 'source', docs: [], unsized: true },
-      { itemId: 'esv', name: 'English Standard Version', kind: 'source', docs: [], fixed: 'onlineOnly' }
+      // FCBH's /download allowed its text and audio when the seed asked: they come, their size not known before. Its
+      // recordings are of the New Testament only, so Genesis takes its text alone.
+      { itemId: 'web', name: 'World English Bible', kind: 'source', docs: [], chapters: { 'bible-text': genesis('ENGWEBO_ET') }, unsized: true },
+      { itemId: 'esv', name: 'English Standard Version', kind: 'source', docs: [], chapters: { 'bible-text': genesis('ENGESVO_ET') }, fixed: 'onlineOnly' }
+      // A New Testament has nothing of Genesis: it is not in the list.
     ]);
-    const rows = listRows(listParts(found.items, new Map()), NO_CHOICE, () => true).filter((r) => r.itemId === 'web');
-    expect(rows.map((r) => [r.key, r.on, r.fixed, r.unknown])).toEqual([['bible-text/web', true, undefined, true], ['bible-audio/web', true, undefined, true]]);
+    const rows = listRows(listParts(found.items, new Map()), NO_CHOICE, () => true);
+    expect(rows.filter((r) => r.itemId !== undefined && r.type.startsWith('bible')).map((r) => [r.key, r.on, r.fixed ?? null, r.unknown]))
+      .toEqual([['bible-text/web', true, null, true], ['bible-text/esv', false, 'onlineOnly', true]]);
+    expect(rows.some((r) => r.type === 'bible-audio')).toBe(false);
+  });
+
+  it("lists a person's Bible Brain pick by what it has for the passages' testament and books, when this phone has seen them", () => {
+    const found = ask({ bibles: [
+      { itemId: 'pick', name: 'Pick', biblebrain: true, keep: true, text: { NT: 'P_N_ET' }, audio: { OT: 'P_O2DA', NT: 'P_N2DA' }, books: ['GEN', 'MAT'] },
+      { itemId: 'gospels', name: 'Gospels', biblebrain: true, keep: true, text: { OT: 'G_O_ET' }, audio: { OT: 'G_O2DA' }, books: ['MAT'] },
+      { itemId: 'unseen', name: 'Unseen', biblebrain: true, keep: true }
+    ] });
+    expect(found.items.filter((i) => i.kind === 'source')).toEqual([
+      { itemId: 'pick', name: 'Pick', kind: 'source', docs: [], chapters: { 'bible-audio': genesis('P_O2DA') }, unsized: true },
+      // Its filesets are not known on this phone yet: both types, as before.
+      { itemId: 'unseen', name: 'Unseen', kind: 'source', docs: [], unsized: true }
+    ]);
   });
 
   it("takes the part of a book of notes the passages are in, a dictionary's index and the articles on their verses, and a list of key words whole", () => {
@@ -142,6 +166,23 @@ describe('what is still to fetch of each', () => {
     expect(listParts([{ itemId: 'bb', name: 'BB', kind: 'source', docs: [], fixed: 'onlineOnly' }], new Map())).toEqual([
       { type: 'bible-text', itemId: 'bb', name: 'BB', size: null, fixed: 'onlineOnly' }, { type: 'bible-audio', itemId: 'bb', name: 'BB', size: null, fixed: 'onlineOnly' }
     ]);
+  });
+
+  it("says a Bible Brain Bible's text or recordings are on this device once every chapter the passages are in is kept", () => {
+    const item: AskedItem = {
+      itemId: 'web', name: 'WEB', kind: 'source', docs: [], unsized: true,
+      chapters: { 'bible-text': genesis('T').slice(0, 2), 'bible-audio': genesis('A').slice(0, 2) }
+    };
+    // All its text is here, and one of its two recordings.
+    const kept = (type: 'bible-text' | 'bible-audio', c: { chapter: number }) => type === 'bible-text' || c.chapter === 1;
+    const parts = listParts([item], new Map(), kept);
+    expect(parts).toEqual([
+      { type: 'bible-text', itemId: 'web', name: 'WEB', size: { bytes: 0, files: 0, unsized: 0 } },
+      { type: 'bible-audio', itemId: 'web', name: 'WEB', size: null }
+    ]);
+    expect(listRows(parts, NO_CHOICE, () => true).map((r) => [r.key, rowSizeWords(r)])).toEqual([['bible-text', 'On this device'], ['bible-audio', 'Size not known yet']]);
+    // Asked of no phone, nothing is known to be here.
+    expect(listParts([item], new Map()).map((p) => p.size)).toEqual([null, null]);
   });
 });
 

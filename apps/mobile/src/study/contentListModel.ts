@@ -4,8 +4,8 @@
 // documents come through `get`, the sizes are given.
 import {
   choiceIncludes, CONTENT_TYPES, dictionaryBookFor, entriesOnPassage, helpBooksFor, libraryItems, libraryItemView, partsOf, passageVerseRange, recommendedFor,
-  sizeByType, type ContentChoice, type ContentTypeId, type DictionaryDoc, type DocumentSize, type HelpsDoc, type LanguageState, type LibraryDoc, type OrgState,
-  type SourceDoc, type TemplateDoc, type TypeSize, type VerseRange, type VersificationDoc
+  sizeByType, testamentOf, type ContentChoice, type ContentTypeId, type DictionaryDoc, type DocumentSize, type HelpsDoc, type LanguageState, type LibraryDoc,
+  type OrgState, type SourceDoc, type TemplateDoc, type TypeSize, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
@@ -16,11 +16,26 @@ type Get = (hash: string | null | undefined) => LibraryDoc | null;
 /** A document an item needs for the request; a source book's recordings count only for `chapters`. */
 export interface AskedDoc { hash: string; chapters?: number[] }
 
+/** The two types a Bible is in. */
+export type BibleType = 'bible-text' | 'bible-audio';
+
+/** A chapter of a Bible from Bible Brain: what a phone keeps of its text or its recordings (`textKept`, `bbKey`). */
+export interface BibleBrainChapter { fileset: string; book: string; chapter: number }
+
+/** Is this chapter of a Bible Brain Bible's text, or of its recordings, on this phone? */
+export type BibleBrainKept = (type: BibleType, c: BibleBrainChapter) => boolean;
+
+/** Bible Brain's filesets of one kind, by testament. */
+type Testaments = { OT?: string; NT?: string };
+
 /**
  * One item of reference material, with the documents the request needs of it.
  * `fixed`: it has no switch, and why: a licence lets it play only online, or
  * (from a teammate, later) the other phone has none of it. `unsized`: its
  * recordings' size cannot be known before they come (Bible Brain's).
+ * `chapters`: a Bible from Bible Brain whose filesets are known, by type, the
+ * chapters the passages are in where it has their testament and book; a type
+ * it has none of is not listed.
  */
 export interface AskedItem {
   itemId: string;
@@ -29,10 +44,22 @@ export interface AskedItem {
   docs: AskedDoc[];
   fixed?: 'onlineOnly';
   unsized?: boolean;
+  chapters?: Partial<Record<BibleType, BibleBrainChapter[]>>;
 }
 
 /** A Bible a person chose for themself, or one the language is recommended: enough to list it. */
-export interface ListedBible { itemId: string; name: string; hash?: string; /** Bible Brain: whether FCBH lets phones keep it. */ keep?: boolean; biblebrain?: boolean }
+export interface ListedBible {
+  itemId: string;
+  name: string;
+  hash?: string;
+  /** Bible Brain: whether FCBH lets phones keep it. */
+  keep?: boolean;
+  biblebrain?: boolean;
+  /** Bible Brain, when this phone has seen the Bible: its text and recordings by testament, and its books (none: every book). */
+  text?: Testaments;
+  audio?: Testaments;
+  books?: readonly string[];
+}
 
 /** The guide chosen for a passage (study/useStudyGuides.ts): its own document, and the item it is from. */
 export interface ChosenGuide { hash: string; item: string; name: string }
@@ -77,22 +104,47 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
   const ranges = rangesOf(o.state, o.unitIds, o.get);
   const items: AskedItem[] = [];
 
+  // A Bible from Bible Brain: of its text and of its recordings, the chapters the passages are in, where it has their
+  // testament and book (the Bible pass and the text read ahead take the same, sources/model.ts `filesetsFor`).
+  const bibleBrainChapters = (sets: { text?: Testaments | undefined; audio?: Testaments | undefined }, books: readonly string[] | undefined) => {
+    const out: Partial<Record<BibleType, BibleBrainChapter[]>> = {};
+    for (const [type, set] of [['bible-text', sets.text], ['bible-audio', sets.audio]] as const) {
+      const seen = new Set<string>();
+      for (const { range } of ranges) {
+        const fileset = set?.[testamentOf(range.book)];
+        if (!fileset || (books?.length && !books.includes(range.book))) continue;
+        for (const chapter of chaptersOf(range)) {
+          if (seen.has(`${range.book}.${chapter}`)) continue;
+          seen.add(`${range.book}.${chapter}`);
+          (out[type] ??= []).push({ fileset, book: range.book, chapter });
+        }
+      }
+    }
+    return out;
+  };
+  // A Bible Brain Bible: it comes where FCBH lets phones keep it, and nothing says its size before. One whose filesets are
+  // known lists only the types it has for these passages, and none at all when it has nothing of them.
+  const bibleBrainItem = (b: ListedBible, name: string, keep: boolean, chapters: AskedItem['chapters']): void => {
+    if (chapters && Object.keys(chapters).length === 0) return;
+    items.push({ itemId: b.itemId, name, kind: 'source', docs: [], ...(chapters ? { chapters } : {}), ...(keep ? { unsized: true } : { fixed: 'onlineOnly' as const }) });
+  };
+
   // Bibles: each book the passages are in, and of its recordings the passages' chapters.
   for (const b of o.bibles) {
     if (b.biblebrain) {
-      items.push({ itemId: b.itemId, name: b.name, kind: 'source', docs: [], ...(b.keep ? { unsized: true } : { fixed: 'onlineOnly' as const }) });
+      bibleBrainItem(b, b.name, !!b.keep, b.text || b.audio ? bibleBrainChapters(b, b.books) : undefined);
       continue;
     }
     const doc = read(b.hash) as SourceDoc | null;
     if (!doc || doc.format !== 'source@1') continue;
-    if (doc.offline !== 'allowed') {
-      items.push({ itemId: b.itemId, name: doc.name || b.name, kind: 'source', docs: [], fixed: 'onlineOnly' });
+    // One of LangQuest's editions from Bible Brain: phones keep it where its document says FCBH allows (the seed asked),
+    // its recordings by the Bible pass and its text read ahead, as a person's own pick.
+    if (doc.provider.kind === 'biblebrain') {
+      bibleBrainItem(b, doc.name || b.name, doc.offline === 'allowed', bibleBrainChapters(doc.provider, doc.books.map((x) => x.book)));
       continue;
     }
-    // One of LangQuest's editions from Bible Brain that FCBH lets phones keep (the seed asked): it comes as a person's
-    // own pick does, its recordings by the Bible pass and its text read ahead, and nothing says its size before.
-    if (doc.provider.kind !== 'library') {
-      items.push({ itemId: b.itemId, name: doc.name || b.name, kind: 'source', docs: [], unsized: true });
+    if (doc.offline !== 'allowed') {
+      items.push({ itemId: b.itemId, name: doc.name || b.name, kind: 'source', docs: [], fixed: 'onlineOnly' });
       continue;
     }
     const byBook = new Map<string, Set<number>>();
@@ -180,16 +232,24 @@ const TYPES_OF: Record<AskedItem['kind'], readonly ContentTypeId[]> = { source: 
  * type an item has nothing of is left out, except the type an item is
  * (a Bible is Bible text even while nothing of it is left to fetch).
  */
-export function listParts(items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>): ListPart[] {
+export function listParts(items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, kept?: BibleBrainKept): ListPart[] {
   const out: ListPart[] = [];
   for (const item of items) {
     const [own] = TYPES_OF[item.kind];
+    // A Bible from Bible Brain whose filesets are known is in the types it has chapters of; another source in both.
+    const types = item.chapters ? (TYPES_OF.source as readonly BibleType[]).filter((type) => item.chapters![type]?.length) : item.kind === 'source' ? TYPES_OF.source : [own!];
     if (item.fixed) {
-      for (const type of item.kind === 'source' ? TYPES_OF.source : [own!]) out.push({ type, itemId: item.itemId, name: item.name, size: null, fixed: item.fixed });
+      for (const type of types) out.push({ type, itemId: item.itemId, name: item.name, size: null, fixed: item.fixed });
       continue;
     }
     if (item.unsized) {
-      for (const type of TYPES_OF.source) out.push({ type, itemId: item.itemId, name: item.name, size: null });
+      // Its size is not known before it comes; once every chapter the passages are in is kept, nothing is left to fetch.
+      for (const type of TYPES_OF.source as readonly BibleType[]) {
+        if (!types.includes(type)) continue;
+        const chapters = item.chapters?.[type];
+        const here = !!kept && !!chapters?.length && chapters.every((c) => kept(type, c));
+        out.push({ type, itemId: item.itemId, name: item.name, size: here ? { bytes: 0, files: 0, unsized: 0 } : null });
+      }
       continue;
     }
     const known = item.docs.every((d) => sizes.get(d.hash));

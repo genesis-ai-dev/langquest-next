@@ -10,13 +10,15 @@ import { Platform } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
 import { documentSizes } from '../server/library';
-import { bibleBrain } from '../sources/store';
+import { ensureIndex, keptAudio } from '../sources/offline';
+import { bbKey } from '../sources/offlineModel';
+import { bibleBrain, loadKeptIndex, textKept } from '../sources/store';
 import { useMyBibles } from '../sources/useMyBibles';
 import { hasStudyFile } from './studyFiles';
 import { useStudyGuideSet } from './useStudyGuides';
 import { t } from '../i18n';
 import { requestParts } from './contentList';
-import { guideItemName, type ChosenGuide, type ListAsk, type ListedBible, type ListPart } from './contentListModel';
+import { guideItemName, type BibleBrainKept, type ChosenGuide, type ListAsk, type ListedBible, type ListPart } from './contentListModel';
 
 const NO_UNITS: readonly string[] = [];
 
@@ -57,17 +59,25 @@ export function useContentList(ctx: Ctx, unitIds: readonly string[], shown: bool
         const it = libraryItemView(library, itemId);
         if (it?.current && !it.archived) bibles.push({ itemId, name: it.name, hash: it.current });
       }
-      // A Bible Brain pick: FCBH says whether phones may keep it (the last answer this phone saw).
+      // A Bible Brain pick: FCBH says whether phones may keep it, and what it has of each testament (the last answer
+      // this phone saw).
       for (const m of mine) {
         if (m.kind !== 'biblebrain' || !m.bibleId) continue;
         const bible = await bibleBrain?.keptBible(m.bibleId).catch(() => null);
-        bibles.push({ itemId: m.itemId, name: m.name, biblebrain: true, keep: !!bible?.offline.audio });
+        bibles.push({
+          itemId: m.itemId, name: m.name, biblebrain: true, keep: !!bible?.offline.audio,
+          ...(bible ? { text: bible.text, audio: bible.audio, books: bible.books.map((b) => b.book) } : {})
+        });
       }
       // A browser keeps no study files (study/studyFiles.ts), so there every file is still to fetch.
       // LangQuest's copy of a publisher's file is named by hash and by address: a phone may hold it under either.
       const have = (f: ContentFile) => (!!f.hash && !!store?.has(f.hash)) || (!!f.url && Platform.OS !== 'web' && hasStudyFile(f.url));
+      // A Bible Brain chapter is here once its text was read, or its recording kept (sources/offline.ts).
+      await Promise.all([ensureIndex(), loadKeptIndex()]);
+      const kept: BibleBrainKept = (type, c) =>
+        (type === 'bible-text' ? textKept(c.fileset, c.book, c.chapter) : !!keptAudio(store, bbKey(c.fileset, c.book, c.chapter)));
       const ask = { org, state, unitIds: units.split('\n'), bibles, guides };
-      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes });
+      const found = via ? await via.parts(ask) : await requestParts(ask, { orgId, online, have, sizes: documentSizes, kept });
       if (live) setParts({ key, parts: found });
     };
     run().catch((e: unknown) => { noteExpected('content list', e); if (live) setParts({ key, parts: [] }); });

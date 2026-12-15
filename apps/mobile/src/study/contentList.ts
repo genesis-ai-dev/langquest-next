@@ -7,7 +7,7 @@
 import { documentSizeOf, isDocumentSize, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
 import { noteExpected } from '../diagnostics/report';
 import { cachedDoc, heldDoc, loadDocs } from '../library/docStore';
-import { askedDocs, askedItems, listParts, type AskedItem, type ListAsk, type ListPart } from './contentListModel';
+import { askedDocs, askedItems, listParts, type AskedItem, type BibleBrainKept, type ListAsk, type ListPart } from './contentListModel';
 
 /** Rounds of reading before the items are taken as they are: an item's document, then a dictionary's index of a book. */
 const ROUNDS = 4;
@@ -22,6 +22,8 @@ export interface ListDeps {
   have: (file: ContentFile) => boolean;
   /** `server/library.ts` `documentSizes`, passed in so this file asks no server itself. */
   sizes: (orgId: string, hashes: string[]) => PromiseLike<{ data: unknown; error: unknown }>;
+  /** Is a chapter of a Bible Brain Bible's text or recordings on this phone? Without it, none is known to be. */
+  kept?: BibleBrainKept;
 }
 
 /** The request's items, reading the documents that say what they hold: from the server while it may be asked, else from this phone. */
@@ -76,5 +78,5 @@ export async function sizesToFetch(hashes: readonly string[], deps: ListDeps): P
 /** The list's parts for a request: each item's share of each type, with what is still to fetch. */
 export async function requestParts(ask: Omit<ListAsk, 'get'>, deps: ListDeps): Promise<ListPart[]> {
   const items = await readAskedItems(ask, deps);
-  return listParts(items, await sizesToFetch(askedDocs(items), deps));
+  return listParts(items, await sizesToFetch(askedDocs(items), deps), deps.kept);
 }

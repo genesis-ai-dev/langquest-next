@@ -278,7 +278,13 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   "Size not known yet". That is a person's own pick the Worker last said
   may be kept, and one of LangQuest's editions from Bible Brain whose
   document says `offline: 'allowed'`, which the seed wrote when FCBH's
-  `/download` allowed its text and audio.
+  `/download` allowed its text and audio. A Bible Brain Bible whose filesets
+  are known (an edition's document, a pick this phone has seen) is listed
+  only in the types it has for the passages' testament and books: one whose
+  recordings are of the New Testament alone lists its text alone for
+  Genesis, and a Bible with nothing of the passages is not listed. Once
+  every chapter the passages are in is kept (its text read, its recording
+  in the reference audio index), its row says "On this device".
 - **A row's size** is what is still to fetch and is known, alone: where some
   of its files have no size it never says "or more" (Carl, 2026-12-14), and
   where nothing of it is known it says "Size not known yet". A size under
