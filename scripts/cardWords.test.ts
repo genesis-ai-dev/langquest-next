@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -179,5 +179,35 @@ describe('every card starts from the people and their data', () => {
 
   it('checks only the words of a rejected item: its why says why it does not touch us', () => {
     expect(researchItemProblems({ tag: 'x', decision: 'reject', title: 'Translators never reach this code', why: 'The app never runs this code on a phone.' })).toEqual([]);
+  });
+});
+
+describe('a long answer to an admin\'s question (Ask Claude)', () => {
+  const good = [
+    'Each upload of a recording costs 2 class A operations, so 1,000 uploads cost less than 1 cent.',
+    'A translator who records 200 verses a day adds 400 operations. Admins of a large organization see the same rate.',
+    '```\nnpm run prod:read -- "select count(*) from a_table_with_a_very_long_name where something is true and other things"\n```',
+    '| Month | Operations |\n|---|---|\n| November | 1,200,000 |'
+  ].join('\n\n');
+
+  it('lets a long answer with code, a table and steps through when its prose keeps the standard', () => {
+    expect(answerProblems(good)).toEqual([]);
+    expect(fileProblems([{ id: 'a', answer: good, web: null }])).toEqual([]);
+    expect(isAnswersFile([{ id: 'a', answer: good }])).toBe(true);
+    expect(isAnswersFile({ verdict: 'fix', answer: 'x' })).toBe(false);
+  });
+
+  it('asks for the result in card words, the people and their work, and short sentences', () => {
+    const p = answerProblems('It costs little.\n\nThe number of operations grows.\n\n' + Array(30).fill('word').join(' ') + '.');
+    expect(p.some((x) => /^The first paragraph: Starts with "It"/.test(x))).toBe(true);
+    expect(p.some((x) => /Names no person in its first two paragraphs/.test(x))).toBe(true);
+    expect(p.some((x) => /Names no daily work/.test(x))).toBe(true);
+    expect(p.some((x) => /A sentence has 30 words/.test(x))).toBe(true);
+  });
+
+  it('checks the problem an answer sends to the fix team', () => {
+    expect(foundFixProblems({ title: 'Translators wait twice as long for uploads', problem: 'A translator uploads recordings on a slow network. Each upload repeats once.' })).toEqual([]);
+    expect(foundFixProblems({ title: 'Fix uploadBlob()', problem: 'The code sends twice.' }).length).toBeGreaterThan(1);
+    expect(fileProblems([{ id: 'a', answer: good, fix: { title: '', problem: '' } }])).toEqual(['[0].fix.title: Missing.', '[0].fix.problem: Missing.']);
   });
 });

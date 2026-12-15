@@ -215,5 +215,14 @@ could not follow.
   `node scripts/card-words.mjs .user-issues/decisions.json` and mends each
   line it prints before it finishes. The issue manager does the same on
   `.user-issues/fix.json`, whose `card` replaces the watch's card.
+- Ask Claude (the box on each card) runs
+  `node scripts/card-words.mjs .questions/answers.json` on its answers.
+  An answer may be long, so `answerProblems` checks only its first
+  paragraph as card words, the people and their daily work in the first two
+  paragraphs, and each sentence's length; code, tables and steps stay. The
+  workflow's step `words` checks the answers again, and a Claude that only
+  mends words mends what still breaks the standard. A problem the answer
+  sends to the fix team (`fix`) is filed only when its title and problem
+  keep the standard (`foundFixProblems`).
 - On a card, Claude's plain words that break the standard go under Details;
   the fixed words of the reason stay in view.
