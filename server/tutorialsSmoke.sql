@@ -716,6 +716,33 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- The uploads of the last 24 hours, for the job to wait for room on a full channel (migration
+-- *_youtube_uploads_recent.sql, LAN-300): every version up in that time, also one a newer version replaced.
+set local role service_role;
+do $$ declare v jsonb; begin
+  v := public.ops_youtube_uploads_recent();
+  assert (select count(*) from jsonb_array_elements(v) e where e->>'channelId' = 'UC8Ry8oFIPWzDygngMwvkBLQ') = 1,
+    'English''s new version, not the old one up a day ago: %', v;
+  assert (select count(*) from jsonb_array_elements(v) e where e->>'channelId' = 'UCpZYy6RO9gLD__QuUDVaEYg') = 2, 'Spanish''s two: %', v;
+  assert (select bool_and((e->>'at')::timestamptz > now() - interval '24 hours') from jsonb_array_elements(v) e), 'each with when it went up: %', v;
+end $$;
+reset role;
+update ops.tutorial_videos set published_at = now() - interval '23 hours' where language = 'en' and sha256 = repeat('a', 64);
+set local role service_role;
+do $$ begin
+  assert (select count(*) from jsonb_array_elements(public.ops_youtube_uploads_recent()) e where e->>'channelId' = 'UC8Ry8oFIPWzDygngMwvkBLQ') = 2,
+    'the old English version up 23 hours ago still counts';
+end $$;
+reset role;
+update ops.tutorial_videos set published_at = now() - interval '1 day' where language = 'en' and sha256 = repeat('a', 64);
+do $$ begin
+  set local role authenticated;
+  perform public.ops_youtube_uploads_recent();
+  raise exception 'a signed-in person read the uploads';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
 -- The dashboard's Film each night switches (migration *_tutorial_filming_switch.sql): the three filmed before start on;
 -- a person turns one on or off; the filming reads the list, the dashboard every switch.
 do $$ begin
