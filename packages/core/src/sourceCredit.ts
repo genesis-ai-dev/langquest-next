@@ -145,8 +145,8 @@ export function findLicence(...notices: (string | null | undefined)[]): SourceLi
 /** Words that end in a full stop that does not end the sentence ("Inc.", "Pvt. Ltd."). */
 const ABBREVIATION = /(?:^|[\s,(])(?:Inc|Ltd|Co|Corp|Pvt|Calif|St|Bros|Jr|Sr|Dr|Mr|Mrs|Int'?l|No|Vol|Ed|Eds|[A-Z])\.$/;
 /** Where the licence or a permission begins in an owner's line: everything from there is not the owner. */
-const NOT_OWNER = /[,;:]?\s*(?:all\s+rights\s+reserved|(?:is\s+)?licensed\s+under|used\s+(?:with|by)\s+permission|this\s+work\s+is|\(?\bCC[\s-]?(?:BY|0)\b|\bCC-|creative\s+commons|public[\s-]+domain|attribution[\s-]+(?:share|non|no)|source:|https?:\/\/)/i;
-const SIGN = /[©℗]|\(c\)|\bcopyright\b/i;
+const NOT_OWNER = /[,;:]?\s*(?:all\s+rights\s+reserved|(?:is\s+)?licensed\s+under|used\s+(?:with|by)\s+permission|this\s+work\s+is|\(?\bCC[\s-]?(?:BY|0)\b|\bCC-|creative\s+commons|public[\s-]+domain|attribution[\s-]+(?:share|non|no)|source:|https?:\/\/|(?:और\s+)?(?:संरक्षित|सुरक्षित))/i;
+const SIGN = /[©℗]|\(c\)|\bcopyright\b(?!\s+(?:page|notice|holder))/i;
 /** A line that is only the sign and years: the owner is on the next line ("Copyright © 1960, 1995\nby the Lockman Foundation"). */
 const ONLY_YEARS = /^[©℗]\s*[\d\s,،.–-]*$/;
 /** The longest a short credit may be before it is cut at a word. */
@@ -170,10 +170,12 @@ function sentenceEnd(s: string, from: number): number {
 /** "© 1988, 1997 by Biblica, Inc.®" -> "© 1988, 1997 Biblica, Inc.": one sign, a space after it, no "by" after the years, no trademark marks. */
 function tidyOwner(s: string): string {
   return s
-    .replace(/[®™]/g, '')
+    .replace(/[®™\uFE0F]/g, '')
     .replace(/^(?:copyright\s*)?\(c\)\s*/i, '© ')
     .replace(/^copyright\s+(?![©℗])/i, '© ')
     .replace(/^([©℗])\s*/, '$1 ')
+    // "© 2025 ©2025 Owner": the sign and year once.
+    .replace(/^([©℗] \d{4})\s*[©℗]\s*\d{4}\b/, '$1')
     .replace(/^([©℗][\d\s,،–-]*?\d)\s+by\s+/i, '$1 ')
     .replace(/\s+/g, ' ')
     .replace(/[\s,;:]+$/, '')

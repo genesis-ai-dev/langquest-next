@@ -49,6 +49,12 @@ describe('shortOwner', () => {
   it('prefers the English line of a notice in two languages, and a recording\'s own sign', () => {
     expect(shortOwner('सर्वाधिकार © 2019 Example, Inc.\n\nCopyright © 2019 by Example, Inc.\n')).toBe('© 2019 Example, Inc.');
     expect(shortOwner('This recording is of a text copyright © 1996 by Example House. ℗ 2005 Example Ministries. All rights reserved.', true)).toBe('℗ 2005 Example Ministries');
+    // Hindi "and reserved" ends the owner, as "All rights reserved" does.
+    expect(shortOwner('सर्वाधिकार ℗ 2022 Example, Inc., Example Partners और संरक्षित', true)).toBe('℗ 2022 Example, Inc., Example Partners');
+  });
+
+  it('writes the sign and year once', () => {
+    expect(shortOwner('copyright © 2025 ©️2025 Example Initiative and Example Company; Language: Exa.')).toBe('© 2025 Example Initiative and Example Company');
   });
 
   it('finds the owner on the next line when the sign\'s line has only years', () => {
@@ -61,6 +67,8 @@ describe('shortOwner', () => {
     expect(shortOwner('Unknown, CC BY-SA 4.0')).toBeNull();
     expect(shortOwner('The Example Bible is not copyrighted, however its name is a trademark of the Example Foundation.')).toBeNull();
     expect(shortOwner('Example Solutions, CC BY-SA 4.0')).toBe('Example Solutions');
+    // A note on where the notice goes ("copyright page") names no owner.
+    expect(shortOwner('Ìkìlọ̀ gbọ́dọ̀ wà ní ojú ìwé aṣẹ̀dà (copyright page) iṣẹ́ náà báyìí:. CC BY-SA 4.')).toBeNull();
   });
 
   it('cuts a long owner at a word', () => {
