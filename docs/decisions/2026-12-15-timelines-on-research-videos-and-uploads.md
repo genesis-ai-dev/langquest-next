@@ -48,3 +48,16 @@ are in one part of the page, so a switch beside it is enough.
 
 Reverse if: admins do not open the timelines, or a bar and its card disagree
 often enough that the page needs a stored record of each state.
+
+Amended (2026-12-16, Caleb Koster): a message to Claude from a card changes
+its bar where the card changes, at the time of the send. Caleb sent an
+instruction from a Tutorial videos card, and its bar stayed "Waits on you"
+after a reload: the bar read only the change's own row, and the instruction is
+a row of its own. Now an instruction carries on the bar of each change Claude
+could not make on that video in that language, as the card takes it
+(sources/videoLine.ts changeLine), and has no bar of its own; an instruction on
+an app fix's Linear issue makes it Claude's until the answer. Before the server
+has a message, the page puts it on the bar from the moment it was sent
+(pageLineVideos.ts vlLife). On the User issues page the bar kept the
+developer's wait only up to the instruction, not up to the last step
+(pageIssueLine.ts ilLife). Research already did this; Uploads has no messages.

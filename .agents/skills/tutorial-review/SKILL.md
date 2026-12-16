@@ -35,6 +35,13 @@ changes to the app and new videos always wait for one.
 - **Say what you checked.** A suggestion names the video's step, the
   change's commit, or the file it read. If you are not sure a video is
   wrong, look again (`git show`, the video's file) rather than guess.
+- **Start from the people.** The part of a suggestion's `detail` before
+  "For the fix:" starts with the person who watches the video or uses the
+  app: "A translator who watches the Record video hears ...". Its first
+  sentence names the role (a translator, a reviewer, an admin, a viewer);
+  its first two say what that person does or sees (docs/card-words.md,
+  "Start from the people"). The check lists a detail that does not, and you
+  mend it.
 - **Leave out the staff video** `read-any-organization`: it is filmed by
   hand and never put on YouTube.
 - **Never the phone's disguise.** No reply, suggestion or new video shows
@@ -335,13 +342,13 @@ never a commit, a pull request's number or a video's id.
   ],
   "suggestions": [
     { "kind": "script", "tutorial": "record-a-passage", "clear": true, "title": "Say Done, not Save, in step 9",
-      "detail": "In step 9 the voice says \"Tap Save\". The button now says Done (picture 1). The voice will say \"Tap Done\".\nFor the fix: step 9 says \"Tap Save.\" The button is Done since #272 (apps/mobile/src/i18n/en.json passage.done). Say \"Tap Done.\"",
+      "detail": "A translator who watches the Record video hears \"Tap Save\" in step 9. The button now says Done (picture 1). The voice will say \"Tap Done\".\nFor the fix: step 9 says \"Tap Save.\" The button is Done since #272 (apps/mobile/src/i18n/en.json passage.done). Say \"Tap Done.\"",
       "inputs": ["pr-272-record"],
       "pictures": [
         { "file": "en/record-a-passage/steps/09.png", "caption": "Step 9. The button at the bottom says Done, not Save.", "ring": [0.03, 0.85, 0.94, 0.07] }
       ] },
     { "kind": "screen", "tutorial": "answer-feedback", "language": "fr", "clear": true, "same": "<id of the waiting suggestion about the Spanish film's step 4>", "title": "The French video stops at step 4",
-      "detail": "The French video stops at step 4. The step waits for a button that has a new name (picture 1). The step will wait for the new name.\nFor the fix: status-fr.json: failed. Step 4 waits for \"Sur cet appareil\"; #389 renamed the button (slots). Find the step's new words in the film's failure screen.",
+      "detail": "A French translator who opens the feedback video sees the film stop at step 4. The step waits for a button that has a new name (picture 1). The step will wait for the new name.\nFor the fix: status-fr.json: failed. Step 4 waits for \"Sur cet appareil\"; #389 renamed the button (slots). Find the step's new words in the film's failure screen.",
       "inputs": [],
       "pictures": [
         { "file": "fr/answer-feedback/failed-step-4.png", "caption": "Where the French video stopped. The button has a new name.", "ring": [0.05, 0.62, 0.9, 0.08] }

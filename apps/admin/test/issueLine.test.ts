@@ -12,7 +12,7 @@ type Way = { tab: string; pill: string };
 const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid };`)() as {
   IL_SAID: Record<string, string>;
   ilWayState: (way: Way | null) => string | null;
-  ilLife: (steps: Step[] | null, r: { firstAt?: string; closedAt?: string | null; state?: string | null } | null, way: Way | null, now: number) => Life;
+  ilLife: (steps: Step[] | null, r: { firstAt?: string; closedAt?: string | null; state?: string | null } | null, way: Way | null, now: number, notes?: { at: string; state: string }[]) => Life;
   ilPack: (items: { id: string; start: number; end: number | null; row?: number }[], gap: number) => number;
   ilSpanSaid: (hours: number) => string;
 };
@@ -23,6 +23,17 @@ const NOW = T + 100 * H;
 const states = (l: Life) => l.segs.map((g) => g.st);
 
 describe('the states of an issue over time', () => {
+  // Caleb 12-15: after a message to Claude the bar must say what the card says, from the message on.
+  it('is Claude\'s from an instruction sent from its card, and waits on the developer up to it', () => {
+    const steps = [{ at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
+    const l = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Claude acts next' }, NOW, [{ at: at(50), state: 'waiting' }]);
+    expect(l.segs.map((g) => [g.st, (g.s - T) / H])).toEqual([['claude', 0], ['you', 1], ['claude', 50]]);
+    expect(l.now).toBe('claude');
+    // An answered instruction does not move the bar; the card's pill says the state.
+    const back = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW, [{ at: at(50), state: 'answered' }]);
+    expect(states(back)).toEqual(['claude', 'you']);
+  });
+
   it('follows the steps: found, Claude tries, a fix waits on a developer, merged, closed', () => {
     const l = logic.ilLife([
       { at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 },

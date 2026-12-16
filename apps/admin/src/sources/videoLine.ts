@@ -13,8 +13,15 @@ import { fixNoteParts } from '../../../../scripts/card-words.mjs';
 
 /** A state of a change on the timeline; `filmed`, `unneeded`, `rejected`, `closed` and `linear` end its bar. */
 export type ChangeState = 'you' | 'claude' | 'test' | 'film' | 'app' | 'filmed' | 'unneeded' | 'rejected' | 'closed' | 'linear';
-/** One change: which video, in which language, in a line; the moments its state changed, the oldest first. */
-export interface LineChange { id: string; tutorial: string; language: string; video: string; change: string; moments: { at: string; st: ChangeState }[] }
+/**
+ * One change: which video, in which language, in a line; its Linear issue when it has one; the moments its state
+ * changed, the oldest first (ins: an admin's instruction to Claude moved it); and the instructions that carry it on
+ * (also: their ids, whose cards are this change's cards too).
+ */
+export interface LineChange {
+  id: string; tutorial: string; language: string; video: string; change: string; issue: string | null;
+  moments: { at: string; st: ChangeState; ins?: true }[]; also: string[];
+}
 
 type LineSuggestion = Pick<Suggestion, 'id' | 'kind' | 'tutorial' | 'title' | 'detail' | 'madeAt' | 'decision' | 'decidedAt' | 'clear' | 'issue'> & {
   kind: Suggestion['kind'] | 'instruction'; language?: string | null;
@@ -38,12 +45,24 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
   if (s.decision === 'rejected') return [...m, { at: s.decidedAt, st: 'rejected' }];
   // A fix in the app (Fix it on the card): Claude's agent team, then the pull request, then the new film.
   if (s.app) {
-    m.push({ at: s.app.askedAt, st: 'app' });
+    const app = s.app, fix = app.fix;
     const named = (prs ?? []).filter((p) => !!s.issue && p.issues.includes(s.issue));
     const merged = named.find((p) => p.state === 'merged' && p.mergedAt);
+    const work: LineChange['moments'] = [{ at: app.askedAt, st: 'app' }];
+    // A fix that waits on the admin (sources/videos.ts appStage: yours, none) waits until an instruction on its
+    // issue ("merge it", or what to change): then the agent team has it, until it answers.
+    if (fix && fix.decision !== 'merge') {
+      work.push({ at: fix.at, st: 'you' });
+      for (const n of [...app.notes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+        if (!(Date.parse(n.at) > Date.parse(fix.at))) continue;
+        work.push({ at: n.at, st: 'app', ins: true });
+        if (n.answeredAt) work.push({ at: n.answeredAt, st: 'you' });
+      }
+    }
+    // A merge ends the work: what the records say after it does not count.
+    m.push(...(merged?.mergedAt ? work.filter((x) => Date.parse(x.at) <= Date.parse(merged.mergedAt!)) : work));
     if (merged?.mergedAt) m.push({ at: merged.mergedAt, st: 'film' });
-    else if (s.app.fix && s.app.fix.decision !== 'merge') m.push({ at: s.app.fix.at, st: 'you' });
-    if (s.app.filmedAt) m.push({ at: s.app.filmedAt, st: 'filmed' });
+    if (app.filmedAt) m.push({ at: app.filmedAt, st: 'filmed' });
     return m;
   }
   if (!FIXABLE.has(s.kind)) return [...m, { at: s.decidedAt, st: 'linear' }];
@@ -68,11 +87,42 @@ export function changeMoments(s: LineSuggestion, films: LineFilm[], prs: FixPr[]
   return m;
 }
 
-/** Every change that names a video, the newest first. title: a video's title. */
+/**
+ * Every change that names a video, the newest first. title: a video's title.
+ *
+ * An admin's instruction from a card (a suggestion of kind 'instruction') carries on each change Claude could not make
+ * that waits on the admin for the same video in the same language: the change's bar goes on in the instruction's
+ * states, from the moment it was sent, as its card does (sources/videos.ts: the card takes the newest instruction for
+ * its video since its problem began, and Claude acts next). An instruction that carries a change on has no bar of its
+ * own. A suggestion that waits for Accept or Reject takes no instruction, so none carries it on.
+ */
 export function changeLine(suggestions: LineSuggestion[], films: LineFilm[] | null, prs: FixPr[] | null | undefined, title: (t: string) => string, now: number): LineChange[] {
-  return suggestions.filter((s) => !!s.tutorial).map((s) => {
+  const all = suggestions.filter((s) => !!s.tutorial).map((s) => {
     const language = s.language ?? 'en';
     const own = (films ?? []).filter((f) => f.tutorial === s.tutorial && f.language === language);
-    return { id: s.id, tutorial: s.tutorial!, language, video: title(s.tutorial!), change: s.kind === 'instruction' ? s.detail : s.title, moments: changeMoments(s, own, prs, now) };
-  }).sort((a, b) => b.moments[0]!.at.localeCompare(a.moments[0]!.at));
+    // Its card takes an instruction (sources/videos.ts: the card of a change Claude could not make) while it waits.
+    const told = s.fix?.state === 'failed' && !s.app && !s.fixedBy;
+    return { kind: s.kind, told, c: { id: s.id, tutorial: s.tutorial!, language, video: title(s.tutorial!), change: s.kind === 'instruction' ? s.detail : s.title, issue: s.issue ?? null, moments: changeMoments(s, own, prs, now), also: [] as string[] } };
+  });
+  const instructions = all.filter((x) => x.kind === 'instruction').sort((a, b) => Date.parse(a.c.moments[0]!.at) - Date.parse(b.c.moments[0]!.at));
+  const carried = new Set<string>();
+  const line = all.map(({ c, told }) => {
+    let moments = c.moments, takes = told;
+    const also: string[] = [];
+    for (;;) {
+      const last = moments[moments.length - 1]!;
+      if (last.st !== 'you' || !takes) break;
+      const found = instructions.find(({ c: i }) => i.id !== c.id && !also.includes(i.id) && i.tutorial === c.tutorial && i.language === c.language && Date.parse(i.moments[0]!.at) >= Date.parse(last.at));
+      if (!found) break;
+      const next = found.c;
+      also.push(next.id); carried.add(next.id); takes = found.told;
+      // Sent: Claude acts next, then the instruction's own states.
+      const sent: LineChange['moments'][number] = { at: next.moments[0]!.at, st: 'claude', ins: true };
+      moments = [...moments, sent, ...next.moments.slice(1)]
+        .filter((x, i, l) => i === 0 || x.st !== l[i - 1]!.st);
+    }
+    return { ...c, moments, also };
+  });
+  return line.filter((c) => !carried.has(c.id))
+    .sort((a, b) => b.moments[0]!.at.localeCompare(a.moments[0]!.at));
 }

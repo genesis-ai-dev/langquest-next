@@ -72,6 +72,8 @@ describe('user-issues.mjs', () => {
       // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
       'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
       'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
+      // The twins team's Linear read, the same, as root (Caleb Koster, 2026-12-15).
+      'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
       'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
     ]);
   });
@@ -150,8 +152,20 @@ describe('user-issues.mjs', () => {
     expect(lead).toContain('RESEARCH_USER: researcher');
     expect(lead).toContain('RESEARCH_OUT: /srv/research/twins');
     expect(lead).toContain('continue-on-error: true');
-    expect(lead).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN|PROD_READ/);
-    expect(read('scripts/research-twins.mjs')).toContain("export const TWINS_TOOLS = ['Read', 'Glob', 'Grep', 'Write'];");
+    expect(lead).not.toMatch(/LINEAR_API_KEY|GITHUB_TOKEN/);
+    // It has no web, so it reads production and Linear through the relay and the Linear read, as the fix team does,
+    // and both stop before the topic teams with the web start (Caleb Koster, 2026-12-15).
+    expect(lead).toContain('PROD_READ_RELAY: http://127.0.0.1:47615');
+    expect(read('scripts/research-twins.mjs')).toContain("export const TWINS_TOOLS = ['Read', 'Glob', 'Grep', 'Write', ...READ_TOOLS];");
+    const reads = research.find((s) => s.startsWith('name: Production and Linear reads for the twins team'))!;
+    expect(reads).toContain('prod-read-relay.mjs" start');
+    const linear = research.find((s) => s.startsWith('name: The Linear read for the twins team'))!;
+    expect(linear).toContain('agent-linear.mjs" start');
+    expect(research.indexOf(reads)).toBeLessThan(research.indexOf(lead));
+    expect(research.indexOf(linear)).toBeLessThan(research.indexOf(lead));
+    const stop = research.find((s) => s.includes('Stop what the twins team left'))!;
+    expect(stop).toContain('prod-read-relay.mjs" stop');
+    expect(stop).toContain('agent-linear.pid');
     expect(research.find((s) => s.includes('Stop what the twins team left'))).toContain('sudo rm -rf /srv/research/twins');
     expect(read('scripts/research-twins.mjs')).toContain('"The research team"');
     expect(read('.agents/skills/user-issues/SKILL.md')).toContain('## The research team');
@@ -172,7 +186,7 @@ describe('user-issues.mjs', () => {
     expect(research.indexOf(lead)).toBeLessThan(research.indexOf(team));
     expect(research.findIndex((s) => s.includes('Stop what the twins team left'))).toBeLessThan(research.indexOf(team));
     expect(user).toContain("if: steps.facts.outputs.work == '1' || steps.facts.outputs.team == '1'");
-    expect(jobs['research']).not.toContain('prod-read-relay.mjs" start');
+    expect(jobs['research']!.match(/prod-read-relay\.mjs" start/g)).toHaveLength(1);
     expect(read('scripts/research-run.mjs')).toContain("export const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'WebFetch', 'WebSearch'];");
     expect(read('.agents/skills/research-team/SKILL.md')).toContain('# The research team looks ahead');
     expect(research.findIndex((s) => s.includes('cp -a .git "$RUNNER_TEMP/base.git"'))).toBeLessThan(research.indexOf(lead));
