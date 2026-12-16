@@ -19,7 +19,7 @@ import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 import { fetchGuideFile, guideFileWaiting } from './guideFileFetch';
-import { countStoredStudyFiles, keepUntilMoved, noStudyCounts, studyFolder, type StudyType, type StudyTypeCounts } from './studyFiles';
+import { countStoredStudyFiles, keepUntilMoved, noStudyCounts, STUDY_NEWS_MS, studyFolder, type StudyType, type StudyTypeCounts } from './studyFiles';
 import { failsEveryFile, guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
@@ -92,11 +92,34 @@ export function setGuideFilesWanted(
   else {
     void getBlobStore().then((s) => {
       store = s;
+      s.onChange(heardStore);
       // Counts drawn before the store was open said none was here.
       studyFolder.changed();
       void drain();
     }).catch((e: unknown) => noteExpected('guide files ahead: store', e));
   }
+}
+
+/**
+ * How many of the kept passages' guide files were here when the counts were last told. A file that lands by another way
+ * than this pass's own fetch (a teammate's phone, a join) tells nobody: Genesis said 39 of 1,821 files after 928 came
+ * from a teammate's phone, and stayed so until something else moved the counts (Carl, 2026-12-16). The sources pass
+ * hears its chapters so (useSourceOffline.ts).
+ */
+let hereTold = -1;
+let storeCheck: ReturnType<typeof setTimeout> | null = null;
+
+/** The file store changed: at most once in `STUDY_NEWS_MS`, the guide files here are counted, and the counts told if that moved. */
+function heardStore(): void {
+  if (storeCheck) return;
+  storeCheck = setTimeout(() => {
+    storeCheck = null;
+    let here = 0;
+    for (const files of wanted.values()) for (const f of files) if (store?.has(f.hash)) here++;
+    if (here === hereTold) return;
+    hereTold = here;
+    studyFolder.changed();
+  }, STUDY_NEWS_MS);
 }
 
 /** How many of a kept passage's files named by hash are here, out of how many it wants, by the type each is taken for. */
@@ -118,10 +141,13 @@ keepUntilMoved(function* () {
   }
 });
 
-/** A kept passage's guide files by hash that are not on this phone: what a teammate's phone holding them could bring (2026-12-01). */
-export function guideFilesLacking(unitId: string): string[] {
+/**
+ * A kept passage's guide files by hash that are not on this phone, each with the type of the download's list it is
+ * counted under: what a teammate's phone holding them could bring (2026-12-01).
+ */
+export function guideFilesLacking(unitId: string): { hash: string; type: StudyType }[] {
   const files = wanted.get(unitId) ?? [];
-  return files.filter((f) => !store?.has(f.hash)).map((f) => f.hash);
+  return files.filter((f) => !store?.has(f.hash)).map((f) => ({ hash: f.hash, type: f.type ?? 'guides' }));
 }
 
 /** A kept passage's guide files by hash, here or not: what this phone offers a newcomer given that passage (2026-12-09). */
