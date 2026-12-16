@@ -204,6 +204,26 @@ const sh = (cmd, args, opts = {}) => {
 const sudo = (...args) => sh('sudo', args);
 const asUser = (cwd, ...args) => sh('sudo', ['-u', AGENT_USER, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${AGENT_USER}`, ...args], { cwd });
 
+/**
+ * The browser's system libraries, as root: up to 3 tries. They all come from Ubuntu's own mirror, but apt-get update
+ * also reads the runner's other package sources, and one that answers 403 stops the install (LAN-449, 2026-12-16:
+ * packages.microsoft.com refused one runner, and the run of the issue manager ended before Claude began). After a
+ * failed try, the sources that are not Ubuntu's leave the machine, which is thrown away after the job.
+ */
+function browserDeps(cwd) {
+  for (let t = 1; ; t += 1) {
+    const r = spawnSync('sudo', ['/usr/bin/env', `PATH=${process.env.PATH}`, 'npx', 'playwright', 'install-deps', 'chromium'], { stdio: 'inherit', cwd });
+    if (r.status === 0) return;
+    if (t === 3) throw new Error(`npx playwright install-deps ended with ${r.status} in 3 tries`);
+    log(`the browser's system libraries: try ${t} ended with ${r.status}; trying again with Ubuntu's sources only`);
+    spawnSync('sudo', ['sh', '-c', OTHER_SOURCES_OUT], { stdio: 'inherit' });
+    spawnSync('sleep', ['10']);
+  }
+}
+
+/** Moves each apt source file that does not name an Ubuntu mirror out of apt's list folder. */
+export const OTHER_SOURCES_OUT = 'mkdir -p /etc/apt/sources.off && for f in /etc/apt/sources.list.d/*; do [ -f "$f" ] && ! grep -q "ubuntu.com" "$f" && mv "$f" /etc/apt/sources.off/; done; true';
+
 /** The user, its folders, its copy of the repository with its packages, and Playwright's browser. */
 function setup(workspace) {
   const src = resolve(workspace || process.cwd());
@@ -224,7 +244,7 @@ function setup(workspace) {
   asUser(join(AGENT_ROOT, 'repo'), 'git', 'config', '--global', 'user.email', 'issue-manager@users.noreply.github.com');
   // Packages and the browser while the network is still open; the browser's system libraries as root.
   asUser(join(AGENT_ROOT, 'repo'), 'npm', 'ci', '--no-audit', '--no-fund');
-  sh('sudo', ['/usr/bin/env', `PATH=${process.env.PATH}`, 'npx', 'playwright', 'install-deps', 'chromium'], { cwd: join(AGENT_ROOT, 'repo') });
+  browserDeps(join(AGENT_ROOT, 'repo'));
   // Claude Code's own command sandbox, where the account's settings ask for it: it needs bubblewrap and socat.
   const tools = spawnSync('sudo', ['apt-get', 'install', '-y', '-q', 'bubblewrap', 'socat'], { stdio: 'inherit' });
   log(tools.status === 0 ? 'bubblewrap and socat installed' : 'bubblewrap and socat: not installed');
