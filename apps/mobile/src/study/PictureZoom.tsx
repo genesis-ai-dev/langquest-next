@@ -12,6 +12,7 @@ import { HelpHost } from '../helpMode/helpBadge';
 import { useHelpHost } from '../helpMode/useHelpMode';
 import { HelpToggle, IconBtn } from '../ui/kit';
 import { ModalCover } from '../ui/ModalCover';
+import { touches } from '../ui/touches';
 import { sheetBack } from '../ui/keyboardBack';
 import { C, space } from '../ui/theme';
 import {
@@ -125,7 +126,7 @@ export function PictureZoom(props: { uri: string; title: string; onClose: () => 
             onLoad={(e) => { const s = e.nativeEvent.source; if (s?.width && s.height) setPicture({ w: s.width, h: s.height }); }}
             style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }, { translateY: y }, { scale }] }]} />
         </View>
-        <View style={[styles.head, { paddingTop: insets.top + space.sm }]} pointerEvents="box-none">
+        <View style={[styles.head, touches.boxNone, { paddingTop: insets.top + space.sm }]}>
           <Text style={styles.title} numberOfLines={2}>{props.title}</Text>
           <HelpToggle testID="picture-zoom-help" />
           <IconBtn testID="picture-zoom-close" name="close" label={t('common.close')} help={t('study.media.zoomCloseHelp')}
