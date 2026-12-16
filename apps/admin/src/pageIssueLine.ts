@@ -115,9 +115,10 @@ function ilWayState(way) {
 /**
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page
- * (firstAt, closedAt, state); way: where the card says it is now.
+ * (firstAt, closedAt, state); way: where the card says it is now; notes: the instructions sent from its card
+ * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction.
  */
-function ilLife(steps, r, way, now) {
+function ilLife(steps, r, way, now, notes) {
   const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
     .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0));
   const segs = [];
@@ -141,7 +142,12 @@ function ilLife(steps, r, way, now) {
   }
   // Open again in Linear while the steps say closed: the card is right, and the bar goes on in its state.
   if (ended(cur) && wayNow && !ended(wayNow)) { segs.push({ s: at, e: Math.max(at, now), st: 'closed' }); cur = wayNow; at = Math.max(at, now); }
-  if (!ended(cur)) segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
+  if (!ended(cur)) {
+    // The card says Claude acts next since an instruction it has not answered: the bar keeps its state up to it.
+    const asked = (notes || []).filter((n) => n && (n.state === 'waiting' || n.state === 'working')).map((n) => Date.parse(n.at)).filter((t) => Number.isFinite(t) && t > at);
+    if (wayNow === 'claude' && cur !== 'claude' && asked.length) { const t = Math.min(...asked, now); segs.push({ s: at, e: t, st: cur }); at = t; }
+    segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
+  }
   // Parts that touch in the same state are one part.
   const out = [];
   for (const g of segs) {
@@ -180,7 +186,7 @@ export const IL_SCRIPT = String.raw`
  */
 let ilMode = (() => { try { return localStorage.getItem('lq-issue-view2') === 'cards' ? 'cards' : 'line'; } catch { return 'line'; } })();
 /** Every step of each issue (sources/issueLine.ts), when it was read, and the issues the page drew last. */
-let ILD = null, ilReadAt = 0, ilBusy = false, ilFail = '', ilIssues = [];
+let ILD = null, ilReadAt = 0, ilBusy = false, ilFail = '', ilIssues = [], ilNotes = {};
 // The tab the page shows: issueTab is null until a tap, and the page then opens on issueTabs' first tab with issues.
 let ilTab = 'all';
 /** The link that opened a card over the timeline (pageCards.ts markedAt): it opens once. */
@@ -240,7 +246,7 @@ function ilItems() {
   const items = [];
   for (const x of ilIssues) {
     if (!x.r.issue || !onTab(x.way, issueTab || ilTab)) continue;
-    const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow);
+    const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow, ilNotes[x.r.issue]);
     if (!life.segs.length) continue;
     items.push({ id: x.r.issue, title: x.r.title || x.r.issue, ...life });
   }
