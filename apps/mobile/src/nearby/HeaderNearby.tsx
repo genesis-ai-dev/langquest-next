@@ -1,0 +1,10 @@
+import type { NearbyButtonState } from './shareNearbyModel';
+import type { Ctx } from '../shell/ctx';
+
+/**
+ * The Share nearby button in every header, which only a phone has (HeaderNearby.native.tsx). A plain stub,
+ * so the web build carries none of it.
+ */
+export function HeaderNearby(_props: { ctx: Ctx; state: NearbyButtonState | null; onOpen: () => void }) {
+  return null;
+}

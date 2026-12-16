@@ -110,6 +110,8 @@ These change what the app does, not only how it looks.
   three states, marked as well as coloured. Built (decision 71, amended):
   filters, counts and the full key behind "Filter".
 - Settings (Me): five rows; the rest under More settings. Built (decision
-  71, amended): `settings_more`, an app-only screen.
+  71, amended): `settings_more`, an app-only screen. More settings was then
+  folded into Me (decision 71, amended 2026-12-01): every setting is on Me,
+  and its account card opens Edit Account.
 - Home: "Next for you", "Then", "Waiting on others"; Get ready for
   coordinators; tabs Work, Map, Manage, Me. Built (decision 71, amended).

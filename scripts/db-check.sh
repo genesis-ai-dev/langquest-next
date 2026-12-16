@@ -33,7 +33,7 @@ fi
 
 # 2. Local migrations versus what the hosted project has applied.
 #    Piped, the CLI prints JSON: {"migrations":[{"local","remote","time"}]}.
-list=$(npx supabase migration list --linked 2>/dev/null | node -e '
+list=$(npx supabase migration list --remote 2>/dev/null | node -e '
   // Piped, the CLI prints JSON; some versions print a table with
   // backticked cells. Accept both. One line per row: "<local|-> <remote|->".
   let d = ""; process.stdin.on("data", (c) => (d += c)).on("end", () => {
@@ -65,7 +65,7 @@ fi
 
 # 3. Optional: the live schema against the migrations (shadow database, needs Docker).
 if [ "${1:-}" = "--diff" ]; then
-  diff=$(npx supabase db diff --linked 2>/dev/null || true)
+  diff=$(npx supabase db diff --remote 2>/dev/null || true)
   if [ -n "$diff" ]; then
     bad "live schema on $ref differs from the migrations:"
     echo "$diff"
@@ -75,7 +75,7 @@ if [ "${1:-}" = "--diff" ]; then
 fi
 
 # Migration history can match while an applied file had different contents.
-if contracts=$(npx supabase db query --linked --file server/api-contracts.sql 2>/dev/null); then
+if contracts=$(npx supabase db query --file server/api-contracts.sql --remote --read-only 2>/dev/null); then
   if missing_contracts=$(echo "$contracts" | node -e '
     let raw = "";
     process.stdin.on("data", c => raw += c).on("end", () => {

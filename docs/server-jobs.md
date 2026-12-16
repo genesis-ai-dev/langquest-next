@@ -108,7 +108,14 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   its container is handed are pure functions in `jobsModel.ts`. The
   process writes its own `diag.job_runs` row; the object writes one only
   when the process died without the chance (killed, out of memory, stopped
-  at the time limit), so a dead run is never silent. An object is held
+  at the time limit), so a dead run is never silent. An error nobody
+  caught in the process (a throw before the job's own try, a promise nobody
+  awaited) is written by the process itself before it exits
+  (`server/jobCrash.ts`): exit 70 when the database took that row, 71 when
+  it did not. The object reads exits 0, 1, 2, 75 and 70 as recorded by the
+  process, and writes the row for 71 (`crashed`), a signal (`killed:137`),
+  a stop (`stopped`) and any other code (`exit:<n>`) (`jobsModel.ts`
+  `deadRun`). An object is held
   only about a minute after a call, and a container's keep-alive belongs
   to one live instance of it, so while a run lasts an alarm brings the
   object back every minute (`heartbeat`): it renews the keep-alive, stops
@@ -124,7 +131,11 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
   import's whole read at 03:15 UTC, owed until a run starts with it, the
   fold canary at 04:05 UTC and the R2 reconciliation at 04:35 UTC. The
   tick never waits for a run, and leaves a `job_starts` run of what it
-  started, found running, found switched off or could not start. The
+  started, found running, found running past its time limit (`overdue`:
+  hung, the alarm's SIGTERM has not ended it), found switched off or could
+  not start, in all and per job (`running_<job>`), which `diag.jobs()`
+  reads so a long run is not called stale while it runs and a hung one is
+  (`jobs.ts` `tick`, `jobsModel.ts` `startsRun`). The
   container's inactivity timeout and an alarm are each job's time limit
   (45 minutes for the pass, 340 for the import, 60 for the canary, 120 for
   the reconciliation, all under the platform's six hours): the alarm sends SIGTERM to a run still going.
@@ -258,7 +269,8 @@ What this plan takes from that one, under F:
 | Stored report inputs, rendered on any later day, equal the report folded that day | `packages/core/test/reports.test.ts` | in place |
 | A tail the pass skips cannot change the report inputs | `packages/core/test/quiet.test.ts` | in place |
 | The object renders stored inputs without folding, and folds a language without them | `apps/web/test/worker.test.ts` | in place |
-| A job is stale when its last success is older than two ticks plus slack | `diag.jobs()` (`npm run diag -- jobs`) | in place |
+| A job is stale when its last success ended more than two ticks plus slack ago, unless the tick last found a run of it going within its time limit | `diag.jobs()` (`npm run diag -- jobs`), `server/jobRunsSmoke.sql` | in place |
+| An error nobody caught, or an exit the process did not record, still leaves one job run | `apps/web/test/jobRuns.test.ts`, `apps/web/test/jobs.test.ts` | in place |
 | Peak memory of every pass against the heap's limit, and the language that set it | the `projection` job run (`maxPeakRssMb`, `maxHeapLimitMb`, its language), `npm run diag -- jobs` | in place; F's fold plus cut shows in it |
 
 ## 8. Reverse if

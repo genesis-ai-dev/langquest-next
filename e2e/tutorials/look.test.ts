@@ -13,6 +13,8 @@ describe('a video\'s look', () => {
   it('leaves out saving and uploading, and reads a passage kept or not alike, in the film\'s language', () => {
     // Why: two dry runs on 2026-10-28, after Clean up, differed in these and nothing else (do-a-check, hear-move-delete-parts).
     expect(steadyLine('- text: 2 changes waiting to upload')).toBeNull();
+    expect(steadyLine('- text: 3 passages and 1 other change waiting to upload (1 for teammates)')).toBeNull();
+    expect(steadyLine('- text: 1 passage waiting to upload (for teammates)')).toBeNull();
     expect(steadyLine('- button "All uploaded":')).toBeNull();
     expect(steadyLine('- img "Saved":')).toBeNull();
     expect(steadyLine('- text: Todo subido', 'es')).toBeNull();
@@ -45,8 +47,8 @@ describe('a video\'s look', () => {
     expect(steadyLine('- text: ٢٨ أكتوبر', 'ar')).toBe(steadyLine('- text: ٣ نوفمبر', 'ar'));
     expect(steadyLine('- text: 28 oct.', 'fr')).toBe(steadyLine('- text: 3 nov.', 'fr'));
     expect(steadyLine('- text: Octopus', 'en')).not.toBe(steadyLine('- text: Novopus', 'en'));
-    expect(steadyLine('- status: 3 waiting to upload')).toBeNull();
-    expect(lookOf(['- heading "Record"\n- status: 1 waiting to upload'])).toBe(lookOf(['- heading "Record"\n- status: All uploaded']));
+    expect(steadyLine('- status: 3 passages waiting to upload')).toBeNull();
+    expect(lookOf(['- heading "Record"\n- status: 1 passage waiting to upload'])).toBe(lookOf(['- heading "Record"\n- status: All uploaded']));
     // People who joined in the same second, listed either way round; and an unsteady line with what sits in it.
     const ruth = '- button "Ruth · joined Just now":\n  - text: Ruth · joined Just now\n  - img';
     const peter = '- button "Peter · joined 2 min ago":\n  - img\n  - text: Peter · joined 2 min ago';

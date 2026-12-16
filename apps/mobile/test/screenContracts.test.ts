@@ -48,7 +48,7 @@ describe('screen action contracts', { timeout: 30_000 }, () => {
     // or come from a ctx method known to append it. Events a core command
     // builds are left out: which command a screen calls is not a literal.
     const core = path.resolve('packages/core/src');
-    const commandEvents = new Set(['commands.ts', 'materials.ts', 'libraryApply.ts', 'checks.ts'].flatMap((f) =>
+    const commandEvents = new Set(['commands.ts', 'orgCommands.ts', 'materials.ts', 'libraryApply.ts', 'checks.ts'].flatMap((f) =>
       [...fs.readFileSync(path.join(core, f), 'utf8').matchAll(/'(v\d\.\w+)'/g)].map((m) => m[1]!)));
     const viaCtx: Record<string, string> = { 'v1.VisionSeen': '.markWelcomed(', 'v1.TermsAccepted': '.acceptTerms(' };
     const src = path.join(root, 'src');
@@ -73,7 +73,9 @@ describe('screen action contracts', { timeout: 30_000 }, () => {
       const hit = ['.ts', '.tsx'].map((ext) => base + ext).find((f) => fs.existsSync(f));
       if (!hit || !hit.startsWith(src) || skip.has(path.basename(hit))) return [];
       const { text, file: inner } = load(hit);
-      return depth <= 1 ? [text] : [text, ...imported(inner, path.dirname(hit), depth - 1)];
+      // A module that only loads others when first opened (lazyShared.tsx, lazySheets.tsx) is no level of its own.
+      const loader = /^lazy[A-Z]/.test(path.basename(hit));
+      return depth <= 1 && !loader ? [text] : [text, ...imported(inner, path.dirname(hit), loader ? depth : depth - 1)];
     });
     let checked = 0;
     for (const filename of fs.readdirSync(path.join(root, 'src/screens'))) {

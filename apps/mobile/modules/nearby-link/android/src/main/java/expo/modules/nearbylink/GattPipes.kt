@@ -166,7 +166,8 @@ class GattServerPipes(
     val svc = BluetoothGattService(FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 0)), BluetoothGattService.SERVICE_TYPE_PRIMARY)
     val write = BluetoothGattCharacteristic(
       FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 1)),
-      BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE,
+      // Both kinds of write: which one a client uses is its own choice (`pipeAckBytes`).
+      BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE, BluetoothGattCharacteristic.PERMISSION_WRITE,
     )
     val notify = BluetoothGattCharacteristic(
       FindCodec.uuidOf(FindCodec.gattUuid(kFind, newSalt, 2)),
@@ -272,8 +273,9 @@ class GattServerPipes(
 
 /**
  * The connecting side of a pipe: connect to the phone heard, find the service worked out from the
- * key it matched and its salt, turn on notifications, then write the stream one acknowledged value
- * at a time. A failed attempt (status 133 among them) is tried again `retries` times.
+ * key it matched and its salt, turn on notifications, then write the stream one value at a time,
+ * each acknowledged unless `pipeAckBytes` spares some and the other phone takes such writes. A
+ * failed attempt (status 133 among them) is tried again `retries` times.
  */
 @Suppress("DEPRECATION")
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -283,7 +285,7 @@ class GattClientPipe(
   private val address: String,
   private val kFind: ByteArray,
   private val salt: ByteArray,
-  private val pipeBytes: Int,
+  private val tune: LinkTunables,
 ) {
   private val lock = ReentrantLock()
   private val changed = lock.newCondition()
@@ -295,8 +297,9 @@ class GattClientPipe(
   private var writeChar: BluetoothGattCharacteristic? = null
   private var writeStatus: Int? = null
   private val writeLock = ReentrantLock()
+  private val acks = AckPace(tune.pipeAckBytes)
   /** A new one for each attempt, since a failed attempt ends its own. */
-  @Volatile private var queue = ByteQueue(pipeBytes)
+  @Volatile private var queue = ByteQueue(tune.pipeBytes)
   private val serviceUuid = FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 0))
   private val writeUuid = FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 1))
   private val notifyUuid = FindCodec.uuidOf(FindCodec.gattUuid(kFind, salt, 2))
@@ -386,7 +389,7 @@ class GattClientPipe(
         connected = false
         ready = false
       }
-      queue = ByteQueue(pipeBytes)
+      queue = ByteQueue(tune.pipeBytes)
       val g = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         ?: throw NearbyException(NearbyCode.PIPE_FAILED, "could not start a connection")
       gatt = g
@@ -399,7 +402,11 @@ class GattClientPipe(
         }
         if (ready) null else (failed ?: NearbyCode.PIPE_TIMEOUT)
       }
-      if (outcome == null) return PipeTransport(queue, { mtu }, { write(it) }, { close() })
+      if (outcome == null) {
+        // Asked for once the pipe is open, so that it takes no turn from the steps that open it.
+        if (tune.pipeLowLatency) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        return PipeTransport(queue, { mtu }, { write(it) }, { close() })
+      }
       last = outcome
       try { g.disconnect() } catch (_: Exception) {}
       g.close()
@@ -414,14 +421,17 @@ class GattClientPipe(
     val g = gatt ?: throw IOException("the pipe went")
     val c = lock.withLock { writeChar } ?: throw IOException("the pipe went")
     lock.withLock { writeStatus = null }
+    val takesQuick = c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+    val type = if (acks.asks(value.size) || !takesQuick) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
     val queued = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      g.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+      g.writeCharacteristic(c, value, type) == android.bluetooth.BluetoothStatusCodes.SUCCESS
     } else {
-      c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+      c.writeType = type
       c.value = value
       g.writeCharacteristic(c)
     }
     if (!queued) throw IOException("a write was refused")
+    // Acknowledged by the other phone, or, of a quick one, taken by this phone's own radio.
     lock.withLock {
       val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ACK_MS)
       while (writeStatus == null && failed == null) {

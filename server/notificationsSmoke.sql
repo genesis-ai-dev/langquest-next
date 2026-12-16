@@ -39,6 +39,22 @@ do $$ declare s bigint; begin
   if (select seq from public.notifications where id = 'ns-l2') <= s then raise exception 'changed row did not advance the cursor'; end if;
 end $$;
 
+-- An unchanged pass writes nothing: it takes no lock on a row (xmax, which a lock sets) and no number for one.
+select public.reconcile_notifications('nsmoke-org', 'L4',
+  '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+do $$ declare numbered bigint; begin
+  select last_value into numbered from public.notifications_seq_seq;
+  perform public.reconcile_notifications('nsmoke-org', 'L4',
+    '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+  if exists (select 1 from public.notifications where id like 'ns-l4%' and xmax::text <> '0') then raise exception 'an unchanged pass locked its rows'; end if;
+  if (select last_value from public.notifications_seq_seq) <> numbered then raise exception 'an unchanged pass took numbers'; end if;
+  -- A row that went away comes back.
+  perform public.reconcile_notifications('nsmoke-org', 'L4', '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"}]');
+  perform public.reconcile_notifications('nsmoke-org', 'L4',
+    '[{"id":"ns-l4a","profile_id":"ns-p","kind":"review","title":"A"},{"id":"ns-l4b","profile_id":"ns-p","kind":"review","title":"B"}]');
+  if not (select active from public.notifications where id = 'ns-l4b') then raise exception 'a row that came back stayed off'; end if;
+end $$;
+
 -- The purge: inactive for 30 days goes, unless a push receipt still points at it.
 select public.reconcile_notifications('nsmoke-org', 'L1', '[]');
 select public.reconcile_notifications('nsmoke-org', 'L3',
@@ -53,6 +69,92 @@ do $$ begin
   if not exists (select 1 from public.notifications where id = 'ns-l3') then raise exception 'row with a waiting receipt was purged'; end if;
   if not exists (select 1 from public.notifications where id = 'ns-org') then raise exception 'recently inactive row was purged'; end if;
   if not exists (select 1 from public.notifications where id = 'ns-l2' and active) then raise exception 'active row was purged'; end if;
+end $$;
+-- Push delivery tries a row ten times, each try held off twice as long as the
+-- last, and asks for a receipt until it is read or a day old.
+insert into public.push_tokens (token, profile_id) values ('ns-phone', 'ns-push');
+insert into public.notifications (id, profile_id, org_id, kind, title) values ('ns-try', 'ns-push', 'nsmoke-org', 'x', 't');
+do $$
+declare n record; waits int[] := '{}';
+begin
+  for i in 1..10 loop
+    update public.notifications set push_lease_until = null where id = 'ns-try';
+    if not exists (select 1 from public.claim_notification_pushes() c where c.id = 'ns-try') then raise exception 'try % was not claimed', i; end if;
+    perform public.record_notification_pushes('[{"id": "ns-try", "error": "ticket_error"}]');
+    select * into n from public.notifications where id = 'ns-try';
+    waits := waits || round(extract(epoch from n.push_lease_until - now()) / 60)::int;
+  end loop;
+  if waits <> '{5,10,20,40,80,160,320,360,360,360}' then raise exception 'waits between tries: %', waits; end if;
+  update public.notifications set push_lease_until = null where id = 'ns-try';
+  if exists (select 1 from public.claim_notification_pushes() c where c.id = 'ns-try') then raise exception 'an eleventh try was claimed'; end if;
+end $$;
+
+-- Nothing else in this database is waiting, so what follows is this file's alone.
+update public.notifications set active = false where id <> 'ns-try' and active and pushed_at is null;
+delete from public.push_receipts;
+do $$ begin
+  if public.push_work_waiting() then raise exception 'a notification past its last try counts as work'; end if;
+  insert into public.push_receipts (ticket_id, token, notification_id, created_at) values ('ns-unread', 'ns-phone', 'ns-try', now() - interval '20 minutes');
+  if not public.push_work_waiting() then raise exception 'a receipt to read does not count as work'; end if;
+  update public.push_receipts set read_at = now() where ticket_id = 'ns-unread';
+  if public.push_work_waiting() then raise exception 'a receipt that was read counts as work'; end if;
+  update public.push_receipts set read_at = null, created_at = now() - interval '25 hours' where ticket_id = 'ns-unread';
+  if public.push_work_waiting() then raise exception 'a receipt Expo no longer keeps counts as work'; end if;
+  update public.push_receipts set created_at = now() - interval '3 days' where ticket_id = 'ns-unread';
+  execute (select command from cron.job where jobname = 'langquest-purge-notifications');
+  if exists (select 1 from public.push_receipts where ticket_id = 'ns-unread') then raise exception 'an old receipt was not purged'; end if;
+  if (diag.ops_push()->>'pending')::int <> 0 then raise exception 'ops_push counts a notification past its last try: %', diag.ops_push(); end if;
+end $$;
+
+-- A phone gets what comes after its person turned notifications on, never the backlog.
+-- Rows are named for when they were made. A day's worth is made with no phone registered.
+create function pg_temp.due() returns text language sql as $$
+  select coalesce(string_agg(c.id, ' ' order by c.id), '') from public.claim_notification_pushes() c where c.profile_id like 'ns-new-%'
+$$;
+create function pg_temp.made(p_id text, p_profile text, p_ago interval) returns void language sql as $$
+  insert into public.notifications (id, profile_id, org_id, kind, title, created_at) values (p_id, p_profile, 'nsmoke-org', 'x', 't', now() - p_ago)
+$$;
+create function pg_temp.on_phone(p_phone text, p_profile text, p_ago interval) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', p_profile, true);
+  perform public.register_push_token('ExponentPushToken[' || p_phone || ']');
+  -- Every now() in this transaction is one moment: a phone registered earlier is put there.
+  if p_ago > interval '0' then
+    update public.push_tokens set registered_at = now() - p_ago where token = 'ExponentPushToken[' || p_phone || ']';
+  end if;
+end $$;
+do $$ declare sent text; begin
+  for i in 1..24 loop perform pg_temp.made('ns-old-' || i, 'ns-new-a', i * interval '1 hour'); end loop;
+  if pg_temp.due() <> '' then raise exception 'pushed to someone with no phone'; end if;
+
+  perform pg_temp.on_phone('first', 'ns-new-a', '0');
+  sent := pg_temp.due();
+  if sent <> '' then raise exception 'a first phone was sent the backlog: %', sent; end if;
+  if public.push_work_waiting() then raise exception 'a backlog nothing will push counts as work'; end if;
+  if (diag.ops_push()->>'pending')::int <> 0 or (diag.ops_push()->>'inboxOnly')::int < 24 then raise exception 'ops_push: %', diag.ops_push(); end if;
+  if diag.inbox_health('nsmoke-org')->>'oldestPendingWithTokenAgeS' is not null then raise exception 'inbox_health: %', diag.inbox_health('nsmoke-org'); end if;
+
+  perform pg_temp.made('ns-now', 'ns-new-a', '0');
+  if not public.push_work_waiting() then raise exception 'a new notification does not count as work'; end if;
+  if pg_temp.due() <> 'ns-now' then raise exception 'a new notification was not pushed'; end if;
+
+  -- The same phone saying so again, or a second one, takes nothing back: this was made since the first registered.
+  perform pg_temp.on_phone('first', 'ns-new-a', '30 minutes');
+  perform pg_temp.made('ns-recent', 'ns-new-a', '10 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-a', '0');
+  perform pg_temp.on_phone('second', 'ns-new-a', '0');
+  if pg_temp.due() <> 'ns-recent' then raise exception 'registering again dropped a notification'; end if;
+
+  -- A shared phone handed to someone else starts over for them, however long it was the other's.
+  perform pg_temp.made('ns-theirs', 'ns-new-b', '10 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-b', '0');
+  if pg_temp.due() <> '' then raise exception 'a phone handed over was sent its new person''s backlog'; end if;
+
+  -- Off for a while and on again: what was made meanwhile stays in the Inbox.
+  perform public.unregister_push_token('ExponentPushToken[first]');
+  perform pg_temp.made('ns-meanwhile', 'ns-new-b', '5 minutes');
+  perform pg_temp.on_phone('first', 'ns-new-b', '0');
+  if pg_temp.due() <> '' then raise exception 'turning notifications on again sent what was missed'; end if;
 end $$;
 select 'notifications smoke passed' as result;
 rollback;

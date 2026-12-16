@@ -1,6 +1,9 @@
 import type { OrgStub } from './http';
 import type { Answer } from './org';
-import { canRead, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
+import { canRead, canReadSettings, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
+import { ADMIN_OPS, opAllowed, PATH_PARAMS, pathParams } from './adminOps';
+import { adminSchemas } from './adminSchemas';
+import { MAX_NOTES } from './reviewNotes';
 import {
   API_STATUSES, isRefusal, PASSAGE_INCLUDES, PASSAGES_PAGE, PASSAGES_PAGE_MAX, parseExternalValue, parsePassageQuery, parseRelease, parseReview, type ExternalValueFilter
 } from './view';
@@ -55,7 +58,7 @@ const TOOLS: Tool[] = [
     name: 'list_languages',
     description: 'The languages this token can open, and what it can do in each.',
     inputSchema: obj({}),
-    allowed: (g) => canRead(g),
+    allowed: (g) => canRead(g) || canReadSettings(g),
     run: (_a, g, org) => org.read(g, { op: 'languages' })
   },
   {
@@ -81,14 +84,14 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'get_passage',
-    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
-    inputSchema: obj({ languageId: LANGUAGE, unitId: UNIT }, ['languageId', 'unitId']),
+    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Each review has its reviewId, its notes (each saying what it is on: a part and verse, a key word, a study step, a help or the whole passage) and, with the read scope, its answer: revised (the version published after it that answered it, with versionN and takeId) or kept (with the translator\'s reason). Pass takeId to get that version\'s audio as takeAudio. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
+    inputSchema: obj({ languageId: LANGUAGE, unitId: UNIT, takeId: s('Adds takeAudio, the audio of this version, such as the one a review\'s answer names (answer.takeId). Needs the read scope.') }, ['languageId', 'unitId']),
     allowed: (g) => canRead(g),
-    run: (a, g, org) => org.read(g, { op: 'passage', languageId: str(a['languageId']), unitId: str(a['unitId']) })
+    run: (a, g, org) => org.read(g, { op: 'passage', languageId: str(a['languageId']), unitId: str(a['unitId']), ...(typeof a['takeId'] === 'string' && a['takeId'] ? { takeId: a['takeId'] } : {}) })
   },
   {
     name: 'record_review',
-    description: 'Record a review of a passage\'s version, as the token\'s person: listener feedback (kindId "listener", the default, which never clears a step) or a review step in the language\'s flow (a kindId from get_passage steps). To answer a request, send its kindId: listener feedback leaves the request open. needs_changes asks the translator to respond. A review through the API never clears a checkpoint.',
+    description: 'Record a review of a passage\'s version, as the token\'s person: listener feedback (kindId "listener", the default, which never clears a step) or a review step in the language\'s flow (a kindId from get_passage steps). To answer a request, send its kindId: listener feedback leaves the request open. needs_changes asks the translator to respond. A review through the API never clears a checkpoint. Tie what the reviewer said to the work with notes: each on a part of the version (and one of its verses), a key word, a study step or the whole passage.',
     inputSchema: obj({
       languageId: LANGUAGE, unitId: UNIT,
       outcome: s('looks_good or needs_changes.', { enum: ['looks_good', 'needs_changes'] }),
@@ -96,7 +99,24 @@ const TOOLS: Tool[] = [
       comment: s('What the reviewer said.'),
       reviewerId: s('Your own id for who is giving it; defaults to "agent". One answer per reviewer, version, kind and outcome.'),
       reviewerName: s('Shown to the team as who gave it.'),
-      takeId: s('The version heard; the latest when left out.')
+      takeId: s('The version heard; the latest when left out.'),
+      notes: {
+        type: 'array', maxItems: MAX_NOTES,
+        description: 'Notes, each on what it is about, sent with the review: the translator sees each on its part, verse, key word or study step, as notes made in the app.',
+        items: obj({
+          on: {
+            type: 'object',
+            description: '{kind: "part", part (from 1) or atMs (ms from the start of the version), verse ("15:20", optional)}, {kind: "keyWord", termId}, {kind: "studyStep", guideId, stepId} or {kind: "passage"}.',
+            properties: {
+              kind: s('What the note is on.', { enum: ['part', 'keyWord', 'studyStep', 'passage'] }),
+              part: { type: 'integer', minimum: 1 }, atMs: { type: 'integer', minimum: 0 }, verse: s('chapter:verse, such as 15:20.'),
+              termId: s('A key word\'s termId.'), guideId: s('The study guide\'s id.'), stepId: s('The study step\'s id.')
+            },
+            required: ['kind'], additionalProperties: false
+          },
+          text: s('What the reviewer said about it.')
+        }, ['on', 'text'])
+      }
     }, ['languageId', 'unitId', 'outcome']),
     allowed: (g) => g.scopes.includes('review'),
     run: (a, g, org) => {
@@ -162,6 +182,56 @@ const TOOLS: Tool[] = [
   }
 ];
 
+/** A schema with every `$ref` replaced by what it names: a tool's input schema stands alone. */
+function inlined(schema: unknown, all: Record<string, unknown>): unknown {
+  if (Array.isArray(schema)) return schema.map((x) => inlined(x, all));
+  if (!schema || typeof schema !== 'object') return schema;
+  const target = (schema as { $ref?: unknown }).$ref;
+  if (typeof target === 'string') return inlined(all[target.slice(target.lastIndexOf('/') + 1)], all);
+  return Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, inlined(v, all)]));
+}
+
+/** Where an id comes from, said with the tool that gives it and not the HTTP route. */
+const fromTool = (description: string) =>
+  description.replace('GET /languages', 'list_languages').replace('GET /library', 'list_library').replace('GET /clusters', 'list_clusters');
+
+/**
+ * The admin controls as tools, one for each row of adminOps.ts: the address's
+ * parameters and the query's by name, the request body as `body`, and for a
+ * change `idempotencyKey`. A token sees only the tools its scopes allow.
+ */
+function adminTools(): Tool[] {
+  const all = adminSchemas();
+  return ADMIN_OPS.map((op): Tool => {
+    const params = pathParams(op.path);
+    const query = Object.keys(op.query ?? {});
+    return {
+      name: op.tool,
+      description: [op.summary, op.description].filter(Boolean).join(' '),
+      inputSchema: obj({
+        ...Object.fromEntries(params.map((p) => [p, s(fromTool(PATH_PARAMS[p] ?? ''))])),
+        ...(op.query ?? {}),
+        ...(op.body ? { body: inlined(all[op.body], all) } : {}),
+        ...(op.write ? { idempotencyKey: s('A key you choose for this change, such as a UUID. The same call sent again with the same key writes nothing twice.') } : {})
+      }, [...params, ...(op.body ? ['body'] : [])]),
+      allowed: (g) => opAllowed(op, g),
+      run: (a, g, org) => {
+        const missing = params.find((p) => typeof a[p] !== 'string' || a[p] === '');
+        if (missing) return Promise.resolve(bad(`${missing} is required.`));
+        return org.admin(g, {
+          op: op.id,
+          params: Object.fromEntries(params.map((p) => [p, str(a[p])])),
+          query: Object.fromEntries(query.filter((q) => a[q] !== undefined && a[q] !== null).map((q) => [q, String(a[q])])),
+          body: op.body ? a['body'] ?? null : null,
+          idempotencyKey: typeof a['idempotencyKey'] === 'string' ? a['idempotencyKey'] : null
+        });
+      }
+    };
+  });
+}
+
+TOOLS.push(...adminTools());
+
 const reply = (id: Rpc['id'], result: unknown) => ({ jsonrpc: '2.0', id: id ?? null, result });
 const error = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
@@ -183,7 +253,7 @@ async function one(m: Rpc, grant: Grant, org: OrgStub, label: Labeler): Promise<
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'langquest', version: '1.0.0' },
-        instructions: 'LangQuest holds oral Bible translations: languages, passages recorded as audio, and their reviews. Start with list_languages, then list_passages; get_passage gives playable audio links. Writes are recorded as the person who made this token and are visible to their team.'
+        instructions: 'LangQuest holds oral Bible translations: languages, passages recorded as audio, and their reviews. Start with list_languages, then list_passages; get_passage gives playable audio links. Writes are recorded as the person who made this token and are visible to their team. With a manage: scope the token also changes settings, the library and key words, as an admin does in the app: read get_language_settings or list_library first, then change one thing at a time.'
       });
     }
     case 'ping':

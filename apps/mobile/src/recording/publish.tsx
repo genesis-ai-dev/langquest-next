@@ -4,12 +4,16 @@
 // needed from Version 2 on, where it says what changed), and send it to the
 // people who do its next check, all in one tap. "Someone else" and "Send
 // later" finish it too. What is said here is kept as you go, like the parts,
-// so leaving loses nothing.
+// so leaving loses nothing. Feedback it answers that was said aloud and
+// cannot be heard on this device says so on its line (LAN-317).
 import { checkPeople, questionsForKind, type KindStatus, type QuestionSpec, type ReviewView } from '@langquest-next/core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { ClipPlayer } from '../audio/clipPlayer';
+import { unheardOf } from '../audio/clipReachModel';
+import { useClipsReach } from '../audio/useClipsReach';
+import { feedbackSounds } from '../passage/reviewModel';
 import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -22,8 +26,8 @@ import { AskCheckCard, TheyAnswer } from '../passage/askParts';
 import { askButtonLabel, doCheckButton, lastCheckLine } from '../passage/recordModel';
 import type { UsualTarget } from '../passage/sendTarget';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
-import { checkName } from '../admin/adminModel';
+import { VoiceNote } from './voiceNote';
+import { checkName } from '../flows/kindsModel';
 import { useDraft } from '../drafts/useDraft';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { isNoteDraft, type NoteDraft } from '../drafts/draftModel';
@@ -37,8 +41,12 @@ import { styles as ps } from './blockStyles';
  */
 export type DoneAsk = { kindId: string; questions: QuestionSpec[] } | { someoneElse: string } | { checkNow: string } | null;
 
-/** The checks a finished version can go to next, with whoever usually does each, and whether its maker does them (nobody else could). */
-export interface DoneNext { kinds: KindStatus[]; targets: Record<string, UsualTarget | undefined>; selfCheck?: boolean }
+/**
+ * The checks a finished version can go to next, the one picked first (none when every check it
+ * could go to was passed before), with whoever usually does each, and whether its maker does them
+ * (nobody else could).
+ */
+export interface DoneNext { kinds: KindStatus[]; pick?: string; targets: Record<string, UsualTarget | undefined>; selfCheck?: boolean }
 
 export function PublishScreen(props: {
   ctx: Ctx; v: PassageView; n: number; first: boolean; cards: string[]; totalMs: number | undefined; bible: string | undefined;
@@ -60,11 +68,12 @@ export function PublishScreen(props: {
   const setText = (f: (prev: string) => string) => draft.set((d) => ({ ...d, text: f(d.text) }));
   const [saying, setSaying] = useState(false);
   const needsNote = !props.first;
-  // Which of the checks next it goes to: the first, unless another is picked (decision 91).
+  // Which of the checks next it goes to: the step's first, unless another is picked (decision 91). A check an
+  // earlier version passed is offered again and never picked for the person (edits never force re-review).
   const [kindId, setKindId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<QuestionSpec[]>([]);
   const kinds = props.next?.kinds ?? [];
-  const next = kinds.find((k) => k.kindId === kindId) ?? kinds[0];
+  const next = kinds.find((k) => k.kindId === kindId) ?? kinds.find((k) => k.kindId === props.next?.pick);
   const nextTarget = next ? props.next?.targets[next.kindId] : undefined;
   // A screen inside the workspace: Back returns to it, never past it.
   useHardwareBack(true, props.onClose);
@@ -114,12 +123,7 @@ export function PublishScreen(props: {
       <SayRow said={said} needsNote={needsNote} text={text} hasVoice={!!hash} prior={props.n - 1} onPress={() => setSaying(true)} />
       {props.answers.length > 0 || props.tied > 0 ? (
         <View style={{ gap: space.xs, paddingHorizontal: space.xs }}>
-          {props.answers.map((r) => (
-            <View key={r.id} style={styles.check}>
-              <Ico name="check" size={16} color={TINT.greenText} strokeWidth={3} />
-              <Text style={[txt.sm, { flex: 1 }]}>{t('recording.publish.answers', { kind: checkName(r.kindId, v.kinds), from: feedbackSource(r, ctx.name) })}</Text>
-            </View>
-          ))}
+          {props.answers.map((r) => <AnswersRow key={r.id} ctx={ctx} v={v} review={r} />)}
           {props.tied > 0 ? (
             <View style={styles.check}>
               <Ico name="check" size={16} color={TINT.greenText} strokeWidth={3} />
@@ -128,16 +132,16 @@ export function PublishScreen(props: {
           ) : null}
         </View>
       ) : null}
-      {next ? (
+      {kinds.length ? (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
           <SectionLabel label={t('recording.publish.nextCheck')} />
           {kinds.map((k) => (
             <HelpRow key={k.kindId} of="ask.check">
-              <AskCheckCard ctx={ctx} kindId={k.kindId} name={checkName(k.kindId, v.kinds)} on={k.kindId === next.kindId} radio={kinds.length > 1}
+              <AskCheckCard ctx={ctx} kindId={k.kindId} name={checkName(k.kindId, v.kinds)} on={k.kindId === next?.kindId} radio={kinds.length > 1 || !next}
                 people={checkPeople(v.state, k.kindId).filter((id) => id !== ctx.session.actorId)} last={lastCheckLine(v.p, k.kindId, ctx.name)} onPress={() => setKindId(k.kindId)} />
             </HelpRow>
           ))}
-          {nextTarget ? <TheyAnswer asked={questionsForKind(v.state, next.kindId)} questions={questions} setQuestions={setQuestions} /> : null}
+          {next && nextTarget ? <TheyAnswer asked={questionsForKind(v.state, next.kindId)} questions={questions} setQuestions={setQuestions} /> : null}
         </View>
       ) : null}
       {saying ? (
@@ -154,6 +158,25 @@ export function PublishScreen(props: {
 }
 
 /** "Say something about it · Optional": the change note, voice first (a-publish). */
+/**
+ * "This answers Ana's feedback": Done closes it. Feedback said aloud that
+ * cannot be heard on this device says so under it; Done still sends (LAN-317,
+ * docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md).
+ */
+function AnswersRow(props: { ctx: Ctx; v: PassageView; review: ReviewView }) {
+  const { ctx, v, review } = props;
+  const unheard = !!unheardOf(useClipsReach(ctx.language, feedbackSounds(review)));
+  return (
+    <View style={styles.check}>
+      <Ico name="check" size={16} color={TINT.greenText} strokeWidth={3} />
+      <View style={{ flex: 1 }}>
+        <Text style={txt.sm}>{t('recording.publish.answers', { kind: checkName(review.kindId, v.kinds), from: feedbackSource(review, ctx.name) })}</Text>
+        {unheard ? <Text style={txt.smMuted}>{t('recording.publish.answersUnheard')}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 function SayRow(props: { said: boolean; needsNote: boolean; text: string; hasVoice: boolean; prior: number; onPress: () => void }) {
   const label = props.said ? (props.needsNote ? t('recording.publish.whatChanged') : t('recording.publish.whatYouSaid'))
     : props.needsNote ? t('recording.publish.sayWhatChanged') : t('recording.publish.saySomething');

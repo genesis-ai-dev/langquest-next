@@ -57,3 +57,13 @@ describe('FIA key words', () => {
     expect(() => fiaTerms({ pericope: {} })).toThrow('not an FIA terms file');
   });
 });
+
+describe('FIA key words with the recordings LangQuest keeps', () => {
+  it('names a recording by hash beside FIA\'s address when LangQuest keeps it', () => {
+    const t63 = 'https://s3.amazonaws.com/cbbt-er.public/terms/audio/eng/t63/v1/vbr4.mp3';
+    const list = fiaKeyWordList(SAMPLE, 'eng', ENG, place, (url) => (url === t63 ? { hash: 'b'.repeat(64), format: 'mp3' } : undefined))!;
+    expect(validateDoc(list)).toBeNull();
+    expect(list.terms.find((w) => w.id === 't63')!.audio).toEqual({ url: t63, hash: 'b'.repeat(64), format: 'mp3' });
+    expect(list.terms.find((w) => w.id === 't173')!.audio).toEqual({ url: 'https://s3.amazonaws.com/cbbt-er.public/terms/audio/eng/t173/v1/vbr4.mp3' });
+  });
+});

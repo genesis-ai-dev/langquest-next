@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { failureMessage as failure } from '../diagnostics/report';
 import { myOrganizations } from '../server/account';
+import { orgRowOf, type OrgRow, type ServerOrgRow } from './orgRows';
 
-export type OrgRow = { org_id: string; name: string };
+export type { OrgRow } from './orgRows';
 
 /**
  * The last list read in this run (saved or the server's), per account: a
@@ -19,9 +20,11 @@ const lastListed = new Map<string, OrgRow[]>();
  * once (null when none were ever listed here), then the server's list, saved
  * for next time. Offline, the saved list stays and `error` says so.
  */
-export function useOrganizations(actorId: string): { rows: OrgRow[] | null; error: string } {
+export function useOrganizations(actorId: string): { rows: OrgRow[] | null; error: string; reload: () => void } {
   const [rows, setRows] = useState<OrgRow[] | null>(() => lastListed.get(actorId) ?? null);
   const [error, setError] = useState('');
+  const [asked, setAsked] = useState(0);
+  const reload = useCallback(() => setAsked((n) => n + 1), []);
   useEffect(() => {
     let active = true;
     const key = `organizations:${actorId}`;
@@ -33,12 +36,13 @@ export function useOrganizations(actorId: string): { rows: OrgRow[] | null; erro
       }
       const { data, error } = await myOrganizations();
       if (error) { if (active) setError(t('account.orgs.stale')); return; }
-      const orgs = ((data ?? []) as OrgRow[]).map((r) => ({ org_id: r.org_id, name: r.name }));
+      const orgs = ((data ?? []) as ServerOrgRow[]).map(orgRowOf);
+      if (active) setError('');
       lastListed.set(actorId, orgs);
       await AsyncStorage.setItem(key, JSON.stringify(orgs));
       if (active) setRows(orgs);
     })().catch((e: unknown) => { if (active) setError(failure('org switcher', e)); });
     return () => { active = false; };
-  }, [actorId]);
-  return { rows, error };
+  }, [actorId, asked]);
+  return { rows, error, reload };
 }

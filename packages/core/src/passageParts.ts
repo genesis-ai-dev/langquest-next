@@ -19,7 +19,7 @@ import { earlier } from './ties';
  */
 
 /** The maps of `LanguageState` whose entries each belong to one passage. */
-export type PassageMap =
+type PassageMap =
   | 'recordings' | 'takes' | 'submissions' | 'responses' | 'kindReviews' | 'departures' | 'undoneDepartures'
   | 'requests' | 'withdrawnRequests' | 'notes' | 'studyMarks' | 'cardVerses' | 'cardCleanUps' | 'passageLinks' | 'referencesUsed'
   | 'keyTermLinks' | 'releases' | 'withdrawnReviews' | 'withdrawnNotes';
@@ -166,9 +166,8 @@ export const PART_OF_KIND: ReadonlyMap<string, PassagePart> = new Map(PASSAGE_PA
  */
 export const READS_EVERY_PASSAGE = [
   'filePlanOf', 'referencedBlobs', 'deriveUploadWork', 'deriveDownloadWork', 'defaultOfflineScope', 'workedBy',
-  'deriveMissingBlobs', 'lostFilesView', 'evictableBlobs', 'offlineByUnit', 'offlineSummary',
-  'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress', 'highlightsFor',
-  'unitsAskedOf', 'waitingOn', 'upNext', 'languageReport'
+  'lostFilesView', 'offlineSummary', 'takesLinkingTerm', 'usualTarget', 'updatesFor', 'languageLines', 'languageProgress',
+  'highlightsFor', 'unitsAskedOf', 'languageReport'
 ] as const;
 
 /** The passage a study mark's key names: the longest prefix that is a unit, up to a colon. */
@@ -193,6 +192,7 @@ export function eventPassage(e: AnyEvent): PassageOf | 'settings' | null {
     case 'v1.TakeComposed':
     case 'v1.DepartureRecorded':
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
     case 'v1.NoteAdded':
     case 'v1.StudyStepMarked':
     case 'v1.CardVerseSet':
@@ -259,7 +259,7 @@ export function passageInMemory(state: LanguageState, of: PassageOf | null): str
  * creating event type must be added here: `passageParts.test.ts` fails
  * until it is.
  */
-export type EventPlace =
+type EventPlace =
   | { kind: 'take' | 'departure' | 'request' | 'note'; id: string; unitId: string }
   | { kind: 'review'; id: string; takeId: string };
 
@@ -267,7 +267,8 @@ export function eventPlace(e: AnyEvent): EventPlace | null {
   switch (e.type) {
     case 'v1.TakeComposed': return { kind: 'take', id: e.payload.takeId, unitId: e.payload.unitId };
     case 'v1.DepartureRecorded': return { kind: 'departure', id: e.payload.departureId, unitId: e.payload.unitId };
-    case 'v1.RequestMade': return { kind: 'request', id: e.payload.requestId, unitId: e.payload.unitId };
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': return { kind: 'request', id: e.payload.requestId, unitId: e.payload.unitId };
     case 'v1.NoteAdded': return { kind: 'note', id: e.payload.noteId, unitId: e.payload.unitId };
     case 'v1.ReviewRecorded': return { kind: 'review', id: e.payload.reviewId, takeId: e.payload.takeId };
     default: return null;
@@ -309,7 +310,7 @@ export interface PartEntry {
   value: unknown;
 }
 
-export const innerKey = (key: string, inner: string): string => `${key}\u001f${inner}`;
+const innerKey = (key: string, inner: string): string => `${key}\u001f${inner}`;
 export function splitInnerKey(id: string): [string, string] {
   const cut = id.indexOf('\u001f');
   return [id.slice(0, cut), id.slice(cut + 1)];

@@ -12,7 +12,8 @@ import { lastDirectionReload, noteDirectionReload, readChoice, writeChoice } fro
 import { addCatalog, currentLanguage, showLanguage } from './index';
 import { catalogFor, isUiLanguage, languageInfo, pickLanguage, type UiLanguage } from './languages';
 
-function deviceTags(): string[] {
+/** The phone's or browser's languages, most wanted first (Me → Language reads them too). */
+export function deviceTags(): string[] {
   try { return getLocales().map((l) => l.languageTag); } catch { return []; }
 }
 

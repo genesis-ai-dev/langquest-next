@@ -42,6 +42,9 @@ updates:
       - dependency-name: 'react-native-web'
       - dependency-name: '@react-native-async-storage/async-storage'
       - dependency-name: '@types/react'
+      # The version Expo's Metro uses (@expo/metro pins it); metro.config.js
+      # builds a cache store with it, so it moves with the SDK, never alone.
+      - dependency-name: 'metro-cache'
       # Chosen with the speech model (decisions.md 135); it moves with the model, not alone.
       - dependency-name: 'onnxruntime-web'
 

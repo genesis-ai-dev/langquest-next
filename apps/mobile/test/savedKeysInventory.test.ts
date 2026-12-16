@@ -19,6 +19,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'profile-directory': 'join',
   'chain-names:': 'nearby',
   'library-shared:material': 'nearby',
+  // Every other kind's list of what other organizations share (library/sharedLists.ts): only reference material's is carried.
+  'library-shared:': { server: 'other organizations\' shared templates, flows, numberings and book names are listed by the server alone; nearby carries only reference material\'s list' },
   'library-shared-teammate:': 'nearby',
   'library-labels:': 'nearby',
   'library-labels-teammate:': 'nearby',
@@ -32,22 +34,35 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'source-audio:index': 'nearby',
   'source-audio:wants:': 'own',
   'study-files:nearby': 'own',
+  // The study addresses a source refused: a teammate's phone says them in step 7 (`links-refused`, 2026-12-01).
+  'study-files:refused': 'nearby',
   'study-files:since': 'own',
   'study-files:wants:': 'own',
   'guide-files:wants:': 'own',
   'text:': { server: 'Bible Brain text is streamed under its licence and never passed on' },
   'biblebrain:': { server: 'Bible Brain\'s answers are its own and never passed on' },
+  // Names from the language list for codes the app cannot name (reference/useListNames.ts, 2026-12-09).
+  'languageListNames.v1': { server: 'language names are read from the language list once online; until then a code shows' },
   // The person's own, which every new phone starts without.
-  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'language:': 'own',
+  // What this person includes in a download, and the choice kept with each passage they downloaded (sync/contentChoice.ts);
+  // the videos switch from before the list had a row for each type is read once into it.
+  'content-choice:': 'own', 'content-kept:': 'own', 'videos-download:': 'own',
+  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'inbox-seen:': 'own', 'language:': 'own',
   'hand-overs': 'own', 'hand-over-session:': 'own', 'held-ask': 'own', 'held-invite': 'own', 'feedback-before-sign-in': 'own',
   'guide-draft:v1:': 'own', 'locked-find-keys:': 'own', 'app-lock-people': 'own', 'disguise-code': 'own', 'disguise-look': 'own',
   'disguise-notes': 'own', 'ui-language:v1': 'own', 'key-words:ours-in-bible': 'own', 'loudness:v1:': 'own', 'bars:v1:': 'own',
   'mic-heard:v1': 'own', 'recording:silence-parts:v1': 'own', 'hint:hold-verse:v1': 'own', 'hint:pinch-waveform:v1': 'own',
   'hint:swipe-part:v1': 'own',
+  // The page open when an update's restart was tapped, read once after it (shell/reopen.ts).
+  'reopen:v1': 'own',
   // This phone's own nearby and app state.
-  'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyCertAsked:': 'own',
+  'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyAwdl': 'own', 'nearbyLocalNet': 'own', 'nearbyCertAsked:': 'own',
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',
-  'app-versions:dismissed': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
+  // What each teammate's phone said of the documents this phone lacks (nearby/nearbySizes.native.ts): each phone asks for its own.
+  'nearbySizes:': 'own',
+  // The passages a join gave, until the newcomer's download list for them was shown (nearby/joinList.ts): the join writes it.
+  'join-list:': 'join',
+  'app-versions:below-days': 'own', 'app-versions:last': 'own', 'first-launch-update:looked': 'own', 'carriedApkKeptUnder': 'own',
   'carriedApkOpened': 'own', 'carriedApkRight': 'own', 'langquest-moved': 'own', 'langquest-reopen': 'own', '__langquestTabLock': 'own',
   'lq.': 'own',
   // Ids and parts of keys the search finds, not saved keys.

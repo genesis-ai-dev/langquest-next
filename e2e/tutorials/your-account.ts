@@ -1,6 +1,6 @@
-// "Your account", for everyone: Samuel changes his name, sees where his email
-// and password are (LAN-304), how to switch organization, and where to delete
-// his account (he keeps it).
+// "Your account", for everyone: Samuel changes his name on Edit Account, sees
+// where his email and password are (LAN-304), how to switch organization, and
+// where to delete his account, at the foot of Edit Account (he keeps it).
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
@@ -26,10 +26,10 @@ export const yourAccount: Tutorial = {
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /Name, email and password$/),
+      part: (page) => id(page, 'me-account'),
       say: 'To change your name, tap it.',
       tap: true,
-      until: (page) => heading(page, 'Edit Profile').waitFor({ timeout: 10_000 }),
+      until: (page) => heading(page, 'Edit Account').waitFor({ timeout: 10_000 }),
       stay: 0.6
     },
     {
@@ -48,7 +48,7 @@ export const yourAccount: Tutorial = {
     {
       screen: 'profile_edit',
       part: (page) => id(page, 'primary-action'),
-      say: 'Tap Save Profile.',
+      say: 'Tap Save.',
       tap: true,
       until: (page) => heading(page, 'Me').waitFor({ timeout: 10_000 }),
       stay: 1
@@ -75,16 +75,16 @@ export const yourAccount: Tutorial = {
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^More settings/),
-      say: 'More settings has notifications and your account.',
+      part: (page) => id(page, 'me-account'),
+      say: 'To delete your account, tap your name again.',
       tap: true,
-      until: (page) => heading(page, 'More settings').waitFor({ timeout: 10_000 }),
-      stay: 0.8
+      until: (page) => heading(page, 'Edit Account').waitFor({ timeout: 10_000 }),
+      stay: 0.6
     },
     {
-      screen: 'settings_home',
-      part: (page) => button(page, /^Delete account/),
-      say: 'And Delete account.',
+      screen: 'profile_edit',
+      part: (page) => button(page, 'Delete account'),
+      say: 'Delete account is at the bottom.',
       tap: true,
       until: (page) => heading(page, 'Delete your account?').waitFor({ timeout: 10_000 }),
       stay: 0.8
@@ -99,7 +99,7 @@ export const yourAccount: Tutorial = {
       part: (page) => button(page, 'Cancel'),
       say: 'To keep your account, tap Cancel.',
       tap: true,
-      until: (page) => heading(page, 'More settings').waitFor({ timeout: 10_000 }),
+      until: (page) => heading(page, 'Edit Account').waitFor({ timeout: 10_000 }),
       stay: 2
     }
   ]

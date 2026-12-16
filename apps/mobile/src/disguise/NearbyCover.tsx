@@ -34,7 +34,7 @@ export function NearbyCover(props: { view: NearbyView; actions: NearbyActions; s
         {why ? <Text style={[txt.body, { fontWeight: '700' }]}>{why}</Text> : null}
         <Text style={txt.sm}>{t('disguise.nearby.startLine')}</Text>
       </View>
-      <PrimaryBtn label={t('disguise.nearby.start')} help={t('disguise.nearby.startHelp')} icon="swap" onPress={actions.press} />
+      <PrimaryBtn label={t('disguise.nearby.start')} help={t('disguise.nearby.startHelp')} icon="nearby" onPress={actions.press} />
     </Card>
   );
 }

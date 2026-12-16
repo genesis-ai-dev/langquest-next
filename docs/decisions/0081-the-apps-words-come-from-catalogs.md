@@ -57,3 +57,9 @@ folder, `Intl` dates, numbers and plurals) while Android's folder is
 book names, library labels and YouTube words come with it. It has no YouTube
 channel yet, so it stays out of `CHANNELS` (`server/youtube.ts`): no video
 description links to it and none is filmed in it until the channel exists.
+
+Amended (2026-12-10, Carl Sauder): core no longer words a passage's state or
+its refusals for the app to translate back. `passageSummary` returns which
+line it is by key, and every `CommandError` core throws carries a `code`;
+`src/i18n/coreText.ts` says them from those, never by matching core's
+English (docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md).

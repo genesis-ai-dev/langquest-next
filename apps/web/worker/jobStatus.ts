@@ -1,8 +1,9 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import type { Env } from './env';
 import { callFailure, JOBS, type JobKey } from './jobsModel';
+import { bibleRead, type BibleReadAsk } from './bible';
 
-export interface JobState {
+interface JobState {
   key: string;
   job: string;
   running: boolean;
@@ -68,12 +69,22 @@ export class JobStatus extends WorkerEntrypoint<Env> {
     const page = await this.env.BLOBS.list({ prefix, limit, ...(typeof ask.cursor === 'string' ? { cursor: ask.cursor } : {}), include: ['httpMetadata'] });
     return { objects: page.objects.map(one), missing: [], truncated: page.truncated, cursor: page.truncated ? page.cursor : null };
   }
+
+  /**
+   * Bible Brain, for the log gate's `bible-brain` (apps/admin/src/logsApis.ts,
+   * docs/production-reads.md "Outside sources"): our routes as a phone gets
+   * them, or Bible Brain's own answer (bible.ts bibleRead). Read only; the key
+   * stays here.
+   */
+  async bible(ask: BibleReadAsk): Promise<{ status: number; body: unknown }> {
+    return bibleRead(ask, { key: this.env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => this.ctx.waitUntil(p) });
+  }
 }
 
 const BLOB_KEY = /^[A-Za-z0-9_.:-]+\/[A-Za-z0-9_.:-]+\/[0-9a-f]{64}\.[a-z0-9]{2,5}$/;
 const BLOB_PREFIX = /^[A-Za-z0-9_.:-]+\/([A-Za-z0-9_.:-]+\/([0-9a-f]{1,64}(\.[a-z0-9]{0,5})?)?)?$/;
 const BLOB_MAX_KEYS = 40;
 
-export interface BlobAsk { keys?: string[]; prefix?: string; limit?: number; cursor?: string }
-export interface BlobInfo { key: string; size: number; uploaded: string; type: string | null }
-export interface BlobAnswer { objects: BlobInfo[]; missing: string[]; truncated: boolean; cursor: string | null; error?: string }
+interface BlobAsk { keys?: string[]; prefix?: string; limit?: number; cursor?: string }
+interface BlobInfo { key: string; size: number; uploaded: string; type: string | null }
+interface BlobAnswer { objects: BlobInfo[]; missing: string[]; truncated: boolean; cursor: string | null; error?: string }

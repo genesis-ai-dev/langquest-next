@@ -1,7 +1,7 @@
 import { emptyLanguageState, type LanguageState, type OrgState, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
 import type { SourceOption } from '../src/sources/model';
 import {
-  audioFormatOf, bbKey, bookHashesFor, libAudioKey, offlineOptions, sourceHashes, wantedChapters, wantsByUnit
+  audioFormatOf, bbKey, bookHashesFor, libAudioKey, offlineOptions, sourceHashes, textAheadOptions, wantedChapters, wantsByUnit
 } from '../src/sources/offlineModel';
 
 /**
@@ -66,6 +66,23 @@ describe('which sources are offered for keeping', () => {
   });
 });
 
+describe("which Bibles' text is read ahead", () => {
+  const fromBibleBrain = (offline: SourceDoc['offline']) =>
+    source({ provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET', NT: 'ENGWEBN_ET' } }, offline, books: [{ book: 'GEN', name: 'Genesis' }] });
+  const lib = (itemId: string, doc: SourceDoc): SourceOption => ({ itemId, kind: 'library', from: 'organization', name: itemId, abbreviation: itemId, language: 'eng', doc, docHash: H('1') });
+  const pick = (itemId: string, text: boolean): SourceOption =>
+    ({ itemId, kind: 'biblebrain', from: 'mine', name: itemId, abbreviation: itemId, language: 'eng', bible: { offline: { text, audio: true } } as never });
+
+  it("a library edition from Bible Brain that phones may keep, and a person's pick whose text FCBH lets phones keep", () => {
+    const options = textAheadOptions(
+      [lib('web', fromBibleBrain('allowed')), lib('esv', fromBibleBrain('stream')), lib('bsb', source())],
+      [pick('mine', true), pick('streamed', false)]
+    );
+    // A library Bible's text is its books' documents, which the Bible pass brings: it is not read here.
+    expect(options.map((o) => o.itemId)).toEqual(['web', 'mine']);
+  });
+});
+
 describe('which chapters are wanted', () => {
   const lib: SourceOption = { itemId: 'keep', kind: 'library', from: 'organization', name: 'BSB', abbreviation: 'BSB', language: 'eng', doc: source(), docHash: H('1') };
   const docs = new Map<string, unknown>([[H('b'), book]]);
@@ -86,7 +103,13 @@ describe('which chapters are wanted', () => {
   it('wants nothing when the book document has not arrived, the passage is unreadable, or the chapter has no audio', () => {
     expect(wantedChapters(['item/GEN.1'], [lib], new Map())).toEqual([]);
     expect(wantedChapters(['u-opaque'], [lib], docs)).toEqual([]);
-    expect(wantedChapters(['item/GEN.3.1-3.2', 'item/GEN.4.1-4.2'], [lib], docs)).toEqual([]);
+    expect(wantedChapters(['item/GEN.4.1-4.2'], [lib], docs)).toEqual([]);
+  });
+
+  it('a library chapter named only by its hash is wanted as the organization\'s own file (a DBL Bible\'s recording)', () => {
+    expect(wantedChapters(['item/GEN.3.1-3.2'], [lib], docs)).toEqual([
+      { key: `lib:${H('3')}`, hash: H('3'), orgFile: true, format: 'mp3', book: 'GEN', chapter: 3 }
+    ]);
   });
 
   it('a Bible Brain option wants each chapter of the audio fileset for the book, and none where there is no audio', () => {

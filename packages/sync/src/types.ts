@@ -23,7 +23,11 @@ export interface WriteBatch {
    * 110): upsert these. `clear` first drops every kept record of the
    * stream; `replaceFrom` then moves in the records written under another
    * stream id while a fresh snapshot was read, so the language switches to
-   * them in the same commit as its new checkpoint.
+   * them in the same commit as its new checkpoint. Neither deletes or
+   * rewrites a row in this write: the old rows are hidden at once, and
+   * `sweepKept` deletes them later, a few hundred a write (LAN-385: a
+   * phone's write that deleted a big language's 66,000 rows held its open,
+   * and every other save, for seconds).
    */
   kept?: { orgId: string; streamId: string; clear?: boolean; replaceFrom?: string; upsert?: KeptRecord[] };
   /**
@@ -149,6 +153,8 @@ export interface EventStore {
    * them (decisions.md 11), so "still to send" is counted per person.
    */
   pendingCountBy(orgId: string, streamId: string, actorId: string): Promise<number>;
+  /** The ids of those events, in no set order: what asks after every change reads only the ones it has not seen. */
+  pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]>;
   /** Every stream holding pending events by one person: where a hand-over courier has work (decisions.md 60). */
   pendingStreamsBy(actorId: string): Promise<{ orgId: string; streamId: string }[]>;
   /** How many events all() returns, without loading them. */
@@ -186,6 +192,12 @@ export interface EventStore {
   keptUnitsAmong(orgId: string, streamId: string, kinds: readonly KeptKind[], unitIds: readonly string[]): Promise<string[]>;
   /** How many records of one kind a stream keeps. */
   keptCount(orgId: string, streamId: string, kind: KeptKind): Promise<number>;
+  /**
+   * Delete at most `maxRows` kept rows that a `clear` or `replaceFrom` hid, in one write, of any
+   * organization and stream. Answers how many it deleted: 0 when none are left. Hidden rows stay
+   * until this deletes them, through a restart too, and no read finds them (LAN-385).
+   */
+  sweepKept(maxRows: number): Promise<number>;
   /** Small device-level key/value state: device id, persisted clocks. */
   meta(key: string): Promise<string | undefined>;
   setMeta(key: string, value: string): Promise<void>;
@@ -471,6 +483,16 @@ export class ServerError extends Error {
  */
 export class NotAuthorizedError extends Error {
   override name = 'NotAuthorizedError';
+}
+
+/**
+ * The server has no such function (PostgREST's PGRST202): a database older
+ * than the call. Optional calls throw it rather than answer null (nothing
+ * there), so a phone that falls back can say why (`fill` `no_rpc`,
+ * decisions.md 147).
+ */
+export class MissingRpcError extends Error {
+  override name = 'MissingRpcError';
 }
 
 /** The server refuses this client's protocol version; the app must upgrade. */

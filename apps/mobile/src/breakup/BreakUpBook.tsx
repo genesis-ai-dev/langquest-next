@@ -5,26 +5,22 @@
 // template other languages use asks which of them it goes to. Naming the
 // book offers what the team's Bibles and the organization's other
 // languages call it (demo ADR-042, `?simple=helpsBookName`).
-import { newCommandId, wayCovers, type EventSpec, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
-import * as Crypto from 'expo-crypto';
+import { wayCovers, type LibraryItemView, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
-import { Card, Field, GhostBtn, Header, Ico, PrimaryBtn, Row, Group, Screen, SectionLabel, Sheet } from '../ui/kit';
+import { Card, Field, GhostBtn, Header, Ico, PrimaryBtn, Row, Group, Screen, SectionLabel, Sheet, ChoiceCard, Question } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
-import { failureMessage } from '../diagnostics/report';
-import { ChoiceCard, Question } from '../admin/admin';
 import { C, space } from '../ui/theme';
 import { isItself, wayNow, type WayRow } from './model';
 import { BookChangeSheets, PieceBar, PreviewSheet, WayCard } from './parts';
 import { useBookNameChoices, useWays } from './useBreakup';
-import { alsoUsedLine } from './templateNames';
-import { useBookChange } from './useBookChange';
+import { useBookChange, useBookName } from './useBookChange';
 import { useHardwareBack } from '../ui/useHardwareBack';
 
 /** The numbering a template is in (decision 80): its versification document's code. */
@@ -42,20 +38,9 @@ export function BookHead(props: {
   const ways = useWays(ctx, ctx.language.languageId, code);
   const now = wayNow(ways.rows, (r) => ways.docOf(r.choice), props.doc, book, ctx.language.state?.template?.value.itemId);
   const own = ctx.language.state?.bookNames?.[book]?.value;
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState('');
+  const { naming, setNaming, name, setName, saveName } = useBookName(ctx, book, props.language);
   const choices = useBookNameChoices(ctx, book, naming);
   const title = t('breakup.bookName.title', { language: props.language, book: props.templateName });
-  async function saveName() {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    try {
-      await ctx.act([{ id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), type: 'v1.BookNameSet', payload: { book, name: trimmed } } as EventSpec], t('breakup.book.namedToast', { language: props.language, name: trimmed }));
-      setNaming(false);
-    } catch (e) {
-      ctx.toast(failureMessage('book name', e), 'problem');
-    }
-  }
   return (
     <Card>
       <View style={{ gap: space.sm }}>

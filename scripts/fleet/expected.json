@@ -1,0 +1,108 @@
+{
+  "note": "Written by `npm run fleet:guard -- --update`. Counts are simulated: the same on any machine for these seeds.",
+  "runs": {
+    "normalDay": {
+      "invariants": {
+        "agree": true,
+        "errors": 0,
+        "syncErrors": 0,
+        "eventsNotOnServer": 0,
+        "audioLost": 0
+      },
+      "costs": {
+        "eventsOnServer": 1863,
+        "appendCalls": 582,
+        "pullCalls": 41907,
+        "snapshotPieces": 8,
+        "snapshotsTaken": 52,
+        "orgEvents": 21,
+        "orgSyncs": 20977,
+        "notMemberReads": 1,
+        "syncs": 24976,
+        "offlineSyncs": 2207,
+        "refolds": 0,
+        "pulled": 21636,
+        "kbDown": 10670,
+        "pushedDuplicates": 5,
+        "maxPending": 99,
+        "workLists": 566081,
+        "opens": 0,
+        "propagationP95Minutes": 3245,
+        "pushDelayP95Minutes": 2919,
+        "snapshot: none": 9,
+        "snapshot: ok": 5
+      }
+    },
+    "membership": {
+      "invariants": {
+        "agree": true,
+        "errors": 0,
+        "syncErrors": 0,
+        "eventsNotOnServer": 0,
+        "audioLost": 0
+      },
+      "costs": {
+        "eventsOnServer": 777,
+        "appendCalls": 284,
+        "pullCalls": 15001,
+        "snapshotPieces": 0,
+        "snapshotsTaken": 29,
+        "orgEvents": 19,
+        "orgSyncs": 6892,
+        "notMemberReads": 56,
+        "syncs": 8334,
+        "offlineSyncs": 133,
+        "refolds": 9,
+        "pulled": 6368,
+        "kbDown": 2780,
+        "pushedDuplicates": 3,
+        "maxPending": 39,
+        "workLists": 169557,
+        "opens": 0,
+        "propagationP95Minutes": 307,
+        "pushDelayP95Minutes": 201,
+        "refused: not a member": 42,
+        "refused: may not emit": 31,
+        "snapshot: none": 8
+      }
+    },
+    "orgWeek": {
+      "invariants": {
+        "agree": true,
+        "errors": 0,
+        "syncErrors": 0,
+        "eventsNotOnServer": 0,
+        "audioLost": 0
+      },
+      "costs": {
+        "eventsOnServer": 3207,
+        "appendCalls": 501,
+        "pullCalls": 7482,
+        "snapshotPieces": 12,
+        "snapshotsTaken": 101,
+        "orgEvents": 24,
+        "orgSyncs": 4615,
+        "notMemberReads": 1,
+        "syncs": 8418,
+        "offlineSyncs": 2829,
+        "refolds": 0,
+        "pulled": 21518,
+        "kbDown": 9940,
+        "pushedDuplicates": 13,
+        "maxPending": 84,
+        "workLists": 73610,
+        "opens": 1040,
+        "propagationP95Minutes": 3467,
+        "pushDelayP95Minutes": 1743,
+        "snapshot: none": 8,
+        "snapshot: ok": 9,
+        "audioUploads": 1175,
+        "audioDownloads": 1710,
+        "audioDownloadsNoRoom": 79007,
+        "audioEvicted": 368,
+        "audioRedownloads": 169,
+        "audioInvalidated": 23
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasWords, keepInput, keepPageInput, noteInput, overrideInput, payloadField, skipInput, undoneText } from '../src/passage/recordInputsModel';
+import { hasWords, keepInput, keepPageInput, noteInput, overrideInput, skipInput, undoneText } from '../src/passage/recordInputsModel';
 import { SAID_BY_VOICE } from '../src/passage/recordTextModel';
 import { t } from '../src/i18n';
 
@@ -40,13 +40,6 @@ describe('what the record\'s sheets save (recordInputsModel.ts)', () => {
     expect(hasWords('  ', null)).toBe(false);
     expect(hasWords(' a', null)).toBe(true);
     expect(hasWords('', 'h')).toBe(true);
-  });
-
-  it('reads the id an Undo needs from the first applied event', () => {
-    const specs = [{ type: 'v1.DepartureMade', payload: { departureId: 'd9', requestId: 'q9' } }] as never;
-    expect(payloadField(specs, 'departureId')).toBe('d9');
-    expect(payloadField(specs, 'requestId')).toBe('q9');
-    expect(payloadField([], 'requestId')).toBe('');
   });
 
   it('says what Undo undid by the kind of departure', () => {

@@ -1,9 +1,9 @@
 import { foldOrg, SEED_ROLES, type AnyEvent } from '@langquest-next/core';
 import { chapterStage, chapterTone, type PassageFacts } from '../src/reference/canon';
 import { needsConnection, openableLanguages } from '../src/map/mapModel';
-import { EDGES } from '../src/shell/flow';
+import { EDGES, SCREEN_IDS } from '../src/shell/flow';
 import { edgeAllowed, tabsFor } from '../src/shell/session';
-import { nextSub, readiness, readySteps, updateTarget, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat } from '../src/work/homeModel';
+import { nextSub, readinessFrom, updateTarget, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat } from '../src/work/homeModel';
 import { offlineCount } from '../src/account/meModel';
 import { inSeveral } from '../src/account/model';
 import { roleSession } from './sessions';
@@ -11,21 +11,24 @@ import { roleSession } from './sessions';
 describe('the simple My Work (decision 71)', () => {
   it('asks the four questions in order, and Get ready names the first one not answered', () => {
     // Why: the coordinator's Home leads with the next question until the
-    // language is ready (demo ADR-039); the Get ready screen opens at it by number.
-    const none = readiness(readySteps({ template: false, helps: 0, flow: false, members: 1 }));
+    // language is ready (demo ADR-039); the Get ready screen opens at it by
+    // number. The answers and whether the language is ready are the ready
+    // summary's (admin/adminModel.ts readiness), so Home never disagrees with it.
+    const none = readinessFrom({ ready: false, done: [false, false, false, false] });
     expect(none).toMatchObject({ done: 0, total: 4, step: 1 });
     expect(none.next?.question).toBe('What will they record?');
 
-    const helps = readiness(readySteps({ template: true, helps: 0, flow: true, members: 3 }));
-    expect(helps).toMatchObject({ done: 3, step: 2 });
+    const helps = readinessFrom({ ready: false, done: [true, false, true, false] });
+    expect(helps).toMatchObject({ done: 2, step: 2 });
     expect(helps.next?.question).toBe('What will help them?');
 
-    const team = readiness(readySteps({ template: true, helps: 2, flow: true, members: 1 }));
+    const team = readinessFrom({ ready: false, done: [true, true, true, false] });
     expect(team.next?.id).toBe('invite');
     expect(team.step).toBe(4);
 
-    const ready = readiness(readySteps({ template: true, helps: 1, flow: true, members: 2 }));
-    expect(ready).toMatchObject({ done: 4, next: null, step: 0 });
+    // What helps them is never required: ready without it, with no next question.
+    const ready = readinessFrom({ ready: true, done: [true, false, true, true] });
+    expect(ready).toMatchObject({ done: 3, total: 4, next: null, step: 0 });
   });
 
   it('opens the right screen for each kind: recording and feedback open the passage', () => {
@@ -103,33 +106,28 @@ describe('the simple tabs (decision 71)', () => {
     expect(tabsFor(roleSession('translator')).find((t) => t.id === 'me')?.screen).toBe('settings_home');
   });
 
-  it('keeps everything Settings had one tap under Me', () => {
-    // Why: Me shows five rows; More settings holds the rest (switching
-    // organization, diagnostics, deleting the account), so nothing is lost. Sync and
-    // offline is one row on Me, the only one: More settings no longer opens it too
-    // (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Edit Profile, with the
-    // email and password, opens from Me's name row alone (LAN-304).
+  it('keeps every setting on Me itself, and deleting the account on Edit Account', () => {
+    // Why: More settings held rows that belonged on Me, one tap away for no
+    // reason; folded in, Me is the one place (decision 71, amended 2026-12-01).
+    // Deleting the account sits with the name, email and password on Edit
+    // Account, which Me's account card opens (store rules, decisions.md 46).
     const s = roleSession('translator');
-    for (const to of ['settings_more', 'profile_edit', 'sync_status', 'vision', 'sign_out_confirm'] as const) {
+    expect(SCREEN_IDS as readonly string[]).not.toContain('settings_more');
+    for (const to of ['profile_edit', 'sync_status', 'vision', 'org_switcher', 'sign_out_confirm'] as const) {
       expect(EDGES.some((e) => e.from === 'settings_home' && e.to === to && edgeAllowed(e, s)), to).toBe(true);
     }
-    expect(EDGES.some((e) => e.from === 'settings_more' && e.to === 'profile_edit')).toBe(false);
-    for (const to of ['org_switcher', 'delete_account'] as const) {
-      expect(EDGES.some((e) => e.from === 'settings_more' && e.to === to && edgeAllowed(e, s)), to).toBe(true);
-    }
-    expect(EDGES.some((e) => e.from === 'settings_more' && e.to === 'sync_status')).toBe(false);
+    expect(EDGES.some((e) => e.from === 'profile_edit' && e.to === 'delete_account' && edgeAllowed(e, s))).toBe(true);
+    expect(EDGES.some((e) => e.from === 'settings_home' && e.to === 'delete_account')).toBe(false);
   });
 
-  it('lets someone in several organizations switch from Me, not only under More settings', () => {
+  it('lets everyone switch organization from Me, where it also starts a new one', () => {
     // Why: Caleb and a partner found Switch Organization hard to find under
-    // Me › More settings (decision 71, amended 2026-10-14).
+    // Me › More settings (decision 71, amended 2026-10-14); now it is on Me for everyone.
     for (const role of ['translator', 'reviewer', 'coordinator'] as const) {
       const s = roleSession(role);
-      for (const from of ['settings_home', 'settings_more'] as const) {
-        expect(EDGES.some((e) => e.from === from && e.to === 'org_switcher' && edgeAllowed(e, s)), `${role} from ${from}`).toBe(true);
-      }
+      expect(EDGES.some((e) => e.from === 'settings_home' && e.to === 'org_switcher' && edgeAllowed(e, s)), role).toBe(true);
     }
-    // Known to be in several: Me offers it. Unknown or one: More settings keeps it, to start a new one.
+    // Known to be in several, or not known yet: the row says which is active. Known to be in one: it offers a new one.
     expect(inSeveral([{ org_id: 'a' }, { org_id: 'b' }])).toBe(true);
     expect(inSeveral([{ org_id: 'a' }])).toBe(false);
     expect(inSeveral([])).toBe(false);

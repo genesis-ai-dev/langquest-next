@@ -223,7 +223,7 @@ do $$ begin
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub','21000000-0000-0000-0000-00000000000a',true);
-select public.decide_join_request('join-request-amira', false);
+select public.decide_join_request_v2('join-request-amira', false);
 set local role authenticated;
 do $$ begin
   if exists (select 1 from public.profiles where id = '21000000-0000-0000-0000-000000000010') then

@@ -69,7 +69,7 @@ function filesIn(state: LanguageState, hashes: readonly string[]): { named: Set<
 }
 
 /** Passages read at once by a reader going through a whole language: a bounded slice in memory. */
-export const PASSAGES_PER_READ = 25;
+const PASSAGES_PER_READ = 25;
 
 /** Every passage of a language, a slice at a time, each slice's records whole. */
 export async function* inSlices(records: LanguageRecords, unitIds: readonly string[] = records.passages, size = PASSAGES_PER_READ): AsyncGenerator<{ unitIds: readonly string[]; state: LanguageState }> {
@@ -80,10 +80,10 @@ export async function* inSlices(records: LanguageRecords, unitIds: readonly stri
 }
 
 /** What the object reads from the server with the service role: the log, the snapshot's pieces and its cut. */
-export type RecordsSource = Pick<Transport, 'append' | 'pull' | 'snapshotMeta' | 'snapshotChunk' | 'snapshotHead' | 'snapshotRows' | 'snapshotPassages'>;
+type RecordsSource = Pick<Transport, 'append' | 'pull' | 'snapshotMeta' | 'snapshotChunk' | 'snapshotHead' | 'snapshotRows' | 'snapshotPassages'>;
 
 /** How many languages keep a client (its shared part, lines and a few passages) in memory at once. */
-export const LANGUAGES_OPEN = 4;
+const LANGUAGES_OPEN = 4;
 /** Wall time each background slice of a first download's fill may take before letting answers through. */
 const FILL_SLICE_MS = 1_000;
 

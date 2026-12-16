@@ -24,7 +24,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 | Who | cloud threads, a laptop | the agent teams (`user-issues.yml` and `card-questions.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; what people typed through the views of `masked` |
 | Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault` | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
-| Typed text | whole | `masked.events` (payloads), `masked.feedback`, `masked.join_requests`, `masked.content_reports`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
+| Typed text | whole | `masked.events` (payloads), `masked.feedback`, `masked.join_requests`, `masked.content_reports`, `masked.roadmap_notes`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
 
@@ -110,9 +110,14 @@ token, and the gate still holds every read to agent_reader, read only.
 
 A step stops the relay after Claude, and before any Claude that has the web
 (`WebFetch`, `WebSearch`), so that a read cannot reach a web page. The relay
-also stops itself after an hour. `scripts/prodReadRelay.test.ts` checks both
-workflows for this
+also stops itself after an hour (`RELAY_MINUTES`; the fix job sets 150).
+`scripts/prodReadRelay.test.ts` checks both workflows for this
 (`docs/decisions/2026-11-24-agent-teams-read-production-while-claude-runs.md`).
+One Claude reads while it has the web: the issue manager, which works as
+its own Linux user behind a firewall, searches the web and opens only the
+sites of a list (`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`,
+docs/agent-team.md "The manager's machine"). It runs its copy as
+`node /srv/agent/tools/prod-read.mjs`.
 
 | Job | Claude that reads |
 |---|---|
@@ -163,7 +168,12 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
-Worker's log, as a statement is. The rate limit is the read gate's, counted
+Worker's log, as a statement is. When a provider says that what was asked
+is not there or not well formed (400, 404, 410, 422: a run or job id that
+does not exist, a job log GitHub no longer keeps), the answer keeps that
+status; a refused key, a rate limit or a provider's failure is a 502
+(`upstreamStatus` in `apps/admin/src/logsShared.ts`). The app's Worker
+counts each 5xx of the ops dashboard as a server error (LAN-327). The rate limit is the read gate's, counted
 apart. Log lines are production data too: "Where answers go" below holds.
 
 Every key the Worker reads logs and APIs with is read-only. Workers Logs take a token
@@ -220,6 +230,29 @@ API (Xcode's Organizer shows them); the phones' own crash records, with
 their stacks, are in `diag.records`.
 
 Not here: langquest.org on Vercel, whose tokens cannot be made read-only.
+
+### Outside sources
+
+An agent checks a cause against the source a screen reads, not only against
+our code. LAN-381 is why: the agents said Bible Brain had no Swahili Bibles,
+from the code alone, and Bible Brain had them. The same path reads these
+outside sources, read only, through the app Worker, which holds their keys:
+
+```
+npm run prod:read -- --logs bible-brain path=/bibles lang=swh
+npm run prod:read -- --logs bible-brain path=/bibles raw=true language_code=swh
+npm run prod:read -- --logs bible-brain path=/bibles/<bible id> raw=true
+npm run prod:read -- --logs bible-brain path=/text/<fileset>/JHN/3
+```
+
+| Source | What | Worker key |
+|---|---|---|
+| `bible-brain` | Bible Brain. Without `raw`: our own route, as a phone gets it (`/bibles`, `/bibles/<id>`, `/languages`, `/numbered`, `/text/...`, `/timestamps/...`; never audio, whose answers are signed links). With `raw=true`: Bible Brain's own answer before our filters (`/bibles`, `/bibles/<id>`, `/bibles/<id>/book`, `/bibles/filesets/<id>/<book>/<chapter>`, `/languages`, `/countries`). Compare the two to find a filter that drops what the source holds. | none: the app Worker's `BIBLE_BRAIN_ACCESS_KEY`, over the `APP_JOBS` binding (JobStatus `bible`) |
+
+The key never leaves the app Worker: every answer is checked not to carry it
+(`apps/web/worker/bible.ts` `bibleRead`). The agent teams have no open web,
+since what people wrote is in their context; a new outside source comes here,
+as a fixed read.
 
 ## Where each key lives
 

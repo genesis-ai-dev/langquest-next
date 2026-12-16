@@ -25,13 +25,20 @@ const newId = () => Crypto.randomUUID();
  * (decision 91). `last`: what happened the last time it was done here, so a
  * check asked for again never looks as if it was never done (LAN-200).
  */
-export function AskCheckCard(props: { ctx: Ctx; kindId: string; name: string; on: boolean; radio: boolean; people: string[]; last?: string | null; onPress: () => void }) {
+export function AskCheckCard(props: {
+  ctx: Ctx; kindId: string; name: string; on: boolean; radio: boolean; people: string[]; last?: string | null;
+  /** A line without the check mark: "asked Rita", "Waits for checkpoint" (Ask for review on a version). */
+  note?: string | null;
+  /** Behind a checkpoint this version has not cleared: shown, not picked. */
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   const { on } = props;
-  const spot = useHelpSpot(props.name, t('passage.published.pickCheckHelp'), props.onPress);
+  const spot = useHelpSpot(props.name, t('passage.published.pickCheckHelp'), props.disabled ? undefined : props.onPress);
   return (
-    <Pressable onPress={spot.onPress} accessibilityRole="radio" {...a11yState({ selected: on, checked: on }, 'radio')} aria-checked={on}
-      style={[styles.askCard, !on && { borderWidth: 1, borderColor: C.border }]}>
-      <View style={styles.askIcon}><Ico name={kindIcon(props.kindId)} size={24} color={C.primary} /></View>
+    <Pressable onPress={spot.onPress} disabled={props.disabled} accessibilityRole="radio" {...a11yState({ selected: on, checked: on, disabled: !!props.disabled }, 'radio')} aria-checked={on}
+      style={[styles.askCard, !on && { borderWidth: 1, borderColor: C.border }, props.disabled && { opacity: 0.5 }]}>
+      <View style={styles.askIcon}><Ico name={props.disabled ? 'lock' : kindIcon(props.kindId)} size={24} color={C.primary} /></View>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <Text style={[txt.body, { fontWeight: '800', fontSize: 19 }]}>{props.name}</Text>
         {props.last ? (
@@ -40,9 +47,10 @@ export function AskCheckCard(props: { ctx: Ctx; kindId: string; name: string; on
             <Text style={[txt.sm, { flex: 1 }]}>{props.last}</Text>
           </View>
         ) : null}
+        {props.note ? <Text style={txt.smMuted}>{props.note}</Text> : null}
         <PeopleLine ctx={props.ctx} people={props.people} />
       </View>
-      {props.radio ? <View style={[styles.radio, on && { borderColor: C.primary }]}>{on ? <View style={styles.radioDot} /> : null}</View> : null}
+      {props.radio && !props.disabled ? <View style={[styles.radio, on && { borderColor: C.primary }]}>{on ? <View style={styles.radioDot} /> : null}</View> : null}
       <HelpBadge spot={spot} />
     </Pressable>
   );

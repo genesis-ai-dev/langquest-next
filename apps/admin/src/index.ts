@@ -1,7 +1,7 @@
 import { access, bearer, keepAlive, type Keep } from './auth';
 import { API_BASE, PAGE_PATH } from './paths';
 import { ACTION_BYTES, youtubeCallback } from './youtube';
-import { diagConnection, withDiag } from './db';
+import { diagConnection, withDiag, type Query } from './db';
 import { githubVerify, handleRead, READ_PATH, runRead } from './read';
 import { handleLogs, LOGS_PATH } from './logs';
 import type { Env } from './env';
@@ -16,16 +16,20 @@ import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
 import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
+import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
+import { roadmapSection } from './sources/roadmap';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
-import { opsSections, orgDetail, type OpsSections } from './sources/ops';
-import { OPS_IDS } from './pageOps';
+import { opsSections, orgDetail, userIssuesSection, type OpsSections, type UserReports } from './sources/ops';
+import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
+import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
+import { issueLineSection } from './sources/issueLine';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -46,20 +50,24 @@ const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...SECURITY_HEADERS } });
 
 /**
- * A provider's answer, kept a minute per isolate so a few people reloading do not spend its rate limit; Refresh
- * skips it. Later requests share it while it runs, so the request that starts it keeps it alive (auth.ts Keep).
+ * A provider's answer, kept a minute per isolate so a few people reloading do not spend its rate limit, or 15 when
+ * its source changes by the hour or the day (pageOps.ts SLOW_IDS); Refresh skips it. Later requests share it while it runs, so the request that starts it keeps it alive (auth.ts Keep).
  */
 const kept = new Map<string, { until: number; value: Promise<Section> }>();
+const slow: ReadonlySet<string> = new Set(SLOW_IDS);
 function memo(key: string, fresh: boolean, run: () => Promise<Section>, keep?: Keep): Promise<Section> {
   const hit = kept.get(key);
   if (!fresh && hit && hit.until > Date.now()) return hit.value;
   const value = keepAlive(run(), keep);
-  kept.set(key, { until: Date.now() + 60_000, value });
+  kept.set(key, { until: Date.now() + (slow.has(key) ? SLOW_MS : 60_000), value });
   value.then((s) => { if (s.state === 'error') kept.delete(key); }, () => kept.delete(key));
   return value;
 }
 
-const PROVIDERS: Record<string, (env: Env) => Promise<Section>> = {
+/** The pull requests that name an issue: 3 pages of GitHub's list, which the page and the videos both want, read once. */
+const fixes = (env: Env, fresh: boolean, keep?: Keep) => memo('fixes', fresh, () => settle('fixes', () => fixesSection(env)), keep);
+
+const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   code: (env) => codeSection(env),
   cloudflare: (env) => cloudflareSection(env),
   supabase: (env) => supabaseSection(env),
@@ -73,9 +81,10 @@ const PROVIDERS: Record<string, (env: Env) => Promise<Section>> = {
   adoption: (env) => adoptionSection(env),
   pipeline: (env) => pipelineSection(env),
   container: (env) => containerSection(env),
-  videos: (env) => videosSection(env),
+  videos: (env, keep) => videosSection(env, fetch, () => fixes(env, false, keep)),
   nightly: (env) => nightlySection(env),
-  claudeplan: (env) => claudePlanSection(env)
+  claudeplan: (env) => claudePlanSection(env),
+  roadmap: (env) => roadmapSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */
@@ -106,30 +115,60 @@ export interface AttentionItem {
   watchKey: string;
   /** Linear issues the line already names (a nightly failure's). */
   issues?: string[];
+  /** How many issues the line is about, when more than one (section.ts Alert count). */
+  count?: number;
 }
 
-export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[] }> {
+export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[]; reportsOpen: number | null }> {
   const [diag, ops, ...providers] = await Promise.all([
     diagAnswer(env), opsAnswer(env),
-    ...Object.entries(PROVIDERS).map(([id, run]) => memo(id, fresh, () => settle(id, () => run(env)), keep).then((s) => [id, s] as const))
+    ...Object.entries(PROVIDERS).map(([id, run]) => memo(id, fresh, () => settle(id, () => run(env, keep)), keep).then((s) => [id, s] as const))
   ]);
   const all: (readonly [string, Section])[] = [...Object.entries(diag), ...Object.entries(ops), ...(providers as (readonly [string, Section])[])];
   const items = all.flatMap(([section, s]) => [
-    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}) })),
+    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}), ...(lineCount(a) > 1 ? { count: lineCount(a) } : {}) })),
     ...(s.state === 'error' ? [{ level: 'watch' as const, text: `Could not read: ${s.error ?? 'unknown'}`, section, key: 'unreadable', id: alertId({ key: 'unreadable', subject: section }), watchKey: watchKeyOf({ key: 'unreadable', subject: section }) }] : [])
   ]).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   const count = (level: Level) => items.filter((i) => i.level === level).length;
   // The parts that answered: only those can say a line went (a resolved line's end, lines.ts present).
   const answered = all.filter(([, s]) => s.state === 'ok').map(([section]) => section);
-  return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered };
+  // The open problems people sent, the number on the User reports menu line (navCounts.ts).
+  const reports = all.find(([section]) => section === 'userreports')?.[1];
+  const reportsOpen = reports?.state === 'ok' ? ((reports.data as UserReports | undefined)?.reports ?? []).filter(reportOpen).length : null;
+  return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered, reportsOpen };
 }
 
-/** Each card's questions to Claude (migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
+/** Each card's questions to Claude, and its answers (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md; migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
-/** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
-const RESOLVES_SQL = 'select diag.ops_line_resolves() as v';
+/** Each page's count of lines, a value a day (migration 20261130031000_ops_nav_counts.sql); before it, the menu draws no lines. */
+const NAV_COUNTS_SQL = 'select diag.ops_nav_counts() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
+
+/**
+ * The small reads beside the page's parts, each at its own address; `start` gives them all in one call, which a load
+ * of the page makes. The person is the one this Worker checked, never one the page names.
+ * - glance: the start page's 14 days of each section's number (decisions.md 254).
+ * - questions: read again each minute while a question waits.
+ * - resolves: the lines the page hides until their problem comes back (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
+ * - navcounts: for the menu's small lines.
+ * - mine: the claims, and the replies on the cards this admin talked on.
+ */
+const SMALL_READS: Partial<Record<string, (query: Query, profileId: string) => Promise<unknown>>> = {
+  glance,
+  questions: (query) => query(QUESTIONS_SQL),
+  resolves: (query) => query(RESOLVES_SQL),
+  navcounts: (query) => query(NAV_COUNTS_SQL),
+  mine: (query, profileId) => query(MINE_SQL, [profileId])
+};
+
+/** Every small read by name; one that failed is left out, and the page keeps what it shows there. */
+export async function smallReads(query: Query, profileId: string): Promise<Record<string, unknown>> {
+  const read = await Promise.all(Object.entries(SMALL_READS).map(async ([name, ask]) => {
+    try { return [[name, (await ask!(query, profileId)) ?? null]] as const; } catch { return []; }
+  }));
+  return Object.fromEntries(read.flat());
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -199,14 +238,6 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
-  // The start page's 14 days of each section's number, in one call (decisions.md 254).
-  if (section === 'glance') {
-    try {
-      return json(await withDiag(diagConnection(env), glance));
-    } catch (e) {
-      return json({ error: errorText(e) }, 502);
-    }
-  }
   // The raw rows behind one bucket of one number, 50 at a time, 90 days at most (sources/history.ts).
   const tapped = /^([a-z0-9_]{1,40})\/detail$/.exec(section);
   if (tapped) {
@@ -220,29 +251,10 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     }
   }
   if (section === 'me') return json({ profileId: who.profileId });
-  // The questions to Claude from each card, and its answers: one small read, which the page asks for again
-  // each minute while a question waits (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
-  if (section === 'questions') {
+  const small = SMALL_READS[section];
+  if (small || section === 'start') {
     try {
-      return json(await withDiag(diagConnection(env), (query) => query<unknown>(QUESTIONS_SQL)));
-    } catch (e) {
-      return json({ error: errorText(e) }, 502);
-    }
-  }
-  // The lines an admin resolved, which the page hides until their problem comes back
-  // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
-  if (section === 'resolves') {
-    try {
-      return json(await withDiag(diagConnection(env), (query) => query<unknown>(RESOLVES_SQL)));
-    } catch (e) {
-      return json({ error: errorText(e) }, 502);
-    }
-  }
-  // Who claimed each issue, and Claude's latest replies on the cards this admin talked on: the person is the
-  // one this Worker checked, never one the page names.
-  if (section === 'mine') {
-    try {
-      return json(await withDiag(diagConnection(env), (query) => query<unknown>(MINE_SQL, [who.profileId])));
+      return json(await withDiag(diagConnection(env), (query) => (small ? small(query, who.profileId) : smallReads(query, who.profileId))));
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }
@@ -250,6 +262,14 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   // The connection itself failing makes every section of the answer say so.
   if (section === 'diag') return json(await diagAnswer(env));
   if (section === 'ops') return json(await opsAnswer(env));
+  // The user issues alone, which the page reads each minute while Claude owes an answer: a quarter of what `ops` asks.
+  if (section === 'userissues') {
+    try {
+      return json(await withDiag(diagConnection(env), userIssuesSection));
+    } catch (e) {
+      return json(unreachable(e));
+    }
+  }
   if (section === 'attention') return json(await attention(env, fresh, keep));
   const org = /^org\/([^/]{1,200})$/.exec(section);
   if (org) {
@@ -294,8 +314,23 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
+  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts).
+  if (section === 'run') {
+    const ask = runAsk(url.searchParams);
+    if ('error' in ask) return json(ask, 400);
+    try {
+      // Claude's own steps for the message, from the database: the run's stages show without them when the read fails.
+      const [run, plan] = await Promise.all([
+        claudeRun(env, ask),
+        withDiag(diagConnection(env), (query) => query<unknown>(NOTE_STEPS_SQL, [ask.issue, new Date(ask.since).toISOString()])).then(planOf).catch(() => null)
+      ]);
+      return json({ ...run, plan });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
   // Pull requests that say which lines they fix, for each line's state (sources/fixes.ts).
-  if (section === 'fixes') return json(await memo('fixes', fresh, () => settle('fixes', () => fixesSection(env)), keep));
+  if (section === 'fixes') return json(await fixes(env, fresh, keep));
   // What each pull request the page names is about, for the box over "PR 596" (sources/prs.ts, pageRefs.ts).
   if (section === 'prs') {
     const numbers = askedNumbers(url.searchParams.get('n'));
@@ -304,8 +339,10 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   }
   // The line of merges on the Releases page (sources/timeline.ts): read when that page opens, and not for Needs attention, which it has no line for.
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
+  // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
+  if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
   const provider = PROVIDERS[section];
-  if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env)), keep));
+  if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);
 }
 

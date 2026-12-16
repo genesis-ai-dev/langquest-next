@@ -1,4 +1,4 @@
-import { getJson, ok, off, type Alert, type Section } from '../section';
+import { getJson, HttpError, ok, off, type Alert, type Section } from '../section';
 
 /**
  * Each Supabase project LangQuest depends on, from the Management API: its
@@ -10,7 +10,7 @@ import { getJson, ok, off, type Alert, type Section } from '../section';
  */
 
 /** One kind of error in the window: how many and the latest. */
-export interface ErrorGroup {
+interface ErrorGroup {
   source: 'Postgres' | 'API' | 'Edge Function' | 'Auth';
   /** A SQLSTATE (`22003`) or an HTTP status. */
   code: string;
@@ -20,7 +20,7 @@ export interface ErrorGroup {
   lastAt: string | null;
 }
 
-export interface LogCounts {
+interface LogCounts {
   gatewayTotal: number; gateway5xx: number; function5xx: number; postgresErrors: number; authErrors: number;
   /** The errors above grouped, most first; absent when that read failed (the counts still show). */
   errors?: ErrorGroup[];
@@ -86,7 +86,7 @@ export function errorGroups(pg: Record<string, unknown>[], http: Record<string, 
   return groups.filter((g) => g.n > 0).sort((a, b) => b.n - a.n);
 }
 
-export interface Project {
+interface Project {
   ref: string;
   name: string;
   status: string | null;
@@ -103,7 +103,7 @@ const API = 'https://api.supabase.com/v1/projects';
 const SERVICES = 'auth,db,pooler,realtime,rest,storage';
 
 /** One pass over the day's unified `logs` table (ClickHouse; `count()`, never `count(*)`). */
-export const logsSql = (column: 'source' | 'source_name') => `select
+const logsSql = (column: 'source' | 'source_name') => `select
   countIf(${column} = 'edge_logs') as gatewayTotal,
   countIf(${column} = 'edge_logs' and toInt32OrZero(log_attributes['response.status_code']) >= 500) as gateway5xx,
   countIf(${column} = 'function_edge_logs' and toInt32OrZero(log_attributes['response.status_code']) >= 500) as function5xx,
@@ -168,11 +168,33 @@ async function logCounts(fetcher: typeof fetch, ref: string, headers: Record<str
   throw new Error(`Supabase logs: ${last.slice(0, 200)}`);
 }
 
+/** How long a read waits before it asks the Management API once more after a server error. */
+const ASK_AGAIN_MS = 1_000;
+
+/**
+ * A Management API read that asks once more, after a short pause, when the
+ * answer is a server error (5xx). Supabase's own gateway fails one request
+ * now and then while the project is healthy (LAN-332: four single 502s and
+ * timeouts in a week, the database taking rows throughout), and one failed
+ * request must not say the project cannot be read. A refusal (401, 403, 404),
+ * a timeout (the section has no time for a second 15 s) or a second server
+ * error still throws, and the line shows.
+ */
+async function manage<T>(fetcher: typeof fetch, url: string, headers: Record<string, string>, what: string): Promise<T> {
+  try {
+    return await getJson<T>(fetcher, url, { headers }, what);
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.status < 500) throw e;
+    await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
+    return getJson<T>(fetcher, url, { headers }, what);
+  }
+}
+
 async function project(fetcher: typeof fetch, ref: string, name: string, headers: Record<string, string>, now: number): Promise<Project> {
   try {
     const [info, health, functions] = await Promise.all([
-      getJson<{ status?: string }>(fetcher, `${API}/${ref}`, { headers }, 'project'),
-      getJson<{ name: string; healthy?: boolean; status?: string }[]>(fetcher, `${API}/${ref}/health?services=${SERVICES}`, { headers }, 'health'),
+      manage<{ status?: string }>(fetcher, `${API}/${ref}`, headers, 'project'),
+      manage<{ name: string; healthy?: boolean; status?: string }[]>(fetcher, `${API}/${ref}/health?services=${SERVICES}`, headers, 'health'),
       getJson<{ slug: string; status: string; version: number; updated_at?: unknown }[]>(fetcher, `${API}/${ref}/functions`, { headers }, 'functions')
         .catch(() => null)
     ]);

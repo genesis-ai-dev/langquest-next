@@ -35,6 +35,8 @@
     "stopAt": "■ Tsaya · a {{at}} · {{length}}",
     "clipAt": "🎙 A {{at}} · daƙiƙa {{seconds}}",
     "removeClip": "Cire guntun murya na {{at}}",
+    "verse": "Aya ta {{verse}}",
+    "clipComment": "Sharhi kan guntun murya na {{at}}",
     "chooseFirst": "Ku fara zaɓar Yana da kyau ko Yana buƙatar gyara.",
     "nameFirst": "Ku fara rubuta sunanku. Kowane suna zai yi.",
     "sendingClip": "Ana aika guntun murya {{n}} cikin {{total}}…",
@@ -81,6 +83,7 @@
     "in30": "Cikin kwanaki 30",
     "in90": "Cikin kwanaki 90",
     "inYear": "Cikin shekara ɗaya",
+    "mustEnd": "Maɓallin shiga da zai iya canza saituna yana ƙarewa cikin shekara ɗaya.",
     "copyNow": "Ku kwafi wannan maɓalli yanzu.",
     "notShownAgain": "Ba za a sake nuna shi ba.",
     "copyToken": "Kwafi maɓalli",
@@ -117,7 +120,7 @@
     "unverified": "ba a tabbatar ba",
     "selfNamed": "Wannan shi ne sunan da manhajar take kiran kanta. LangQuest ba zai iya tabbatar da shi ba, don haka ku amince da manhajar da kuka nemi haɗawa yanzu kaɗai.",
     "itAsks": "Tana neman",
-    "writesUnticked": "Duk abin da ke rubutu da sunanku (bitoci, fitarwa, ƙimomin waje) yana farawa ba a zaɓa ba: ku zaɓe shi idan manhajar tana buƙatarsa kaɗai.",
+    "writesUnticked": "Duk abin da ke rubutu da sunanku (bitoci, fitarwa, ƙimomin waje, saituna) yana farawa ba a zaɓa ba: ku zaɓe shi idan manhajar tana buƙatarsa kaɗai.",
     "approve": "Amince",
     "deny": "Ƙi",
     "denied": "An ƙi. Manhajar ba ta samu komai ba.",
@@ -130,7 +133,12 @@
       "read": "Karanta kowane nassi da aka raba don bita, tare da sigoginsa da bitocinsa",
       "review": "Naɗa bitoci da sunanku: sharhin masu sauraro, ko matakin bita a cikin tsarin, tare da sharhi ko saƙon murya",
       "release": "Faɗi inda aka wallafa siga (a cikin manhaja ko a shafin yanar gizo), ko inda aka sauke ta",
-      "externalValues": "Ajiye ƙimomin manhajar tare da harsunanku, da sunanku. LangQuest yana riƙe su kuma ba ya taɓa amfani da su"
+      "externalValues": "Ajiye ƙimomin manhajar tare da harsunanku, da sunanku. LangQuest yana riƙe su kuma ba ya taɓa amfani da su",
+      "manageLanguages": "Ƙara harsuna, canza sunan harshe, lambarsa, ƙasarsa da burinsa, da saka harsuna cikin rukunoni, da sunanku",
+      "manageTemplates": "Yi da canza samfuran abun ciki, da zaɓar samfurin abun ciki na harshe, da sunanku",
+      "manageFlows": "Yi da canza tsare-tsaren bita, da canza dubawar harshe, da sunanku",
+      "manageReference": "Ƙara da canza kayan bincike, da zaɓar abin da ake ba tawagar kowane harshe, da sunanku",
+      "manageKeyWords": "Ƙara da canza muhimman kalmomi, filayensu, muhimman kalmomi na tare na ƙungiya da mahaɗai tsakanin kalmomi, da sunanku"
     }
   },
   "videos": {
@@ -143,6 +151,31 @@
     "size": "MB {{mb}}",
     "none": "Babu bidiyoyi a wannan harshe tukuna.",
     "failed": "Bidiyoyin ba su loda ba. Sake loda shafin don sake gwadawa.",
+    "privacy": "Sirri"
+  },
+  "roadmap": {
+    "pageTitle": "Taswirar aiki · LangQuest",
+    "language": "Harshe",
+    "title": "Taswirar aiki",
+    "done": "An gama",
+    "suggest": "Ba da shawara",
+    "progress": "Ana aiki a kai",
+    "planned": "An tsara",
+    "considering": "Ana nazari",
+    "none": "Babu komai a nan tukuna.",
+    "failed": "Taswirar aiki ba ta loda ba. Sake loda shafin don sake gwadawa.",
+    "question": "Yaya muhimmancin wannan a gare ka?",
+    "imp0": "Ba muhimmi ba",
+    "imp1": "Zai yi kyau",
+    "imp2": "Muhimmi",
+    "imp3": "Muhimmi sosai",
+    "needs": "Me kake bukata? Ta yaya wannan zai taimaka maka?",
+    "idea": "Me kake so ka yi? Ta yaya hakan zai taimaka maka?",
+    "email": "Imel (ba dole ba)",
+    "send": "Aika",
+    "sent": "An aika",
+    "sendFailed": "Ba a aika ba. Sake gwadawa.",
+    "close": "Rufe",
     "privacy": "Sirri"
   }
 }

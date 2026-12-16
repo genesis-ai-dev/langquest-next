@@ -105,6 +105,11 @@ describe('secrets', () => {
   it('gives the app\'s Worker Linear\'s key when the file has it, and never the Gemini key or the Claude token', () => {
     const all = { ...values, GEMINI_API_KEY: 'g', LINEAR_API_KEY: 'lin', CLAUDE_CODE_OAUTH_TOKEN: 'sk-oat' };
     expect(destinations('production', all, 'ref', 'k').workers.app).toMatchObject({ LINEAR_API_KEY: 'lin' });
+    // GitHub gets the same key from production's file, for the workflows that read or change Linear;
+    // without it in the file, the secret there stays as it is.
+    expect(destinations('production', { ...values, LINEAR_API_KEY: 'lin' }, 'ref', 'k').github).toEqual({ LINEAR_API_KEY: 'lin' });
+    expect(destinations('preview', { ...values, LINEAR_API_KEY: 'lin' }, 'ref', 'k').github).toEqual({});
+    expect(read('.github/workflows/linear-sync.yml')).toContain('LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}');
     expect(Object.keys(destinations('production', all, 'ref', 'k').workers.app)).not.toContain('GEMINI_API_KEY');
     expect(Object.keys(destinations('production', all, 'ref', 'k').workers.app)).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
     expect(Object.keys(destinations('production', values, 'ref', 'k').workers.app)).not.toContain('LINEAR_API_KEY');

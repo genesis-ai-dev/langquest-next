@@ -43,6 +43,11 @@ export function setDraftAnswers(c: { name: string; reads: readonly string[] }): 
   put({ ...d, name: c.name, reads: [...c.reads] });
 }
 
+/** The draft kept on the phone, back after the app restarted (org/newLanguageDraftModel.ts). */
+export function restoreDraft(d: LanguageDraft): void {
+  put(d);
+}
+
 export function clearDraft(): void {
   if (current) put(null);
 }

@@ -1,8 +1,8 @@
 // Which file plays for a recording (decision 182): its copy at even
 // loudness when this device has one or can make one (levelCopy.ts), else
 // the recording itself. Every player of the recordings people make in the
-// app asks here: parts, voice notes and spoken feedback (useClip,
-// ClipPlayer, AudioClip, LiveParts, reviewVoice). Source audio, reference
+// app asks here: parts, voice notes and spoken feedback (useClip, which
+// ClipPlayer, AudioClip and the review chip draw, and LiveParts). Source audio, reference
 // material and help play as they are. A copy is made the first time a
 // recording plays, one recording at a time (levelTurns.ts), and the measure
 // it gives is kept (loudnessStore.ts), so a recording within MIN_CHANGE_DB

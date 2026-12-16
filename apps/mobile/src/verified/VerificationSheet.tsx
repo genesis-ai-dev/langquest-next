@@ -7,12 +7,11 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
 import { formatDay } from '../i18n/format';
-import type { SendRefusal } from '../server/verification';
 import { Banner, Field, LinkBtn, PrimaryBtn, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { codeOf, domainProblem, emailProblem, maskedEmail, normalizeDomain, normalizeEmail, stageOf, suggestedEmail } from './model';
+import { codeOf, domainProblem, emailProblem, maskedEmail, normalizeDomain, normalizeEmail, problemText, stageOf, suggestedEmail } from './model';
 import type { OrgBadge } from './useOrgBadges';
 import { useVerificationRequest } from './useVerificationRequest';
 import { Seal } from './VerifiedSeal';
@@ -40,27 +39,6 @@ export function VerifiedSheet(props: { visible: boolean; onClose: () => void; or
       <Verified badge={props.badge} />
     </Sheet>
   );
-}
-
-/** What a refusal or a problem with the form says, in the language showing. */
-function problemText(reason: SendRefusal | 'wrong' | 'expired' | 'too_many_codes' | 'no_code', org: string, domain: string): string {
-  switch (reason) {
-    case 'not_allowed': return t('verified.problem.notAllowed');
-    case 'bad_domain': return t('verified.problem.badDomain');
-    case 'public_domain': return t('verified.problem.publicDomain');
-    case 'bad_email': return t('verified.problem.badEmail');
-    case 'email_not_at_domain': return t('verified.problem.emailNotAtDomain', { domain });
-    case 'already_verified': return t('verified.problem.alreadyVerified', { org });
-    case 'waiting': return t('verified.problem.waiting');
-    case 'too_soon': return t('verified.problem.tooSoon');
-    case 'too_many': return t('verified.problem.tooMany');
-    case 'no_email': return t('verified.problem.noEmail');
-    case 'offline': return t('verified.problem.offline');
-    case 'wrong': return t('verified.code.wrong');
-    case 'expired': case 'no_code': return t('verified.code.expired');
-    case 'too_many_codes': return t('verified.code.tooManyWrong');
-    default: return t('verified.problem.sendFailed');
-  }
 }
 
 export function VerificationSheet(props: { visible: boolean; onClose: () => void; orgId: string; orgName: string; signInEmail: string | null }) {

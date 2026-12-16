@@ -2,7 +2,7 @@ import { emptyOrgState } from '@langquest-next/core';
 import { GIVE_IDLE_MS } from '../src/nearby/giveAppModel';
 import { NEARBY_PASS_USED_UP } from '@langquest-next/sync/nearby';
 import {
-  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInGuideFilesLine, letInGuideFilesWent, letInReducer, letInRoles,
+  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesLine, letInGuideFilesWent, letInReady, letInReducer, letInRoles,
   letInWhyNot, type LetInAction, type LetInCopyReady, type LetInState
 } from '../src/nearby/letInModel';
 import { letInPermit } from '../src/nearby/letInPermitModel';
@@ -166,17 +166,31 @@ describe('the screen', () => {
   const run = (...actions: LetInAction[]): LetInState => actions.reduce(letInReducer, LET_IN_START);
   const up: LetInAction[] = [{ t: 'role', roleId: 'translator' }, { t: 'host' }, { t: 'showing', uri: 'langquestnext://join?v=1', until: 120_000 }, { t: 'connected' }, { t: 'asked', name: 'Nyibol', pictures: [1, 2] }];
 
-  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the inviter may pick a book the new person will work on,
-  // with the role, before the code; New code keeps it, as it keeps the role.
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the inviter picks a book the new person will work on,
+  // with the role, before the code; New code keeps it, as it keeps the role. Since 2026-12-09 it is a choice made every time.
   it('takes a book to work on with the role, before the code, keeps it for a new code, and lets it be cleared', () => {
-    expect(LET_IN_START.workBook).toBeNull();
-    expect(run({ t: 'work', bookId: 'LUK' }).workBook).toBe('LUK');
-    expect(run({ t: 'work', bookId: 'LUK' }, { t: 'work', bookId: null }).workBook).toBeNull();
+    expect(LET_IN_START).toMatchObject({ workBook: null, workChosen: false });
+    expect(run({ t: 'work', bookId: 'LUK' })).toMatchObject({ workBook: 'LUK', workChosen: true });
+    expect(run({ t: 'work', bookId: 'LUK' }, { t: 'work', bookId: null })).toMatchObject({ workBook: null, workChosen: true });
     // Once the code is up, the choice is made.
     expect(run({ t: 'role', roleId: 'translator' }, { t: 'host' }, { t: 'work', bookId: 'LUK' }).workBook).toBeNull();
     const again = run({ t: 'work', bookId: 'LUK' }, ...up, { t: 'answered', yes: false }, { t: 'ended', why: 'refused' }, { t: 'new-code' });
     expect(again).toMatchObject({ stage: { t: 'choose' }, roleId: 'translator', workBook: 'LUK' });
     expect(run(...up, { t: 'answered', yes: false }, { t: 'ended', why: 'refused' }, { t: 'work', bookId: 'MRK' }).workBook).toBe('MRK');
+  });
+
+  // Carl, 2026-12-09: the join brings the chosen book's guides and no other's, so the inviter cannot overlook the choice.
+  it('shows the code only once a role and what they will work on are chosen, where there is a book to offer', () => {
+    expect(letInReady(LET_IN_START, true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }), true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }), false)).toBe(true);
+    expect(letInReady(run({ t: 'work', bookId: 'LUK' }), true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }, { t: 'work', bookId: null }), true)).toBe(true);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }, { t: 'work', bookId: 'LUK' }), true)).toBe(true);
+    // After someone came in, the next person's work is chosen again; the role stays.
+    const done = run({ t: 'work', bookId: 'LUK' }, ...up, { t: 'answered', yes: true }, { t: 'ended', why: 'done' }, { t: 'new-code' });
+    expect(done).toMatchObject({ stage: { t: 'choose' }, roleId: 'translator', workBook: null, workChosen: false });
+    expect(letInReady(done, true)).toBe(false);
   });
 
   it('shows nothing until a role is chosen and Show the code pressed', () => {
@@ -192,18 +206,18 @@ describe('the screen', () => {
   });
 
   it('a yes copies, and the session says done or that the copy is left to a teammate', () => {
-    const yes = [...up, { t: 'answered', yes: true } as LetInAction, { t: 'copy', parts: 1, progress: null, rest: false } as LetInAction];
-    expect(run(...yes).stage).toEqual({ t: 'copying', name: 'Nyibol', parts: 1, shown: null, rest: false });
+    const yes = [...up, { t: 'answered', yes: true } as LetInAction, { t: 'copy', parts: 1, progress: null, rest: false, files: 0 } as LetInAction];
+    expect(run(...yes).stage).toEqual({ t: 'copying', name: 'Nyibol', parts: 1, shown: null, rest: false, files: 0 });
     expect(run(...yes, { t: 'ended', why: 'done' }).stage).toEqual({ t: 'done', name: 'Nyibol' });
     expect(run(...yes, { t: 'ended', why: 'dropped-after' }).stage).toEqual({ t: 'ended', why: 'dropped-after', name: 'Nyibol' });
   });
 
   // Carl, 2026-11-25: a bar beside the parts sent, so the inviter sees how long is left.
   it('the bar follows the inviter\'s estimate, never back, short of the end until the copy is whole, and then the rest goes unmeasured', () => {
-    const copy = (parts: number, sent: number, total: number, rest = false): LetInAction => ({ t: 'copy', parts, progress: { sent, total }, rest });
+    const copy = (parts: number, sent: number, total: number, rest = false, files = 0): LetInAction => ({ t: 'copy', parts, progress: { sent, total }, rest, files });
     const yes = [...up, { t: 'answered', yes: true } as LetInAction];
     const stage = (...more: LetInAction[]) => run(...yes, ...more).stage;
-    expect(stage({ t: 'copy', parts: 3, progress: null, rest: false })).toMatchObject({ parts: 3, shown: null, rest: false });
+    expect(stage({ t: 'copy', parts: 3, progress: null, rest: false, files: 0 })).toMatchObject({ parts: 3, shown: null, rest: false, files: 0 });
     expect(stage(copy(3, 25, 100))).toMatchObject({ shown: 0.25 });
     // The estimate grew: the bar stays where it was.
     expect(stage(copy(3, 25, 100), copy(4, 26, 200))).toMatchObject({ parts: 4, shown: 0.25 });
@@ -214,6 +228,26 @@ describe('the screen', () => {
     expect(letInReducer(before, copy(3, 25.1, 100))).toBe(before);
     // Not while asking or after.
     expect(run(...up, copy(1, 1, 2)).stage.t).toBe('asked');
+  });
+
+  // Carl, 2026-12-03: once the copy is whole the bar says how many files went, as the new phone's screen says how many came.
+  it('counts the files sent once the copy is whole, never back, and leaves the state as it was when none went', () => {
+    const copy = (parts: number, rest: boolean, files: number): LetInAction => ({ t: 'copy', parts, progress: { sent: 100, total: 100 }, rest, files });
+    const yes = [...up, { t: 'answered', yes: true } as LetInAction];
+    const stage = (...more: LetInAction[]) => run(...yes, ...more).stage;
+    expect(stage(copy(10, true, 0))).toMatchObject({ parts: 10, rest: true, files: 0 });
+    expect(stage(copy(10, true, 1), copy(10, true, 4))).toMatchObject({ parts: 10, rest: true, files: 4 });
+    expect(stage(copy(10, true, 4), copy(10, true, 3))).toMatchObject({ files: 4 });
+    const sending = run(...yes, copy(10, true, 2));
+    expect(letInReducer(sending, copy(10, true, 2))).toBe(sending);
+    expect(run(...up, copy(10, true, 2)).stage.t).toBe('asked');
+  });
+
+  it('counts the recordings and the guides\' pictures and audio sent, as the new phone counts those taken', () => {
+    expect(letInFilesSent({ files: { served: 3 }, libraryFiles: { served: 5 } })).toBe(8);
+    // An older phone on either side: no library files step.
+    expect(letInFilesSent({ files: { served: 3 }, libraryFiles: null })).toBe(3);
+    expect(letInFilesSent({ files: { served: 0 }, libraryFiles: { served: 0 } })).toBe(0);
   });
 
   it('the bar\'s share moves in half-percent steps, and only once there is an estimate', () => {
@@ -257,6 +291,8 @@ describe('the screen', () => {
     expect(letInGuideFilesWent({ ended: done, libraryFiles: { served: 0 } })).toBe(false);
     // The link dropped during the steps after a whole copy: the screen says done, and the rest reach them later.
     expect(letInGuideFilesWent({ ended: { how: 'dropped' }, libraryFiles: { served: 2 } })).toBe(false);
+    // The new phone stopped it, as Start now does once backups are next (2026-12-09): the guide files before them went.
+    expect(letInGuideFilesWent({ ended: { how: 'heard', reason: 'stopped' }, libraryFiles: { served: 2 } })).toBe(true);
     expect(letInEndOf({ ended: { how: 'dropped' }, versionsDiffer: false, clockOff: false, join: { granted: true, refused: null, exchange: true } })).toBe('done');
   });
 

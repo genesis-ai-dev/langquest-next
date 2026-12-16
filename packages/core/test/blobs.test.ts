@@ -1,5 +1,6 @@
 import { nearbyGroupOf, wantedFilesOf, type HoldChoice, type WantedFacts } from '../src/nearbyHoldings';
-import { audioFormatsFor, defaultOfflineScope, deriveDownloadWork, deriveMissingBlobs, deriveUploadWork, evictableBlobs, filePlanOf, isStored, lostFilesOf, lostFilesView, offlineByUnit, offlineSummary, referencedBlobs, unitOffline } from '../src/blobs';
+import { audioFormatsFor, defaultOfflineScope, deriveDownloadWork, deriveUploadWork, evictableOf, filePlanOf, isStored, lostFilesOf, lostFilesView, offlineCountsOf, offlineSummary, referencedBlobs, type UnitOffline } from '../src/blobs';
+import { unitsAskedOf } from '../src/passageLines';
 import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { applyLanguageEvent, foldLanguage } from '../src/reducer';
 import { emptyLanguageState } from '../src/state';
@@ -38,7 +39,6 @@ describe('blob work lists are derived, never queued (PLAN.md section 14)', () =>
     // simply missing, never an error.
     expect(deriveUploadWork(state, new Set(['c1', 'c2'])).map((r) => r.hash)).toEqual(['c2']);
     expect(deriveUploadWork(state, new Set(['c1']))).toEqual([]);
-    expect(deriveMissingBlobs(state, new Set(['c1', 'sha256:ov1'])).map((r) => r.hash)).toEqual(['c2']);
   });
 
   it('downloads what is confirmed and not on this device', () => {
@@ -114,7 +114,7 @@ describe('file planning is worked out once per change (performance)', () => {
     applyLanguageEvent(state, ev('st-c2', 'v1.BlobStored', { hash: 'c2', size: 10 }));
     expect(deriveDownloadWork(state, new Set(), new Set(['luke1'])).map((r) => r.hash).sort()).toEqual(['c1', 'c2']);
     expect(deriveUploadWork(state, new Set(['c2']))).toEqual([]);
-    expect(evictableBlobs(state, new Set(['c2']), new Set(['elsewhere'])).map((r) => r.hash)).toEqual(['c2']);
+    expect(evictableOf(filePlanOf(state), new Set(['c2']), new Set(['elsewhere'])).map((r) => r.hash)).toEqual(['c2']);
   });
 
   it('a recording folded into the live state is new work and widens its author\'s scope', () => {
@@ -141,19 +141,22 @@ describe('eviction candidates (cache quota)', () => {
     // Why: reclaiming space must never delete the only copy of a recording
     // (c2 is unconfirmed) or something the user chose to keep (luke1 scope).
     const present = new Set(['c1', 'c2', 'unrelated-language-file']);
-    expect(evictableBlobs(state, present, new Set(['elsewhere'])).map((r) => r.hash)).toEqual(['c1']);
-    expect(evictableBlobs(state, present, new Set(['luke1']))).toEqual([]);
-    expect(evictableBlobs(state, present, null)).toEqual([]);
+    expect(evictableOf(filePlanOf(state), present, new Set(['elsewhere'])).map((r) => r.hash)).toEqual(['c1']);
+    expect(evictableOf(filePlanOf(state), present, new Set(['luke1']))).toEqual([]);
+    expect(evictableOf(filePlanOf(state), present, null)).toEqual([]);
   });
 });
 
 describe('what is on this phone for offline use (shown per passage and in Settings)', () => {
   const state = fold(events());
   const none = new Set<string>();
+  // A passage's counts for this person, kept for what is asked of them and what they worked in (as the language session asks).
+  const countsFor = (s: typeof state, unitId: string, present: ReadonlySet<string>, actorId: string, chosen: ReadonlySet<string>): UnitOffline =>
+    offlineCountsOf(filePlanOf(s), [unitId], present, chosen, { mine: defaultOfflineScope(s, actorId), asked: unitsAskedOf(s, actorId) }).get(unitId)!;
 
   it('a passage someone only browses is not kept, even with its text here', () => {
     // Why: a person reading passages online must not assume their audio comes along to the field.
-    const u = unitOffline(state, 'luke1', new Set(), 'nobody', none);
+    const u = countsFor(state, 'luke1', new Set(), 'nobody', none);
     expect(u.reason).toBeNull();
     expect(u.ready).toBe(false);
     expect(u.toFetch).toBe(1); // c1 is on the server
@@ -161,14 +164,14 @@ describe('what is on this phone for offline use (shown per passage and in Settin
   });
 
   it('a request, own work and an explicit choice keep a passage, in that order of reason', () => {
-    expect(unitOffline(state, 'luke1', none, 'r1', none).reason).toBe('asked');
-    expect(unitOffline(state, 'luke1', none, 't1', none).reason).toBe('worked');
-    expect(unitOffline(state, 'luke1', none, 'nobody', new Set(['luke1'])).reason).toBe('chosen');
+    expect(countsFor(state, 'luke1', none, 'r1', none).reason).toBe('asked');
+    expect(countsFor(state, 'luke1', none, 't1', none).reason).toBe('worked');
+    expect(countsFor(state, 'luke1', none, 'nobody', new Set(['luke1'])).reason).toBe('chosen');
   });
 
   it('ready means kept and every file the server has is here; unsent files cannot block it', () => {
-    expect(unitOffline(state, 'luke1', none, 'r1', none).ready).toBe(false);
-    const u = unitOffline(state, 'luke1', new Set(['c1']), 'r1', none);
+    expect(countsFor(state, 'luke1', none, 'r1', none).ready).toBe(false);
+    const u = countsFor(state, 'luke1', new Set(['c1']), 'r1', none);
     expect(u).toMatchObject({ here: 1, toFetch: 0, bytesToFetch: 0, ready: true });
   });
 
@@ -181,7 +184,7 @@ describe('what is on this phone for offline use (shown per passage and in Settin
   it('agrees with the downloader: what a kept passage still fetches is download work', () => {
     const scope = new Set(['luke1']);
     const fetch = deriveDownloadWork(state, none, scope).length;
-    expect(offlineByUnit(state, scope, none, 'nobody', scope).get('luke1')!.toFetch).toBe(fetch);
+    expect(countsFor(state, 'luke1', none, 'nobody', scope).toFetch).toBe(fetch);
   });
 });
 

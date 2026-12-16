@@ -65,6 +65,12 @@ describe('an iPhone build has no disguise', () => {
     expect(pkg.expo?.autolinking?.ios?.exclude).toContain('expo-alternate-app-icons');
   });
 
+  it('leaves out the module that puts the launcher entries right after an update: it is Android\'s alone', () => {
+    // modules/disguise-launcher (decisions.md 171, amended 2026-12-09) has no iOS side, and is excluded besides.
+    expect(JSON.parse(read('modules/disguise-launcher/expo-module.config.json'))).toEqual({ platforms: ['android'] });
+    expect(pkg.expo?.autolinking?.ios?.exclude).toContain('disguise-launcher');
+  });
+
   it("runs only Android steps: the package's, the names under the icons and the links", () => {
     const config = plugin({ name: 'LangQuest Next', slug: 'langquest-next' });
     expect(Object.keys(config.mods ?? {})).toEqual(['android']);

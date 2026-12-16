@@ -215,10 +215,10 @@ Expected:
 - Version 1's words and audio are hidden at once (MOD-009).
 - Step 2: the flag's row reads "Unblock {TRANS}" with "Show what they add
   again". Tapping it shows the toast "Unblocked {TRANS}." and TRANS's
-  version shows again. More settings has no "Blocked people" row.
-  ("Unblock" in Me → More settings → "Blocked people" does the same,
-  MOD-012.)
-- Step 3: blocked. More settings shows "Blocked people" with "1 person".
+  version shows again. Me has no "Blocked people" row.
+  ("Unblock" in Me → "Blocked people" does the same, MOD-012.)
+- Step 3: blocked. Me shows "Blocked people" with "1 person", under "This
+  device".
 - TRANS is not told and sees nothing different.
 
 Changed (2026-10-16, decision 134): no toast offers Undo; "Unblock" in the same flag menu, or in Blocked people, takes a block back.
@@ -299,11 +299,11 @@ Preconditions:
 - REV has blocked TRANS and TREV.
 
 Steps:
-1. "Me", "More settings", "Blocked people".
+1. "Me", then "Blocked people" (under "This device").
 2. Tap "Unblock" beside {TRANS}.
 3. Tap "Block again" beside {TRANS}.
 4. Tap "Unblock" beside both, then close the sheet.
-5. Look at More settings.
+5. Look at Me.
 
 Expected:
 - Step 1: a sheet "Blocked people" with "What they add is hidden for you.

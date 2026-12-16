@@ -118,14 +118,18 @@ export async function keepPicked(file: File, kind: PickKind): Promise<MediaRef> 
   if (kind === 'image') {
     // A picture already small and JPEG is its own phone copy.
     const low = format === 'jpg' && file.size < 120_000 ? original : await store.ingestBytes(await lowCopy(file), 'jpg');
-    return { hash: original.hash, lowHash: low.hash, format };
+    // The size of the copy a phone keeps, so a download can say how large the guide's files are (core contentSizes.ts).
+    return { hash: original.hash, lowHash: low.hash, format, ...sized(store.sizeOf(low.hash)) };
   }
   if (kind === 'audio') {
     const seconds = await audioSeconds(file);
-    return { hash: original.hash, format, ...(seconds !== undefined ? { seconds: Math.round(seconds) } : {}) };
+    return { hash: original.hash, format, ...(seconds !== undefined ? { seconds: Math.round(seconds) } : {}), ...sized(file.size) };
   }
-  return { hash: original.hash, format };
+  return { hash: original.hash, format, ...sized(file.size) };
 }
+
+/** A file's size as the document names it: a whole number of bytes above none, or nothing. */
+const sized = (bytes: number | undefined): { bytes?: number } => (bytes !== undefined && Number.isInteger(bytes) && bytes > 0 ? { bytes } : {});
 
 /** The media kind a picked picture becomes in the guide: a map in the map panel, else a photo. */
 export function mediaKindFor(kind: PickKind, panel: 'media' | 'map'): StudyMediaKind {
@@ -135,17 +139,6 @@ export function mediaKindFor(kind: PickKind, panel: 'media' | 'map'): StudyMedia
 
 // ---- for any library material with audio or pictures (notes for translators, later) ----
 
-/** A recording from the app's recorder (useRecorder / VoiceNote) as a MediaRef: it is already in the blob store. */
-export function mediaFromRecording(card: { hash: string; format: StoredFormat; durationMs?: number }): MediaRef {
-  return { hash: card.hash, format: card.format, ...(card.durationMs !== undefined ? { seconds: Math.round(card.durationMs / 1000) } : {}) };
-}
-
-/** Pick a file in the browser and keep it (web only): the MediaRef to put in a document, or null when the picker is closed. */
-export async function pickMedia(kind: PickKind): Promise<MediaRef | null> {
-  const file = await pickFile(kind);
-  return file ? keepPicked(file, kind) : null;
-}
-
 /** Send one file to the organization's guide files, tallied as a `guide` upload of the organization. */
 function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promise<number> {
   return timedTransfer('up', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {
@@ -154,26 +147,6 @@ function uploadGuideFile(orgId: string, f: StoredFile, store: BlobStore): Promis
     noteLibraryFiles([f.hash]);
     return store.sizeOf(f.hash) ?? 0;
   });
-}
-
-/** The stored files a MediaRef names: the original and, for a picture or film, its phone copy. */
-function storedFilesOfMedia(m: MediaRef, kind: PickKind): StoredFile[] {
-  const out: StoredFile[] = [];
-  const fallback: StoredFormat = kind === 'audio' ? 'm4a' : kind === 'video' ? 'mp4' : 'jpg';
-  if (m.hash) out.push({ hash: m.hash, format: isStoredFormat(m.format) ? m.format : fallback });
-  if (m.lowHash && m.lowHash !== m.hash) out.push({ hash: m.lowHash, format: kind === 'video' ? 'mp4' : 'jpg' });
-  return out;
-}
-
-/**
- * Upload what a MediaRef names to the organization's library files
- * (`<org>/_org/<hash>.<ext>`, where study/media.ts fetches them), before
- * publishing the document that names it. Files not on this device are
- * skipped: whoever added them uploaded them. Safe to repeat.
- */
-export async function uploadMedia(orgId: string, m: MediaRef, kind: PickKind): Promise<void> {
-  const store = await getBlobStore();
-  for (const f of storedFilesOfMedia(m, kind)) if (store.has(f.hash)) await uploadGuideFile(orgId, f, store);
 }
 
 /** The stored name of each file the draft's document names (phone copies are always JPEG pictures or MP4 films). */

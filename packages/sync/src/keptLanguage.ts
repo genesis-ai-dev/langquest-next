@@ -1,7 +1,7 @@
 import {
   dropEntry, hangsOn, keptVerdict, markChanged, PART_OF_KIND, partEntries, passageInMemory, PASSAGE_PARTS, putEntry, recordAudio,
   referencedBlobs, rowId, splitInnerKey, studyMarkUnit, withOwnParts, withoutParts,
-  type LanguageState, type PassageOf, type PassagePart
+  type LanguageState, type PartEntry, type PassageOf, type PassagePart
 } from '@langquest-next/core';
 import type { EventStore, KeptRecord } from './types';
 
@@ -89,8 +89,8 @@ export class KeptLanguage {
   private readonly ready = new Set<string>();
   /**
    * Passages brought into memory since memory last let go (`shed`), open or
-   * not: only a checkpoint may let go of them, since memory can hold work
-   * newer than their rows. Someone reading passage after passage on a quiet
+   * not: letting go of them waits for a checkpoint, or for `shedAround`,
+   * since memory can hold work newer than their rows. Someone reading passage after passage on a quiet
    * language never reached one, so memory grew with every passage, and what
    * memory names was worked out again over all of it at each open
    * (performance-audit-2026-10-26.md item 13).
@@ -233,23 +233,49 @@ export class KeptLanguage {
    * nothing left in memory names.
    */
   shed(state: LanguageState, placed: readonly Placed[]): void {
+    this.stored(placed);
+    this.letGo(state, placed, Object.keys(state.blobs));
+  }
+
+  /**
+   * `shed` with work still to send, when what memory holds is more than the
+   * checkpoint and its rows do. `log` is the checkpoint with everything in
+   * the local log folded onto it: what it names is all the rows on disk may
+   * not have yet, so it stays, and the rest goes once its row is found on
+   * disk. Nothing does if `unchanged` says something was folded meanwhile.
+   */
+  async shedAround(state: LanguageState, log: LanguageState, unchanged: () => boolean): Promise<boolean> {
+    const name = (e: PartEntry): string => `${e.part.kind}\u0000${rowId(e)}`;
+    const unsaved = new Set<string>();
+    for (const e of partEntries(log)) unsaved.add(name(e));
+    const look: { kind: string; id: string }[] = [];
+    for (const e of partEntries(state)) if (!unsaved.has(name(e))) look.push({ kind: e.part.kind, id: rowId(e) });
+    const placed: Placed[] = [];
+    for (const [kind, ids] of groupBy(look)) {
+      for (const r of await this.store.keptById(this.orgId, this.streamId, kind, ids)) placed.push({ part: PART_OF_KIND.get(kind)!, id: r.id, unitId: r.unitId });
+    }
+    const verdicts = (await this.store.keptById(this.orgId, this.streamId, FILE, Object.keys(state.blobs))).map((r) => r.id).filter((h) => !log.blobs[h]);
+    if (!unchanged()) return false;
+    this.letGo(state, placed, verdicts);
+    return true;
+  }
+
+  /** Take these out of memory, all of them on disk: the entries whose passage is not open, then the verdicts on files nothing left names. */
+  private letGo(state: LanguageState, placed: readonly Placed[], verdicts: readonly string[]): void {
     const open = new Set(this.open);
     for (const u of [...this.brought]) if (!open.has(u)) this.brought.delete(u);
-    let changed = false;
-    this.stored(placed);
+    let dropped = false;
     for (const p of placed) {
       if (open.has(p.unitId)) continue;
       dropEntry(state, p.part, p.id);
-      changed = true;
+      dropped = true;
     }
+    // Before asking what memory names, which is worked out once for each change.
+    if (dropped) markChanged(state);
     const named = this.named(state);
-    for (const hash of Object.keys(state.blobs)) {
-      if (!named.has(hash)) {
-        delete state.blobs[hash];
-        changed = true;
-      }
-    }
-    if (changed) markChanged(state);
+    const unnamed = verdicts.filter((h) => !named.has(h));
+    for (const hash of unnamed) delete state.blobs[hash];
+    if (unnamed.length > 0) markChanged(state);
   }
 
   /**

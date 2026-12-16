@@ -64,17 +64,43 @@ have answered (many `no_answer` counts on good links, or a snapshot piece
 that never finishes on a slow one), or a network change stopping requests
 costs more syncs than it saves.
 
-Amended (2026-11-27, Caleb Koster): a web download gets a limit too
-(LAN-343). With none, a download in a browser on a connection that died
-without an error never ended: the transfers kept their turn and their share
-of the bytes, so the language's later downloads waited, and the Sources pass
-kept every other chapter from downloading, until the tab was reloaded. Its
-size is still not known before it starts, so the limit is on the wait, not
-the whole file: the answer must come within 2 minutes, and then each piece
-of the body within 2 minutes of the last (`limitedDownload`, `answerWithin`
-with `idle`). A slow link that keeps sending finishes however long the file
-takes; a dead one fails as offline and is tried again. A network change
-stops it, as it stops every other request. Both web downloads use it: a
-recording or study file (`blobTransport.ts`) and a source's audio through
-the Worker (`sources/throughWorker.ts`). Written by the agent team; it waits
-for a developer.
+Amended (2026-12-02, Carl Sauder): the app's Bible Brain client was left
+out, and its requests still had no limit. On 2026-12-02 a phone downloading
+Acts asked for the link to chapter 20 while its Wi-Fi blinked. The request
+never answered, and the download of the book's reference audio stood at "18
+of 28" with chapters 17 and 20 to 28 shown coming until the app was closed.
+The client now goes through `limitedFetch` too (`sources/store.ts`), and the
+Worker's own calls to Bible Brain end after 20 seconds with a 502
+(`DBP_LIMIT_MS`, `apps/web/worker/bible.ts`). A request this limit ends must
+also leave its work to be tried again. So a chapter of reference audio whose
+connection dropped stays to come, not failed for the session, and the pass
+that fetches it runs again 30 seconds later (`sources/passRunner.ts`): on a
+quiet language nothing else would start it. After three drops in a session
+it counts as failed until the app restarts, as a failed link does, so a host
+that is down cannot keep a download waiting for ever. A Bible Brain chapter
+that fails in any other way is named as one that cannot come now, so a
+book's download ends rather than waiting on it.
+
+Amended (2026-12-11, Carl Sauder): the limit is 2 minutes with nothing
+coming, not 2 minutes for the whole answer. A first download's head is half
+a megabyte in one answer (decision 147), four minutes at 2 KB a second: it
+was stopped at two and began again, so the language never opened. The app
+now reads an answer as it comes and the 2 minutes start again at each piece
+(`answerWithin`), so a dead connection still ends as soon as it did. Every
+request still ends: an answer may take 19 minutes at most, the time 4 MB
+takes at 4 KB a second. The sync package's backup waits on while anything
+comes from the server (`SyncClientOptions.heardAt`), 25 minutes at most. A
+request's limit grows by 1 second per 4 KB it sends, as a web file's did,
+and a push sends at most 64 KB of events at once, where 200 events of long
+feedback were some hundreds of kilobytes. A web download, left without a
+limit above, has had one since and keeps it.
+
+Amended (2026-12-16, Caleb Koster): the web's download of a source's audio
+through the Worker (a library Bible's chapter, or a Bible Brain chapter that
+may be kept) was left out, and still had no limit (LAN-343). The Sources
+pass fetches one chapter at a time and runs one pass at a time, so a chapter
+on a connection that died without an error kept every later chapter from
+coming until the tab was reloaded. It now goes through `limitedFetch` too
+(`apps/mobile/src/sources/throughWorker.ts`). The web's download of a
+recording has had its limit since 2026-12-04. Written by the agent team; it
+waits for a developer.

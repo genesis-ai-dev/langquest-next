@@ -6,9 +6,9 @@ import { containerAlerts, containerSection } from '../src/sources/container';
 import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
-  FLEET_SQL, currentFixes, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
-  tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
-  type Tutorials, type UserIssues
+  FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
+  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
 import { CHANNELS } from '../../../server/youtube';
@@ -64,16 +64,39 @@ describe('builds and stuck phones', () => {
     expect(alerts.find((a) => a.level === 'watch')!.text).toContain('4 installs');
   });
 
+  it('says where the lowest version that may sync waits for a person, and counts phones it leaves behind within a week', () => {
+    const floor = (over: Partial<VersionFloor> = {}): VersionFloor => ({
+      platform: 'ios', minVersion: '2026.1101.900', nextMinVersion: null, nextMinAt: null, heldBy: null, heldOs: null, floorOs: '16.4', ...over
+    });
+    const builds: Fleet['builds'] = [
+      { platform: 'ios', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 3, fortnight: 3 },
+      { platform: 'ios', version: '2026.1120.900 (52)', reducers: '22', day: 9, week: 30, fortnight: 30 },
+      { platform: 'android', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 5, fortnight: 5 }
+    ];
+    const keys = (f: Fleet) => fleetAlerts(f, 99, NOW).map((a) => `${a.key}:${a.subject}`);
+    // Held at a build that needs iOS 17: named, with what a person does.
+    const held = fleetAlerts(fleet({ floors: [floor({ heldBy: '2026.1201.900', heldOs: '17.0' })] }), 99, NOW);
+    expect(held).toEqual([expect.objectContaining({ key: 'version-floor-held', subject: 'ios', text: expect.stringContaining('build 2026.1201.900 needs iOS 17.0, and the builds below it 16.4') })]);
+    expect(held[0]!.text).toContain('server_config.min_version_ios');
+    // The next floor in 3 days: the 3 iPhones below it this week, not the 30 on it, nor Android's.
+    const soon = fleetAlerts(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-72) })] }), 99, NOW);
+    expect(soon).toEqual([expect.objectContaining({ key: 'version-floor-soon', subject: 'ios', text: expect.stringMatching(/^3 installs .* below 2026\.1120\.900, .* on 2026-10-25/) })]);
+    // Over a week away, nothing below it, or a database without the floors: no line.
+    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-8 * 24) })] }))).toEqual([]);
+    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1001.900', nextMinAt: hoursAgo(-72) })] }))).toEqual([]);
+    expect(keys(fleet({ builds, floors: null }))).toEqual([]);
+  });
+
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
-    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
+    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).']);
     expect(text(fleet({ quiet: quiet({ count: 4, markedCount: 40 }) }))).toEqual([]);
     expect(text(fleet({ quiet: null }))).toEqual([]);
   });
 });
 
 describe('sync and data safety', () => {
-  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, ...over });
+  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, copies: null, ...over });
   const day = { day: '2026-10-22', rejected: 0, installs: 0, notMember: 0, notAllowed: 0, notListed: 0, invalid: 0, clockAhead: 0, other: 0 };
 
   it('calls work refused as invalid urgent, since it may never arrive', () => {
@@ -135,12 +158,17 @@ describe('the app Worker and support', () => {
     // A partner paging through every language waits seconds a page by design (2026-11-17); a page that fails still warns.
     expect(workerAlerts(routeRows({ agent_list_2xx: 100, agent_list_lt1s: 40, agent_list_lt10s: 50, agent_list_over10s: 10 }))).toEqual([]);
     expect(workerAlerts(routeRows({ agent_list_2xx: 90, agent_list_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // The team's workflows wait for this dashboard's whole answer (LAN-328); a door that fails still warns.
+    expect(workerAlerts(routeRows({ jobs_2xx: 100, jobs_lt1s: 40, jobs_lt10s: 50, jobs_over10s: 10 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
+    expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
 
   it('warns before a content report passes the 24 hours the Terms promise', () => {
-    const s = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null } };
+    const s: Support = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [], verifications: null };
     expect(supportAlerts(s, NOW)[0]).toMatchObject({ level: 'problem' });
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2) } }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2), staffOnly: 1 } }, NOW)[0]).toMatchObject({ level: 'watch' });
@@ -149,7 +177,7 @@ describe('the app Worker and support', () => {
   it('says when organizations wait for a blue check (decisions.md 173), and not for decided ones', () => {
     const s = { reports: { open: 0, oldestAt: null, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [] };
     const row = (status: 'waiting' | 'granted' | 'declined') => ({ id: 'r', orgId: 'o', orgName: 'Org', domain: 'org.example', emailDomain: 'org.example', status, createdAt: hoursAgo(3), confirmedAt: hoursAgo(3), decidedAt: null, verified: false });
-    expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
+    expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', count: 2, text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });
@@ -314,8 +342,8 @@ describe('reading as diag_reader', () => {
     expect(s.fleet.state).toBe('ok');
     expect(s.safety.state).toBe('ok');
     // Before its migration the rest of the section still shows.
-    expect(s.safety.data!.copies).toBeNull();
-    expect(s.safety.data!.pipeline).toBeNull();
+    expect((s.safety.data as Safety).copies).toBeNull();
+    expect((s.safety.data as Safety).pipeline).toBeNull();
     expect(s.worker.state).toBe('ok');
     for (const id of ['people', 'cron', 'dbdetail', 'push', 'integrations', 'support', 'security'] as const) {
       expect(s[id]).toMatchObject({ state: 'off', setup: expect.stringContaining('20261023100000_ops_dashboard.sql') });
@@ -326,13 +354,23 @@ describe('reading as diag_reader', () => {
     expect(s.nearby).toMatchObject({ state: 'off', setup: expect.stringContaining('20261124110000_ops_nearby.sql') });
   });
 
+  it('reads the user issues by themselves as it reads them with the rest, and nothing else', async () => {
+    const asked: string[] = [];
+    const answers = fakeQuery([['ops_user_issues()', { issues: [], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null }], ['ops_user_issue_notes', { 'LAN-9': [] }]]);
+    const alone = await userIssuesSection((async (text: string) => { asked.push(text); return answers(text); }) as Query);
+    const { userissues } = await opsSections(answers);
+    expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
+    expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks/.test(text))).toBe(true);
+  });
+
   it('marks for the page the languages that the projection passes left behind', async () => {
     const row = { orgId: 'o', name: 'Bhujel', head: 10, projectedSeq: 4, behind: 6, projectedAt: null, waitingSince: hoursAgo(1) };
     const s = await opsSections(fakeQuery([
       ['rejNotMember', []], ['arrivalsSampled', []], ['fold_canary', []],
       ['ops_pipeline', { lagging: 2, lag: [{ ...row, languageId: 'a', passesSince: 12 }, { ...row, languageId: 'b', passesSince: 0 }], snapshots: { overdue: 0, oldReducer: 0, noCut: 0, worst: [] }, largest: [] }]
     ]));
-    expect(s.safety.data!.pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
+    expect((s.safety.data as Safety).pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
     expect(s.safety.alerts.map((a) => a.key)).toEqual(['projection-lag']);
   });
 
@@ -463,14 +501,14 @@ describe('tutorial videos (decisions.md 180)', () => {
     expect(t.channels.find((c) => c.language === 'es')).toMatchObject({ branded: true, held: 2 });
     expect(tutorialAlerts(t, NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the fr channel: connect again (Tutorial videos).' },
-      { level: 'watch', key: 'comments-held', text: '3 comments held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).' }
+      { level: 'watch', key: 'comments-held', count: 3, text: '3 comments held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).' }
     ]);
   });
 
   it('asks for a Publish, a Connect again, or a look, each when it is due', () => {
     const t = (w: Tutorials['waiting']): Tutorials => ({ channels: [], waiting: w });
     expect(tutorialAlerts(t([]), NOW)).toEqual([]);
-    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), NOW)).toEqual([{ level: 'watch', key: 'videos-ready', text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
+    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), NOW)).toEqual([{ level: 'watch', key: 'videos-ready', count: 2, text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
     expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(2), failed: 'youtube_invalid_grant' })]), NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the es channel: connect again (Tutorial videos).' }
     ]);
@@ -497,8 +535,8 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(feedbackAlerts(feedback({ waiting: 12 }))).toEqual([]);
     expect(feedbackAlerts(feedback({ open: 1 }))).toEqual([{ level: 'watch', key: 'suggestions-wait', text: '1 suggestion for the tutorial videos waits for a yes or no (Tutorial videos).' }]);
     expect(feedbackAlerts(feedback({ open: 4, unfiled: 2 }))).toEqual([
-      { level: 'watch', key: 'suggestions-wait', text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
-      { level: 'watch', key: 'changes-not-filed', text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
+      { level: 'watch', key: 'suggestions-wait', count: 4, text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
+      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
     ]);
   });
 
@@ -543,7 +581,7 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(userIssueAlerts(issues({ closed: 3, fixed: 1, last: { at: hoursAgo(1), outcome: 'ok', n: { looked: 2 } } }))).toEqual([]);
     expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open in Linear (User issues).' }]);
     expect(userIssueAlerts(issues({ open: 3, last: { at: hoursAgo(1), outcome: 'error', n: null } }))).toEqual([
-      { level: 'watch', key: 'user-issues-open', text: '3 user issues open in Linear (User issues).' },
+      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open in Linear (User issues).' },
       { level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' }
     ]);
   });
@@ -551,7 +589,7 @@ describe('the watch for user issues (decisions.md 202)', () => {
   it('says how many problems wait past the 20 the watch looks at each run', () => {
     expect(userIssueAlerts(issues({ waiting: 0 }))).toEqual([]);
     expect(userIssueAlerts(issues({ waiting: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '1 problem the watch found waits for a later run: it looks at 20 each run (User issues).' }]);
-    expect(userIssueAlerts(issues({ waiting: '7' as unknown as number }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '7 problems the watch found wait for a later run: it looks at 20 each run (User issues).' }]);
+    expect(userIssueAlerts(issues({ waiting: '7' as unknown as number }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', count: 7, text: '7 problems the watch found wait for a later run: it looks at 20 each run (User issues).' }]);
   });
 
   it('reads diag.ops_user_issues into its section, with the pull request that fixed each', async () => {
@@ -586,6 +624,21 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(currentFixes(fixes, {})).toEqual(fixes);
     const s = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })], ['ops_user_issue_fixes', fixes], ['ops_user_issue_steps', steps]]));
     expect(Object.keys((s.userissues.data as UserIssues).fixes ?? {}).sort()).toEqual(['LAN-220', 'LAN-221']);
+  });
+
+  // docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md: the manager's card, written once it knew the cause, replaces the watch's first words.
+  it('shows the card the issue manager wrote in place of the lines the watch wrote first', () => {
+    const row = { issue: 'LAN-381', issueUrl: null, title: 'T', verdict: 'filed' as const, state: null, closedAt: null, fixedBy: null, fixedAt: null, keys: [], people: 1, firstAt: hoursAgo(5), lookedAt: hoursAgo(1),
+      context: 'The watch\'s first guess.', problem: 'The watch\'s problem.', known: 'The watch\'s known.', solution: 'The watch\'s fix.' };
+    const rec = { decision: 'waits' as const, reason: 'review', why: null, pr: 923, verdict: 'review', model: null, effort: null, summary: null, cause: null, proof: null, review: null, twins: null, runUrl: null, at: hoursAgo(1), pictures: [] };
+    const card = { title: null, context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: null, solution: 'Show the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
+    expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
+    expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]?.carded).toBe(true);
+    // Only the fix line, written later for a record from before the managers wrote cards: the watch's lines stay, not as the manager's card.
+    const only = { title: null, context: null, problem: null, known: null, solution: 'A translator sees the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card: only } })[0]).toMatchObject({ problem: 'The watch\'s problem.', solution: only.solution, carded: false });
   });
 });
 

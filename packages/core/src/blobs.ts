@@ -33,12 +33,15 @@ export interface BlobRef {
 const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.ReviewRecorded': 'commentBlobHash',
   'v1.RequestMade': 'noteBlobHash',
+  'v2.RequestMade': 'noteBlobHash',
   'v1.DepartureRecorded': 'reasonBlobHash',
   'v1.NoteAdded': 'blobHash',
   'v1.ResponseRecorded': 'blobHash',
   'v1.KeyTermAudioRenderingAdded': 'blobHash',
   'v1.KeyTermAdjusted': 'blobHash',
-  'v1.MaterialFieldSet': 'blobHash'
+  'v1.MaterialFieldSet': 'blobHash',
+  'v1.KeyTermLinkNoted': 'blobHash',
+  'v1.KeyTermRowNoted': 'blobHash'
 };
 
 /**
@@ -138,7 +141,7 @@ function planOf(state: LanguageState): FilePlan {
  * and the units they sit in.
  */
 export function filePlan(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   verdict: (hash: string) => Verdict | undefined,
   played: ReadonlySet<string> = new Set()
@@ -281,6 +284,10 @@ function collectRefs(state: LanguageState): Map<string, BlobRef> {
   for (const t of Object.values(state.keyTerms)) {
     for (const a of Object.values(t.audioRenderings ?? {})) if (!out.has(a.blobHash)) out.set(a.blobHash, { hash: a.blobHash, format: voice(a.blobHash), unitId: a.duringTakeId ? state.takes[a.duringTakeId]?.unitId ?? '' : '' });
   }
+  // A voice note on a link from a word to a shared word (sharedKeyTerms.ts) belongs to no passage.
+  for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
+  // So does a voice note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
+  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
   for (const [takeId, r] of Object.entries(state.responses)) {
     const unitId = state.takes[takeId]?.unitId ?? '';
     if (r.blobHash && !out.has(r.blobHash)) out.set(r.blobHash, { hash: r.blobHash, format: voice(r.blobHash), unitId });
@@ -365,7 +372,7 @@ interface AudioIndex {
   everywhere: string[];
 }
 
-function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
+function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
   const own = new Map<string, string[]>();
   const byScope = new Map<string, string[]>();
   const everywhere: string[] = [];
@@ -394,6 +401,15 @@ function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms'>, refs: 
       else for (const unitId of term.unitScope) add(byScope, unitId, a.blobHash);
     }
   }
+  // A voice note on a link goes where its word's recordings go (sharedKeyTerms.ts).
+  for (const n of Object.values(state.sharedLinks?.notes ?? {})) {
+    if (!n.blobHash) continue;
+    const scope = state.keyTerms[n.a]?.unitScope ?? [];
+    if (scope.length === 0) everywhere.push(n.blobHash);
+    else for (const unitId of scope) add(byScope, unitId, n.blobHash);
+  }
+  // A voice note on a row has no word of its own to follow: every phone of the language keeps it.
+  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) everywhere.push(n.blobHash);
   return { own, byScope, everywhere };
 }
 
@@ -445,11 +461,6 @@ export function workedBy(state: LanguageState, actorId: string): Set<string> {
   return units;
 }
 
-/** Referenced but neither confirmed nor present anywhere we can see: visibly missing. */
-export function deriveMissingBlobs(state: LanguageState, present: ReadonlySet<string>): BlobRef[] {
-  return [...referencedBlobs(state).values()].filter((r) => !isStored(state, r.hash) && !present.has(r.hash));
-}
-
 /** What losing files from this device means for one language (decisions.md 92). */
 export interface LostFilesView {
   /** The server has these, so nothing is lost there; kept passages download them again. */
@@ -490,15 +501,6 @@ export function lostFilesOf(plan: FilePlan, hashes: Iterable<string>, nearby?: R
  * unsynced recordings, explicit offline selections, and files of other
  * languages (which this state cannot see, so it never names them).
  */
-export function evictableBlobs(
-  state: LanguageState,
-  present: ReadonlySet<string>,
-  scope: ReadonlySet<string> | null,
-  localSizes?: ReadonlyMap<string, number>
-): BlobRef[] {
-  return evictableOf(planOf(state), present, scope, localSizes);
-}
-
 export function evictableOf(plan: FilePlan, present: ReadonlySet<string>, scope: ReadonlySet<string> | null, localSizes?: ReadonlyMap<string, number>): BlobRef[] {
   // Only a file on this phone can be deleted: look at those. Kept passages need theirs; a file
   // going up stays (a stored file goes up again only when its size here differs from the server's).
@@ -536,34 +538,13 @@ export interface UnitOffline {
   ready: boolean;
 }
 
-/** Counts for one passage's audio on this phone, kept or not. */
-export function unitOffline(
-  state: LanguageState,
-  unitId: string,
-  present: ReadonlySet<string>,
-  actorId: string,
-  chosen: ReadonlySet<string>
-): UnitOffline {
-  return offlineByUnit(state, [unitId], present, actorId, chosen).get(unitId)!;
-}
-
-/** `unitOffline` for many passages (a map's rows), reading the language's audio once. */
-export function offlineByUnit(
-  state: LanguageState,
-  unitIds: Iterable<string>,
-  present: ReadonlySet<string>,
-  actorId: string,
-  chosen: ReadonlySet<string>
-): Map<string, UnitOffline> {
-  return offlineCountsOf(planOf(state), unitIds, present, chosen, { mine: defaultOfflineScope(state, actorId), asked: unitsAskedOf(state, actorId) });
-}
-
 /** Why a person keeps passages: those asked of them, and those they keep by default (asked of them or worked in). */
 export interface OfflineReasons {
   mine: ReadonlySet<string>;
   asked: ReadonlySet<string>;
 }
 
+/** Counts for each passage's audio on this phone, kept or not (a map's rows), reading the language's audio once. */
 export function offlineCountsOf(
   plan: FilePlan,
   unitIds: Iterable<string>,

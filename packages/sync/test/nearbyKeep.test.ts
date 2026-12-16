@@ -1,4 +1,4 @@
-import { NEARBY_LISTED_KEPT, nearbyDayOf, nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyMeta } from '../src/nearbyKeep';
+import { NEARBY_LIBRARY_KEPT, NEARBY_LIBRARY_KEY_CHARS, NEARBY_LISTED_KEPT, NEARBY_UNITS_KEPT, nearbyDayOf, nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyMeta } from '../src/nearbyKeep';
 
 /**
  * `nearbyMet:<org>` (docs/nearby-sync-plan.md 15.8, decision 230 as amended). Why: it says who
@@ -127,5 +127,63 @@ describe('the documents a language\'s earlier lists named (review item 17)', () 
     expect(await keep.listedDocs!()).toEqual([hash(1)]);
     await keep.noteListedDocs!(['not a hash']);
     expect(await keep.listedDocs!()).toEqual([hash(1)]);
+  });
+});
+
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md
+describe('the passages each teammate held whole, as it last said them', () => {
+  it('keeps one list a teammate, per language, the newest in place of the one before, and no more teammates than its bound', async () => {
+    const meta = metaOf();
+    const luke = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    const mark = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'mark' });
+    await luke.noteUnitsHeld!({ key: 'k1', units: ['u1', 'u2', 'u1'], at: 5 });
+    await mark.noteUnitsHeld!({ key: 'k1', units: ['m1'], at: 6 });
+    expect(await luke.unitsHeld!()).toEqual([{ key: 'k1', units: ['u1', 'u2'], at: 5 }]);
+    await luke.noteUnitsHeld!({ key: 'k1', units: ['u3'], at: 7 });
+    expect(await luke.unitsHeld!()).toEqual([{ key: 'k1', units: ['u3'], at: 7 }]);
+    expect(await mark.unitsHeld!()).toEqual([{ key: 'k1', units: ['m1'], at: 6 }]);
+    for (let i = 0; i < NEARBY_UNITS_KEPT + 3; i++) await luke.noteUnitsHeld!({ key: `t${i}`, units: [], at: 10 + i });
+    const kept = await luke.unitsHeld!();
+    expect(kept.length).toBe(NEARBY_UNITS_KEPT);
+    expect(kept.at(-1)?.key).toBe(`t${NEARBY_UNITS_KEPT + 2}`);
+  });
+
+  it('reads a damaged row as nothing, and drops a line that is not a list of ids', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    meta.rows.set('nearbyUnits:o1/luke', '{not json');
+    expect(await keep.unitsHeld!()).toEqual([]);
+    meta.rows.set('nearbyUnits:o1/luke', JSON.stringify([{ key: 'k1', units: ['u1'], at: 1 }, { key: 'k2', units: [3], at: 1 }, { key: 'k3', units: [], at: 'then' }]));
+    expect(await keep.unitsHeld!()).toEqual([{ key: 'k1', units: ['u1'], at: 1 }]);
+  });
+});
+
+// docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md
+describe('the library files each teammate held, as it last said them', () => {
+  const key = (n: number) => `${n.toString(16).padStart(16, '0')}${'f'.repeat(48)}`;
+
+  it('keeps the start of each key, one list a teammate per language, the newest in place of the one before, and no more teammates than its bound', async () => {
+    const meta = metaOf();
+    const luke = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    const mark = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'mark' });
+    await luke.noteLibraryHeld!({ key: 'k1', files: [key(2), key(1), key(2)], at: 5 });
+    await mark.noteLibraryHeld!({ key: 'k1', files: [key(3)], at: 6 });
+    expect(await luke.libraryHeld!()).toEqual([{ key: 'k1', files: [key(1).slice(0, NEARBY_LIBRARY_KEY_CHARS), key(2).slice(0, NEARBY_LIBRARY_KEY_CHARS)], at: 5 }]);
+    await luke.noteLibraryHeld!({ key: 'k1', files: [], at: 7 });
+    expect(await luke.libraryHeld!()).toEqual([{ key: 'k1', files: [], at: 7 }]);
+    expect((await mark.libraryHeld!())[0]?.files).toEqual([key(3).slice(0, NEARBY_LIBRARY_KEY_CHARS)]);
+    for (let i = 0; i < NEARBY_LIBRARY_KEPT + 3; i++) await luke.noteLibraryHeld!({ key: `t${i}`, files: [], at: 10 + i });
+    const kept = await luke.libraryHeld!();
+    expect(kept.length).toBe(NEARBY_LIBRARY_KEPT);
+    expect(kept.at(-1)?.key).toBe(`t${NEARBY_LIBRARY_KEPT + 2}`);
+  });
+
+  it('reads a damaged row as nothing, and drops a line that is not a list of keys', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    meta.rows.set('nearbyLibHeld:o1/luke', '{not json');
+    expect(await keep.libraryHeld!()).toEqual([]);
+    meta.rows.set('nearbyLibHeld:o1/luke', JSON.stringify([{ key: 'k1', files: ['ab'], at: 1 }, { key: 'k2', files: [3], at: 1 }, { key: 'k3', files: [], at: 'then' }]));
+    expect(await keep.libraryHeld!()).toEqual([{ key: 'k1', files: ['ab'], at: 1 }]);
   });
 });

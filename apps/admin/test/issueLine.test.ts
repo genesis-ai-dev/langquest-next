@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { IL_LOGIC } from '../src/pageIssueLine';
+import { page } from '../src/page';
+
+type Seg = { s: number; e: number; st: string };
+type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
+type Step = { at: string; k: string; dec?: string | undefined; ver?: string | undefined; st?: string | undefined; pr?: number };
+type Way = { tab: string; pill: string };
+
+/** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
+const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid };`)() as {
+  IL_SAID: Record<string, string>;
+  ilWayState: (way: Way | null) => string | null;
+  ilLife: (steps: Step[] | null, r: { firstAt?: string; closedAt?: string | null; state?: string | null } | null, way: Way | null, now: number, notes?: { at: string; state: string }[]) => Life;
+  ilPack: (items: { id: string; start: number; end: number | null; row?: number }[], gap: number) => number;
+  ilSpanSaid: (hours: number) => string;
+};
+const H = 3_600_000;
+const T = Date.parse('2026-12-01T12:00:00Z');
+const at = (h: number) => new Date(T + h * H).toISOString();
+const NOW = T + 100 * H;
+const states = (l: Life) => l.segs.map((g) => g.st);
+
+describe('the states of an issue over time', () => {
+  // Caleb 12-15: after a message to Claude the bar must say what the card says, from the message on.
+  it('is Claude\'s from an instruction sent from its card, and waits on the developer up to it', () => {
+    const steps = [{ at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 }];
+    const l = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Claude acts next' }, NOW, [{ at: at(50), state: 'waiting' }]);
+    expect(l.segs.map((g) => [g.st, (g.s - T) / H])).toEqual([['claude', 0], ['you', 1], ['claude', 50]]);
+    expect(l.now).toBe('claude');
+    // An answered instruction does not move the bar; the card's pill says the state.
+    const back = logic.ilLife(steps, { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW, [{ at: at(50), state: 'answered' }]);
+    expect(states(back)).toEqual(['claude', 'you']);
+  });
+
+  it('follows the steps: found, Claude tries, a fix waits on a developer, merged, closed', () => {
+    const l = logic.ilLife([
+      { at: at(0), k: 'filed' }, { at: at(0), k: 'handed' }, { at: at(1), k: 'fix', dec: 'waits', ver: 'review', pr: 5 },
+      { at: at(10), k: 'merged', pr: 5 }, { at: at(10), k: 'state', st: 'Deploying' }, { at: at(12), k: 'state', st: 'Live' }, { at: at(12), k: 'closed', st: 'Deploying' }
+    ], { firstAt: at(0) }, { tab: 'closed', pill: 'Closed' }, NOW);
+    expect(states(l)).toEqual(['claude', 'you', 'merged']);
+    expect(l.start).toBe(T);
+    expect(l.end).toBe(T + 12 * H);
+    expect(l.endAs).toBe('closed');
+  });
+
+  it('says Claude proves the cause while its plan goes on, and merges by itself for a fix that keeps the rules', () => {
+    const l = logic.ilLife([
+      { at: at(0), k: 'filed' }, { at: at(1), k: 'handed' }, { at: at(2), k: 'fix', ver: 'unconfirmed' }, { at: at(2.05), k: 'plan' },
+      { at: at(8), k: 'handed' }, { at: at(9), k: 'fix', dec: 'merge', ver: 'fix', pr: 7 }
+    ], { firstAt: at(0) }, { tab: 'claude', pill: 'Merges when checks pass' }, NOW);
+    expect(states(l)).toEqual(['nofix', 'claude', 'proves', 'claude', 'merging']);
+    expect(l.end).toBeNull();
+    expect(l.segs.at(-1)!.e).toBe(NOW);
+  });
+
+  it('ends the open bar in the state the card says now', () => {
+    const l = logic.ilLife([{ at: at(0), k: 'filed' }, { at: at(1), k: 'fix', dec: 'none', ver: 'decision' }], { firstAt: at(0) }, { tab: 'you', pill: 'Gone from the page' }, NOW);
+    expect(states(l)).toEqual(['nofix', 'gone']);
+    expect(l.now).toBe('gone');
+  });
+
+  it('keeps a close and an opening again in one bar, with the closed time between', () => {
+    const l = logic.ilLife([
+      { at: at(0), k: 'filed' }, { at: at(2), k: 'merged', pr: 3 }, { at: at(3), k: 'closed' }, { at: at(40), k: 'reopened' }, { at: at(41), k: 'fix', dec: 'waits', ver: 'review' }
+    ], { firstAt: at(0) }, { tab: 'you', pill: 'Waits on you' }, NOW);
+    expect(states(l)).toEqual(['nofix', 'merged', 'closed', 'claude', 'you']);
+    expect(l.end).toBeNull();
+  });
+
+  it('ends an issue Linear closed with no close among its steps, and says canceled for a canceled one', () => {
+    const l = logic.ilLife([{ at: at(0), k: 'filed' }], { firstAt: at(0), closedAt: at(30), state: 'Canceled' }, { tab: 'closed', pill: 'Canceled' }, NOW);
+    expect(l.end).toBe(T + 30 * H);
+    expect(l.endAs).toBe('canceled');
+    expect(states(l)).toEqual(['nofix']);
+  });
+
+  it('draws an issue with no steps from when it was first seen, in the state of its card', () => {
+    const l = logic.ilLife(null, { firstAt: at(5) }, { tab: 'nofix', pill: 'No fix yet' }, NOW);
+    expect(l.segs).toEqual([{ s: T + 5 * H, e: NOW, st: 'nofix' }]);
+  });
+
+  it('gives each part the card pill\'s words', () => {
+    for (const [pill, st] of [['Waits on you', 'you'], ['No fix yet', 'nofix'], ['Claude proves the cause', 'proves'], ['Claude acts next', 'claude'], ['Merges when checks pass', 'merging'], ['Merged', 'merged']] as const) {
+      expect(logic.ilWayState({ tab: 'x', pill })).toBe(st);
+      expect(logic.IL_SAID[st]).toBe(pill);
+    }
+    expect(logic.ilWayState({ tab: 'open', pill: 'Open' })).toBeNull();
+  });
+
+  it('never draws a part that ends before it starts, and the parts follow each other', () => {
+    const kinds = ['filed', 'handed', 'taken', 'plan', 'fix', 'merged', 'state', 'closed', 'reopened', 'grew'];
+    const step = fc.record({ h: fc.integer({ min: 0, max: 90 }), k: fc.constantFrom(...kinds), dec: fc.constantFrom(undefined, 'merge', 'waits', 'none'),
+      ver: fc.constantFrom(undefined, 'unconfirmed', 'decision', 'review'), st: fc.constantFrom(undefined, 'Todo', 'Deploying', 'Live', 'Canceled') });
+    fc.assert(fc.property(fc.array(step, { maxLength: 30 }), (list) => {
+      const l = logic.ilLife(list.map((x) => ({ at: at(x.h), k: x.k, dec: x.dec, ver: x.ver, st: x.st })), { firstAt: at(0) }, null, NOW);
+      for (const g of l.segs) expect(g.e).toBeGreaterThanOrEqual(g.s);
+      for (let i = 1; i < l.segs.length; i++) expect(l.segs[i]!.s).toBe(l.segs[i - 1]!.e);
+      if (l.end === null) expect(l.segs.at(-1)!.e).toBe(NOW);
+    }));
+  });
+});
+
+describe('the rows', () => {
+  it('gives each issue a row, and a row to a later issue only after its issue closed', () => {
+    const items = [
+      { id: 'A', start: 0, end: 10 * H }, { id: 'B', start: 2 * H, end: null }, { id: 'C', start: 20 * H, end: 30 * H }, { id: 'D', start: 12 * H, end: null }
+    ];
+    expect(logic.ilPack(items, 8 * H)).toBe(3);
+    const row = Object.fromEntries(items.map((x) => [x.id, (x as { row?: number }).row]));
+    expect(row).toEqual({ A: 0, B: 1, D: 2, C: 0 });
+  });
+
+  it('never puts two issues in one row at the same time', () => {
+    fc.assert(fc.property(fc.array(fc.record({ s: fc.integer({ min: 0, max: 500 }), d: fc.option(fc.integer({ min: 1, max: 200 })) }), { maxLength: 40 }), (list) => {
+      const items = list.map((x, i) => ({ id: String(i), start: x.s * H, end: x.d === null ? null : (x.s + x.d) * H, row: -1 }));
+      logic.ilPack(items, 8 * H);
+      for (const a of items) for (const b of items) {
+        if (a === b || a.row !== b.row) continue;
+        const [p, q] = a.start <= b.start ? [a, b] : [b, a];
+        expect(p.end).not.toBeNull();
+        expect(p.end! + 8 * H).toBeLessThanOrEqual(q.start);
+      }
+    }));
+  });
+});
+
+describe('the zoom', () => {
+  it('says the time on screen as the Releases page does', () => {
+    expect(logic.ilSpanSaid(336)).toBe('About 14 days on screen');
+    expect(logic.ilSpanSaid(24)).toBe('About 24 hours on screen');
+  });
+});
+
+describe('the page', () => {
+  it('has the switch, the timeline and the card window, with no inline style', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    for (const f of ['function ilFrame(', 'function ilOpen(', 'function ilCardAgain(', "'/ops/api/issueline'", 'ilAfterDraw();', 'ilLoad(fresh)']) expect(html).toContain(f);
+    expect(html).not.toMatch(/ style="/);
+  });
+});

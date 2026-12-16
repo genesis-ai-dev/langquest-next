@@ -35,3 +35,9 @@ with no disguise, since an iPhone build carries none (171 as amended); the
 disguise's files stay `.android`, so `disguiseIphone.test.ts` still holds.
 The web is still without it, through the plain stubs; the exchange's files
 are now `.native` beside them.
+
+Amended (2026-11-29, Carl Sauder): with one Share nearby switch in place
+of the quiet mode, a phone that wears a cover has no switch. It shares only
+from Share nearby after a press each time, as here, and only offline as every
+phone now does, and a disguised phone let in offline starts with the switch
+off (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).

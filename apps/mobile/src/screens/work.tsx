@@ -15,15 +15,14 @@
 // each part for field workers, and the Get ready card leads coordinators.
 import { OrgLine } from '../verified/VerifiedSeal';
 import {
-  checkPeople, highlightsOf, languageName, libraryItemView, membershipsOf, recommendedFor, unitPlace, unitTitle, upNextOf, waitingOf,
-  type Highlight, type KindDef, type LanguageState, type OrgState, type Waiting
+  checkPeople, highlightsOf, languageName, libraryItemView, unitPlace, unitTitle, upNextOf, waitingOf,
+  type Highlight, type KindDef, type LanguageState, type Waiting
 } from '@langquest-next/core';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { edgeFor, type ScreenId } from '../shell/flow';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
@@ -36,26 +35,22 @@ import { Card, EmptyState, Group, Header, Ico, Row, Screen, SectionLabel, StepMa
 import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
 import { contractsFor } from '../shell/screenContracts';
-import { edgeAllowed, mapScreenFor } from '../shell/session';
+import { canGo, mapScreenFor } from '../shell/session';
+import { RecentPassagesContext } from '../shell/stackContexts';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
-import { checkName } from '../admin/adminModel';
+import { KeyMark } from '../keyTerms/KeyMarks';
+import { useKeyMarks } from '../keyTerms/useKeyMarks';
+import { checkName } from '../flows/kindsModel';
 import { Faces } from '../checks/parts';
 import { HelpRow } from '../helpMode/helpBadge';
 import { DownloadButton } from '../sync/offline';
 import { useReadySummary, type ReadySummary } from '../admin/useReadySummary';
 import { switchedFrom } from '../work/switchedFrom';
 import { divideSub, elsewhereCounts, nextSub, readinessFrom, THEN_CAP, undecided, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat, type Readiness } from '../work/homeModel';
-import { SyncIndicator } from '../sync/SyncIndicator';
 import { C, space, TINT } from '../ui/theme';
 import { useOrgInChrome } from '../ui/useLayout';
 
 const RECENT_CAP = 5;
-
-/** May My Work take this edge for this session? A screen never offers what it cannot do. */
-function canGo(ctx: Ctx, to: ScreenId): boolean {
-  const edge = edgeFor('my_work', to);
-  return !!edge && edgeAllowed(edge, ctx.session);
-}
 
 /** "asked just now", "asked 2 h ago", "asked Sep 2". */
 function askedWhen(hlc: string): string {
@@ -77,20 +72,14 @@ function joinAsked(createdAt: string): string {
   return Date.now() - ms < 60_000 ? t('work.join.askedJustNow') : t('work.join.asked', { when: formatAgo(ms) });
 }
 
-/** Everyone the organization has, at any scope, not counting removed members. */
-function memberCount(org: OrgState | null): number {
-  if (!org) return 0;
-  return Object.keys(org.members).filter((id) => membershipsOf(org, id).length > 0).length;
-}
-
 /**
  * The open language's four questions (demo ADR-039), for those who get a
  * language ready: an admin who may take My Work to Get ready. Null for
  * everyone else, and once the language is ready (what helps them is offered,
- * never required: simple/adminModel.ts readiness).
+ * never required: admin/adminModel.ts readiness).
  */
 function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
-  if (!ctx.session.isAdmin || !ctx.languageId || !canGo(ctx, 'get_ready')) return null;
+  if (!ctx.session.isAdmin || !ctx.languageId || !canGo(ctx.session, 'my_work', 'get_ready')) return null;
   return readinessFrom(summary.readiness);
 }
 
@@ -98,12 +87,12 @@ function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
  * People asking to join, for those who may let them in (the existing Assign
  * role & accept, in Edit Member). The list last read from the server stays
  * shown offline (useJoinRequestList), with `offline` saying letting them in
- * waits for a connection. Read again when the bell's count moves, which it
- * does when someone asks or is decided.
+ * waits for a connection. Read again when what waits in the Inbox moves,
+ * which it does when someone asks or is decided.
  */
 function useJoinRequests(ctx: Ctx): { rows: PendingRequest[]; offline: boolean } {
-  const may = ctx.session.can('invite_members') && canGo(ctx, 'edit_member');
-  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.unread);
+  const may = ctx.session.can('invite_members') && canGo(ctx.session, 'my_work', 'edit_member');
+  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return { rows: undecided(rows, decided), offline };
 }
@@ -118,16 +107,10 @@ function useElsewhere(ctx: Ctx): { rows: { languageId: string; count: number; id
   const me = ctx.session.actorId;
   const orgId = ctx.language.orgId;
   const open = ctx.languageId;
-  // Read again whenever the Inbox count moves.
-  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.unread);
+  // Read again whenever what waits in the Inbox moves.
+  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.waiting);
   const rows = useMemo(() => elsewhereCounts(remote, read, orgId, open), [remote, read, orgId, open]);
   return { rows, markSeen };
-}
-
-/** The sync state as one icon beside the bell, always: live or not, and what is still moving. */
-function SyncChip(ctx: Ctx) {
-  if (!canGo(ctx, 'sync_status')) return null;
-  return <SyncIndicator language={ctx.language} org={ctx.org} onPress={() => ctx.go('sync_status')} />;
 }
 
 interface WorkItem {
@@ -143,17 +126,23 @@ interface WorkItem {
   help?: string;
 }
 
-function WorkRows(props: { ctx: Ctx; items: WorkItem[] }) {
+function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<string, unknown> }) {
   return (
     <Group>
-      {props.items.map((it, i) => (
+      {props.items.map((it, i) => {
+        // A key word here has a new word, said after the passage's newest version (docs/decisions/2026-12-02-key-word-change-flags.md).
+        const marked = !!it.unitId && props.keyMarks.has(it.unitId);
+        const help = marked ? `${it.help ?? it.sub} ${t('keyTerms.marks.rowHelp')}` : it.help;
+        return (
         // A to-do of each kind (a join request, a passage to record) speaks for the rest of its kind.
         <HelpRow key={it.id} of={`work.todo.${it.icon}`}>
-          <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(it.help ? { help: it.help } : {})}
+          <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
+            {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
             {...(it.unitId ? { right: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
-      ))}
+        );
+      })}
     </Group>
   );
 }
@@ -171,6 +160,7 @@ export function MyWork(ctx: Ctx) {
   const joins = useJoinRequests(ctx);
   const elsewhere = useElsewhere(ctx);
   const earlier = useEarlierSections(ctx, state);
+  const keyMarks = useKeyMarks(ctx);
   // The same four answers the language page and Get ready read (simple/ready.tsx), so Home never disagrees with them.
   const readySummary = useReadySummary(ctx);
 
@@ -178,26 +168,28 @@ export function MyWork(ctx: Ctx) {
   const languageId = ctx.languageId;
   // Read off each passage's line (decisions.md 143), never every passage's record.
   const lines = ctx.language.lines;
+  const opened = useContext(RecentPassagesContext).list;
   const lists = useMemo(() => {
     if (!state) return null;
     const forYou = highlightsOf(lines, state, actorId, { canRecord, canReview });
     const waiting = waitingOf(lines, state, actorId);
     const listed = new Set([...forYou, ...waiting].map((x) => x.unitId));
-    const recent = ctx.recent
+    const recent = opened
       .filter((r) => r.languageId === languageId && state.units[r.unitId] && !listed.has(r.unitId))
       .slice(0, RECENT_CAP)
       .map((r) => ({ ...r, s: lines.get(r.unitId) }));
     return { forYou, waiting, recent, kinds: deriveKinds(state) };
-  }, [state, lines, actorId, canRecord, canReview, ctx.recent, languageId]);
+  }, [state, lines, actorId, canRecord, canReview, opened, languageId]);
 
   // The sidebar names the organization on a desktop; the subtitle then need not.
   const orgName = useOrgInChrome() ? '' : ctx.org.state?.org?.value.name ?? '';
   const language = languageId ? languageName(ctx.org.state, languageId) : '';
-  const bell = canGo(ctx, 'inbox_home') ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'my_work' })} /> : null;
+  const bell = canGo(ctx.session, 'my_work', 'inbox_home') ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'my_work' })} /> : null;
   const header = (
     <Header title={t('work.title')} sub={[language, orgName].filter(Boolean).join(' · ') || undefined}
       {...(orgName ? { subNode: <OrgLine text={[language, orgName].filter(Boolean).join(' · ')} orgName={orgName} orgId={ctx.language.orgId} style={txt.xs} /> } : {})}
-      action={<View style={styles.headerActions}><SyncChip {...ctx} />{bell}</View>} />
+      // The bell; the sync status and the Share nearby button are in every header (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+      {...(bell ? { action: bell } : {})} />
   );
   // Not on this phone and no connection: say so, as the Map does, not "loading" for ever or "nothing waiting" (UI audit, finding 79).
   const notHere = <EmptyState icon="cloud" title={t('map.home.needsConnection', { language })} sub={t('map.home.needsConnectionSub')} />;
@@ -214,8 +206,8 @@ export function MyWork(ctx: Ctx) {
     const requestId: Record<string, string> = h.request ? { requestId: h.request.id } : {};
     const kindId: Record<string, string> = h.request?.kindId ? { kindId: h.request.kindId } : {};
     const target = workTarget(h.kind);
-    if (target === 'review' && canGo(ctx, 'review_capture')) return ctx.go('review_capture', { ...base, ...kindId, ...requestId });
-    if (target === 'back_translation' && canGo(ctx, 'back_translation')) return ctx.go('back_translation', { ...base, ...kindId, ...requestId });
+    if (target === 'review' && canGo(ctx.session, 'my_work', 'review_capture')) return ctx.go('review_capture', { ...base, ...kindId, ...requestId });
+    if (target === 'back_translation' && canGo(ctx.session, 'my_work', 'back_translation')) return ctx.go('back_translation', { ...base, ...kindId, ...requestId });
     ctx.openPassage(h.unitId, languageId);
   }
 
@@ -252,7 +244,7 @@ export function MyWork(ctx: Ctx) {
   // A language not on this phone, offline, reads as unset here: Get ready would ask what is already answered (UI audit).
   const away = workEmpty({ open: languageId, pulled: ctx.language.pulled, online: ctx.language.online, loaded: true, passages: idx.passages.length, gettingReady: false }) === 'notHere';
   const getReady = ready && ready.next && !away ? ready : null;
-  const addLanguage = !languageId && ctx.session.isAdmin && canGo(ctx, 'new_language');
+  const addLanguage = !languageId && ctx.session.isAdmin && canGo(ctx.session, 'my_work', 'new_language');
   const isAdminOnly = ctx.session.isAdmin && !canRecord && !canReview;
   let lead: React.JSX.Element | null = null;
   let rest: Highlight[] = forYou;
@@ -270,6 +262,7 @@ export function MyWork(ctx: Ctx) {
     // A check asked of a whole team (decision 91) says so, with the team's faces.
     const team = first.request?.teamId && first.request.kindId ? { kindId: first.request.kindId, people: checkPeople(state, first.request.kindId) } : null;
     lead = <NextCard label={t('work.lead.nextForYou')} title={w.title} cta={t('work.lead.start')} onPress={() => open(first, languageId)} help={t('work.lead.startHelp')}
+      {...(keyMarks.has(first.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
       sub={nextSub(first.kind, w.what, w.by ? { by: w.by } : {})}
       {...(team ? { below: (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -288,6 +281,7 @@ export function MyWork(ctx: Ctx) {
         : next.kind === 'record' ? t('work.lead.notRecorded')
         : t('work.lead.notChecked', { name: by ? ctx.name(by) : t('common.someone') });
       lead = <NextCard label={isAdminOnly ? t('work.lead.getLanguageStarted', { language }) : t('work.lead.goodPlace')} title={title} sub={sub}
+        {...(keyMarks.has(next.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
         cta={isAdminOnly ? t('work.lead.openIt') : t('work.lead.start')} onPress={() => ctx.openPassage(next.unitId, languageId)} help={t('work.lead.openHelp')} />;
     }
   }
@@ -318,8 +312,8 @@ export function MyWork(ctx: Ctx) {
     const bookByBook = !!way?.subscription && baseWay(way.subscription.sourceItemId) === LATER_ITEM;
     tasks.push({ id: 'divide', icon: 'cut', tone: 'brand', title: t('work.divide.title', { book }),
       sub: divideSub({ wayName: way?.name ?? null, book, waiting: toDivide.length, bookByBook }),
-      help: bookId && canGo(ctx, 'book_structure') ? t('work.divide.help') : t('work.divide.mapHelp'),
-      onPress: () => (bookId && canGo(ctx, 'book_structure') ? ctx.go('book_structure', { languageId, bookId }) : map()) });
+      help: bookId && canGo(ctx.session, 'my_work', 'book_structure') ? t('work.divide.help') : t('work.divide.mapHelp'),
+      onPress: () => (bookId && canGo(ctx.session, 'my_work', 'book_structure') ? ctx.go('book_structure', { languageId, bookId }) : map()) });
   }
   // What is new for this person in the organization's other languages: the line switches to that language, says so,
   // and its updates are read from then on (that language's own Inbox lists them). The way back stays offered (finding 81).
@@ -369,7 +363,7 @@ export function MyWork(ctx: Ctx) {
       {items.length > 0 ? (
         <>
           <SectionLabel label={listLabel} />
-          <WorkRows ctx={ctx} items={shown} />
+          <WorkRows ctx={ctx} items={shown} keyMarks={keyMarks} />
           {items.length > THEN_CAP ? (
             <QuietToggle label={moreShown ? t('work.list.fewer') : t('work.list.more', { count: items.length - THEN_CAP })} open={moreShown} onPress={() => setMoreShown((v) => !v)}
               detail={moreShown ? t('work.list.fewerHelp') : t('work.list.moreHelp')} />
@@ -426,7 +420,6 @@ export function MyWork(ctx: Ctx) {
 }
 
 const styles = StyleSheet.create({
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   caughtUp: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 76, paddingVertical: space.md },
   tile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   quietLinks: { gap: space.sm, paddingTop: space.xs }

@@ -4,11 +4,11 @@
 // (loudnessOfFile.ts), or when its copy at even loudness is made
 // (levelStore.ts, decision 182), and kept from then on. Files are read one
 // at a time, behind a part someone is waiting to hear (levelTurns.ts).
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
 import { packSound, unpackSound, type PartSound } from './loudnessModel';
 import { inTurn } from './levelTurns';
 import { loudnessOfFile } from './loudnessOfFile';
+import { keepSound, keptSound } from './soundKept';
 
 const KEY = (hash: string) => `loudness:v1:${hash}`;
 const known = new Map<string, PartSound | null>();
@@ -34,7 +34,7 @@ function settle(hash: string, sound: PartSound | null) {
 /** Keep `sound` for the recording `hash` (a part just recorded). */
 export function rememberSound(hash: string, sound: PartSound): void {
   settle(hash, sound);
-  void AsyncStorage.setItem(KEY(hash), packSound(sound)).catch((e: unknown) => noteExpected('loudness: keep', e, 'write'));
+  void keepSound(KEY(hash), packSound(sound)).catch((e: unknown) => noteExpected('loudness: keep', e, 'write'));
 }
 
 /**
@@ -49,11 +49,11 @@ export function loadSound(hash: string, file: { uri: string; format: 'wav' | 'm4
   const busy = working.get(hash);
   if (busy) return busy;
   const job = (async () => {
-    const kept = unpackSound(await AsyncStorage.getItem(KEY(hash)).catch(() => null));
+    const kept = unpackSound(await keptSound(KEY(hash)).catch(() => null));
     if (kept) return kept;
     if (!file) return null;
     const read = await inTurn(`measure:${hash}`, () => loudnessOfFile(file.uri, file.format)).catch((e: unknown) => { noteExpected('loudness: read', e, 'read'); return null; });
-    if (read) void AsyncStorage.setItem(KEY(hash), packSound(read)).catch((e: unknown) => noteExpected('loudness: keep', e, 'write'));
+    if (read) void keepSound(KEY(hash), packSound(read)).catch((e: unknown) => noteExpected('loudness: keep', e, 'write'));
     return read;
   })().then((sound) => {
     working.delete(hash);

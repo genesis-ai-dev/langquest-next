@@ -35,13 +35,16 @@
 # the video in a checkout with no key and no shell; `check` applies the
 # patch and runs the videos' typecheck and tests with no key at all; `vet`
 # has a second Claude read only the patch, never what was asked; `open` runs
-# nothing of the patch, checks again that it changes only the video and adds
-# no code that reaches outside it, pushes it to tutorial-fix/<id>, opens its
+# nothing of the patch, checks again that it changes only what its fix may
+# and adds no code that reaches outside the films' steps, pushes it to tutorial-fix/<id>, opens its
 # pull request with LangQuest's GitHub App (secrets RELEASE_APP_ID and
 # RELEASE_APP_PRIVATE_KEY, as release-branches.yml), whose pull requests
-# start guardrails, and turns on auto-merge. No person reads it; the merge
-# queue merges it when guardrails pass, and the merge films the video again
-# (tutorials.yml). When Claude finds that the cause is in the app, not the
+# start guardrails, and films the video from that branch as a test
+# (tutorials.yml with test: true, which puts nothing up). `queue` turns on
+# auto-merge once that test film passed, or closes the pull request when it
+# failed; a failed fix is tried again, up to 3 times (decisions.md 186,
+# amended 2026-12-14). No person reads it; the merge queue merges it when
+# guardrails pass, and the merge films the video again (tutorials.yml). When Claude finds that the cause is in the app, not the
 # video, a change a person accepted goes to the agent team (user-issues.yml,
 # docs/agent-team.md), and once its pull request merged, `queue` films the
 # video again with tutorials.yml's workflow_dispatch.
@@ -87,14 +90,14 @@ jobs:
         if: env.HAS_CLAUDE_TOKEN == 'true'
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.HAS_CLAUDE_TOKEN == 'true'
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The script and the repository as checked out, for the steps after Claude
         if: env.HAS_CLAUDE_TOKEN == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/look/scripts" "$RUNNER_TEMP/look/server"
-          cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/look/scripts/" && cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"
+          cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/" && cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - name: What is open, and what main changed
         if: env.HAS_CLAUDE_TOKEN == 'true'
@@ -132,7 +135,7 @@ jobs:
       - name: Claude looks
         id: look
         if: env.HAS_CLAUDE_TOKEN == 'true'
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -153,7 +156,7 @@ jobs:
       - name: Claude mends the look
         id: mend
         if: steps.check.outputs.problems == 'yes'
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -203,20 +206,35 @@ jobs:
       id-token: write
       pull-requests: write
       checks: read
-      # A fix in the app that merged: its video filmed again now (tutorials.yml's workflow_dispatch).
+      # A fix in the app that merged: its video filmed again now; a fix's test film asked for again
+      # (tutorials.yml's workflow_dispatch); and the test films' runs read.
       actions: write
+    env:
+      HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
     outputs:
       fixes: ${{ steps.queue.outputs.fixes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
+      # Auto-merge for a fix whose test film passed, by LangQuest's GitHub App, so that the merge films the video
+      # (a merge the built-in token makes starts no workflow). It runs only main's own script here.
+      - name: LangQuest's GitHub App
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: What waits
         id: queue
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ steps.app.outputs.token }}
           HAS_CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
         run: node scripts/tutorial-review.mjs queue "$RUNNER_TEMP/queue"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -248,11 +266,11 @@ jobs:
         with:
           fetch-depth: 600
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The scripts and the repository as checked out, for the steps after Claude
         run: |
-          mkdir -p "$RUNNER_TEMP/fix" && cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/fix/"
+          mkdir -p "$RUNNER_TEMP/fix" && cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/fix/"
           cp -a .git "$RUNNER_TEMP/base.git"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -272,6 +290,15 @@ jobs:
             if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.tutorial ?? "") || !/^[a-z]{2,3}(-[A-Z][a-z]{3})?$/.test(language)) process.exit(1);
             console.log(s.tutorial, language)')
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w tutorials.yml -b main -L 10 --json databaseId,conclusion -q '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId' || true)
+          # A try after a test film that failed (decisions.md 186, amended 2026-12-14): that film's pictures and findings.
+          tested=$(node -e '
+            const s = JSON.parse(require("fs").readFileSync(".tutorial-fix/suggestion.json", "utf8"));
+            const m = s.fix?.state === "failed" && /^why=filmHeld\b/.test(s.fix?.note ?? "") ? /\/actions\/runs\/([0-9]{1,20})\b/.exec(s.fix.note) : null;
+            if (m) console.log(m[1])')
+          if [ -n "$tested" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$tested" -q .path 2>/dev/null)" = ".github/workflows/tutorials.yml" ]; then
+            run="$tested"
+            echo "the last try's test film: run $run"
+          fi
           if [ -n "$run" ] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n "tutorials-$language" -D "$RUNNER_TEMP/film" 2>/dev/null; then
             from="$RUNNER_TEMP/film/$language/$video"
             # Each step's picture (NN.png) and what it showed in words (NN.txt).
@@ -295,7 +322,7 @@ jobs:
           fi
           echo "$video ($language): pictures $(ls .tutorial-fix/pictures 2>/dev/null | wc -l), film files $(ls .tutorial-fix/film 2>/dev/null | wc -l), status $(test -f .tutorial-fix/status.json && echo yes || echo no)"
       - name: Claude makes the change
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -346,16 +373,15 @@ jobs:
         with:
           persist-credentials: false
       # No npm cache, since code from the patch runs here and must not write what other workflows restore.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.patch.outputs.yes == 'true'
         with: { node-version-file: .node-version, package-manager-cache: false }
-      - name: Only the video's own file and its lines
+      - name: Only what a fix may change
         if: steps.patch.outputs.yes == 'true'
         env:
           SUGGESTION: ${{ matrix.suggestion }}
         run: |
-          video=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).tutorial)' "$RUNNER_TEMP/input/$SUGGESTION.json")
-          node scripts/tutorial-review.mjs fix-paths "$RUNNER_TEMP/fix/fix.patch" "$video"
+          node scripts/tutorial-review.mjs fix-paths "$RUNNER_TEMP/fix/fix.patch" "$RUNNER_TEMP/input/$SUGGESTION.json"
       - name: Apply it
         if: steps.patch.outputs.yes == 'true'
         run: |
@@ -417,17 +443,17 @@ jobs:
         if: steps.patch.outputs.yes == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.patch.outputs.yes == 'true'
         with: { node-version-file: .node-version, package-manager-cache: false }
       - name: The script as checked out, for the step after Claude, and the change
         if: steps.patch.outputs.yes == 'true'
         run: |
-          mkdir -p "$RUNNER_TEMP/vet" .tutorial-vet && cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/vet/"
+          mkdir -p "$RUNNER_TEMP/vet" .tutorial-vet && cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/vet/"
           cp "$RUNNER_TEMP/fix/fix.patch" .tutorial-vet/fix.patch
       - name: A second Claude reads the change
         if: steps.patch.outputs.yes == 'true'
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -448,7 +474,7 @@ jobs:
           retention-days: 7
 
   # Pushes the patch to tutorial-fix/<id>, opens its pull request with
-  # LangQuest's GitHub App and turns on auto-merge, or tells the Worker why
+  # LangQuest's GitHub App and starts its test film, or tells the Worker why
   # there is none (no change needed, no fix, refused, or stopped by the
   # second check). Runs nothing of the patch: no npm, and git runs no hook in
   # a fresh checkout. The push is the built-in token's, which cannot change a
@@ -462,6 +488,8 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
+      # The fix's test film: tutorials.yml on its branch (workflow_dispatch).
+      actions: write
     env:
       HAS_APP: ${{ secrets.RELEASE_APP_ID != '' }}
     strategy:
@@ -470,7 +498,7 @@ jobs:
         suggestion: ${{ fromJSON(needs.queue.outputs.fixes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
