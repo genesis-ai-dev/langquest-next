@@ -61,3 +61,14 @@ has a message, the page puts it on the bar from the moment it was sent
 (pageLineVideos.ts vlLife). On the User issues page the bar kept the
 developer's wait only up to the instruction, not up to the last step
 (pageIssueLine.ts ilLife). Research already did this; Uploads has no messages.
+
+Amended (2026-12-16, Caleb Koster): each bar's name starts with a pill of its
+state now, as on the User issues timeline (decision
+2026-12-15-user-issues-timeline, amended 2026-12-16). Caleb tapped Fix it on a
+Tutorial videos card, and the bar looked the same: the server had the new
+state, but it was a few minutes at the end of a bar weeks long, too thin to see
+at one week. The pill has the state's words and the bar's colour, solid; a bar
+that ended names its end. The arrow at the end of a bar that goes on has the
+colour of its state now (pageLine.ts lnNowPill). Research and Tutorial videos
+get it from the shared timeline; Uploads shows day boxes, not states, so it has
+no pill.

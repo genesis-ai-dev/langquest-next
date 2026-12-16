@@ -14,10 +14,11 @@ type Way = { tab: string; pill: [string, string] };
 
 /** The timelines' pure parts, as the page runs them. */
 const logic = new Function(`${LN_LOGIC}; ${IL_LOGIC}; ${RSL_LOGIC}; ${VL_LOGIC}; ${UL_LOGIC};
-  return { lnParts, lnPack, lnSpanSaid, rslLife, rslWayState, vlLife, vlSent, ulCells, ulState, ulUsual, ulShort };`)() as {
+  return { lnParts, lnPack, lnSpanSaid, lnNowPill, rslLife, rslWayState, vlLife, vlSent, ulCells, ulState, ulUsual, ulShort };`)() as {
   lnParts: (m: { t: number; st: string }[], ends: string[], now: number) => Life;
   lnPack: (items: { id: string; start: number; end: number | null; row?: number }[], gap: number) => number;
   lnSpanSaid: (hours: number) => string;
+  lnNowPill: (spec: { states?: Record<string, [string, string]>; ends?: Record<string, [string, string, boolean?]>; cells?: boolean }, x: { end: number | null; endAs: string | null; now: string | null }) => { text: string; cls: string; colour: string | null } | null;
   rslLife: (item: object, steps: object[] | null, fix: object | null, notes: object[] | null, way: Way | null, now: number) => Life;
   rslWayState: (way: Way | null, cur: string) => string;
   vlLife: (c: { moments: { at: string; st: string }[]; issue?: string | null }, now: number, sent?: number | null) => Life;
@@ -209,5 +210,29 @@ describe('the page with the timelines', () => {
   it('holds each page\'s timeline and its switch', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     for (const f of ["key: 'research'", "key: 'videos'", "key: 'uploads'", 'function lnDraw(', 'function researchLine(', 'function videoLine(', 'data-lnview', 'ln-dlg']) expect(html).toContain(f);
+  });
+});
+
+// Caleb 12-16: after Fix it on a tutorial video card, the timeline's bar looked the same: the new state was a few
+// minutes at the end of a bar weeks long, too thin to see at one week. Each bar's name now starts with its state now.
+describe('the pill that says a bar\'s state now', () => {
+  const spec = { states: { you: ['Waits on you', 'lnc-vl-you'], app: ['Claude fixes the app', 'lnc-vl-app'] } as Record<string, [string, string]>, ends: { filmed: ['✓', 'Filmed again'], rejected: ['×', 'Rejected', true] } as Record<string, [string, string, boolean?]> };
+  it('names the state now of a bar that goes on, in its colour, solid', () => {
+    const b = logic.lnParts([{ t: T, st: 'you' }, { t: NOW - 60_000, st: 'app' }], ['filmed', 'rejected'], NOW);
+    expect(logic.lnNowPill(spec, b)).toEqual({ text: 'Claude fixes the app', cls: 'ln-now lnc-vl-app', colour: 'var(--lnc-vl-app)' });
+  });
+  it('names the end of a bar that ended, green or grey', () => {
+    expect(logic.lnNowPill(spec, logic.lnParts([{ t: T, st: 'you' }, { t: T + H, st: 'filmed' }], ['filmed', 'rejected'], NOW))).toEqual({ text: 'Filmed again', cls: 'ln-now ln-now-end', colour: null });
+    expect(logic.lnNowPill(spec, logic.lnParts([{ t: T, st: 'you' }, { t: T + H, st: 'rejected' }], ['filmed', 'rejected'], NOW))?.cls).toBe('ln-now ln-now-no');
+  });
+  it('shows none on a page of day boxes, or for a state with no words', () => {
+    expect(logic.lnNowPill({ ...spec, cells: true }, { end: null, endAs: null, now: 'you' })).toBeNull();
+    expect(logic.lnNowPill(spec, { end: null, endAs: null, now: 'other' })).toBeNull();
+  });
+  it('is drawn before each name, and colours the arrow of a bar that goes on', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain('const pill = lnNowPill(s, x);');
+    expect(html).toContain('go.style.borderLeftColor = pill.colour');
+    expect(html).not.toMatch(/ style="/);
   });
 });
