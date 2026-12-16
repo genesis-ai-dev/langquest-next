@@ -65,3 +65,8 @@ export function onNotificationOpened(open: (notificationId: string) => void): ()
   const listener = Notifications.addNotificationResponseReceivedListener(receive);
   return () => listener.remove();
 }
+
+/** The number on the app's icon; 0 takes it away. False when the phone does not allow it (iOS asks with the alerts). */
+export async function setAppBadge(n: number): Promise<boolean> {
+  return Notifications.setBadgeCountAsync(n).catch(() => false);
+}
