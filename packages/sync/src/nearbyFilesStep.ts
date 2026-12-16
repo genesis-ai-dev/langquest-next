@@ -4,7 +4,7 @@ import { libraryFilesNamed } from './nearbyCopy';
 import { nearbyCodeOf } from './nearbyDiagCodes';
 import type { NearbyCrypto } from './nearbyLink';
 import type { NearbySessionTunables } from './nearbySessionOptions';
-import { JOIN_WORK_SET_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
+import { JOIN_WORK_SET_ABILITY, LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY, UNITS_HELD_ABILITY, type NearbyFileMoves } from './nearbySessionTypes';
 import { HeardBye, isDrop, SayBye, type NearbyStepWire } from './nearbyStep';
 import { NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE } from './nearbyWire';
 
@@ -27,6 +27,9 @@ export async function libraryLinkKey(sha256: NearbyCrypto['sha256'], url: string
   }
   return key;
 }
+
+/** A size a `lib-held` may say: a whole number of bytes, 0 where it is not known. */
+const validSize = (n: number | undefined): number => (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0);
 
 /**
  * A session's step 7 (docs/nearby-sync-plan.md 5.6): the library files each phone holds, then recordings, library files
@@ -73,7 +76,9 @@ export class NearbyFilesStep {
    */
   private async libHeldStep(): Promise<void> {
     const opt = this.wire.opt();
-    const mine = await this.wire.local(async () => {
+    // Each file's size beside it, where both phones name `lib-held-sizes` (2026-12-16).
+    const sizesOn = this.wire.myCan().includes(LIB_HELD_SIZES_ABILITY) && !!this.wire.theirHello()?.can.includes(LIB_HELD_SIZES_ABILITY);
+    const { mine, mySizes } = await this.wire.local(async () => {
       const reference = opt.files!.reference!;
       const named = await libraryFilesNamed(opt.library!);
       this.libraryFiles = named.files;
@@ -84,12 +89,24 @@ export class NearbyFilesStep {
       this.libraryLinks = links;
       const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
       const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
-      const held = [...await reference.held([...named.files.keys()]), ...keysHere];
+      const hashesHere = await reference.held([...named.files.keys()]);
+      const held = [...hashesHere, ...keysHere];
       // An inviter offers only the work it gave the newcomer, and key words (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
       const join = opt.join?.as === 'inviter' ? opt.join : null;
-      if (!join) return held.sort();
-      const work = join.keptLibrary ?? new Set<string>();
-      return held.filter((k) => work.has(k) || named.files.get(k)?.kind === 'words').sort();
+      const work = join?.keptLibrary ?? new Set<string>();
+      const offered = (join ? held.filter((k) => work.has(k) || named.files.get(k)?.kind === 'words') : held).sort();
+      const sizes = new Map<string, number>();
+      if (sizesOn && offered.length > 0) {
+        const said = new Set(offered);
+        for (const [hash, n] of (await reference.sizes?.(hashesHere.filter((k) => said.has(k)))) ?? []) sizes.set(hash, n);
+        const urls = keysHere.filter((k) => said.has(k)).map((k) => links.get(k)!);
+        const byUrl = (await reference.links?.sizes?.(urls)) ?? new Map<string, number>();
+        for (const key of keysHere) {
+          const n = byUrl.get(links.get(key)!);
+          if (n !== undefined) sizes.set(key, n);
+        }
+      }
+      return { mine: offered, mySizes: sizes };
     });
     // The addresses its documents name that their source refused, newest first, for a teammate that can take them (2026-12-01).
     const refusals = this.wire.myCan().includes(LINKS_REFUSED_ABILITY) && !!this.wire.theirHello()?.can.includes(LINKS_REFUSED_ABILITY);
@@ -105,20 +122,29 @@ export class NearbyFilesStep {
     this.wire.report.libraryFiles = said;
     const sending = async () => {
       for (let i = 0; i === 0 || i < mine.length; i += NEARBY_HOLDINGS_MESSAGE_FILES) {
+        const files = mine.slice(i, i + NEARBY_HOLDINGS_MESSAGE_FILES);
         await this.wire.send({
-          t: 'lib-held', files: mine.slice(i, i + NEARBY_HOLDINGS_MESSAGE_FILES), more: i + NEARBY_HOLDINGS_MESSAGE_FILES < mine.length,
-          ...(i === 0 && myRefused.length > 0 ? { refused: myRefused } : {})
+          t: 'lib-held', files, more: i + NEARBY_HOLDINGS_MESSAGE_FILES < mine.length,
+          ...(i === 0 && myRefused.length > 0 ? { refused: myRefused } : {}),
+          ...(mySizes.size > 0 ? { sizes: files.map((k) => validSize(mySizes.get(k))) } : {})
         });
       }
     };
     const theirRefused: { url: string; at: number }[] = [];
+    /** What the other said each file it holds that this phone's documents name is, where it said. */
+    const theirSizes = new Map<string, number>();
     const reading = async () => {
       let heard = 0;
       for (;;) {
         const m = await this.wire.expect('lib-held');
         heard += m.files.length;
         if (heard > NEARBY_HOLDINGS_MAX_FILES) throw new SayBye('protocol', 'too many library files');
-        for (const h of m.files) if (this.libraryFiles?.has(h) || this.libraryLinks?.has(h)) this.theirLibrary.add(h);
+        m.files.forEach((h, i) => {
+          if (!this.libraryFiles?.has(h) && !this.libraryLinks?.has(h)) return;
+          this.theirLibrary.add(h);
+          const n = sizesOn ? (m.sizes?.[i] ?? 0) : 0;
+          if (n > 0) theirSizes.set(h, n);
+        });
         // Only addresses this phone's own documents name, and only from a teammate that said it would send them.
         if (refusals && m.refused) for (const [key, at] of m.refused) {
           const url = this.libraryLinks?.get(key);
@@ -137,7 +163,11 @@ export class NearbyFilesStep {
     // all takes: kept as everything that phone holds, a download's list from it read the rest as missing (Carl,
     // 2026-12-16). With none kept, that list says nothing of what the phone holds until an ordinary session says it.
     const workSet = opt.join?.as === 'newcomer' && !!this.wire.theirHello()?.can.includes(JOIN_WORK_SET_ABILITY);
-    if (key && note && !workSet) await this.wire.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
+    if (key && note && !workSet) {
+      const files = [...this.theirLibrary];
+      const sizes = theirSizes.size > 0 ? { sizes: files.map((f) => theirSizes.get(f) ?? 0) } : {};
+      await this.wire.local(() => note({ key, files, ...sizes, at: opt.time.now() }));
+    }
   }
 
   /**

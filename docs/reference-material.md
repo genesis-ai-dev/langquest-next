@@ -403,7 +403,11 @@ A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
 between phones (Bible Brain's text and recordings). Files Sam's phone holds
-whose size nothing here says (FIA's guides and key words name none) are some
+whose size nothing here says (FIA's guides and key words name none) take
+the size Sam's phone said each is on it, beside its `lib-held`
+(`lib-held-sizes`, `docs/nearby-sync-plan.md` 5.12; Carl, 2026-12-16: a
+newcomer let in offline never asked the server, so it could size none of
+them). One Sam's phone said no size of, as an older build says none, is some
 of it, never none: the row keeps its switch and says its size is not known
 yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
