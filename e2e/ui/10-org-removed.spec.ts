@@ -5,6 +5,7 @@
 // to a folder to keep a screenshot of each step.
 import type { Page } from '@playwright/test';
 import path from 'node:path';
+import { nestedControls } from './17-a11y-helpers';
 import { button, expect, openAs, tab, test, text, useWorld } from './support';
 
 const world = useWorld({ keptByInvite: true });
@@ -51,6 +52,9 @@ test('ORG-REMOVE-001 an admin removes the organization, a member sees who did, a
   await admin.getByTestId('org-removed-list').locator('visible=true').first().click();
   await expect(text(admin, org)).toBeVisible();
   await shot(admin, '6-removed-list.png');
+  // Restore is a button of its own, beside the row, so a screen reader reaches it (LAN-495).
+  await expect(button(admin, 'Restore')).toBeVisible();
+  expect(await nestedControls(admin), 'a button inside a button on Removed').toEqual([]);
   await button(admin, 'Restore').click();
   await expect(text(admin, `${org} restored`)).toBeVisible({ timeout: 30_000 });
   await expect(admin.getByTestId('org-removed-list').locator('visible=true')).toHaveCount(0);
