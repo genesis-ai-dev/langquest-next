@@ -322,6 +322,22 @@ The first runs with the app's sessions on every phone:
   that cannot fit; it waits on the backoff ladder like a failure, tallied in
   diagnostics as `download` `NoRoomError`. In `orgWeek` no download is
   refused for want of room, and the same 1,710 land.
+- **A work list cost a walk of every passage with work, after each change.**
+  The download worker's list needs the person's scope, and in a language
+  held in memory the passages asked of them came from every worked
+  passage's line (`unitsAskedOf`), all worked out again whenever the
+  language changed. In the large runs (`fleet-baselines.md`, 2026-12-16)
+  one work list cost about 1 ms at 3,000 passages, and file work was 83 to
+  85 per cent of the runs online all day. Cut on 2026-12-16: the scope reads
+  only the passages with a request to the person (the record indexes'
+  `requestsTo`) and their derived state, which is kept until an event
+  touches it; a property test holds the answer equal to the lines'
+  (`incrementalViews.test.ts`). In `normalDay` at 3,000 passages for two
+  days, work lists took 17 s of CPU instead of 53 s and offline counts 6.8 s
+  instead of 10, every count the same. A list still walks the language after
+  each change, at about a third of the cost: the file plan
+  (`collectRefs`, about half of what is left), the passages a person worked
+  in (`workedBy`) and the record indexes' copy of their maps.
 - **The organization stream costs nearly as many pulls as the language.**
   Every phone's `OrgSession` polls on its own scheduler: in `normalDay`
   20,977 organization syncs against 24,976 of the language, for 21 events.
