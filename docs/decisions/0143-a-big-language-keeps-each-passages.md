@@ -196,3 +196,14 @@ transaction's writes at its end (147). `keptLanguage.test.ts` holds
 70,000 rows hidden by an open after a reducer change, with no write
 deleting more than 500 of them, and `storeContract.test.ts` holds the
 rows' contract on such a driver too.
+
+Amended (2026-12-15, Carl Sauder): only a checkpoint tagged with the plain
+reducer version is taken for one from before records were kept on disk and
+moved there (`Checkpoints.whole`). A kept checkpoint can hold an entry whose
+passage it could not find (`KeptLanguage.split` leaves it), and the load
+used to take any checkpoint whose fold held such an entry for a whole one:
+it cleared the kept rows and wrote back only that entry, so every passage's
+records were gone from the phone. A withdrawal that arrives with the review
+it withdraws, of a version already on disk, makes one. The fleet found it
+(`docs/fleet-simulation.md`, What it found); `keptLanguage.test.ts` holds it
+on the memory and SQLite stores.
