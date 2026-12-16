@@ -3,11 +3,19 @@ import { pushPermission, requestPushToken, setAppBadge } from './push';
 import * as server from '../server/notifications';
 import { RpcError } from '../session/authOutcome';
 
+/** Who wants to know when this phone's notifications turn on: the app icon's number (useAppIconBadge.ios.ts). */
+const turnedOn = new Set<() => void>();
+export function onNotificationsOn(listener: () => void): () => void {
+  turnedOn.add(listener);
+  return () => { turnedOn.delete(listener); };
+}
+
 export async function enableNotifications(): Promise<void> {
   const token = await requestPushToken();
   const { error } = await server.registerPushToken(token);
   if (error) throw new RpcError(error);
   await AsyncStorage.setItem('push-token', token);
+  for (const listener of turnedOn) listener();
 }
 /** On when this phone's token is registered and the phone still allows them; blocked when only the phone's settings can turn them on. */
 export async function notificationStanding(): Promise<{ on: boolean; blocked: boolean }> {

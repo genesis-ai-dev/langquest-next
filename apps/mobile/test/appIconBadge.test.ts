@@ -19,7 +19,8 @@ vi.mock('../src/notifications/push', () => ({
 }));
 vi.mock('../src/server/notifications', () => ({
   setPushBadge: async (token: string, n: number) => { told.push([token, n]); return { error: serverFails ? { message: 'offline' } : null }; },
-  unregisterPushToken: async () => ({ error: null })
+  unregisterPushToken: async () => ({ error: null }),
+  registerPushToken: async () => ({ error: null })
 }));
 
 describe('the app icon shows the bell\'s number', () => {
@@ -53,5 +54,20 @@ describe('the app icon shows the bell\'s number', () => {
     const m = await import('../src/notifications/notifications');
     expect(await m.tryUnregisterNotifications()).toBe(true);
     expect(icon).toEqual([0]);
+  });
+});
+
+describe('turning notifications on', () => {
+  beforeEach(() => { store.clear(); icon.length = 0; told.length = 0; vi.resetModules(); });
+
+  it('tells the app icon to show the bell\'s number again', async () => {
+    const m = await import('../src/notifications/notifications');
+    let heard = 0;
+    const off = m.onNotificationsOn(() => { heard += 1; });
+    await m.enableNotifications();
+    expect(heard).toBe(1);
+    off();
+    await m.enableNotifications();
+    expect(heard).toBe(1);
   });
 });
