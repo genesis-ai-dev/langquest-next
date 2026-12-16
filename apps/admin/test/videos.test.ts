@@ -396,6 +396,12 @@ describe('Fix it: the agent team fixes the app for a suggestion (docs/decisions/
     expect(card(board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(30), refilmPr: 640, filmedAt: at(25) }) })))).toBeUndefined();
   });
 
+  it('says an app fix is proven only from its pictures, and not when the agent team says it changed nothing', () => {
+    expect(card(board(code({ app: asked({ fix: record() }) })))!.problem!.fix).toMatchObject({ pr: 640, proven: true });
+    const none = card(board(code({ app: asked({ fix: record({ summary: 'No change. Main already says it.', verdict: 'not_a_bug' }) }) })))!;
+    expect(none.problem!.fix).toMatchObject({ pr: 640, proven: false });
+  });
+
   it('waits on the admin only when they asked to see it first, the rule needs a developer, or the team made no fix', () => {
     const open = [{ number: 640, title: 'x', url: 'u', state: 'open' as const, mergedAt: null, issues: ['LAN-400'] }];
     const first = card(board(code({ app: asked({ askFirst: true, notes: [note({ answeredAt: at(3), result: 'changed' })], fix: record() }) }), open))!;

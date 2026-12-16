@@ -48,3 +48,7 @@ pull request proven to fix it. Decided:
 This amends decision 186 (suggestions on the dashboard) and
 `docs/decisions/2026-11-19-the-tutorial-videos-page-opens-on-what-waits-on-you.md`:
 a suggestion that is not about the app now has a Linear issue too.
+
+Reverse if: the nightly look joins different problems into one card more
+than once a week (an admin then answers the wrong problem), or the Linear
+issues for video problems are more than the team reads.

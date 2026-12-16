@@ -572,7 +572,7 @@ function filmedAfter(all: FixedSuggestion[], status: Partial<Record<string, Stat
 function fixOf(lead: AdminItem, all: FixedSuggestion[]): ProblemFacts['fix'] {
   if (lead.app?.pr) {
     // The agent team's own answer that it changed nothing outweighs its pictures.
-    const nothing = /\b(changed no code|no change|wrote no change|already has)\b/i.test(lead.app.answer ?? '');
+    const nothing = /\b(changed no code|no change|wrote no change|already has)\b/i.test([lead.app.answer, lead.app.summary, lead.app.why].filter(Boolean).join(' '));
     return { pr: lead.app.pr, proven: lead.app.after && !nothing,
       how: nothing ? 'Not proven: the agent team says it changed nothing, because main may have the fix already. Read its answer before you merge.'
         : lead.app.after ? 'The agent team showed the screen before and after its change, and the problem is gone after it.' : 'Not yet: the agent team has not shown the screen after its change. The new film after the merge shows it.' };
