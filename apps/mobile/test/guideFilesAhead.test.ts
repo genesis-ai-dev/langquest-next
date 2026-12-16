@@ -120,7 +120,7 @@ describe('files a phone kept by FIA\'s address move under their hash', () => {
     expect(disk.get(`blobs/${sha(audio)}.mp3`)).toEqual(audio);
     expect(files.studyFolder.present.has(files.studyFolder.nameOf(MAP))).toBe(false);
     expect(noted.sort()).toEqual([sha(map), sha(audio)].sort());
-    expect(files.studyCounts('luke1')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(files.studyCounts('luke1')).toMatchObject({ here: 2, total: 2, refused: 0 });
   });
 
   it('leaves a kept file whose bytes FIA changed, and fetches LangQuest\'s copy once online', async () => {
@@ -132,11 +132,11 @@ describe('files a phone kept by FIA\'s address move under their hash', () => {
     await settle();
     expect(fetched).toEqual([]);
     expect(files.studyFolder.present.has(files.studyFolder.nameOf(MAP))).toBe(true);
-    expect(ahead.guideFileCounts('luke1')).toEqual({ here: 1, total: 2 });
+    expect(ahead.guideFileCounts('luke1').guides).toEqual({ here: 1, total: 2 });
     ahead.setGuideFilesWanted(new Map([['luke1', ahead.guideStoredFiles(g)]]), true, 'org1');
     await settle();
     expect(fetched).toEqual([newer]);
-    expect(ahead.guideFileCounts('luke1')).toEqual({ here: 2, total: 2 });
+    expect(ahead.guideFileCounts('luke1').guides).toEqual({ here: 2, total: 2 });
   });
 });
 
@@ -159,7 +159,11 @@ describe('guide files after a moment without a connection', () => {
     expect(fetched).toHaveLength(2);
     down.clear();
     await vi.advanceTimersByTimeAsync(30_000 + 1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 10, total: 10 });
+    // Each counted under the type it comes with, for the download's sheet: a guide's when not said.
+    const typed = files.map((f, i) => ({ ...f, ...(i < 3 ? { type: 'helps' as const } : i < 4 ? { type: 'videos' as const } : {}) }));
+    ahead.setGuideFilesWanted(new Map([['mat1', typed]]), true, 'org1');
+    expect(ahead.guideFileCounts('mat1')).toEqual({ guides: { here: 6, total: 6 }, helps: { here: 3, total: 3 }, videos: { here: 1, total: 1 } });
   });
 
   it('wait longer each time the connection stays away, and start over once one comes', async () => {
@@ -176,7 +180,7 @@ describe('guide files after a moment without a connection', () => {
     expect(fetched).toHaveLength(3);
     down.clear();
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 1, total: 1 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 1, total: 1 });
   });
 });
 
@@ -204,7 +208,7 @@ describe('guide files the phone cannot fetch now', () => {
     // Signing in opens the language again, which hands over the same list.
     ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
     await vi.advanceTimersByTimeAsync(1010);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 10, total: 10 });
   });
 
   it('pass over a file refused less than a minute ago, without asking for it or noting it again', async () => {
@@ -212,7 +216,7 @@ describe('guide files the phone cannot fetch now', () => {
     for (const f of files.slice(2)) waiting.add(f.hash);
     ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
     await vi.advanceTimersByTimeAsync(10);
-    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 2, total: 10 });
+    expect(ahead.guideFileCounts('mat1').guides).toEqual({ here: 2, total: 10 });
     expect(expected).toEqual([]);
   });
 });
