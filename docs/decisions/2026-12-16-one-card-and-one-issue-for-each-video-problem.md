@@ -56,7 +56,7 @@ issues for video problems are more than the team reads.
 Amended (2026-12-16, Caleb Koster): the problems that waited before this
 decision are joined and filed too (Caleb's yes on the thread "Make tutorial
 video cards clear and short", 01:14 UTC). Migration
-`20261216031500_tutorial_problems_backlog.sql` joins 10 repeats to 5 problems
+`20261216034500_tutorial_problems_backlog.sql` joins 10 repeats to 5 problems
 and files every problem that waits on a person while the dashboard lists it
 (90 days). The jobs file them in Linear over the next day: 20 a day from the
 comments job and 10 after each nightly look.
