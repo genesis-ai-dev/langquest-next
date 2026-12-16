@@ -568,9 +568,6 @@
       "continueHelp": "يتابع مع الملفات التي لا تزال ناقصة.",
       "doneHelp": "يغلق هذا. ما وصل يبقى على هذا الهاتف.",
       "parts": {
-        "recordings": "التسجيلات",
-        "study": "صور وصوت الدراسة",
-        "reference": "الصوت المرجعي",
         "count": "{{here, number}} من {{total, number}}"
       },
       "cannot_zero": "ملفات لا يمكن أن تصل إلى هذا الهاتف الآن: {{count, number}}",
