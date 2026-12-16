@@ -219,9 +219,9 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
-    // batches of those with no size yet, each file they name without a size looked up in the file store, and how
-    // many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to
+    // `RUN_BATCHES` batches of those with no size yet, each file they name without a size looked up in the file
+    // store, and how many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
     const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then(async (r) => {
       n.documentsSized = r.sized;
       n.sizeLookups = r.lookups;
