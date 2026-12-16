@@ -259,13 +259,18 @@ export function cardOf(raw) {
   const also = cut(redact(text(raw.also)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
   // How Claude knows the fix works, in plain words (2026-12-15, LAN-378): the card's "Fix · proven" line.
   const proven = cut(redact(text(raw.proven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(proven ? { proven } : {}), ...(also ? { also } : {}) };
+  // How Claude proved the cause (2026-12-15, LAN-322): the card says "Cause · proven" only with it.
+  const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
+  const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
 /** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
 export function cardText(card) {
-  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['Also found', card.also], ['The fix', card.solution], ['How Claude knows the fix works', card.proven]]
+  return [['Who and where', card.context], ['What is wrong', card.problem], [card.causeProof ? 'The cause (proven)' : 'The cause (not proven yet)', card.known], ['How Claude proved the cause', card.causeProof],
+    ['Also found', card.also], ['The fix', card.solution], ['How Claude knows the fix works', card.proven], ['What the test does not prove', card.notProven]]
     .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
 }
 

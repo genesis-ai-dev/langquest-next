@@ -567,7 +567,9 @@ nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
 (`scripts/nightly-report.mjs`) file each failing flow or test, titled
 `Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
 finds while it does other work with the label "Found by Claude"
-(`FOUND_LABEL` in `scripts/watch-model.mjs`). Before 2026-12-15 nothing more
+(`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
+`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`).
+Before 2026-12-15 nothing more
 happened: the fix team takes only the issues the watch knows, so they waited
 for a developer
 (`docs/decisions/2026-12-15-nightly-test-failures-go-to-the-fix-team.md`).

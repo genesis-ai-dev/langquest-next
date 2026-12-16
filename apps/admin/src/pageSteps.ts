@@ -72,14 +72,26 @@ function fixStepSaid(d) {
 /**
  * Whether the fix of a fix step is proven, and how (migration 20261215223000 adds proven, pictures and proved to the
  * step): Claude's words, the pictures before and after, or the test that fails without the fix. '' for a step from
- * before that migration, which does not hold it, and for a step with no change.
+ * before that migration, which does not hold it, and for a step with no change. A fix of a cause that is not proven
+ * (no causeProof, migration 20261215235900) is not proven either: its test shows only what the change does.
  */
 function fixProofSaid(d) {
   if (!('proved' in d) || !/^wrote the fix/.test(fixStepSaid(d))) return '';
   if (d.reason === 'checks' || d.reason === 'cause') return 'Fix not proven: ' + (d.proven || 'no test shows that it works.');
+  if (!d.causeProof) return 'Fix not proven: the cause is not proven, so nothing shows yet that the change ends the problem.';
+  if (d.notProven) return 'Fix not proven: ' + d.notProven;
   if (d.proven) return 'Fix proven: ' + d.proven;
   if (d.pictures) return 'Fix proven: the pictures show the screen before the fix and with it.';
   return d.proved ? 'Fix proven: a test fails without the fix and passes with it.' : 'Fix not proven: no test shows that it works.';
+}
+/**
+ * The cause of a fix step: proven only when the manager wrote how it proved it (causeProof, fix.json card.causeProof,
+ * migration 20261215235900). A step from before that holds none, so it never says that the cause was proven
+ * (Caleb Koster, 2026-12-15, on LAN-322: the steps said "proved the cause" under a cause that began "Not proven").
+ */
+function causeSaid(d) {
+  if (!d.cause) return '';
+  return d.causeProof ? 'Cause, proven: ' + d.cause + ' The proof: ' + d.causeProof : 'Cause, not proven: ' + d.cause;
 }
 /** Hours after which a try with no later step shows that no result came back (the fix jobs take at most about 2.5). */
 const TRY_HOURS = 4;
@@ -113,10 +125,11 @@ function stepSaid(s, issue) {
   }
   if (s.kind === 'fix') {
     const who = MODEL_SAID[d.model] ? 'Issue manager: ' + MODEL_SAID[d.model] + (d.effort ? ', ' + d.effort + ' effort' : '') + '.' : '';
-    // A fix with a cause: the step says that Claude proved the cause, and whether it proved the fix, and how (Caleb
-    // Koster, 2026-12-15, on LAN-378: the steps said "started a try" and then only "wrote the fix").
-    const said = fixStepSaid(d), proved = d.cause && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
-    return { ...x, said: proved, sub: [d.cause ? 'Cause: ' + d.cause : '', fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
+    // A fix whose cause Claude proved: the step says so, and whether it proved the fix, and how (Caleb Koster,
+    // 2026-12-15, on LAN-378: the steps said "started a try" and then only "wrote the fix"). Proved only with the
+    // manager's proof of the cause (causeSaid), never from a cause alone (LAN-322).
+    const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
+    return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
   if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };

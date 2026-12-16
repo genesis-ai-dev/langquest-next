@@ -449,7 +449,8 @@ describe('the cards', () => {
     const record = (over: Row = {}): Row => ({
       decision: 'merge', reason: null, why: 'The change does what it says.', pr: 7, verdict: 'fix', model: 'sonnet', effort: 'medium',
       summary: 'Chapters sort by <number>.', cause: 'listModel.ts line 42 sorts labels as text.', proof: 'The new case fails on main.', review: 'The change does what it says.',
-      twins: null, runUrl: 'https://github.com/o/r/actions/runs/9', at: '2026-11-19T20:00:00Z', pictures: [{ id: 'f1', screenshot: true, picture: false }], ...over
+      twins: null, runUrl: 'https://github.com/o/r/actions/runs/9', at: '2026-11-19T20:00:00Z', pictures: [{ id: 'f1', screenshot: true, picture: false }],
+      card: { title: null, context: null, problem: null, known: null, solution: null, causeProof: 'All 9 lists put chapter 10 before chapter 2.' }, ...over
     });
     const open = [pr(7, 'open', ['LAN-9'])];
     // A fix that merges without a person does not wait on a developer.
@@ -524,7 +525,7 @@ describe('the cards', () => {
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'review' }) }, notes: { 'LAN-9': [{ id: 'n1', text: 'merge it', state: 'waiting', at: '2026-12-15T21:00:00Z' }] }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-issuemerge');
     // What the fix changes for the people, in Claude's plain words, leads the Next line; the pull request's title, written
     // for a developer, shows only when Claude wrote no words (Caleb Koster, 2026-12-15, on LAN-295 and pull request 1152).
-    const said = plain({ card: { title: null, context: null, problem: 'Admins see a warning each day.', known: '121 runs stopped at the limit.', solution: 'Admins see the warning only when a <video> upload fails.' } });
+    const said = plain({ card: { title: null, context: null, problem: 'Admins see a warning each day.', known: '121 runs stopped at the limit.', solution: 'Admins see the warning only when a <video> upload fails.', causeProof: '121 of 121 runs.' } });
     expect(said).toContain('<p class="ifixwords"><b>What the fix changes:</b> Admins see the warning only when a &#60;video&#62; upload fails.</p>');
     expect(said).toContain('waits on a developer\'s merge.');
     expect(said).not.toContain('<small class="muted">A fix</small>');
@@ -533,13 +534,25 @@ describe('the cards', () => {
     // Whether Claude proved that the fix works, and how, beside the cause (Caleb Koster, 2026-12-15, on LAN-378).
     expect(plain()).toContain('<dt>Fix · proven</dt><dd><p>A test in the change fails without the fix and passes with it.</p></dd>');
     expect(plain()).toContain('Fix proven');
-    expect(plain({ card: { problem: 'P.', solution: 'S.', proven: 'A new test taps Start twice, as the translator did.' } })).toContain('<dt>Fix · proven</dt><dd><p>A new test taps Start twice, as the translator did.</p></dd>');
+    expect(plain({ card: { problem: 'P.', solution: 'S.', proven: 'A new test taps Start twice, as the translator did.', causeProof: '9 of 9 taps.' } })).toContain('<dt>Fix · proven</dt><dd><p>A new test taps Start twice, as the translator did.</p></dd>');
     expect(plain({ proof: null, beforeAfter: true })).toContain('<p>The pictures show the screen before the fix and with it.</p>');
     expect(plain({ proof: null })).toContain('<dt>Fix · not proven</dt><dd><p>Claude wrote no proof that the fix works. Read the change before you merge it.</p></dd>');
     expect(plain({ reason: 'cause' })).toContain('<dt>Fix · not proven</dt>');
     expect(plain({ reason: 'reviewer' })).toContain('A second Claude read the change and asks a developer to look.');
     // A record from before the managers wrote cards, given the cause in plain words later: that, not the code's place.
-    expect(plain({ cause: 'listModel.ts line 42.', card: { known: 'The list sorts the chapters as words.', solution: 'S.' } })).toContain('<dt>Cause · proven</dt><dd><p>The list sorts the chapters as words.</p></dd>');
+    expect(plain({ cause: 'listModel.ts line 42.', card: { known: 'The list sorts the chapters as words.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<dt>Cause · proven</dt><dd><p>The list sorts the chapters as words.</p><p><small class="muted">The proof:</small> All 9 lists.</p></dd>');
+    // Never proven from the verdict alone (Caleb Koster, 2026-12-15, on LAN-322): with no proof of the cause, the cause
+    // is what Claude found so far, and the fix's test does not prove that the change ends the problem.
+    const unproven = plain({ verdict: 'review', cause: 'Not proven yet. The sync time holds a frozen tab.', card: { known: 'A browser stops a hidden tab.', solution: 'S.', proven: 'A test leaves 20 frozen minutes out.' } });
+    expect(unproven).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> A browser stops a hidden tab.</p></dd>');
+    expect(unproven).toContain('<dt>Fix · not proven</dt><dd><p>The cause is not proven, so nothing shows yet that the change ends the problem. What the test shows: A test leaves 20 frozen minutes out.</p></dd>');
+    expect(unproven).not.toMatch(/Cause proven|Fix proven|Cause · proven|Fix · proven/);
+    // A proven cause, and a test that does less than the person did: the fix is not proven, in Claude's words (LAN-378).
+    const rule = plain({ card: { problem: 'P.', solution: 'S.', causeProof: 'All 2 records.', notProven: 'A test checks the rule for a second tap. No test taps twice in the app.' } });
+    expect(rule).toContain('<dt>Fix · not proven</dt><dd><p>A test checks the rule for a second tap. No test taps twice in the app.</p></dd>');
+    expect(rule).toContain('<dt>Cause · proven</dt>');
+    expect(plain({ verdict: 'review', card: null })).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> listModel.ts line 42 sorts labels as text.</p></dd>');
+    expect(plain({ verdict: 'unconfirmed', card: { problem: 'P.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<dt>Cause · not proven yet</dt>');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');
@@ -582,13 +595,14 @@ describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
   const base = { open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null };
   const watch = { problem: 'A reviewer turns on Notifications, and the switch goes back to off.', known: 'All hits are on one update.', solution: 'Find why the registration fails.' };
   const decided = { decision: 'none', reason: 'decision', why: 'Choose: make the Google push project, or remove the switch.', pr: null, verdict: 'decision', model: 'opus', effort: 'high',
-    summary: null, cause: 'The Android app has no Google push project, so Android refuses each phone.', proof: null, review: null, twins: null, runUrl: null, at: '2026-12-04T09:40:00Z', pictures: [] };
+    summary: null, cause: 'The Android app has no Google push project, so Android refuses each phone.', proof: null, review: null, twins: null, runUrl: null, at: '2026-12-04T09:40:00Z', pictures: [],
+    card: { title: null, context: null, problem: null, known: null, solution: null, causeProof: 'All 11 failures are on Android, on 6 app versions.' } };
 
   it('shows the cause Claude proved, not the watch\'s first guess, and drops the watch\'s old idea of a fix under Claude\'s choice', () => {
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const html = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': decided } });
     expect(html).toContain('Cause proven · ');
-    expect(html).toContain('<dt>Cause · proven</dt><dd><p>The Android app has no Google push project, so Android refuses each phone.</p></dd>');
+    expect(html).toContain('<dt>Cause · proven</dt><dd><p>The Android app has no Google push project, so Android refuses each phone.</p><p><small class="muted">The proof:</small> All 11 failures are on Android, on 6 app versions.</p></dd>');
     expect(html).not.toContain('All hits are on one update.');
     expect(html).not.toContain('Find why the registration fails.');
     expect(html).toContain('<b>Claude needs your choice.</b> Choose: make the Google push project, or remove the switch.');
@@ -596,7 +610,11 @@ describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
 
   it('shows the manager\'s own card line as the cause when it wrote one', () => {
     const html = draw.userIssuesHtml({ ...base, issues: [issue({ ...watch, known: 'Android gives a push address only to apps with a Google push project.', carded: true })], fixes: { 'LAN-9': decided } });
-    expect(html).toContain('<dt>Cause · proven</dt><dd><p>Android gives a push address only to apps with a Google push project.</p></dd>');
+    expect(html).toContain('<dt>Cause · proven</dt><dd><p>Android gives a push address only to apps with a Google push project.</p><p><small class="muted">The proof:</small>');
+    // The same record with no proof of the cause: not proven, whatever the verdict (LAN-322, 2026-12-15).
+    const noProof = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': { ...decided, card: null } } });
+    expect(noProof).toContain('Cause not proven yet · ');
+    expect(noProof).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> The Android app has no Google push project, so Android refuses each phone.</p></dd>');
   });
 
   it('says the cause is not proven yet while nobody proved it, and shows the watch\'s line as what the records show', () => {
