@@ -55,6 +55,11 @@ begin
     raise exception 'upload_recorded: %', (select jsonb_agg(a) from diag.upload_recorded a where a.org_id = 'ou-org');
   end if;
   if (select bytes from diag.upload_files where org_id = 'ou-org') <> 4321 then raise exception 'upload_files'; end if;
+  -- Each device's last work, for Silent phones (LAN-315): the app's phone, not the v2 import.
+  if not exists (select 1 from diag.device_work where device_id = 'dU' and last_at > now() - interval '1 hour') then
+    raise exception 'device_work: %', (select jsonb_agg(w) from diag.device_work w where w.device_id = 'dU');
+  end if;
+  if exists (select 1 from diag.device_work where device_id = 'v2import') then raise exception 'device_work kept the v2 import'; end if;
 end $$;
 
 -- 2. The page's read, as diag_reader, who cannot read the tables.
@@ -72,8 +77,16 @@ begin
      or not (l->>'app')::boolean or not (l->>'v2')::boolean
      or jsonb_array_length(l->'weeks') <> 8 or (l->'weeks'->>7)::int <> 2
      or jsonb_array_length(l->'recorded') <> 42 or (l->'recorded'->>31)::int <> 1 or (l->'recorded'->>41)::int <> 1
-     or jsonb_array_length(l->'hours') <> 24 or l->>'lastArrivedAt' is null then
+     or jsonb_array_length(l->'hours') <> 24 or l->>'lastArrivedAt' is null
+     -- Both arrived today (migration 20261215233000_ops_uploads_arrived_days.sql).
+     or jsonb_array_length(l->'arrivedDays') <> 56 or (l->'arrivedDays'->>55)::int <> 2 or (l->'arrivedDays'->>54)::int <> 0
+     -- The app's one recording apart from v2's (migration 20261216053000_ops_uploads_by_source.sql).
+     or jsonb_array_length(l->'appDays') <> 56 or (l->'appDays'->>55)::int <> 1 or (l->'appDays'->>54)::int <> 0 then
     raise exception 'ops_uploads language: %', l;
+  end if;
+  -- The app's recording, made 10 days ago, by the day it was recorded.
+  if (v->'days'->45->>'recordedApp')::int < 1 or (v->'days'->45->>'recorded')::int < (v->'days'->45->>'recordedApp')::int then
+    raise exception 'ops_uploads recordedApp: %', v->'days'->45;
   end if;
   if (v->'week'->>'arrived')::int < 2 or (v->'week'->>'app')::int < 1 or (v->'week'->>'files')::int < 1
      or (v->'week'->>'people')::int < 1 or (v->'week'->>'peopleApp')::int < 1 then

@@ -3794,7 +3794,10 @@
       "lowResMap": "Cópias em baixa resolução, para economizar dados. Toque no mapa para abri-lo em tamanho grande.",
       "lowResFilm": "Cópias em baixa resolução, para economizar dados. Este vídeo ainda não tem cópia pequena.",
       "lowResMapFilm": "Cópias em baixa resolução, para economizar dados. Toque no mapa para abri-lo em tamanho grande. Este vídeo ainda não tem cópia pequena.",
-      "openFullSizeHelp": "Abre o mapa em tamanho grande, fora do aplicativo."
+      "openFullSizeHelp": "Abre o mapa em tamanho grande, fora do aplicativo.",
+      "zoomOpen": "Abrir {{title}} na tela inteira",
+      "zoomOpenHelp": "Abre a imagem na tela inteira. Use dois dedos para aproximar. Toque duas vezes para aproximar ou afastar.",
+      "zoomCloseHelp": "Fecha a imagem."
     },
     "glossary": {
       "sub": "Glossário · {{source}}",
@@ -4953,10 +4956,11 @@
       "downloadButton": "Baixar",
       "downloadButtonSize": "Baixar · {{size}}",
       "keepTitle": "Baixar {{name}} para usar sem internet?",
-      "keepWhat_one": "Gravações de {{count, number}} passagem",
-      "keepWhat_many": "Gravações de {{count, number}} de passagens",
-      "keepWhat_other": "Gravações de {{count, number}} passagens",
-      "keepReference": "O material de referência delas também vem. O tamanho dele só se sabe quando chega.",
+      "keepWhat_one": "Gravações da sua equipe para {{count, number}} passagem",
+      "keepWhat_many": "Gravações da sua equipe para {{count, number}} de passagens",
+      "keepWhat_other": "Gravações da sua equipe para {{count, number}} passagens",
+      "keepButton": "Guardar para usar sem internet",
+      "keptToast": "{{name}} fica guardado para usar sem internet. As gravações novas vêm à medida que são feitas.",
       "keepRoom": "Este aparelho tem espaço para {{room}}.",
       "keepSizeUnknown": "Não foi possível calcular o tamanho agora.",
       "keepHereAlready": "As gravações delas já estão neste aparelho.",
@@ -4999,13 +5003,6 @@
         "someStay_many": "Não estão mais guardadas, exceto {{count, number}} de passagens que são o seu trabalho.",
         "someStay_other": "Não estão mais guardadas, exceto {{count, number}} passagens que são o seu trabalho."
       }
-    },
-    "videos": {
-      "title": "Vídeos",
-      "sub_one": "{{count, number}} vídeo · {{minutes}} min",
-      "sub_many": "{{count, number}} vídeos · {{minutes}} min",
-      "sub_other": "{{count, number}} vídeos · {{minutes}} min",
-      "switchHelp": "Baixa também os vídeos. Este dispositivo guarda a sua escolha. Os vídeos não baixados são reproduzidos com conexão."
     },
     "room": {
       "free": "Este dispositivo: {{room}} livres",
@@ -7584,7 +7581,6 @@
       "termsLabel": "Abrir os termos de uso do Bible Brain",
       "chipLibrary": "biblioteca",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Texto {{text}} · Áudio {{audio}}",
       "forwardHelp": "Pula os próximos segundos.",
       "termsHelp": "Abre os termos da Faith Comes By Hearing para usar o Bible Brain.",
       "verseHelpPlays": "Toca a partir deste versículo."
@@ -7670,6 +7666,64 @@
       "previousChapterHelp": "Lê e toca o capítulo anterior.",
       "removeHelp": "Tira das suas Bíblias neste aparelho. Você pode adicionar de novo aqui.",
       "searchHelp": "Digite o nome ou o código de um idioma para encontrar as Bíblias dele."
+    },
+    "licence": {
+      "title": "Direitos autorais e licença",
+      "publicDomain": "Domínio público",
+      "allRightsReserved": "Todos os direitos reservados",
+      "textOwner": "Texto {{owner}}",
+      "audioOwner": "Áudio {{owner}}",
+      "bothOwner": "Texto e áudio {{owner}}",
+      "read": "Ler a licença",
+      "readHelp": "Abre o texto completo da licença na web.",
+      "fromHelp": "Abre a página onde o editor o compartilha.",
+      "fullNotice": "Aviso completo de direitos autorais",
+      "hideNotice": "Ocultar o aviso completo",
+      "fullNoticeHelp": "Mostra o aviso de direitos autorais como o editor o escreveu.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Mostra quem é o dono e o que sua equipe pode fazer com isso.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Livre para usar",
+          "means": "Ninguém tem os direitos. Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo, para qualquer uso."
+        },
+        "cc0": {
+          "short": "Livre para usar, sem condições",
+          "means": "O dono abriu mão dos direitos. Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo, para qualquer uso. Não é necessário dar crédito."
+        },
+        "by": {
+          "short": "Qualquer uso, com crédito",
+          "means": "Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo, para qualquer uso. Dê crédito ao dono com este aviso."
+        },
+        "bySa": {
+          "short": "Compartilhar e mudar, mesmas condições",
+          "means": "Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo. Dê crédito ao dono com este aviso. Compartilhe o que fizer a partir dele com esta mesma licença."
+        },
+        "byNd": {
+          "short": "Compartilhar sem mudanças",
+          "means": "Sua equipe pode lê-lo, ouvi-lo e passá-lo adiante como está, com este crédito. Não compartilhe cópias mudadas."
+        },
+        "byNc": {
+          "short": "Compartilhar e mudar, não para venda",
+          "means": "Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo, com este crédito. Não o venda."
+        },
+        "byNcSa": {
+          "short": "Compartilhar e mudar, não para venda, mesmas condições",
+          "means": "Sua equipe pode lê-lo, gravá-lo, mudá-lo e compartilhá-lo, com este crédito. Não o venda. Compartilhe o que fizer a partir dele com esta mesma licença."
+        },
+        "byNcNd": {
+          "short": "Compartilhar sem mudanças, não para venda",
+          "means": "Sua equipe pode lê-lo, ouvi-lo e passá-lo adiante como está, com este crédito. Não o venda. Não compartilhe cópias mudadas."
+        },
+        "allRightsReserved": {
+          "short": "O dono mantém todos os direitos",
+          "means": "Sua equipe pode usá-lo no LangQuest. Pergunte ao dono antes de copiá-lo ou compartilhá-lo em outros lugares."
+        },
+        "bibleBrain": {
+          "short": "Compartilhado pelo Bible Brain",
+          "means": "O dono permite que o Bible Brain o compartilhe. Sua equipe pode lê-lo e ouvi-lo no LangQuest. Leia os termos do Bible Brain antes de copiá-lo ou compartilhá-lo em outros lugares."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -8286,8 +8340,6 @@
     "available": "Nova versão disponível",
     "update": "Atualizar",
     "updateHelp": "Abre a página da loja com a versão mais recente.",
-    "dismiss": "Fechar",
-    "dismissHelp": "Esconde este aviso até sair uma versão mais nova.",
     "required": "Atualize o aplicativo",
     "requiredSub": "Suas gravações e mudanças continuam indo para a sua equipe. Nada novo deles chega a este telefone até você atualizar.",
     "requiredBar": "Atualize para receber o trabalho da sua equipe",
@@ -8942,16 +8994,68 @@
     "other": "Outros idiomas",
     "otherHelp": "Ajudas e Bíblias em idiomas que você não escolheu em Eu → Idiomas que conheço."
   },
-  "videoDownloads": {
-    "section": "Vídeos",
-    "title": "Vídeos nos telefones",
-    "person": "Cada pessoa escolhe",
-    "personSub": "Ligado até que a pessoa o desligue",
-    "always": "Sempre baixar",
-    "alwaysSub": "Cada telefone baixa os vídeos das passagens que guarda",
-    "never": "Nunca baixar",
-    "neverSub": "Os vídeos só são reproduzidos com conexão",
-    "help": "Escolhe se os telefones da equipe baixam os vídeos com as passagens que guardam.",
-    "saved": "Vídeos nos telefones: {{choice}}"
+  "contentTypes": {
+    "section": "Offline",
+    "title": "O que os telefones podem baixar para usar sem internet",
+    "none": "Só online",
+    "helpOrg": "Abre os tipos de material de referência que os telefones de todos os idiomas podem baixar para usar sem internet. Online, tudo pode ser aberto.",
+    "helpLanguage": "Abre os tipos de material de referência que os telefones desta equipe podem baixar para usar sem internet. Online, tudo pode ser aberto.",
+    "subOrg": "As pessoas escolhem entre estes tipos ao baixar para usar sem internet. Online, todos os tipos continuam abrindo. Um tipo desativado aqui fica desativado em todos os idiomas.",
+    "subLanguage": "As pessoas escolhem entre estes tipos ao baixar para usar sem internet. Online, todos os tipos continuam abrindo. Desativar um tipo interrompe os novos downloads; o que o telefone já tem permanece.",
+    "offByOrg": "Desativado por {{organization}}",
+    "lockedHelp": "A organização desativou este tipo, então um idioma não pode ativá-lo.",
+    "switchHelp": "Permite que os telefones baixem este tipo para usar sem internet, ou interrompe os novos downloads dele. O que um telefone já tem permanece, e online continua abrindo.",
+    "savedOn": "{{type}}: pode ser baixado para usar sem internet",
+    "savedOff": "{{type}}: sem novos downloads para usar sem internet",
+    "name": {
+      "bibleText": "Texto da Bíblia",
+      "bibleAudio": "Áudio da Bíblia",
+      "guides": "Guias de estudo",
+      "helps": "Notas e dicionários",
+      "videos": "Vídeos"
+    },
+    "holds": {
+      "bibleText": "Bíblias para ler",
+      "bibleAudio": "Bíblias para ouvir",
+      "guides": "Guias com suas imagens e gravações",
+      "helps": "Notas de estudo, perguntas, dicionários e palavras-chave",
+      "videos": "Vídeos dos guias e dos dicionários"
+    }
+  },
+  "contentList": {
+    "title": "Material de referência a incluir",
+    "working": "Calculando o que mais pode vir…",
+    "none": "Estas passagens não têm material de referência para baixar.",
+    "onlineOnly": "Só toca online",
+    "notThere": "Não está no celular de {{name}}",
+    "partThere": "O celular de {{name}} tem {{there}} de {{size}}",
+    "needsConnection": "Precisa de conexão",
+    "here": "Neste dispositivo",
+    "unknown": "Tamanho ainda não conhecido",
+    "about": "Cerca de {{size}}",
+    "each": {
+      "show": "Ver cada um",
+      "hide": "Ocultar cada um",
+      "help": "Mostra cada um com seu tamanho e seu interruptor, ou os agrupa sob o total."
+    },
+    "switchHelp": "Inclui {{name}} no download, ou deixa de fora. Este dispositivo lembra a sua escolha.",
+    "allOff": "Seu próximo download também começa com tudo isto desligado, e as passagens em que você trabalha são baixadas só com as gravações.",
+    "change": {
+      "button": "O que inclui",
+      "help": "Abre a lista do que estas passagens guardam neste dispositivo, para acrescentar ou retirar.",
+      "title": "O que {{name}} inclui",
+      "body": "O que você ativar é baixado agora. O que você desativar deixa de ser guardado, e este dispositivo pode apagá-lo.",
+      "saveHelp": "Salva a lista. O que você adicionou é baixado, e o que você removeu deixa de ser guardado.",
+      "saved": "Salvo. Este dispositivo está atualizando o que guarda."
+    },
+    "mine": {
+      "title": "O que vem com as suas passagens",
+      "body": "As passagens em que você trabalha são baixadas para usar sem internet com: {{types}}.",
+      "bodyNone": "As passagens em que você trabalha são baixadas para usar sem internet só com as gravações.",
+      "change": "Mudar o que vem",
+      "help": "Abre os interruptores do que é baixado para usar sem internet com as passagens em que você trabalha.",
+      "sub": "As passagens pedidas a você e aquelas em que você trabalhou são baixadas sozinhas para usar sem internet. Elas levam o que estiver ativado aqui, e a lista do próximo download começa assim. Online, tudo continua abrindo.",
+      "note": "Um livro que você já baixou mantém a própria lista. Mude-a no livro."
+    }
   }
 }

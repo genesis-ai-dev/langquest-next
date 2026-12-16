@@ -9,7 +9,7 @@ import {
   type LanguageState, type LostFilesView, type PassageLines, type Update
 } from '@langquest-next/core';
 import type { BlobFile, BlobStore } from './blobs';
-import { streamUrl } from '../server/blobTransport';
+import { streamUrl, wholeFileUri } from '../server/blobTransport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RateMeter } from './rate';
 import { keepOpening, openLanguage, type OpenedLanguage } from './openLanguage';
@@ -83,6 +83,8 @@ export interface LanguageHandle {
     uriFor: (ref: BlobFile) => string | null;
     /** A link to play a file the server has, without keeping it here; rejects offline. */
     streamUri: (ref: BlobFile) => Promise<string>;
+    /** A file the server has, fetched whole into the phone's cache to play (an iPhone's streamed parts, LAN-323); rejects offline. */
+    wholeUri: (ref: BlobFile) => Promise<string>;
     store: BlobStore | null;
     keptUnits: ReadonlySet<string>;
     /** Keep a passage offline, with its reference material, or stop keeping it; a book's or a section's passages go as one list. */
@@ -320,13 +322,14 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   }, []);
   const uriFor = useCallback((ref: BlobFile) => filesRef.current?.uriFor(ref) ?? null, []);
   const streamUri = useCallback((ref: BlobFile) => streamUrl(orgId, languageId, ref), [orgId, languageId]);
+  const wholeUri = useCallback((ref: BlobFile) => wholeFileUri(orgId, languageId, ref), [orgId, languageId]);
   const rates = useCallback(() => ({ up: upMeter.current.perSecond(), down: downMeter.current.perSecond() }), []);
   const unsent = useCallback(() => sessionRef.current?.unsent() ?? Promise.resolve([]), []);
   const { keptUnits, scope } = status;
   // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost }),
-    [uriFor, streamUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
   const triggerDownload = useCallback(() => sessionRef.current?.triggerDownload(), []);

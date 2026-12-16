@@ -173,10 +173,13 @@
       "noRoomSub": "Ka samar da wuri, sannan ka sake ajiyewa.",
       "downloadFrom": "Sauke daga wayar {{name}}",
       "downloadFromHelp": "Wayar {{name}} da ke kusa tana da fayilolin da wannan littafin ba shi da su. Wannan yana kawo su wannan wayar yanzu, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
+      "listTitle": "A sauke {{what}} daga wayar {{name}}?",
+      "listBody": "Naɗe-naɗensa za su zo daga wayar {{name}}, tare da kayan tunani da kuka haɗa a nan.",
+      "listHelp": "Yana ajiye waɗannan sassa a wannan waya kuma ya kawo abin da kuka haɗa daga wayar {{name}}, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
       "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
-      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} da take da su suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
       "doneBibleLaterSub": "An ajiye daga wayar {{name}}. Sautin Littafi Mai Tsarki zai zo idan wannan wayar ta samu intanet: ba za a iya raba shi tsakanin wayoyi ba.",
-      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
+      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} da take da su suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
       "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
       "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
     },
@@ -234,6 +237,7 @@
       "rowHelp": "Yana buɗe Shigar da wani, inda sabuwar waya mara intanet take shiga tawagarka daga wannan waya.",
       "intro": "Sabon mutum mai LangQuest a wayarsa yana shiga tawagarka daga wannan waya, ba tare da intanet ba. Zaɓi matsayinsa, nuna masa lambar, sannan ka shigar da shi idan hotunan sun yi daidai.",
       "needsApp": "Dole ne a fara girka LangQuest a sabuwar wayar.",
+      "otherLanguage": "Zai shiga {{language}}. Don shigar da shi wani harshe, fara komawa zuwa wannan harshen a Taswira.",
       "why": {
         "loading": "Ana duba wannan waya…",
         "notInBuild": "Wayoyin Android ne kaɗai za su iya shigar da wani.",
@@ -552,9 +556,6 @@
       "continueHelp": "Yana ci gaba da fayilolin da har yanzu ba su iso ba.",
       "doneHelp": "Yana rufe wannan. Abin da ya iso yana zama a wannan wayar.",
       "parts": {
-        "recordings": "Rikodi",
-        "study": "Hotuna da sautin nazari",
-        "reference": "Sautin bincike",
         "count": "{{here, number}} cikin {{total, number}}"
       },
       "cannot_one": "Fayil {{count, number}} ba zai iya isowa wannan wayar yanzu ba",

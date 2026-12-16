@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AnyEvent } from '@langquest-next/core';
+import type { AnyEvent, EventPayloads, EventType, LanguageState } from '@langquest-next/core';
+import { commands, HlcClock, kindOf } from '@langquest-next/core';
 import { foldLanguage } from '@langquest-next/core';
 import { emptyLanguageState } from '@langquest-next/core';
 import { foldOrg } from '@langquest-next/core';
@@ -84,6 +85,8 @@ describe('organization export', () => {
     const people = p.texts.find((t) => t.path === 'spreadsheets/people.csv')!.content;
     expect(people).toContain('Akol Deng');
     expect(people).toMatch(/Ayen Mabior,ayen,.*,1,/);
+    // Three parts recorded, 9.5 s: version 2 reuses the first, which counts once.
+    expect(people).toMatch(/\r\nAkol Deng,akol,,,2,3,9500,0,/);
   });
 
   it('counts per language, the way the dashboard does', () => {
@@ -97,5 +100,82 @@ describe('organization export', () => {
     expect(safeName('../../etc/passwd')).toBe('etc passwd');
     expect(safeName('   ')).toBe('unnamed');
     expect(safeName('a'.repeat(200))).toHaveLength(60);
+    expect(safeName('a \t\n  b')).toBe('a b');
+    expect(safeName('. .hidden v1.2. .')).toBe('hidden v1.2');
+    expect(safeName('a'.repeat(59) + ' b')).toBe('a'.repeat(59));
+    expect(safeName('', 'Other')).toBe('Other');
+  });
+});
+
+/** The fixture with more events after it, each at the wall time it names. */
+function plus(add: (emit: <T extends EventType>(actorId: string, type: T, payload: EventPayloads[T], wall: number) => void, now: () => LanguageState) => void) {
+  const f = fixture();
+  const events = [...f.events];
+  const clocks = new Map<string, HlcClock>();
+  let wall = 0;
+  const now = () => foldLanguage(events.filter((e) => e.streamId === 'din'), emptyLanguageState());
+  add((actorId, type, payload, at) => {
+    wall = at;
+    const clock = clocks.get(actorId) ?? new HlcClock(actorId, () => wall);
+    clocks.set(actorId, clock);
+    events.push({ id: `z${events.length}`, type, orgId: 'o', streamId: 'din', actorId, deviceId: actorId, hlc: clock.next(), payload } as AnyEvent);
+  }, now);
+  const state = now();
+  const names: Record<string, string> = { ...NAMES, ayen2: 'AYEN MABIOR' };
+  const org = foldOrg(events.filter((e) => e.streamId === '_org'));
+  expect(f.take).toBe('take:v2');
+  return { state, p: planOrgExport({ orgId: 'o', org, languages: [{ languageId: 'din', state }], nameOf: (id) => names[id] ?? id, now: NOW }) };
+}
+
+const oct = (day: number) => Date.UTC(2026, 9, day);
+
+describe('organization export, read closely', () => {
+  it('passes a kind of review only when its latest check of that version looks good', () => {
+    const { p, state } = plus((emit) => {
+      emit('ayen', 'v1.ReviewRecorded', { reviewId: 'ra', takeId: 'take:v1', kindId: 'peer', outcome: 'looks_good', via: 'app' }, oct(2));
+      emit('ayen', 'v1.ReviewRecorded', { reviewId: 'rb', takeId: 'take:v2', kindId: 'peer', outcome: 'looks_good', via: 'app' }, oct(3));
+      emit('ayen', 'v1.ReviewRecorded', { reviewId: 'rc', takeId: 'take:v2', kindId: 'peer', outcome: 'needs_changes', via: 'app' }, oct(4));
+      emit('ayen', 'v1.ReviewRecorded', { reviewId: 'rd', takeId: 'take:v2', kindId: 'consultant', outcome: 'looks_good', via: 'app' }, oct(5));
+    });
+    const passed = (v: number) => [...new Set(p.manifest.filter((r) => r.kind === 'recording' && r.version === v).map((r) => r.reviewsPassed))];
+    expect(passed(1)).toEqual([kindOf(state, 'peer').name]);
+    expect(passed(2)).toEqual([kindOf(state, 'consultant').name]);
+  });
+
+  it('gives two files that would share a name, even by case alone, names of their own', () => {
+    const tail = (c: string) => 'deadbeef' + c.repeat(56);
+    const { p } = plus((emit) => {
+      // The same day, one after another.
+      for (const [id, by, c, ms] of [['ra', 'ayen', 'a', 0], ['rb', 'ayen', 'b', 1000], ['rc', 'ayen2', 'c', 2000]] as const) {
+        emit(by, 'v1.ReviewRecorded', { reviewId: id, takeId: 'take:v2', kindId: 'peer', outcome: 'needs_changes', via: 'app', commentBlobHash: tail(c) }, oct(9) + ms);
+      }
+    });
+    const files = ['a', 'b', 'c'].map((c) => p.manifest.find((r) => r.hash === tail(c))!.file);
+    expect(files[1]).toBe(files[0]!.replace(/\.m4a$/, ' (2).m4a'));
+    expect(files[2]!.toLowerCase()).toBe(files[0]!.toLowerCase().replace(/\.m4a$/, ' (3).m4a'));
+    expect(files[2]).toContain('AYEN MABIOR');
+    expect(new Set(p.audio.map((x) => x.path.toLowerCase())).size).toBe(p.audio.length);
+  });
+
+  it('says a part was recorded by the first recording of the passage that holds it, and only a target one', () => {
+    const e = 'e'.repeat(64);
+    const { p } = plus((emit, now) => {
+      emit('ayen', 'v1.RecordingAdded', { recordingId: 'r3', unitId: 'john3', kind: 'target', cards: [{ hash: 'a'.repeat(64), durationMs: 4000, format: 'm4a' }] }, oct(5));
+      emit('lead', 'v1.RecordingAdded', { recordingId: 'rs', unitId: 'john3', kind: 'source', cards: [{ hash: e, durationMs: 900, format: 'm4a' }] }, oct(6));
+      for (const spec of commands(now()).publishVersion({ commandId: 'v3', unitId: 'john3', cardHashes: ['a'.repeat(64), e], note: 'Added a line.' })) {
+        emit('akol', spec.type, spec.payload as never, oct(7));
+      }
+    });
+    const rows = p.manifest.filter((r) => r.kind === 'recording' && r.version === 3);
+    expect(rows.map((r) => [r.byId, r.at.slice(0, 10)])).toEqual([['akol', '2026-09-11'], ['akol', '2026-10-07']]);
+  });
+
+  it('puts a passage outside the Bible in a folder that sorts after the books', () => {
+    const { p } = plus((emit, now) => {
+      emit('lead', 'v1.UnitAdded', { unitId: 'intro', parentUnitId: null, kind: 'passage', label: 'Welcome', order: 'z' }, oct(1));
+      emit('akol', 'v1.RecordingAdded', { recordingId: 'ri', unitId: 'intro', kind: 'target', cards: [{ hash: 'f'.repeat(64), durationMs: 900, format: 'wav' }] }, oct(2));
+      for (const spec of commands(now()).publishVersion({ commandId: 'vi', unitId: 'intro', cardHashes: ['f'.repeat(64)] })) emit('akol', spec.type, spec.payload as never, oct(3));
+    });
+    expect(p.manifest.find((r) => r.unitId === 'intro')!.file).toBe('Dinka (din)/99 Other/Other/Welcome/Welcome - v1 part 01 - Akol Deng - 2026-10-02 - ffffffff.wav');
   });
 });

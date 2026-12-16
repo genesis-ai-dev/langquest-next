@@ -36,7 +36,8 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (k: string) => fake.storage.get(k) ?? null,
     setItem: async (k: string, v: string) => { fake.storage.set(k, v); },
-    removeItem: async (k: string) => { fake.storage.delete(k); }
+    removeItem: async (k: string) => { fake.storage.delete(k); },
+    getAllKeys: async () => [...fake.storage.keys()]
   }
 }));
 vi.mock('expo-crypto', () => {
@@ -86,7 +87,11 @@ vi.mock('../src/sources/bibleBrain', () => ({
     constructor(message: string, readonly kind = 'failed') { super(message); }
   }
 }));
-vi.mock('../src/sources/store', () => ({ get bibleBrain() { return fake.bibleBrain; } }));
+vi.mock('../src/sources/store', () => ({
+  get bibleBrain() { return fake.bibleBrain; },
+  // Bible Brain's text kept on the phone, which the pass counts as each passage's Bible text: none here.
+  listeners: new Set(), loadKeptIndex: async () => {}, textKept: () => false
+}));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: '', token: async () => 'tok' } }));
 
 interface FakeStore {
@@ -97,9 +102,11 @@ interface FakeStore {
   putVerified(ref: { hash: string }, bytes: Uint8Array): Promise<void>;
   remove(refs: { hash: string; format: string }[]): void;
   has(hash: string): boolean;
+  /** Room above what recording keeps: null on a device that cannot say. */
+  roomBytes(): number | null;
 }
 
-function fakeStore(over: { destExists?: boolean } = {}): FakeStore {
+function fakeStore(over: { destExists?: boolean; room?: number | null } = {}): FakeStore {
   const store: FakeStore = {
     present: new Map(),
     removed: [],
@@ -107,7 +114,8 @@ function fakeStore(over: { destExists?: boolean } = {}): FakeStore {
     markPresent: (hash, bytes) => { store.present.set(hash, bytes); },
     putVerified: async (ref, bytes) => { store.present.set(ref.hash, bytes.byteLength); },
     remove: (refs) => { store.removed.push(...refs); },
-    has: (hash) => store.present.has(hash)
+    has: (hash) => store.present.has(hash),
+    roomBytes: () => over.room ?? null
   };
   return store;
 }
@@ -283,7 +291,9 @@ describe("the pass says what each kept passage's reference audio is", () => {
   const BOTH = 'item/GEN.1.6-2.3';
   const language = (store: FakeStore, online: boolean | null = true) => ({
     state: emptyLanguageState(), orgId: 'org1', languageId: 'gen', online,
-    blobs: { store, scope: new Set<string>(), keptUnits: new Set([ONE, BOTH]) }
+    blobs: { store, scope: new Set<string>(), keptUnits: new Set([ONE, BOTH]) },
+    // The language has counted what it keeps.
+    syncStatus: { get: () => ({ keptOffline: new Map() }) }
   });
   const session = { actorId: 'me' };
   const serveAll = () => {
@@ -307,6 +317,96 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
     expect(r.referenceComing(BOTH)).toBe(false);
     expect(Object.keys(index()).sort()).toEqual(['url:https://x/gen1.mp3', 'url:https://x/gen2.mp3']);
+    // Its Bible text too, counted beside its audio: the book's document, which is the text, read by this pass
+    // (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md).
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
+    expect(text.bibleTextState().wanted.get(ONE)).toEqual([`text:doc:${H('b')}`]);
+  });
+
+  // Each kept passage takes along the Bibles its own choice includes (docs/offline-content-plan.md section 2).
+  it("a passage whose choice leaves out a Bible's recordings wants none of them, and another passage still wants its own", async () => {
+    serveAll();
+    fake.storage.set('content-kept:org1/gen', JSON.stringify({ sets: [{ items: { 'bible-audio/keep': false } }], units: { [ONE]: 0 } }));
+    const { r } = await run();
+    expect(r.referenceCounts(ONE)).toEqual({ here: 0, total: 0, full: 0, unavailable: 0 });
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+  });
+
+  it('the remembered choice speaks for a passage with none of its own, and a type the admins turned off comes for nobody', async () => {
+    serveAll();
+    fake.storage.set('content-choice:org1/gen', JSON.stringify({ types: { 'bible-audio': false } }));
+    const { r } = await run();
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 0 });
+    expect(index()).toEqual({});
+    // The person includes it again, and the organization has turned the type off.
+    fake.storage.clear();
+    const o = await offline();
+    const off = { state: { ...org.state, contentTypes: { 'bible-audio': reg(false) } } };
+    await o.pass(language(fakeStore()) as never, off as never, session as never);
+    expect(index()).toEqual({});
+  });
+
+  // No cap of its own any more (it was 1 GB): only the phone's room holds a download back.
+  it('with no room left above what recording keeps, the chapters not here cannot come and say the phone is full', async () => {
+    serveAll();
+    const { r } = await run(fakeStore({ room: 0 }));
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 2, unavailable: 0 });
+    expect(index()).toEqual({});
+  });
+
+  it("a Bible's recordings removed from what is kept are freed, and nothing is freed unasked", async () => {
+    serveAll();
+    const { store } = await run();
+    expect(Object.keys(index())).toHaveLength(2);
+    // The person turns Bible audio off, which asks for what is no longer wanted to be freed.
+    fake.storage.set('content-choice:org1/gen', JSON.stringify({ types: { 'bible-audio': false } }));
+    const o = await offline();
+    (await import('../src/sync/contentChoice')).askToFree('org1', 'gen');
+    await o.pass(language(store) as never, org as never, session as never);
+    expect(index()).toEqual({});
+    expect(store.removed.map((f) => f.hash).sort()).toEqual(['h:one', 'h:two']);
+  });
+
+  it('frees nothing unasked: a choice read differently by itself never deletes a file', async () => {
+    serveAll();
+    const { store } = await run();
+    fake.storage.set('content-choice:org1/gen', JSON.stringify({ types: { 'bible-audio': false } }));
+    const o = await offline();
+    await o.pass(language(store) as never, org as never, session as never);
+    expect(Object.keys(index())).toHaveLength(2);
+    expect(store.removed).toEqual([]);
+  });
+
+  // Carl, 2026-12-16: a passage let go and downloaded again fetched its Bible's recordings again every time, as Stop
+  // keeping asked them freed. It asks nothing now: they go when the device needs room, as its sheet says.
+  it('a book let go keeps its recordings until room is needed, and downloading it again fetches none', async () => {
+    serveAll();
+    const { store } = await run();
+    const kept = (units: string[]) => ({ ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(units) } });
+    let o = await offline();
+    expect(await o.pass(kept([]) as never, org as never, session as never)).toBe('done');
+    expect(Object.keys(index())).toHaveLength(2);
+    expect(store.removed).toEqual([]);
+    // Nothing can be downloaded now: what the book takes is all here.
+    fake.served.clear();
+    o = await offline();
+    const r = await import('../src/sync/referenceCounts');
+    expect(await o.pass(kept([ONE, BOTH]) as never, org as never, session as never)).toBe('done');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    expect(r.referenceComing(BOTH)).toBe(false);
+  });
+
+  it('another language on this phone that still wants a chapter keeps it', async () => {
+    serveAll();
+    const { store } = await run();
+    fake.storage.set('content-choice:org1/gen', JSON.stringify({ types: { 'bible-audio': false } }));
+    fake.storage.set('source-audio:wants:org1/other', JSON.stringify({ wanted: [['item/GEN.1.1-1.2', ['url:https://x/gen1.mp3']]], known: [], missing: [] }));
+    const o = await offline();
+    (await import('../src/sync/contentChoice')).askToFree('org1', 'gen');
+    await o.pass(language(store) as never, org as never, session as never);
+    expect(Object.keys(index())).toEqual(['url:https://x/gen1.mp3']);
   });
 
   it('offline, it works out what is wanted from the documents this phone holds, and fetches nothing', async () => {
@@ -449,11 +549,15 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
+    // Its text from Bible Brain cannot come either, and is named as its audio is.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 0, unavailable: 2 });
     // Online, or before the phone knows, it is a file to come again.
     fake.away = false;
     const r2 = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
     expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 2, unavailable: 0 });
   });
 
   // 2026-12-02: the Wi-Fi blinked during a book's download. A chapter whose download stopped coming is not a link
@@ -555,8 +659,13 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.restoreReference('org1', 'gen', store as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    // Its Bible text too: the book's document the phone holds.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
     // Another language: nothing known of it.
     await o.restoreReference('org1', 'exo', store as never);
     expect(r.referenceKnown(BOTH)).toBe(false);
+    expect(text.bibleTextKnown(BOTH)).toBe(false);
   });
 });

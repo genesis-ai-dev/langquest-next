@@ -110,7 +110,9 @@ const fake = vi.hoisted(() => ({
   copy: { ok: true } as { ok: boolean; why?: string; fill?: { filled: number; total: number } },
   orgCopy: { ok: true } as { ok: boolean; why?: string },
   /** The language's nearby meta rows, where the people let in under each pass are kept (review item 7). */
-  meta: new Map<string, string>()
+  meta: new Map<string, string>(),
+  /** The organization's other languages this phone holds a pass for. */
+  otherLanguages: [] as string[]
 }));
 
 vi.mock('react', () => ({
@@ -134,7 +136,8 @@ vi.mock('../src/nearby/nearbyPhone.native', () => ({
   joinPassesFor: async () => fake.expiries.map((expiresAt, i) => ({
     kind: 'pass@1', kid: 'k1', sig: 's',
     body: { passId: `p${i}`, orgId: 'o1', languageId: 'l1', inviter: 'ana', inviterKey: 'K', roles: [{ roleId: 'tr', privileges: ['translate'] }], maxUses: 10, expiresAt }
-  }))
+  })),
+  joinPassLanguagesBesides: async () => fake.otherLanguages
 }));
 vi.mock('../src/nearby/nearbyLink.native', () => {
   const radio = {
@@ -197,6 +200,7 @@ beforeEach(() => {
   fake.copy = { ok: true };
   fake.orgCopy = { ok: true };
   fake.meta = new Map();
+  fake.otherLanguages = [];
 });
 
 describe('Give the app handed over to Let someone in', () => {
@@ -359,6 +363,18 @@ describe('before the code is shown', () => {
     await settle();
     expect((fake.attempts[0]!['pass'] as { body: { passId: string } }).body.passId).toBe('p1');
     fake.finish!({ report: null, why: 'stopped' });
+    react.unmount();
+  });
+
+  // The new person joins the open language only: the screen says how to choose another where this phone can (2026-12-11).
+  it('says which other languages this phone can let people into, and none where it holds no other pass', async () => {
+    await open();
+    expect(handle.otherLanguages).toEqual([]);
+    react.unmount();
+    fake.otherLanguages = ['l2'];
+    await open();
+    expect(handle.otherLanguages).toEqual(['l2']);
+    expect(handle.whyNot).toBeNull();
     react.unmount();
   });
 });

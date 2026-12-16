@@ -8,10 +8,12 @@
  *
  * The rest: push delivery every minute on the local Edge Function
  * `push-delivery`, as on a hosted database (decisions.md 68), the
- * LangQuest library seeded when the database has none of its items, and the
- * language list (Glottolog's languoids, docs/languoids.md) loaded when its
- * tables are empty. All are gone after a reset, which is why reset does them
- * again. The languoids are left out on CI (a 110 MB fetch no test needs);
+ * LangQuest library seeded when the database has none of its items, each
+ * library document's size worked out (`npm run library:sizes`; on a hosted
+ * project the Worker's ten-minute run does it, and locally nothing fires that
+ * run), and the language list (Glottolog's languoids, docs/languoids.md)
+ * loaded when its tables are empty. All are gone after a reset, which is why
+ * reset does them again. The languoids are left out on CI (a 110 MB fetch no test needs);
  * locally the release is fetched once and cached (GLOTTOLOG_CACHE), and a
  * load that fails only warns: the database works without the list.
  *
@@ -101,7 +103,7 @@ function ensureSecret() {
   return { secret, fresh: true };
 }
 
-/** What a reset drops: push delivery's Vault values and job, the library, and the language list. */
+/** What a reset drops: push delivery's Vault values and job, the library and its sizes, and the language list. */
 function prepare(secret) {
   psql(vaultSql({ langquest_project_url: FROM_DB, langquest_push_delivery_secret: secret }));
   // Also unschedules the Edge pass an older checkout scheduled here (decisions.md 148).
@@ -111,7 +113,22 @@ function prepare(secret) {
   // LangQuest's own items: the server smokes leave other orgs' rows behind.
   if (Number(psql("select count(*) from public.library_items where org_id = 'langquest';").trim()) === 0) sh('npx', ['tsx', 'scripts/library-seed.ts']);
   else console.log('✓ library already seeded');
+  sizeLibrary();
   loadLanguoids();
+}
+
+/**
+ * Each library document's size, for a download's list (docs/offline-content-plan.md section 5): those with none
+ * yet, so after a seed all of them and otherwise none. A hosted project's Worker does it every ten minutes; the local
+ * Worker never runs that cron (scripts/job-tick.mjs fires only the five-minute one). A failure only warns: the app
+ * works without sizes, and its list says "Size not known yet".
+ */
+function sizeLibrary() {
+  try {
+    sh('npx', ['tsx', 'scripts/library-sizes.ts']);
+  } catch (err) {
+    console.warn(`! library sizes not worked out (${err instanceof Error ? err.message : err}); work them out with npm run library:sizes`);
+  }
 }
 
 /** The language list people link their languages to, when it is empty (docs/languoids.md). */

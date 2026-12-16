@@ -173,10 +173,13 @@
       "noRoomSub": "请腾出一些空间，然后再保存一次。",
       "downloadFrom": "从{{name}}的手机下载",
       "downloadFromHelp": "附近{{name}}的手机上有这本书缺少的文件。只要两部手机保持靠近，就会立即把它们传到这部手机上，无需联网。",
+      "listTitle": "从{{name}}的手机下载{{what}}？",
+      "listBody": "它的录音来自{{name}}的手机，连同您在这里包含的参考资料。",
+      "listHelp": "把这些段落保留在这部手机上，并在两部手机保持靠近时，不用互联网，从{{name}}的手机带来您包含的内容。",
       "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
-      "partialSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。",
+      "partialSub": "它有的 {{total, number}} 个文件中，已有 {{here, number}} 个。其余的会从其他队友或在线获取。",
       "doneBibleLaterSub": "已从{{name}}的手机上保存。圣经音频会在这部手机联网后下载：它不能在手机之间共享。",
-      "partialBibleLaterSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。圣经音频只能在线获取：它不能在手机之间共享。",
+      "partialBibleLaterSub": "它有的 {{total, number}} 个文件中，已有 {{here, number}} 个。其余的会从其他队友或在线获取。圣经音频只能在线获取：它不能在手机之间共享。",
       "goneSub": "已有 {{here, number}}/{{total, number}} 个文件。让手机靠近，然后点按“继续”。",
       "noRoomCountSub": "已有 {{here, number}}/{{total, number}} 个文件。腾出一些空间，然后点按“继续”。"
     },
@@ -234,6 +237,7 @@
       "rowHelp": "打开“让人加入”，没有互联网的新手机可以从这部手机加入你的团队。",
       "intro": "手机上装有 LangQuest 的新成员，可以不用互联网从这部手机加入你的团队。选好他的角色，给他看码，等图片一致后让他加入。",
       "needsApp": "新手机要先装好 LangQuest。",
+      "otherLanguage": "他将加入{{language}}。要让他加入其他语言，请先在地图上切换到该语言。",
       "why": {
         "loading": "正在检查这部手机…",
         "notInBuild": "只有 Android 手机才能让人加入。",
@@ -549,9 +553,6 @@
       "continueHelp": "继续获取仍缺少的文件。",
       "doneHelp": "关闭此页。已收到的内容会留在这部手机上。",
       "parts": {
-        "recordings": "录音",
-        "study": "学习图片和音频",
-        "reference": "参考音频",
         "count": "{{here, number}}/{{total, number}}"
       },
       "cannot_other": "有 {{count, number}} 个文件现在无法传到这部手机",

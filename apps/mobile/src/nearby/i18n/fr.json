@@ -173,10 +173,13 @@
       "noRoomSub": "Libérez de l’espace, puis sauvegardez à nouveau.",
       "downloadFrom": "Télécharger depuis le téléphone de {{name}}",
       "downloadFromHelp": "Le téléphone de {{name}}, à proximité, a des fichiers qui manquent à ce livre. Cela les apporte sur ce téléphone maintenant, sans internet, tant que les deux téléphones restent proches.",
+      "listTitle": "Télécharger {{what}} depuis le téléphone de {{name}} ?",
+      "listBody": "Ses enregistrements viennent du téléphone de {{name}}, avec les documents de référence que vous incluez ici.",
+      "listHelp": "Garde ces passages sur ce téléphone et apporte ce que vous avez inclus depuis le téléphone de {{name}}, sans internet, tant que les deux téléphones restent proches.",
       "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
-      "partialSub": "{{here, number}} fichiers sur {{total, number}} ici. Le reste viendra d’un autre coéquipier ou par internet.",
+      "partialSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet.",
       "doneBibleLaterSub": "Sauvegardé depuis le téléphone de {{name}}. L’audio de la Bible viendra quand ce téléphone aura internet : il ne peut pas être partagé entre téléphones.",
-      "partialBibleLaterSub": "{{here, number}} fichiers sur {{total, number}} ici. Le reste viendra d’un autre coéquipier ou par internet. L’audio de la Bible vient seulement par internet : il ne peut pas être partagé entre téléphones.",
+      "partialBibleLaterSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet. L’audio de la Bible vient seulement par internet : il ne peut pas être partagé entre téléphones.",
       "goneSub": "{{here, number}} fichiers sur {{total, number}} ici. Rapprochez les téléphones, puis touchez Continuer.",
       "noRoomCountSub": "{{here, number}} fichiers sur {{total, number}} ici. Libérez de l’espace, puis touchez Continuer."
     },
@@ -234,6 +237,7 @@
       "rowHelp": "Ouvre Faire entrer quelqu’un, où un nouveau téléphone sans Internet rejoint votre équipe depuis ce téléphone.",
       "intro": "Une nouvelle personne qui a LangQuest sur son téléphone rejoint votre équipe depuis ce téléphone, sans Internet. Choisissez son rôle, montrez-lui le code, et faites-la entrer quand les images sont les mêmes.",
       "needsApp": "Le nouveau téléphone doit d’abord avoir LangQuest installé.",
+      "otherLanguage": "Elle rejoint {{language}}. Pour la faire entrer dans une autre langue, passez d’abord à cette langue sur la Carte.",
       "why": {
         "loading": "Vérification de ce téléphone…",
         "notInBuild": "Seuls les téléphones Android peuvent faire entrer quelqu’un.",
@@ -555,9 +559,6 @@
       "continueHelp": "Reprend avec les fichiers qui manquent encore.",
       "doneHelp": "Ferme ceci. Ce qui est arrivé reste sur ce téléphone.",
       "parts": {
-        "recordings": "Enregistrements",
-        "study": "Images et audio d’étude",
-        "reference": "Audio de référence",
         "count": "{{here, number}} sur {{total, number}}"
       },
       "cannot_one": "{{count, number}} fichier ne peut pas arriver sur ce téléphone pour l’instant",
