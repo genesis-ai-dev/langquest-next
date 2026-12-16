@@ -40,6 +40,7 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
 import { repoRules } from './repo-rules.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
@@ -435,6 +436,9 @@ async function run() {
   // Only the end, the turns, the tool calls and the minutes: what Claude or people wrote stays out of this public log.
   log(`the manager ended with code ${r.code}${r.timedOut ? ` (its ${minutes} minutes ran out)` : ''}; result: ${result?.subtype ?? 'none'}; turns: ${Number(result?.num_turns) || 0}; tool calls: ${r.tools}; minutes: ${r.minutes}`);
   if (!result && r.err) log(`its last line of errors: ${lastError(r.err)}`);
+  // Its tokens, as an annotation "Claude usage" on the job (scripts/claude-usage.mjs): numbers only.
+  const usage = recordOf({ agent: process.env.AGENT_NAME || 'manager', task: process.env.AGENT_TASK || '', messages: r.messages });
+  log(usage.tokens == null ? 'the manager left no count of its tokens' : annotation(usage));
   if (sessionId) process.stdout.write(`session_id=${sessionId}\n`);
   // A session that ran ends the step well, whatever it wrote: the steps after it judge (run-end), write the
   // verdict when there is none, and take the patch.
@@ -462,7 +466,7 @@ function web() {
   const env = { PATH: process.env.AGENT_PATH || process.env.PATH, HOME: home, USER: WEB_USER, LOGNAME: WEB_USER, LANG: 'C.UTF-8', CI: '1',
     XDG_CONFIG_HOME: `${home}/.config`, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
     CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: '3' };
-  const counts = { asked: 0, answered: 0, refused: 0, failed: 0 };
+  const counts = { asked: 0, answered: 0, refused: 0, failed: 0, usage: [] };
   const save = () => { try { writeFileSync(join(AGENT_ROOT, 'web-counts.json'), JSON.stringify(counts)); } catch { /* best effort */ } };
   let running = 0;
   const server = createServer((req, res) => {
@@ -480,6 +484,8 @@ function web() {
       running += 1;
       try {
         const r = await session({ user: WEB_USER, cwd: join(AGENT_ROOT, 'web'), args: webArgs(question), env, token, minutes: WEB_LIMITS.minutes });
+        const used = recordOf({ agent: 'web researcher', messages: r.messages });
+        if (used.tokens != null) counts.usage.push(used);
         const result = r.messages.filter((m) => m?.type === 'result').pop();
         const answer = typeof result?.result === 'string' ? result.result.slice(0, WEB_LIMITS.answer) : '';
         if (answer && !result.is_error) { counts.answered += 1; reply(200, { answer }); }
@@ -519,6 +525,9 @@ function stop() {
   try {
     const w = JSON.parse(readFileSync(join(AGENT_ROOT, 'web-counts.json'), 'utf8'));
     log(`the web researcher: ${Number(w.asked) || 0} asked, ${Number(w.answered) || 0} answered, ${Number(w.refused) || 0} refused, ${Number(w.failed) || 0} failed`);
+    // Its tokens, all its sessions of the job together (scripts/claude-usage.mjs).
+    const sum = sumRecords(Array.isArray(w.usage) ? w.usage : []);
+    if (sum) log(annotation({ v: 1, agent: `${process.env.AGENT_NAME || 'manager'}: web researcher`, task: process.env.AGENT_TASK || null, sessions: w.usage.length, ...sum, plan: null }));
   } catch {
     log('the web researcher left no counts');
   }
