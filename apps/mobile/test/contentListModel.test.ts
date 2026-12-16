@@ -451,6 +451,29 @@ describe("the list from a teammate's phone", () => {
     expect(listTotal(rows)).toEqual({ bytes: MB, atLeast: true });
   });
 
+  // Carl, 2026-12-16: FIA's guides and key words name no sizes, and a part of them the phone held read as one it has none of.
+  it('reads files that phone holds of no known size as some of it, never none', () => {
+    const unsized = (files: number, bytes = 0, more = 0): Partial<ListPart> => ({ size: { bytes, files: files + more, unsized: files } });
+    const parts = fromTeammate([part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2, MB, 1))], [part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2))]);
+    expect(parts.map((p) => [p.itemId, p.there, p.thereAtLeast])).toEqual([['fia', 0, true], ['n', 0, true]]);
+    const rows = listRows(parts, NO_CHOICE, all);
+    expect(rows.filter((r) => r.fixed)).toEqual([]);
+    expect(rows.map((r) => rowSizeWords(r, 'Sam'))).toEqual(['Size not known yet', 'Size not known yet']);
+    expect(listTotal(rows)).toEqual({ bytes: 0, atLeast: true });
+    // Some of known size: that size, and the total says it is at least that.
+    const some = listRows(fromTeammate([part('helps', 'n', 0, unsized(2, MB, 1))], [part('helps', 'n', 0, unsized(1, MB, 1))]), NO_CHOICE, all);
+    expect(rowSizeWords(some[0]!, 'Sam')).toBe('1 MB');
+    expect(listTotal(some)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  it('says what is still to fetch of a part whose holdings that phone never said, with its switch', () => {
+    const rows = listRows(fromTeammate([part('guides', 'fia', 35 * MB)], [part('guides', 'fia', 0, { size: null })]), NO_CHOICE, all);
+    expect(rows[0]).toMatchObject({ on: true, bytes: 35 * MB });
+    expect(rows[0]!.there).toBeUndefined();
+    expect(rowSizeWords(rows[0]!, 'Sam')).toBe('35 MB');
+    expect(listTotal(rows)).toEqual({ bytes: 35 * MB, atLeast: false });
+  });
+
   it('leaves a list from the server as it was', () => {
     const rows = listRows(need, NO_CHOICE, all);
     expect(rows.every((r) => r.there === undefined)).toBe(true);

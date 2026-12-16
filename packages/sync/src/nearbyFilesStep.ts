@@ -133,7 +133,11 @@ export class NearbyFilesStep {
     said.theirs = this.theirLibrary.size;
     const key = this.wire.report.peer?.installKey;
     const note = opt.keep.noteLibraryHeld;
-    if (key && note) await this.wire.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
+    // A join's list names only the work the inviter gave this newcomer, and key words (`JOIN_WORK_SET_ABILITY`), which it
+    // all takes: kept as everything that phone holds, a download's list from it read the rest as missing (Carl,
+    // 2026-12-16). With none kept, that list says nothing of what the phone holds until an ordinary session says it.
+    const workSet = opt.join?.as === 'newcomer' && !!this.wire.theirHello()?.can.includes(JOIN_WORK_SET_ABILITY);
+    if (key && note && !workSet) await this.wire.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
   }
 
   /**
