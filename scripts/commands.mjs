@@ -104,6 +104,7 @@ export const GROUPS = [
     scripts: {
       fleet: 'a fleet of phones on simulated time (docs/fleet-simulation.md)',
       'fleet:baselines': 'every fleet scenario, into docs/fleet-baselines.md',
+      'fleet:guard': 'the nightly fleet runs, held to scripts/fleet/expected.json (--update to accept)',
       'bench:core': 'the fold, the views and snapshots in core',
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",
