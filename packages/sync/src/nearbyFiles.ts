@@ -152,7 +152,7 @@ export interface NearbyFilesPort {
   readonly client: Pick<SyncClient, 'getState' | 'passageLines' | 'nearbyMeta' | 'writeNearbyMeta'>;
   readonly plan: Pick<LanguageFiles, 'plan' | 'sizeOf'>;
   /** The passages kept offline: asked of this person, worked in, or chosen. */
-  scope(): Promise<Set<string>>;
+  scope(): Promise<ReadonlySet<string>>;
   /** Level 1 for the scope now: files the server still has that no kept passage needs, largest first. */
   level1(): Promise<{ hash: string; format: string }[]>;
   closed(): boolean;
