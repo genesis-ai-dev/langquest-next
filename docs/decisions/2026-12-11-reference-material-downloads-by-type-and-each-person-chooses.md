@@ -88,3 +88,27 @@ type split that the table cannot express; admins ask to force a type onto
 every phone (then "always" comes back for that type); or a publisher asks
 that its files not pass between phones (then that item says it may be kept
 and not passed on, as Bible Brain's do).
+
+Amended (2026-12-16, Carl Sauder): Stop keeping frees nothing at the tap,
+Bible recordings included. As built, Stop keeping (a book's or a passage's)
+asked the sources to free the Bible recordings no kept passage wanted, as
+taking an item out of a kept book's list does. So a passage let go and
+downloaded again fetched its Bible audio again every time, while its other
+files stayed. That went against
+`2026-11-20-a-book-has-its-own-download-button.md` (amended 2026-11-23),
+where Carl chose that Stop keeping deletes nothing at the tap and its sheet
+says what it lets go is cleared when the device needs room. Only taking an
+item or type out of what is kept frees its recordings now.
+
+Amended (2026-12-16, Carl Sauder): a teammate's phone says the size of each
+library file it holds. After a join and a session with the phone that let
+them in, a newcomer's download list from that phone still said "Size not
+known yet" for Study guides and Notes and dictionaries: FIA names its
+guides' and key words' files without a size, the newcomer had never asked
+the server for its averages, and it asks a teammate for sizes only of the
+documents it lacks, while a join brings them all. The phone holding the
+files knows their real sizes, so with a new ability, `lib-held-sizes`, each
+`lib-held` says each file's size beside it and the other phone keeps them
+with that phone's list. Only when both phones name it; an older phone's
+list is kept as before, and a file nobody can size still says so.
+

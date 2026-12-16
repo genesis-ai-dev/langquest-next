@@ -3679,7 +3679,10 @@
       "lowResMap": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili.",
       "lowResFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Filamu hii bado haina nakala ndogo.",
       "lowResMapFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili. Filamu hii bado haina nakala ndogo.",
-      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu."
+      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu.",
+      "zoomOpen": "Fungua {{title}} kwenye skrini nzima",
+      "zoomOpenHelp": "Hufungua picha kwenye skrini nzima. Bana kwa vidole viwili ili kukuza. Gusa mara mbili ili kukuza au kupunguza.",
+      "zoomCloseHelp": "Hufunga picha."
     },
     "glossary": {
       "sub": "Faharasa · {{source}}",
@@ -4796,8 +4799,10 @@
       "downloadButton": "Pakua",
       "downloadButtonSize": "Pakua · {{size}}",
       "keepTitle": "Pakua {{name}} kwa matumizi nje ya mtandao?",
-      "keepWhat_one": "Rekodi za kifungu {{count, number}}",
-      "keepWhat_other": "Rekodi za vifungu {{count, number}}",
+      "keepWhat_one": "Rekodi za timu yako za kifungu {{count, number}}",
+      "keepWhat_other": "Rekodi za timu yako za vifungu {{count, number}}",
+      "keepButton": "Hifadhi kwa matumizi nje ya mtandao",
+      "keptToast": "{{name}} imehifadhiwa kwa matumizi nje ya mtandao. Rekodi mpya huja kadiri zinavyotengenezwa.",
       "keepRoom": "Kifaa hiki kina nafasi ya {{room}}.",
       "keepSizeUnknown": "Ukubwa wake haukuweza kuhesabiwa sasa.",
       "keepHereAlready": "Rekodi zake tayari ziko kwenye kifaa hiki.",
@@ -8657,7 +8662,14 @@
     "needsConnection": "Inahitaji mtandao",
     "here": "Kwenye kifaa hiki",
     "unknown": "Ukubwa bado haujulikani",
+    "about": "Takriban {{size}}",
+    "each": {
+      "show": "Onyesha kila kimoja",
+      "hide": "Ficha kila kimoja",
+      "help": "Huonyesha kila kimoja na ukubwa wake na swichi yake, au huvikunja chini ya jumla."
+    },
     "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
+    "allOff": "Upakuaji wako ujao pia utaanza na hivi vyote vimezimwa, na vifungu unavyofanyia kazi hupakuliwa na rekodi zake tu.",
     "change": {
       "button": "Kinajumuisha nini",
       "help": "Hufungua orodha ya vitu ambavyo vifungu hivi huhifadhi kwenye kifaa hiki, ili kuongeza au kuondoa.",

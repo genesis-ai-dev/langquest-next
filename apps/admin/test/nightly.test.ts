@@ -36,7 +36,15 @@ describe('the line each nightly suite leaves', () => {
     expect(line('Web UI suite', { ran: null, passed: null, broke: '16 tests failed, which is one cause: 100%, it seems.', issues: [{ id: 'LAN-7', url: null }] }))
       .toMatchObject({ failed: true, broke: '16 tests failed, which is one cause: 100%, it seems.', issues: [{ id: 'LAN-7' }] });
     expect(line('Fleet simulation', { ran: null, passed: null, ok: true, broke: null })).toMatchObject({ ran: null, failed: false, broke: null });
-    expect(line('Mutation tests on core', { ran: null, passed: null, ok: false, broke: null })).toMatchObject({ failed: true, broke: null });
+    expect(line('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null })).toMatchObject({ failed: true, broke: null });
+    expect(line('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null })).not.toHaveProperty('detail');
+  });
+
+  it("reads back what a suite says beyond passing (the mutation scores), apart from its issues", () => {
+    const a = annotation(nightNotice('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null,
+      detail: 'Core 70% (−4.2 since 2026-12-14; floor 72%). Fell 5 points or more: changes.ts 47.8% → 40.1% (core).', issues: [{ id: 'LAN-9', url: null }] }));
+    expect(parseLine(a.title, a.message)).toEqual({ suite: 'Mutation tests on core and sync', ran: null, passed: null, failed: true, broke: null,
+      detail: 'Core 70% (−4.2 since 2026-12-14; floor 72%). Fell 5 points or more: changes.ts 47.8% → 40.1% (core).', issues: [{ id: 'LAN-9', url: null }] });
   });
 
   it("reads each phone's line as the phone reporter writes it", () => {

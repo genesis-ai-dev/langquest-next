@@ -223,10 +223,16 @@ read the documents first.
   request's documents.
 - **The server keeps each document's size** (`library_document_sizes`). A
   document is named by its hash and never changes, so it is worked out once.
-  The Worker's ten-minute run takes a batch of documents with no size
-  (`server/librarySizes.ts`), and for a file the document names by hash
+  The Worker's ten-minute run takes up to ten batches of 60 documents with no
+  size, one after another (`server/librarySizes.ts` `sizeLibraryRun`, about
+  86,000 a day), and for a file the document names by hash
   without a size it looks in the file store, under each organization that
-  reads the document and then LangQuest's copy. `npm run library:sizes` does
+  reads the document and then LangQuest's copy: up to 4,000 look-ups a run,
+  six at a time (`RUN_LOOKUPS`; a document whose files name no size takes
+  about 20). Its job run says what it sized, the look-ups it made and the
+  files they found, and how many documents are left (`worker_cron`'s
+  `documentsSized`, `sizeLookups`, `sizeFound`, `documentsLeft`, -1 when the
+  count failed). `npm run library:sizes` does
   the same at once without the file store, after a seed; the local stack runs
   it after its library step (`scripts/local-db.mjs`), since nothing fires the
   Worker's ten-minute run locally. A new version of
@@ -269,20 +275,77 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   documents first (four rounds at most). `listParts` sums the sizes by item
   and type, from the server's table for documents the phone lacks and with
   `documentSizeOf` for those it holds, leaving out the files already here.
-  `listRows` makes the rows: a type with one item is one row, a type with
+  A type an item has files of for the passages keeps its row once all of
+  them are here, and says "On this device": before 2026-12-16 a kept book's
+  "What it includes" dropped Bible audio and Videos once they had come, so
+  it listed less than its download had and neither could be turned off
+  (Carl, 2026-12-16). `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
-  the admins offer.
+  the admins offer. A type's own row says what its items switched on come
+  to, and with none on, what turning it on adds. A type with several items
+  shows its total alone: each item folds under it, a tap away ("Show each
+  one", `ContentRows.tsx`; Carl, 2026-12-15).
 - **A row without a switch** is a Bible a licence keeps online ("Plays
-  online only"). A Bible Brain Bible FCBH lets phones keep has a switch
-  and no size, since its size is not known before it comes: its row says
-  "Size not known yet". That is a person's own pick the Worker last said
+  online only"). A Bible Brain Bible FCBH lets phones keep has a switch,
+  and its size comes from the Worker (Bible Brain's sizes, below). That is
+  a person's own pick the Worker last said
   may be kept, and one of LangQuest's editions from Bible Brain whose
   document says `offline: 'allowed'`, which the seed wrote when FCBH's
-  `/download` allowed its text and audio.
+  `/download` allowed its text and audio. A Bible Brain Bible whose filesets
+  are known (an edition's document, a pick this phone has seen) is listed
+  only in the types it has for the passages' testament and books: one whose
+  recordings are of the New Testament alone lists its text alone for
+  Genesis, and a Bible with nothing of the passages is not listed. Once
+  every chapter the passages are in is kept (its text read, its recording
+  in the reference audio index), its row says "On this device".
 - **A row's size** is what is still to fetch and is known, alone: where some
   of its files have no size it never says "or more" (Carl, 2026-12-14), and
-  where nothing of it is known it says "Size not known yet". A size under
-  1 KB is said as 1 KB (`rowSizeWords`).
+  where nothing of it is known it says "Size not known yet". A size worked
+  out rather than listed says "About" (a Bible Brain Bible's text; Carl,
+  2026-12-15). A size under 1 KB is said as 1 KB (`rowSizeWords`).
+- **A document already on the phone** counts none of its text, and of its
+  files those the phone lacks at the size the document names. Where it names
+  none, the list asks the server too (`library_sizes`): a copy LangQuest
+  keeps is as large as the average of what the server's pass sized of that
+  part of the document, and the row says "About" (`heldDocSize`,
+  `study/contentListModel.ts`; 2026-12-16). FIA's key words seeded on
+  2026-12-03 name LangQuest's copies without their sizes, and the list reads
+  a key-word list to make itself, so before this their row always said "Size
+  not known yet". Where the phone counts every file the server did, the
+  server's size is taken as it is. A file named only by its address keeps no
+  size, and offline nothing is asked.
+- **The sheet's own size and button** (`KeepSheet`,
+  `apps/mobile/src/sync/offline.tsx`; Carl, 2026-12-15). The size said large
+  is the team's own files the passages need and the phone lacks
+  (`LanguageSession.offlineCost`), under "Your team's recordings for N
+  passages": a type's switch never changes it, since no library material is
+  in it. The button says the download's size, recordings and what is
+  switched on together. Where nothing would come now (no recordings to
+  fetch, and nothing switched on left to fetch or of unknown size) it says
+  "Keep for offline": the passages are kept, so their recordings come as
+  they are made, no download sheet follows, and a toast says so
+  (`keepConfirm`, `apps/mobile/src/sync/offlineModel.ts`). Download remembers
+  the sheet's choice, so with every switch off the list says the next
+  download starts that way and the person's own passages come with their
+  recordings only (`listAllOff`); the list from a teammate's phone says the
+  same. The book's own Download button, which opens the sheet, says the
+  same size as the sheet's Download, from the list worked out with the size
+  under the choice the sheet starts from, and no size until both are known
+  (`groupButtonSize`). An outline section's mark says no size, so its list
+  is still worked out at the first tap.
+- **Bible Brain's sizes.** LangQuest keeps none of FCBH's content, so a
+  Bible Brain Bible's size is asked of the Worker when the list is worked
+  out, one book and type at a time, for the chapters not on the phone
+  (`bibleBrainBooks`, `contentList.ts` `bibleBrainSizesFor`). Its
+  recordings are exact: FCBH's `/download` lists a book's files with their
+  sizes in one call (`/api/bible/sizes/audio`). Its text is about: FCBH
+  lists no size for text, so the Worker measures the book's first chapter
+  as a phone keeps it (`/api/bible/sizes/text`), and each chapter counts as
+  that, verse for verse where the template's numbering says how many verses
+  it has (`bibleBrainSizes`). The phone keeps both answers a week, so a list
+  worked out offline still says them. A book the Worker cannot answer for
+  (no connection, nothing of it on Bible Brain) has no size, as before.
+  Decision: `docs/decisions/2026-12-15-bible-brain-sizes-before-download.md`.
 - **What follows the choice.** Each fetcher asks, a passage at a time,
   whether the type is offered (`contentTypeOffered`) and the passage's
   choice includes it: reference audio and Bible text
@@ -300,7 +363,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   under it. A wide screen always shows it
   (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
-  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  `keysToFree`); nothing is freed unasked. Stop keeping, a book's or a
+  passage's, asks nothing: what it lets go, Bible recordings too, stays
+  until the device needs room, as its sheet says. Freeing them there made a
+  book downloaded again fetch its Bible audio again (Carl, 2026-12-16).
+  Guide files and videos that no
   kept passage needs are cleared by the rule they already had
   (`docs/blobs.md`, Cache eviction).
 - **Sync and offline** shows the remembered choice and changes it
@@ -320,9 +387,14 @@ of Sam's phone when the sheet opens. `teammateListParts`
 twice, once for what this phone lacks and once for what of that Sam's phone
 holds, and `fromTeammate` joins them:
 
-- A document this phone holds names its files. Those not here are still to
-  fetch, and Sam's phone has the ones its last `lib-held` named
-  (`nearbyLibHeld`, `docs/nearby-sync-plan.md` 5.12).
+- A document this phone holds names its files, and of a key-word list or a
+  set of pictures only those of the passages' chapters, as the server's list
+  counts them (`passageFiles`). Those not here are still to fetch, and Sam's
+  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  join, whose `lib-held` names only the work it was given: until an ordinary
+  session with Sam's phone says what it holds, each row keeps its switch and
+  says what is still to fetch.
 - A document this phone lacks, because its person left the item out, is
   known by what Sam's phone said of it in an earlier session (`doc-sizes`,
   `docs/nearby-sync-plan.md`, What a person left out).
@@ -330,7 +402,14 @@ holds, and `fromTeammate` joins them:
 A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
-between phones (Bible Brain's recordings). A part nothing here can size (the
+between phones (Bible Brain's text and recordings). Files Sam's phone holds
+whose size nothing here says (FIA's guides and key words name none) take
+the size Sam's phone said each is on it, beside its `lib-held`
+(`lib-held-sizes`, `docs/nearby-sync-plan.md` 5.12; Carl, 2026-12-16: a
+newcomer let in offline never asked the server, so it could size none of
+them). One Sam's phone said no size of, as an older build says none, is some
+of it, never none: the row keeps its switch and says its size is not known
+yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
@@ -396,9 +475,12 @@ online, and a teammate's phone passes each of them on by hash:
 All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
 `setGuideFilesWanted`), so the Map counts them in the passage's files, they are fetched from
 the organization's files (LangQuest's copy where the organization has none), and Share nearby
-treats them as files a kept passage needs. The list's size for a key-word list or a set of
-pictures is still that of the whole document's files, so a download of a few passages takes
-less than its row says.
+treats them as files a kept passage needs. The download's list counts the same files: of a
+key-word list and a book of pictures, LangQuest's copies on the passages' chapters
+(`passageFiles`, `study/passageFilesModel.ts`; since 2026-12-16), so a row says what the
+download takes, not the whole document's files. A set of pictures' book is read to make the
+list, as a key-word list is; a book of notes is not, so until a passage reads it its pictures
+count for the whole book.
 
 ## Bibles from Bible Aquifer
 
@@ -501,6 +583,8 @@ organization), JSON. `503 {"error"}` when the Worker has no
 | `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`) |
 | `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`, 404 when FCBH has none |
 | `/api/bible/file/:filesetId/:book/:chapter` | the MP3 itself, for a browser to keep (decisions.md 201): only when `/download` allows the fileset (403 otherwise), streamed through and never cached |
+| `/api/bible/sizes/audio/:filesetId/:book` | `{ chapters: [{ chapter, bytes }] }`: each chapter's recording size, the first file FCBH's `/download/{fileset}/{book}` lists for it (one call, kept a week); a file with no size is left out. 403 when `/download` refuses the fileset, 404 when it has nothing of the book |
+| `/api/bible/sizes/text/:filesetId/:book` | `{ sample: { chapter, verses, bytes } }`: the book's first chapter as the `text` route answers it, in UTF-8 bytes, and its verses, for a list to say each chapter's size about |
 
 A browser cannot read FCBH's or OpenBible's links itself (the page's content
 security policy), so it keeps a library source's audio through

@@ -237,10 +237,13 @@ export class SyncClient<S = LanguageState> {
         // checkpoint dropped or from another reducer) they are not to be trusted.
         await this.commit({ kept: { ...this.stream(), clear: true }, meta: { [this.lines.owedKey()]: '', ...(this.fill?.clear() ?? {}) } });
       }
-      if (this.kept && this.lines && snapshot && holdsKept(snapshot.state)) {
+      if (this.kept && this.lines && snapshot && this.checkpoints.whole(snapshot.reducerVersion) && holdsKept(snapshot.state)) {
         // A checkpoint from before the language kept records on disk: move them there once, with a checkpoint without them.
-        // Every checkpoint keeps the entries whose passage cannot be found yet; with only those, there is nothing to move,
-        // and working out every line again on each open would cost a big language seconds.
+        // Only its tag says so. A kept checkpoint keeps the entries whose passage it could not find; one may be found now
+        // (a withdrawal whose review went to disk in the same write), and reading that one as the whole language replaced
+        // every kept row with it (2026-12-15). Such entries stay in memory until a checkpoint places them.
+        // A whole checkpoint with only unplaceable entries has nothing to move, and working out every line again on each
+        // open would cost a big language seconds.
         // It holds the whole language, so rows left on disk from before (a build rolled back and forward again) are
         // older than it: they are replaced, not combined in, in the same write as the checkpoint that leaves them out.
         const split = await this.kept.split(snapshot.state, { whole: true });
@@ -1951,6 +1954,8 @@ export class SyncClient<S = LanguageState> {
   /** The local log as the sync status screen shows it. */
   async inspect(): Promise<SyncInspection> {
     const { orgId, streamId } = this.opts;
+    // Read before the rows: when it is 0, every write queued before this call is in them.
+    const saving = this.writer.size;
     const [pending, rejected, nearby, total, cursor, checkpointSeq] = await Promise.all([
       this.opts.store.pending(orgId, streamId),
       this.opts.store.rejected(orgId, streamId),
@@ -1959,7 +1964,7 @@ export class SyncClient<S = LanguageState> {
       this.opts.store.cursor(orgId, streamId),
       this.checkpoints.checkpointSeq()
     ]);
-    return { pending, rejected, nearby, total, cursor, checkpointSeq };
+    return { pending, rejected, nearby, total, cursor, checkpointSeq, saving };
   }
 
   /**

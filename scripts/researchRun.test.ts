@@ -168,7 +168,8 @@ describe('the twins team', () => {
   });
 
   it('gives no session the web, a shell or the Agent tool, and fits its roles inside the step', () => {
-    expect(TWINS_TOOLS).toEqual(['Read', 'Glob', 'Grep', 'Write']);
+    // No web; its shell runs only the production read and the Linear read (Caleb Koster, 2026-12-15).
+    expect(TWINS_TOOLS).toEqual(['Read', 'Glob', 'Grep', 'Write', 'Bash(node /srv/research/tools/prod-read.mjs:*)', 'Bash(node /srv/research/tools/linear.mjs:*)']);
     expect(TWINS_LEAD.plan.minutes + TWINS_SCOUT.sonnet.minutes + TWINS_LEAD.check.minutes).toBeLessThanOrEqual(TWINS_MINUTES);
     // The step's 42 minutes hold the search and the script's own work around it.
     expect(TWINS_MINUTES).toBeLessThan(42);

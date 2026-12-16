@@ -39,3 +39,8 @@ go to the agent team (`.agents/skills/user-issues/SKILL.md`):
 Reverse if: the watch's first card proves as clear as the manager's (then the
 second write costs a run for nothing), or admins want to see the watch's
 first words beside the manager's.
+
+Amended (2026-12-15, Caleb Koster): the Merge button is on every card whose
+fix waits on a developer, with pictures or without them, and the card says
+what the fix changes for people above it
+(`docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md`).

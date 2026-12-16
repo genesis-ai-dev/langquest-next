@@ -15,9 +15,11 @@
 //                                              in Linear (with the pull request that fixed each, when named);
 //                                              then what is new (watch.json), with what came with it in
 //                                              <dir>/evidence (each problem's screenshot and picture, its phones'
-//                                              records), and the team's issues in Linear (linear.json); writes
-//                                              look=<n> and grew=<n> to GITHUB_OUTPUT
-//   node scripts/user-issues.mjs file <dir>    decisions.json, as Claude wrote it: a Linear issue for each new
+//                                              records), the team's issues in Linear (linear.json), and the issues
+//                                              other agents filed that the watch does not know yet (others.json);
+//                                              writes look=<n>, grew=<n> and others=<n> to GITHUB_OUTPUT
+//   node scripts/user-issues.mjs file <dir>    each issue of others.json as a kind filed under its own issue;
+//                                              decisions.json, as Claude wrote it: a Linear issue for each new
 //                                              problem, assigned to USER_ISSUES_ASSIGNEE when set (none today), and a comment on each
 //                                              issue the team already had (reopened when it was closed) and on
 //                                              each that more people hit since; then tells the Worker what was
@@ -56,10 +58,11 @@ import { fileURLToPath } from 'node:url';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
 import { isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
 import { ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, modeHere, pictureOf, PICTURES, planNext, planOf, PROBE_TEST, readsOf, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, withTry } from './agent-team.mjs';
-import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
+import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComment, isObj, ISSUE_ID, issueDescription, knownComment, lookedOf, agentIssueLooked, agentIssuesToAdd, nightlyNoResult, noteReopenComment, openState, plural, prioritiesToSend, redact, statesToSend, text } from './user-issues-text.mjs';
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
+import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
 import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
@@ -116,8 +119,19 @@ async function fetchWatch(dir) {
   if (watch.look.length) watch = { ...watch, look: withEvidence(watch.look, await fetchEvidence(dir, evidencePlan(watch.look))) };
   writeFileSync(join(dir, 'watch.json'), JSON.stringify(watch, null, 2));
   const busy = watch.look.length > 0 || watch.grew.length > 0;
-  const issues = busy ? await linearClient(linearKey()).issues(new Date(Date.now() - LINEAR_DAYS * 86_400_000).toISOString()) : [];
+  // Must the strategist make a new plan of the issues that wait (docs/agent-team.md "The strategist's plan")? Only when
+  // the Worker can keep one (`strategy` is there after its migration). It reads the titles and cards from linear.json.
+  const plan = Object.hasOwn(watch, 'strategy') ? needsPlan({ plan: watch.strategy, order: watch.order }) : { yes: false, why: 'the Worker cannot keep a plan yet' };
+  const issues = busy || plan.yes ? await linearClient(linearKey()).issues(new Date(Date.now() - LINEAR_DAYS * 86_400_000).toISOString()) : [];
   writeFileSync(join(dir, 'linear.json'), JSON.stringify({ issues }, null, 2));
+  // The issues other agents filed that the watch does not know yet (docs/agent-team.md "Issues other agents found"):
+  // the nightly tests' failures and Ask Claude's findings. One read of Linear each run; the step `file` adds each as a
+  // kind, so the fix team takes it. A failed read waits for the next run.
+  const others = agentIssuesToAdd(await linearClient(linearKey()).agentIssues().catch((e) => {
+    console.log(`::warning::could not read the issues other agents filed in Linear (${e instanceof Error ? e.message : e}); they come next run`);
+    return [];
+  }), watch.issues);
+  writeFileSync(join(dir, 'others.json'), JSON.stringify({ issues: others }, null, 2));
   const notes = Array.isArray(watch.notes) ? watch.notes.length : 0;
   const research = Array.isArray(watch.research) ? watch.research.length : 0;
   const untried = Array.isArray(watch.untried) ? watch.untried.length : 0;
@@ -126,7 +140,9 @@ async function fetchWatch(dir) {
   const waiting = Array.isArray(watch.order) ? watch.order.length : Array.isArray(watch.due) ? watch.due.length : 0;
   // The open issues whose failure is there again now: the next step saves their logs (docs/agent-team.md "The logs of the moment").
   const back = Array.isArray(watch.back) ? watch.back.length : 0;
-  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back });
+  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back, others: others.length, plan: plan.yes ? 'yes' : 'no' });
+  console.log(`watch: the strategist ${plan.yes ? 'makes a new plan' : 'keeps its plan'}: ${plan.why}`);
+  if (others.length) console.log(`watch: ${others.length} issues other agents filed are new to the watch: ${others.map((i) => i.identifier).join(', ')}`);
   if (back) console.log(`watch: the failure of ${back} open issue kinds is there again now: ${watch.back.map((b) => `${b.key} (${b.issue})`).join(', ')}`);
   if (waiting) console.log(`watch: ${waiting} issues wait in the order for the fix team`);
   if (untried) console.log(`watch: ${untried} open issues Claude never tried wait for room in the fix jobs`);
@@ -283,6 +299,24 @@ async function file(dir) {
   }
   // An admin's instruction goes first (docs/agent-team.md "Which issue Claude takes first").
   const noted = off ? { fixes: [], taken: [] } : notesToTake(watch.notes, []);
+  // The issues other agents filed that the watch does not know yet: each a kind of its own, filed under its issue, so
+  // the fix team takes it in the order, as any other issue (docs/agent-team.md "Issues other agents found"). A nightly
+  // flow that has no result (the phone's test driver stopped) says nothing about the app: it stays out.
+  const othersPath = join(dir, 'others.json');
+  for (const i of existsSync(othersPath) ? agentIssuesToAdd(readJson(othersPath).issues, watch.issues) : []) {
+    try {
+      const full = await api.full(i.identifier);
+      if (!full) continue;
+      if (nightlyNoResult(full.description)) {
+        console.log(`${i.identifier}: a nightly flow with no result (the phone's test driver stopped); left to the test machine`);
+        continue;
+      }
+      looked.push(agentIssueLooked({ ...i, url: full.url || i.url }));
+      console.log(`${i.identifier}: filed by another agent (${agentIssueLooked(i).key.split(':')[0]}), added for the fix team`);
+    } catch (e) {
+      console.log(`::warning::could not read ${i.identifier} (${e instanceof Error ? e.message : e}); it comes next run`);
+    }
+  }
   // What was done goes back first, also when some of it failed, so it is not done twice: then the new issues are in the order.
   if (looked.length || grew.length || opened.length || noted.taken.length || diagrams.length || priorities.length) {
     const done = await call('POST', { sha: headSha(), runUrl: run, looked, grew, states: opened, notes: noted.taken.map((n) => ({ id: n, taken: true })), diagrams, priorities });
@@ -377,6 +411,21 @@ export function newFixCommit(message, run = git) {
   }
 }
 
+/**
+ * An issue's group in the strategist's plan, as the Worker sends it with the notes (groupOf), with the title of each
+ * other issue that is still open in Linear; null when none is open, or Linear cannot be read.
+ */
+export async function groupFor(group, read = (ids) => linearClient(linearKey()).states(ids)) {
+  if (!isObj(group) || !Array.isArray(group.others)) return null;
+  const ids = group.others.filter((i) => ISSUE_ID.test(String(i))).slice(0, 40);
+  if (!ids.length) return null;
+  const states = await Promise.resolve().then(() => read(ids)).catch(() => null);
+  if (!Array.isArray(states)) return null;
+  const others = ids.map((i) => states.find((x) => x?.identifier === i)).filter((x) => x && !isClosedState(x.state)).map((x) => ({ identifier: x.identifier, title: redact(text(x.title)) }));
+  if (!others.length) return null;
+  return { lead: text(group.lead) || null, area: text(group.area) || null, guess: text(group.cause) || null, others };
+}
+
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
@@ -443,7 +492,11 @@ async function fixContext(dir, id) {
   }
   // How the admins decide, so the manager chooses as they would (CHOICES).
   const choices = choicesOf(notes?.choices);
-  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}) }, null, 2));
+  // The issue's group in the strategist's plan: the open others, with their titles, for the manager to prove whether
+  // its change takes them away too (docs/agent-team.md "The strategist's plan"). The strategist's cause is a guess.
+  const group = await groupFor(notes?.group);
+  if (group) console.log(`${id}: in a group of the strategist's plan with ${group.others.map((o) => o.identifier).join(', ')}`);
+  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}), ...(group ? { group } : {}) }, null, 2));
   if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
 }
@@ -1029,6 +1082,31 @@ const fromOf = (n) => (text(n?.thread) ? { from: 'thread', thread: text(n.thread
  * NOTE_TEXT (scripts/fix-team.mjs note), and this sends them to the Worker, which keeps them as a note of the login
  * that dispatched the run. The rest of the run then takes it as it takes an admin's. Only the issue goes in the log.
  */
+/**
+ * The strategist (docs/agent-team.md "The strategist's plan"): one call to Claude, with no tools, reads the issues that
+ * wait for the fix team (their titles, the first lines of their cards and the order's facts) and groups the ones that
+ * look like one cause, the lead of each first. The Worker keeps the plan; the order reads it from the next run. A
+ * failed call or a plan the Worker refuses leaves the order as it was.
+ */
+async function strategy(dir) {
+  const watch = readJson(join(dir, 'watch.json'));
+  const need = Object.hasOwn(watch, 'strategy') ? needsPlan({ plan: watch.strategy, order: watch.order }) : { yes: false, why: 'the Worker cannot keep a plan yet' };
+  if (!need.yes) {
+    console.log(`the strategist keeps its plan: ${need.why}`);
+    return;
+  }
+  const token = String(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? '');
+  if (!token) throw new Error('the strategist needs CLAUDE_CODE_OAUTH_TOKEN');
+  const linearPath = join(dir, 'linear.json');
+  const linear = existsSync(linearPath) ? (readJson(linearPath).issues ?? []) : [];
+  const made = await askStrategist({ order: watch.order, linear, token });
+  const done = await call('POST', { runUrl: runUrl(process.env), plan: made }, '?strategy=1');
+  if (done?.kept !== true) throw new Error('the Worker did not keep the plan');
+  // Only ids, areas and counts in this public log: the plan's lines are on the ops dashboard.
+  console.log(`the strategist made a new plan (${need.why}).`);
+  console.log(planSummary(made));
+}
+
 async function threadNote() {
   const issue = String(process.env.NOTE_ISSUE ?? '').trim();
   const words = String(process.env.NOTE_TEXT ?? '').trim();
@@ -1037,7 +1115,7 @@ async function threadNote() {
   console.log(`${issue}: a Claude thread's note kept (${text(done?.id).slice(0, 36)})`);
 }
 
-const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-lost': fixLost, 'fix-paths': fixPaths, 'fix-open': fixOpen };
+const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, strategy, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-lost': fixLost, 'fix-paths': fixPaths, 'fix-open': fixOpen };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, id] = process.argv.slice(2);

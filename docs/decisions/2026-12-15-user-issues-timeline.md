@@ -47,3 +47,28 @@ the steps hold the same facts.
 
 Reverse if: admins never open the timeline, or the bars and the cards' pills
 disagree often enough that the page would need a stored record of each pill.
+
+Amended (2026-12-15, Caleb Koster): Caleb asked for the Timeline, not the
+Cards, as the view the page opens with, and for the last week, not All, as
+the first zoom. The page now opens on the Timeline with "1 week" on screen
+and the newest time at the right; "1 week" joins the zoom buttons between
+"2 weeks" and "3 days". The browser still keeps the admin's choice of Cards
+or Timeline, under a new name (`lq-issue-view2`), so a Cards chosen while
+the cards were the first view does not hide the timeline once.
+
+Amended (2026-12-16, Caleb Koster): after Caleb merged a fix from an issue's
+card, the timeline showed the new state only in a thin part at the bar's end,
+so he had to zoom in to see that the issue no longer waited on him. Each
+issue's name on the timeline now starts with a pill of its state now, in the
+card pill's words and the bar's colour, and the arrow at an open bar's end
+has that colour. The name stays at the left of the screen while its bar goes
+on there, so the state shows at every zoom. The bars are as they were.
+
+Amended (2026-12-16, Caleb Koster): Caleb asked for a way to find an issue
+from the timeline. A find box now sits over the timeline. While it holds a
+word, the timeline shows only the issues whose LAN number, title or card has
+every word typed, from every tab, and the box says how many it found. A
+search finds an issue in any state, so a closed issue shows while the open
+tab is chosen. When no issue found is on the screen, the timeline moves to the
+newest one; Enter opens the card when the search finds one issue. The tabs,
+the zoom and the bars are as they were.

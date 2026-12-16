@@ -29,7 +29,7 @@ export const JARGON = ['oidc', 'sql', 'rpc', 'regex', 'payload', 'json', 'yaml',
   'digest', 'dependabot', 'toolchain', 'debian', 'dockerfile'];
 
 /** The fields of what Claude writes that a person reads on a card, which the command line checks by default. */
-export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'plain', 'answer', 'caption'];
+export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'solution', 'proven', 'notProven', 'causeProof', 'plain', 'answer', 'caption'];
 
 /**
  * The most words on the face of a user issue's card: Wrong, Cause, Also found, Next and Claude's choice together
@@ -37,21 +37,57 @@ export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'sol
  */
 export const CARD_FACE_WORDS = 150;
 
-/** The verdicts of a manager who proved the cause: its card says the cause (docs/card-words.md, "Find, prove and explain the cause"). */
+/**
+ * The face of a card (docs/card-words.md "The face of a card", apps/admin/src/pageFace.ts FACE_LIMITS): the dashboard
+ * shows the title and only the FIRST sentence of `problem`, `known` and `solution` (a research item: the first and the
+ * last sentence of `why`), each as one line; the rest is under Details (Caleb Koster, 2026-12-16, on LAN-295: "max
+ * digestibility"). Readers understand more than 90% of a 14-word sentence, and 25 words is hard (GOV.UK). `first`:
+ * the most words in such a sentence; `title`: in a title; `line` and `face`: in one line and in the whole face as the
+ * page draws it, with its own So far and What to do.
+ */
+export const FACE_LIMITS = { first: 20, title: 12, line: 25, soFar: 45, face: 110 };
+/** The lines whose first sentence the face shows. */
+export const FACE_FIELDS = ['problem', 'known', 'solution'];
+
+/**
+ * What in a line whose first sentence stands on the face breaks the standard: that sentence has more than
+ * FACE_LIMITS.first words, or is too short to say the point. Empty when it keeps it.
+ */
+export function firstSentenceProblems(text, { which = 'first' } = {}) {
+  const all = sentencesOf(text);
+  const s = which === 'last' ? all.at(-1) : all[0];
+  if (!s) return [];
+  const n = wordsOf(s).length;
+  const name = which === 'last' ? 'The last sentence' : 'The first sentence';
+  if (n > FACE_LIMITS.first) return [`${name} has ${n} words, and the card's face shows only it. Use ${FACE_LIMITS.first} or fewer, and say the whole point in it; put the rest after it.`];
+  if (n < 4) return [`${name} has ${n} words, and the card's face shows only it. Say the whole point in one sentence of 4 to ${FACE_LIMITS.first} words.`];
+  return [];
+}
+
+/** The verdicts of a manager who found a cause, or no bug: its card says the cause (docs/card-words.md, "Find, prove and explain the cause"). */
 const PROVEN = ['fix', 'review', 'decision', 'not_a_bug'];
 
 /**
- * What the card of an issue manager who proved the cause lacks (docs/card-words.md, "Find, prove and explain the cause"):
- * the card itself, its cause line (`known`), the proof in numbers in it, and a face short enough to read at once.
+ * What the card of an issue manager lacks (docs/card-words.md, "Find, prove and explain the cause"): the card itself,
+ * its cause line (`known`), the proof in numbers in it, a face short enough to read at once, and the proof of the
+ * cause (`causeProof`) exactly when the manager proved it. The card says "Cause · proven" only with that proof, never
+ * from the verdict (Caleb Koster, 2026-12-15, on LAN-322: the card said proven, and Claude on the card said not).
  */
 export function causeProblems(fix) {
-  if (!PROVEN.includes(fix.verdict)) return [];
   const card = fix.card && typeof fix.card === 'object' && !Array.isArray(fix.card) ? fix.card : null;
-  if (!card) return ['card: Missing. You proved the cause: write the card again, with the cause in `known`, as the skill\'s part "The card" says.'];
+  const causeProof = String(card?.causeProof ?? '').trim();
+  if (fix.verdict === 'unconfirmed') {
+    return causeProof ? ['card.causeProof: Your verdict says that you did not prove the cause. Leave causeProof out, or prove the cause and give the verdict that follows.'] : [];
+  }
+  if (!PROVEN.includes(fix.verdict)) return [];
+  if (!card) return ['card: Missing. You found the cause: write the card again, with the cause in `known`, as the skill\'s part "The card" says.'];
   const out = [];
   const known = String(card.known ?? '').trim();
-  if (!known) out.push('card.known: Missing. Write the cause you proved, then the proof: what the records or a test show, in numbers.');
+  if (!known) out.push('card.known: Missing. Write the cause you found, then what the records or a test show, in numbers.');
   else if (fix.verdict !== 'not_a_bug' && !/\d/.test(known)) out.push('card.known: Gives no proof in numbers. Say how many records, people, phones or versions show the cause, and since when.');
+  if (fix.verdict === 'fix' && String(card.notProven ?? '').trim()) out.push('card.notProven: The verdict fix needs a test that does what the person did. Give the verdict review, or write that test.');
+  if (fix.verdict === 'fix' && !causeProof) out.push('card.causeProof: Missing. The verdict fix needs a proven cause: say what proves it, in numbers, or give the verdict review with a plan in next.');
+  if (causeProof && !/\d/.test(causeProof)) out.push('card.causeProof: Gives no numbers. Say what you read or ran, and how many of the reported cases it explains.');
   const face = [card.problem, card.known, card.also, card.solution, fix.why].reduce((n, t) => n + wordsOf(String(t ?? '')).length, 0);
   if (face > CARD_FACE_WORDS) out.push(`card: The card shows ${face} words (problem, known, also, solution and why). Use ${CARD_FACE_WORDS} or fewer: keep one fact for each line, and put the rest under Details.`);
   return out;
@@ -156,6 +192,23 @@ export function titlePeopleProblems(title) {
  */
 export const PEOPLE_FIELDS = { problem: { letsSay: false }, why: { letsSay: true } };
 
+/** Words in the fix line that say how the fix gets in, which the card already says beside it. */
+const MERGE_TALK = /\b(merges?|merged|merging|pull request|draft fix|reviews? the change|reads? the change|waits? (for|on) a developer)\b/i;
+/**
+ * What in the fix line of the issue manager's card (fix.json card.solution) breaks the rule: the line is "What the fix
+ * changes" beside the button that merges the fix (Caleb Koster, 2026-12-15, on LAN-295). It starts from the people, as
+ * `problem` does, and says what they see after the merge, never how the fix gets in. Only for a verdict with a change.
+ */
+export function fixWordsProblems(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return ['Is empty. Say what your fix changes for the people once it merges.'];
+  const out = peopleProblems(t);
+  if (MERGE_TALK.test(t)) out.push('Says how the fix gets in (a merge, a review, a wait). The card says that beside it: say only what changes for the people.');
+  return out;
+}
+/** The verdicts of fix.json that come with a change, whose card.solution is "What the fix changes". */
+const CHANGE_VERDICTS = ['fix', 'review', 'approved'];
+
 /** Whether a text keeps the standard. */
 export const plainEnough = (text, opts) => cardWordProblems(text, opts).length === 0;
 
@@ -243,8 +296,10 @@ export function researchItemProblems(item) {
   const at = (f) => `${item.tag ?? 'item'}.${f}`;
   const out = [];
   const add = (f, list) => out.push(...list.map((p) => `${at(f)}: ${p}`));
-  add('title', [...cardWordProblems(item.title, { max: 25 }), ...titlePeopleProblems(item.title)]);
+  add('title', [...cardWordProblems(item.title, { max: FACE_LIMITS.title }), ...titlePeopleProblems(item.title)]);
   add('why', cardWordProblems(item.why, { max: 100 }));
+  // The face shows the case (the first sentence) and what the person sees or loses (the last).
+  add('why', [...firstSentenceProblems(item.why), ...(sentencesOf(item.why).length > 1 ? firstSentenceProblems(item.why, { which: 'last' }) : [])]);
   if (item.decision !== 'reject') add('why', peopleProblems(item.why, { letsSay: true }));
   const ask = item.ask && typeof item.ask === 'object' ? item.ask : null;
   if (ask) {
@@ -258,13 +313,60 @@ export function researchItemProblems(item) {
   return out;
 }
 
+/**
+ * The prose of a long answer (Ask Claude, the card-questions skill): its paragraphs, with blocks of code,
+ * the rows of a table and the code marks inside a sentence taken out, as a person reads past those.
+ */
+export function answerProse(text) {
+  return String(text ?? '').replace(/```[\s\S]*?(```|$)/g, '\n\n').split(/\n\s*\n/)
+    .map((p) => p.split('\n').filter((l) => !/^\s*\|/.test(l) && !/^ {4}/.test(l)).join('\n').replace(/`[^`\n]*`/g, 'code').trim())
+    .filter((p) => /[A-Za-z0-9]/.test(p));
+}
+
+/**
+ * What in a long answer to an admin's question breaks the standard (the card-questions skill, "What you write";
+ * docs/card-words.md). An answer may run long, with steps, code and a table, so only this is checked: the first
+ * paragraph says the result in card words; the first two paragraphs name the people (PEOPLE) and their daily work
+ * (DAILY); and no sentence of the prose has more than LIMITS.sentence words. Empty when the answer keeps it.
+ */
+export function answerProblems(text) {
+  const paragraphs = answerProse(text);
+  if (!paragraphs.length) return [];
+  const out = cardWordProblems(paragraphs[0]).map((p) => `The first paragraph: ${p}`);
+  const top = paragraphs.slice(0, 2).join(' ');
+  if (!said(PEOPLE, top)) out.push('Names no person in its first two paragraphs. After the result, say who it touches: a translator, a reviewer, an admin, a partner, a developer.');
+  if (!said(DAILY, top)) out.push('Names no daily work in its first two paragraphs. Say what that person does or owns that goes wrong: recordings, reviews, a download, an account.');
+  const long = paragraphs.slice(1).flatMap(sentencesOf).map((s) => [s, wordsOf(s).length]).filter(([, n]) => n > LIMITS.sentence);
+  for (const [s, n] of long.slice(0, 5)) out.push(`A sentence has ${n} words ("${s.slice(0, 60)}..."). Use ${LIMITS.sentence} or fewer: one fact in each sentence.`);
+  if (long.length > 5) out.push(`${long.length - 5} more sentences have more than ${LIMITS.sentence} words.`);
+  return out;
+}
+
+/**
+ * What in a change Claude found and sends to the fix team (`fix` in an answer of the card-questions skill) breaks
+ * the standard: a title of an issue that names the people, and a problem that starts from them.
+ */
+export function foundFixProblems(fix) {
+  if (!fix || typeof fix !== 'object' || Array.isArray(fix)) return ['Is not an object with a title and a problem.'];
+  const out = [];
+  if (!String(fix.title ?? '').trim()) out.push('title: Missing.');
+  else out.push(...[...cardWordProblems(fix.title, { max: FACE_LIMITS.title }), ...titlePeopleProblems(fix.title)].map((p) => `title: ${p}`));
+  if (!String(fix.problem ?? '').trim()) out.push('problem: Missing.');
+  else out.push(...[...cardWordProblems(fix.problem), ...peopleProblems(fix.problem)].map((p) => `problem: ${p}`));
+  return out;
+}
+
+/** The answers of the card-questions skill (answers.json, web-answers.json): a list of { id, answer }. */
+export const isAnswersFile = (value) => Array.isArray(value) && value.length > 0
+  && value.every((a) => !!a && typeof a === 'object' && typeof a.id === 'string' && typeof a.answer === 'string');
+
 /** Every string in a JSON value under one of the fields, with its place ("file[0].problem"). */
 export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   if (Array.isArray(value)) return value.flatMap((v, i) => cardTexts(v, fields, `${at}[${i}]`));
   if (!value || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([k, v]) => {
     const where = at ? `${at}.${k}` : k;
-    if (typeof v === 'string' && fields.includes(k)) return [{ where, text: v, max: k === 'title' ? 20 : LIMITS.line }];
+    if (typeof v === 'string' && fields.includes(k)) return [{ where, text: v, max: k === 'title' ? FACE_LIMITS.title : LIMITS.line, face: FACE_FIELDS.includes(k) }];
     return cardTexts(v, fields, where);
   });
 }
@@ -277,16 +379,27 @@ export const isFixFile = (value) => !!value && typeof value === 'object' && !Arr
  * default), each line of PEOPLE_FIELDS starts from the people too.
  */
 export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}) {
+  // Ask Claude's answers are long: answerProblems checks them, and the change each sends to the fix team.
+  if (isAnswersFile(value)) {
+    return value.flatMap((a, i) => [...answerProblems(a.answer).map((p) => `[${i}].answer: ${p}`),
+      ...(a.fix == null ? [] : foundFixProblems(a.fix).map((p) => `[${i}].fix.${p}`))]);
+  }
   const fix = isFixFile(value);
   // The issue manager's `why` stands on the card under "Claude needs your choice" or the reason it waits: card words,
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
   const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
-  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
+  // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
+  // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").
+  const fixLine = fix && CHANGE_VERDICTS.includes(value.verdict) && value.card && typeof value.card === 'object'
+    ? [...fixWordsProblems(value.card.solution).map((p) => `card.solution: ${p}`),
+      ...(String(value.card.proven ?? '').trim() || String(value.card.notProven ?? '').trim() ? [] : ['card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show. When your test does less than the person did, write notProven in its place: what it proves and what it does not.']),
+      ...(String(value.card.proven ?? '').trim() && String(value.card.notProven ?? '').trim() ? ['card.notProven: Write proven or notProven, not both. The card shows one of them.'] : [])] : [];
   // A research item's `why` is a people line; the issue manager's is the choice, which `card.problem` starts from the people for.
   const lines = cardTexts(value, Object.keys(PEOPLE_FIELDS)).filter(({ where, text }) => wordsOf(text).length > 2 && !(fix && where === 'why'));
-  return [...words, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
+  return [...words, ...fixLine, ...lines.flatMap(({ where, text }) => peopleProblems(text, PEOPLE_FIELDS[where.split('.').at(-1)]).map((p) => `${where}: ${p}`))];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

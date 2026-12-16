@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { RESEARCH_LOGIC, RESEARCH_SCRIPT } from '../src/pageResearch';
 import { RESEARCH_TEAM } from '../src/researchTeam';
 import { researchAlerts, researchWaiting, type Research } from '../src/sources/ops';
@@ -31,12 +32,16 @@ const draw = new Function(`
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
+  // The timeline (pageLineResearch.ts) is off here: the page shows its cards.
+  const lnSwitch = () => '', lnOn = () => false, researchLine = () => '';
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${RESEARCH_LOGIC}

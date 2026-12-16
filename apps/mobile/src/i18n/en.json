@@ -3679,7 +3679,10 @@
       "lowResMap": "Low-resolution copies, to save data. Tap the map to open it full size.",
       "lowResFilm": "Low-resolution copies, to save data. This film has no small copy yet.",
       "lowResMapFilm": "Low-resolution copies, to save data. Tap the map to open it full size. This film has no small copy yet.",
-      "openFullSizeHelp": "Opens the map full size, outside the app."
+      "openFullSizeHelp": "Opens the map full size, outside the app.",
+      "zoomOpen": "Open {{title}} on the whole screen",
+      "zoomOpenHelp": "Opens the picture on the whole screen. Pinch with two fingers to zoom. Tap twice to zoom in or out.",
+      "zoomCloseHelp": "Closes the picture."
     },
     "glossary": {
       "sub": "Glossary · {{source}}",
@@ -4796,8 +4799,10 @@
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
       "keepTitle": "Download {{name}} for offline?",
-      "keepWhat_one": "Recordings for {{count, number}} passage",
-      "keepWhat_other": "Recordings for {{count, number}} passages",
+      "keepWhat_one": "Your team's recordings for {{count, number}} passage",
+      "keepWhat_other": "Your team's recordings for {{count, number}} passages",
+      "keepButton": "Keep for offline",
+      "keptToast": "{{name}} is kept for offline. New recordings come as they're made.",
       "keepRoom": "This device has room for {{room}}.",
       "keepSizeUnknown": "Their size couldn't be worked out now.",
       "keepHereAlready": "Their recordings are on this device already.",
@@ -8657,7 +8662,14 @@
     "needsConnection": "Needs a connection",
     "here": "On this device",
     "unknown": "Size not known yet",
+    "about": "About {{size}}",
+    "each": {
+      "show": "Show each one",
+      "hide": "Hide each one",
+      "help": "Shows each one with its own size and switch, or folds them under the total."
+    },
     "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
+    "allOff": "Your next download starts with all of these off too, and passages you work on download with their recordings only.",
     "change": {
       "button": "What it includes",
       "help": "Opens the list of what these passages keep on this device, to add to it or remove from it.",

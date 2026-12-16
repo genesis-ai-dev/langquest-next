@@ -41,7 +41,16 @@ tags:
 - extendedWaitUntil:
     visible: "(?i)Then the team"
     timeout: 30000
+# Something else? sits right under the main button, Record for a coordinator.
+# Tapped while the passage was still opening, the tap opened the recording
+# page instead (iOS nightly 2026-12-13, LAN-437): let the screen settle, and
+# wait for the page the tap opens.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn: "Something else\\?"
+- extendedWaitUntil:
+    visible: "Someone else should do this.*"
+    timeout: 10000
 - tapOn: "Someone else should do this.*"
 - assertVisible: "Ask someone to record"
 - tapOn: ".*${TRANS_NAME}.*"

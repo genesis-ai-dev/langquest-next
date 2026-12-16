@@ -40,6 +40,7 @@ export const GROUPS = [
       'test:ui:phone': 'the UI test suite on a simulator or emulator (Maestro)',
       'test:ui:build': 'the release app build the phone flows run on',
       'test:mutation': 'mutation testing over packages/core (Stryker, slow)',
+      'test:mutation:sync': 'mutation testing over packages/sync (Stryker, slower: hours)',
       'server-calls': 'every server call that a supported store build makes is still on the server',
     },
   },
@@ -103,6 +104,7 @@ export const GROUPS = [
     scripts: {
       fleet: 'a fleet of phones on simulated time (docs/fleet-simulation.md)',
       'fleet:baselines': 'every fleet scenario, into docs/fleet-baselines.md',
+      'fleet:guard': 'the nightly fleet runs, held to scripts/fleet/expected.json (--update to accept)',
       'bench:core': 'the fold, the views and snapshots in core',
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",
