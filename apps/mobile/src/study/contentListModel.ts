@@ -241,6 +241,20 @@ export function askedDocs(items: readonly AskedItem[]): string[] {
   return [...new Set(items.flatMap((i) => i.docs.map((d) => d.hash)))];
 }
 
+/**
+ * Each document once, with the passages its files count for: only where every ask of it says which (a key-word list's,
+ * a set of pictures'); null, every file of it (`passageFiles`).
+ */
+export function docPassages(asked: readonly AskedDoc[]): Map<string, PassagePlace[] | null> {
+  const passages = new Map<string, PassagePlace[] | null>();
+  for (const d of asked) {
+    const was = passages.get(d.hash);
+    if (!d.passages || was === null) passages.set(d.hash, null);
+    else passages.set(d.hash, [...(was ?? []), ...d.passages]);
+  }
+  return passages;
+}
+
 /** One item's share of one type. `size` null: not known (a document's size could not be had, or Bible Brain's recordings). */
 export interface ListPart {
   type: ContentTypeId; itemId: string; name: string; size: TypeSize | null; fixed?: 'onlineOnly';
@@ -248,6 +262,11 @@ export interface ListPart {
   about?: true;
   /** In a list from a teammate's phone (`fromTeammate`): the bytes of `size` that phone holds; null when it never said. */
   there?: number | null;
+  /**
+   * That phone holds a file of it whose size nothing here says (FIA's guides and key words name none): it has some of
+   * it, whatever `there` says (Carl, 2026-12-16; before, such a part read as one it has none of).
+   */
+  thereAtLeast?: true;
 }
 
 /**
@@ -306,14 +325,17 @@ export function bibleBrainSizes(books: readonly BibleBrainBook[]): BibleBrainSiz
  * A list from a teammate's phone (docs/offline-content-plan.md section 6): each part of what is still to fetch, with
  * what of it that phone holds. `there` is the same items summed over only what the teammate's phone has (`listParts`
  * with those sizes); a part it has nothing of holds 0. A part whose size nothing here can say (a document this phone
- * lacks that the teammate's phone was never asked about, over Bluetooth alone) holds null: it keeps its switch, and
- * the session brings what that phone has.
+ * lacks that the teammate's phone was never asked about, over Bluetooth alone, or a teammate this phone keeps no
+ * list of) holds null: it keeps its switch, and the session brings what that phone has. A part that phone holds files
+ * of whose size nothing here says has some of it (`thereAtLeast`), never none.
  */
 export function fromTeammate(need: readonly ListPart[], there: readonly ListPart[]): ListPart[] {
-  const held = new Map(there.map((p) => [`${p.type}/${p.itemId}`, p.size ? p.size.bytes : null]));
+  const held = new Map(there.map((p) => [`${p.type}/${p.itemId}`, p.size]));
   return need.map((p) => {
     const theirs = held.get(`${p.type}/${p.itemId}`);
-    return { ...p, there: !p.size || theirs === null ? null : Math.min(theirs ?? 0, p.size.bytes) };
+    if (!p.size || theirs === null) return { ...p, there: null };
+    const unsized = Math.min(theirs?.unsized ?? 0, p.size.unsized);
+    return { ...p, there: Math.min(theirs?.bytes ?? 0, p.size.bytes), ...(unsized > 0 ? { thereAtLeast: true as const } : {}) };
   });
 }
 
@@ -409,8 +431,13 @@ export interface ListRow {
   here: boolean;
   /** Its size is about what it comes to, not exact (a Bible Brain Bible's text): it says "About". */
   about?: boolean;
-  /** In a list from a teammate's phone: the bytes of `bytes` that phone holds, which is what the download brings. */
+  /**
+   * In a list from a teammate's phone: the bytes of `bytes` that phone holds, which is what the download brings. None
+   * where it never said what it holds of some part: the row then says what is still to fetch, as the server's list does.
+   */
   there?: number;
+  /** That phone holds a file of it of no known size: `there` is then at least what it holds. */
+  thereAtLeast?: true;
 }
 
 /**
@@ -424,7 +451,7 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
   const teammate = parts.some((p) => p.there !== undefined);
   const hereAlready = (p: ListPart) => !!p.size && p.size.bytes === 0 && p.size.unsized === 0;
   // Why a part has no switch: a licence, or a teammate's phone with none of what this phone still lacks.
-  const fixedOf = (p: ListPart): ListRow['fixed'] => p.fixed ?? (teammate && !hereAlready(p) && p.there === 0 ? 'notThere' : undefined);
+  const fixedOf = (p: ListPart): ListRow['fixed'] => p.fixed ?? (teammate && !hereAlready(p) && p.there === 0 && !p.thereAtLeast ? 'notThere' : undefined);
   const sum = (ps: readonly ListPart[]) => {
     const sized = ps.filter((p) => p.size);
     return {
@@ -433,7 +460,10 @@ export function listRows(parts: readonly ListPart[], choice: ContentChoice | nul
       unknown: sized.length === 0,
       here: ps.length > 0 && sized.length === ps.length && sized.every(hereAlready),
       ...(sized.some((p) => p.about) ? { about: true } : {}),
-      ...(teammate ? { there: ps.reduce((n, p) => n + (p.there ?? 0), 0) } : {})
+      // A part whose holdings that phone never said leaves the row saying what is still to fetch.
+      ...(teammate && !ps.some((p) => p.there === null)
+        ? { there: ps.reduce((n, p) => n + (p.there ?? 0), 0), ...(ps.some((p) => p.thereAtLeast) ? { thereAtLeast: true as const } : {}) }
+        : {})
     };
   };
   for (const t of CONTENT_TYPES) {
@@ -474,7 +504,7 @@ export function listTotal(rows: readonly ListRow[]): { bytes: number; atLeast: b
     if (!r.on || r.fixed || (r.itemId === undefined && withItems.has(r.type))) continue;
     // From a teammate's phone, what that phone holds is what comes.
     bytes += r.there ?? r.bytes;
-    atLeast ||= r.unknown || (r.there === undefined && r.atLeast);
+    atLeast ||= r.unknown || (r.there === undefined ? r.atLeast : !!r.thereAtLeast);
   }
   return { bytes, atLeast };
 }
@@ -506,12 +536,14 @@ const sizeWords = (bytes: number) => formatBytes(bytes > 0 && bytes < 1024 ? 102
  * 2026-12-14); where none of it is, that it is not known. A size worked out rather than listed (`about`, a Bible Brain
  * Bible's text) says "About" (Carl, 2026-12-15).
  */
-export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there' | 'about'>, teammate?: string): string {
+export function rowSizeWords(row: Pick<ListRow, 'bytes' | 'atLeast' | 'unknown' | 'here' | 'fixed' | 'there' | 'thereAtLeast' | 'about'>, teammate?: string): string {
   if (row.fixed === 'notThere') return t('contentList.notThere', { name: teammate ?? '' });
   if (row.fixed) return teammate === undefined ? t('contentList.onlineOnly') : t('contentList.needsConnection');
   if (row.here) return t('contentList.here');
   if (row.unknown || (row.atLeast && row.bytes === 0)) return t('contentList.unknown');
   if (row.there !== undefined) {
+    // What that phone holds is all of no known size: it has some, and how much is not known.
+    if (row.there === 0 && row.thereAtLeast) return t('contentList.unknown');
     return row.there < row.bytes ? t('contentList.partThere', { name: teammate ?? '', there: sizeWords(row.there), size: sizeWords(row.bytes) }) : sizeWords(row.bytes);
   }
   return row.about ? t('contentList.about', { size: sizeWords(row.bytes) }) : sizeWords(row.bytes);

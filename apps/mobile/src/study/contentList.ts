@@ -12,8 +12,8 @@ import { noteExpected } from '../diagnostics/report';
 import { cachedDoc, heldDoc, loadDocs } from '../library/docStore';
 import { BibleError } from '../sources/bibleBrain';
 import {
-  askedItems, bibleBrainBooks, bibleBrainSizes, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
-  type ListAsk, type ListPart, type PassagePlace
+  askedItems, bibleBrainBooks, bibleBrainSizes, docPassages, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
+  type ListAsk, type ListPart
 } from './contentListModel';
 
 /** What is still to fetch of a document this phone holds: loaded when a list first counts one, not with the app. */
@@ -78,12 +78,7 @@ export async function sizesToFetch(
   asked: readonly AskedDoc[], deps: ListDeps
 ): Promise<{ sizes: Map<string, DocumentSize | null>; about: Map<string, ReadonlySet<string>> }> {
   // Each document once: its files count only for the passages where every ask of it says so.
-  const passages = new Map<string, PassagePlace[] | null>();
-  for (const d of asked) {
-    const was = passages.get(d.hash);
-    if (!d.passages || was === null) passages.set(d.hash, null);
-    else passages.set(d.hash, [...(was ?? []), ...d.passages]);
-  }
+  const passages = docPassages(asked);
   const out = new Map<string, DocumentSize | null>();
   const about = new Map<string, ReadonlySet<string>>();
   const ask: string[] = [];
