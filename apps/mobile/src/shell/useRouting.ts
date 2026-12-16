@@ -76,7 +76,9 @@ export function useRouting(o: {
     if (home !== cachedHome) {
       setCachedHome(home);
       AsyncStorage.setItem(homeKey, home).catch(() => {});
-      if (cachedHome && nav.current.screen === cachedHome) nav.reset({ screen: home });
+      // A first sync that did not reach the server routed a new member as one with no team ("What brings you
+      // here?"); once their membership is in, they are welcomed as any newcomer is, not sent past it (LAN-454).
+      if (cachedHome && nav.current.screen === cachedHome) nav.reset({ screen: session.isFirstTime ? postSignInScreen(session) : home });
     }
   }, [loaded, signedIn, session, cachedHome, homeKey, nav]);
   // Welcomed on another device, but that answer came after routing: on to the home (LAN-252).

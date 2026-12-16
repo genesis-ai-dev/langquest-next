@@ -117,7 +117,10 @@ These keep the suite fast enough to run and stable enough to trust.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
-  builds (`__langquestTestState`: sync idle, pending count, last pull).
+  builds (`__langquestTestState`: sync idle, pending count, writes the
+  screen shows that are still being saved, last pull). "Nothing left to
+  send" (`expectSent`) waits for both: a tap redraws before its write is in
+  the log, and a page closed then loses the write (LAN-434).
   `page.waitForTimeout` is forbidden; the hygiene test fails on one unless
   the line carries `// sleep: <why nothing observable exists>`.
 - **Ask for the pass, do not wait for the clock.** A test that needs what

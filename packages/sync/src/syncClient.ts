@@ -1945,6 +1945,8 @@ export class SyncClient<S = LanguageState> {
   /** The local log as the sync status screen shows it. */
   async inspect(): Promise<SyncInspection> {
     const { orgId, streamId } = this.opts;
+    // Read before the rows: when it is 0, every write queued before this call is in them.
+    const saving = this.writer.size;
     const [pending, rejected, nearby, total, cursor, checkpointSeq] = await Promise.all([
       this.opts.store.pending(orgId, streamId),
       this.opts.store.rejected(orgId, streamId),
@@ -1953,7 +1955,7 @@ export class SyncClient<S = LanguageState> {
       this.opts.store.cursor(orgId, streamId),
       this.checkpoints.checkpointSeq()
     ]);
-    return { pending, rejected, nearby, total, cursor, checkpointSeq };
+    return { pending, rejected, nearby, total, cursor, checkpointSeq, saving };
   }
 
   /**
