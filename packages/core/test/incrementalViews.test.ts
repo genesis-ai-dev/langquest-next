@@ -6,7 +6,7 @@ import { buildIndexes, indexesOf, type Indexes } from '../src/indexes';
 import { EVENT_PRIVILEGE, ORG_EVENT_TYPES } from '../src/org';
 import { derivePassage } from '../src/passage';
 import { updatesFor } from '../src/inboxUpdates';
-import { highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
+import { askedOfLines, highlightsFor, languageLines, languageProgress, unitsAskedOf, upNextOf, waitingOf } from '../src/passageLines';
 import { applyLanguageEvent, foldLanguage } from '../src/reducer';
 import { instantiateFlow } from '../src/record';
 import { emptyLanguageState, type LanguageState } from '../src/state';
@@ -184,6 +184,30 @@ describe('passage views carried from one published copy to the next', () => {
       { numRuns: 25 }
     );
   });
+
+  it('who is asked, read from their requests, is what the lines say, in any order of events', () => {
+    // Why: the download worker and the offline marks read it from the
+    // person's requests (`unitsAskedOf`); My Work and a language kept on
+    // disk read it from the lines (`askedOfLines`). If they drifted apart, a
+    // phone would fetch for passages My Work does not show as asked, or
+    // leave out ones it does.
+    fc.assert(
+      fc.property(fc.shuffledSubarray(POOL.map((_, i) => i), { minLength: 1 }), fc.nat(), (order, seed) => {
+        const live = emptyLanguageState();
+        for (const [k, i] of order.entries()) {
+          applyLanguageEvent(live, POOL[i]!);
+          if ((seed >> (k % 30)) & 1) continue;
+          // The copy the app reads, patched from the last; the lines from nothing.
+          const state = publishedCopy(live);
+          const plain = { ...live };
+          for (const a of ACTORS) expect([...unitsAskedOf(state, a)].sort(), a).toEqual([...askedOfLines(languageLines(plain), plain, a)].sort());
+        }
+        const plain = { ...live };
+        for (const a of ACTORS) expect([...unitsAskedOf(publishedCopy(live), a)].sort(), a).toEqual([...askedOfLines(languageLines(plain), plain, a)].sort());
+      }),
+      { numRuns: 50 }
+    );
+  });
 });
 
 /** A language of `passages` passages, each recorded twice and reviewed (like `npm run bench:core`). */
@@ -251,6 +275,31 @@ describe('one change re-derives only what it touched', () => {
     applyLanguageEvent(live, event('one-recording', 'v1.RecordingAdded', { recordingId: 'rc-new', unitId: 'p3', kind: 'target', cards: [{ hash: 'cy', durationMs: 900 }] }, at++));
     const after = publish();
     expect(recomputed(before, after)).toEqual([]);
+  });
+
+  it('who is asked, after each change, costs their requests, not every passage’s line', () => {
+    // Why: the download worker asks after every change. Working out every
+    // passage's line for it, again at each revision, made one work list cost
+    // about 1 ms at 3,000 passages in the fleet (docs/fleet-simulation.md,
+    // What it found, 2026-12-16). A coarse guard, not a benchmark: the same
+    // changes, read the two ways, here 1,500 passages and three asked.
+    for (const p of [5, 600, 1200]) applyLanguageEvent(live, event(`ask-${p}`, 'v1.RequestMade', { requestId: `ask-${p}`, unitId: `p${p}`, what: 'record', profileId: 'asked' }, at++, 'lead'));
+    const round = (k: number, read: (s: LanguageState) => string[]) => {
+      applyLanguageEvent(live, event(`touch-${k}`, 'v1.TakeComposed', { takeId: `touch-${k}`, unitId: `p${(k * 37) % PASSAGES}`, cardHashes: ['cz'], parentTakeId: null }, at++));
+      return read(publishedCopy(live));
+    };
+    const byRequests = (s: LanguageState) => [...unitsAskedOf(s, 'asked')].sort();
+    const byLines = (s: LanguageState) => [...askedOfLines(languageLines(s), s, 'asked')].sort();
+    const asked = ['p1200', 'p5', 'p600'];
+    const time = (from: number, read: (s: LanguageState) => string[]) => {
+      for (let k = from; k < from + 3; k++) expect(round(k, read)).toEqual(asked);
+      const t0 = performance.now();
+      for (let k = from + 3; k < from + 23; k++) expect(round(k, read)).toEqual(asked);
+      return performance.now() - t0;
+    };
+    const lines = time(0, byLines);
+    const requests = time(100, byRequests);
+    expect(requests).toBeLessThan(lines / 4);
   });
 
   it('a new unit rebuilds the indexes and every passage', () => {
