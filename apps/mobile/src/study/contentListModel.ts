@@ -3,16 +3,13 @@
 // offered, under the five types, each with what is still to fetch. Pure: the
 // documents come through `get`, the sizes are given.
 import {
-  choiceIncludes, CONTENT_TYPES, dictionaryBookFor, documentSizeOf, entriesOnPassage, helpBooksFor, libraryItems, libraryItemView, partsOf, passageVerseRange,
-  recommendedFor, sizeByType, testamentOf, type ContentChoice, type ContentFile, type ContentTypeId, type DictionaryDoc, type DocumentSize, type HelpsDoc,
+  choiceIncludes, CONTENT_TYPES, dictionaryBookFor, entriesOnPassage, helpBooksFor, libraryItems, libraryItemView, partsOf, passageVerseRange,
+  recommendedFor, sizeByType, testamentOf, type ContentChoice, type ContentTypeId, type DictionaryDoc, type DocumentSize, type HelpsDoc,
   type LanguageState, type LibraryDoc, type OrgState, type SourceDoc, type TemplateDoc, type TypeSize, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
-import { picturesByChapter, picturesFor } from '../helps/helpPicturesModel';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
-import { wordFilesByChapter, wordFilesFor } from '../keyTerms/wordFilesModel';
 import { chaptersOf, unitCoordinates } from '../sources/model';
-import { isStoredFormat } from '../storage/storedFormat';
 
 type Get = (hash: string | null | undefined) => LibraryDoc | null;
 
@@ -21,7 +18,7 @@ export interface PassagePlace { book: string; chapters: number[] }
 
 /**
  * A document an item needs for the request; a source book's recordings count only for `chapters`, and a key-word
- * list's recordings or a book's pictures only for the words and rows on `passages`' chapters (`passageFiles`).
+ * list's recordings or a book's pictures only for the words and rows on `passages`' chapters (heldSizeModel.ts `passageFiles`).
  */
 export interface AskedDoc { hash: string; chapters?: number[]; passages?: PassagePlace[] }
 
@@ -201,7 +198,7 @@ export function askedItems(o: ListAsk): { items: AskedItem[]; toRead: string[] }
   items.push(...guides.values());
 
   // Notes, questions, pictures, dictionaries and key-word lists the language is recommended. A key-word list's
-  // recordings and a book's pictures count as a download takes them: those on the passages' chapters (`passageFiles`).
+  // recordings and a book's pictures count as a download takes them: those on the passages' chapters (heldSizeModel.ts `passageFiles`).
   const offered = recommendedFor(o.org?.recommendations, o.state);
   const passages = placesOf(o.unitIds);
   for (const it of libraryItems(o.org?.library ?? {}, 'material')) {
@@ -323,66 +320,10 @@ export function fromTeammate(need: readonly ListPart[], there: readonly ListPart
 const TYPES_OF: Record<AskedItem['kind'], readonly ContentTypeId[]> = { source: ['bible-text', 'bible-audio'], guide: ['guides', 'videos'], helps: ['helps', 'videos'] };
 
 /**
- * The files of a document that the passages take (`passages`, their books and chapters), as a download takes them: of
- * a key-word list, LangQuest's copies of the recordings of the words linked to their chapters; of a book of notes or
- * pictures, LangQuest's copies of the pictures on them (keyTerms/wordFilesModel.ts, helps/helpPicturesModel.ts). By
- * hash. Null for another document, whose files all count.
- */
-export function passageFiles(doc: LibraryDoc, passages: readonly PassagePlace[]): Set<string> | null {
-  let files: { hash: string; format: string }[];
-  if (doc.format === 'material@1') {
-    const index = wordFilesByChapter(doc.terms ?? []);
-    files = passages.flatMap((p) => wordFilesFor(index, p.book, p.chapters));
-  } else if (doc.format === 'helpBook@1') {
-    const index = picturesByChapter(doc);
-    files = passages.flatMap((p) => picturesFor(index, p.book, p.chapters));
-  } else return null;
-  return new Set(files.filter((f) => isStoredFormat(f.format)).map((f) => f.hash));
-}
-
-/** A part of a document's size: its type, and its chapter where it has one. */
-const partKey = (p: { type: string; chapter?: number | undefined }) => `${p.type}:${p.chapter ?? ''}`;
-
-/**
- * What is still to fetch of a document this phone holds: none of its text, and of its files those the passages take
- * (`only`, from `passageFiles`; null: every one) that the phone lacks (`have`), each as large as the document says.
- * Where it says no size, a copy LangQuest keeps (a file with a hash) is as large as the average of what the server
- * sized of the same part of the document (`server`, from `library_sizes`), and that part's type is in `about`; a
- * file named only by its address keeps no size. Where this phone counts every file of a part the server counted (none
- * is here and none left out), the server's size of the part is taken as it is.
- */
-export function heldDocSize(
-  doc: LibraryDoc, have: (file: ContentFile) => boolean, only: ReadonlySet<string> | null, server?: DocumentSize | null
-): { size: DocumentSize; about: Set<string> } {
-  const average = new Map<string, number>();
-  const theirs = new Map<string, DocumentSize['files'][number]>();
-  for (const p of server?.files ?? []) {
-    theirs.set(partKey(p), p);
-    const sized = p.files - p.unsized;
-    if (sized > 0 && p.bytes > 0) average.set(partKey(p), Math.max(1, Math.round(p.bytes / sized)));
-  }
-  const estimated = new Set<string>();
-  const sizeOf = (f: ContentFile) => {
-    const a = f.hash ? average.get(partKey(f)) : undefined;
-    if (a !== undefined) estimated.add(partKey(f));
-    return a;
-  };
-  const skip = (f: ContentFile) => have(f) || (only !== null && !(f.hash !== undefined && only.has(f.hash)));
-  const size = documentSizeOf(doc, 0, sizeOf, skip);
-  const files = size.files.map((p) => {
-    const s = theirs.get(partKey(p));
-    if (only !== null || !s || s.files !== p.files) return p;
-    estimated.delete(partKey(p));
-    return { ...p, bytes: s.bytes, unsized: s.unsized };
-  });
-  return { size: { ...size, files }, about: new Set(files.filter((p) => estimated.has(partKey(p))).map((p) => p.type)) };
-}
-
-/**
  * Each item's share of each type it can hold, from its documents' sizes. A
  * type an item has nothing of is left out, except the type an item is
  * (a Bible is Bible text even while nothing of it is left to fetch). `about`:
- * by document, the types whose size is the server's average (`heldDocSize`).
+ * by document, the types whose size is the server's average (heldSizeModel.ts).
  */
 export function listParts(
   items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, bibleBrain: BibleBrainSide = {}, about: ReadonlyMap<string, ReadonlySet<string>> = new Map()
@@ -434,7 +375,7 @@ export function listParts(
     for (const type of TYPES_OF[item.kind]) {
       const size = total[type];
       const has = size.bytes > 0 || size.files > 0;
-      // A file of a document on this phone that the document gives no size: the server's average (`heldDocSize`).
+      // A file of a document on this phone that the document gives no size: the server's average (heldSizeModel.ts).
       const estimated = size.bytes > 0 && item.docs.some((d) => about.get(d.hash)?.has(type));
       if (type === own || has) {
         out.push({ type, itemId: item.itemId, name: item.name, size: known ? size : has ? { ...size, unsized: size.unsized + 1 } : null, ...(estimated ? { about: true as const } : {}) });

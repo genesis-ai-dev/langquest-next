@@ -12,9 +12,12 @@ import { noteExpected } from '../diagnostics/report';
 import { cachedDoc, heldDoc, loadDocs } from '../library/docStore';
 import { BibleError } from '../sources/bibleBrain';
 import {
-  askedItems, bibleBrainBooks, bibleBrainSizes, heldDocSize, listParts, passageFiles, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept,
-  type BibleBrainSize, type ListAsk, type ListPart, type PassagePlace
+  askedItems, bibleBrainBooks, bibleBrainSizes, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
+  type ListAsk, type ListPart, type PassagePlace
 } from './contentListModel';
+
+/** What is still to fetch of a document this phone holds: loaded when a list first counts one, not with the app. */
+const loadHeldSize = () => import('./heldSizeModel');
 
 /** Rounds of reading before the items are taken as they are: an item's document, then a dictionary's index of a book. */
 const ROUNDS = 4;
@@ -85,9 +88,11 @@ export async function sizesToFetch(
   const about = new Map<string, ReadonlySet<string>>();
   const ask: string[] = [];
   const held = new Map<string, { doc: LibraryDoc; only: Set<string> | null }>();
+  let model: Awaited<ReturnType<typeof loadHeldSize>> | undefined;
   for (const [hash, places] of passages) {
     const doc = cachedDoc(hash) ?? (await heldDoc(hash).catch(() => null));
     if (!doc) { out.set(hash, null); ask.push(hash); continue; }
+    const { heldDocSize, passageFiles } = (model ??= await loadHeldSize());
     // Here already: its text is not to fetch, and of its files only those the passages take and this phone lacks. A
     // file it gives no size is asked of the server, which may have looked up LangQuest's copy.
     const only = places ? passageFiles(doc, places) : null;
@@ -104,7 +109,7 @@ export async function sizesToFetch(
         if (typeof row.hash !== 'string' || !isDocumentSize(row.sizes)) continue;
         const here = held.get(row.hash);
         if (!here) { out.set(row.hash, row.sizes); continue; }
-        const { size, about: types } = heldDocSize(here.doc, deps.have, here.only, row.sizes);
+        const { size, about: types } = model!.heldDocSize(here.doc, deps.have, here.only, row.sizes);
         out.set(row.hash, size);
         if (types.size) about.set(row.hash, types);
       }

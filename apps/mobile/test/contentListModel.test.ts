@@ -4,9 +4,10 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
 import {
-  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, heldDocSize, listAllOff, listParts, listRows, listTotal, passageFiles, rowSizeWords, type AskedItem,
+  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAllOff, listParts, listRows, listTotal, rowSizeWords, type AskedItem,
   type ListPart
 } from '../src/study/contentListModel';
+import { heldDocSize, passageFiles } from '../src/study/heldSizeModel';
 import { keysToFree } from '../src/sources/offlineModel';
 
 // A download's list (docs/offline-content-plan.md section 2): the items the passages have, under the

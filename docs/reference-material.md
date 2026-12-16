@@ -457,7 +457,7 @@ All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
 the organization's files (LangQuest's copy where the organization has none), and Share nearby
 treats them as files a kept passage needs. The download's list counts the same files: of a
 key-word list and a book of pictures, LangQuest's copies on the passages' chapters
-(`passageFiles`, `study/contentListModel.ts`; since 2026-12-16), so a row says what the
+(`passageFiles`, `study/passageFilesModel.ts`; since 2026-12-16), so a row says what the
 download takes, not the whole document's files. A set of pictures' book is read to make the
 list, as a key-word list is; a book of notes is not, so until a passage reads it its pictures
 count for the whole book.
