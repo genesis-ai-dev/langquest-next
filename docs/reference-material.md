@@ -379,9 +379,14 @@ of Sam's phone when the sheet opens. `teammateListParts`
 twice, once for what this phone lacks and once for what of that Sam's phone
 holds, and `fromTeammate` joins them:
 
-- A document this phone holds names its files. Those not here are still to
-  fetch, and Sam's phone has the ones its last `lib-held` named
-  (`nearbyLibHeld`, `docs/nearby-sync-plan.md` 5.12).
+- A document this phone holds names its files, and of a key-word list or a
+  set of pictures only those of the passages' chapters, as the server's list
+  counts them (`passageFiles`). Those not here are still to fetch, and Sam's
+  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  join, whose `lib-held` names only the work it was given: until an ordinary
+  session with Sam's phone says what it holds, each row keeps its switch and
+  says what is still to fetch.
 - A document this phone lacks, because its person left the item out, is
   known by what Sam's phone said of it in an earlier session (`doc-sizes`,
   `docs/nearby-sync-plan.md`, What a person left out).
@@ -389,7 +394,10 @@ holds, and `fromTeammate` joins them:
 A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
-between phones (Bible Brain's recordings). A part nothing here can size (the
+between phones (Bible Brain's text and recordings). Files Sam's phone holds
+whose size nothing here says (FIA's guides and key words name none) are some
+of it, never none: the row keeps its switch and says its size is not known
+yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
