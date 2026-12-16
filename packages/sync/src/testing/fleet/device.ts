@@ -117,6 +117,9 @@ export class DeviceMetrics {
   /** Lists of files to move the transfer workers worked out, and their real CPU. */
   workLists = 0;
   workListCpuMs = 0;
+  /** Counts of what each phone keeps offline (LanguageSession.countOffline), and their CPU. */
+  offlineCounts = 0;
+  offlineCountCpuMs = 0;
   /** Files the phone freed when its storage ran short (LocalFiles.reclaim), and their bytes. */
   evicted = 0;
   evictedBytes = 0;
@@ -164,6 +167,10 @@ export class SimFiles implements LocalFiles {
 
   free(): number {
     return this.diskBytes - this.used();
+  }
+
+  freeBytes(): number | null {
+    return this.free();
   }
 
   /** A file lands here (a recording, a download, or one from a teammate nearby). */
@@ -460,6 +467,15 @@ export class SimDevice {
         } finally {
           this.metrics.workListCpuMs += performance.now() - started;
           this.metrics.workLists += 1;
+        }
+      },
+      aroundCount: async (run) => {
+        const started = performance.now();
+        try {
+          await run();
+        } finally {
+          this.metrics.offlineCountCpuMs += performance.now() - started;
+          this.metrics.offlineCounts += 1;
         }
       }
     });

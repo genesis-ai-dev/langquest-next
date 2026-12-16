@@ -337,9 +337,20 @@ export class BlobStore {
    * so a download that cannot fit is never offered (LAN-316).
    */
   roomBytes(): number | null {
+    const free = this.freeBytes();
+    return free === null ? null : Math.max(0, free - RECORDING_RESERVE_BYTES);
+  }
+
+  /**
+   * Free space on this device's disk, all of it; null as for `roomBytes`.
+   * A recording that cannot fit is not downloaded (`LanguageSession`): the
+   * download writes as its bytes come, so a full phone fetched it again at
+   * every retry and failed each time.
+   */
+  freeBytes(): number | null {
     if (!this.dir) return null;
     try {
-      return Math.max(0, Paths.availableDiskSpace - RECORDING_RESERVE_BYTES);
+      return Paths.availableDiskSpace;
     } catch {
       return null;
     }

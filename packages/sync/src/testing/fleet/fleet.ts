@@ -534,6 +534,8 @@ export class Fleet {
         // The app's transfer workers run whether or not the fleet moves audio: a pass each minute and after each sync.
         workLists: sum((d) => d.metrics.workLists),
         workListCpuSeconds: round(sum((d) => d.metrics.workListCpuMs) / 1000),
+        offlineCounts: sum((d) => d.metrics.offlineCounts),
+        offlineCountCpuSeconds: round(sum((d) => d.metrics.offlineCountCpuMs) / 1000),
         opens: sum((d) => d.metrics.opens),
         openHoursPerPhonePerDay: round(sum((d) => d.openMsNow()) / TIME.HOUR / Math.max(1, all.length) / Math.max(1e-9, (this.time.now() - FLEET_EPOCH) / TIME.DAY))
       },
@@ -646,6 +648,9 @@ export interface FleetReport {
     /** How often the transfer workers worked out what to move, and the real CPU it cost. */
     workLists: number;
     workListCpuSeconds: number;
+    /** How often the sessions counted what each phone keeps offline, and the real CPU it cost. */
+    offlineCounts: number;
+    offlineCountCpuSeconds: number;
     /** Times an app was opened after its install, and the hours each phone's app was open a day. */
     opens: number;
     openHoursPerPhonePerDay: number;
