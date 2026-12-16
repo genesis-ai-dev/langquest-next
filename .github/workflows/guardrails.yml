@@ -409,6 +409,11 @@ jobs:
         run: bash scripts/ci-load.sh start "$RUNNER_TEMP/load"
       - name: Keep the stack's ports out of the outbound port range
         run: bash scripts/ci-reserve-ports.sh
+      # Before anything starts a container: it restarts Docker, so that
+      # wrangler's build reads Docker Hub's images from Google's copy too
+      # (scripts/ci-docker-images.sh mirror).
+      - name: Pull Docker Hub's images through mirror.gcr.io
+        run: bash scripts/ci-docker-images.sh mirror
       # The job container's images (with retries), and then its system
       # packages: Playwright waited 51 s (the median of 60 shards, 2026-12-10)
       # for wrangler dev to install those, with everything else ready.
