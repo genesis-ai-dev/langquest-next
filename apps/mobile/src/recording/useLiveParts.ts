@@ -144,6 +144,8 @@ export function useBoxPlayer(editing: boolean) {
         const heard = await playable(null, uri, READY_MS);
         if (run.current !== mine) { deleteRecorderFile(uri); return; }
         await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true });
+        // A stop, another tap or leaving while the mode was set: nothing may start after it.
+        if (run.current !== mine) { deleteRecorderFile(uri); return; }
         const player = createRecordingPlayer(heard, { updateInterval: 50 });
         current.current = { player, uri };
         player.addListener('playbackStatusUpdate', (status) => {
