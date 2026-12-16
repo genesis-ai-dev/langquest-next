@@ -304,7 +304,12 @@ async function main() {
   const [command, dir, ...rest] = process.argv.slice(2);
   const opt = flags(rest);
   if (command === 'due') {
-    const { due } = await door('GET', '?due=1');
+    // Before the door or its migration is live, the hourly run says so and starts no proof: nothing waits yet.
+    const answer = await door('GET', '?due=1').catch((e) => {
+      console.log(`::warning::The checks that wait could not be counted: ${e.message}`);
+      return { due: 0 };
+    });
+    const due = Number(answer?.due) || 0;
     console.log(`${due} checks wait for a proof`);
     return output({ due, shards: JSON.stringify(shardsFor(due)) });
   }
