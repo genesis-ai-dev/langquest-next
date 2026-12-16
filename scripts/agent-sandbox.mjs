@@ -35,11 +35,12 @@
 // numbers reach this public log: never what Claude or people wrote.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repoRules } from './repo-rules.mjs';
 import { leaks } from './user-issues-evidence.mjs';
 
 export const AGENT_USER = process.env.AGENT_USER || 'fixer';
@@ -136,8 +137,12 @@ export function webFirewallRules(user = WEB_USER) {
   return { v4, v6: v4.map((r) => [...r]) };
 }
 
-/** The session's arguments for `claude -p`: the model and effort from a fixed list, a coding thread's tools. */
-export function claudeArgs({ prompt, model, effort, resume }) {
+/**
+ * The session's arguments for `claude -p`: the model and effort from a fixed list, a coding thread's tools, and
+ * the repository's rules (scripts/repo-rules.mjs) that a thread reads at start. `--setting-sources ''` keeps the
+ * checkout's settings out, so the rules come in as part of the system prompt.
+ */
+export function claudeArgs({ prompt, model, effort, resume, rules = '' }) {
   const m = MODELS.has(model) ? model : 'opus';
   const e = EFFORTS.has(effort) ? effort : 'high';
   // The list of sites is the proxy's; Claude Code's own check of a page's host would need one more host.
@@ -147,6 +152,7 @@ export function claudeArgs({ prompt, model, effort, resume }) {
     '--model', m, '--fallback-model', m === 'opus' ? 'sonnet' : 'opus', '--effort', e,
     '--tools', 'default', '--allowedTools', ...TOOLS, '--permission-mode', 'dontAsk',
     '--setting-sources', '', '--settings', JSON.stringify(settings), '--strict-mcp-config',
+    ...(rules ? ['--append-system-prompt', rules] : []),
     ...(resume ? ['--resume', resume] : [])
   ];
 }
@@ -375,6 +381,28 @@ function session({ user, cwd, args, env, token, minutes, label }) {
 /** The last line of a session's errors, with no token: for the public log when it wrote no result. */
 const lastError = (err) => err.split('\n').filter(Boolean).at(-1)?.replace(/sk-ant-[\w-]+/g, '[token]').slice(0, 200) ?? '';
 
+/**
+ * What Claude Code's own command sandbox leaves at the top of the folder it works in: an empty file for each
+ * file it keeps commands from writing (.npmrc, .gitmodules, yarn.lock, .env.test and the like), there while a
+ * command runs and left behind. Of the entries now, the names that are new since `before`, plain files, and
+ * empty. They are not the manager's change.
+ */
+export function sandboxLeftovers(before, now) {
+  return now.filter((e) => !before.has(e.name) && e.file && e.size === 0).map((e) => e.name);
+}
+
+/** The top of a folder, for sandboxLeftovers. */
+export function topEntries(dir) {
+  try {
+    return readdirSync(dir).map((name) => {
+      const st = lstatSync(join(dir, name));
+      return { name, file: st.isFile(), size: st.size };
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** One Claude session as the manager's user. Run as root (sudo), which only switches to the user. */
 async function run() {
   const token = process.env.AGENT_CLAUDE_TOKEN || '';
@@ -388,12 +416,19 @@ async function run() {
     // scripts/local-supabase.ts reads the stack's status there, in place of asking Docker.
     extra: { AGENT_WEB: WEB_URL, ...(process.env.AGENT_STACK_STATUS ? { SUPABASE_STATUS_FILE: process.env.AGENT_STACK_STATUS } : {}) }
   });
-  const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME });
+  const repo = join(AGENT_ROOT, 'repo');
+  const rules = repoRules(repo);
+  if (!rules) log('no CLAUDE.md or AGENTS.md in the checkout: the manager starts without the repository\'s rules');
+  const args = claudeArgs({ prompt, model: process.env.AGENT_MODEL, effort: process.env.AGENT_EFFORT, resume: process.env.AGENT_RESUME, rules });
   // Only the machine check sets it: its prompt is fixed and its private words are made up.
   if (process.env.AGENT_DEBUG_FILE) args.push('--debug-file', process.env.AGENT_DEBUG_FILE);
   const minutes = Math.max(1, Math.min(300, Number(process.env.AGENT_MINUTES) || 100));
   const outPath = process.env.AGENT_EXECUTION || join(process.env.RUNNER_TEMP || '/tmp', 'agent-execution.json');
-  const r = await session({ user: AGENT_USER, cwd: join(AGENT_ROOT, 'repo'), args, env, token, minutes, label: 'manager' });
+  const before = new Set(topEntries(repo).map((e) => e.name));
+  const r = await session({ user: AGENT_USER, cwd: repo, args, env, token, minutes, label: 'manager' });
+  const left = sandboxLeftovers(before, topEntries(repo));
+  for (const name of left) rmSync(join(repo, name), { force: true });
+  if (left.length) log(`removed what the command sandbox left: ${left.join(', ')}`);
   writeFileSync(outPath, JSON.stringify(r.messages));
   const result = r.messages.filter((m) => m?.type === 'result').pop();
   const sessionId = r.messages.map((m) => m?.session_id).filter((v) => typeof v === 'string' && /^[\w-]{8,80}$/.test(v)).pop() ?? '';
@@ -467,10 +502,10 @@ function webStart() {
   log(`the web researcher listens on ${WEB_URL}`);
 }
 
-/** Stops the users' programs (a server it left running), the proxy and the web researcher, and says what they did. */
+/** Stops the users' programs (a server it left running), the proxy, the web researcher and the phone helper, and says what they did. */
 function stop() {
   for (const u of [AGENT_USER, WEB_USER]) spawnSync('sudo', ['pkill', '-KILL', '-u', u]);
-  for (const name of ['agent-proxy.pid', 'agent-web.pid']) {
+  for (const name of ['agent-proxy.pid', 'agent-web.pid', 'agent-phones.pid', 'agent-linear.pid']) {
     try { spawnSync('sudo', ['kill', String(Number(readFileSync(join(process.env.RUNNER_TEMP || '/tmp', name), 'utf8')))]); } catch { /* already stopped */ }
   }
   try {

@@ -40,6 +40,7 @@ export const GROUPS = [
       'test:ui:phone': 'the UI test suite on a simulator or emulator (Maestro)',
       'test:ui:build': 'the release app build the phone flows run on',
       'test:mutation': 'mutation testing over packages/core (Stryker, slow)',
+      'test:mutation:sync': 'mutation testing over packages/sync (Stryker, slower: hours)',
       'server-calls': 'every server call that a supported store build makes is still on the server',
     },
   },
@@ -73,6 +74,7 @@ export const GROUPS = [
     scripts: {
       diag: 'field diagnostics: a person, a language, an error code, the server jobs',
       'prod:read': 'one read-only SQL statement on production, through the read gate (docs/production-reads.md)',
+      'fix-team': 'a Claude thread watches the fix team on an issue, or sends it a note (docs/agent-team.md)',
       'key-terms:eval': "precision and recall of each key-term matcher on a set of partner clips (eval/key-terms/README.md)",
       moderation: 'open content reports, and acting on them',
       'global-viewer': 'Global Viewers: grant on a call, revoke, reset a lost authenticator, list (docs/global-viewers.md)',
@@ -84,6 +86,7 @@ export const GROUPS = [
       v2: 'the LangQuest v2 import: the board, a sync, a dry run',
       'library:seed': "publish the LangQuest organization's library",
       'library:fia-films': "add FIA's films to the FIA guides published now",
+      'library:sizes': 'work out the size of every library document that has none, for a download\'s sizes',
       'library:bsb-audio': "hash each BSB chapter's MP3 for the library seed (library/bsb-audio.json; about 5 GB of downloads)",
       'bibles:survey': "which numbering each of Bible Brain's Bibles uses (needs its key)",
       'sample:org': 'a sample organization the team can join',
@@ -101,6 +104,7 @@ export const GROUPS = [
     scripts: {
       fleet: 'a fleet of phones on simulated time (docs/fleet-simulation.md)',
       'fleet:baselines': 'every fleet scenario, into docs/fleet-baselines.md',
+      'fleet:guard': 'the nightly fleet runs, held to scripts/fleet/expected.json (--update to accept)',
       'bench:core': 'the fold, the views and snapshots in core',
       'bench:kept': 'passage lines of a language kept on disk',
       'bench:server': "the server's SQL against the local database",

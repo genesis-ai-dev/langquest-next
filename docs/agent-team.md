@@ -125,6 +125,10 @@ approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
 above, and "a dashboard card should show the before and after images and
 await approval from a dev"
 (docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+Since 2026-12-15 every fix that waits on a developer has the button, named
+"Merge pull request N", with or without pictures, under the manager's line
+"What the fix changes" for people
+(docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md).
 
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager runs the steps itself on its
@@ -211,6 +215,30 @@ pull request: never what a person wrote.
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
 
+### A Claude thread watches and steers a fix
+
+A developer can ask one of their Claude threads to watch the team work on
+an issue and to steer it, as an admin does from the card
+(`docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md`). The
+thread runs:
+
+- `npm run fix-team -- watch LAN-12`: the issue's last notes (an admin's or
+  a thread's), what Claude read each as and its steps, live; the runs of
+  `user-issues.yml` that wait or work, and the step each job is on; the
+  team's last fix record; and its pull request with its checks.
+- `npm run fix-team -- note LAN-12 "words"`: dispatches
+  `fix-team-note.yml`, which sends the words to the Worker
+  (`POST /api/user-issues?note=1`, only that workflow, only a run started by
+  hand). The Worker keeps them as a note of the GitHub login that started the
+  run (`ops.user_issue_notes.thread`). The script then starts
+  `user-issues.yml` when no run of it waits or works. The manager gets the
+  note as an instruction with `from: thread`; the card shows "Claude thread
+  of <login>". A thread's words never count as "merge it". They are public
+  in the run, as a pull request is: never personal data.
+
+Claude's transcript is never in the job's public log, so what the thread
+judges is the steps Claude chose, the fix record, and the change itself.
+
 ### The manager writes the card
 
 The watch writes an issue's card (its title and the lines Wrong, Known and
@@ -265,11 +293,38 @@ never "started a try":
 - GitHub refuses to open the pull request: the record says so (no change,
   reason `app`, with GitHub's answer), and the plan tries again in 6 hours.
   The branch stays, and the Linear issue has a link to open it by hand.
+- Claude's change has parts a fix may not have. The empty files that
+  Claude Code's own command sandbox leaves (`.env.development`, `.npmrc`,
+  `yarn.lock` and others, in any folder) are left out with no word. A
+  change to a path a fix may never change (`FIX_REFUSED`) is left out too;
+  the rest of the fix goes on as a draft a developer reads, and the card and
+  the pull request start with what was left out (`partsLeftOut`,
+  `leftOutSaid`). Before 2026-12-14 one such file cost the whole fix.
+- The helpers that run as root (the phone helper) never write into the
+  checkout's `.git`: the phone helper keeps its git objects in a folder of
+  its own, and the step that saves the fix first gives `.git` back to the
+  job's user. Before 2026-12-14 a phone check made that step fail, and the
+  whole fix was lost.
+- A new fix's branch is one commit on main as it is when the job `open`
+  runs, not on the job's own checkout, which can be an hour old: GitHub
+  reads a new branch against main and refuses the workflow's push of one
+  that seems to change workflow files (`newFixCommit`; 2026-12-15).
+- The workflow still does not keep the fix (it is too big, or a path is
+  odd): the record says why in a person's words (reason `paths`), and the
+  plan hands the fix back to Claude with the reason at the next run, up to 3
+  tries in all, with no admin's message (`refusedAgainOf`).
 - A new try finds the issue's branch with no open pull request: its fix
   takes the branch's place, and the job opens the pull request again. With
   an open draft fix, the new change goes on that draft.
-- A step of `open` fails before the Worker heard of the try: a record with
-  no verdict, and Claude tries again, as when the manager wrote none.
+- The workflow loses the try's work: the fix job stops before it saves the
+  change (it then hands `open` a result that says so, with the instructions
+  it took: `fix-lost`), or a step of `open` fails before the Worker heard of
+  the try. The record has reason `app`, the card and the instruction's
+  answer say in a person's words that the system lost Claude's work and
+  that Claude did nothing wrong (`lostSaid`), and the plan hands the fix
+  back to Claude at the next run, up to 3 tries (`lostAgainOf`). Before
+  2026-12-15 such a try showed an older try's verdict ("a person must
+  decide"), a plan to "prove the cause", and "Claude wrote no answer".
 - A run that a person or GitHub cancelled writes nothing. After 4 hours, the
   card says "No result came back from this try" under it.
 
@@ -435,6 +490,44 @@ first at once. The job log says each issue's place and why. The Overview's
 (`diag.ops_user_issue_order()`).
 (`docs/decisions/2026-11-22-the-fix-team-takes-the-most-important-issue-first.md`)
 
+### The strategist's plan
+
+Some issues that wait have one cause: three pull requests changed the same
+file on 2026-12-15 for three issues. So a strategist plans the issues that
+wait before the fix team takes them
+(`docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md`,
+copied from the strategist of the prayer-robin app).
+
+1. The watch's step `fetch` says whether a new plan is needed
+   (`needsPlan()` in `scripts/user-issues-plan.mjs`): two or more issues
+   wait, and there is no plan, or the plan is 24 hours old, or an issue
+   that waits is not in it and the plan is 2 hours old.
+2. The step "The strategist plans the issues that wait" calls Claude
+   (Sonnet) once, with no tools, no settings and no MCP servers. It reads
+   only each issue's title, the first lines of its card and the order's
+   facts. It writes groups: the issues that look like one cause, the lead
+   to fix first, a short area ("uploads"), and its guess of the cause.
+   Every issue is in one group; an issue alone is a group of one.
+3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
+   order reads the newest plan younger than 36 hours. Inside each part of
+   the order, the plan's groups go in the plan's order, the lead first.
+4. `orderToTake()` takes at most one issue of a group and one of an area
+   in a run. It takes none of a group while another of it is in work:
+   handed to the fix team in the last 12 hours, or In Progress or In
+   Review in Linear (`held`).
+5. The manager gets the issue's group in `issue.json` (`group`), with the
+   other open issues' titles. It proves for each whether its change takes
+   that problem away too, and names in the pull request only the ones it
+   proved (skill user-issues, "When the issue is in a group of the
+   strategist's plan").
+
+The plan is a guess from titles. It changes only the order and what goes
+together in one run. Linear gets no parent issue from it: a parent issue
+comes only after the fix team proves a shared cause. A failed call, or a
+plan the Worker refuses, leaves the order as it was. The job log shows
+only ids and counts; the plan's words are in the database
+(`diag.ops_user_issue_strategy()`).
+
 ## The logs of the moment
 
 The Worker logs keep 24 hours, and the fix team can come to an issue days
@@ -505,6 +598,49 @@ The Overview's "On its way" shows the next run's issues and how many wait
 after them; an issue where Claude stopped, or whose draft fix waits to be
 read, is under "This week, you decide".
 
+## Issues other agents found
+
+Other agents file issues in Linear that the fix team did not take: the
+nightly phone tests (`scripts/phone-tests.mjs`) and the nightly web tests
+(`scripts/nightly-report.mjs`) file each failing flow or test, titled
+`Nightly: <flow or test> [<phone or browser>]`, and Claude files what it
+finds while it does other work with the label "Found by Claude"
+(`FOUND_LABEL` in `scripts/watch-model.mjs`; Ask Claude's answers file them,
+`docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md`).
+Before 2026-12-15 nothing more
+happened: the fix team takes only the issues the watch knows, so they waited
+for a developer
+(`docs/decisions/2026-12-15-nightly-test-failures-go-to-the-fix-team.md`).
+
+```mermaid
+flowchart LR
+  N[Nightly report: Nightly: flow phone<br/>Claude: label Found by Claude] --> L[(Linear)]
+  L --> W[The watch reads<br/>these open issues]
+  W --> K[A kind nightly:LAN-x or found:LAN-x,<br/>filed under that issue]
+  K --> O[The order: never tried]
+  O --> F[The issue manager:<br/>proves the cause, fixes]
+```
+
+- **Each run reads them** (`agentIssues()` in
+  `scripts/user-issues-linear.mjs`, one read), and `agentIssuesToAdd` in
+  `scripts/user-issues-text.mjs` keeps the open ones of a family
+  (`agentFamily`: a nightly title with a `[...]` at the end, or the label),
+  that no developer has In Progress or In Review, and that no kind names
+  yet: 10 a run at most, the oldest first. A whole nightly run that broke
+  ("Nightly: the iPhone simulator phone tests") and a tutorial film job have
+  no `[...]`: the first is the test machine, the second the tutorial agents'.
+- **Each becomes a kind of its own**, `nightly:<issue>` or `found:<issue>`,
+  filed under that issue (the step `file`), as prayer-robin's one issue list
+  takes every source as a signal of one issue. It is then an issue Claude
+  never tried, and the fix team takes it in the order, as any other, with the
+  same rules: prove the cause, 3 tries, the gate.
+- **A flow with no result stays out**: when the phone's test driver
+  stopped (`driverNote`), the failure says nothing about the app.
+- **The issue manager runs a nightly flow again** with the phone tests or
+  the web UI tests, then proves which one is wrong: the app, or a test that
+  looks for what the app no longer shows on purpose (the skill, "What a key
+  means").
+
 ## The research team
 
 The fix team repairs one issue in one place. One time each day (13:23 UTC,
@@ -525,9 +661,14 @@ and presents what it finds on the ops dashboard.
    from the places the twin finder found and did not fix (`twins`), and
    gives each scout (at most 6) one pattern and one part of the code. The
    scouts search side by side. The lead opens each place a scout names and
-   keeps only what it can show with `file:line`. No session has a shell or
-   the web, and the script removes their folder before the topic teams
-   start.
+   keeps only what it can show with `file:line`. No session has the web.
+   Since 2026-12-15 each session's shell runs two reads only, as the fix
+   team's: production as agent_reader (`/srv/research/tools/prod-read.mjs`,
+   through the relay) and Linear, queries only (`/srv/research/tools/linear.mjs`,
+   `scripts/agent-linear.mjs` as root). So the lead proves that a place
+   touches people with counts before it keeps it. The job stops both reads,
+   and the script removes their folder, before the topic teams, which read
+   the web, start.
 3. It gives each thing found a decision: `recommend` (with the action `fix`
    or `ask`), `watch` (not proven) or `reject` (looked at, nothing to do;
    kept so that it is not found again).
@@ -600,6 +741,15 @@ starts, in this order:
    command sandbox (bubblewrap, which the team's account asks for) holds
    each command too.
 6. The web researcher's door on `127.0.0.1:47617`.
+   The phone helper on `127.0.0.1:47618` (`scripts/agent-phones.mjs`, as
+   root, with the job's `actions: write` token): `phone.mjs start
+   <android|ios|both> [tags]` puts the manager's change (the app's code and
+   the phone flows only) into `phone-tests.yml` on main, and `phone.mjs wait
+   <id>` gives back each phone's flows, errors and pictures, in
+   `/srv/agent/phones/<id>`. The Linear read on `127.0.0.1:47619`
+   (`scripts/agent-linear.mjs`, as root, with the Linear key): `linear.mjs ask
+   '<query>'`, never a mutation, with emails, IP addresses and phone numbers
+   taken out.
 7. The manager: `claude -p` as `fixer`, with Claude Code's default tools, for
    up to 110 minutes; its verdict, when it wrote none, for 20 more.
 

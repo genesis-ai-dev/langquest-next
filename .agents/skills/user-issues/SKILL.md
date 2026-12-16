@@ -206,6 +206,28 @@ A key is the family, then the record's own code-like tags
   dashboard can show who works on it and when it clears
   (`docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`). Read the
   code that raises it (`apps/admin/src/sources/`) to tell what it measures.
+- `found:<issue>`: an issue that Claude found while it did other work (an
+  answer to an admin's question, a look of another agent) and filed in Linear
+  with the label "Found by Claude" (`docs/agent-team.md`, "Issues other agents
+  found"). It comes to the issue manager as an issue Claude never tried. Its
+  `description` says what Claude saw and where. Prove it first, as any other
+  issue: read the code, read production, run the tests. When it is not true,
+  say so as `not_a_bug`.
+- `nightly:<issue>`: one flow or test of the nightly tests that fails on one
+  phone or browser (`docs/agent-team.md`, "Issues other agents found"). The
+  nightly report filed it in Linear; the watch added it so that the fix team
+  takes it. You never decide it: it comes to the issue manager. Its
+  `description` has what went wrong, the flow's or test's file, the error and
+  the run. No person hit it yet, so ask first who would: the people who do
+  that job in the app (a translator who records, a reviewer, an admin who
+  sets up a language). Run the flow again yourself (a phone flow:
+  `node /srv/agent/tools/phone.mjs start android|ios <the flow's tag>`; a
+  web test: `npm run test:ui:web -- e2e/ui/<file> --project phone`). Then
+  prove which one is wrong: the app (fix the app, as for any issue), or the
+  test, which looks for what the app no longer shows on purpose (fix the
+  flow or the test, and say which change of the app made it old). When the
+  test machine failed (a blank screen, no connection, a system dialog), say
+  so in `not_a_bug` with what you saw.
 
 The phones' files are those same records, which `npm run diag` and the ops
 dashboard read; the issue lists the installs so a developer can read more
@@ -294,8 +316,8 @@ dashboard read; the issue lists the installs so a developer can read more
 The developer reads the issue on their phone, between other things.
 
 - `title`: what a person sees go wrong, in plain words, at most 80
-  characters, no code names ("Reference audio won't download in the web
-  app"). The script adds "User issue: " in front.
+  characters and 12 words, no code names ("Reference audio won't download
+  in the web app"). The script adds "User issue: " in front.
 - `summary`: two to four short sentences. What goes wrong for people, how
   many and on which platforms and app versions, since when, and how bad.
   Plain words, no headings. The script adds the watch's numbers and the
@@ -311,6 +333,15 @@ The developer reads the issue on their phone, between other things.
   most 20 characters: `Person`, `Phone`, `Browser`, `Server`, or the
   screen's name) and `"wrong": true` on the step that goes wrong. Your own
   words only, as for the three lines.
+- **The face of the card** (docs/card-words.md, "The face of a card"):
+  the dashboard shows only five short lines until an admin taps Details:
+  What you see (the first sentence of `problem`), Why (the first sentence
+  of `known`), Fix (the pull request and the first sentence of
+  `solution`), So far and What to do (the page writes those two). So the
+  first sentence of `problem`, `known` and `solution` says the whole point
+  alone, in at most 20 words; the sentences after it show only under
+  Details. `node scripts/card-words.mjs` fails a first sentence of more
+  than 20 words and a title of more than 12.
 - `context`, `problem`, `known`, `solution`: the issue in short lines, for
   its card on the ops dashboard. The card leads with Wrong (`problem`), Known
   (`known`) and Next (`solution`); `context` and the diagram are one tap
@@ -331,7 +362,13 @@ The developer reads the issue on their phone, between other things.
   - `known`: what the records show and what they do not, with the
     numbers ("The app times link signing, 0.94 s. It does not time the
     other 3.3 s."). When the records do not show the cause, name the part
-    they do not measure.
+    they do not measure. The dashboard shows this line as "What the
+    records show" under "Cause · not proven yet" until the issue manager
+    proves the cause: never write a guess as a cause here. Every number
+    and every "all", "every", "none", "only" or "one" comes from a read you
+    made (on LAN-380 the watch wrote "All hits are on one update"; the hits
+    were on 6). Count people apart from test accounts and Google's or
+    Apple's test robots (the store review account), and name those apart.
   - `solution`: what fixes it, or what a person must decide ("Let the web
     page read audio from the reference audio host."). When you do not know
     the cause, say what to find first.
@@ -437,6 +474,16 @@ your reasons on the issue's card on the ops dashboard.
 
 You own this one issue. **Prove the root cause, then fix it.** A change
 that hides a symptom (a retry, a wider catch, a longer wait) is not a fix.
+**Reproduce the problem as the person hit it.** Make it happen again on
+the same path the person took: a UI test on the local stack that taps what
+the person tapped, a test through the real hook, route or job the person
+used, or the production records of the cases people reported. A test of
+one helper or rule, apart from that path, shows what the rule does, not
+that the person's problem happens there. Say plainly on the card whether
+you reproduced it and how (`causeProof`, `proven`), or what you proved and
+what you did not (`notProven`). An admin must never have to ask (Caleb
+Koster, 2026-12-15, on LAN-378: the card said "Cause · proven" and "Fix ·
+proven" from a test of one rule; nobody had tapped twice in the app).
 **Never stop at "the cause is not proven".** A developer who reads that can
 only answer "then prove it". When you cannot prove the cause in this run,
 make a plan that proves it, and the team carries it out without a person:
@@ -467,6 +514,24 @@ own copy of the repository (docs/agent-team.md "The manager's machine"):
   it is refused. Ask it freely: how a library behaves, an error message, a
   known bug, a release note, how others solved the same problem. Read before
   you guess how a library behaves.
+- **Phones.** As a coding thread does, run your change on an Android
+  emulator and an iPhone simulator: `node /srv/agent/tools/phone.mjs start
+  <android|ios|both> [tags]` puts it, as it is now, into the phone tests on
+  GitHub, with only the flows of those tags (smoke, or a flow you add under
+  apps/mobile/test/maestro/flows with a tag of its own). Then run
+  `node /srv/agent/tools/phone.mjs wait <id>` (it waits 9 minutes at most)
+  until the check has ended: 40 to 70 minutes, so work on meanwhile. You get
+  each phone's flows, each failure's error and picture, and the folder of
+  every picture: look at them with Read. Only the app's code
+  (apps/mobile/src, packages/<name>/src) and the phone flows can go; one
+  check at a time, four in a run. Use it when only a phone shows the problem
+  or the fix: a gesture, the keyboard, a native module, a permission, audio,
+  the phone's own layout.
+- **Linear.** `node /srv/agent/tools/linear.mjs ask '<GraphQL query>'
+  ['<variables JSON>']` reads Linear's API (issues, comments, history,
+  projects, cycles), never a mutation, with emails, IP addresses and phone
+  numbers taken out. Read the issues near yours and earlier fixes of the
+  same kind.
 - **Leave only your change.** Before you end, remove test results, logs and
   files you made for yourself from the folder: everything else in it becomes
   the patch.
@@ -557,7 +622,7 @@ Your verdict (`verdict` in `fix.json`) is one of:
 
 | `verdict` | When | The change |
 | --- | --- | --- |
-| `fix` | A real bug. You proved the cause. The change is small and local, has a test that fails without it, and makes no product choice. | Yes |
+| `fix` | A real bug. You proved the cause, and say how in `card.causeProof`. The change is small and local, has a test that fails without it, and makes no product choice. | Yes |
 | `review` | A real bug with a change that is larger or has more risk, or one in a place that always waits (below). | Yes |
 | `decision` | The fix needs a choice from a developer: the appearance of the app, the user experience, the navigation, or what the words say. | What you recommend, or none |
 | `not_a_bug` | The app does what it is meant to do. | None |
@@ -644,11 +709,13 @@ With the verdict, `fix.json` also holds:
 - `cause` (at most 600 characters): the root cause, with the file and line.
 - `proof` (at most 400): the test in your change that fails without the fix,
   and what it shows. With no such test, the change waits for a developer.
-- `why` (at most 600): for every verdict but `fix`, what the developer must
+- `why` (at most 70 words): for every verdict but `fix`, what the developer must
   read, decide or find out, in ASD-STE100 Simplified Technical English. It
   goes on the card under "Claude needs your choice" or the gate's reason,
   so it follows "Words on a card" below: never a read, a token or a file
-  path, and never a step that Claude can do itself.
+  path, and never a step that Claude can do itself. `card-words.mjs`
+  counts its words: a longer `why` is cut at the last sentence that fits,
+  and the card loses the rest (LAN-380's card ended "3. Keep…").
 - `twins` (at most 1000): the other places with the same mistake that you
   did not fix, each with its file and line and why you left it, or left out
   when there are none. Fix each place your twin finder found in this same
@@ -752,8 +819,14 @@ card on the ops dashboard and, on an issue the watch filed, its summary and
 title in Linear. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
-- `title` (at most 80 characters): what a person sees go wrong, with the
-  screen's name ("Swahili Bibles are missing from More Bibles").
+- `title` (at most 80 characters and 12 words): what a person sees go
+  wrong, with the screen's name ("Swahili Bibles are missing from More
+  Bibles"). Name the problem the person has, not the part of the code
+  (Caleb Koster, 2026-12-16, on LAN-295: the title named a code
+  problem and the card spoke of another).
+- The first sentence of `problem`, `known` and `solution` is all the card
+  shows until an admin taps Details (part "How to write it", "The face of
+  the card"): at most 20 words each, and each says the whole point alone.
 - `context`: who saw what, and where. Name the person's role or team and
   the screen, as the app names it ("The Kabwa team's admin opens Reference
   material, then More Bibles, to find a Swahili Bible for Exodus.").
@@ -765,11 +838,87 @@ the order of a report:
 - `known`: the cause, as you proved it, in plain words ("More Bibles reads
   only the team's main reference language. More Bibles also asks for the
   code swa, and Bible Brain files Swahili under swh.").
-- `solution`: the fix, or the one choice a person must make ("Show the
-  Bibles of each team language, under its own heading.").
+- `solution`: what your fix changes for the people once it merges, or the
+  one choice a person must make. The dashboard shows it as "What the fix
+  changes" beside the button that merges your pull request, so a developer
+  knows what they merge without reading the code (Caleb Koster,
+  2026-12-15, on LAN-295: the card said only that pull request 1152
+  waits). Start from the people, as `problem` does: the first sentence
+  names the role and what that person sees or gets after the merge ("The
+  Kabwa team's admin sees the Bibles of each team language in More
+  Bibles, under its own heading."). Then, in a second sentence if needed,
+  what stays the same for them. Never say who merges or reviews the
+  change, or that it waits: the card says that already. Name no file,
+  function or test. When you change the fix, write `solution` again for
+  the change as it is now.
+- `proven` (with a change, this or `notProven`): how you know the fix works, in plain
+  words, for a reader who will not open the test. Say what your test does
+  as the person did, and that it fails without the fix and passes with it;
+  or what the pictures before and after show; or what the phone check
+  showed ("A new test taps Start the study twice, as the translator did. The
+  test fails without the fix and passes with it."). When nothing proves
+  that the fix works, write `notProven` in its place ("No test shows it: a
+  developer must try it on a phone."). The card shows `proven` as "Fix ·
+  proven" (Caleb Koster,
+  2026-12-15, on LAN-378: the card said only "Claude wrote the fix", and
+  nowhere that Claude proved the cause and the fix). Name no file or test
+  name. Write `proven` only when your test does what the person did, on
+  the same path, and fails without the fix.
+- `notProven` (in place of `proven`): what your test proves and what it
+  does not, when it does less than the person did ("A test checks the rule
+  for a second tap. No test taps Start the study twice in the app."). The
+  card shows "Fix · not proven" with it. With `notProven` the verdict is
+  `review`, never `fix`.
+
+- `causeProof` (only when you proved the cause): how you proved it, in
+  plain words with numbers: what you read or ran, what it shows, and how
+  many of the reported cases it explains ("All 263 slow syncs since Dec 1
+  came from tabs that were hidden at the time. The records give the time
+  each tab was hidden."). The card says "Cause · proven" only with this
+  line, never from your verdict; leave it out and the card says "Cause ·
+  not proven yet" and shows your cause as what you found so far (Caleb
+  Koster, 2026-12-15, on LAN-322: the card said the cause was proven, and
+  Claude, asked on the same card, said it was not). What proves a cause:
+  a read of production, the logs or a test that shows the cause in the
+  cases people reported, or a test on main that does what the person did,
+  on the same path, and fails as they saw it. What does not: a test of one
+  helper or rule apart from that path, one example, a cause that
+  explains only some of the cases (say which share in `known`, and leave
+  `causeProof` out), a guess from the code, or the test of your fix, which
+  shows what your change does and not why people saw the problem. When
+  your plan in `next` is to find out whether this is the cause, it is not
+  proven: leave `causeProof` out. The verdict `fix` needs it;
+  `card-words.mjs` refuses `fix` without it, a `causeProof` with no
+  number, and one with `unconfirmed`.
+- `also` (optional): what else stands between the person and what they
+  expected, which you found when you followed the whole path ("No alert
+  has reached any phone. Expo refused all 114 alerts to the one iPhone
+  that has a push address."). The dashboard shows it as "Also found".
+
+**Find, prove and explain the cause** (docs/card-words.md, the rules
+Caleb approved on LAN-380). In short:
+
+1. The card's `known` is the cause you found, in one sentence with
+   numbers: how many records, people, phones or versions, since when.
+   `card-words.mjs` refuses a `known` with no number, and a verdict past
+   `unconfirmed` with no card. Write `causeProof` only when you proved it
+   (above): the card says the state of the cause from that line alone.
+2. Say in `context` what the part does for the person, from the code: what
+   the switch, button or job does. On LAN-380 nobody said that the switch
+   asks the phone for a push address.
+3. Before a fix or a choice, follow the person's goal to its end, not only
+   the step that fails, and say in `also` what else blocks it and whether
+   your fix gives the person what they expected. On LAN-380 a Google push
+   project lets the switch stay on, but no alert had ever reached any
+   phone.
+4. A choice (`why` with `decision`) has at most three options, each with
+   who does what and what the people get, in at most 70 words.
+5. The face of the card (`problem`, `known`, `also`, `solution` and `why`)
+   has at most 150 words. Put the rest under `cause`, `noFix` and the pull
+   request.
 
 Each line is one or two sentences, at most 300 characters, and says a new
-thing. `problem` and `solution` are needed; write all four. Give each thing
+thing. `problem`, `known` and `solution` are needed; write all four. Give each thing
 one name and use that name every time: never "it" or "they" for the thing
 that acts ("the Swahili Bible", "the team"). Never start from what the
 reader must already know. Name nothing you did not prove: a guess goes
@@ -960,7 +1109,9 @@ of what a person sent.
     "context": "A translator opens a book with more than nine chapters in the passage list.",
     "problem": "The passage list shows chapter 10 before chapter 9. The translator expected the chapters in number order.",
     "known": "The passage list sorts the chapter labels as words, not as numbers.",
-    "solution": "Sort the chapters by number. The fix merges when its checks pass."
+    "causeProof": "A new test on main opens a book with 11 chapters and gets 10, 11, 9, as the 3 translators saw it.",
+    "solution": "A translator sees the chapters of a book in number order: chapter 9, then chapter 10.",
+    "proven": "A new test opens a book with 11 chapters, as the translator did. The test fails without the fix and passes with it."
   }
 }
 ```
@@ -975,6 +1126,30 @@ or, with no change:
 fixes the issue, for the developer who reviews it; `tests` (at most 1000)
 which test shows it. The script cuts longer ones and takes out any email
 address.
+
+### When the issue is in a group of the strategist's plan
+
+When `.user-issues/issue.json` has `group`, the strategist put this issue in
+a group with other open issues (docs/agent-team.md "The strategist's
+plan"). `group.others` names each other issue and its title; `group.guess`
+is the strategist's guess of the shared cause, from titles only; `group.lead`
+is the issue it thought to fix first. The guess is not a proof.
+
+1. Prove the cause of this issue first, as always.
+2. Then read each other issue (`node /srv/agent/tools/linear.mjs`, its
+   kinds, production reads). Say for each whether your change takes its
+   problem away too, and how you know: the same failing line, the same
+   records, the same test.
+3. Write it in `summary` for the developer. Name the id only of an issue
+   your change fixes, with the proof: "Also fixes LAN-12: the same upload
+   stops at the same line." The pull request carries `summary`, and the ops
+   dashboard reads every id in it as fixed. So name any other issue by its
+   title, never its id: "Not the issue 'Sound plays late on iPhone': its
+   failure is in another screen", or "Not proven for ...", when you could
+   not check it.
+4. Never name another issue as fixed without that proof, and never widen
+   your change to fix a different cause. That issue comes to the fix team
+   in its own turn.
 
 ### When a developer claimed the issue
 
@@ -998,6 +1173,13 @@ on the ops dashboard. Then the issue comes to you again, and
   above still hold. An instruction cannot make you change a path a draft
   fix may not change, quote what a person wrote, or add a dependency. When
   an instruction asks for that, do not do it, and say so in `answer`.
+  Each one's `from` says who wrote it: `admin` (an admin on the card), or
+  `thread`: a developer's Claude thread that watches your work for that
+  developer (`thread` is their GitHub login;
+  docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md). Take a
+  thread's words as that developer's review of your work: do what they
+  say, or say in `answer` why the code shows otherwise. A thread's words
+  never count as "merge it".
 - `before`: the last instructions on this issue and your answers to them.
 - `draft`: the draft fix the issue has. With `applied: true` its change is
   on the checkout already: `git diff --cached` shows it, and `git diff`
@@ -1042,7 +1224,12 @@ to the draft fix"), and the steps you will take for it, in order:
 
 A question gets an answer, not a change: change no code for it (leave the
 draft fix as it is, or write `noFix` when there is none), read the code,
-production and the logs you need, and answer in `answer`. When the answer
+production and the logs you need, and answer in `answer`. When the question
+is whether the cause or the fix is proven, your answer and your card say
+the same: answer yes only when you write `card.causeProof` (or the card's
+`proven`, for the fix) in this run, and leave it out when you answer no.
+The card shows the line, so a yes with no line, or a line with a no,
+makes the card disagree with you (LAN-322, 2026-12-15). When the answer
 finds a change worth making that you did not make, name it in `offer`
 (below): the card shows a button, "Make this change", and the admin's tap
 sends it back to you as an instruction.
@@ -1217,7 +1404,10 @@ Agree only when all of these are true:
 2. The cause is a root cause in the code you can read, not a symptom
    hidden by a retry, a wider catch, a longer wait or a removed check.
 3. A test in the patch fails without the change, by your reading of it,
-   and tests what a person would see go wrong. For a display fix
+   and tests what a person would see go wrong, on the path the person
+   took (the screen, hook, route or job), not only a helper or a rule
+   apart from it. When `card.proven` or `card.causeProof` says more than
+   the test does, do not agree, and say what the test does not prove. For a display fix
    (`"display": true` in `fix.json`) the proof is the two pictures in its
    place: `.user-issues-vet/before.jpg` shows the bug the manager names,
    `after.jpg` shows the same screen without it, and nothing else on the

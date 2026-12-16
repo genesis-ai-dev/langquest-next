@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { LIVE_LOGIC } from '../src/pageLive';
 import { REPORT_LOGIC, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
@@ -168,8 +169,13 @@ const draw = new Function(`
   const userIssuesData = () => udata;
   const claimTag = () => '', claimButton = () => '', closeButton = () => '';
   const mineClaims = () => null;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${REPORT_LOGIC}

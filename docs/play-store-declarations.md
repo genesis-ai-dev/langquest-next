@@ -132,7 +132,7 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, and Anthropic and Linear for the watch for user issues,
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
 which read diagnostics and feedback, with its screenshots and pictures, to
 find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -485,7 +485,7 @@ team's unsent work between the two phones, with no internet.
   read that language. From 2026-11-24 also the library documents that language uses which the
   other phone lacks (templates, flows, key-word lists, study guides, sources), and which of
   them this phone holds, and over Wi-Fi the files a team's guides and key-word lists and FIA's
-  guides name (pictures, maps and audio, never a film) and a library source's chapter audio for
+  guides name (pictures, maps and audio; from 2026-12-11 also a film's small copy and still picture, a picture on verses, and the recordings of the organization's shared key words) and a library source's chapter audio for
   passages the phone keeps (never Bible Brain's), with which of them this phone holds, FIA's by
   a hash of their web address: reference material the organization chose, which every member already reads in the app and which the
   app already declares (guide media). Never a recording as such a file. From 2026-11-24 also

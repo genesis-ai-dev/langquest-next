@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deliverPushes, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
+import { deliverPushes, expoErrorCode, pushFailureClass, pushRunCounts, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
 
 /**
  * Just enough of supabase-js for deliverPushes: the claim, tokens, receipts,
@@ -80,8 +80,23 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
 describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
   const none: PushCounts = {
     claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
-    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0, errors: {}
   };
+
+  it('names Expo\'s code when Expo took the alerts and the phones never got them, which said "ok" before (LAN-380)', () => {
+    expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receipts: 2, receiptErrors: 2, errors: { InvalidCredentials: 2 } })).toBe('receipt_error:InvalidCredentials');
+    expect(pushFailureClass({ ...none, claimed: 1, failed: 1, failTicket: 1, errors: { MessageTooBig: 1 } })).toBe('ticket_error:MessageTooBig');
+    expect(pushFailureClass({ ...none, receipts: 1, receiptErrors: 1 })).toBe('receipt_error:other');
+    expect(expoErrorCode({ error: 'InvalidCredentials' })).toBe('InvalidCredentials');
+    expect(expoErrorCode({ error: 'the key of team X is wrong' })).toBe('other');
+    expect(expoErrorCode(undefined)).toBe('other');
+    // Apple's reason beside Expo's general code: the receipt a simulator got on 2026-12-15 (LAN-380).
+    expect(expoErrorCode({ apns: { reason: 'BadEnvironmentKeyInToken', statusCode: 403 }, error: 'ExpoError', errorCodeEnum: 0 })).toBe('BadEnvironmentKeyInToken');
+    expect(expoErrorCode({ apns: { reason: 'BadDeviceToken' }, error: 'DeviceNotRegistered' })).toBe('DeviceNotRegistered');
+    expect(expoErrorCode({ apns: { reason: 'not a word!' }, error: 'ExpoError' })).toBe('ExpoError');
+    expect(pushRunCounts({ ...none, receiptErrors: 2, errors: { InvalidCredentials: 2 } })).toEqual({ ...pushRunCounts(none), receiptErrors: 2, expoInvalidCredentials: 2 });
+    expect(pushRunCounts(none)).not.toHaveProperty('errors');
+  });
 
   it('names the failure most sends ended in, or the receipts it could not read, and nothing for a clean pass', () => {
     expect(pushFailureClass({ ...none, claimed: 3, sent: 3 })).toBeNull();
@@ -230,8 +245,11 @@ describe('a notification that one of a person\'s phones refused', () => {
     await deliverPushes(store.service, at.fetcher);
     store.age(20 * MINUTE);
     store.claim();
-    await deliverPushes(store.service, at.fetcher);
+    const counts = await deliverPushes(store.service, at.fetcher);
     expect(store.recorded).toEqual([{ id: 'n1', error: null }, { id: 'n1', error: 'receipt_error' }]);
+    // The pass keeps Expo's code, so the records say why the phone did not get it (LAN-380).
+    expect(counts.errors).toEqual({ MessageRateExceeded: 1 });
+    expect(pushFailureClass(counts)).toBe('receipt_error:MessageRateExceeded');
     store.claim({ id: 'n1', profile_id: 'a', push_attempts: 2 });
     await deliverPushes(store.service, at.fetcher);
     expect(at.sent).toEqual(['one', 'two', 'two']);

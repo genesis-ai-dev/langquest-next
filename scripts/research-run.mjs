@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { BEATS, EDITOR, LEAD, MAX_PARTS, TEAM_MINUTES } from './research-team.mjs';
 import { checkPrompt, checkSystem, editorPrompt, editorSystem, mendPrompt, mendSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
 import { researchItemProblems } from './card-words.mjs';
+import { repoRules } from './repo-rules.mjs';
 import { diffText, fixesOf, TWINS_LEAD, TWINS_MINUTES, TWINS_SCOUT, TWINS_TOOLS, twinsCheckPrompt, twinsCheckSystem, twinsPlanPrompt, twinsPlanSystem, twinsScoutPrompt, twinsScoutSystem, twinsScouts } from './research-twins.mjs';
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -155,17 +156,30 @@ export function limiter(max) {
 }
 
 /**
+ * The session's system prompt after the repository's rules, which a coding thread reads at start and
+ * `--setting-sources ''` leaves out (scripts/repo-rules.mjs).
+ */
+export function withRules(system, work) {
+  const rules = repoRules(work);
+  return rules ? `${rules}\n\n---\n\n${system}` : system;
+}
+
+/**
  * One Claude session, as the agents' user when there is one. Resolves { ok, timedOut, minutes, turns }. A session
  * past its minutes gets SIGTERM, and SIGKILL 20 seconds later.
  */
 function claudeSession({ env, model, effort, system, prompt, minutes, label, tools = TOOLS }) {
   const { token, bin, user, work, out } = env;
+  // `--tools` takes the tools' names; a shell rule (`Bash(node ...:*)`) allows only those commands of the shell.
+  const names = [...new Set(tools.map((t) => t.replace(/\(.*$/, '')))];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
-    '--tools', tools.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
-    '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', system];
-  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
+    '--tools', names.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', withRules(system, work)];
+  // The read relay's address, only for a session whose shell may read production (the twins team's).
+  const relay = tools.some((t) => t.includes('prod-read.mjs')) && process.env.PROD_READ_RELAY ? { PROD_READ_RELAY: process.env.PROD_READ_RELAY } : {};
+  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8', ...relay };
   const [cmd, cmdArgs, opts] = user
-    ? ['sudo', ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN,DISABLE_AUTOUPDATER,CI,LANG', '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
+    ? ['sudo', [`--preserve-env=${Object.keys(vars).join(',')}`, '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
     : [bin, args, { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...vars } }];
   const started = Date.now();
   return new Promise((done) => {

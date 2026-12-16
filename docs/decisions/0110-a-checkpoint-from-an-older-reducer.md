@@ -29,3 +29,18 @@ per bump, with the risk of a wrong one that the server cannot correct).
 Reverse if: phones that update while offline need their language on screen
 before they reach the server; then keep the pruned events beside the
 checkpoint until a checkpoint from the new reducer replaces it.
+
+Amended (2026-12-15, Caleb Koster): the write that drops the checkpoint no
+longer deletes a big language's kept rows (143) in the same step. On phones
+in the field, 6 of 48 language opens after a reducer change in 30 days took
+over 1 s, up to 7.8 s, on languages of 71,000 to 195,000 events, with the
+read and the fold under 0.2 s: the one write that deleted every kept row
+held the open, and every other save on the phone, while it ran (LAN-385).
+Now each stream's rows are under a slot (`kept_keys`); a clear gives the
+stream a new, empty slot and lists the old one in `kept_hidden`, which no
+read sees, so the old rows are gone for the language at once, in a write
+of three small rows. The store deletes hidden rows 500 a write, with a
+pause between (`sweepKept`, `packages/sync/src/keptSweep.ts`), after the
+open; each open starts it again, so a sweep cut short by a restart goes
+on. What 110 decided is unchanged: the checkpoint, the cursor and the rows
+leave the language in one write, and nothing below the cursor is missing.

@@ -45,8 +45,10 @@ describe('githubOidc', () => {
   it('lets in the review workflow run from main, and says which run it is', async () => {
     const verify = githubOidc(jwks().fetcher, () => NOW);
     expect(await verify(await token(), REVIEW_RULE)).toEqual({
-      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule'
+      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule', actor: ''
     });
+    // Who started a run by hand (a Claude thread's note, fix-team-note.yml).
+    expect((await verify(await token({ event_name: 'workflow_dispatch', actor: 'CalJosKos' }), REVIEW_RULE))?.actor).toBe('CalJosKos');
   });
 
   it('refuses a branch, another workflow, another repository, another audience, an old token and one GitHub did not sign', async () => {
@@ -117,6 +119,14 @@ describe('parseReview', () => {
     picture: `${'c'.repeat(64)}.jpg`, language: 'fr', tutorial: 'study-a-passage', kind: 'still', n: 14, at: 81.31,
     caption: 'The end of the French video. The dark band starts in the middle of the words.', ring: [0.61, 0.38, 0.25, 0.35], ...over
   });
+  it('takes the open suggestion a new one repeats, as `same`, and refuses anything else there (2026-12-16)', () => {
+    const id = '0f0e0d0c-0b0a-4909-8807-060504030201';
+    expect(parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', language: 'es', same: id, title: 't', detail: 'd', inputs: [] }] })).suggestions[0]).toMatchObject({ same: id });
+    expect(parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', title: 't', detail: 'd', inputs: [] }] })).suggestions[0]).toMatchObject({ same: null });
+    expect(() => parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', same: 'LAN-5', title: 't', detail: 'd', inputs: [] }] }))).toThrow('suggestions[0].same');
+    expect(() => parseReview(review({ suggestions: [{ kind: 'new', tutorial: null, same: id, title: 't', detail: 'd', inputs: [] }] }))).toThrow('suggestions[0].same');
+  });
+
   const pictured = (pictures: unknown[]) => ({ suggestions: [{ kind: 'screen', tutorial: 'study-a-passage', language: 'fr', title: 't', detail: 'd', inputs: [], pictures }] });
 
   it('takes the pictures a suggestion is about, and pictures for suggestions made before (decisions.md 186, amended 2026-11-17)', () => {

@@ -275,6 +275,8 @@ export interface NearbySessionReport {
   libraryFiles: { held: number; theirs: number; got: number; served: number; short: number } | null;
   /** Between phones that both said `units-held` (2026-11-30): how many passages held whole this phone said, and heard. */
   unitsHeld?: { said: number; heard: number };
+  /** Between phones that both said `doc-sizes` (2026-12-11): how many items' sizes this phone asked for and was answered. */
+  sizesAsked?: number;
   /**
    * The documents this phone lacks were worked out again once the events were in, and they named one no ask before them
    * covered, or a top-up or copy stopped at a bound (2026-11-24, review item 15): the pair is not recorded as finished,
@@ -357,6 +359,14 @@ export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
  * their size. Sent packed only over the pipe, and only when both phones name it; an older phone reads one as malformed.
  */
 export const PACKED_ABILITY = 'packed';
+/**
+ * This phone answers `copy-ask` `sizes` (2026-12-11, docs/offline-content-plan.md section 6): for one item, the size
+ * by type of each document below it that it holds, and what it holds of their files. A phone whose person left an
+ * item out of what downloads holds none of its documents, and asks a teammate that names this, over a link that moves
+ * files, so "Download from Sam's phone" can list the item with what Sam's phone has. Asked only of a phone that names
+ * it, since an older one ends the session on a part it does not know.
+ */
+export const DOC_SIZES_ABILITY = 'doc-sizes';
 /** The characters of documents one session takes over the Bluetooth pipe (20 to 70 KB/s), past which the rest waits for the next. */
 export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
 

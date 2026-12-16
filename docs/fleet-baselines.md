@@ -2,17 +2,21 @@
 
 Kind: report
 
-Date: 2026-10-12. By: Carl Sauder, with Claude. Measured on an Apple M5 Pro
-(48 GB, Node 24.18.0) with `npm run fleet:baselines`, at commit `df1ad11`
-plus this branch's uncommitted work, which includes the checkpoint seq fix
-(`performance-audit.md` item 3). These are the numbers to compare against
-before and after the next performance change.
+Date: 2026-12-16. By: Carl Sauder, with Claude. Measured on an Apple M5 Pro
+(48 GB, Node 24.22.3) with `npm run fleet:baselines`, at commit `f54bc1566`
+plus the work that made every fleet phone run the app's own sessions
+(`docs/decisions/2026-12-15-the-fleet-runs-the-apps-sessions-and-the-servers-rules.md`)
+and the work that cut the phones' idle file work
+(`docs/decisions/2026-12-16-a-phone-does-no-file-work-it-cannot-use.md`).
+These are the numbers to compare against before and after the next
+performance change. The sets from 2026-10-12 and before follow them.
 
 Rerun them, or a subset, with:
 
 ```
 npm run fleet:baselines
 npm run fleet:baselines -- --only=slow --out=/tmp/fleet-after
+npm run fleet:baselines -- --only=normalDay-default,orgWeek
 ```
 
 The configurations live in `scripts/fleet/baselines.ts`. Each runs in its own
@@ -29,11 +33,12 @@ means is in `fleet-simulation.md`.
   CPU while draining where the first run measured 21 ms. Compare the large
   runs, and rerun before reading a small difference as real.
 - **Agreement must stay "yes".** Every phone ended with the server's state
-  in all 17 runs.
-- **Two sets.** "Current" is today's code with every LAN-47 fix and the
-  persona fix below, and is what the next change compares against.
-  "Before LAN-47's fixes" is the first set, kept for the before-and-after
-  sections that follow it. `-oldRule` runs use the snapshot rule from
+  in every run of every set.
+- **Three sets.** "Current" (2026-12-16) runs the app's sessions on every
+  phone, with their idle file work cut, and is what the next change compares against. "Before the app's
+  sessions" (2026-10-12) is today's code then, with every LAN-47 fix and the
+  persona fix below. "Before LAN-47's fixes" is the first set, kept for the
+  before-and-after sections that follow it. `-oldRule` runs use the snapshot rule from
   before decision 88; with the persona fix they come close to the first
   set's numbers but no longer match them exactly.
 - **The persona fix (2026-10-12).** In the first set a phone that caught
@@ -47,7 +52,167 @@ means is in `fleet-simulation.md`.
   different moment, so its persona acts at different moments, and events
   and syncs differ slightly between those pairs.
 
-## Current (2026-10-12, after LAN-47's fixes, with the persona fix and audio)
+## Current (2026-12-16, the app's sessions on every phone, idle file work cut)
+
+Each phone runs the app's `OrgSession` and `LanguageSession` against a
+server that holds the organization's rules (`fleet-simulation.md`). On
+2026-12-16 the sessions stopped doing file work they could not use: no
+tick while offline, no second work list after a pass that moved nothing,
+no download that cannot fit, no offline count of nothing new.
+
+- **Against 2026-12-15, only the idle work moved.** Events, syncs,
+  snapshots, propagation and agreement are the same in every run. Work
+  lists fell by half or more where phones are online all day (`normalDay` 566,081
+  to 238,748; at 45 phones 1,692,061 to 640,118) and by about nine in ten
+  where they spend days offline (`village-default` 785,729 to 77,422).
+  Offline counts are new in the report (at 45 phones, 35,283 for 11.3 s
+  of CPU; about 74,000 for 28 s before, by a profile). `orgWeek` makes no
+  download that cannot fit (79,072 failed downloads to 65), and the same
+  1,710 land. Real time fell with them: `normalDay` 18.8 to 14.5 s,
+  `village-default` 43.9 to 14.4 s, at 45 phones 154 to 111 s.
+
+Against the 2026-10-12 set:
+
+- **Runs with no audio take 2 to 13 times as long as they did**
+  (`normalDay` 2.2 to 14.5 s, `village-default` 2.2 to 14.4 s, at 45 phones
+  8.4 to 111 s), and the heap is larger. Their phones now run the transfer
+  workers every minute while online, as phones with audio already did, and
+  count what is kept offline after each change; both cost in proportion to
+  the language's size (`fleet-simulation.md`, What it found). Runs with
+  audio changed less (`normalDay-audio` 60.9 to 19.8 s, `village-audio`
+  47.1 to 38.2 s). The large runs (`normalDay-131`,
+  `village-large`, `bump-large`, `slow-large` and their `-oldRule` pairs)
+  were not rerun: each took an hour or more on 2026-12-15 (`normalDay-131`
+  was stopped after 36 minutes); their numbers from 2026-10-12 stand below.
+- **Counts moved little.** Language syncs and events are within a few per
+  cent. Append calls to drain a village's backlog went from 5 to 10 (small)
+  and 20 to 30 (default); it still drained within a minute. The
+  organization stream's syncs are new, and about as many as the
+  language's. Refolds fell (`refold-default` 496 to 302; one refold while
+  unlisted, not 120): the client no longer folds again for events refused
+  again as not listed. These sets also differ by two months of changes on
+  `main`, not only by the fleet's.
+- **Snapshot outcomes have new names.** What 2026-10-12 counted as `stale`
+  (the snapshot moved on during the download) is `moved` now, and a
+  download that failed part-way is `cut_short`.
+- **Every run's counts repeat exactly.** Two runs of the 2026-12-15 set gave
+  the same counts; real seconds and CPU moved by a few per cent.
+
+### Audio (runs with --audio=1)
+
+| Run | Recorded | Lost | MB up | MB down | Failed transfers | To server p50 min | To server p95 min | Playable elsewhere p50 min | Playable elsewhere p95 min | Work lists | Work-list CPU s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| normalDay-audio | 1,089 | 0 | 132 | 658 | 83 | 0.02 | 3,051 | 0.08 | 3,146 | 259,592 | 5.7 |
+| village-audio | 3,637 | 0 | 432 | 2,594 | 66 | 15,435 | 19,926 | 15,441 | 19,931 | 94,002 | 11.95 |
+| orgWeek-default | 1,151 | 0 | 143 | 210 | 65 | 0.03 | 1,786 | 126 | 4,534 | 35,663 | 1.43 |
+
+### The organization, the apps and the transfer workers (every run)
+
+| Run | Org events | Org syncs | Language syncs | Reads refused | Events refused | App opens | Hours open a day | Work lists | Work-list CPU s | Offline counts | Count CPU s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| normalDay-default | 21 | 20,977 | 24,976 | 1 | 0 | 0 | 24 | 238,748 | 2.64 | 5,770 | 0.53 |
+| normalDay-45 | 52 | 57,590 | 84,506 | 1 | 0 | 0 | 24 | 640,118 | 54.11 | 35,283 | 11.31 |
+| normalDay-audio | 21 | 20,965 | 34,132 | 1 | 0 | 0 | 24 | 259,592 | 5.7 | 10,673 | 1.04 |
+| village-small | 16 | 5,136 | 5,302 | 1 | 0 | 0 | 24 | 33,538 | 0.15 | 327 | 0.04 |
+| village-default | 24 | 15,561 | 16,209 | 1 | 0 | 0 | 24 | 77,422 | 0.86 | 1,319 | 0.38 |
+| village-audio | 24 | 15,562 | 24,760 | 1 | 0 | 0 | 24 | 94,002 | 11.95 | 5,532 | 6 |
+| bump-default | 21 | 18,093 | 27,048 | 1 | 0 | 14 | 24 | 229,751 | 7.14 | 12,054 | 1.33 |
+| bump-oldRule | 21 | 18,093 | 27,048 | 1 | 0 | 14 | 24 | 229,751 | 7.07 | 12,050 | 1.34 |
+| bump-slow5KBps | 21 | 18,120 | 26,941 | 1 | 0 | 14 | 24 | 229,627 | 7.58 | 12,442 | 1.41 |
+| bump-slow5KBps-oldRule | 21 | 18,121 | 27,094 | 1 | 0 | 14 | 24 | 229,938 | 7.72 | 12,587 | 1.44 |
+| slow-default | 21 | 17,861 | 26,638 | 1 | 0 | 3 | 24 | 228,875 | 7.47 | 12,082 | 1.46 |
+| slow-oldRule | 21 | 17,852 | 26,554 | 1 | 0 | 3 | 24 | 228,734 | 7.72 | 12,070 | 1.5 |
+| slow-8KBps-256KB | 21 | 17,848 | 26,613 | 1 | 0 | 3 | 24 | 228,895 | 7.29 | 12,059 | 1.43 |
+| refold-default | 21 | 12,232 | 18,057 | 1 | 24,000 | 0 | 24 | 156,712 | 3.08 | 7,951 | 0.61 |
+| refold-large | 40 | 28,827 | 68,600 | 1 | 24,000 | 0 | 24 | 421,131 | 50.14 | 46,041 | 9.91 |
+| membership-default | 19 | 6,892 | 8,334 | 56 | 73 | 0 | 24 | 84,178 | 0.47 | 2,091 | 0.09 |
+| orgWeek-default | 24 | 4,615 | 8,418 | 1 | 0 | 1,040 | 2.86 | 35,663 | 1.43 | 4,008 | 0.25 |
+
+### normalDay
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| normalDay-default | 14 | 300 | 7 | 14.48 | 196 | 1,863 | 24,976 | 0.8 | 0.07 | 0 | 10.67 | 2,919 | 3,245 | yes |
+| normalDay-45 | 45 | 1,000 | 7 | 111 | 1,029 | 5,682 | 84,506 | 4.8 | 0.13 | 0 | 101 | 2,943 | 3,413 | yes |
+| normalDay-audio | 14 | 300 | 7 | 19.77 | 144 | 2,945 | 34,132 | 1.1 | 0.07 | 0 | 15.64 | 2,891 | 3,264 | yes |
+
+### villageReconnect
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| village-small | 9 | 300 | 7.29 | 3.82 | 48 | 1,213 | 5,302 | 0.2 | 0.08 | 0 | 4.9 | 9,901 | 9,901 | yes |
+| village-default | 17 | 1,200 | 14.29 | 14.36 | 339 | 4,835 | 16,209 | 1.2 | 0.11 | 0 | 36.78 | 19,866 | 19,866 | yes |
+| village-audio | 17 | 1,200 | 14.3 | 38.17 | 391 | 8,472 | 24,760 | 2.2 | 0.14 | 0 | 58.43 | 19,866 | 19,866 | yes |
+
+| Run | Backlog at reconnect | Minutes to drain | Append calls to drain | Sync CPU while draining, total ms | p95 ms | max ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| village-small | 900 | 1 | 10 | 29.53 | 3.51 | 3.51 |
+| village-default | 3,600 | 1 | 30 | 267 | 8.85 | 18.89 |
+| village-audio | 3,600 | 1 | 30 | 1,175 | 0.17 | 16.83 |
+
+### reducerBump
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bump-default | 14 | 600 | 4.38 | 19.39 | 161 | 2,601 | 27,048 | 1.1 | 0.08 | 0 | 23.94 | 0.01 | 0.16 | yes |
+| bump-oldRule | 14 | 600 | 4.38 | 20.85 | 251 | 2,601 | 27,048 | 1.1 | 0.08 | 0 | 23.9 | 0.01 | 0.16 | yes |
+| bump-slow5KBps | 14 | 600 | 4.38 | 19.96 | 118 | 2,661 | 26,941 | 1.1 | 0.08 | 0 | 24.55 | 0.02 | 0.59 | yes |
+| bump-slow5KBps-oldRule | 14 | 600 | 4.38 | 21.8 | 117 | 2,679 | 27,094 | 1.1 | 0.08 | 0 | 25.66 | 0.02 | 0.59 | yes |
+
+| Run | Cold starts | Never caught up | Worst minutes | Snapshots ok | Cut short | Moved | Stale | Snapshot pieces fetched | Snapshots taken |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| bump-default | 14 | 0 | 0.77 | 13 | 1 | 0 | 0 | 39 | 38 |
+| bump-oldRule | 14 | 0 | 0.77 | 13 | 1 | 0 | 0 | 39 | 351 |
+| bump-slow5KBps | 14 | 0 | 2.36 | 13 | 4 | 0 | 0 | 238 | 38 |
+| bump-slow5KBps-oldRule | 14 | 0 | 5.06 | 12 | 4 | 3 | 0 | 244 | 366 |
+
+### slowLink
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| slow-default | 14 | 1,200 | 4.38 | 20.1 | 253 | 3,256 | 26,638 | 1.2 | 0.09 | 0 | 22.14 | 0.02 | 0.05 | yes |
+| slow-oldRule | 14 | 1,200 | 4.38 | 22.68 | 152 | 3,245 | 26,554 | 1.2 | 0.09 | 0 | 22.51 | 0.02 | 0.05 | yes |
+| slow-8KBps-256KB | 14 | 1,200 | 4.38 | 19.59 | 234 | 3,242 | 26,613 | 1.1 | 0.08 | 0 | 20.88 | 0.02 | 0.05 | yes |
+
+| Run | Snapshot KB at join | Joiner minutes | Joiner MB down | Joiner snapshot outcomes | Snapshots taken |
+| --- | --- | --- | --- | --- | --- |
+| slow-default | 622 | 6, 12, 11 | 0.9, 1.5, 1.5 | ok, cut_short+moved+ok, cut_short+moved+ok | 38 |
+| slow-oldRule | 640 | 5, 25, 5 | 0.9, 2.5, 0.9 | ok, cut_short+moved+moved, ok | 360 |
+| slow-8KBps-256KB | 622 | 1, 1, 1 | 0.9, 0.9, 0.9 | ok, ok, ok | 38 |
+
+### refoldTriggers
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| refold-default | 14 | 300 | 3 | 11.74 | 169 | 1,630 | 18,057 | 1.5 | 0.09 | 302 | 10.05 | 600 | 600 | yes |
+| refold-large | 33 | 1,200 | 3 | 91.58 | 589 | 4,561 | 68,600 | 6.1 | 0.11 | 716 | 483 | 600 | 600 | yes |
+
+| Run | Hours unlisted | Refolds while unlisted | Worst phone | Redactions | Refolds after listing | Per phone | Sync CPU after listing, ms | Empty snapshot lookups |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| refold-default | 10 | 1 | 1 | 20 | 301 | 22 | 1,489 | 1,681 |
+| refold-large | 10 | 1 | 1 | 21 | 1,276 | 39 | 6,032 | 3,961 |
+
+### membership
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| membership-default | 8 | 120 | 3 | 3.96 | 97 | 777 | 8,334 | 0.2 | 0.05 | 9 | 2.78 | 201 | 307 | yes |
+
+| Run | Translator's events refused while out | Reviewer's | Reads refused | Minutes after being put back until all on the server | Lost |
+| --- | --- | --- | --- | --- | --- |
+| membership-default | 42 | 31 | 56 | 1, 1 | 0 |
+
+### orgWeek
+
+| Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| orgWeek-default | 13 | 200 | 7 | 6.11 | 278 | 3,207 | 8,418 | 0.4 | 0.14 | 0 | 9.94 | 1,743 | 3,467 | yes |
+
+| Run | Taken back | App opens | Files freed | MB freed | Fetched again | Downloads with no room | Found gone on the server | Audio lost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| orgWeek-default | 16 ReviewWithdrawn, 23 BlobInvalidated, 21 UnitHidden, 36 TakeArchived, 11 NoteWithdrawn | 1,040 | 368 | 45.13 | 169 | 0 | 23 | 0 |
+
+## Before the app's sessions (2026-10-12, after LAN-47's fixes, with the persona fix and audio)
 
 ### Audio (runs with --audio=1)
 
@@ -285,6 +450,21 @@ not change.
 
 ## What these show
 
+- **The phones' own work (2026-12-15, cut 2026-12-16):** with the app's
+  sessions, a phone spent more CPU working out which files to move than
+  syncing, with no files to move: at 45 phones and 1,000 passages, 74 s of
+  work lists and 28 s of offline recounts against 5.3 s of syncing in a
+  week (`fleet-simulation.md`, What it found). After the cut, 54 s and
+  11 s: what is left is an online phone's minute tick, the catch-all, and
+  counts after real changes.
+- **`membership` (2026-12-15):** work refused while its person was off the
+  team (42 of the translator's events, 31 of the reviewer's) reached the
+  server within a minute of their being put back, and nothing was lost.
+- **`orgWeek` (2026-12-15):** six phones short of room made 79,007 downloads
+  that could not fit in a week, against 1,710 that landed (none since
+  2026-12-16: a download that cannot fit is not fetched); 368 files were
+  freed and 169 fetched again. Apps open about 2.9 hours a day opened 1,040
+  times.
 - **`normalDay`:** sync CPU grows faster than the team. Going from 14 to 131
   phones multiplied phones by 9 and total sync CPU by about 40 (0.5 s to
   21 s): every event pokes every phone, and each sync works over a bigger

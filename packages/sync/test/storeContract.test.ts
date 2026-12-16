@@ -21,6 +21,26 @@ function nodeDriver(): SqlDriver {
   return driver;
 }
 
+/**
+ * node:sqlite as the Worker's Durable Object driver works (`objectSqlDriver` in apps/web/worker): a
+ * transaction's writes are gathered and run together at its end, and a read inside it sees only what was
+ * there before. A store that read its own write inside a commit would work on a phone and not on the server.
+ */
+function gatheringDriver(): SqlDriver {
+  const db = new DatabaseSync(':memory:');
+  const run = async (sql: string, params: unknown[] = []) => { db.prepare(sql).run(...(params as never[])); };
+  const all = async <T,>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as T[];
+  return {
+    run, all,
+    transaction: async (fn) => {
+      const gathered: [string, unknown[]][] = [];
+      await fn({ run: async (sql, params = []) => { gathered.push([sql, params]); }, all });
+      db.exec('begin');
+      try { for (const [sql, params] of gathered) await run(sql, params); db.exec('commit'); } catch (e) { db.exec('rollback'); throw e; }
+    }
+  };
+}
+
 function ev(id: string, hlc: string, serverSeq?: number): AnyEvent {
   return {
     id,
@@ -42,6 +62,12 @@ function ev(id: string, hlc: string, serverSeq?: number): AnyEvent {
 const impls: [string, () => Promise<EventStore>][] = [
   ['MemoryStore', async () => new MemoryStore()],
   ['SqliteStore', () => SqliteStore.open(nodeDriver())]
+];
+
+/** The kept rows' contract holds on the Worker's driver too: the server keeps each language in this store (decisions.md 147). */
+const keptImpls: [string, () => Promise<EventStore>][] = [
+  ...impls,
+  ['SqliteStore on a driver that writes at a transaction\'s end', () => SqliteStore.open(gatheringDriver())]
 ];
 
 describe.each(impls)('%s contract', (_name, make) => {
@@ -154,7 +180,7 @@ describe.each(impls)('%s contract', (_name, make) => {
   });
 });
 
-describe.each(impls)('%s kept rows in any stream', (_name, make) => {
+describe.each(keptImpls)('%s kept rows in any stream', (_name, make) => {
   // 2026-11-24: a phone never passes on as a library file one that any language's recording names.
   it('keptIdsAnywhere answers which ids a kept record of the kind has, in any organization or stream', async () => {
     const s = await make();
@@ -782,6 +808,82 @@ describe.each(impls)('%s batch and rejected contract', (_name, make) => {
     await s.commit({ kept: { orgId: 'o', streamId: 'p', upsert: many } });
     expect((await s.keptById('o', 'p', 'recording', many.map((r) => r.id))).length).toBe(1000);
     expect((await s.keptByUnit('o', 'p', ['recording', 'take', 'note'], Array.from({ length: 900 }, (_, i) => `u${i}`))).length).toBe(1000);
+  });
+});
+
+describe.each(keptImpls)('%s hidden kept rows (LAN-385)', (_name, make) => {
+  const rec = (id: string, unitId = 'u1') => ({ kind: 'recording', id, unitId, ref: '', json: '{}' });
+  const rows = (n: number, tag: string) => Array.from({ length: n }, (_, i) => rec(`${tag}${i}`, `u${i % 5}`));
+
+  it('a clear hides the stream\'s rows from every read at once, and a sweep deletes them a few at a time', async () => {
+    const s = await make();
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', upsert: rows(25, 'a') } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'q', upsert: rows(3, 'b') } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', clear: true, upsert: [rec('new')] } });
+    expect((await s.keptAll('o', 'p', 'recording')).map((r) => r.id)).toEqual(['new']);
+    expect(await s.keptById('o', 'p', 'recording', ['a1'])).toEqual([]);
+    expect(await s.keptByUnit('o', 'p', ['recording'], ['u2'])).toEqual([]);
+    expect(await s.keptUnits('o', 'p', ['recording'])).toEqual(['u1']);
+    expect(await s.keptUnitsAmong('o', 'p', ['recording'], ['u1', 'u2'])).toEqual(['u1']);
+    expect([...await s.keptIdsAnywhere!('recording', ['a1', 'b1', 'new'])].sort()).toEqual(['b1', 'new']);
+    // Ten a write: three writes delete the 25, the next finds none.
+    expect(await s.sweepKept(10)).toBe(10);
+    expect(await s.sweepKept(10)).toBe(10);
+    expect(await s.sweepKept(10)).toBe(5);
+    expect(await s.sweepKept(10)).toBe(0);
+    expect(await s.keptCount('o', 'p', 'recording')).toBe(1);
+    expect(await s.keptCount('o', 'q', 'recording')).toBe(3);
+    // Cleared again, and written again: the stream's rows are what came after the last clear.
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [rec('newer')] } });
+    expect((await s.keptAll('o', 'p', 'recording')).map((r) => r.id)).toEqual(['newer']);
+    expect(await s.sweepKept(500)).toBe(1);
+    expect(await s.sweepKept(500)).toBe(0);
+  });
+
+  it('a replace takes the rows written aside without a row moved, and the stream they came from starts empty', async () => {
+    const s = await make();
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', upsert: rows(12, 'old') } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'p#incoming', upsert: rows(7, 'in') } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', replaceFrom: 'p#incoming' } });
+    expect((await s.keptAll('o', 'p', 'recording')).map((r) => r.id).sort()).toEqual(rows(7, 'in').map((r) => r.id).sort());
+    expect(await s.keptCount('o', 'p#incoming', 'recording')).toBe(0);
+    // The next snapshot read aside starts from nothing, and its rows are its own.
+    await s.commit({ kept: { orgId: 'o', streamId: 'p#incoming', clear: true, upsert: [rec('in-2')] } });
+    expect((await s.keptAll('o', 'p#incoming', 'recording')).map((r) => r.id)).toEqual(['in-2']);
+    expect(await s.keptCount('o', 'p', 'recording')).toBe(7);
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', replaceFrom: 'p#incoming' } });
+    expect((await s.keptAll('o', 'p', 'recording')).map((r) => r.id)).toEqual(['in-2']);
+    // The 12 old rows and the 7 replaced are hidden until a sweep deletes them.
+    let swept = 0;
+    for (let n; (n = await s.sweepKept(5)) > 0;) { expect(n).toBeLessThanOrEqual(5); swept += n; }
+    expect(swept).toBe(19);
+    expect(await s.keptCount('o', 'p', 'recording')).toBe(1);
+  });
+
+  it('a clear of a stream with no rows hides nothing', async () => {
+    const s = await make();
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    await s.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [rec('a')] } });
+    expect(await s.keptCount('o', 'p', 'recording')).toBe(1);
+    expect(await s.sweepKept(500)).toBe(0);
+  });
+});
+
+describe('SqliteStore hidden kept rows', () => {
+  it('stay hidden after the store opens again, and the sweep deletes them then', async () => {
+    const db = new DatabaseSync(':memory:');
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
+      all: async <T,>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as T[]
+    };
+    const first = await SqliteStore.open(driver);
+    await first.commit({ kept: { orgId: 'o', streamId: 'p', upsert: [{ kind: 'recording', id: 'a', unitId: 'u', ref: '', json: '{}' }] } });
+    await first.commit({ kept: { orgId: 'o', streamId: 'p', clear: true } });
+    const again = await SqliteStore.open(driver);
+    expect(await again.keptCount('o', 'p', 'recording')).toBe(0);
+    expect(await again.sweepKept(500)).toBe(1);
+    expect(db.prepare('select count(*) as n from kept_rows').get()).toEqual({ n: 0 });
   });
 });
 

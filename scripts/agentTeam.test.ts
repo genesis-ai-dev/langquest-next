@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
   ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
@@ -30,6 +30,15 @@ describe('the mode', () => {
   it('is a file no draft fix may change, nor the rule itself', async () => {
     const { fixRefusal } = await import('./user-issues.mjs');
     for (const p of [MODE_FILE, 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+  });
+});
+
+describe('a text cut to its column', () => {
+  it('ends at the last whole sentence that fits, never in a word', () => {
+    expect(cut('Short.', 600)).toBe('Short.');
+    expect(cut('One two three. Four five six. Seven eight nine.', 35)).toBe('One two three. Four five six.');
+    expect(cut('x'.repeat(50), 20)).toBe(`${'x'.repeat(19)}…`);
+    expect(cut('A. ' + 'y'.repeat(40), 20)).toBe(`A. ${'y'.repeat(16)}…`);
   });
 });
 

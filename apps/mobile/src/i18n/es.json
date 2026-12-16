@@ -4953,10 +4953,11 @@
       "downloadButton": "Descargar",
       "downloadButtonSize": "Descargar · {{size}}",
       "keepTitle": "¿Descargar {{name}} para usar sin conexión?",
-      "keepWhat_one": "Grabaciones de {{count, number}} pasaje",
-      "keepWhat_many": "Grabaciones de {{count, number}} pasajes",
-      "keepWhat_other": "Grabaciones de {{count, number}} pasajes",
-      "keepReference": "Su material de referencia también llega. Su tamaño no se sabe hasta que llega.",
+      "keepWhat_one": "Grabaciones de tu equipo para {{count, number}} pasaje",
+      "keepWhat_many": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepWhat_other": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepButton": "Guardar para usar sin conexión",
+      "keptToast": "{{name}} queda guardado para usar sin conexión. Las grabaciones nuevas llegan a medida que se hacen.",
       "keepRoom": "Este dispositivo tiene espacio para {{room}}.",
       "keepSizeUnknown": "No se pudo calcular su tamaño ahora.",
       "keepHereAlready": "Sus grabaciones ya están en este dispositivo.",
@@ -4999,13 +5000,6 @@
         "someStay_many": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo.",
         "someStay_other": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo."
       }
-    },
-    "videos": {
-      "title": "Videos",
-      "sub_one": "{{count, number}} video · {{minutes}} min",
-      "sub_many": "{{count, number}} videos · {{minutes}} min",
-      "sub_other": "{{count, number}} videos · {{minutes}} min",
-      "switchHelp": "Descarga también los videos. Este dispositivo guarda tu elección. Los videos no descargados se reproducen con conexión."
     },
     "room": {
       "free": "Este dispositivo: {{room}} libres",
@@ -7584,7 +7578,6 @@
       "termsLabel": "Abrir las condiciones de uso de Bible Brain",
       "chipLibrary": "biblioteca",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Texto {{text}} · Audio {{audio}}",
       "forwardHelp": "Salta los próximos segundos.",
       "termsHelp": "Abre las condiciones de Faith Comes By Hearing para usar Bible Brain.",
       "verseHelpPlays": "Reproduce desde este versículo."
@@ -7670,6 +7663,64 @@
       "previousChapterHelp": "Muestra el texto y reproduce el capítulo anterior.",
       "removeHelp": "La quita de tus Biblias en este dispositivo. Puedes volver a agregarla aquí.",
       "searchHelp": "Escribe el nombre o el código de un idioma para encontrar sus Biblias."
+    },
+    "licence": {
+      "title": "Derechos de autor y licencia",
+      "publicDomain": "Dominio público",
+      "allRightsReserved": "Todos los derechos reservados",
+      "textOwner": "Texto {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Texto y audio {{owner}}",
+      "read": "Leer la licencia",
+      "readHelp": "Abre el texto completo de la licencia en la web.",
+      "fromHelp": "Abre la página donde el editor lo comparte.",
+      "fullNotice": "Aviso de derechos de autor completo",
+      "hideNotice": "Ocultar el aviso completo",
+      "fullNoticeHelp": "Muestra el aviso de derechos de autor como lo escribió el editor.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Muestra quién es el dueño y qué puede hacer su equipo con esto.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Libre para usar",
+          "means": "Nadie tiene los derechos. Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso."
+        },
+        "cc0": {
+          "short": "Libre para usar, sin condiciones",
+          "means": "El dueño renunció a los derechos. Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso. No es necesario dar crédito."
+        },
+        "by": {
+          "short": "Cualquier uso, con crédito",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, para cualquier uso. Dé crédito al dueño con este aviso."
+        },
+        "bySa": {
+          "short": "Compartir y cambiar, mismas condiciones",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo. Dé crédito al dueño con este aviso. Comparta lo que haga a partir de esto con esta misma licencia."
+        },
+        "byNd": {
+          "short": "Compartir sin cambios",
+          "means": "Su equipo puede leerlo, escucharlo y pasarlo tal como está, con este crédito. No comparta copias cambiadas."
+        },
+        "byNc": {
+          "short": "Compartir y cambiar, no para vender",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, con este crédito. No lo venda."
+        },
+        "byNcSa": {
+          "short": "Compartir y cambiar, no para vender, mismas condiciones",
+          "means": "Su equipo puede leerlo, grabarlo, cambiarlo y compartirlo, con este crédito. No lo venda. Comparta lo que haga a partir de esto con esta misma licencia."
+        },
+        "byNcNd": {
+          "short": "Compartir sin cambios, no para vender",
+          "means": "Su equipo puede leerlo, escucharlo y pasarlo tal como está, con este crédito. No lo venda. No comparta copias cambiadas."
+        },
+        "allRightsReserved": {
+          "short": "El dueño conserva todos los derechos",
+          "means": "Su equipo puede usarlo en LangQuest. Pregunte al dueño antes de copiarlo o compartirlo en otros lugares."
+        },
+        "bibleBrain": {
+          "short": "Compartido por Bible Brain",
+          "means": "El dueño permite que Bible Brain lo comparta. Su equipo puede leerlo y escucharlo en LangQuest. Lea los términos de Bible Brain antes de copiarlo o compartirlo en otros lugares."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -8286,8 +8337,6 @@
     "available": "Nueva versión disponible",
     "update": "Actualizar",
     "updateHelp": "Abre la página de la tienda con la versión más reciente.",
-    "dismiss": "Cerrar",
-    "dismissHelp": "Oculta este aviso hasta que salga una versión más nueva.",
     "required": "Actualiza la app",
     "requiredSub": "Tus grabaciones y cambios siguen llegando a tu equipo. Nada nuevo de ellos llega a este teléfono hasta que actualices.",
     "requiredBar": "Actualiza para recibir el trabajo de tu equipo",
@@ -8942,16 +8991,68 @@
     "other": "Otros idiomas",
     "otherHelp": "Ayudas y Biblias en idiomas que no elegiste en Yo → Idiomas que conozco."
   },
-  "videoDownloads": {
-    "section": "Videos",
-    "title": "Videos en los teléfonos",
-    "person": "Cada persona elige",
-    "personSub": "Activado hasta que una persona lo desactive",
-    "always": "Descargar siempre",
-    "alwaysSub": "Cada teléfono descarga los videos de los pasajes que guarda",
-    "never": "No descargar nunca",
-    "neverSub": "Los videos solo se reproducen con conexión",
-    "help": "Elige si los teléfonos del equipo descargan los videos con los pasajes que guardan.",
-    "saved": "Videos en los teléfonos: {{choice}}"
+  "contentTypes": {
+    "section": "Sin conexión",
+    "title": "Lo que los teléfonos pueden descargar para usar sin conexión",
+    "none": "Solo en línea",
+    "helpOrg": "Abre los tipos de material de referencia que los teléfonos de todos los idiomas pueden descargar para usar sin conexión. En línea, se puede abrir todo.",
+    "helpLanguage": "Abre los tipos de material de referencia que los teléfonos de este equipo pueden descargar para usar sin conexión. En línea, se puede abrir todo.",
+    "subOrg": "Las personas eligen entre estos tipos al descargar para usar sin conexión. En línea, todos los tipos se siguen abriendo. Un tipo desactivado aquí queda desactivado en todos los idiomas.",
+    "subLanguage": "Las personas eligen entre estos tipos al descargar para usar sin conexión. En línea, todos los tipos se siguen abriendo. Desactivar un tipo detiene las descargas nuevas; lo que el teléfono ya tiene se queda.",
+    "offByOrg": "Desactivado por {{organization}}",
+    "lockedHelp": "La organización desactivó este tipo, así que un idioma no puede activarlo.",
+    "switchHelp": "Permite que los teléfonos descarguen este tipo para usar sin conexión, o detiene sus descargas nuevas. Lo que un teléfono ya tiene se queda, y en línea se sigue abriendo.",
+    "savedOn": "{{type}}: se puede descargar para usar sin conexión",
+    "savedOff": "{{type}}: sin descargas nuevas para usar sin conexión",
+    "name": {
+      "bibleText": "Texto de la Biblia",
+      "bibleAudio": "Audio de la Biblia",
+      "guides": "Guías de estudio",
+      "helps": "Notas y diccionarios",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Biblias para leer",
+      "bibleAudio": "Biblias para escuchar",
+      "guides": "Guías con sus imágenes y grabaciones",
+      "helps": "Notas de estudio, preguntas, diccionarios y palabras clave",
+      "videos": "Videos de las guías y los diccionarios"
+    }
+  },
+  "contentList": {
+    "title": "Material de referencia que incluir",
+    "working": "Calculando qué más puede llegar…",
+    "none": "Estos pasajes no tienen material de referencia para descargar.",
+    "onlineOnly": "Solo se reproduce en línea",
+    "notThere": "No está en el teléfono de {{name}}",
+    "partThere": "El teléfono de {{name}} tiene {{there}} de {{size}}",
+    "needsConnection": "Necesita conexión",
+    "here": "En este dispositivo",
+    "unknown": "Tamaño aún no conocido",
+    "about": "Unos {{size}}",
+    "each": {
+      "show": "Ver cada uno",
+      "hide": "Ocultar cada uno",
+      "help": "Muestra cada uno con su tamaño y su interruptor, o los agrupa bajo el total."
+    },
+    "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
+    "allOff": "Tu próxima descarga también empieza con todo esto desactivado, y los pasajes en los que trabajas se descargan solo con sus grabaciones.",
+    "change": {
+      "button": "Qué incluye",
+      "help": "Abre la lista de lo que estos pasajes guardan en este dispositivo, para añadir o quitar.",
+      "title": "Qué incluye {{name}}",
+      "body": "Lo que actives se descarga ahora. Lo que desactives deja de guardarse, y este dispositivo puede borrarlo.",
+      "saveHelp": "Guarda la lista. Lo que añadiste se descarga, y lo que quitaste deja de guardarse.",
+      "saved": "Guardado. Este dispositivo está actualizando lo que guarda."
+    },
+    "mine": {
+      "title": "Lo que llevan tus pasajes",
+      "body": "Los pasajes en los que trabajas se descargan para usar sin conexión con: {{types}}.",
+      "bodyNone": "Los pasajes en los que trabajas se descargan para usar sin conexión solo con sus grabaciones.",
+      "change": "Cambiar lo que llega",
+      "help": "Abre los interruptores de lo que se descarga para usar sin conexión con los pasajes en los que trabajas.",
+      "sub": "Los pasajes que te pidieron y aquellos en los que trabajaste se descargan solos para usar sin conexión. Llevan lo que esté activado aquí, y la lista de la próxima descarga empieza así. En línea, todo se sigue abriendo.",
+      "note": "Un libro que ya descargaste conserva su propia lista. Cámbiala en el libro."
+    }
   }
 }

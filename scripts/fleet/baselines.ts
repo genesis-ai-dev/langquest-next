@@ -6,6 +6,7 @@
  *
  *   npm run fleet:baselines
  *   npm run fleet:baselines -- --only=slow --out=/tmp/fleet-after
+ *   npm run fleet:baselines -- --only=normalDay-default,orgWeek
  *
  * Counts (events, syncs, snapshots, minutes) are the same on every run for
  * a seed; real seconds and CPU depend on the machine and what else it does.
@@ -39,7 +40,9 @@ export const BASELINES: [name: string, args: string][] = [
   ['slow-large', 'slowLink --passages=3000 --translators=40 --reviewers=25 --joiners=5'],
   ['slow-large-oldRule', 'slowLink --passages=3000 --translators=40 --reviewers=25 --joiners=5 --snapshotMinNew=1 --snapshotMaxAgeMin=0 --snapshotRetainHours=0'],
   ['refold-default', 'refoldTriggers'],
-  ['refold-large', 'refoldTriggers --passages=1200 --translators=20 --reviewers=12']
+  ['refold-large', 'refoldTriggers --passages=1200 --translators=20 --reviewers=12'],
+  ['membership-default', 'membership'],
+  ['orgWeek-default', 'orgWeek']
 ];
 
 interface Result {
@@ -54,12 +57,12 @@ const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith('--')).ma
   return [k!, v ?? 'true'] as const;
 }));
 const out = flags.get('out') ?? join(tmpdir(), `fleet-baselines-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`);
-const only = flags.get('only');
+const only = flags.get('only')?.split(',');
 mkdirSync(out, { recursive: true });
 
 const results: [string, Result][] = [];
 for (const [name, args] of BASELINES) {
-  if (only && !name.startsWith(only)) continue;
+  if (only && !only.some((o) => name.startsWith(o))) continue;
   const file = join(out, `${name}.json`);
   process.stderr.write(`${name} ... `);
   const run = spawnSync(process.execPath, ['--max-old-space-size=16384', '--import', 'tsx', 'scripts/fleet/run.ts', ...args.split(' '), `--json=${file}`], { encoding: 'utf8' });
@@ -91,10 +94,13 @@ function render(all: [string, Result][]): string {
   const withAudio = all.filter(([, r]) => r.report.audio);
   if (withAudio.length) {
     md += `\n### Audio (runs with --audio=1)\n\n${head(['Run', 'Recorded', 'Lost', 'MB up', 'MB down', 'Failed transfers', 'To server p50 min', 'To server p95 min', 'Playable elsewhere p50 min', 'Playable elsewhere p95 min', 'Work lists', 'Work-list CPU s'])}\n`;
-    md += withAudio.map(([n, { report: { audio: a } }]) => row([n, a!.recorded, a!.lost, a!.mbUp, a!.mbDown, a!.uploadFailures + a!.downloadFailures,
-      a!.toServerMinutes.p50, a!.toServerMinutes.p95, a!.playableElsewhereMinutes.p50, a!.playableElsewhereMinutes.p95, a!.workLists, a!.workListCpuSeconds])).join('\n') + '\n';
+    md += withAudio.map(([n, { report: r }]) => [n, r.audio!, r.phones] as const).map(([n, a, p]) => row([n, a.recorded, a.lost, a.mbUp, a.mbDown, a.uploadFailures + a.downloadFailures,
+      a.toServerMinutes.p50, a.toServerMinutes.p95, a.playableElsewhereMinutes.p50, a.playableElsewhereMinutes.p95, p.workLists, p.workListCpuSeconds])).join('\n') + '\n';
   }
-  for (const scenario of ['normalDay', 'villageReconnect', 'reducerBump', 'slowLink', 'refoldTriggers']) {
+  md += `\n### The organization, the apps and the transfer workers (every run)\n\n${head(['Run', 'Org events', 'Org syncs', 'Language syncs', 'Reads refused', 'Events refused', 'App opens', 'Hours open a day', 'Work lists', 'Work-list CPU s', 'Offline counts', 'Count CPU s'])}\n`;
+  md += all.map(([n, { report: r }]) => row([n, r.org.events, r.org.syncs, r.phones.syncs, r.org.notMemberReads, Object.values(r.phones.refused).reduce((a, b) => a + b, 0),
+    r.phones.opens, r.phones.openHoursPerPhonePerDay, r.phones.workLists, r.phones.workListCpuSeconds, r.phones.offlineCounts, r.phones.offlineCountCpuSeconds])).join('\n') + '\n';
+  for (const scenario of ['normalDay', 'villageReconnect', 'reducerBump', 'slowLink', 'refoldTriggers', 'membership', 'orgWeek']) {
     const runs = all.filter(([, r]) => r.scenario === scenario);
     if (runs.length === 0) continue;
     md += `\n### ${scenario}\n\n${head(common)}\n${runs.map(([n, r]) => commonRow(n, r)).join('\n')}\n`;
@@ -103,8 +109,9 @@ function render(all: [string, Result][]): string {
       md += runs.map(([n, { findings: f }]) => row([n, f.backlogAtReconnect, f.drainMinutes, f.appendCallsToDrain, f.syncCpuMsWhileDraining.total, f.syncCpuMsWhileDraining.p95, f.syncCpuMsWhileDraining.max])).join('\n') + '\n';
     }
     if (scenario === 'reducerBump') {
-      md += `\n${head(['Run', 'Cold starts', 'Never caught up', 'Worst minutes', 'Snapshots ok', 'Snapshots stale', 'Snapshot pieces fetched', 'Snapshots taken'])}\n`;
-      md += runs.map(([n, { findings: f, report: r }]) => row([n, f.coldStarts, f.neverCaughtUp, f.worstMinutes, r.phones.snapshotOutcomes.ok ?? 0, r.phones.snapshotOutcomes.stale ?? 0, r.server.snapshotChunkCalls, r.server.snapshotsTaken])).join('\n') + '\n';
+      md += `\n${head(['Run', 'Cold starts', 'Never caught up', 'Worst minutes', 'Snapshots ok', 'Cut short', 'Moved', 'Stale', 'Snapshot pieces fetched', 'Snapshots taken'])}\n`;
+      md += runs.map(([n, { findings: f, report: r }]) => row([n, f.coldStarts, f.neverCaughtUp, f.worstMinutes, r.phones.snapshotOutcomes.ok ?? 0, r.phones.snapshotOutcomes.cut_short ?? 0, r.phones.snapshotOutcomes.moved ?? 0,
+        r.phones.snapshotOutcomes.stale ?? 0, r.server.snapshotChunkCalls, r.server.snapshotsTaken])).join('\n') + '\n';
     }
     if (scenario === 'slowLink') {
       md += `\n${head(['Run', 'Snapshot KB at join', 'Joiner minutes', 'Joiner MB down', 'Joiner snapshot outcomes', 'Snapshots taken'])}\n`;
@@ -112,6 +119,15 @@ function render(all: [string, Result][]): string {
         const js = f.joiners as { minutes: number | null; mbDown: number; snapshot: string[] }[];
         return row([n, f.snapshotKBWhenJoining, js.map((x) => x.minutes ?? 'never').join(', '), js.map((x) => x.mbDown).join(', '), js.map((x) => x.snapshot.join('+') || 'none').join(', '), r.server.snapshotsTaken]);
       }).join('\n') + '\n';
+    }
+    if (scenario === 'membership') {
+      md += `\n${head(['Run', 'Translator\'s events refused while out', 'Reviewer\'s', 'Reads refused', 'Minutes after being put back until all on the server', 'Lost'])}\n`;
+      md += runs.map(([n, { findings: f }]) => row([n, f.refusedWhileOut.translator, f.refusedWhileOut.reviewer, f.notMemberReads, Object.values(f.allOnServerMinutesAfterRestore as Record<string, number | null>).map((m) => m ?? 'never').join(', '), f.lost])).join('\n') + '\n';
+    }
+    if (scenario === 'orgWeek') {
+      md += `\n${head(['Run', 'Taken back', 'App opens', 'Files freed', 'MB freed', 'Fetched again', 'Downloads with no room', 'Found gone on the server', 'Audio lost'])}\n`;
+      md += runs.map(([n, { findings: f, report: r }]) => row([n, Object.entries(f.takenBack as Record<string, number>).map(([t, k]) => `${k} ${t.replace('v1.', '')}`).join(', '), r.phones.opens,
+        r.audio?.evicted, r.audio?.mbEvicted, r.audio?.redownloads, r.audio?.downloadsNoRoom, r.audio?.invalidated, r.audio?.lost])).join('\n') + '\n';
     }
     if (scenario === 'refoldTriggers') {
       md += `\n${head(['Run', 'Hours unlisted', 'Refolds while unlisted', 'Worst phone', 'Redactions', 'Refolds after listing', 'Per phone', 'Sync CPU after listing, ms', 'Empty snapshot lookups'])}\n`;

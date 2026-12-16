@@ -12,12 +12,16 @@
 // may no longer be kept, its files are deleted.
 //
 // The index (AsyncStorage) says which file holds which chapter: Bible Brain
-// files have no hash until downloaded. The sources share of the cache is
-// bounded (`SOURCE_CACHE_BYTES`): files outside the scope go first, oldest
-// first, and nothing new is fetched past the cap. Like every transfer, this
+// files have no hash until downloaded. What a person chose to keep is kept
+// until they remove it, and is held back only by the phone's room: no cap
+// of its own (docs/offline-content-plan.md section 5; it was 1 GB until
+// 2026-12-11). Short of room, files outside the scope go first, oldest
+// first, and nothing new is fetched. Each kept passage takes along the
+// Bibles its own choice includes (sync/contentChoice.ts), and a Bible
+// removed from a choice has its chapters freed. Like every transfer, this
 // waits while the microphone is open and while offline. A browser gets the
 // files through the Worker (throughWorker.ts, decisions.md 201).
-import { ORG_STREAM, type SourceDoc } from '@langquest-next/core';
+import { choiceIncludes, choiceOfUnit, contentTypeOffered, ORG_STREAM, type SourceDoc } from '@langquest-next/core';
 import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
@@ -25,6 +29,7 @@ import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { BlobStore, getBlobStore, type BlobFile } from '../sync/blobs';
 import { referenceUnits } from '../sync/offlineModel';
+import { freeIsAsked, readContentChoices, takeFreeAsked } from '../sync/contentChoice';
 import { heldDoc, loadDocs } from '../library/docStore';
 import { libraryFilesKnown, noteLibraryFiles } from '../library/libraryOrigins';
 import { noteExpected } from '../diagnostics/report';
@@ -35,7 +40,7 @@ import type { LanguageHandle } from '../sync/useLanguage';
 import { isRecording } from '../recording/recorderState';
 import { BibleError } from './bibleBrain';
 import { offlineAllowed, sourceEvictions, type SourceOption } from './model';
-import { audioFormatOf, bbKey, bookHashesFor, libAudioKey, offlineOptions, sourceHashes, wantsByUnit, type AudioFormat, type Want } from './offlineModel';
+import { audioFormatOf, bbKey, bookHashesFor, keysToFree, libAudioKey, offlineOptions, sourceHashes, wantsByUnit, type AudioFormat, type Takes, type Want } from './offlineModel';
 import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from '../sync/referenceCounts';
 import { bibleBrain, type MyBible } from './store';
 import { bibleFilePath, fetchThroughWorker, libraryAudioPath } from './throughWorker';
@@ -43,8 +48,12 @@ import { bibleFilePath, fetchThroughWorker, libraryAudioPath } from './throughWo
 // The key and format helpers are offlineModel.ts's; other files still import them from here.
 export { audioFormatOf, bbKey, libAudioKey };
 
-/** The sources' share of the 2 GB blob cache. */
-const SOURCE_CACHE_BYTES = 1024 * 1024 * 1024;
+/** Has this phone room for more reference audio: free space above what recording keeps (`BlobStore.roomBytes`)? A phone that cannot say is not held back. */
+function hasRoom(store: BlobStore): boolean {
+  const room = store.roomBytes();
+  return room === null || room > 0;
+}
+
 const INDEX_KEY = 'source-audio:index';
 /** Files fetched per pass; the next pass carries on. */
 const PER_PASS = 40;
@@ -261,6 +270,9 @@ async function docsFor(orgId: string, hashes: readonly string[], ask: boolean): 
   return { docs, failed: true };
 }
 
+/** The chapters a language wanted when its person asked to free what is no longer wanted, by the language's record key, until a pass can free them. */
+const freeFrom = new Map<string, Set<string>>();
+
 /** What the passages' reference audio was when last worked out, kept so a phone that opens offline knows at once. */
 const wantsKey = (orgId: string, languageId: string) => `source-audio:wants:${orgId}/${languageId}`;
 interface WantsRecord { wanted: [string, string[]][]; known: string[]; missing: [string, ReferenceMissing][] }
@@ -325,8 +337,15 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   const docs = sources.docs;
   const getDoc = (h: string) => (docs.get(h) as SourceDoc | undefined) ?? null;
   const options = offlineOptions(org.state, state, mine, getDoc);
-  // Only the books the scope's passages are in (a source lists all it has).
-  const books = await docsFor(language.orgId, [...bookHashesFor(scope, options)], fetching);
+  // What each kept passage takes along: its own choice, or the remembered one, of the types the admins offer
+  // (docs/offline-content-plan.md sections 2 and 4). A Bible's item id names it in a choice.
+  const choices = await readContentChoices(language.orgId, languageId);
+  const textOffered = contentTypeOffered(org.state, state, 'bible-text');
+  const audioOffered = contentTypeOffered(org.state, state, 'bible-audio');
+  const takes: Takes = (unitId, o, what) => (what === 'text' ? textOffered : audioOffered)
+    && choiceIncludes(choiceOfUnit(choices.kept, choices.choice, unitId), what === 'text' ? 'bible-text' : 'bible-audio', o.itemId);
+  // Only the books the scope's passages are in (a source lists all it has), of the Bibles they take along.
+  const books = await docsFor(language.orgId, [...bookHashesFor(scope, options, takes)], fetching);
   for (const [h, d] of books.docs) docs.set(h, d);
   // Bible Brain picks phones may keep (the Worker said so when they were added; it says again at download).
   for (const m of mine.filter((x) => x.kind === 'biblebrain' && x.bibleId)) {
@@ -336,7 +355,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
       if (offlineAllowed(o)) options.push(o);
     }
   }
-  const worked = wantsByUnit(scope, options, docs, { sources: sources.failed && hashes.some((h) => !docs.has(h)), books: books.failed });
+  const worked = wantsByUnit(scope, options, docs, { sources: sources.failed && hashes.some((h) => !docs.has(h)), books: books.failed }, takes);
   // A fileset the Worker said may be streamed only is not wanted: like a source whose document says so, nothing of it is kept.
   const wants = worked.wants.filter((w) => !(w.fileset && streamOnly.has(w.fileset)));
   const keep = new Set(wants.map((w) => w.key));
@@ -365,9 +384,40 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     await AsyncStorage.setItem(key, text).catch(() => undefined);
   };
 
-  if (fetching) {
-    // Over the cap: out-of-scope files go first.
-    const evict = sourceEvictions(idx, keep, SOURCE_CACHE_BYTES);
+  // A Bible's recordings removed from what this person keeps, or a book let go: the chapters this language wanted
+  // before and no passage of it wants now are freed, unless another language on this phone wants them. Only once
+  // every passage's wants are known and the language has counted what it keeps: a pass before that knows too little.
+  const mineKey = wantsKey(language.orgId, languageId);
+  /** The chapters a language's record says it wanted. */
+  const wantedIn = async (k: string): Promise<string[]> => {
+    try { return (JSON.parse((await AsyncStorage.getItem(k)) ?? 'null') as WantsRecord | null)?.wanted.flatMap(([, keys]) => keys) ?? []; } catch { return []; }
+  };
+  if (freeIsAsked(language.orgId, languageId)) {
+    // What this language wanted when it was asked, gathered before this pass writes what it wants now: a pass that
+    // cannot free yet (a passage's wants not known) must not lose what there is to free.
+    const before = freeFrom.get(mineKey) ?? new Set<string>();
+    for (const k of await wantedIn(mineKey)) before.add(k);
+    freeFrom.set(mineKey, before);
+  }
+  if (freeIsAsked(language.orgId, languageId) && worked.unknown.size === 0 && language.syncStatus.get().keptOffline !== null) {
+    takeFreeAsked(language.orgId, languageId);
+    const before = freeFrom.get(mineKey) ?? new Set<string>();
+    freeFrom.delete(mineKey);
+    const others = new Set<string>();
+    for (const k of (await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]))) {
+      if (k.startsWith('source-audio:wants:') && k !== mineKey) for (const key of await wantedIn(k)) others.add(key);
+    }
+    const free = keysToFree(before, keep, others).filter((k) => idx[k]);
+    if (free.length) {
+      store.remove(free.map((k) => ({ hash: idx[k]!.hash, format: idx[k]!.format ?? 'mp3' })));
+      for (const k of free) delete idx[k];
+      await saveIndex();
+    }
+  }
+
+  if (fetching && !hasRoom(store)) {
+    // Short of room: files no kept passage of this language wants go first, oldest first.
+    const evict = sourceEvictions(idx, keep, 0);
     if (evict.length) {
       store.remove(evict.map((k) => ({ hash: idx[k]!.hash, format: idx[k]!.format ?? 'mp3' })));
       for (const k of evict) delete idx[k];
@@ -375,12 +425,11 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     }
   }
 
-  let total = Object.values(idx).reduce((n, e) => n + e.bytes, 0);
   const toFetch = wants.filter((w) => !present(w.key));
   // What cannot come, said before anything is fetched: a link that failed this session, a Bible Brain chapter with
   // no service to send it or, offline, with no way to come at all (no teammate's phone may hand Bible Brain's audio
   // on, docs/nearby-sync-plan.md, so a newcomer let in offline waited for it on every passage, 2026-12-01), and, once
-  // the space kept for reference audio is full, everything not here.
+  // the phone has no room left above what recording keeps, everything not here.
   // Offline nothing new can be learned of what may come: a chapter that could not be downloaded when last asked is
   // still said to be so.
   const before = referenceState().missing;
@@ -388,7 +437,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   for (const w of toFetch) {
     if ((w.url && failedLinks.has(w.url)) || (drops.get(w.key) ?? 0) >= DROPS_ALLOWED) missing.set(w.key, 'unavailable');
     else if (w.fileset && (!bibleBrain || offline)) missing.set(w.key, 'unavailable');
-    else if (total >= SOURCE_CACHE_BYTES) missing.set(w.key, 'full');
+    else if (!hasRoom(store)) missing.set(w.key, 'full');
     else if (!fetching && before.get(w.key) === 'unavailable') missing.set(w.key, 'unavailable');
   }
   const coming = new Set(fetching ? toFetch.map((w) => w.key).filter((k) => !missing.has(k)) : []);
@@ -427,7 +476,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     if (!coming.has(w.key)) continue;
     if (fetched >= PER_PASS) { left = 'more'; break; }
     if (isRecording()) break;
-    if (total >= SOURCE_CACHE_BYTES) { stop(w.key, 'full'); continue; }
+    if (!hasRoom(store)) { stop(w.key, 'full'); continue; }
     if (w.fileset && streamOnly.has(w.fileset)) { stop(w.key, null); continue; }
     if (w.hash && store.has(w.hash)) {
       keepUnderHash(idx, w, store);
@@ -459,7 +508,6 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
         await fetchChapter(w.key, link.url, { fileset: w.fileset, webPath: bibleFilePath(w.fileset, w.book, w.chapter) });
       } else continue;
       fetched++;
-      total += idx[w.key]?.bytes ?? 0;
       referenceArrived(w.key);
       coming.delete(w.key);
     } catch (e) {

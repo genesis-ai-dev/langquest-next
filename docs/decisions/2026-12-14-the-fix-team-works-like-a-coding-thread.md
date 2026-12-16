@@ -74,3 +74,24 @@ Reverse if: the proxy's counts or a run show the manager or the web
 researcher sending what people wrote, or a token, anywhere; or the runs with
 a shell do not get more fixes proven and into main than before, for the
 Claude account's use.
+
+Amended (2026-12-14, Caleb Koster): "Online agents should be able to run
+android and iphone simulators. Make it so." The sentence above was wrong: a
+coding thread does use phones, by starting `phone-tests.yml` on GitHub (an
+Android emulator and an iPhone simulator) or through the Mac's phone-check
+thread. The manager now does the same through a phone helper
+(`scripts/agent-phones.mjs`), as root beside it, which holds the fix job's
+GitHub token (`actions: write`, which the manager never sees). It takes the
+manager's change as a diff of its copy, refuses any file outside the app's
+code and the phone flows (`apps/mobile/src`, `packages/<name>/src`,
+`apps/mobile/test/maestro`; no link, no program) and anything of what people
+sent, and starts `phone-tests.yml` on main with the change as an input. Main's
+copy of `scripts/phone-change.mjs` checks the change again in each phone job
+and applies it before the install; such a run signs in to nothing, files
+nothing and tells the dashboard nothing. The manager gets each phone's flows,
+each failure's error and picture, and every picture. The job has 210 minutes
+(the manager 170), since a check takes 40 to 70. He also asked for every read
+a cloud thread has: the manager now reads Linear too, read only
+(`scripts/agent-linear.mjs`, as root with the Linear key: queries, never a
+mutation; emails, IP addresses and phone numbers taken out). Production stays
+agent_reader's: every table but personal data, his choice of 2026-11-24.
