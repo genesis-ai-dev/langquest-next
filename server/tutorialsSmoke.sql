@@ -274,11 +274,12 @@ do $$ declare v jsonb; n int; note uuid; bug uuid; thanks uuid; s1 uuid; s2 uuid
   assert public.ops_suggestion_decide(s1, 'accepted', null, null, '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'accepted', 'accepted';
   assert public.ops_suggestion_decide(s1, 'rejected', null, 'no', '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'decided', 'once only';
   assert public.ops_suggestion_decide(gen_random_uuid(), 'accepted', null, null, '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'not_found', 'not found';
-  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 0, 'nothing for Linear yet';
+  -- A problem that waits on a person has its Linear issue (migration *_tutorial_problems.sql): the code change waits.
+  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 1 and (public.ops_suggestions_to_file(10)->0->>'id')::uuid = s2, 'only the code change waits for Linear';
   assert public.ops_suggestion_decide(s2, 'accepted', 'A viewer says Save does nothing on Record.', 'worth a look', '0d000000-0000-0000-0000-0000000000aa')->>'kind' = 'code', 'the code change accepted';
   v := public.ops_suggestions_to_file(10);
   assert jsonb_array_length(v) = 1 and v->0->>'detail' = 'A viewer says Save does nothing on Record.' and v->0->'inputs'->0->>'youtubeId' = 'dQw4w9WgXcQ', 'waits for Linear with its comment: %', v;
-  assert jsonb_array_length(public.ops_suggestions_to_file(10, s1)) = 0, 'a script change never goes to Linear';
+  assert jsonb_array_length(public.ops_suggestions_to_file(10, s1)) = 0, 'an accepted script change waits on Claude, not on a person: not to Linear';
   perform public.ops_suggestion_filed(s2, 'LAN-170', 'https://linear.app/frontierrnd/issue/LAN-170');
   assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 0, 'filed once';
   assert jsonb_array_length(public.ops_tutorial_review_state()->'inputs') = 0, 'every input answered';

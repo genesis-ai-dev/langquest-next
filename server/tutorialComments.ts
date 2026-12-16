@@ -70,6 +70,9 @@ try {
     toFile: (limit) => rpc<Suggestion[]>('ops_suggestions_to_file', { p_limit: limit }),
     file: issues ? (title, description) => issues.create(title, description) : null,
     filed: (id, identifier, issueUrl) => rpc<void>('ops_suggestion_filed', { p_id: id, p_issue: identifier, p_url: issueUrl }),
+    toClose: () => rpc<string[]>('ops_problem_issues_to_close', {}),
+    close: issues ? (issue) => issues.close(issue, 'canceled') : null,
+    closed: (issue) => rpc<void>('ops_problem_issue_closed', { p_issue: issue }),
     stopping: () => stopping
   }, report, languageName);
 } catch (e) {

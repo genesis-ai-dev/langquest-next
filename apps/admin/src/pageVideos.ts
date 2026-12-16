@@ -55,6 +55,13 @@ export const VIDEO_CSS = String.raw`
 .timed .tl > span > .mk { top: 3px; }
 .vkey { position: sticky; top: 0; z-index: 2; background: var(--card); padding: 6px 0; margin: 4px 0 0; border-bottom: 1px solid var(--line); color: var(--ink2); }
 .vkey .mk { cursor: default; }
+/* A video problem's card: its Linear issue as a tag that opens it, and the films the same problem was also seen in. */
+.itags a.tag.lan { color: var(--primary); background: var(--bg); font-weight: 600; text-decoration: none; }
+.itags a.tag.lan:hover { text-decoration: underline; }
+p.vsame { margin: 8px 0 2px; font-size: 13px; color: var(--muted); }
+ul.vsame { margin: 0 0 6px; padding-inline-start: 18px; font-size: 13px; color: var(--ink2); }
+.vproblem .ipics { margin: 8px 0; }
+.vproblem .vgone { border-inline-start: 3px solid var(--amber); padding-inline-start: 8px; }
 /* A reply to post: the comment as a speech bubble, the reply to change, and the two steps as buttons. */
 .vsaid { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; border-end-start-radius: 4px; background: var(--soft); font-size: 14px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 .vsaid details { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
@@ -257,7 +264,7 @@ function videoRows() {
   const chosen = d.languages.find((l) => l.language === videoLanguage);
   if (chosen) h += filmingSwitch(chosen.language, chosen.nightly, d.videos.filter((v) => v.language === chosen.language).length);
   const admin = withSends(d).admin;
-  const cardsOf = (v) => admin.filter((a) => a.tutorial === v.tutorial && a.language === v.language);
+  const cardsOf = (v) => admin.filter((a) => onSquare(a, v));
   const rows = d.videos.filter((v) => v.language === videoLanguage && (!onlyMine || cardsOf(v).some((a) => a.who === 'you')));
   if (!rows.length) return h + '<p class="muted">' + (onlyMine ? 'No video in this language waits on you.' : 'No videos in this language yet.') + '</p>';
   const key = marksShown(rows);
@@ -290,10 +297,14 @@ function videoRows() {
  * A square of the videos' grid (pageLists.ts openItem): which video it is, in plain words, then the cards about that
  * video, with their buttons, so a person sees at once how the square and the cards below go together.
  */
+/** A card is on a video's square in a language when it is about that video there, or its problem was seen in that language too. */
+function onSquare(a, v) {
+  return a.tutorial === v.tutorial && (a.language === v.language || !!(a.problem && a.problem.languages.some((l) => l === v.language || l === '*')));
+}
 function squareCards(x) {
   if (!VIDEOS || !x.video) return '';
   const v = VIDEOS.videos.find((y) => y.tutorial === x.video.tutorial && y.language === x.video.language);
-  const cards = withSends(VIDEOS).admin.filter((a) => a.tutorial === x.video.tutorial && a.language === x.video.language);
+  const cards = withSends(VIDEOS).admin.filter((a) => onSquare(a, x.video));
   const name = '"' + (v ? v.title : x.video.tutorial) + '" in ' + languageName(x.video.language);
   const states = v ? v.states.filter((st) => st.key !== 'current') : [];
   const said = !cards.length
