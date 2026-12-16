@@ -242,6 +242,8 @@ export interface TestState {
   syncing: boolean; pending: number; rejected: number; lastSyncAt: number | null; lastPullMore: boolean; orgId: string | null; languageId: string | null;
   /** The organization, and the open language, read up to date from the server since this page loaded, and drawn (useTestProbes.ts). */
   orgPulled: boolean; languagePulled: boolean;
+  /** The open language's first download still brings passages' rows (decisions.md 147). */
+  filling: boolean;
 }
 
 export async function testState(page: Page): Promise<TestState> {
@@ -282,6 +284,19 @@ export async function languageArrived(page: Page, timeoutMs = 30_000): Promise<v
 }
 
 const upToDate = (s: TestState): boolean => s.orgPulled && s.languagePulled && !s.syncing && s.pending === 0 && !s.lastPullMore;
+
+/**
+ * Before a test takes the connection away: the language has arrived and its first download has brought every
+ * passage's rows (decisions.md 147). My Work shows before that download ends, and offline a passage it has not
+ * reached opens as "Not on this device yet", with the passage's title and no record (STUDY-009, nightly runs of
+ * 2026-12-14 and 15, LAN-446).
+ */
+export async function languageOnDevice(page: Page, timeoutMs = 60_000): Promise<void> {
+  await expect.poll(async () => {
+    const s = await testState(page).catch(() => null);
+    return !!s && upToDate(s) && !s.filling;
+  }, { timeout: timeoutMs, message: 'waiting for the language\'s first download' }).toBe(true);
+}
 
 /** Device log rows for a stream: status and type, oldest first. */
 export async function deviceEvents(page: Page, orgId: string, streamId: string): Promise<{ status: string; type: string; rejectReason: string | null }[]> {
