@@ -313,7 +313,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   the sheet's choice, so with every switch off the list says the next
   download starts that way and the person's own passages come with their
   recordings only (`listAllOff`); the list from a teammate's phone says the
-  same.
+  same. The book's own Download button, which opens the sheet, says the
+  same size as the sheet's Download, from the list worked out with the size
+  under the choice the sheet starts from, and no size until both are known
+  (`groupButtonSize`). An outline section's mark says no size, so its list
+  is still worked out at the first tap.
 - **Bible Brain's sizes.** LangQuest keeps none of FCBH's content, so a
   Bible Brain Bible's size is asked of the Worker when the list is worked
   out, one book and type at a time, for the chapters not on the phone

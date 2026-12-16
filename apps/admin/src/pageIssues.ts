@@ -743,7 +743,9 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
         // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
         proof ? [proof.label, proof.html] : ['Fix', ''],
-        ['Next', next]
+        ['Next', next],
+        // What the after-merge check found: fixed and proven, maybe, or still a problem (pageMergeChecks.ts).
+        ...(r.issue && mergeCheckLine(r.issue) ? [mergeCheckLine(r.issue)] : [])
       ],
       // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
       bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
@@ -839,7 +841,7 @@ function userIssuesHtml(raw) {
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
-  ilIssues = rows; ilTab = t.tab;
+  ilIssues = rows; ilTab = t.tab; ilNotes = d.notes || {};
   if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
   return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
@@ -1068,7 +1070,9 @@ function adminCard(a) {
       ['Context', from + inputs],
       ['Issue', (plain ? '<p class="setup">' + esc(plain) + '</p>' : '') + (technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '')],
       ['Watch', watchHtml(a.watch)],
-      [ins ? '' : 'Solution', ins ? '' : esc(a.next)]
+      [ins ? '' : 'Solution', ins ? '' : esc(a.next)],
+      // What the after-merge check found for a suggestion, or for its Linear issue (pageMergeChecks.ts).
+      ...(a.suggestion ? [mergeCheckLine(a.suggestion.issue) || mergeCheckLine('tutorial:' + a.suggestion.id)].filter(Boolean) : [])
     ],
     pill: cardPill(a),
     steps: a.app ? appSteps(a) : [VIDEO_STEPS, videoWay(a).at],
