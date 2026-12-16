@@ -1,0 +1,29 @@
+# Type FIND into the Map's search, put the keyboard away (dismiss-keyboard.yaml,
+# with LABEL) and wait until ROW (a passage's title) shows. The flow taps the
+# row itself.
+#
+# On an iPhone, Maestro's inputText waits at most a second for the keyboard,
+# then types anyway and says nothing when the keys are lost: SYNC-016's
+# search came out empty once in about 400 map searches of the iOS nightlies
+# (LAN-493), and the Map showed its full book list. So the typing is checked
+# by the row it must find, and typed again when the row is not there. Only
+# the typing is retried: a search that finds nothing three times still fails.
+appId: com.frontierrnd.langquestnext
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: "map-search"
+      # Empty already on a fresh Map; keys that did land on an earlier try go.
+      - eraseText
+      - inputText: ${FIND}
+      # The keyboard away first, as the flow then taps the row: a raised
+      # keyboard can push a lower row off the screen.
+      - runFlow:
+          file: dismiss-keyboard.yaml
+          env:
+            LABEL: ${LABEL}
+      - extendedWaitUntil:
+          visible: "${ROW}.*"
+          timeout: 15000
