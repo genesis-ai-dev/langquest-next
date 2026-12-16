@@ -99,6 +99,20 @@ do $$ declare v jsonb; begin
   assert public.ops_tutorial_list('es') = '[]'::jsonb, 'the Spanish page is empty';
 end $$;
 reset role;
+-- A video whose last version went up less than 7 days ago waits while another waits (decision 180, amended
+-- 2026-12-16): Spanish's first version goes before English's new one, whose old one went up today; English goes
+-- first again once its last upload is 7 days old. Undone at the end, so the rest of the smoke sees what was.
+do $$ declare v jsonb; begin
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64))), '0d000000-0000-0000-0000-0000000000aa');
+  v := public.ops_tutorials_due(10);
+  assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', 'Spanish first, English replaced today waits: %', v;
+  update ops.tutorial_videos set published_at = now() - interval '8 days' where youtube_id = 'dQw4w9WgXcQ';
+  v := public.ops_tutorials_due(10);
+  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', 'English first again after 7 days: %', v;
+  raise exception 'undo-rested';
+exception when raise_exception then
+  if sqlerrm <> 'undo-rested' then raise; end if;
+end $$;
 
 -- diag_reader reads the summary, and nothing else.
 grant diag_reader to postgres;
@@ -594,7 +608,8 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage',
+    format('French, then the rest by place; English last, its last version went up today: %s', v);
 end $$;
 reset role;
 
