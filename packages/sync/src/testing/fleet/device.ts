@@ -703,7 +703,7 @@ export class SimDevice {
 
   /** What the app keeps offline for this person in the open language, plus what they chose to keep. */
   async offlineScope(): Promise<Set<string>> {
-    const scope = await this.plan().scope(this.actorId);
+    const scope = new Set(await this.plan().scope(this.actorId));
     for (const unitId of this.session?.status.keptUnits ?? []) scope.add(unitId);
     return scope;
   }
