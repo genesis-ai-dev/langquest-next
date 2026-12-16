@@ -91,8 +91,9 @@ exactly as before.
   dropped), `stale` (the newest snapshot is older than a redaction the
   phone waits past). Before 2026-11, `stale` meant what `moved` means now.
 - **Organization** is the organization stream: its events, the phones'
-  syncs of it (each phone's `OrgSession` polls and is poked like the
-  language), and reads the server refused as not a member (any stream).
+  syncs of it (each phone's `OrgSession` is poked like the language, and
+  polls every half hour while its channel is up, the language every five
+  minutes), and reads the server refused as not a member (any stream).
 - **Refused** counts the phones' events the server refused, by reason, each
   time it refused one: an event pushed again and refused again counts again.
 - **Apps** counts the times an app was opened after its install, the hours
@@ -325,6 +326,14 @@ The first runs with the app's sessions on every phone:
 - **The organization stream costs nearly as many pulls as the language.**
   Every phone's `OrgSession` polls on its own scheduler: in `normalDay`
   20,977 organization syncs against 24,976 of the language, for 21 events.
+  Nearly all were its fallback poll of five minutes while the channel was
+  up. Cut on 2026-12-16
+  (`docs/decisions/2026-12-16-the-organization-stream-polls-every-half-hour.md`):
+  a poke, the channel coming back and the app waking bring its changes, so
+  it polls every half hour while its channel is up. In `normalDay`
+  organization syncs went from 20,977 to 5,104 and the server's pulls from
+  41,907 to 25,931; in `membership` refused work still reached the server
+  within a minute of its person being put back.
 
 ## Where the code is
 
