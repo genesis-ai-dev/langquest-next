@@ -185,7 +185,7 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ to: token, title: 'LangQuest',
               body: 'You have an update in your inbox.',
-              data: { notificationId: row.id }, channelId: 'work', ...(badge === undefined ? {} : { badge }) })
+              data: { notificationId: row.id }, channelId: 'alerts', ...(badge === undefined ? {} : { badge }) })
           });
         } catch (e) {
           error = isTimeout(e) ? 'timeout' : 'unreachable';
