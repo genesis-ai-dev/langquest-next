@@ -33,6 +33,8 @@ export function useTestProbes(o: {
         // Read up to date since this page loaded, as this render drew it: a test that wrote through
         // the server waits on these, not on a pause (e2e/ui/support.ts languageArrived).
         orgPulled: org.pulled, languagePulled: !languageId || language.pulled,
+        // The first download still brings passages' rows (decisions.md 147): offline, those passages open as not here yet.
+        filling: !!languageId && language.fill !== null,
         orgId, languageId
       };
     };

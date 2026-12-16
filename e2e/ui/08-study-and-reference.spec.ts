@@ -16,7 +16,8 @@
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage } from '@langquest-next/core';
-import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, primary, screenText, test, text } from './support';
+import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
+import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
 import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE } from './study-helpers';
 import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
@@ -278,9 +279,20 @@ test('STUDY-008 A note at a moment of the spoken step', async ({ page }) => {
 });
 
 test('STUDY-009 The study without a connection', async ({ page, context }) => {
+  // The language comes as the server's snapshot and then its first download, as on the nightly runner, where the
+  // Worker's pass has written the snapshot (decisions.md 147): a pass now, and each page of the download held a
+  // moment, as a loaded runner holds it.
+  await projectionPass();
+  await page.route('**/rpc/get_snapshot_rows', async (route) => {
+    await new Promise((r) => setTimeout(r, 3_000));
+    await route.continue().catch(() => undefined);
+  });
   await open(page, world(), 'TRANS');
   // The app has opened LANG-A (My Work shows) but never opened this study.
   await expect(text(page, 'Next for you')).toBeVisible();
+  // My Work shows before the first download ends: offline, a passage it has not reached opens as
+  // "Not on this device yet", with no record (nightly runs of 2026-12-14 and 15, LAN-446).
+  await languageOnDevice(page);
   await context.setOffline(true);
   await openRecord(page, world(), 'P-SUBMITTED');
   // A guide that exists but never came to this device must not be called missing.
