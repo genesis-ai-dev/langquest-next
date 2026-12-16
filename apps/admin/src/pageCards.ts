@@ -275,6 +275,15 @@ function focusCard() {
     const b = el.closest('.issues') && el.closest('.issues').querySelector('[data-itab="' + el.dataset.tab + '"]');
     if (b) b.click();
   }
+  // On the User issues timeline (pageIssueLine.ts) the card list is hidden: the issue's card opens in its window over
+  // the timeline, as a tap on its bar opens it (Caleb 12-16: a reply in the bell opened only the page).
+  if (typeof ilMode !== 'undefined' && ilMode === 'line' && el.closest('.icards')) {
+    markedCard = id; markedAt = Date.now(); ilMarked = markedAt;
+    remark();
+    holdFree();
+    ilOpen(id);
+    return;
+  }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
   for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;
   // A user issue's card starts folded to one line (pageIssues.ts foldCard): open it.

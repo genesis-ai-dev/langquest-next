@@ -554,8 +554,10 @@ Expected:
 - Step 3 plays from verse 20 when the Bible has verse timings; otherwise the verse is selected, and the pane says it plays the whole chapter ("Plays the whole chapter: this recording has no verse timings yet.").
 - Verses with notes show "● N".
 - Step 4 opens that key term's page (STUDY-023); while recording, key words are not links.
-- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's copyright line, and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible.
+- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's short credit line ("{abbr}: {owners} · {licence}"), and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible. The built-in BSB shows "Built-in text, a last resort until your organization recommends Bibles." and no credit line.
 - No audio shows "{Bible} · no audio for this passage", and no Bible at all shows "No Bible for this passage yet".
+
+Changed (2026-12-16, LAN-461): the credit line is the short one of LAN-2 (`docs/decisions/2026-12-15-one-licence-name-and-short-credit-per-source.md`), and the built-in BSB has none.
 
 ### STUDY-029 Choose a Bible
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -718,6 +720,21 @@ Expected:
 - Step 3: "Added by your team · N" is the first section; the "mercy" row reads "Recorded word", never "No Alpha word yet", and has a pill with a waveform.
 - Step 4 plays the word: the pill shows ■ and the time; a tap on ■ stops it.
 
+### STUDY-038 Two taps on Study open the study once, with no message
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED has its study. "John 3:1–8" is not started and has a guide.
+
+Steps:
+1. Open P-SUBMITTED, and tap the "Study" step row two times, the second tap before the study is drawn.
+2. Tap ✕.
+3. Open "John 3:1–8", and tap its main button "Study" two times the same way.
+
+Expected:
+- Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
+- Step 2 leads back to P-SUBMITTED's record.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -782,3 +799,24 @@ Steps:
 Expected:
 - Step 1: "Test FIA study guides" shows, on, and cannot be tapped; "Looking for study guides…" under it.
 - Step 2: the line goes, and the sheet asks which languages it should be in.
+
+### STUDY-094 A picture in a guide opens on the whole screen, and two fingers pinch it bigger
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Asked 2026-12-16 (Caleb): a picture in a study guide must open on a tap, and pinch to zoom.
+
+Preconditions:
+- STUDY-090 ran. In the English guide for Luke 15:11-32, the carob pods (step 2) have a picture.
+
+Steps:
+1. ADMIN: open P-SUBMITTED, tap its Study row, tap "Next step", tap "Carob pods".
+2. Tap the picture.
+3. Put two fingers on the picture and spread them apart.
+4. Tap the picture two times.
+5. Tap ✕.
+
+Expected:
+- Step 2: the picture fills the screen on black, whole; "Carob pods", ? and ✕ at the top.
+- Step 3: the picture grows with the fingers (more than two times), and the spot between the fingers stays under them. The page itself does not zoom.
+- Step 4: the whole picture shows again.
+- Step 5: the guide's sheet with the picture shows again.

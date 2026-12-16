@@ -22,7 +22,7 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
-import { sentences, withStudy, type KeptOffline } from './offlineText';
+import { noMaterial, sentences, withStudy, type KeptOffline } from './offlineText';
 import { useKeptCountOf } from './useKeptOffline';
 import { fillBanner, groupButtonSize, groupSpoken, keepConfirm, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceOf } from './useOfflineSummary';
@@ -95,7 +95,8 @@ function useKeepToggle(ctx: Ctx, unitId: string, u: KeptOffline | 'checking', of
     return {
       help: t('offline.stopKeepingHelp'),
       onPress: () => {
-        if (languageId) { forgetChoiceFor(orgId, languageId, [unitId]); askToFree(orgId, languageId); }
+        // Nothing is freed at the tap: its audio goes when the device needs room, as the toast says (Carl, 2026-12-16).
+        if (languageId) forgetChoiceFor(orgId, languageId, [unitId]);
         void ctx.language.blobs.keepOffline(unitId, false);
         ctx.toast(t('offline.toast.notKept'));
       }
@@ -153,10 +154,7 @@ export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: strin
   );
 }
 
-const NOT_KEPT: KeptOffline = {
-  reason: null, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false,
-  refHere: 0, refTotal: 0, refUnknown: false
-};
+const NOT_KEPT: KeptOffline = { reason: null, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: false, ...noMaterial() };
 
 /**
  * The top of a passage: whether its audio is on this device, and the

@@ -132,7 +132,7 @@ async function deliverPushes(service, fetcher = fetch) {
               title: "LangQuest",
               body: "You have an update in your inbox.",
               data: { notificationId: row.id },
-              channelId: "work"
+              channelId: "alerts"
             })
           });
         } catch (e) {

@@ -3794,7 +3794,10 @@
       "lowResMap": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand.",
       "lowResFilm": "Copies en basse résolution, pour économiser les données. Ce film n’a pas encore de petite copie.",
       "lowResMapFilm": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand. Ce film n’a pas encore de petite copie.",
-      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application."
+      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application.",
+      "zoomOpen": "Ouvrir {{title}} en plein écran",
+      "zoomOpenHelp": "Ouvre l’image en plein écran. Pincez avec deux doigts pour zoomer. Touchez deux fois pour zoomer ou dézoomer.",
+      "zoomCloseHelp": "Ferme l’image."
     },
     "glossary": {
       "sub": "Glossaire · {{source}}",

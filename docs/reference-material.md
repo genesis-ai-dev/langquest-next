@@ -275,7 +275,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   documents first (four rounds at most). `listParts` sums the sizes by item
   and type, from the server's table for documents the phone lacks and with
   `documentSizeOf` for those it holds, leaving out the files already here.
-  `listRows` makes the rows: a type with one item is one row, a type with
+  A type an item has files of for the passages keeps its row once all of
+  them are here, and says "On this device": before 2026-12-16 a kept book's
+  "What it includes" dropped Bible audio and Videos once they had come, so
+  it listed less than its download had and neither could be turned off
+  (Carl, 2026-12-16). `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
   the admins offer. A type's own row says what its items switched on come
   to, and with none on, what turning it on adds. A type with several items
@@ -299,6 +303,17 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   where nothing of it is known it says "Size not known yet". A size worked
   out rather than listed says "About" (a Bible Brain Bible's text; Carl,
   2026-12-15). A size under 1 KB is said as 1 KB (`rowSizeWords`).
+- **A document already on the phone** counts none of its text, and of its
+  files those the phone lacks at the size the document names. Where it names
+  none, the list asks the server too (`library_sizes`): a copy LangQuest
+  keeps is as large as the average of what the server's pass sized of that
+  part of the document, and the row says "About" (`heldDocSize`,
+  `study/contentListModel.ts`; 2026-12-16). FIA's key words seeded on
+  2026-12-03 name LangQuest's copies without their sizes, and the list reads
+  a key-word list to make itself, so before this their row always said "Size
+  not known yet". Where the phone counts every file the server did, the
+  server's size is taken as it is. A file named only by its address keeps no
+  size, and offline nothing is asked.
 - **The sheet's own size and button** (`KeepSheet`,
   `apps/mobile/src/sync/offline.tsx`; Carl, 2026-12-15). The size said large
   is the team's own files the passages need and the phone lacks
@@ -348,7 +363,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   under it. A wide screen always shows it
   (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
-  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  `keysToFree`); nothing is freed unasked. Stop keeping, a book's or a
+  passage's, asks nothing: what it lets go, Bible recordings too, stays
+  until the device needs room, as its sheet says. Freeing them there made a
+  book downloaded again fetch its Bible audio again (Carl, 2026-12-16).
+  Guide files and videos that no
   kept passage needs are cleared by the rule they already had
   (`docs/blobs.md`, Cache eviction).
 - **Sync and offline** shows the remembered choice and changes it
@@ -368,9 +387,14 @@ of Sam's phone when the sheet opens. `teammateListParts`
 twice, once for what this phone lacks and once for what of that Sam's phone
 holds, and `fromTeammate` joins them:
 
-- A document this phone holds names its files. Those not here are still to
-  fetch, and Sam's phone has the ones its last `lib-held` named
-  (`nearbyLibHeld`, `docs/nearby-sync-plan.md` 5.12).
+- A document this phone holds names its files, and of a key-word list or a
+  set of pictures only those of the passages' chapters, as the server's list
+  counts them (`passageFiles`). Those not here are still to fetch, and Sam's
+  phone has the ones its last `lib-held` named (`nearbyLibHeld`,
+  `docs/nearby-sync-plan.md` 5.12). A newcomer keeps no such list from its
+  join, whose `lib-held` names only the work it was given: until an ordinary
+  session with Sam's phone says what it holds, each row keeps its switch and
+  says what is still to fetch.
 - A document this phone lacks, because its person left the item out, is
   known by what Sam's phone said of it in an earlier session (`doc-sizes`,
   `docs/nearby-sync-plan.md`, What a person left out).
@@ -378,7 +402,14 @@ holds, and `fromTeammate` joins them:
 A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
-between phones (Bible Brain's recordings). A part nothing here can size (the
+between phones (Bible Brain's text and recordings). Files Sam's phone holds
+whose size nothing here says (FIA's guides and key words name none) take
+the size Sam's phone said each is on it, beside its `lib-held`
+(`lib-held-sizes`, `docs/nearby-sync-plan.md` 5.12; Carl, 2026-12-16: a
+newcomer let in offline never asked the server, so it could size none of
+them). One Sam's phone said no size of, as an older build says none, is some
+of it, never none: the row keeps its switch and says its size is not known
+yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
 known yet". The button's size is what Sam's phone will bring. A chapter's
 or a passage's own mark still saves at one tap, with the remembered choice.
@@ -444,9 +475,12 @@ online, and a teammate's phone passes each of them on by hash:
 All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
 `setGuideFilesWanted`), so the Map counts them in the passage's files, they are fetched from
 the organization's files (LangQuest's copy where the organization has none), and Share nearby
-treats them as files a kept passage needs. The list's size for a key-word list or a set of
-pictures is still that of the whole document's files, so a download of a few passages takes
-less than its row says.
+treats them as files a kept passage needs. The download's list counts the same files: of a
+key-word list and a book of pictures, LangQuest's copies on the passages' chapters
+(`passageFiles`, `study/passageFilesModel.ts`; since 2026-12-16), so a row says what the
+download takes, not the whole document's files. A set of pictures' book is read to make the
+list, as a key-word list is; a book of notes is not, so until a passage reads it its pictures
+count for the whole book.
 
 ## Bibles from Bible Aquifer
 

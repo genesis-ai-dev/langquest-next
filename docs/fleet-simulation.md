@@ -37,7 +37,7 @@ deterministic for a seed. `npm run fleet` gives Node a 16 GB heap ceiling
 3,000-passage language, so that is room for roughly 800 such phones;
 garbage collection stayed near 2% of a run up to 196 phones. It exits non-zero if any phone disagrees with
 the server or an error was thrown. `packages/sync/test/fleet.test.ts`
-runs small fleets in `npm test` (18 tests, about 50 seconds) and checks that
+runs small fleets in `npm test` (18 tests, about 37 seconds) and checks that
 every phone agrees with the server, that a seed gives the same run twice,
 that a village that reconnects drains its backlog, that refused work comes
 back after a membership change, two languages, apps closing, take-backs,
@@ -91,13 +91,15 @@ exactly as before.
   dropped), `stale` (the newest snapshot is older than a redaction the
   phone waits past). Before 2026-11, `stale` meant what `moved` means now.
 - **Organization** is the organization stream: its events, the phones'
-  syncs of it (each phone's `OrgSession` polls and is poked like the
-  language), and reads the server refused as not a member (any stream).
+  syncs of it (each phone's `OrgSession` is poked like the language, and
+  polls every half hour while its channel is up, the language every five
+  minutes), and reads the server refused as not a member (any stream).
 - **Refused** counts the phones' events the server refused, by reason, each
   time it refused one: an event pushed again and refused again counts again.
 - **Apps** counts the times an app was opened after its install, the hours
-  each phone's app was open a day, and the transfer workers' work lists and
-  their CPU. The workers run whether or not the fleet moves audio.
+  each phone's app was open a day, the transfer workers' work lists and the
+  counts of what each phone keeps offline (`LanguageSession.countOffline`),
+  with their CPU. The workers run whether or not the fleet moves audio.
 - **Storage** (with audio): files a phone short of room freed, files fetched
   again after being freed, downloads refused for want of room, and files the
   server found gone.
@@ -257,9 +259,11 @@ holds the file sends it again.
 `storage` gives a phone a disk of a given size and the app's limits
 (`minFreeBytes`, `maxTotalBytes`, as `LanguageSessionOptions.limits`).
 Its files are a `LocalFiles` (`SimFiles`) whose `reclaim` frees as the
-app's store does, files the server holds first. A download that does not
-fit fails as a full disk does. Such a phone is caught up once it holds
-nothing only it has; it is not asked to hold every file its person wants.
+app's store does, files the server holds first. Its `freeBytes` is what
+the disk has left, so the language session fetches nothing that cannot fit
+(since 2026-12-16); a download that still does not fit (two at once) fails
+as a full disk does. Such a phone is caught up once it holds nothing only it
+has; it is not asked to hold every file its person wants.
 
 ## The nightly guard
 
@@ -267,7 +271,7 @@ nothing only it has; it is not asked to hold every file its person wants.
 defaults and holds them to `scripts/fleet/expected.json`. What must always
 hold is held exactly: every phone agrees with the server, no errors, nothing
 lost, every event on the server. What a run costs (syncs, pulls, refolds,
-kilobytes down, work lists, snapshot outcomes, refusals, app opens,
+kilobytes down, work lists, offline counts, snapshot outcomes, refusals, app opens,
 propagation p95 and the rest) fails when it moves more than 10%, or 3 for a
 small count, either way. The counts are simulated, not CPU or real time, so
 they are the same on any machine for a seed. A change that moves a cost on
@@ -301,16 +305,58 @@ The first runs with the app's sessions on every phone:
   for syncing (all on an M5 Pro). Both grow with the language's size, so a
   big language pays more for each; a phone with its app open and no signal
   still works out its lists twice a minute. This is why the fleet's large
-  runs now take an hour or more (`fleet-baselines.md`).
+  runs now take an hour or more (`fleet-baselines.md`). Cut on 2026-12-16
+  (`docs/decisions/2026-12-16-a-phone-does-no-file-work-it-cannot-use.md`):
+  an offline phone's tick passes not at all, a pass that tried no file does
+  not work its list out again at its end, and a count whose inputs did not
+  change (three in four: the client tells its listeners of writes too) is
+  not made. In `normalDay` at its defaults, 566,081 work lists became
+  238,748 and 22,955 counts 5,770, every other count the same. What is left
+  is an online phone's minute tick, the catch-all (`blobs.md` rule 6).
 - **A full phone tries again and again to download what cannot fit.** In
   `orgWeek` six phones short of room made 79,007 downloads refused for want
   of room in a week, against 1,710 that landed: the download worker does
   not know about room, and a person's offline scope can be bigger than it.
   The app's download writes the file as it comes, so on a phone the bytes
-  may come before the write fails.
+  may come before the write fails. Fixed on 2026-12-16: the session asks
+  how much the device has free (`LocalFiles.freeBytes`) and fetches nothing
+  that cannot fit; it waits on the backoff ladder like a failure, tallied in
+  diagnostics as `download` `NoRoomError`. In `orgWeek` no download is
+  refused for want of room, and the same 1,710 land.
+- **A work list cost a walk of every passage with work, after each change.**
+  The download worker's list needs the person's scope, and in a language
+  held in memory the passages asked of them came from every worked
+  passage's line (`unitsAskedOf`), all worked out again whenever the
+  language changed. In the large runs (`fleet-baselines.md`, 2026-12-16)
+  one work list cost about 1 ms at 3,000 passages, and file work was 83 to
+  85 per cent of the runs online all day. Cut on 2026-12-16: the scope reads
+  only the passages with a request to the person (the record indexes'
+  `requestsTo`) and their derived state, which is kept until an event
+  touches it; a property test holds the answer equal to the lines'
+  (`incrementalViews.test.ts`). In `normalDay` at 3,000 passages for two
+  days, work lists took 17 s of CPU instead of 53 s and offline counts 6.8 s
+  instead of 10, every count the same. The rest of a list was cut the same
+  day: the file plan and each person's worked-in passages are kept between
+  changes and patched from the change log
+  (`docs/decisions/2026-12-16-the-file-plan-is-patched-from-the-change-log.md`).
+  One list after one event takes 0.51 ms at 10,000 passages instead of
+  11.7, and in the same `normalDay` work lists take 3.8 s of CPU instead of
+  21.6 (on a later `main`), every count the same. In `normalDay-131` (131
+  phones for a week), with the cut before it, work lists take 59 s of CPU
+  instead of 1,813 and offline counts 221 s instead of 355, every count as
+  in `fleet-baselines.md`. What is left grows with the language: the record
+  indexes copy the maps a change edits.
 - **The organization stream costs nearly as many pulls as the language.**
   Every phone's `OrgSession` polls on its own scheduler: in `normalDay`
   20,977 organization syncs against 24,976 of the language, for 21 events.
+  Nearly all were its fallback poll of five minutes while the channel was
+  up. Cut on 2026-12-16
+  (`docs/decisions/2026-12-16-the-organization-stream-polls-every-half-hour.md`):
+  a poke, the channel coming back and the app waking bring its changes, so
+  it polls every half hour while its channel is up. In `normalDay`
+  organization syncs went from 20,977 to 5,104 and the server's pulls from
+  41,907 to 25,931; in `membership` refused work still reached the server
+  within a minute of its person being put back.
 
 ## Where the code is
 

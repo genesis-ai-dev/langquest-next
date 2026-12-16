@@ -40,11 +40,11 @@ const SHARED_PAGES = 25;
  * out by name. A failed page fails the whole read: a list cut short is never
  * kept as the whole.
  */
-export async function allSharedItems(kind: string): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
+export async function allSharedItems(kind: string): Promise<{ data: unknown[] | null; error: { message: string; code?: string } | null }> {
   const out: unknown[] = [];
   for (let page = 0; page < SHARED_PAGES; page++) {
     const { data, error } = await sharedItems(kind, null, SHARED_PAGE, page * SHARED_PAGE);
-    if (error) return { data: null, error: { message: error.message } };
+    if (error) return { data: null, error: error.code ? { message: error.message, code: error.code } : { message: error.message } };
     const rows = (data ?? []) as unknown[];
     out.push(...rows);
     if (rows.length < SHARED_PAGE) break;

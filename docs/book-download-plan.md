@@ -52,8 +52,10 @@ line shows where it stands, and a tap on the line opens the screen again.
 
 - **Title:** "Downloading Matthew", or "Getting Matthew from Sam's phone".
 - **Count and bar:** "340 of 672 files", with a bar, as the book's progress already counts
-  (`groupProgress`: recordings, study files and reference audio). Under it, what is coming
-  now: "Recordings", "Study pictures and audio", "Reference audio".
+  (`groupProgress`: recordings, study files, reference audio and Bible text). Under it, what is
+  coming now, by the rows the sheet that asked showed: the team's recordings and each type of
+  the list (since 2026-12-16; before, three parts of its own: "Recordings", "Study pictures and
+  audio", "Reference audio").
 - **What to do:**
   - From a teammate: "Keep both phones close, with LangQuest open." The screen stays awake
     while it is open.
@@ -147,8 +149,16 @@ ends with the same results as a book's (section 3), in the same words.
   (`getWhenPossible`).
 - **One model** (`sync/bookDownloadModel.ts`): a server download's phases (`serverDownloadNow`: moving, dropped, done),
   what each phase offers (`downloadStateOf`: Hide and Stop under way; Done; Continue where the person can help), and
-  the parts (`downloadPartsOf`: recordings, study pictures and audio, reference audio, and what cannot come now). A save
-  from a teammate keeps its own phases (`nearbySaveModel.ts`) and its words (`SAVE_DOWNLOAD_WORDS`).
+  the parts (`downloadPartsOf`: the team's recordings, each type of the list, and what cannot come now,
+  docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md). Each passage's study files say the type
+  each comes with (`StudyPrefetch.tsx` tags them; `studyCounts`, `guideFileCounts`), and its Bible text is counted apart
+  (`sync/bibleTextCounts.ts`: a library book's document, Bible Brain's chapters), which a passage waits for. A save
+  from a teammate keeps its own phases (`nearbySaveModel.ts`) and its words (`SAVE_DOWNLOAD_WORDS`), and its sheet
+  counts what that phone can bring (`partsFromTeammate`, Carl, 2026-12-16): each row's files here, and of those to come
+  only the recordings of passages it holds whole and the library files its `nearbyLibHeld` names. Bible text comes as
+  documents ahead of any file, so only what came counts. A file it did not name that comes all the same counts once
+  here. A newcomer's Genesis from Carl's phone had ended "39 of 1,821 files here", most of which that phone never had.
+  Done or partial is still every file of the passages: partial says "928 of the 928 files it had are here".
 - **The store** (`sync/bookDownload.native.ts`): the one server download, which book a teammate's save is saving (one at a
   time: a second download is said in a toast and waits), whether the sheet is open, and the books kept "Get when
   possible". Nothing in it outlives the app.
@@ -163,8 +173,11 @@ ends with the same results as a book's (section 3), in the same words.
   so far: on the emulator a book just kept counted 0 of 0 files and was first called done before its guides were looked up.
 - **Held counts the library** (`nearby/nearbyLibraryNeeds.native.ts`, worked out by `useLibraryNeedsWatch` with sharing
   nearby): each kept passage's lacking study files (by their address's SHA-256), guide files and library chapters (by
-  hash). `holdersOf` counts a teammate's `nearbyLibHeld` against them, and a save asks for them first and outside the
-  limit (`NearbyFilesPlatform.askedLibrary`, `packages/sync/src/nearbyFiles.ts`).
+  hash), each with the row of the sheet it counts in (`libParts`). `holdersOf` counts a teammate's `nearbyLibHeld`
+  against them, and a save asks for them first and outside the limit (`NearbyFilesPlatform.askedLibrary`,
+  `packages/sync/src/nearbyFiles.ts`). A guide file that lands from a teammate's phone moves the counts: the guide
+  files pass hears the file store, as the sources pass does for its chapters (`guideFilesAhead.native.ts`, 2026-12-16).
+  Before, nothing told the counts, and Genesis stayed at 39 files after 928 had come.
 - **The line's reasons** (`groupLook`'s `wait`): "Coming from Sam's phone", "Sam's phone is nearby but doesn't have
   these", "Waiting for a teammate who has it, or a connection". A passage's own line says the same, after its files here
   of all ("3 of 12 files here · coming from Sam's phone"), or alone while it has none to count (`offlineLook`'s `wait`,

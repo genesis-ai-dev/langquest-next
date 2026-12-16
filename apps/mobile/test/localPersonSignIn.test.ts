@@ -55,9 +55,20 @@ describe('signing in while someone let in offline holds the phone', () => {
     expect(fake.calls).toEqual(['password', 'setSession']);
   });
 
-  it('refuses a password, a new account and another id\'s session from the grant on, and asks the server nothing', async () => {
+  // Once first contact is over the person has an account like anyone's, and a done record left after it was signed out or
+  // deleted locked everyone out of the phone (2026-12-16).
+  it('lets anyone sign in over a done record, whose person holds the phone only by a session', async () => {
     const auth = await import('../src/server/auth');
-    for (const stage of ['filling', 'ready', 'joined', 'done'] as const) {
+    fake.local = person({ stage: 'done', profileId: 'newcomer-1' });
+    expect(await auth.localPersonHere()).toBeNull();
+    await auth.signInWithPassword('a@b.c', 'pw');
+    await auth.setSession({ access_token: tokenFor('akol'), refresh_token: 'r' });
+    expect(fake.calls).toEqual(['password', 'setSession']);
+  });
+
+  it('refuses a password, a new account and another id\'s session from the grant until first contact is over, and asks the server nothing', async () => {
+    const auth = await import('../src/server/auth');
+    for (const stage of ['filling', 'ready', 'joined'] as const) {
       fake.local = person({ stage, profileId: 'newcomer-1' });
       await expect(auth.signInWithPassword('a@b.c', 'pw')).rejects.toBeInstanceOf(auth.LocalPersonHere);
       await expect(auth.signUp('a@b.c', 'pw')).rejects.toBeInstanceOf(auth.LocalPersonHere);

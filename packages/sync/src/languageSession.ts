@@ -13,7 +13,7 @@ import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from 
 import { PLATFORM_TIMERS, schedulerTimers, workerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
 import { DOWNLOAD_DEFAULTS, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
-import type { EventStore, SyncInspection, Transport } from './types';
+import { NoRoomError, type EventStore, type SyncInspection, type Transport } from './types';
 
 /** The files a language's recordings are kept in on this device: the phone's blob store, a fake in tests. */
 export interface LocalFiles {
@@ -42,6 +42,8 @@ export interface LocalFiles {
   reclaim(lists: readonly (readonly { hash: string; format: string }[])[], limits: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): unknown;
   /** Would `reclaim` free anything now? Asked first, so a phone with room to spare works out no list. Left out: always ask. */
   short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
+  /** Free space on the device now, all of it; null where it cannot say (a browser). A download that cannot fit is not fetched. Left out: never asked. */
+  freeBytes?(): number | null;
   onChange(listener: () => void): () => void;
 }
 
@@ -164,6 +166,8 @@ export interface LanguageSessionOptions {
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /** Wraps every list of files a worker works out to move: the fleet counts them and their CPU. */
   aroundWork?: (which: 'upload' | 'download', run: () => Promise<BlobRef[]>) => Promise<BlobRef[]>;
+  /** Wraps every count of what is kept offline (the marks and Settings' summary): the fleet counts them and their CPU. */
+  aroundCount?: (run: () => Promise<void>) => Promise<void>;
   /**
    * A moment to send diagnostics: a sync the server answered left nothing
    * of this person's to send, and every upload waiting has been tried at
@@ -366,7 +370,17 @@ export class LanguageSession {
       // Rule 10: by scope, never the whole language. Scope is the actor's
       // own units plus what they explicitly chose to keep offline.
       work: () => around('download', async () => plan.download(this.here(), await this.scope())),
-      transfer: (ref) => this.moving('downloading', ref, () => o.download(ref)),
+      transfer: (ref) => {
+        // A file that cannot fit is not fetched: on a phone its bytes came before the write failed, at every
+        // retry. It waits on the backoff ladder like any failure, and is counted for field diagnostics.
+        const free = files.freeBytes?.() ?? null;
+        const size = plan.sizeOf(ref.hash);
+        if (free !== null && size !== undefined && size > free) {
+          o.client?.diag?.expected('download', 'NoRoomError', undefined, { orgId: o.orgId, streamId: o.languageId });
+          return Promise.reject(new NoRoomError(`no room for ${ref.hash}: ${size} bytes, ${free} free`));
+        }
+        return this.moving('downloading', ref, () => o.download(ref));
+      },
       onChange: (n) => this.set({ pendingDown: n })
     });
     // Sync on a poke from the server, after a local append, and on a
@@ -591,7 +605,7 @@ export class LanguageSession {
   async offlineCost(unitIds: readonly string[]): Promise<{ files: number; bytes: number; freeable: number; here: number }> {
     const present = this.here();
     const cost = await this.plan.cost(unitIds, present);
-    const scope = await this.scope();
+    const scope = new Set(await this.scope());
     for (const unitId of unitIds) scope.add(unitId);
     const sizes = this.o.files.sizes();
     const freeable = (await this.plan.evictable(present, scope, sizes)).reduce((bytes, ref) => bytes + (sizes.get(ref.hash) ?? 0), 0);
@@ -751,10 +765,19 @@ export class LanguageSession {
     return this.o.files.presentView?.() ?? this.o.files.snapshot();
   }
 
-  /** The passages kept offline: this person's own and asked-of, and the ones they chose. */
-  private async scope(): Promise<Set<string>> {
-    const scope = await this.plan.scope(this.o.actorId);
-    for (const u of this.current.keptUnits) scope.add(u);
+  /** The last scope given and what it was made of, so the file lists ask with the same Set while it holds (`forScope`). */
+  private lastScope: { mine: ReadonlySet<string>; chosen: ReadonlySet<string>; scope: ReadonlySet<string> } | null = null;
+
+  /** The passages kept offline: this person's own and asked-of, and the ones they chose; the same Set while none of them changes. */
+  private async scope(): Promise<ReadonlySet<string>> {
+    const mine = await this.plan.scope(this.o.actorId);
+    const chosen = this.current.keptUnits;
+    if (chosen.size === 0) return mine;
+    const last = this.lastScope;
+    if (last && last.mine === mine && last.chosen === chosen) return last.scope;
+    const scope = new Set(mine);
+    for (const u of chosen) scope.add(u);
+    this.lastScope = { mine, chosen, scope };
     return scope;
   }
 
@@ -795,8 +818,13 @@ export class LanguageSession {
     if (this.counting) { this.countAgain = true; return; }
     this.recountAt = this.t.setTimeout(() => {
       this.recountAt = undefined;
+      // A publish that changed nothing the count reads (a write reaching disk) has nothing to count: three in
+      // four were such, each a pass over the whole language (docs/fleet-simulation.md, 2026-12-15).
+      const from = this.countInputs();
+      if (this.countedFrom?.every((x, i) => x === from[i])) return;
       this.counting = true;
-      void this.countOffline().catch(() => { /* counted again after the next change */ }).finally(() => {
+      const count = () => this.countOffline();
+      void (this.o.aroundCount ? this.o.aroundCount(count) : count()).then(() => { this.countedFrom = from; }).catch(() => { /* counted again after the next change */ }).finally(() => {
         this.counting = false;
         if (!this.countAgain) return;
         this.countAgain = false;
@@ -807,6 +835,23 @@ export class LanguageSession {
 
   private counting = false;
   private countAgain = false;
+  /** What the last offline count read, as `countInputs` gives it; null until one finished. */
+  private countedFrom: readonly unknown[] | null = null;
+
+  /**
+   * Everything `countOffline` reads: the fold, by its revision (the reducer changes the state in
+   * place, so each event it takes moves the revision, not the object) and by the object (a refold
+   * replaces it); the files here and the passages kept; a language kept on disk's lines (worked out
+   * after its fold); and how far its first download is. A write reaching disk changes none of them.
+   */
+  private countInputs(): readonly unknown[] {
+    const fill = this.current.fill;
+    return [
+      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits,
+      this.client.keptRecords() ? this.client.passageLines() : null,
+      fill ? `${fill.filled}/${fill.total}` : null
+    ];
+  }
 
   /** What did not change stays the same object, so only what shows a passage whose count moved is drawn again. */
   private async countOffline(): Promise<void> {

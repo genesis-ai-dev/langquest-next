@@ -27,6 +27,16 @@ import { OfflineError } from './types';
  * unsent work, and another person's on a shared phone, are never among them.
  */
 
+/** Of these, each one's size where `sizeOf` knows it, and is more than nothing. */
+function sizesOf(keys: readonly string[], sizeOf: (key: string) => number | null | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const k of keys) {
+    const n = sizeOf(k);
+    if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) out.set(k, n);
+  }
+  return out;
+}
+
 /** The app's half of a nearby file move (the `fetchFile` argument beside `upload` and `download`). The native write arrives with the radios. */
 export interface NearbyFetchFile {
   /** Where a nearby file lands: `<hash>.<format>.nearby.part`, its own name, because a download deletes any `.part` of the same name. Null for a name the store does not make. */
@@ -57,6 +67,8 @@ export interface NearbyStudyLinks {
   lacking(urls: readonly string[], o?: { join?: boolean }): string[];
   /** Where to read one to serve it. */
   serve(url: string): { uri: string; size: number } | null;
+  /** The size of the file here under this address; undefined when it is not here or cannot be read. */
+  sizeOf?(url: string): number | undefined;
   /** Where one lands, or null when it would leave too little room, or overrun the room kept for files no kept passage needs. */
   stage(url: string): { stagingUri: string; maxBytes: number; minFreeBytes: number } | null;
   /** It came: take it under its address, to be fetched again once online. */
@@ -152,7 +164,7 @@ export interface NearbyFilesPort {
   readonly client: Pick<SyncClient, 'getState' | 'passageLines' | 'nearbyMeta' | 'writeNearbyMeta'>;
   readonly plan: Pick<LanguageFiles, 'plan' | 'sizeOf'>;
   /** The passages kept offline: asked of this person, worked in, or chosen. */
-  scope(): Promise<Set<string>>;
+  scope(): Promise<ReadonlySet<string>>;
   /** Level 1 for the scope now: files the server still has that no kept passage needs, largest first. */
   level1(): Promise<{ hash: string; format: string }[]>;
   closed(): boolean;
@@ -678,6 +690,7 @@ class LanguageNearbyFiles implements NearbyFilesPart {
       // On a join, a guide's files by address come only when the person chose guides (`joinIncludes`).
       lacking: async (urls, o) => (o?.join && this.platform.joinIncludes && !this.platform.joinIncludes()('guides') ? [] : links.lacking(urls, o)),
       serve: async (url) => links.serve(url),
+      ...(links.sizeOf ? { sizes: async (urls: readonly string[]) => sizesOf(urls, (u) => links.sizeOf!(u)) } : {}),
       ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
       ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
     };
@@ -862,6 +875,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const uri = fetchFile.uriOf({ hash: file.hash, format: files.formatOf(file.hash) ?? file.format });
           return uri ? { uri, size: files.sizeOf(file.hash) ?? 0 } : null;
         },
+        // Each held file's size from the language's file index, as `serve` says it (`lib-held-sizes`, 2026-12-16).
+        sizes: async (hashes) => sizesOf(hashes, (h) => files.sizeOf(h)),
         ...(this.platform.studyLinks ? { links: this.linksOf(this.platform.studyLinks) } : {})
       }
     };

@@ -4,8 +4,10 @@ import { emptyLanguageState, unitsByChoice, withChoice, NO_CHOICE, type Document
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined } }));
 
 import {
-  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAllOff, listParts, listRows, listTotal, rowSizeWords, type AskedItem, type ListPart
+  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, fromTeammate, listAllOff, listParts, listRows, listTotal, rowSizeWords, type AskedItem,
+  type ListPart
 } from '../src/study/contentListModel';
+import { heldDocSize, passageFiles } from '../src/study/heldSizeModel';
 import { keysToFree } from '../src/sources/offlineModel';
 
 // A download's list (docs/offline-content-plan.md section 2): the items the passages have, under the
@@ -178,6 +180,23 @@ describe('what is still to fetch of each', () => {
     ]);
   });
 
+  // Carl, 2026-12-16: once a kept book's download had brought everything, its "What it includes" had no Bible audio or
+  // Videos row, so it listed less than the download had, and neither could be turned off.
+  it('keeps a type whose files have all come, as on this device', () => {
+    const here = new Map<string, DocumentSize | null>([[H('g'), size('bible-text', 0)], [H('x'), size('guides', 0)], [H('y'), size('guides', 0)], [H('a'), size('helps', 0)]]);
+    const named = new Map<string, DocumentSize>([[H('g'), sizes.get(H('g'))!], [H('x'), sizes.get(H('x'))!], [H('y'), sizes.get(H('y'))!], [H('a'), sizes.get(H('a'))!]]);
+    const nothing = { bytes: 0, files: 0, unsized: 0 };
+    expect(listParts(items, here, {}, new Map(), named).map((p) => [p.type, p.itemId, p.size])).toEqual([
+      ['bible-text', 'bsb', nothing], ['bible-audio', 'bsb', nothing], ['guides', 'fia', nothing], ['videos', 'fia', nothing], ['helps', 'notes', nothing]
+    ]);
+    const rows = listRows(listParts(items, here, {}, new Map(), named), NO_CHOICE, () => true);
+    expect(rows.map((r) => [r.key, rowSizeWords(r)])).toEqual([
+      ['bible-text', 'On this device'], ['bible-audio', 'On this device'], ['guides', 'On this device'], ['helps', 'On this device'], ['videos', 'On this device']
+    ]);
+    // A Bible's recordings of chapters the passages are not in are not the item's here, as before.
+    expect(listParts([{ ...items[0]!, docs: [{ hash: H('g'), chapters: [7] }] }], here, {}, new Map(), named).map((p) => p.type)).toEqual(['bible-text']);
+  });
+
   it('says no size where a document\'s could not be had, and at least where only some could', () => {
     const parts = listParts(items, new Map([...sizes, [H('y'), null], [H('a'), null]]));
     expect(parts.find((p) => p.type === 'helps')!.size).toBeNull();
@@ -248,6 +267,93 @@ describe('what is still to fetch of each', () => {
         ['bible-audio', { bytes: 2_097_152, files: 1, unsized: 2 }, false]
       ]);
       expect(listRows(parts, NO_CHOICE, () => true).map((r) => rowSizeWords(r))).toEqual(['Size not known yet', '2 MB']);
+    });
+  });
+});
+
+// A key-word list's recordings and a book's pictures, as a download takes them (docs/offline-content-plan.md section 8):
+// only LangQuest's copies, of the words and rows on the passages' chapters.
+describe("a key-word list's recordings and a book's pictures", () => {
+  const rec = (c: string, bytes?: number) => ({ hash: H(c), format: 'mp3', url: `https://fia.test/${c}.mp3`, ...(bytes ? { bytes } : {}) });
+  const list = { format: 'material@1', kind: 'key_terms', title: 'FIA key words (English)', deps: [], terms: [
+    { id: 'create', term: 'create', gloss: '', audio: rec('c'), links: [{ ref: 'GEN 1:1' }] },
+    { id: 'rest', term: 'rest', gloss: '', audio: rec('d'), links: [{ ref: 'GEN 2:2-3' }, { ref: 'EXO 20:11' }] },
+    { id: 'joseph', term: 'Joseph', gloss: '', audio: rec('e'), links: [{ ref: 'GEN 40:1' }] },
+    { id: 'byAddress', term: 'byAddress', gloss: '', audio: { url: 'https://fia.test/only.mp3' }, links: [{ ref: 'GEN 1:2' }] }
+  ] } as unknown as LibraryDoc;
+  const picture = (id: string, ref: string, c?: string) => ({ id, ref, text: id, picture: `https://ubs.test/${id}.jpg`, ...(c ? { pictureFile: { hash: H(c), format: 'jpeg' } } : {}) });
+  const book = { format: 'helpBook@1', book: 'GEN', deps: [], rows: [picture('garden', '2:8', 'm'), picture('ark', '6:14', 'n'), picture('plain', '1:1')] } as unknown as LibraryDoc;
+  const pictures = { format: 'helps@1', kind: 'pictures', title: 'UBS Images', language: 'swh', source: '', versification: H('v'), deps: [], books: [{ book: 'GEN', doc: H('k'), rows: 3 }] };
+  const genesis13 = [{ book: 'GEN', chapters: [1, 2, 3] }];
+
+  it('gives a key-word list and each book of a set the books and chapters the passages are in, and reads a set of pictures\' book', () => {
+    const own = {
+      library: { words: item('material', 'FIA key words (English)', H('w')), pics: item('material', 'UBS Images', H('s')) },
+      recommendations: { words: reg(true), pics: reg(true) }
+    } as unknown as Pick<OrgState, 'library' | 'recommendations'>;
+    const at = new Map<string, unknown>([[H('w'), list], [H('s'), pictures]]);
+    const { items, toRead } = ask({ org: own, bibles: [], get: (h) => (h ? (at.get(h) as LibraryDoc | undefined) ?? null : null) });
+    expect(items.map((i) => [i.itemId, i.docs])).toEqual([
+      ['words', [{ hash: H('w'), passages: genesis13 }]],
+      ['pics', [{ hash: H('k'), passages: genesis13 }]]
+    ]);
+    // A book of pictures is small, and the list counts its pictures by chapter from it; a book of notes is read only
+    // when a passage reads it (the notes test above).
+    expect(toRead).toContain(H('k'));
+  });
+
+  it("names the copies the download takes: recordings of the words on the passages' chapters, pictures on them", () => {
+    expect([...passageFiles(list, genesis13)!].sort()).toEqual([H('c'), H('d')]);
+    expect([...passageFiles(list, [{ book: 'EXO', chapters: [20] }])!]).toEqual([H('d')]);
+    expect([...passageFiles(book, genesis13)!]).toEqual([H('m')]);
+    expect([...passageFiles(book, [{ book: 'GEN', chapters: [2, 6] }])!].sort()).toEqual([H('m'), H('n')]);
+    expect(passageFiles({ format: 'dictionaryBook@1', book: 'GEN', rows: [], deps: [] } as unknown as LibraryDoc, genesis13)).toBeNull();
+  });
+
+  describe('what is still to fetch of one this phone holds', () => {
+    const none = () => false;
+    const only = passageFiles(list, genesis13);
+    // The server looked up LangQuest's copies of the three recordings, 3 MB; the one named only by address it cannot size.
+    const server = size('helps', 9_000, [{ type: 'helps', bytes: 3_000_000, files: 4, unsized: 1 }]);
+
+    it('counts none of its text, and of its recordings only those the passages take, with no size the list does not name', () => {
+      // The recording named only by address is not one the download takes, so it is not counted either.
+      expect(heldDocSize(list, none, only)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 0, files: 2, unsized: 2 }]), about: new Set() });
+    });
+
+    it("gives a recording the list does not size the server's average, and says the size is about", () => {
+      expect(heldDocSize(list, none, only, server)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 2_000_000, files: 2, unsized: 0 }]), about: new Set(['helps']) });
+      // One of the two is on this phone already.
+      const have = (f: { hash?: string }) => f.hash === H('c');
+      expect(heldDocSize(list, have, only, server).size.files).toEqual([{ type: 'helps', bytes: 1_000_000, files: 1, unsized: 0 }]);
+      // Both are: nothing is left, and nothing is estimated.
+      expect(heldDocSize(list, () => true, only, server)).toEqual({ size: size('helps', 0), about: new Set() });
+    });
+
+    it("takes the server's size as it is where this phone counts every file the server did, and a size the list names", () => {
+      // Every file counts and none is here: what the server says, exactly.
+      expect(heldDocSize(list, none, null, server)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 3_000_000, files: 4, unsized: 1 }]), about: new Set() });
+      const sized = { ...list, terms: (list as unknown as { terms: { audio: object }[] }).terms.map((w, i) => (i < 2 ? { ...w, audio: { ...w.audio, bytes: 700_000 } } : w)) } as unknown as LibraryDoc;
+      expect(heldDocSize(sized, none, only, server)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 1_400_000, files: 2, unsized: 0 }]), about: new Set() });
+    });
+
+    it('leaves a file named only by address with no size, and one of a part the server sized nothing of', () => {
+      const have = (f: { hash?: string }) => f.hash === H('c');
+      // Every file counts, one is here: the two copies at the average, the address with no size.
+      expect(heldDocSize(list, have, null, server)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 2_000_000, files: 3, unsized: 1 }]), about: new Set(['helps']) });
+      const nothing = size('helps', 9_000, [{ type: 'helps', bytes: 0, files: 4, unsized: 4 }]);
+      expect(heldDocSize(list, none, only, nothing)).toEqual({ size: size('helps', 0, [{ type: 'helps', bytes: 0, files: 2, unsized: 2 }]), about: new Set() });
+    });
+
+    it('says "About" on the type a size was estimated in, in the list', () => {
+      const words: AskedItem = { itemId: 'words', name: 'FIA key words (English)', kind: 'helps', docs: [{ hash: H('w'), passages: genesis13 }] };
+      const { size: held, about } = heldDocSize(list, none, only, server);
+      const parts = listParts([words], new Map([[H('w'), held]]), {}, new Map([[H('w'), about]]));
+      expect(parts).toEqual([{ type: 'helps', itemId: 'words', name: 'FIA key words (English)', size: { bytes: 2_000_000, files: 2, unsized: 0 }, about: true }]);
+      expect(listRows(parts, NO_CHOICE, () => true).map((r) => rowSizeWords(r))).toEqual(['About 1.9 MB']);
+      // Without the server's size, as offline: no size can be said.
+      const offline = listParts([words], new Map([[H('w'), heldDocSize(list, none, only).size]]));
+      expect(listRows(offline, NO_CHOICE, () => true).map((r) => rowSizeWords(r))).toEqual(['Size not known yet']);
     });
   });
 });
@@ -360,6 +466,29 @@ describe("the list from a teammate's phone", () => {
     expect(rows.find((r) => r.key === 'guides')!.fixed).toBeUndefined();
     expect(rowSizeWords(rows.find((r) => r.key === 'guides')!, 'Sam')).toBe('Size not known yet');
     expect(listTotal(rows)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  // Carl, 2026-12-16: FIA's guides and key words name no sizes, and a part of them the phone held read as one it has none of.
+  it('reads files that phone holds of no known size as some of it, never none', () => {
+    const unsized = (files: number, bytes = 0, more = 0): Partial<ListPart> => ({ size: { bytes, files: files + more, unsized: files } });
+    const parts = fromTeammate([part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2, MB, 1))], [part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2))]);
+    expect(parts.map((p) => [p.itemId, p.there, p.thereAtLeast])).toEqual([['fia', 0, true], ['n', 0, true]]);
+    const rows = listRows(parts, NO_CHOICE, all);
+    expect(rows.filter((r) => r.fixed)).toEqual([]);
+    expect(rows.map((r) => rowSizeWords(r, 'Sam'))).toEqual(['Size not known yet', 'Size not known yet']);
+    expect(listTotal(rows)).toEqual({ bytes: 0, atLeast: true });
+    // Some of known size: that size, and the total says it is at least that.
+    const some = listRows(fromTeammate([part('helps', 'n', 0, unsized(2, MB, 1))], [part('helps', 'n', 0, unsized(1, MB, 1))]), NO_CHOICE, all);
+    expect(rowSizeWords(some[0]!, 'Sam')).toBe('1 MB');
+    expect(listTotal(some)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  it('says what is still to fetch of a part whose holdings that phone never said, with its switch', () => {
+    const rows = listRows(fromTeammate([part('guides', 'fia', 35 * MB)], [part('guides', 'fia', 0, { size: null })]), NO_CHOICE, all);
+    expect(rows[0]).toMatchObject({ on: true, bytes: 35 * MB });
+    expect(rows[0]!.there).toBeUndefined();
+    expect(rowSizeWords(rows[0]!, 'Sam')).toBe('35 MB');
+    expect(listTotal(rows)).toEqual({ bytes: 35 * MB, atLeast: false });
   });
 
   it('leaves a list from the server as it was', () => {
