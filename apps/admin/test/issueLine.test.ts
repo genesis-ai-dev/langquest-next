@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { IL_LOGIC } from '../src/pageIssueLine';
 import { page } from '../src/page';
+import { CARD_SCRIPT } from '../src/pageCards';
 
 type Seg = { s: number; e: number; st: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
@@ -138,6 +139,15 @@ describe('the page', () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     for (const f of ['function ilFrame(', 'function ilOpen(', 'function ilCardAgain(', "'/ops/api/issueline'", 'ilAfterDraw();', 'ilLoad(fresh)']) expect(html).toContain(f);
     expect(html).not.toMatch(/ style="/);
+  });
+
+  // Caleb 12-16: a reply in the bell named an issue, and its tap opened only the User issues page, with no card.
+  it('opens a linked issue\'s card in its window over the timeline, not in the hidden card list', () => {
+    const focus = CARD_SCRIPT.slice(CARD_SCRIPT.indexOf('function focusCard() {'), CARD_SCRIPT.indexOf('el.scrollIntoView('));
+    const line = focus.slice(focus.indexOf("ilMode === 'line'"));
+    expect(line).toMatch(/^ilMode === 'line' && el\.closest\('\.icards'\)\) \{/);
+    // It marks the link as opened, so the redraw of the page does not open the window a second time.
+    expect(line.slice(0, line.indexOf('return;'))).toMatch(/ilMarked = markedAt;[\s\S]*ilOpen\(id\);/);
   });
 
   // Caleb 12-16: after a merge from the card, the state now showed only in a thin part at the bar's end.
