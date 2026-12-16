@@ -556,9 +556,6 @@
       "continueHelp": "ገና ያልመጡትን ፋይሎች ይቀጥላል።",
       "doneHelp": "ይህን ይዘጋል። የመጣው በዚህ ስልክ ላይ ይቆያል።",
       "parts": {
-        "recordings": "ቅጂዎች",
-        "study": "የጥናት ሥዕሎችና ድምፅ",
-        "reference": "የማጣቀሻ ድምፅ",
         "count": "{{here, number}} ከ{{total, number}}"
       },
       "cannot_one": "{{count, number}} ፋይል አሁን ወደዚህ ስልክ መምጣት አይችልም",

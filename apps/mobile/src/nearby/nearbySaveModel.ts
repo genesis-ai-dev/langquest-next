@@ -162,7 +162,7 @@ export function bookOfferOf(unitIds: readonly string[], holders: ReadonlyMap<str
 }
 
 /**
- * How much of a save is here: each passage's recordings, study files and reference audio, as the book's download counts
+ * How much of a save is here: each passage's recordings, study files, reference audio and Bible text, as the book's download counts
  * them, but every recording, sent to the server or not, since a teammate's phone may hold one the server never had.
  * 'checking' while a passage just kept is not counted yet, or its guide not looked up or its reference audio not worked
  * out: until then it counts none of their files, and its recordings alone read as all of it (Carl, 2026-12-02).
@@ -172,9 +172,9 @@ export function saveProgressOf(unitIds: readonly string[], counted: ReadonlyMap<
   let total = 0;
   for (const unitId of unitIds) {
     const u = counted.get(unitId);
-    if (!u?.reason || u.studyUnknown || u.refUnknown) return 'checking';
-    here += u.here + u.studyHere + u.refHere;
-    total += u.audio + u.studyTotal + u.refTotal;
+    if (!u?.reason || u.studyUnknown || u.refUnknown || u.textUnknown) return 'checking';
+    here += u.here + u.studyHere + u.refHere + u.textHere;
+    total += u.audio + u.studyTotal + u.refTotal + u.textTotal;
   }
   return { here: Math.min(here, total), total };
 }

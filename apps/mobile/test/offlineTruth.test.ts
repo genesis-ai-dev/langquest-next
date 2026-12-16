@@ -9,7 +9,8 @@ import { waitingHere } from '../src/sync/uploadsModel';
 // offline, "On this device" only once counted, "Downloading" only while a file moves.
 const kept = (o: Partial<KeptOffline>): KeptOffline => ({
   reason: 'chosen', audio: 3, here: 1, toFetch: 2, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 0, studyTotal: 0,
-  studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false, ...o
+  studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false, textHere: 0, textTotal: 0, textUnknown: false,
+  studyBy: { guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } }, ...o
 });
 const NOT_KEPT = kept({ reason: null, audio: 0, here: 0, toFetch: 0 });
 const idle = { offline: false, downloading: false };
