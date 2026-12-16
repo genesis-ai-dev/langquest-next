@@ -135,6 +135,79 @@ export interface Watch {
    * 20261125171500_user_issue_logs.sql.
    */
   back?: BackKind[];
+  /** The strategist's newest plan (`ops_user_issue_strategy`), or null. Absent before migration 20261216013000_issue_strategy.sql. */
+  strategy?: Strategy | null;
+}
+
+/**
+ * The strategist's plan of the issues that wait for the fix team (docs/agent-team.md "The strategist's plan",
+ * docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md): groups in the order of work, each with the
+ * issues one fix would probably take away, its lead, the part of the app its fix changes, and two plain lines.
+ */
+export const STRATEGY_MAX = { groups: 300, issues: 40, line: 240, area: 40 } as const;
+export interface StrategyGroup { issues: string[]; lead: string; area: string | null; cause: string | null; why: string | null }
+export interface Strategy { headline: string | null; groups: StrategyGroup[]; count?: number; model?: string; at?: string; run?: string }
+export interface StrategySent { runUrl: string; plan: Strategy }
+
+/** How long the strategist's plan counts (ops_user_issue_order reads only a younger one). */
+export const STRATEGY_HOURS = 36;
+
+/** An issue's group in the strategist's plan, for the fix team: its lead, the others, and what the strategist guessed. */
+export interface IssueGroup { lead: string; others: string[]; area: string | null; cause: string | null; at: string }
+
+/**
+ * The group of `issue` in the plan, when the plan is younger than STRATEGY_HOURS and the group has another issue;
+ * else null. The fix team proves whether its change takes the others away too (docs/agent-team.md "The strategist's plan").
+ */
+export function groupOf(plan: unknown, issue: string, now: number): IssueGroup | null {
+  if (!isObj(plan) || !Array.isArray(plan['groups'])) return null;
+  const at = typeof plan['at'] === 'string' ? plan['at'] : '';
+  const when = Date.parse(at);
+  if (!Number.isFinite(when) || now - when > STRATEGY_HOURS * 3_600_000) return null;
+  const g = plan['groups'].find((x): x is Record<string, unknown> => isObj(x) && Array.isArray(x['issues']) && x['issues'].includes(issue));
+  if (!g) return null;
+  const others = (g['issues'] as unknown[]).filter((i): i is string => typeof i === 'string' && i !== issue);
+  if (!others.length || typeof g['lead'] !== 'string') return null;
+  const line = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  return { lead: g['lead'], others, area: line(g['area']), cause: line(g['cause']), at };
+}
+
+/** A run's plan, checked as the table checks it (ops_user_issue_strategy_add). Throws a LookedError for what is wrong. */
+export function parseStrategy(input: unknown): StrategySent {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const plan = input['plan'];
+  if (!isObj(plan)) throw new LookedError('plan: an object');
+  const line = (v: unknown, where: string, max: number = STRATEGY_MAX.line): string | null => {
+    if (absent(v)) return null;
+    if (typeof v !== 'string' || !v.trim() || v.length > max || /[\n`]/.test(v) || EMAIL.test(v)) throw new LookedError(`${where}: one plain line of at most ${max} characters, no address`);
+    return v.trim();
+  };
+  const raw = plan['groups'];
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > STRATEGY_MAX.groups) throw new LookedError(`plan.groups: a list of 1 to ${STRATEGY_MAX.groups}`);
+  const seen = new Set<string>();
+  const groups = raw.map((g, n): StrategyGroup => {
+    if (!isObj(g)) throw new LookedError(`plan.groups[${n}]: an object`);
+    const issues = g['issues'];
+    if (!Array.isArray(issues) || issues.length < 1 || issues.length > STRATEGY_MAX.issues || issues.some((i) => typeof i !== 'string' || !ISSUE.test(i) || seen.has(i)) || new Set(issues).size !== issues.length) {
+      throw new LookedError(`plan.groups[${n}].issues: 1 to ${STRATEGY_MAX.issues} Linear issues, each in one group`);
+    }
+    for (const i of issues as string[]) seen.add(i);
+    const lead = g['lead'];
+    if (typeof lead !== 'string' || !(issues as string[]).includes(lead)) throw new LookedError(`plan.groups[${n}].lead: one of its issues`);
+    return { issues: issues as string[], lead, area: line(g['area'], `plan.groups[${n}].area`, STRATEGY_MAX.area), cause: line(g['cause'], `plan.groups[${n}].cause`), why: line(g['why'], `plan.groups[${n}].why`) };
+  });
+  const count = plan['count'];
+  const model = plan['model'];
+  return {
+    runUrl,
+    plan: {
+      headline: line(plan['headline'], 'plan.headline'), groups,
+      ...(Number.isInteger(count) && (count as number) >= 0 ? { count: count as number } : {}),
+      ...(typeof model === 'string' && /^[a-z0-9.-]{1,60}$/.test(model) ? { model } : {})
+    }
+  };
 }
 
 /** The kind of an open issue whose failure is there again now: its key, its issue, and the job's or the line's facts. */
@@ -169,6 +242,17 @@ export interface OrderedIssue {
   /** How many times its kinds happened. */
   times: number;
   firstAt: string | null;
+  /**
+   * The strategist's plan (migration 20261216013000_issue_strategy.sql): the place of its group in the order of
+   * work (0 first), whether it is its group's lead, the part of the app its fix changes, and the group's other
+   * issues. Null for an issue the plan does not have; absent before the migration.
+   */
+  group?: number | null;
+  lead?: boolean | null;
+  area?: string | null;
+  with?: string[] | null;
+  /** Another issue of its group is in work now: the fix team waits for that fix. */
+  held?: boolean | null;
 }
 
 /** One issue's instructions for the run that writes its fix (`GET /api/user-issues?notes=LAN-12`). */
@@ -213,6 +297,8 @@ export interface IssueNotes {
    * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
    */
   choices?: AgentChoices;
+  /** The issue's group in the strategist's plan (groupOf), or absent. Absent before migration 20261216013000. */
+  group?: IssueGroup;
 }
 
 export interface AgentChoices {

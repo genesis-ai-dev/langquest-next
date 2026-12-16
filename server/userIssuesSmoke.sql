@@ -1081,4 +1081,38 @@ end $$;
 reset role;
 rollback to savepoint nightly;
 
+
+-- Migration 20261216013000_issue_strategy.sql: the strategist's plan puts a group's lead first in the order,
+-- with the others of its group, and refuses an issue in two groups.
+savepoint strategy;
+set local role service_role;
+do $$
+declare
+  v jsonb;
+  kept jsonb;
+begin
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+    'looked', jsonb_build_array(
+      jsonb_build_object('key', 'nightly:LAN-993', 'verdict', 'filed', 'issue', 'LAN-993', 'issueUrl', 'https://linear.app/x/issue/LAN-993', 'people', 0, 'count', 1, 'title', 'A nightly test fails on the phone'),
+      jsonb_build_object('key', 'found:LAN-994', 'verdict', 'filed', 'issue', 'LAN-994', 'issueUrl', 'https://linear.app/x/issue/LAN-994', 'people', 0, 'count', 1, 'title', 'Translators wait for uploads'))));
+  kept := public.ops_user_issue_strategy_add(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+    'plan', jsonb_build_object('headline', 'One upload fix closes two issues.', 'groups', jsonb_build_array(
+      jsonb_build_object('issues', jsonb_build_array('LAN-993', 'LAN-994'), 'lead', 'LAN-994', 'area', 'uploads', 'cause', 'Uploads repeat after a retry.', 'why', 'One fix closes two issues.')))));
+  assert kept->'groups'->0->>'lead' = 'LAN-994', 'the plan is kept: %', kept;
+  assert public.ops_user_issue_strategy()->>'headline' = 'One upload fix closes two issues.', 'the newest plan';
+  v := public.ops_user_issue_order();
+  assert v->0->>'issue' = 'LAN-994' and (v->0->>'lead')::boolean and v->0->>'area' = 'uploads' and v->0->'with' = '["LAN-993"]'::jsonb, 'the lead first: %', v;
+  assert v->1->>'issue' = 'LAN-993' and not (v->1->>'lead')::boolean and (v->1->>'group')::int = 0, 'then its group: %', v;
+  begin
+    perform public.ops_user_issue_strategy_add(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+      'plan', jsonb_build_object('groups', jsonb_build_array(
+        jsonb_build_object('issues', jsonb_build_array('LAN-993'), 'lead', 'LAN-993'),
+        jsonb_build_object('issues', jsonb_build_array('LAN-993', 'LAN-994'), 'lead', 'LAN-994')))));
+    assert false, 'an issue in two groups';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+rollback to savepoint strategy;
+
 rollback;

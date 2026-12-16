@@ -62,6 +62,7 @@ import { backComment, checkDecisions, closedWithNotes, cut, gitMerges, grewComme
 import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
+import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
 import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
@@ -118,7 +119,10 @@ async function fetchWatch(dir) {
   if (watch.look.length) watch = { ...watch, look: withEvidence(watch.look, await fetchEvidence(dir, evidencePlan(watch.look))) };
   writeFileSync(join(dir, 'watch.json'), JSON.stringify(watch, null, 2));
   const busy = watch.look.length > 0 || watch.grew.length > 0;
-  const issues = busy ? await linearClient(linearKey()).issues(new Date(Date.now() - LINEAR_DAYS * 86_400_000).toISOString()) : [];
+  // Must the strategist make a new plan of the issues that wait (docs/agent-team.md "The strategist's plan")? Only when
+  // the Worker can keep one (`strategy` is there after its migration). It reads the titles and cards from linear.json.
+  const plan = Object.hasOwn(watch, 'strategy') ? needsPlan({ plan: watch.strategy, order: watch.order }) : { yes: false, why: 'the Worker cannot keep a plan yet' };
+  const issues = busy || plan.yes ? await linearClient(linearKey()).issues(new Date(Date.now() - LINEAR_DAYS * 86_400_000).toISOString()) : [];
   writeFileSync(join(dir, 'linear.json'), JSON.stringify({ issues }, null, 2));
   // The issues other agents filed that the watch does not know yet (docs/agent-team.md "Issues other agents found"):
   // the nightly tests' failures and Ask Claude's findings. One read of Linear each run; the step `file` adds each as a
@@ -136,7 +140,8 @@ async function fetchWatch(dir) {
   const waiting = Array.isArray(watch.order) ? watch.order.length : Array.isArray(watch.due) ? watch.due.length : 0;
   // The open issues whose failure is there again now: the next step saves their logs (docs/agent-team.md "The logs of the moment").
   const back = Array.isArray(watch.back) ? watch.back.length : 0;
-  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back, others: others.length });
+  output({ look: watch.look.length, grew: watch.grew.length, notes, research, untried, waiting, back, others: others.length, plan: plan.yes ? 'yes' : 'no' });
+  console.log(`watch: the strategist ${plan.yes ? 'makes a new plan' : 'keeps its plan'}: ${plan.why}`);
   if (others.length) console.log(`watch: ${others.length} issues other agents filed are new to the watch: ${others.map((i) => i.identifier).join(', ')}`);
   if (back) console.log(`watch: the failure of ${back} open issue kinds is there again now: ${watch.back.map((b) => `${b.key} (${b.issue})`).join(', ')}`);
   if (waiting) console.log(`watch: ${waiting} issues wait in the order for the fix team`);
@@ -406,6 +411,21 @@ export function newFixCommit(message, run = git) {
   }
 }
 
+/**
+ * An issue's group in the strategist's plan, as the Worker sends it with the notes (groupOf), with the title of each
+ * other issue that is still open in Linear; null when none is open, or Linear cannot be read.
+ */
+export async function groupFor(group, read = (ids) => linearClient(linearKey()).states(ids)) {
+  if (!isObj(group) || !Array.isArray(group.others)) return null;
+  const ids = group.others.filter((i) => ISSUE_ID.test(String(i))).slice(0, 40);
+  if (!ids.length) return null;
+  const states = await Promise.resolve().then(() => read(ids)).catch(() => null);
+  if (!Array.isArray(states)) return null;
+  const others = ids.map((i) => states.find((x) => x?.identifier === i)).filter((x) => x && !isClosedState(x.state)).map((x) => ({ identifier: x.identifier, title: redact(text(x.title)) }));
+  if (!others.length) return null;
+  return { lead: text(group.lead) || null, area: text(group.area) || null, guess: text(group.cause) || null, others };
+}
+
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
@@ -472,7 +492,11 @@ async function fixContext(dir, id) {
   }
   // How the admins decide, so the manager chooses as they would (CHOICES).
   const choices = choicesOf(notes?.choices);
-  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}) }, null, 2));
+  // The issue's group in the strategist's plan: the open others, with their titles, for the manager to prove whether
+  // its change takes them away too (docs/agent-team.md "The strategist's plan"). The strategist's cause is a guess.
+  const group = await groupFor(notes?.group);
+  if (group) console.log(`${id}: in a group of the strategist's plan with ${group.others.map((o) => o.identifier).join(', ')}`);
+  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}), ...(group ? { group } : {}) }, null, 2));
   if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
 }
@@ -1058,6 +1082,31 @@ const fromOf = (n) => (text(n?.thread) ? { from: 'thread', thread: text(n.thread
  * NOTE_TEXT (scripts/fix-team.mjs note), and this sends them to the Worker, which keeps them as a note of the login
  * that dispatched the run. The rest of the run then takes it as it takes an admin's. Only the issue goes in the log.
  */
+/**
+ * The strategist (docs/agent-team.md "The strategist's plan"): one call to Claude, with no tools, reads the issues that
+ * wait for the fix team (their titles, the first lines of their cards and the order's facts) and groups the ones that
+ * look like one cause, the lead of each first. The Worker keeps the plan; the order reads it from the next run. A
+ * failed call or a plan the Worker refuses leaves the order as it was.
+ */
+async function strategy(dir) {
+  const watch = readJson(join(dir, 'watch.json'));
+  const need = Object.hasOwn(watch, 'strategy') ? needsPlan({ plan: watch.strategy, order: watch.order }) : { yes: false, why: 'the Worker cannot keep a plan yet' };
+  if (!need.yes) {
+    console.log(`the strategist keeps its plan: ${need.why}`);
+    return;
+  }
+  const token = String(process.env.CLAUDE_CODE_OAUTH_TOKEN ?? '');
+  if (!token) throw new Error('the strategist needs CLAUDE_CODE_OAUTH_TOKEN');
+  const linearPath = join(dir, 'linear.json');
+  const linear = existsSync(linearPath) ? (readJson(linearPath).issues ?? []) : [];
+  const made = await askStrategist({ order: watch.order, linear, token });
+  const done = await call('POST', { runUrl: runUrl(process.env), plan: made }, '?strategy=1');
+  if (done?.kept !== true) throw new Error('the Worker did not keep the plan');
+  // Only ids, areas and counts in this public log: the plan's lines are on the ops dashboard.
+  console.log(`the strategist made a new plan (${need.why}).`);
+  console.log(planSummary(made));
+}
+
 async function threadNote() {
   const issue = String(process.env.NOTE_ISSUE ?? '').trim();
   const words = String(process.env.NOTE_TEXT ?? '').trim();
@@ -1066,7 +1115,7 @@ async function threadNote() {
   console.log(`${issue}: a Claude thread's note kept (${text(done?.id).slice(0, 36)})`);
 }
 
-const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-lost': fixLost, 'fix-paths': fixPaths, 'fix-open': fixOpen };
+const COMMANDS = { 'thread-note': threadNote, fetch: fetchWatch, logs: captureLogs, file, strategy, 'fix-context': fixContext, 'fix-patch': fixPatch, 'fix-lost': fixLost, 'fix-paths': fixPaths, 'fix-open': fixOpen };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, id] = process.argv.slice(2);

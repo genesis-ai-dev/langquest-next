@@ -490,6 +490,44 @@ first at once. The job log says each issue's place and why. The Overview's
 (`diag.ops_user_issue_order()`).
 (`docs/decisions/2026-11-22-the-fix-team-takes-the-most-important-issue-first.md`)
 
+### The strategist's plan
+
+Some issues that wait have one cause: three pull requests changed the same
+file on 2026-12-15 for three issues. So a strategist plans the issues that
+wait before the fix team takes them
+(`docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md`,
+copied from the strategist of the prayer-robin app).
+
+1. The watch's step `fetch` says whether a new plan is needed
+   (`needsPlan()` in `scripts/user-issues-plan.mjs`): two or more issues
+   wait, and there is no plan, or the plan is 24 hours old, or an issue
+   that waits is not in it and the plan is 2 hours old.
+2. The step "The strategist plans the issues that wait" calls Claude
+   (Sonnet) once, with no tools, no settings and no MCP servers. It reads
+   only each issue's title, the first lines of its card and the order's
+   facts. It writes groups: the issues that look like one cause, the lead
+   to fix first, a short area ("uploads"), and its guess of the cause.
+   Every issue is in one group; an issue alone is a group of one.
+3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
+   order reads the newest plan younger than 36 hours. Inside each part of
+   the order, the plan's groups go in the plan's order, the lead first.
+4. `orderToTake()` takes at most one issue of a group and one of an area
+   in a run. It takes none of a group while another of it is in work:
+   handed to the fix team in the last 12 hours, or In Progress or In
+   Review in Linear (`held`).
+5. The manager gets the issue's group in `issue.json` (`group`), with the
+   other open issues' titles. It proves for each whether its change takes
+   that problem away too, and names in the pull request only the ones it
+   proved (skill user-issues, "When the issue is in a group of the
+   strategist's plan").
+
+The plan is a guess from titles. It changes only the order and what goes
+together in one run. Linear gets no parent issue from it: a parent issue
+comes only after the fix team proves a shared cause. A failed call, or a
+plan the Worker refuses, leaves the order as it was. The job log shows
+only ids and counts; the plan's words are in the database
+(`diag.ops_user_issue_strategy()`).
+
 ## The logs of the moment
 
 The Worker logs keep 24 hours, and the fix team can come to an issue days

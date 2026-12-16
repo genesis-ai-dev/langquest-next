@@ -503,7 +503,20 @@ export const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low']
  */
 export function orderToTake(order, fixes) {
   const rows = (Array.isArray(order) ? order : []).filter((o) => isObj(o) && ISSUE_ID.test(text(o.issue)));
-  const take = researchToTake(rows.map((o) => o.issue), fixes);
+  // The strategist's plan (scripts/user-issues-plan.mjs): one issue of a group and one of an area in a run, so two
+  // fixes do not change the same files, and none of a group while another of it is in work (`held`).
+  const groups = new Set(), areas = new Set(), kept = [];
+  // An issue this run takes already (a new one, an admin's instruction) holds its group and area first.
+  for (const o of [...rows.filter((r) => fixes.includes(r.issue)), ...rows.filter((r) => !fixes.includes(r.issue))]) {
+    if (o.held === true) continue;
+    const group = Number.isInteger(o.group) ? o.group : null;
+    const area = typeof o.area === 'string' ? o.area.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() || null : null;
+    if ((group !== null && groups.has(group)) || (area && areas.has(area))) continue;
+    kept.push(o.issue);
+    if (group !== null) groups.add(group);
+    if (area) areas.add(area);
+  }
+  const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
 }
