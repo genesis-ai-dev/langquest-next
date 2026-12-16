@@ -5,7 +5,7 @@ import {
   type FlowStepStatus, type KindStatus, type LanguageProgress, type PassageState, type RequestView, type ReviewView, type Version
 } from './passage';
 import { deriveFlow, deriveKinds, stepName } from './passageFlow';
-import { withdrawnBy } from './passageIndexes';
+import { recordIndexes, withdrawnBy } from './passageIndexes';
 import { partEntries, passageInMemory } from './passageParts';
 import { stateRevision } from './reducer';
 import type { LanguageState } from './state';
@@ -341,7 +341,24 @@ export function highlightsFor(state: LanguageState, actorId: string, opts: { can
   return highlightsOf(languageLines(state, idx), state, actorId, opts);
 }
 
+/**
+ * The passages with a request open to this person, in a language held whole
+ * in memory: `askedOfLines` of its lines, without working out every line. Only
+ * a passage with a request to them can have one open to them, and the record
+ * indexes keep requests by recipient (`requestsTo`: the person asked, and
+ * their team but the asker, the people `askedOf` names). Each passage's
+ * derived state is kept until an event touches it, so this costs the person's
+ * requests, not the language. The download worker asks after every change
+ * (`defaultOfflineScope`); reading every passage's line for it, again at each
+ * revision, made a work list cost more the bigger the language
+ * (`docs/fleet-simulation.md`, What it found, 2026-12-16).
+ */
 export function unitsAskedOf(state: LanguageState, actorId: string, idx?: Indexes): Set<string> {
-  return askedOfLines(languageLines(state, idx), state, actorId);
+  const out = new Set<string>();
+  for (const r of recordIndexes(state, idx).requestsTo.get(actorId) ?? []) {
+    if (out.has(r.unitId) || !state.units[r.unitId]) continue;
+    if (derivePassage(state, r.unitId, idx).openRequests.some((o) => askedOf(o, actorId))) out.add(r.unitId);
+  }
+  return out;
 }
 
