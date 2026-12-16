@@ -409,6 +409,12 @@ export interface SyncInspection {
   total: number;
   cursor: number;
   checkpointSeq: number | null;
+  /**
+   * Local writes queued or in flight when this was read (`SyncClient.saving`). A change the
+   * screen already shows is in `pending` only once its write lands: zero here and an empty
+   * `pending` together mean nothing is left to send.
+   */
+  saving: number;
 }
 
 export interface SnapshotMeta {

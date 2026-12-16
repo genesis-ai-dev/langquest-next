@@ -282,6 +282,30 @@ describe('LanguageSession: commands, waking and what settles', () => {
     session.close();
   });
 
+  it('inspect says a change is still being saved while the screen shows it and the log does not hold it yet', async () => {
+    // Why: the UI tests' "nothing left to send" read only the log's pending rows. A check's lock turned
+    // off on the screen while its write still waited behind another, the test read 0, closed the page,
+    // and the write was lost: the next devices saw the lock on (LAN-434, LAN-214).
+    const { open, store } = phone();
+    const session = await open();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const commit = store.commit.bind(store);
+    store.commit = async (batch) => { await gate; return commit(batch); };
+    const step = { stepId: 'custom:s1', order: 's00', kindIds: ['community'], checkpoint: false };
+    const saved = session.run([{ id: 'c1', type: 'v1.FlowStepSet', payload: step }]);
+    expect(session.state.flowSteps['custom:s1']?.value?.checkpoint).toBe(false);
+    const waiting = await session.inspect();
+    expect(waiting.pending).toHaveLength(0);
+    expect(waiting.saving).toBe(1);
+    release();
+    await saved;
+    const done = await session.inspect();
+    expect(done.pending).toHaveLength(1);
+    expect(done.saving).toBe(0);
+    session.close();
+  });
+
   it('a sync that leaves nothing of its own to send is the moment to send diagnostics', async () => {
     const settled: number[] = [];
     const { open } = phone({ onSettled: ({ blobsWanted }) => settled.push(blobsWanted) });
