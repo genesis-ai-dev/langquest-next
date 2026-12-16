@@ -3,10 +3,10 @@ import {
   buildIndexes, derivePassage, emptyLanguageState, foldLanguage, HlcClock, newCommandId, REDUCER_VERSION, keptVerdict, languageLines, LINES_VERSION, PART_OF_KIND, putEntry, referencedBlobs, updatesFor, withOwnParts,
   type LanguageState
 } from '@langquest-next/core';
-import { PART_KINDS } from '../src/keptLanguage';
+import { LINE, PART_KINDS } from '../src/keptLanguage';
 import { MemoryStore } from '../src/memoryStore';
 import { SqliteStore, type SqlDriver } from '../src/sqliteStore';
-import type { EventStore } from '../src/types';
+import type { EventStore, WriteBatch } from '../src/types';
 import { nearbyClient } from '../src/nearbyClient';
 import { keptCheckpointVersion, LANGUAGE_MATERIALIZER, SyncClient, type Materializer } from '../src/syncClient';
 import { LanguageFiles } from '../src/languageFiles';
@@ -699,6 +699,50 @@ describe('a language that keeps its recordings on disk', () => {
     await b.client.settleLines();
     expect(b.client.passageLines().get('u1').done).toBe(true);
     expect(linesOf(b.client.passageLines(), ['u1', 'u2'])).toEqual(linesOf(languageLines(await whole(b.client, store)), ['u1', 'u2']));
+  });
+
+  it('writes a line whose write failed when the phone tries again, so a restart reads the passage as it is', async () => {
+    // Why: a passage's new line was kept in memory before its write. A full disk failed the write, the next
+    // try saw no change and wrote nothing, and after a restart Map and Progress read the old line.
+    const server = new FakeServer();
+    await language(server, 6);
+    const store = makeStore();
+    let full = false;
+    const failing = new Proxy(store, {
+      get: (t, k) => {
+        if (k === 'commit') {
+          return async (b: WriteBatch) => {
+            if (full && (b.kept?.upsert ?? []).some((r) => r.kind === LINE)) throw new Error('database or disk is full');
+            return t.commit(b);
+          };
+        }
+        const v = (t as unknown as Record<string | symbol, unknown>)[k];
+        return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      }
+    });
+    const units = ['u1', 'u2'];
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 4, store: failing });
+    await a.client.load();
+    await a.client.sync();
+    await a.client.settleLines();
+    const before = linesOf(a.client.passageLines(), units);
+    // The translator works on two passages while the disk is full: the lines' write fails.
+    full = true;
+    await work(a.client, 'w', units);
+    await expect(a.client.settleLines()).rejects.toThrow('disk is full');
+    // The disk has room again, and the phone tries once more.
+    full = false;
+    await a.client.settleLines();
+    const truth = linesOf(languageLines(await whole(a.client, store)), units);
+    expect(truth).not.toEqual(before);
+    expect(linesOf(a.client.passageLines(), units)).toEqual(truth);
+    // A checkpoint prunes the work's events, then the app restarts.
+    for (let i = 0; i < 5; i++) await a.client.append('v1.UnitAdded', { unitId: `z${i}`, parentUnitId: null, kind: 'passage', label: 'Z', order: `z${i}` });
+    await a.client.sync();
+    const b = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
+    await b.client.load();
+    await b.client.settleLines();
+    expect(linesOf(b.client.passageLines(), units)).toEqual(truth);
   });
 
   it.each([

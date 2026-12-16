@@ -205,6 +205,9 @@ export class KeptLines {
       this.dirty.clear();
     }
     for (const u of units) this.inFlight.add(u);
+    // What memory held before this run: a failed write puts it back, so the next try sees the lines as changed and writes them.
+    const was = new Map<string, PassageLine | undefined>();
+    const settings = this.settings;
     try {
       // A passage whose whole record is in memory reads off memory; the rest read their rows.
       const whole = languageLines(live);
@@ -213,8 +216,9 @@ export class KeptLines {
       const rows: KeptRecord[] = [];
       let changed = false;
       for (const [u, line] of fresh) {
-        const was = this.lines.get(u);
-        if (was && JSON.stringify(was) === JSON.stringify(line)) continue;
+        const old = this.lines.get(u);
+        if (old && JSON.stringify(old) === JSON.stringify(line)) continue;
+        was.set(u, old);
         this.lines.set(u, line);
         rows.push(lineRow(line));
         changed = true;
@@ -225,7 +229,9 @@ export class KeptLines {
       if (changed || settingsStamp(live) !== this.defaults.settings) this.current = this.makeView();
       return changed;
     } catch (err) {
-      // Owed again; the next change tries once more.
+      // Owed again; the next change tries once more, against what the disk still holds.
+      for (const [u, old] of was) { if (old) this.lines.set(u, old); else this.lines.delete(u); }
+      this.settings = settings;
       for (const u of units) { this.inFlight.delete(u); this.dirty.add(u); }
       throw err;
     }
