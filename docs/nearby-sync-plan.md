@@ -4439,6 +4439,15 @@ it does today (decision 54).
      before `createUser`, requires the invite's organization to equal the chain's, and
      still requires the chain, so a token holder cannot pick someone else's id. The work
      then goes up.
+   - **The record goes** (2026-12-16). Once the certificate route has answered (`done`), the
+     record goes with the overlay, and sooner if the person's session leaves the phone first:
+     they sign out, delete their account, or the server ends it (`recordLeftBehind`, checked
+     at every start too). From `done` on, the person signs in as anyone does, so Sign In,
+     password sign-in and the lock's way back count only a person from the grant until first
+     contact is over (`holdsPhone`). Before this, a `done` record outlived its session: Sign In
+     offered only "Go on joining", Join refused because the phone held someone's work, and
+     a phone whose newcomer had deleted their account went between the two for good (Carl's
+     test, 2026-12-16).
 
 From then on it is a phone like any other, so `nearby`, the door, freeing space and
 section 5.11 need nothing more. This is medium-sized by a reader's estimate: about 30

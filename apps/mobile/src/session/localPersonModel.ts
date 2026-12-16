@@ -21,7 +21,9 @@ export const LOCAL_PERSON_KEY = 'nearby-local-person';
  * - `joined`: first contact gave a session for this id; the certificate route has not answered
  *   yet, which is what ends key sign-in (Carl's answer 10), so it is asked again until it does.
  * - `done`: the certificate route answered. The record stays only until the organization's fold
- *   has any entry for the person, so the membership overlay holds through the first download.
+ *   has any entry for the person, so the membership overlay holds through the first download,
+ *   and only while their session is here (`recordLeftBehind`, 2026-12-16): from here on they
+ *   sign in and out as anyone does, and the record holds the phone for nobody (`holdsPhone`).
  */
 const LOCAL_STAGES = ['asking', 'filling', 'ready', 'joined', 'done'] as const;
 type LocalStage = (typeof LOCAL_STAGES)[number];

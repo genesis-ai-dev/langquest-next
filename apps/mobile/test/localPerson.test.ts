@@ -1,7 +1,7 @@
 import {
   foldKnows, localPersonText, mayKeepLocalPerson, membershipOf, overlayFor, parseLocalPerson, recordDone, type LocalPerson
 } from '../src/session/localPersonModel';
-import { firstContactOpen, identityOf, isLocalIdentity } from '../src/session/identityModel';
+import { firstContactOpen, holdsPhone, identityOf, isLocalIdentity, recordLeftBehind } from '../src/session/identityModel';
 import { emptyOrgState, privilegesFor, type OrgState, type Privilege } from '@langquest-next/core';
 import { withChainMembership } from '@langquest-next/core/nearby';
 import { deriveSession } from '../src/shell/session';
@@ -94,6 +94,28 @@ describe('who the app runs as', () => {
     for (const stage of ['asking', 'filling', 'done'] as const) expect(firstContactOpen(person({ stage }), 'newcomer-1')).toBe(false);
     expect(firstContactOpen(person({ stage: 'joined' }), 'someone-else')).toBe(false);
     expect(firstContactOpen(null, 'newcomer-1')).toBe(false);
+  });
+
+  // A done record kept Sign In on "Go on joining" and Join on "This phone already holds someone's work" once its account
+  // was deleted, each sending to the other, and nothing on the phone ended it (2026-12-16).
+  it('holds the phone from the grant until first contact is over, and a done record never does', () => {
+    for (const stage of ['filling', 'ready', 'joined'] as const) expect(holdsPhone(person({ stage }))).toBe(true);
+    for (const stage of ['asking', 'done'] as const) expect(holdsPhone(person({ stage }))).toBe(false);
+    expect(holdsPhone(null)).toBe(false);
+    expect(holdsPhone(undefined)).toBe(false);
+  });
+
+  it('a done record goes once its person has no session here: signed out, deleted, or ended by the server', () => {
+    const done = person({ stage: 'done' });
+    expect(recordLeftBehind(null, done)).toBe('newcomer-1');
+    expect(recordLeftBehind('someone-else', done)).toBe('newcomer-1');
+    // Their own session keeps it, for the overlay until the fold knows them; nothing goes before the sign-in is read.
+    expect(recordLeftBehind('newcomer-1', done)).toBeNull();
+    expect(recordLeftBehind(undefined, done)).toBeNull();
+    // Anyone still joining keeps theirs: a copy filling, a person before first contact, a session gone in joined.
+    for (const stage of ['asking', 'filling', 'ready', 'joined'] as const) expect(recordLeftBehind(null, person({ stage }))).toBeNull();
+    expect(recordLeftBehind(null, null)).toBeNull();
+    expect(recordLeftBehind(null, undefined)).toBeNull();
   });
 });
 

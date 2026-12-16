@@ -34,7 +34,7 @@ import { onUnlocked, signedInHere } from './src/server/lock';
 import { afterAuthEvent, savedSession } from './src/session/authState';
 import { identityOf } from './src/session/identityModel';
 import { localOrgOf } from './src/server/localPerson';
-import { useLocalPerson } from './src/shell/useLocalPerson';
+import { useForgetLeftRecord, useLocalPerson } from './src/shell/useLocalPerson';
 import { useChainMembership } from './src/nearby/useChainMembership';
 import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
@@ -154,6 +154,8 @@ export default function App() {
   const appVersion = useAppVersion(!!auth);
   // Someone let in offline works as a local person until first contact (docs/nearby-sync-plan.md 14.1, 5): read beside the sign-in.
   const local = useLocalPerson();
+  // Its record goes once first contact is over and its person's session has gone from here (2026-12-16).
+  useForgetLeftRecord(auth === undefined ? undefined : auth?.user.id ?? null, local);
   const who = identityOf(auth === undefined ? undefined : auth ? { id: auth.user.id, email: auth.user.email ?? null } : null, local);
   return (
     <SafeAreaProvider>

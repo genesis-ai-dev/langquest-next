@@ -13,6 +13,28 @@ export function isLocalIdentity(p: LocalPerson | null | undefined): p is LocalPe
 }
 
 /**
+ * Does someone let in offline hold this phone, so that Sign In leads only back to joining and no
+ * other account signs in or comes back here (section 14.1, 5)? From the grant until first contact
+ * is over: `filling`, `ready` and `joined`. A `done` person has an account like anyone's and holds
+ * the phone only by their session: with it gone, a record that still held the phone sent Sign In
+ * and Join to each other for good (2026-12-16).
+ */
+export function holdsPhone(p: LocalPerson | null | undefined): p is LocalPerson {
+  return !!p && (p.stage === 'filling' || isLocalIdentity(p));
+}
+
+/**
+ * The id whose `done` record has nothing left to do, since its overlay counts only while they are
+ * signed in here (section 14.1, 6 "After"): their session went (signed out, the account deleted,
+ * or ended by the server), or someone else's is here. Null for anyone else, and until the saved
+ * sign-in (`authId`, null for none) is read.
+ */
+export function recordLeftBehind(authId: string | null | undefined, p: LocalPerson | null | undefined): string | null {
+  if (authId === undefined || p?.stage !== 'done') return null;
+  return authId === p.profileId ? null : p.profileId;
+}
+
+/**
  * Is first contact still open for this person, so that they may not sign out (section 14.1, 5
  * "Me")? `ready`, and `joined` too, though it has a session: a session that goes in `joined` leaves
  * the phone running as the record, so a sign-out with the lock would open straight back into their
