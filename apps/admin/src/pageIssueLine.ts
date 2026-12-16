@@ -5,7 +5,9 @@
  * Merges when checks pass, Merged; it ends where the issue closed. Each issue has a row of its own, and a row
  * takes a later issue only after its issue closed. A tap on a bar opens the issue's own card over the page, as
  * the card list shows it; a tap outside the card, or Escape, closes it. Each issue's name starts with its state now,
- * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too.
+ * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too. The box
+ * over the timeline finds issues: the timeline then shows, from every tab, only the issues whose LAN number, title or
+ * card has all the words typed.
  *
  * The states come from the issue's steps (ops.user_issue_steps, read by sources/issueLine.ts): the page keeps
  * no record of each pill. The open bar ends in the state the card's pill says now (pageIssues.ts issueWay).
@@ -27,6 +29,12 @@ export const IL_CSS = String.raw`
   --il-zebra: rgb(0 0 0 / .018); --il-grid: #EFEDE7; }
 @media (prefers-color-scheme: dark) { .il-box { --il-nofix: #6E7077; --il-claude: #8C74F0; --il-proves: #6E58C9; --il-proves2: #4B3E8A; --il-you: #C98B0E; --il-merging: #4D6FC9; --il-merging2: #33497F; --il-merged: #3987E5;
   --il-zebra: rgb(255 255 255 / .025); --il-grid: #2A2A28; } }
+.il-find { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); max-width: 520px; }
+.il-find input { width: auto; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink); min-width: 0; flex: 1; outline: none; min-height: 38px; padding: 0; margin: 0; }
+.il-find:focus-within { border-color: var(--primary); }
+.il-find svg { width: 15px; height: 15px; flex: none; }
+.il-findn { font-size: 13px; white-space: nowrap; }
+@media (pointer: coarse) { .il-find { min-height: 48px; } .il-find input { min-height: 46px; } }
 .il-zoom { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 8px; }
 .il-sq { min-height: 40px; min-width: 44px; font-size: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 .il-zlab { color: var(--ink2); font-size: 14px; }
@@ -178,6 +186,15 @@ function ilPack(items, gap) {
   }
   return ends.length;
 }
+/**
+ * Whether an issue has every word typed in the find box, in any case: its LAN number, title and card text, as one
+ * text. "LAN-378", "378" and "lan 378" all find LAN-378. No word finds every issue.
+ */
+function ilFound(typed, text) {
+  const words = String(typed || '').toLowerCase().split(/\s+/).map((w) => w.replace(/^#/, '')).filter(Boolean);
+  const hay = String(text || '').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
 /** How much time shows, in words, as on the Releases page. */
 function ilSpanSaid(hours) {
   if (hours >= 36) return 'About ' + Math.round(hours / 24) + ' days on screen';
@@ -201,6 +218,8 @@ let ilTab = 'all';
 let ilMarked = 0;
 /** Hours on screen (null: all; the last week first), the time at the screen's middle (null: the newest), the issue whose card is open. */
 let ilHours = 168, ilMid = null, ilSel = '';
+/** The words in the find box over the timeline: while it holds a word, the timeline shows the issues that have them, on every tab. */
+let ilFind = '';
 let ilT0 = 0, ilT1 = 0, ilPx = 1, ilNow = Date.now();
 /** The items and rows of the last drawing, for the strip while the line scrolls. */
 let ilLast = { items: [], rows: 0 };
@@ -215,7 +234,9 @@ function ilFrame() {
   const legend = ['nofix', 'claude', 'proves', 'you', 'merging', 'merged'].map((k) => '<span><i class="il-' + k + '"></i>' + esc(IL_SAID[k]) + '</span>').join('') +
     '<span><span class="il-end il-closed">✓</span>Closed: the row is free again</span><span><span class="il-end il-canceled">×</span>Canceled</span>' +
     '<span><i class="il-closed"></i>Closed, then open again</span>';
-  return '<div class="il-box" id="il-box"><div class="il-zoom"><div class="il-seg" role="group" aria-label="Time on screen">' +
+  return '<div class="il-box" id="il-box"><label class="il-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>' +
+    '<input id="il-find" type="search" autocomplete="off" placeholder="Find an issue: LAN-378, a title or a word" aria-label="Find an issue" value="' + esc(ilFind) + '"><span class="il-findn" id="il-findn" aria-live="polite"></span></label>' +
+    '<div class="il-zoom"><div class="il-seg" role="group" aria-label="Time on screen">' +
     IL_PRESETS.map((p) => '<button type="button" data-ilh="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
     '<button type="button" class="il-sq" data-ilzoom="out" aria-label="Show more time">−</button><button type="button" class="il-sq" data-ilzoom="in" aria-label="Show less time">+</button>' +
     '<span class="il-zlab" id="il-zlab"></span><span class="il-push"></span><div class="il-seg"><button type="button" data-ilzoom="newest">Newest</button></div></div>' +
@@ -252,8 +273,10 @@ const ilX = (t) => (t - ilT0) / IL_H * ilPx;
 function ilItems() {
   ilNow = Date.now();
   const items = [];
+  // The find box looks in each card's words too: the card list under the timeline holds every card, hidden.
+  const find = ilFind.trim(), cards = find ? new Map([...document.querySelectorAll('.icard[data-card]')].map((c) => [c.dataset.card, c.textContent])) : null;
   for (const x of ilIssues) {
-    if (!x.r.issue || !onTab(x.way, issueTab || ilTab)) continue;
+    if (!x.r.issue || !(find ? ilFound(find, x.r.issue + ' ' + (x.r.title || '') + ' ' + (cards.get(x.r.issue) || '')) : onTab(x.way, issueTab || ilTab))) continue;
     const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow, ilNotes[x.r.issue]);
     if (!life.segs.length) continue;
     items.push({ id: x.r.issue, title: x.r.title || x.r.issue, ...life });
@@ -264,8 +287,11 @@ function ilDraw() {
   const view = $('il-view'), can = $('il-can');
   if (!view || !can) return;
   if (!ILD) { $('il-say').textContent = ilFail ? 'Could not read the issues\' steps: ' + ilFail : 'Reading every step of each issue…'; return; }
-  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : 'Tap an issue to open its card.';
   const items = ilItems();
+  const find = ilFind.trim();
+  $('il-say').textContent = ilFail ? 'The last read failed: ' + ilFail : find && !items.length ? 'No issue on any tab has these words.' : 'Tap an issue to open its card.';
+  const found = $('il-findn');
+  if (found) found.textContent = find ? (items.length === 1 ? '1 issue' : items.length + ' issues') + ', all tabs' : '';
   const rows = ilPack(items, 8 * IL_H);
   ilLast = { items, rows };
   const starts = items.map((x) => x.start);
@@ -460,6 +486,30 @@ document.addEventListener('click', (e) => {
   const now = ilHours || (ilT1 - ilT0) / IL_H;
   ilZoom(z.dataset.ilzoom === 'in' ? now / 1.6 : now * 1.6);
 });
+// The find box: the timeline shows the issues that have the words, and goes to the newest of them when none shows.
+let ilFindTimer;
+document.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'il-find') return;
+  clearTimeout(ilFindTimer);
+  ilFindTimer = setTimeout(() => { ilFind = e.target.value; ilDraw(); ilFindShow(); }, 120);
+});
+// Enter with one issue found opens its card.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target || e.target.id !== 'il-find' || e.isComposing) return;
+  e.preventDefault();
+  clearTimeout(ilFindTimer);
+  ilFind = e.target.value; ilDraw();
+  if (ilFind.trim() && ilLast.items.length === 1) ilOpen(ilLast.items[0].id); else ilFindShow();
+});
+/** When no issue found is on the screen, the line goes to the newest time of the newest one. */
+function ilFindShow() {
+  const view = $('il-view');
+  if (!view || !ilFind.trim() || !ilLast.items.length) return;
+  const a = view.scrollLeft, b = a + view.clientWidth;
+  const ends = ilLast.items.map((x) => [ilX(x.start), ilX(x.end === null ? ilNow : x.end)]);
+  if (ends.some(([l, r]) => r >= a && l <= b)) return;
+  view.scrollLeft = Math.max(...ends.map((x) => x[1])) - view.clientWidth * 0.8;
+}
 // The strip over the line: a tap goes to that time.
 document.addEventListener('click', (e) => {
   const c = e.target.closest && e.target.closest('#il-mini');
