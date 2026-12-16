@@ -11,13 +11,13 @@ import { GROUPS } from '../pageOps';
 
 /** The ranges the page offers, and the bucket each is drawn in: hour, day, day, week, month. */
 export const RANGES = ['24h', '14d', '90d', '1y', 'all'] as const;
-export type Range = (typeof RANGES)[number];
+type Range = (typeof RANGES)[number];
 export const isRange = (s: string | null): s is Range => RANGES.includes(s as Range);
 
 /** Every part of the page, by id (pageOps.ts GROUPS): the only names /ops/api/<part>?range= answers. */
 export const PART_IDS: ReadonlySet<string> = new Set(GROUPS.flatMap((g) => [...g.parts]));
 
-export interface Series {
+interface Series {
   metric: string;
   /** '' is the total; else one of the 10 largest keys over the range, the rest as '_other'. */
   key: string;
@@ -27,7 +27,7 @@ export interface Series {
   values: (number | null)[];
 }
 
-export interface History {
+interface History {
   part: string;
   range: Range;
   step: 'hour' | 'day' | 'week' | 'month';
@@ -180,7 +180,7 @@ export const GLANCE: Readonly<Record<string, { part: string; metric: string }>> 
   access: { part: 'integrations', metric: 'webhook_deliveries' }
 };
 
-export interface Glance {
+interface Glance {
   step: 'day';
   buckets: string[];
   counted: boolean[];
@@ -189,8 +189,8 @@ export interface Glance {
 
 const array = (xs: readonly string[]): string => `{${xs.map((x) => `"${x}"`).join(',')}}`;
 const GLANCE_PAIRS = Object.values(GLANCE);
-export const GLANCE_SQL = `select diag.ops_glance($1::text[], $2::text[]) as v`;
-export const GLANCE_PARAMS = [array(GLANCE_PAIRS.map((g) => g.part)), array(GLANCE_PAIRS.map((g) => g.metric))];
+const GLANCE_SQL = `select diag.ops_glance($1::text[], $2::text[]) as v`;
+const GLANCE_PARAMS = [array(GLANCE_PAIRS.map((g) => g.part)), array(GLANCE_PAIRS.map((g) => g.metric))];
 
 const MISSING = 'The database lacks the ops dashboard\'s detail functions: apply migration 20261117143000_ops_detail.sql.';
 
@@ -204,9 +204,9 @@ export async function glance(query: Query): Promise<Glance> {
   }
 }
 
-export interface DetailAsk { part: string; metric: string; key: string; from: string; to: string; page: number }
+interface DetailAsk { part: string; metric: string; key: string; from: string; to: string; page: number }
 
-export interface Detail {
+interface Detail {
   part: string; metric: string; key: string; from: string; to: string;
   /** Where the rows come from; `totals` when there are none to show (past 90 days, or people). */
   source: 'records' | 'job_runs' | 'cron' | 'feedback' | 'reports' | 'issues' | 'totals';
@@ -240,7 +240,7 @@ export function detailAsk(part: string, params: URLSearchParams): DetailAsk | { 
   return { part, metric, key, from: new Date(from).toISOString(), to: new Date(to).toISOString(), page };
 }
 
-export const DETAIL_SQL = `select diag.ops_detail($1, $2, $3, $4::timestamptz, $5::timestamptz, $6::int) as v`;
+const DETAIL_SQL = `select diag.ops_detail($1, $2, $3, $4::timestamptz, $5::timestamptz, $6::int) as v`;
 
 /** One page (50 rows) of the raw rows behind one bucket of one number. */
 export async function detail(query: Query, ask: DetailAsk): Promise<Detail> {

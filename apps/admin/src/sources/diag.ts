@@ -1,4 +1,4 @@
-import { jobSignals, slowRpcs, type JobStat, type RpcStat } from '../../../../scripts/diagSignals';
+import { jobSignals, slowRpcs, type JobStat, type RpcStat } from '../../../../server/diagSignals';
 import { isMissing, type Query } from '../db';
 import { intervalMinutes, type AlertKey } from '../alertKinds';
 import { many, ok, off, type Alert, type Section } from '../section';
@@ -14,11 +14,11 @@ import { many, ok, off, type Alert, type Section } from '../section';
 
 export type JobRow = JobStat & { runs_on: string };
 
-export const JOBS_SQL = `select coalesce(jsonb_agg(to_jsonb(j) || jsonb_build_object('runs_on', s.runs_on) order by j.job), '[]'::jsonb) as v
+const JOBS_SQL = `select coalesce(jsonb_agg(to_jsonb(j) || jsonb_build_object('runs_on', s.runs_on) order by j.job), '[]'::jsonb) as v
 from diag.jobs($1::interval) j join diag.job_schedule s using (job)`;
 
 /** Window of diag.jobs the page reads (JOBS_SQL's parameter), in hours: a failed or partial run counts for this long. */
-export const JOBS_WINDOW_H = 48;
+const JOBS_WINDOW_H = 48;
 
 export function jobsSection(jobs: JobRow[]): Section<{ jobs: JobRow[] }> {
   // diagSignals has the CLI's wording and thresholds; `info` is for the CLI only.
@@ -69,8 +69,8 @@ export interface Clients {
  * 257), since at tens of thousands of installs a week of records takes
  * longer than the page may wait; `countedAt` says when.
  */
-export const CLIENTS_SQL = `select diag.ops_cached('clients') as v`;
-export const COUNTS_MIGRATION = 'Needs migration 20261117200000_ops_phone_counts.sql on this database.';
+const CLIENTS_SQL = `select diag.ops_cached('clients') as v`;
+const COUNTS_MIGRATION = 'Needs migration 20261117200000_ops_phone_counts.sql on this database.';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -119,7 +119,7 @@ export function clientAlerts(c: Clients): Alert[] {
   return out;
 }
 
-export const clientsSection = (c: Clients): Section<Clients> => ok(c, clientAlerts(c));
+const clientsSection = (c: Clients): Section<Clients> => ok(c, clientAlerts(c));
 
 // ---- the database ---------------------------------------------------------------------------
 
@@ -135,9 +135,9 @@ export interface Database {
 }
 
 /** When the RPC timings began counting (diag.ops_counts_since). */
-export const RPC_SINCE_SQL = `select diag.ops_counts_since()->'statements' as v`;
+const RPC_SINCE_SQL = `select diag.ops_counts_since()->'statements' as v`;
 
-export const DATABASE_SQL = `select jsonb_build_object(
+const DATABASE_SQL = `select jsonb_build_object(
   'sizeBytes', pg_database_size(current_database()),
   'connections', (select count(*) from pg_stat_activity where backend_type = 'client backend'),
   'maxConnections', current_setting('max_connections')::int,
@@ -158,7 +158,7 @@ export function databaseAlerts(db: Database): Alert[] {
   return out;
 }
 
-export const databaseSection = (db: Database): Section<Database> => ok(db, databaseAlerts(db));
+const databaseSection = (db: Database): Section<Database> => ok(db, databaseAlerts(db));
 
 // ---- the v2 import --------------------------------------------------------------------------
 
@@ -168,7 +168,7 @@ export interface V2Project {
   last_done_at: string | null; passes_7d: number; failed_7d: number;
 }
 
-export const V2_SQL = `select coalesce(jsonb_agg(to_jsonb(s) - 'counts' - 'log_levels' order by s.started_at desc), '[]'::jsonb) as v
+const V2_SQL = `select coalesce(jsonb_agg(to_jsonb(s) - 'counts' - 'log_levels' order by s.started_at desc), '[]'::jsonb) as v
 from diag.v2_import_status() s`;
 
 export function v2Section(projects: V2Project[]): Section<{ projects: V2Project[]; states: Record<string, number> }> {
@@ -184,7 +184,7 @@ export function v2Section(projects: V2Project[]): Section<{ projects: V2Project[
 
 // ---- feedback from the help button ----------------------------------------------------------
 
-export interface Feedback {
+interface Feedback {
   id: string; created_at: string; kind: 'bug' | 'idea'; body: string; status: 'new' | 'seen' | 'done' | null;
   install_id: string | null; context: Record<string, string> | null; has_screenshot: boolean;
   /** A picture the person chose (LAN-198); absent before that migration. */
@@ -200,7 +200,7 @@ export interface Feedback {
  * (its own migration); until then the section says so. Screenshots are
  * JPEGs kept in the database and served by this Worker one at a time.
  */
-export const FEEDBACK_SQL = `select coalesce(jsonb_agg(to_jsonb(f) order by f.created_at desc), '[]'::jsonb) as v
+const FEEDBACK_SQL = `select coalesce(jsonb_agg(to_jsonb(f) order by f.created_at desc), '[]'::jsonb) as v
 from diag.feedback($1::interval) f`;
 
 export const SCREENSHOT_SQL = `select diag.feedback_screenshot($1::uuid) as v`;
@@ -220,7 +220,7 @@ export function mediaType(bytes: Uint8Array): string | null {
 
 // ---- one page load ----------------------------------------------------------------------------
 
-export interface DiagSections {
+interface DiagSections {
   jobs: Section; clients: Section; database: Section; v2: Section; feedback: Section;
 }
 
@@ -265,7 +265,7 @@ export function errorText(e: unknown): string {
 // ---- looking one thing up ---------------------------------------------------------------------
 
 /** One person's installs, by profile id: ids, when each was heard from, and what it runs. */
-export const PERSON_INSTALLS_SQL = `select coalesce(jsonb_agg(jsonb_build_object('install', install_id, 'lastSeen', last_seen,
+const PERSON_INSTALLS_SQL = `select coalesce(jsonb_agg(jsonb_build_object('install', install_id, 'lastSeen', last_seen,
     'os', context->>'os', 'runtime', context->>'runtimeVersion', 'channel', context->>'channel') order by last_seen desc), '[]'::jsonb) as v
   from diag.installs where profile_id = $1`;
 

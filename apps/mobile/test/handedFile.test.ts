@@ -17,14 +17,15 @@ describe('a file the browser hands the app', () => {
     }
   });
 
-  it('comes only through app.json\'s filter for core\'s type, on content addresses, which the disguise copies onto its aliases', () => {
+  it('comes only through app.json\'s filter for core\'s type, on content addresses, which only .MainActivity holds, even under a disguise', () => {
     const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')) as { expo: { android: { intentFilters: { action: string; data: { scheme?: string; mimeType?: string; host?: string }[]; category: string[] }[] } } };
     const typed = app.expo.android.intentFilters.filter((f) => f.data.some((d) => d.mimeType));
     expect(typed).toEqual([{ action: 'VIEW', data: [{ scheme: 'content', mimeType: CARRIED_FILE_TYPE }], category: ['DEFAULT'] }]);
     // No other filter takes a content address, so a content link is always this one.
     expect(app.expo.android.intentFilters.flatMap((f) => f.data).filter((d) => d.scheme === 'content')).toHaveLength(1);
     const plugin = readFileSync(new URL('../plugins/withAndroidAppIcons.js', import.meta.url), 'utf8');
-    expect(plugin).toContain('Every VIEW filter of .MainActivity is copied onto each alias.');
+    // .MainActivity is never turned off, so the disguise's entries take no link of their own (decisions.md 171, amended 2026-12-09).
+    expect(plugin).toContain('3. Links only on .MainActivity.');
   });
 
   it('is held until Download the install file takes it, once', () => {

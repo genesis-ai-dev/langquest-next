@@ -26,7 +26,7 @@ import { htmlToMarkdown, parseHtml, type AquiferArticle } from './fiaAquifer';
 export const UW_REPOS = { notes: 'UWTranslationNotes', words: 'UWTranslationWords', questions: 'UWTranslationQuestions' } as const;
 
 /** The work, the same in every language: its notes, its words and its questions are each one set chosen with a language (decision 84). */
-export const UW_PATTERN = 'UW';
+const UW_PATTERN = 'UW';
 
 /**
  * The languages Aquifer publishes the notes, the words or the questions in
@@ -40,7 +40,7 @@ export const UW_LANGUAGES: Readonly<Record<string, string>> = {
 };
 
 /** A book part's size at most, in bytes of JSON: English Psalms is 8,212 notes, about 4 MB, so it comes in parts a phone fetches as a passage needs them. */
-export const PART_BYTES = 600_000;
+const PART_BYTES = 600_000;
 
 const languageNameOf = (lang: string) => UW_LANGUAGES[lang] ?? lang;
 
@@ -244,9 +244,15 @@ export function wordArticle(a: AquiferArticle): AquiferArticle {
 const storyFrames = (n: HtmlNode | undefined) => typeof n !== 'string' && n?.tag === 'ul' && n.kids.some((k) => typeof k !== 'string') &&
   n.kids.every((li) => typeof li === 'string' ? !li.trim() : /^\s*\d+:\d+\s*$/.test(words(li.kids.find((k) => typeof k !== 'string' || k.trim()) ?? '')));
 
-/** An article without its section on the Bible stories (its heading and its list of frames). */
+/**
+ * An article without its title (the list shows the word above it, and
+ * Gujarati's list is over the server's 4 MB with it) and without its section
+ * on the Bible stories (its heading and its list of frames).
+ */
 function withoutStories(html: string): HtmlNode[] {
   const nodes = parseHtml(html).filter((n) => typeof n !== 'string' || n.trim() !== '');
+  const first = nodes[0];
+  if (first && typeof first !== 'string' && first.tag === 'h1') nodes.shift();
   return nodes.filter((n, i) => !storyFrames(n) && !(typeof n !== 'string' && /^h[1-4]$/.test(n.tag) && storyFrames(nodes[i + 1])));
 }
 

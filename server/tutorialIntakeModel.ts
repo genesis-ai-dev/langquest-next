@@ -36,7 +36,7 @@ export const heldStillName = (language: string, sha256: string) => `held.${langu
 export const heldPrefix = (language: string) => `held.${language}.`;
 
 /** A still the frame check found wrong in a held film: when, what was said, the picture, and each problem with its box. */
-export interface HeldStill {
+interface HeldStill {
   /** Seconds into the film. */
   t: number;
   says: string;
@@ -102,13 +102,8 @@ export interface Film {
  */
 export const chosenOnIntake = (film: Film) => film.frame !== undefined;
 
-export interface Manifest {
-  language: ChannelLanguage;
-  films: Film[];
-}
-
 /** Cloudflare takes a request of up to 100 MB; a film is about 10 MB. */
-export const FILM_MAX_BYTES = 100 * 1024 * 1024;
+const FILM_MAX_BYTES = 100 * 1024 * 1024;
 
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -142,7 +137,7 @@ export function readManifest(language: ChannelLanguage, json: unknown): { films:
   return { films: good, refused: films.length - good.length };
 }
 
-export interface IntakeDeps {
+interface IntakeDeps {
   /** A language's manifest as JSON, or null when the filming has made none in it yet. */
   manifest(language: ChannelLanguage): Promise<unknown>;
   /** Whether R2 already has the film (the Worker's HEAD). */
@@ -150,7 +145,7 @@ export interface IntakeDeps {
   /** The film's bytes from the release. */
   download(language: ChannelLanguage, film: Film): Promise<Uint8Array<ArrayBuffer>>;
   /** Into R2 through the Worker, which refuses bytes that are not the hash. */
-  put(language: ChannelLanguage, film: Pick<Film, 'tutorial' | 'sha256'>, bytes: Uint8Array): Promise<void>;
+  put(language: ChannelLanguage, film: Pick<Film, 'tutorial' | 'sha256'>, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
   /** `ops_tutorial_made`: true when it is new to the dashboard. */
   made(language: ChannelLanguage, film: Film): Promise<boolean>;
   /** The run was asked to stop (SIGTERM): start nothing new. */
@@ -168,7 +163,7 @@ export interface IntakeDeps {
     asset(name: string): Promise<Uint8Array<ArrayBuffer>>;
     /** Whether R2 already has the picture (`<sha256>.jpg`). */
     storedPicture(name: string): Promise<boolean>;
-    putPicture(name: string, bytes: Uint8Array): Promise<void>;
+    putPicture(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
   };
 }
 
@@ -177,7 +172,7 @@ export interface IntakeDeps {
  * The intake tries such a step once again after a pause; when it fails again, the run stops, and the next
  * run brings the rest. Before, a run went on through every film: 263 failed requests in 3 minutes (LAN-325).
  */
-export const serverFailed = (e: unknown) => e instanceof Error && (e as { server?: unknown }).server === true;
+const serverFailed = (e: unknown) => e instanceof Error && (e as { server?: unknown }).server === true;
 
 async function twice<T>(deps: IntakeDeps, step: () => Promise<T>): Promise<T> {
   try {
@@ -271,11 +266,11 @@ export async function takeInFilms(deps: IntakeDeps, report: IntakeReport): Promi
     }
     for (const { tutorial, held: film } of heldFilmsOf(json)) {
       if (deps.stopping()) return true;
-      const steps: [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array) => Promise<void>][] = [
+      const steps: [() => Promise<boolean>, () => Promise<Uint8Array<ArrayBuffer>>, number, string, (b: Uint8Array<ArrayBuffer>) => Promise<void>][] = [
         [() => deps.stored(language, { tutorial, sha256: film.sha256 }), () => held.asset(heldFilmName(language, tutorial, film.sha256)), film.bytes, film.sha256,
           (b) => deps.put(language, { tutorial, sha256: film.sha256 }, b)],
         ...film.stills.map((s) => [() => held.storedPicture(s.picture), () => held.asset(heldStillName(language, s.picture.slice(0, 64))), s.bytes, s.picture.slice(0, 64),
-          (b: Uint8Array) => held.putPicture(s.picture, b)] as (typeof steps)[number])
+          (b: Uint8Array<ArrayBuffer>) => held.putPicture(s.picture, b)] as (typeof steps)[number])
       ];
       for (const [stored, download, size, hash, put] of steps) {
         try {

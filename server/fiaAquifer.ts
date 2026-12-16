@@ -15,7 +15,7 @@ import { bookOrder, parseRef, withDeps, type CollectionDoc, type StudyDoc, type 
 export const FIA_ATTRIBUTION = '© 2025 Word Collective, CC BY-SA 4.0';
 
 /** What Aquifer's notice says of every language but English. */
-export const AQUIFER_ADAPTATION = 'adapted by Mission Mutual (Bible Aquifer)';
+const AQUIFER_ADAPTATION = 'adapted by Mission Mutual (Bible Aquifer)';
 
 const FIA_ABOUT =
   'FIA takes the team through six steps for each passage, in audio and text, before anyone drafts: Familiarize, then Internalize, then Articulate. Each step asks you to listen to the passage again. Answers and notes the team adds stay with the passage, so reviewers can see the study behind the draft.';
@@ -128,7 +128,7 @@ export function parseHtml(html: string): Node[] {
 }
 
 /** How a `<data class="resource-ref">` is linked: its ref in the guide, or null to keep the words plain. */
-export type RefOf = (resourceCode: string, contentId: string) => string | null;
+type RefOf = (resourceCode: string, contentId: string) => string | null;
 
 /**
  * What else to keep (notes and articles; FIA's guides keep neither, so their
@@ -136,7 +136,7 @@ export type RefOf = (resourceCode: string, contentId: string) => string | null;
  * reads as headings, and `emphasis` (`<em>`, `<i>`) as bold, the only
  * emphasis study text draws.
  */
-export interface MarkdownOptions { headings?: boolean; emphasis?: boolean }
+interface MarkdownOptions { headings?: boolean; emphasis?: boolean }
 
 const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'div', 'block', 'section', 'table']);
 const squash = (s: string) => s.replace(/[ \t\r\n]+/g, ' ');
@@ -212,8 +212,8 @@ const plain = (html: string) => htmlToMarkdown(html).replace(/\*\*([^*]+)\*\*/g,
 /** "eng-t148-v1" or "fra-t148-v2" -> "t148": a key term's ref, the same in every language. */
 export const termRef = (contentId: string) => /^(?:[a-z]{2,3}-)?(t\d+)(?:-v\d+)?$/.exec(contentId)?.[1] ?? null;
 
-export interface Term { term: string; body: string }
-export interface Picture { title: string; url: string }
+interface Term { term: string; body: string }
+interface Picture { title: string; url: string }
 
 /** Key terms by ref, from FIAKeyTerms' articles. */
 export function termsFrom(articles: AquiferArticle[]): Map<string, Term> {
@@ -266,7 +266,7 @@ export const BOOKS = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1
 export const audioUrls = (a: AquiferArticle | undefined) => (a ? [...a.content.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+\.mp3)["']/gi)].map((m) => m[1]!) : []);
 
 /** The source line readers see: where it came from, in which language, and FIA's credit. */
-export const sourceLine = (lang: string, languageName: string) =>
+const sourceLine = (lang: string, languageName: string) =>
   `FIA · ${languageName} · ${FIA_ATTRIBUTION}${lang === 'eng' ? '' : ` · ${AQUIFER_ADAPTATION}`}`;
 
 /**

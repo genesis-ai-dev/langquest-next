@@ -29,7 +29,7 @@ export type ApkBucket = Pick<R2Bucket, 'get' | 'head' | 'list'>;
 const notFound = () => new Response('Not found.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
 /** What a path asks for: the file in the bucket (`key`), and the name and type it is served under. */
-export interface ApkAsked { key: string; served: string; type: string }
+interface ApkAsked { key: string; served: string; type: string }
 
 /**
  * What a path asks for, when it names a carried build: as an install file (`<versions>.apk`, its

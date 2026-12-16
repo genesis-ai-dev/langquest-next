@@ -1,7 +1,7 @@
 import { NEARBY_DIAG_BLOCKED, NEARBY_DIAG_CODES, NEARBY_ROOM_MS_CAP } from '@langquest-next/sync/nearby';
 import { NEARBY_RUN_LIMIT_MS } from '../src/nearby/nearbyRunModel';
 import { NEARBY_NATIVE_CODES } from '../modules/nearby-link/src/codes';
-import { nearbyBlockedOf, type NearbyBlocked } from '../src/nearby/nearbyDiagModel';
+import { findRecordDue, NEARBY_FIND_RECORD_EVERY_MS, nearbyBlockedOf, type NearbyBlocked } from '../src/nearby/nearbyDiagModel';
 
 // What Share nearby tells diagnostics about the screen and the module (docs/diagnostics.md).
 
@@ -18,9 +18,11 @@ describe('nearby diagnostics in the app', () => {
   });
 
   it('every reason the screen can give is one the allowlist keeps', () => {
+    // No typecheck reads this folder (apps/mobile/tsconfig.json leaves `test` out), so `limited` was missed here until an
+    // audit found the allowlist dropped it (2026-12-04): the run-time check below is what holds the two equal.
     const every: Record<NearbyBlocked, true> = {
       'not-in-build': true, 'android-too-old': true, 'no-bluetooth-le': true, 'no-wifi-direct': true, 'no-key': true, 'no-certificate': true, 'read-only': true,
-      'bluetooth-off': true, 'wifi-off': true, 'location-off': true, 'permission-approximate': true, 'permission-blocked': true
+      'bluetooth-off': true, 'wifi-off': true, 'location-off': true, 'permission-approximate': true, 'permission-blocked': true, limited: true
     };
     expect(Object.keys(every).sort()).toEqual([...NEARBY_DIAG_BLOCKED].sort());
   });
@@ -35,5 +37,25 @@ describe('nearby diagnostics in the app', () => {
     // A prompt still to come is not a refusal.
     expect(nearbyBlockedOf(null, [], 'needed')).toBeNull();
     expect(nearbyBlockedOf(null, [], 'granted')).toBeNull();
+    // No certificate, and the Worker answered the ask 429: its own word, which the allowlist keeps.
+    expect(nearbyBlockedOf('limited', [], 'granted')).toBe('limited');
+    expect(NEARBY_DIAG_BLOCKED).toContain('limited');
+  });
+
+  // 2026-12-04 (decision 235 as amended): sharing while LangQuest is open rests a minute after Find fails and tries again,
+  // so a phone whose scan keeps failing would write a record a minute, and weeks offline would fill its queue.
+  it('records Find failing while LangQuest is open once for each language and code, then once an hour', () => {
+    const last = new Map<string, number>();
+    const t0 = 1_000_000;
+    expect(findRecordDue(last, 'o/L1|SCAN_FAILED', t0)).toBe(true);
+    // A minute later, after a rest, it fails again: not recorded.
+    expect(findRecordDue(last, 'o/L1|SCAN_FAILED', t0 + 60_000)).toBe(false);
+    // Another code, or another language, is its own.
+    expect(findRecordDue(last, 'o/L1|ADVERTISE_FAILED', t0 + 60_000)).toBe(true);
+    expect(findRecordDue(last, 'o/L2|SCAN_FAILED', t0 + 60_000)).toBe(true);
+    // An hour after the last one recorded: again.
+    expect(findRecordDue(last, 'o/L1|SCAN_FAILED', t0 + NEARBY_FIND_RECORD_EVERY_MS - 1)).toBe(false);
+    expect(findRecordDue(last, 'o/L1|SCAN_FAILED', t0 + NEARBY_FIND_RECORD_EVERY_MS)).toBe(true);
+    expect(findRecordDue(last, 'o/L1|SCAN_FAILED', t0 + NEARBY_FIND_RECORD_EVERY_MS + 60_000)).toBe(false);
   });
 });

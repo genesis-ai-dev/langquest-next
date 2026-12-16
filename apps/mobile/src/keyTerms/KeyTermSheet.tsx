@@ -4,7 +4,8 @@
 // hold something (Status, Other forms; FieldParts.tsx); where it is in
 // this passage (a tap plays that verse); the team's words for it, each with
 // its voice, the version it was said in and the versions that used it; every
-// passage it is in; and how the organization's other languages say it. What
+// passage it is in; its rows in Key Words, in every language they use
+// (InKeyWords.tsx); and how the organization's other languages say it. What
 // would leave the screen (a passage, the word's own page) is given only when
 // nothing is recording. A word played here pauses the microphone first
 // (`listen`), as the Bible does. The team's words are `termWords`
@@ -34,6 +35,7 @@ import { useTermPassages } from './useTermPassages';
 import { useWordPage } from './useWordPage';
 import { WordPassagesSection } from './WordPageSections';
 import { WordFields } from './lazyFields';
+import { InKeyWords } from './InKeyWords';
 import type { WordPassage } from './wordPageModel';
 
 export function KeyTermSheet(props: {
@@ -98,6 +100,7 @@ export function KeyTermSheet(props: {
         </View>
       )}
       {props.recording ? <Text style={txt.smMuted}>{t('keyTerms.ours.afterDone')}</Text> : null}
+      <InKeyWords ctx={ctx} termId={term.termId} />
       <WordFields ctx={ctx} term={term} fields={fields} terms={terms} />
       <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} {...(props.onOpenPassage ? { onOpen: props.onOpenPassage } : {})} />
       <OthersSay ctx={ctx} items={say} loading={others.loading} word={term.term} {...(props.listen ? { listen: props.listen } : {})} />

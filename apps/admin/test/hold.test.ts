@@ -60,3 +60,17 @@ describe('the page moves only when the person scrolls', async () => {
     expect(ISSUE_SCRIPT).toContain('holdLetGo(box);');
   });
 });
+
+describe('a window over the page holds the page still (pageBase.ts)', () => {
+  const html = async () => page({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, 'n').text();
+
+  it('stops the page behind a modal window from scrolling, and keeps the room of its scroll bar', async () => {
+    const h = await html();
+    expect(h).toContain('html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }');
+    expect(h).toContain('dialog { overscroll-behavior: contain; }');
+  });
+
+  it('keeps a scroll at the end of a side panel or a box in that panel or box', async () => {
+    expect(await html()).toMatch(/#detail, #mine-panel, \.rl-pop, \.rmedit \{ overscroll-behavior: contain; \}/);
+  });
+});

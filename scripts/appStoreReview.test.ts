@@ -2,7 +2,7 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AppleError, CANCELABLE, ITEM_TRIES, ITEM_WAIT_MS, NO_KEY, READY_LOOKS, READY_WAIT_MS, REVIEWING, WHATS_NEW, nextStep, reviewKey, run, stateOf, token
+  AppleError, CANCELABLE, ITEM_TRIES, ITEM_WAIT_MS, NO_KEY, READY_LOOKS, READY_WAIT_MS, REVIEWING, WHATS_NEW, nextStep, reviewKey, run, stateOf, stepOutput, token
 } from './app-store-review.mjs';
 import { EAS_KEYS, destinations } from './secrets.mjs';
 // @ts-expect-error CommonJS app config, read for its helper
@@ -576,6 +576,18 @@ describe('the step\'s code and workflows', () => {
     expect(hourly).toMatch(/environment: production[\s\S]*node scripts\/app-store-review\.mjs/);
     const deploy = read('apps/mobile/.eas/workflows/deploy-to-testers.yml');
     expect(deploy).toMatch(/review_ios:\s*\n\s*name: [^\n]*\n\s*needs: \[submit_ios\]\s*\n\s*environment: production[\s\S]*?node scripts\/app-store-review\.mjs/);
+  });
+
+  it('says in the hourly job\'s output what each run did, for the ops dashboard, and keeps a failed run failed (LAN-356)', async () => {
+    const hourly = read('apps/mobile/.eas/workflows/app-store-review.yml');
+    expect(hourly).toMatch(/review_ios:[\s\S]*?outputs:\s*\n\s*action: \$\{\{ steps\.review\.outputs\.action \}\}[\s\S]*?- id: review\b/);
+    expect(hourly).toContain('node scripts/app-store-review.mjs --action-file /tmp/app-store-action || code=$?');
+    expect(hourly).toContain('set-output action "$(cat /tmp/app-store-action 2>/dev/null || echo failed)"');
+    expect(hourly).toMatch(/set-output action [^\n]*\n\s*exit \$code/);
+    // A missing key also waits, but nothing ever sends the build then: the word says so.
+    expect(stepOutput(await run({ env: {}, appId: APP, fetch: (() => { throw new Error('no request without a key'); }) as never, log: () => {} }))).toBe('no-key');
+    expect(stepOutput({ action: 'wait', why: 'version 2026.1130.1445 (build 80) is pending apple release' })).toBe('wait');
+    expect(stepOutput({ action: 'none', why: 'no processed build in TestFlight' })).toBe('none');
   });
 });
 

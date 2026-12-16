@@ -35,10 +35,12 @@ import { parseRoadmapAction, type RoadmapAction } from './roadmapActions';
  * too. Suspending, deleting, moderating and granting stay in the CLIs.
  */
 
-export type Action =
+type Action =
   | { kind: 'feedback'; id: string; status: 'new' | 'seen' | 'done' }
   | { kind: 'run'; key: JobKey }
   | { kind: 'verification'; id: string; decision: 'grant' | 'decline' }
+  /** A language the language list lacks: added to it as asked, or declined (docs/languoids.md). */
+  | { kind: 'language-request'; id: string; decision: 'add' | 'decline' }
   /** Connect YouTube: Google's page for choosing a channel, for this person. */
   | { kind: 'youtube-start' }
   /** What Google sent back from that page, which the dashboard's callback handed to the page. */
@@ -67,6 +69,8 @@ export type Action =
   | { kind: 'tutorial-reply'; id: string; done: 'posted' | 'none' | 'open' }
   /** What an admin told Claude to do with a user issue, from its card on the dashboard: for the watch's next run. */
   | { kind: 'user-issue-note'; issue: string; text: string }
+  /** A rule the issue manager learned from an admin's answer, removed: later runs no longer start with it (ops.agent_lessons). */
+  | { kind: 'agent-lesson-remove'; id: string }
   /** A question to Claude from a card or a page of the dashboard, with the card's words as the page drew them. */
   | { kind: 'card-question'; card: string; page: string; title: string; context: string; text: string }
   /** Lines of the dashboard marked resolved, each as the page showed it: hidden until its problem comes back. */
@@ -100,7 +104,7 @@ export type Action =
   | RoadmapAction;
 
 /** A line as the page showed it when the admin tapped Resolved (migration 20261124013000_ops_line_resolves.sql). */
-export interface ResolvedLine {
+interface ResolvedLine {
   /** '<key>[:<subject>]' (apps/admin/src/alertKinds.ts alertId). */
   line: string;
   /** The part whose answer holds the line. */
@@ -113,11 +117,11 @@ export interface ResolvedLine {
   text: string | null;
 }
 
-export type ActionResult =
+type ActionResult =
   | { ok: true; result: string; run?: RunStart; issues?: IssueInfo[] }
   | { ok: false; status: 400 | 401 | 403 | 404 | 502 | 503; error: string };
 
-export interface ActionDeps {
+interface ActionDeps {
   /** Who the token is, from its verified claims and a live session; null when it is not good. */
   whoIs(token: string): Promise<{ profileId: string; aal: string | undefined } | null>;
   /** An active Global Viewer grant at this session's level (`_gv_on` refuses anything below aal2). */
@@ -126,6 +130,8 @@ export interface ActionDeps {
   runJob(key: JobKey): Promise<'started' | 'running' | 'disabled'>;
   /** A waiting blue check request granted or declined, by this staff member: `granted`, `declined`, or why not. */
   decideVerification(id: string, grant: boolean, profileId: string): Promise<string>;
+  /** A waiting language request added to the language list or declined, by this staff member: `added`, `declined`, or why not. */
+  decideLanguageRequest(id: string, add: boolean, profileId: string): Promise<string>;
   record(row: { profileId: string; action: string; target: string; result: 'ok' | 'refused' | 'error'; detail?: string }): Promise<void>;
   /** The OAuth client and where Google sends people back; null where YouTube is not set up (preview, a local Worker). */
   youtube: { client: Client; redirectUri: string; fetcher: Fetch } | null;
@@ -148,7 +154,7 @@ export interface ActionDeps {
   /** A question from a card kept for Claude (`ops_card_ask`): its id, `full` or `many`. */
   askCard(row: { card: string; page: string; title: string; context: string; text: string }, by: string): Promise<string>;
   /** A suggestion answered (`ops_suggestion_decide`): what happened, and the suggestion's kind. */
-  decideSuggestion(id: string, decision: 'accepted' | 'rejected' | 'edited', detail: string | null, reason: string | null, by: string): Promise<{ result: string; kind?: string }>;
+  decideSuggestion(id: string, decision: 'accepted' | 'rejected' | 'edited', detail: string | null, reason: string | null, by: string): Promise<{ result: string; kind?: string; issue?: string | null }>;
   /** A comment's suggested reply marked posted, not needed, or waiting again, by this person: `ok`, or `not_found` (`ops_tutorial_reply_done`). */
   replyDone(id: string, done: 'posted' | 'none' | 'open', by: string): Promise<string>;
   /** An account's quiet installs marked not an issue or counted again, by this staff member: `marked`, `unmarked`, or `not_found` (`ops_quiet_account_mark`). */
@@ -161,6 +167,8 @@ export interface ActionDeps {
   issueInfo(issues: string[]): Promise<IssueInfo[] | null>;
   /** States kept on the dashboard (`ops_user_issue_states`): how many rows changed. */
   keepIssueStates(states: IssueState[]): Promise<number>;
+  /** A rule Claude learned, removed by this person (`ops_agent_lesson_remove`): false when it was gone already. */
+  removeLesson(id: string, by: string): Promise<boolean>;
   /** A Linear issue claimed or released by this person (`ops_issue_claim`): `claimed`, `released`, `taken` or `not_yours`. */
   claimIssue(issue: string, claim: boolean, by: string): Promise<string>;
   /** A language's nightly filming turned on or off, by this person: `on` or `off` (`ops_tutorial_filming_set`). */
@@ -185,24 +193,24 @@ const SHA256 = /^[0-9a-f]{64}$/;
 /** A Linear issue's id (LAN-12). */
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 /** The most issues one read of their states asks Linear about (one page of Linear's answer). */
-export const ISSUE_STATES_MAX = 100;
+const ISSUE_STATES_MAX = 100;
 /** More than every video in every language at once (47 × 15), so one Publish can send them all. */
 export const PUBLISH_MAX = 2000;
 /** The longest note, edited detail and reason the dashboard sends. */
-export const NOTE_MAX = 2000;
-export const DETAIL_MAX = 4000;
-export const REASON_MAX = 500;
+const NOTE_MAX = 2000;
+const DETAIL_MAX = 4000;
+const REASON_MAX = 500;
 /** The longest problem line an instruction's card sends, and the most inputs it names. */
-export const PROBLEM_MAX = 200;
-export const INSTRUCTION_INPUTS_MAX = 20;
+const PROBLEM_MAX = 200;
+const INSTRUCTION_INPUTS_MAX = 20;
 /** A line's id (alertKinds.ts alertId): its kind, and its subject after a colon. */
-export const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
+const LINE = /^[a-z0-9-]{1,60}(:[^\u0000-\u001f\u007f]{1,200})?$/;
 const PART = /^[a-z0-9_]{1,40}$/;
 const LEVELS = new Set(['urgent', 'problem', 'watch']);
 /** The most lines one tap resolves: an Overview row holds a part's lines of one kind. */
-export const RESOLVE_MAX = 20;
-export const LINE_TITLE_MAX = 300;
-export const LINE_TEXT_MAX = 1000;
+const RESOLVE_MAX = 20;
+const LINE_TITLE_MAX = 300;
+const LINE_TEXT_MAX = 1000;
 
 function resolvedLines(input: unknown): ResolvedLine[] | null {
   if (!Array.isArray(input) || input.length === 0 || input.length > RESOLVE_MAX) return null;
@@ -242,6 +250,7 @@ export function parseAction(input: unknown): Action | null {
   }
   const d = (input as { decision?: unknown }).decision;
   if (a.kind === 'verification' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'grant' || d === 'decline')) return { kind: 'verification', id: a.id, decision: d };
+  if (a.kind === 'language-request' && typeof a.id === 'string' && UUID.test(a.id) && (d === 'add' || d === 'decline')) return { kind: 'language-request', id: a.id, decision: d };
   if (a.kind === 'youtube-start') return { kind: 'youtube-start' };
   const f = input as { language?: unknown; on?: unknown };
   if (a.kind === 'tutorial-filming' && typeof f.language === 'string' && FILMED.has(f.language) && typeof f.on === 'boolean') {
@@ -272,6 +281,10 @@ export function parseAction(input: unknown): Action | null {
   const done = (input as { done?: unknown }).done;
   if (a.kind === 'tutorial-reply' && typeof a.id === 'string' && UUID.test(a.id) && (done === 'posted' || done === 'none' || done === 'open')) {
     return { kind: 'tutorial-reply', id: a.id.toLowerCase(), done };
+  }
+  if (a.kind === 'agent-lesson-remove') {
+    const id = (input as { id?: unknown }).id;
+    return typeof id === 'string' && UUID.test(id) ? { kind: 'agent-lesson-remove', id } : null;
   }
   if (a.kind === 'issue-claim') {
     const c = input as { issue?: unknown; claim?: unknown };
@@ -327,8 +340,8 @@ export function parseAction(input: unknown): Action | null {
  * list to this one.
  */
 export const ACTION_NAMES = [
-  'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
-  'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
+  'issue_info', 'issue_release', 'issue_states', 'language_request_add', 'language_request_decline', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
   'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
   'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
   'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
@@ -344,6 +357,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
   switch (action.kind) {
     case 'feedback': return { name: `feedback_${action.status}`, target: action.id };
     case 'verification': return { name: `verification_${action.decision}`, target: action.id };
+    case 'language-request': return { name: `language_request_${action.decision}`, target: action.id };
     case 'run': return { name: NAMES.run, target: action.key };
     case 'tutorials-publish': return { name: NAMES[action.kind], target: `${action.items.length} videos` };
     case 'tutorial-note': return { name: NAMES[action.kind], target: action.tutorial ?? 'no video' };
@@ -361,6 +375,7 @@ function nameOf(action: Action): { name: ActionName; target: string } {
     case 'issue-claim': return { name: action.claim ? 'issue_claim' : 'issue_release', target: action.issue };
     case 'replies-seen': return { name: 'replies_seen', target: 'replies' };
     case 'issue-close': return { name: 'issue_close', target: action.issue };
+    case 'agent-lesson-remove': return { name: 'agent_lesson_remove', target: action.id };
     case 'issue-states': return { name: 'issue_states', target: `${action.issues.length} issues` };
     case 'issue-info': return { name: 'issue_info', target: `${action.issues.length} issues` };
     case 'roadmap-item': return { name: 'roadmap_item', target: action.id ?? 'new item' };
@@ -402,6 +417,13 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
     if (action.kind === 'verification') {
       const answer = await deps.decideVerification(action.id, action.decision === 'grant', who.profileId);
       const done = answer === (action.decision === 'grant' ? 'granted' : 'declined');
+      await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
+      return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
+        : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
+    }
+    if (action.kind === 'language-request') {
+      const answer = await deps.decideLanguageRequest(action.id, action.decision === 'add', who.profileId);
+      const done = answer === (action.decision === 'add' ? 'added' : 'declined');
       await deps.record({ profileId: who.profileId, action: name, target, result: done ? 'ok' : 'refused', ...(done ? {} : { detail: answer }) });
       return done ? { ok: true, result: answer } : answer === 'not_found' ? { ok: false, status: 404, error: 'No request has that id.' }
         : { ok: false, status: 400, error: 'That request is not waiting for staff.' };
@@ -459,6 +481,11 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       const n = action.kind === 'line-resolve' ? await deps.resolveLines(action.lines, who.profileId) : await deps.showLines(action.lines, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `lines:${n}` });
       return { ok: true, result: action.kind === 'line-resolve' ? 'resolved' : 'shown' };
+    }
+    if (action.kind === 'agent-lesson-remove') {
+      const gone = await deps.removeLesson(action.id, who.profileId);
+      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', ...(gone ? {} : { detail: 'gone_already' }) });
+      return { ok: true, result: gone ? 'removed' : 'gone_already' };
     }
     if (action.kind === 'issue-claim') {
       const answer = await deps.claimIssue(action.issue, action.claim, who.profileId);
@@ -530,7 +557,12 @@ async function answerSuggestion(deps: ActionDeps, profileId: string, action: Ext
   }
   let detail: string = decided.kind ?? decided.result;
   let result = decided.result;
-  if (decided.result === 'accepted' && decided.kind === 'code') {
+  // A problem filed in Linear already (migration 20261216011500_tutorial_problems.sql): accepted, its issue stays
+  // the one; rejected, its issue closes as canceled.
+  if (decided.result === 'accepted' && decided.kind === 'code' && decided.issue) {
+    detail = decided.issue;
+    result = `accepted:${decided.issue}`;
+  } else if (decided.result === 'accepted' && decided.kind === 'code') {
     const issue = await deps.fileSuggestion(action.id).catch((e: unknown) => {
       detail = codeOf(e);
       return null;
@@ -538,6 +570,7 @@ async function answerSuggestion(deps: ActionDeps, profileId: string, action: Ext
     if (issue) detail = issue;
     result = issue ? `accepted:${issue}` : 'accepted:waiting';
   }
+  if (decided.result === 'rejected' && decided.issue) await deps.closeIssue(decided.issue, 'canceled').catch(() => null);
   await deps.record({ profileId, action: name, target, result: 'ok', detail });
   return { ok: true, result };
 }
@@ -627,7 +660,7 @@ export async function instructIssue(issue: string, text: string, by: string,
 }
 
 /** The service-role wiring of `act`, for the entrypoint. */
-export function actionDeps(env: Env): ActionDeps {
+function actionDeps(env: Env): ActionDeps {
   const db = () => serviceClient(env);
   return {
     whoIs: async (token) => {
@@ -656,6 +689,13 @@ export function actionDeps(env: Env): ActionDeps {
     decideVerification: async (id, grant, profileId) => {
       const { data, error } = await db().rpc('org_verification_decide', { p_request: id, p_grant: grant, p_by: profileId });
       if (error) throw new Error(`org_verification_decide: ${error.message}`);
+      return String(data);
+    },
+    decideLanguageRequest: async (id, add, profileId) => {
+      const { data, error } = add
+        ? await db().rpc('languoid_request_add', { p_request: id, p_by: profileId })
+        : await db().rpc('languoid_request_decline', { p_request: id, p_by: profileId });
+      if (error) throw new Error(`languoid_request_${add ? 'add' : 'decline'}: ${error.message}`);
       return String(data);
     },
     youtube: env.YOUTUBE_CLIENT_ID && env.YOUTUBE_CLIENT_SECRET && env.API_URL
@@ -688,6 +728,11 @@ export function actionDeps(env: Env): ActionDeps {
       const { data, error } = await db().rpc('ops_user_issue_states', { p: { states } });
       if (error) throw new Error(`ops_user_issue_states: ${error.message}`);
       return Number(data) || 0;
+    },
+    removeLesson: async (id, by) => {
+      const { data, error } = await db().rpc('ops_agent_lesson_remove', { p_id: id, p_by: by });
+      if (error) throw new Error(`ops_agent_lesson_remove: ${error.message}`);
+      return data === true;
     },
     claimIssue: async (issue, claim, by) => {
       const { data, error } = await db().rpc('ops_issue_claim', { p_issue: issue, p_claim: claim, p_by: by });
@@ -737,7 +782,7 @@ export function actionDeps(env: Env): ActionDeps {
     decideSuggestion: async (id, decision, detail, reason, by) => {
       const { data, error } = await db().rpc('ops_suggestion_decide', { p_id: id, p_decision: decision, p_detail: detail, p_reason: reason, p_by: by });
       if (error) throw new Error(`ops_suggestion_decide: ${error.message}`);
-      return data as { result: string; kind?: string };
+      return data as { result: string; kind?: string; issue?: string | null };
     },
     fixInApp: async (id, by, askFirst) => {
       const { data, error } = await db().rpc('ops_suggestion_fix_in_app', { p_id: id, p_by: by, p_ask_first: askFirst });

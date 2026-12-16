@@ -1,4 +1,4 @@
-import { booksMatching, canonBook, canonBooks, canonKey, chapterTone, countFilters, isMapFilter, matchesFilter, parseQuery, placeMatches, placeMatchesParsed, CANON_GROUPS, type PassageFacts } from '../src/reference/canon';
+import { bookMatches, canonBook, canonBooks, chapterTone, countFilters, isMapFilter, matchesFilter, parseQuery, placeMatchesParsed, type PassageFacts } from '../src/reference/canon';
 
 describe('canon', () => {
   it('has the 66 books in canon order with chapters, testaments and sections', () => {
@@ -9,7 +9,7 @@ describe('canon', () => {
     expect(canonBook('mat')).toMatchObject({ testament: 'nt', group: 'Gospels & Acts' });
     expect(canonBook('rev')).toMatchObject({ chapters: 22, group: 'Letters' });
     expect(books.filter((b) => b.testament === 'nt')).toHaveLength(27);
-    expect(new Set(books.map((b) => b.group))).toEqual(new Set(CANON_GROUPS));
+    expect([...new Set(books.map((b) => b.group))]).toEqual(['Law', 'History', 'Poetry & Wisdom', 'Prophets', 'Gospels & Acts', 'Letters']);
   });
 
   it('parses a reference into a book prefix and a chapter', () => {
@@ -23,7 +23,8 @@ describe('canon', () => {
   });
 
   it('finds books by forgiving prefixes', () => {
-    const names = (q: string) => booksMatching(q).map((b) => b.name);
+    // As the Map's search finds them (map/mapModel.ts).
+    const names = (q: string) => canonBooks().filter((b) => bookMatches(b, parseQuery(q).book)).map((b) => b.name);
     expect(names('cor')).toEqual(['1 Corinthians', '2 Corinthians']);
     expect(names('1 cor')).toEqual(['1 Corinthians']);
     expect(names('ps')).toEqual(['Psalms']);
@@ -31,7 +32,6 @@ describe('canon', () => {
     expect(names('song of songs')).toEqual(['Song of Solomon']);
     expect(names('joh')).toEqual(['John', '1 John', '2 John', '3 John']);
     expect(names('1')).toContain('1 Samuel');
-    expect(names('')).toEqual([]);
     expect(names('xyz')).toEqual([]);
   });
 
@@ -39,6 +39,7 @@ describe('canon', () => {
     const john3 = { bookId: 'joh', chapters: [3] };
     const firstCor13 = { bookId: '1co', chapters: [13] };
     const psalm23 = { bookId: 'psa', chapters: [23] };
+    const placeMatches = (place: { bookId: string | null; chapters: number[] }, q: string) => placeMatchesParsed(place, parseQuery(q));
     expect(placeMatches(john3, 'joh 3')).toBe(true);
     expect(placeMatches(john3, 'john 4')).toBe(false);
     expect(placeMatches(psalm23, 'ps 23')).toBe(true);
@@ -47,16 +48,6 @@ describe('canon', () => {
     expect(placeMatches(firstCor13, '2 cor 13')).toBe(false);
     expect(placeMatches({ bookId: 'luk', chapters: [1, 2, 3, 4] }, 'luke 3')).toBe(true);
     expect(placeMatches({ bookId: null, chapters: [] }, 'lesson')).toBe(false);
-    expect(placeMatches(john3, '')).toBe(false);
-    // Parsed once for a whole list, it answers as the string does.
-    for (const q of ['joh 3', 'john 4', '1 cor 13:4', 'cor', '2 cor 13']) {
-      for (const p of [john3, psalm23, firstCor13]) expect(placeMatchesParsed(p, parseQuery(q))).toBe(placeMatches(p, q));
-    }
-  });
-
-  it('orders units by canon, unknown books last', () => {
-    const keys = [{ bookId: 'joh', chapters: [3] }, { bookId: null, chapters: [] }, { bookId: 'gen', chapters: [2] }, { bookId: 'joh', chapters: [1] }].map(canonKey);
-    expect([...keys].sort((a, b) => a - b)).toEqual([keys[2], keys[3], keys[0], keys[1]]);
   });
 });
 

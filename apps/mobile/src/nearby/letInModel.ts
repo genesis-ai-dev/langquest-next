@@ -204,10 +204,24 @@ export interface LetInState {
    * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
    */
   workBook: string | null;
+  /**
+   * Whether the inviter chose what they will work on, a book or "Nothing for now" (Carl, 2026-12-09): the code waits for
+   * it, as it waits for the role, wherever the language has a book to offer (`letInReady`).
+   */
+  workChosen: boolean;
   turnedAway: boolean;
 }
 
-export const LET_IN_START: LetInState = { stage: { t: 'choose' }, roleId: null, workBook: null, turnedAway: false };
+export const LET_IN_START: LetInState = { stage: { t: 'choose' }, roleId: null, workBook: null, workChosen: false, turnedAway: false };
+
+/**
+ * Whether the code may show (Carl, 2026-12-09): a role chosen, and what they will work on, a book or "Nothing for now",
+ * where the language has a book to offer (`letInBooks`). The join brings that book's recordings and guides and no
+ * other's, so it is a choice the inviter makes, never one left as it was.
+ */
+export function letInReady(s: Pick<LetInState, 'roleId' | 'workChosen'>, booksOffered: boolean): boolean {
+  return s.roleId !== null && (!booksOffered || s.workChosen);
+}
 
 /**
  * The books a new person may be given to work on, as the Map lists them, with what the language calls them: those with
@@ -241,14 +255,17 @@ export type LetInAction =
 
 const nameIn = (s: LetInStage): string | null => (s.t === 'asked' || s.t === 'copying' || s.t === 'done' ? s.name : s.t === 'ended' ? s.name : null);
 
-/** Each step. "New code" keeps the chosen role and makes a new secret, group and opening (14.1, 3). */
+/**
+ * Each step. "New code" keeps the chosen role and makes a new secret, group and opening (14.1, 3); after someone came
+ * in, it keeps the role and clears what they will work on.
+ */
 export function letInReducer(s: LetInState, a: LetInAction): LetInState {
   const { stage } = s;
   switch (a.t) {
     case 'role':
       return stage.t === 'choose' || stage.t === 'ended' ? { ...s, roleId: a.roleId } : s;
     case 'work':
-      return stage.t === 'choose' || stage.t === 'ended' ? { ...s, workBook: a.bookId } : s;
+      return stage.t === 'choose' || stage.t === 'ended' ? { ...s, workBook: a.bookId, workChosen: true } : s;
     case 'host':
       return s.roleId && (stage.t === 'choose' || stage.t === 'ended') ? { ...s, stage: { t: 'starting' }, turnedAway: false } : s;
     case 'showing':
@@ -280,7 +297,9 @@ export function letInReducer(s: LetInState, a: LetInAction): LetInState {
     case 'turned-away':
       return { ...s, turnedAway: true };
     case 'new-code':
-      return stage.t === 'ended' || stage.t === 'done' ? { ...s, stage: { t: 'choose' }, turnedAway: false } : s;
+      // After someone came in, the next person's work is chosen again (2026-12-09); a code for the same person keeps it.
+      if (stage.t === 'done') return { ...s, stage: { t: 'choose' }, workBook: null, workChosen: false, turnedAway: false };
+      return stage.t === 'ended' ? { ...s, stage: { t: 'choose' }, turnedAway: false } : s;
   }
 }
 
@@ -310,12 +329,14 @@ export function letInFilesSent(r: { files: { served: number }; libraryFiles: { s
 
 /**
  * Whether guide pictures and audio went to the new person on the join's link: it ran to its end,
- * and its library files step, which follows a whole copy when both phones run a build from
- * 2026-11-24 (`join-exchange`, `library-files`), served at least one (docs/nearby-sync-plan.md
- * 5.12, Library files).
+ * or the new phone stopped it, as Start now does once backups are next (2026-12-09), and its library
+ * files step, which follows a whole copy when both phones run a build from 2026-11-24
+ * (`join-exchange`, `library-files`), served at least one (docs/nearby-sync-plan.md 5.12, Library
+ * files).
  */
-export function letInGuideFilesWent(r: { ended: { how: string }; libraryFiles: { served: number } | null }): boolean {
-  return r.ended.how === 'done' && (r.libraryFiles?.served ?? 0) > 0;
+export function letInGuideFilesWent(r: { ended: { how: string; reason?: string }; libraryFiles: { served: number } | null }): boolean {
+  const ended = r.ended.how === 'done' || (r.ended.how === 'heard' && r.ended.reason === 'stopped');
+  return ended && (r.libraryFiles?.served ?? 0) > 0;
 }
 
 /**

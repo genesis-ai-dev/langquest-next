@@ -2,7 +2,7 @@
 // Undo append (ORG-3, ORG-4).
 import { describe, expect, it } from 'vitest';
 import { PRIVILEGES } from '@langquest-next/core';
-import { privilegesOn, roleDefinition, roleDirty, roleSnapshot } from '../src/roles/model';
+import { privilegesOn, roleDefinition, roleDirty } from '../src/roles/model';
 import { ORG } from './sessions';
 
 const translator = ORG.roles['translator']!;
@@ -33,13 +33,6 @@ describe('what a save appends', () => {
   it('trims the name and orders privileges as the catalog does', () => {
     const def = roleDefinition('r1', '  Checker ', ['review', 'translate']);
     expect(def).toEqual({ roleId: 'r1', name: 'Checker', privileges: PRIVILEGES.filter((p) => p === 'translate' || p === 'review') });
-  });
-
-  it('snapshots the stored role for Undo, and has none for a new role', () => {
-    const snap = roleSnapshot('translator', translator)!;
-    expect(snap).toEqual({ roleId: 'translator', name: translator.name.value, privileges: translator.privileges.value });
-    expect(snap.privileges).not.toBe(translator.privileges.value);
-    expect(roleSnapshot('role-new', undefined)).toBeNull();
   });
 
   it('lists which privileges of a switch are on', () => {

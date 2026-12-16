@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import { CARRIED_APK_BUILT_MS, CARRIED_APK_VERSION_CODE, CARRIED_BUILT_HEADER, CARRIED_FILE_TYPE, carriedApkName, carriedApkNameHere, carriedFileName } from '@langquest-next/core';
 import { APK_CONTENT_TYPE, apkNameOf, newestFitting, serveApk, type ApkBucket } from '../worker/apk';
 import { ownsResponse } from '../worker/securityHeaders';
@@ -183,7 +183,7 @@ describe('the APK route', () => {
   it('runs before the built page, carries the Worker\'s security headers and is counted, and the bucket is bound in both environments', () => {
     expect(ownsResponse(new URL(`https://x/apk/${NAME}`), { method: 'GET' })).toBe(true);
     expect(routeClass('GET', `/apk/${NAME}`)).toBe('other');
-    const text = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+    const text = readBeside('../wrangler.jsonc', import.meta.url);
     const config = JSON.parse(text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1'));
     expect(config.assets.run_worker_first).toContain('/apk/*');
     const apks = (buckets: { binding: string; bucket_name: string }[]) => buckets.find((b) => b.binding === 'APKS')?.bucket_name;
@@ -191,7 +191,7 @@ describe('the APK route', () => {
     expect(apks(config.env.preview.r2_buckets)).toBe('langquest-next-apks-preview');
     // Apart from teams' recordings: never the recordings bucket.
     expect(apks(config.r2_buckets)).not.toBe(config.r2_buckets.find((b: { binding: string }) => b.binding === 'BLOBS').bucket_name);
-    const index = readFileSync(new URL('../worker/index.ts', import.meta.url), 'utf8');
+    const index = readBeside('../worker/index.ts', import.meta.url);
     expect(index).toMatch(/if \(url\.pathname\.startsWith\('\/apk\/'\)\) \{\n\s*const \{ serveApk \} = await import\('\.\/apk'\);\n\s*return serveApk\(request, env\.APKS\);/);
   });
 });

@@ -32,7 +32,7 @@ import { useLibraryDocs } from '../library/useLibrary';
 import { itemRangesIn } from '../reference/coverage';
 import type { RefKind } from '../reference/model';
 import { useRefItems } from '../reference/useReference';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { chipLabel } from '../sources/sourceText';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
 import { useBookChange } from './useBookChange';

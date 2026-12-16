@@ -5,11 +5,11 @@ import { maskPersonal } from '../src/logsShared';
 /** The provider APIs behind the log gate (src/logsApis.ts, docs/production-reads.md, "Provider APIs"). */
 
 const NOW = Date.parse('2026-11-24T22:30:00Z');
-type Call = { url: string; init?: RequestInit };
+type Call = { url: string; init?: RequestInit | undefined };
 
 async function rsaPem(): Promise<string> {
   const pair = (await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+  const der = new Uint8Array((await crypto.subtle.exportKey('pkcs8', pair.privateKey)) as ArrayBuffer);
   return `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der)).replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`;
 }
 
@@ -82,7 +82,7 @@ describe('GET APIs', () => {
 describe('App Store analytics reports', () => {
   it('reads the newest App Crashes rows from Apple\'s gzip files, and no file on another host', async () => {
     const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-    const der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    const der = new Uint8Array((await crypto.subtle.exportKey('pkcs8', pair.privateKey)) as ArrayBuffer);
     const privateKey = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der)).replace(/(.{64})/g, '$1\n')}\n-----END PRIVATE KEY-----\n`;
     const gz = new Uint8Array(await new Response(new Blob(['Date\tApp Version\tCrashes\n2026-11-23\t2026.1124\t3\n']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
     const d = deps((url) => {
@@ -115,5 +115,31 @@ describe('stored files', () => {
     expect(answer.lines).toEqual(['key\tsize\tuploaded\ttype', 'o/s/a.m4a\t9\t2026-11-24T00:00:00.000Z\taudio/mp4', 'o/s/b.m4a\tmissing']);
     await API_READERS['r2-blobs'](d, { prefix: 'o/s/', limit: 5000 });
     expect(asked[1]).toEqual({ prefix: 'o/s/', limit: 1000 });
+  });
+});
+
+describe('Bible Brain', () => {
+  it('asks the app Worker, which holds the key, and passes the query on', async () => {
+    const asked: unknown[] = [];
+    const d = deps(() => ({}), {
+      APP_JOBS: {
+        jobs: async () => [],
+        bible: async (ask) => { asked.push(ask); return { status: 200, body: { bibles: [{ bibleId: 'SWHONT', languageName: 'Swahili' }] } }; }
+      }
+    });
+    const ours = await API_READERS['bible-brain'](d, { source: 'bible-brain', path: '/bibles', lang: 'swh' });
+    expect(asked[0]).toEqual({ path: '/bibles', raw: false, query: { lang: 'swh' } });
+    expect(ours.lines.join('\n')).toContain('SWHONT');
+    expect(ours.note).toMatch(/as a phone gets it/);
+    const raw = await API_READERS['bible-brain'](d, { path: '/bibles', raw: 'true', language_code: 'swh' });
+    expect(asked[1]).toEqual({ path: '/bibles', raw: true, query: { language_code: 'swh' } });
+    expect(raw.note).toMatch(/before our filters/);
+  });
+
+  it('says what the app Worker refused', async () => {
+    const d = deps(() => ({}), { APP_JOBS: { jobs: async () => [], bible: async () => ({ status: 400, body: { error: 'raw path: /bibles' } }) } });
+    await expect(API_READERS['bible-brain'](d, { path: '/bibles', raw: true })).rejects.toThrow(/raw path/);
+    await expect(API_READERS['bible-brain'](d, { path: 'bibles' })).rejects.toThrow(/path/);
+    await expect(API_READERS['bible-brain'](deps(() => ({})), { path: '/bibles' })).rejects.toThrow(/APP_JOBS/);
   });
 });

@@ -14,7 +14,7 @@ import {
   addableHelps, addableLine, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, helpPreview, offeredAmong, ownGuideItem,
   passageLinkSpec, refIcon, studySteps, templateVersification, visibleNotes, whyLabel, writtenHelps
 } from '../src/reference/passagesModel';
-import { failReason, jobView, publicationLine, timedBookCount, timingsOffer } from '../src/reference/timingsModel';
+import { bookTimingLine, failReason, jobView, publicationLine, timedBookCount, timingsOffer } from '../src/reference/timingsModel';
 import type { RefItem, TimingJob } from '../src/reference/useReference';
 
 const H = (c: string) => c.repeat(64);
@@ -111,6 +111,13 @@ describe('the Bibles screen', () => {
     const search = { status: 'found' as const, hits: offeredHits(offered, [], 'en'), query: 'en', retry: () => undefined };
     expect(withoutEmpty(search, (code) => code === 'eng')).toMatchObject({ status: 'none', hits: [] });
     expect(withoutEmpty(search, () => false)).toBe(search);
+    // `all` (the languages a team's translators use, Caleb 2026-12-09): the world list's other matches stay, after
+    // those on offer keep their offered code.
+    expect(offeredHits(offered, [world('zul', 'Zulu')], 'zulu', true).map((h) => h.code)).toEqual(['zul']);
+    expect(offeredHits(offered, [world('swa', 'Swahili'), world('swb', 'Maore Comorian')], 'sw', true).map((h) => h.code)).toEqual(['swh', 'swb']);
+    // A language someone asked to add keeps its "Pending" mark (PR 980).
+    const asked = { ...world('x-rasuwa-tamang', 'Rasuwa Tamang'), pending: true };
+    expect(offeredHits(offered, [asked], 'rasuwa', true)).toEqual([asked]);
   });
 
   it('describes a search result by text, audio and timings', () => {
@@ -156,6 +163,13 @@ describe('asking for timings and reading a job', () => {
 
   it('counts books with any timing', () => {
     expect(timedBookCount({ books: [{ timed: 0 }, { timed: 2 }, { timed: 1 }] } as never)).toBe(2);
+  });
+
+  it('says how many chapters a book has timed, with no empty part when the source is unknown', () => {
+    const facts = { timings: { nt: 'some' }, audio: { nt: true } } as never;
+    expect(bookTimingLine(facts, { book: 'LUK', timed: 24, chapters: 24, sources: [] } as never)).toBe(t('reference.source.chaptersTimedOf', { timed: 24, count: 24 }));
+    expect(bookTimingLine(facts, { book: 'LUK', timed: 24, chapters: 24, sources: ['corrected'] } as never))
+      .toBe([t('reference.source.chaptersTimedOf', { timed: 24, count: 24 }), t('reference.source.timingCorrected')].join(' · '));
   });
 
   it('words a waiting, working, finished and stopped job', () => {

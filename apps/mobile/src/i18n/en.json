@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "No passages yet",
-      "line": "{{recorded}} of {{total}} recorded · {{done}} done",
+      "line_one": "{{recorded}} of {{total}} recorded · {{done}} done",
+      "line_other": "{{recorded}} of {{total}} recorded · {{done}} done",
       "recorded": "Recorded",
       "done": "Done",
       "label": "Progress",
@@ -1090,7 +1091,6 @@
       "ownList": "Your own list"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "Peer check",
@@ -1365,14 +1365,7 @@
       "keepItHelp": "Keeps what they translate now, and goes back."
     },
     "media": {
-      "both": "Audio and text",
-      "audio": "Audio",
-      "text": "Text",
-      "listed": "Listed",
-      "bothInline": "audio and text",
-      "audioInline": "audio",
-      "textInline": "text",
-      "listedInline": "listed"
+      "listed": "Listed"
     },
     "helps": {
       "fromOrg": "From {{org}}",
@@ -1413,10 +1406,10 @@
       "notInLibrary": "Not in your library yet",
       "turnedOnWith": "Turned on {{name}} and {{related}}",
       "wordSetChosen": "{{name}} are now in {{language}}",
-      "wordSetOff": "{{name}} are off for this team"
+      "wordSetOff": "{{name}} are off for this team",
+      "dictionaryChosen": "{{name}} is now in {{language}}"
     },
     "page": {
-      "title": "What helps them",
       "addMore": "Add more",
       "addToOffer": "Add more to offer some",
       "bibles": "Bibles",
@@ -1441,9 +1434,7 @@
       "guideSub": "Follow one others share, or write your own",
       "note": "A note for translators",
       "noteSub": "Something to know before recording",
-      "keyWordsSub": "Words to say the same way every time",
-      "library": "Everything in your library",
-      "librarySub": "Question sets, sharing and more"
+      "keyWordsSub": "Words to say the same way every time"
     },
     "checks": {
       "onlyChoosers": "Only people who choose who checks can change this.",
@@ -2351,11 +2342,6 @@
         "desc": "See the map and passage records, without changing them, where their role applies"
       }
     },
-    "privilegeGroups": {
-      "doTheWork": "Do the work",
-      "checkTheWork": "Check the work",
-      "runTheTeam": "Run the team"
-    },
     "referenceKinds": {
       "tmf": {
         "code": "TMF",
@@ -2912,6 +2898,7 @@
       "updated": "Updated {{date}}",
       "intro": "LangQuest is for translation teams to record, review and organize their work. By creating an account or signing in, you agree to these terms. You must be 18 or older. Use your own account and keep your password private.",
       "yourWork": "What you record and write is part of your organization's work, shared under its license. Your organization's members can see it.",
+      "licenses": "Bibles and other helps in LangQuest have their own licenses. You are responsible for following the license of each one you use.",
       "notAllowedTitle": "Not allowed",
       "notAllowedLead": "Do not record, write or share:",
       "rules": {
@@ -3573,24 +3560,14 @@
       "refused": "The server refused this account for this organization.",
       "tooOld": "Update the app to sync.",
       "tooOldSends": "This app is too old to receive your team’s changes. Your own work still goes out.",
-      "waitingUpload": "waiting to upload",
-      "refusedByServer": "refused by the server",
-      "latestConfirmed": "latest confirmed",
-      "localCheckpoint": "local checkpoint",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "Audio uploading",
-      "audioDown": "Audio downloading",
-      "transferIdle": "{{label}}: nothing",
-      "transferBusy": "{{label}}: {{done, number}} of {{total, number}}, {{speed}}",
-      "left_one": "{{count, number}} left · {{speed}}",
-      "left_other": "{{count, number}} left · {{speed}}",
       "speedB": "{{value}} B/s",
       "speedKB": "{{value}} KB/s",
       "speedMB": "{{value}} MB/s",
-      "waitingCount": "Waiting · {{n, number}}",
       "refusedCount": "Refused · {{n, number}}",
-      "events_one": "{{count, number}} event on this device",
-      "events_other": "{{count, number}} events on this device",
+      "refusedWhy": {
+        "role": "Not allowed for this role",
+        "other": "The server could not use it"
+      },
       "standing": {
         "live": "Live",
         "checking": "Connected",
@@ -3604,13 +3581,9 @@
         "checking": "Connected, but the live channel is down, so this device checks for changes every few minutes. Sync now checks at once.",
         "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
-        "tooOld": "This app is too old to receive your team’s changes. Update it from the store.",
-        "toReceive": "Files this device is still downloading for its passages: recordings, study guides and reference audio.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "Details",
       "syncNowHelp": "Sends what is waiting and gets what is new, right away.",
-      "detailsHelp": "Each change waiting or refused, and audio transfers: for someone fixing a problem.",
       "eventHelp": "Opens the passage this change is about.",
       "title": "Sync and offline",
       "rowHelp": "Opens what this device sends and receives, and what it keeps for working without a connection.",
@@ -3623,15 +3596,13 @@
         "refusedHelp": "Changes the server would not accept, each with its reason. They stay on this device.",
         "uploads": "Uploads",
         "uploadsHelp": "What waits on this device to upload, by passage, and what went up.",
-        "downloads": "Downloads",
         "readyHelp": "Whether this phone has what you need before you go offline."
       },
       "down": {
         "count_one": "{{count, number}} recording to receive",
         "count_other": "{{count, number}} recordings to receive",
         "files_one": "1 file to receive",
-        "files_other": "{{count, number}} files to receive",
-        "offline": "Checks for new work when back online"
+        "files_other": "{{count, number}} files to receive"
       }
     },
     "lock": {
@@ -3701,7 +3672,6 @@
       "photo": "Photo",
       "illustration": "Illustration",
       "video": "Video",
-      "filmsOnWeb": "Films play in the web app for now.",
       "notLoaded": "Not loaded. Check your connection.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Open {{title}} full size",
@@ -3800,10 +3770,17 @@
         "noteCount": "The number on its corner counts its notes."
       },
       "addNoteHelp": "Say or type a note on this part. It stays with the study.",
-      "answerHelp": "Say or type your answer. It stays with the study."
+      "answerHelp": "Say or type your answer. It stays with the study.",
+      "notInYours": "No guide in {{wanted}} for this passage. It shows {{shown}}.",
+      "notInYoursHelp": "This passage has no guide in your language, so the guide in another language shows. Me → Languages I know holds your languages."
     },
     "preview": {
       "linksHelp": "Underlined words open their picture, map or meaning."
+    },
+    "video": {
+      "play": "Play {{title}}",
+      "playHelp": "Plays the video: from this device when it is downloaded, else over the internet.",
+      "cannotPlay": "Can't play now"
     }
   },
   "passage": {
@@ -3814,7 +3791,6 @@
         "needsChanges": "needs changes"
       },
       "outcomeStart": {
-        "recorded": "Recorded",
         "looksGood": "Looks good",
         "needsChanges": "Needs changes"
       },
@@ -3845,37 +3821,15 @@
         "voiceNote": "Explained in a voice note."
       },
       "waitingOn": "Waiting on {{name}}",
-      "waiting": "Waiting",
-      "hero": {
-        "done": "Done",
-        "recording": "Recording in progress",
-        "notStarted": "Not started",
-        "feedbackForYou": "Feedback for you to answer",
-        "inReview": "In review",
-        "yourTurn": "Your turn: {{kind}}",
-        "next": "Next: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "Waits for the {{step}} checkpoint.",
         "done": "This step is done.",
         "movedPast": "Checkpoint moved past, with a reason — later steps can go ahead. Undo it from History.",
         "checkpoint": "Checkpoint — later steps wait for this one."
       },
-      "caption": {
-        "latestOf_one": "Latest of {{count, number}}",
-        "latestOf_other": "Latest of {{count, number}}",
-        "recorded": "Recorded",
-        "older_one": "Older · {{count, number}} newer",
-        "older_other": "Older · {{count, number}} newer"
-      },
       "startsAfter": "Starts after the {{step}} checkpoint",
       "startsAfterCheckpoint": "Starts after the checkpoint",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "Not reviewed",
-      "notReviewedHere": "Not reviewed on this version",
       "setAsideBecause": "Set aside: {{reason}}",
-      "notYet": "Not yet",
-      "whoOnVersion": "{{who}} on {{version}}",
       "actions": {
         "reviewNow": "Review it now",
         "sendTo": "Send to {{target}}",
@@ -3981,11 +3935,11 @@
       "guestMessageNoName": "Hi there — could you listen to {{passage}} in {{language}} and tell us what you understood?"
     },
     "path": {
-      "theCheck": "the {{check}}",
       "study": "Study",
       "studyDone": "{{name}} · done",
       "studySteps_one": "{{name}} · {{done}} of {{count, number}} step",
       "studySteps_other": "{{name}} · {{done}} of {{count, number}} steps",
+      "connectForGuides": "Connect to load the study guides.",
       "record": "Record",
       "yourParts": "Your parts are recorded, not published yet.",
       "someParts": "Some parts are recorded, not published yet.",
@@ -4044,60 +3998,16 @@
       },
       "thenTheTeam": "Then the team",
       "teamHears": "Then the team can hear it",
-      "makeIt": "{{what}} · make it",
-      "checkIt": "{{what}} · check it"
+      "makeIt": "Record {{from}} to {{into}} {{what}}",
+      "checkIt": "Review {{from}} to {{into}} {{what}}",
+      "checkItInSentence": "review of the {{from}} to {{into}} {{what}}",
+      "madeName": "{{from}} to {{into}} {{what}}"
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "complete",
-        "answered": "feedback answered",
-        "current": "next",
-        "todo": "to do",
-        "locked": "locked",
-        "attention": "needs attention",
-        "waiting": "waiting",
-        "checkpoint": "checkpoint",
-        "movedPast": "moved past"
-      },
-      "kindOnVersion": "{{kind}} on {{version}}",
-      "recording": "Recording",
-      "partsNotPublished": "Parts recorded, not published yet",
-      "notRecorded": "Not recorded yet",
-      "backToLatest": "Back to the latest version",
-      "pill": {
-        "checkpoint": "Checkpoint",
-        "next": "Next",
-        "feedback": "Feedback"
-      },
-      "eitherOrder": "Either order",
-      "anyOrder": "Any order",
-      "allOptions": "{{step}}, all options",
-      "stepOptions": "Options for this step",
-      "done": "Done",
-      "allStepsDone": "Every step of {{flow}} is complete.",
-      "hintSteps": "Tap a step to open it. Its options let you ask someone, say it already happened, or set it aside.",
-      "hintVersions": "Swipe, or tap ‹ ›, to see what happened to each version.",
-      "earlier": "Earlier version",
-      "newer": "Newer version",
-      "versions": "Versions",
-      "playVersion": "Play {{version}}",
-      "parts_one": "{{count, number}} part",
-      "parts_other": "{{count, number}} parts",
-      "openRecording": "Open the recording",
-      "madeAfter": "Made after",
-      "madeAfterShow": "Made after {{label}}. Show that version",
       "voiceFeedback": "Voice feedback",
-      "playVoiceFeedback": "Play voice feedback",
-      "theMade": "The {{what}}",
       "playMade": "Play the {{what}}",
-      "captured": "What was captured",
-      "playCaptured": "Play what was captured",
-      "ledToShow": "Led to {{version}}. Show it",
-      "ledTo": "led to {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "Kept, with a reason",
-      "showVersionHelp": "Shows that version and what happened to it."
+      "captured": "What was captured"
     },
     "page": {
       "skipReasons": {
@@ -4123,6 +4033,7 @@
       "main": {
         "hearFeedback": "Hear the feedback",
         "backTranslate": "Back-translate it",
+        "again": "{{action}} again",
         "doCheck": "Do the {{check}}",
         "study": "Study",
         "record": "Record",
@@ -4885,9 +4796,10 @@
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
       "keepTitle": "Download {{name}} for offline?",
-      "keepWhat_one": "Recordings for {{count, number}} passage",
-      "keepWhat_other": "Recordings for {{count, number}} passages",
-      "keepReference": "Their reference material comes too. Its size isn't known until it arrives.",
+      "keepWhat_one": "Your team's recordings for {{count, number}} passage",
+      "keepWhat_other": "Your team's recordings for {{count, number}} passages",
+      "keepButton": "Keep for offline",
+      "keptToast": "{{name}} is kept for offline. New recordings come as they're made.",
       "keepRoom": "This device has room for {{room}}.",
       "keepSizeUnknown": "Their size couldn't be worked out now.",
       "keepHereAlready": "Their recordings are on this device already.",
@@ -4926,6 +4838,10 @@
         "someStay_one": "No longer kept, except {{count, number}} passage that is your work.",
         "someStay_other": "No longer kept, except {{count, number}} passages that are your work."
       }
+    },
+    "room": {
+      "free": "This device: {{room}} free",
+      "uses": "Uses {{percent}}"
     }
   },
   "moderation": {
@@ -5063,7 +4979,31 @@
       "closest_other": "These are the closest {{count, number}}. Type more of its name to narrow them.",
       "pickHelp": "Picks this one from the language list.",
       "changeHelp": "Unpicks it, to choose another from the list."
-    }
+    },
+    "request": {
+      "title": "Ask LangQuest to add it",
+      "itsName": "Its name",
+      "otherNames": "Other names",
+      "otherNamesPlaceholder": "One name on each line",
+      "place": "Where people speak it",
+      "placePlaceholder": "Village, district or country",
+      "send": "Send to LangQuest",
+      "sendHelp": "Sends this to LangQuest. The language goes into the list at once, marked pending.",
+      "notSent": "Not sent",
+      "refused": {
+        "tooMany": "You sent many requests today. Try again tomorrow.",
+        "badName": "Give its name.",
+        "offline": "Connect to the internet, then try again."
+      },
+      "itsNameHelp": "The language's own name, as its speakers say it.",
+      "otherNamesHelp": "Other names people use for it, one on each line. LangQuest searches the list for each.",
+      "placeHelp": "Where people speak it: a village, a district or a country.",
+      "row": "Not found? Ask to add \"{{name}}\"",
+      "rowHelp": "Opens a short form. LangQuest adds the language to the list at once, marked pending. Then LangQuest checks it.",
+      "relinked": "LangQuest found {{name}} in the list as {{linked}}. It is linked to {{linked}} now.",
+      "unlinked": "LangQuest did not add {{linked}} to the list. {{name}} is not linked now."
+    },
+    "pending": "Pending"
   },
   "recording": {
     "parts": {
@@ -5083,8 +5023,6 @@
       "notOnDeviceYet": "Audio is not on this device yet.",
       "notOnDevice": "Audio is not on this device yet",
       "couldNotSeek": "Audio could not seek (code {{code}}).",
-      "rewindSource": "Rewind source 10 seconds",
-      "forwardSource": "Forward source 10 seconds",
       "playAudio": "Play audio",
       "back10Help": "Hear the last few seconds again.",
       "note": "Note",
@@ -5287,55 +5225,6 @@
       "doneAskNobodyHelp": "Finishes {{version}} without asking anyone. The team can hear it, and anyone who reviews can check it.",
       "nextCheck": "Next check",
       "checkNowHelp": "Finishes {{version}}, then opens the next check for you to do now."
-    },
-    "tray": {
-      "help": "Help",
-      "helpHint": "Key words, the study, notes and history for this passage",
-      "helpSub": "What the team knows about this passage.",
-      "keyTerms": "Key words",
-      "studyPill": "{{pattern}} study {{done}}/{{total}}",
-      "notes": "Notes",
-      "history": "History",
-      "tied": "Tied to your draft.",
-      "noTerms": "No key words in this passage.",
-      "noRendering": "No word yet",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. Tied to your draft",
-      "noLanguageRendering": "No {{language}} word yet",
-      "tiedBadge": "Tied",
-      "tying": "Tying…",
-      "tie": "Tie to your draft",
-      "recordFirst": "Record a part first; then you can tie terms to your draft.",
-      "allTerms": "All key words →",
-      "studyTitle": "{{pattern}} study · {{passage}}",
-      "openStudy": "Open the study →",
-      "anchor": {
-        "passage": "Whole passage",
-        "draft": "A draft",
-        "verse": "Verse {{verse}}",
-        "term": "Key word",
-        "study": "Study"
-      },
-      "notesEmpty": "Notes you leave here follow the passage — reviewers and the next translator will see them.",
-      "noteAdded": "Note added.",
-      "noteSheetSub": "Anchored to the whole passage. It follows the passage into reviews and later versions.",
-      "saveNote": "Save note",
-      "firstVersion": "This will be the first version.",
-      "firstRecording": "First recording.",
-      "saidInVoiceNote": "Said in a voice note.",
-      "playWhatChanged": "Play what changed in {{version}}",
-      "helpButtonHelp": "Opens key words, the study, notes and history for this passage.",
-      "termsTabHelp": "Shows the key words in this passage and how your language says them.",
-      "studyTabHelp": "Shows the study's steps. The numbers are steps done out of all.",
-      "notesTabHelp": "Shows the team's notes on this passage.",
-      "historyTabHelp": "Shows each version recorded so far, and what changed.",
-      "termHelp": "Opens this key word: what it means and how it is said.",
-      "termTiedHelp": "Tied to your draft. Opens this key word: what it means and how it is said.",
-      "tieHelp": "Marks this key word as said in your draft. A tie cannot be undone.",
-      "allTermsHelp": "Opens every key word, not only this passage's.",
-      "studyBarHelp": "How much of the study is done. It turns green when every step is.",
-      "openStudyHelp": "Opens the whole study for this passage.",
-      "addNoteHelp": "Leave a note on this passage, said or typed. It follows the passage."
     },
     "vad": {
       "recordedFor": "Recorded for {{time}}",
@@ -6332,69 +6221,31 @@
     },
     "parts": {
       "yourAnswer": "Your answer",
-      "questions": "Questions",
-      "requiredCount_one": "{{count, number}} required",
-      "requiredCount_other": "{{count, number}} required",
       "leftUnanswered": "Left unanswered:",
-      "answer": "Answer",
-      "cantAnswer": "Can't answer this?",
       "listen": "Listen",
-      "firstRecording": "First recording.",
-      "playVersion": "Play Version {{n}}",
-      "whatChanged": "What changed:",
       "playWhatChanged": "Play what changed",
-      "publishedBy": "Published by {{name}} · {{when}}",
       "asked": "{{name}} asked",
       "playDirections": "Play their directions",
       "toCompare": "{{kind}} to compare",
-      "madeForCheckBt": "Made for this check: {{into}} in the back translator's own words. Compare its meaning with the source.",
-      "madeForCheck": "Made for this check: {{into}} in the maker's own words. Compare its meaning with the source.",
       "aRecording": "a recording",
       "compareFrom": "{{who}} · from Version {{n}} · {{when}}",
       "madeFromOlder": "Made from Version {{from}} — you're reviewing Version {{now}}. Check what changed.",
       "playThe": "Play the {{what}}",
+      "playMadeFrom": "Play the {{language}} it was made from",
       "playTheRecording": "Play the recording",
       "noRecording": "No recording attached.",
       "btNote": "Back translator's note",
       "theirNote": "Their note",
       "playTheirNote": "Play their note",
-      "recordings_one": "{{count, number}} recording",
-      "recordings_other": "{{count, number}} recordings",
-      "review": "Review",
-      "playRecorded": "Play what they recorded",
-      "revised": "Revised:",
-      "kept": "Kept:",
-      "newVersionAnswered": "A new version answered it.",
-      "keptAsIs": "Kept as it is.",
-      "nothingElse": "Nothing else was said.",
-      "earlierReviews": "Earlier reviews · {{kinds}}",
-      "fromTranslator": "From the translator",
       "playNote": "Play note",
-      "teamStudy": "The team's study · {{pattern}}",
-      "notStarted": "Not started",
-      "studyIntro": "{{summary}}. What the team worked through before drafting, and what they said. Tap a step to see their answers and notes in place.",
       "openStudy": "Open the study",
-      "bg": {
-        "source": "the source",
-        "terms_one": "{{count, number}} term",
-        "terms_other": "{{count, number}} terms",
-        "notes_one": "{{count, number}} note",
-        "notes_other": "{{count, number}} notes",
-        "study": "the team's study",
-        "earlier_one": "{{count, number}} earlier review",
-        "earlier_other": "{{count, number}} earlier reviews"
-      },
       "background": "Background",
-      "stagesLabel": "Review stages",
-      "backToStage": "Back to {{stage}}",
-      "stageOf": "{{stage}}, stage {{index, number}} of {{total, number}}",
       "oneFewer": "One fewer person",
       "oneMore": "One more person",
       "people_one": "{{count, number}} person",
       "people_other": "{{count, number}} people",
       "howManyListened": "How many listened?",
-      "counterHelp": "Changes how many listened. It goes on the record with the review.",
-      "cantAnswerHelp": "Leave this question unanswered. You say why."
+      "counterHelp": "Changes how many listened. It goes on the record with the review."
     },
     "screen": {
       "notInLanguage": "This passage isn't in this language",
@@ -6422,7 +6273,6 @@
       "whoIsListening": "Who is listening?",
       "addDetails": "Add details",
       "where": "Where",
-      "versionLatest": "Version {{n}} (latest)",
       "retellingRecorded": "Retelling recorded",
       "retelling": "Retelling",
       "answerIt": "Answer it",
@@ -6446,6 +6296,11 @@
       "onRecordWithAnswer": "It goes on the record with your answer",
       "nameHearsWithAnswer": "{{name}} hears it with your answer",
       "whatShouldChange": "What should change?",
+      "goesTo": "Goes to {{name}}",
+      "goesToTitle": "Who changes it?",
+      "goesToHelp": "Opens who changes it: the translator, or whoever made what this check listens to.",
+      "goesToVersionHelp": "The translator changes the version.",
+      "goesToBtHelp": "They make it again.",
       "sayWhatTheySaidMine": "Say what they said. It goes on the record.",
       "sayWhatTheySaid": "Say what they said. {{name}} will hear it.",
       "sayInYourWordsMine": "Say it in your words. It goes on the record.",
@@ -6605,7 +6460,6 @@
       "hideNotes_other": "Hide the notes on verse {{verse}}",
       "atTime": "at {{time}}",
       "findUnderMore": "Find one under More Bibles.",
-      "noteAdded": "Note added — it follows this passage",
       "noteOnVerse": "Note on verse {{verse}}",
       "noteOnVerseAt": "Note on verse {{verse}} · at {{time}}",
       "playYourNoteAt": "Play your note at {{time}}",
@@ -6731,6 +6585,9 @@
     "listenTo": "Listen to Version {{n}}",
     "madeFrom": "Your parts were made from Version {{n}}",
     "madeFromBody": "Version {{n}} is out now, and publishing puts your {{what}} with it. Listen again and redo any part that changed.",
+    "noSource": "Waiting for {{step}}",
+    "nothingForPart": "No {{language}} for this part",
+    "feedbackFrom": "{{name}} asks for changes · {{check}}",
     "openYour": "Open your {{what}}",
     "yourWhat": "Your {{what}}, {{said}}",
     "loadingParts": "Loading your parts…",
@@ -6792,7 +6649,9 @@
       "notes": "Notes",
       "notesHint": "The team's notes on this passage.",
       "earlier": "Earlier",
-      "earlierHint": "Everything recorded for this passage so far: versions, feedback and notes."
+      "earlierHint": "Everything recorded for this passage so far: versions, feedback and notes.",
+      "dictionary": "Dictionary",
+      "dictionaryHint": "Look up words in this passage in the language's dictionaries."
     },
     "notPublished": "Not published: {{reason}}",
     "versionPublished": "Version {{n}} published.",
@@ -6857,7 +6716,8 @@
       "questions": "Question set",
       "pictures": "Pictures",
       "other": "Material",
-      "words": "Key words"
+      "words": "Key words",
+      "dictionary": "Dictionary"
     },
     "facts": {
       "oldTestament": "Old Testament",
@@ -7162,7 +7022,9 @@
       "howSays": "How {{language}} says it",
       "allHelp": "Opens the list of every key word in this language.",
       "typeHelp": "Type how {{language}} says it.",
-      "addYourWord": "Add your word"
+      "addYourWord": "Add your word",
+      "inRow": "Put the {{language}} word in this row",
+      "inRowHelp": "When you add the word, it goes in this row with these words."
     },
     "notes": {
       "noteOnRef": "Note on {{verse}}",
@@ -7255,7 +7117,20 @@
       "questionsOffHelp": "The team stops getting these questions.",
       "picturesOffHelp": "The team stops getting these pictures.",
       "questionsRowHelp": "Picks this language for the team’s questions. The line says how many questions it has.",
-      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has."
+      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has.",
+      "dictionaryGaps_one": "In {{language}}, {{name}} has {{count, number}} article. Each passage shows the articles on its verses.",
+      "dictionaryGaps_other": "In {{language}}, {{name}} has {{count, number}} articles. Each passage shows the articles on its verses.",
+      "dictionaryUseHelp": "The team gets this dictionary in this language.",
+      "dictionaryOffHelp": "The team stops getting this dictionary.",
+      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has.",
+      "titleMany": "Which languages should {{name}} be in?",
+      "useSized": "Use {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "The team gets this dictionary in each language ticked. Each phone downloads all of them.",
+      "dictionaryRowHelpMany": "Ticks this language for the team's dictionary. The line says how many articles it has and how much each phone downloads.",
+      "subMany_one": "It comes in {{count, number}} language. Tick each one {{team}}'s team knows.",
+      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows.",
+      "guideManyUseHelp": "The team gets these guides in each language ticked. Each person reads a passage's guide in a language they know.",
+      "guideRowHelpMany": "Ticks this language for the team's guides. The line says how many passages have one."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7309,6 +7184,29 @@
       "seePictures_other": "See the {{count, number}} pictures",
       "readQuestionsHelp": "Opens every question on this passage, verse by verse, each with its answer.",
       "seePicturesHelp": "Opens every picture on this passage, verse by verse, each with its title. The pictures come from the internet."
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} article",
+      "articles_other": "{{count, number}} articles",
+      "articlesSub_one": "{{count, number}} article on this passage",
+      "articlesSub_other": "{{count, number}} articles on this passage",
+      "inAll_one": "In {{count, number}} dictionary",
+      "inAll_other": "In {{count, number}} dictionaries",
+      "none": "No articles on these verses",
+      "lookUp": "Look up a word",
+      "lookUpHelp": "Opens a search of the dictionaries on this passage.",
+      "searchPlaceholder": "Type a word",
+      "searchAnother": "Look up another word",
+      "searchHelp": "Finds the words that start with or hold what you type, in every dictionary here.",
+      "openHelp": "Opens this article.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Shows every article on this passage.",
+      "verses": "Verses in this article",
+      "addWord": "Add to our key words",
+      "addWordHelp": "Makes this word one of the team's key words. The key word keeps its link to this article.",
+      "lookItUp": "Look it up",
+      "lookItUpHelp": "Opens the articles for this word in the team's dictionaries.",
+      "noArticle": "No article has this word. Tap to search."
     }
   },
   "sources": {
@@ -7331,7 +7229,8 @@
       "offline": "offline ✓",
       "audioStreams": "audio streams",
       "needsConnection": "needs connection",
-      "builtIn": "built in"
+      "builtIn": "built in",
+      "nothingHere": "nothing for this passage"
     },
     "player": {
       "couldNotPlay": "Audio could not play."
@@ -7340,7 +7239,6 @@
       "noAudioForChapter": "No audio for this chapter.",
       "noVerses": "This passage doesn't name its verses, so no Bible text can be lined up with it.",
       "moreBibles": "More Bibles",
-      "moreBiblesLabel": "More Bibles: find and add another Bible",
       "playIn": "Play the passage in {{abbr}}",
       "forwardTen": "Forward 10 seconds",
       "playingVerse": "Playing {{verse}}",
@@ -7355,11 +7253,8 @@
       "missingChapters_one": "No audio for chapter {{chapters}} in {{abbr}}.",
       "missingChapters_other": "No audio for chapters {{chapters}} in {{abbr}}.",
       "noBible": "No Bible for this passage yet.",
-      "findMore": "Find one under More Bibles.",
       "verseLabel": "Verse {{verse}}. {{text}}",
       "playsFromVerse": "Plays from this verse",
-      "keyTerm": "{{term}}, key word",
-      "keyTermTied": "{{term}}, key word, tied to your draft",
       "builtIn": "Built-in text, a last resort until your organization recommends Bibles.",
       "sharedBy": "Shared by {{org}}.",
       "copyright": "{{abbr}}: {{line}}",
@@ -7367,16 +7262,9 @@
       "termsLabel": "Open the Bible Brain terms of use",
       "chipLibrary": "library",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Text {{text}} · Audio {{audio}}",
-      "fromRecommended": "recommended",
-      "fromMine": "my Bible",
-      "fromPassage": "for this passage",
       "forwardHelp": "Skips past the next few seconds.",
       "termsHelp": "Opens Faith Comes By Hearing’s terms for using Bible Brain.",
-      "verseHelpNote": "Chooses this verse, to add a note on it.",
-      "verseHelpPlays": "Plays from this verse.",
-      "verseHelpPlaysNote": "Plays from this verse and chooses it, to add a note on it.",
-      "versionHelp": "Reads and plays the passage in this Bible."
+      "verseHelpPlays": "Plays from this verse."
     },
     "text": {
       "noBibleBrain": "Bible Brain isn't set up on this device.",
@@ -7451,12 +7339,71 @@
       "notRemoved": "Not removed. Try again.",
       "addHelp": "Adds it to your own Bibles for this language, on this device.",
       "bibleHelp": "Opens it to read and hear a chapter, before you add it.",
+      "languageHelp": "Shows the Bibles in this language.",
       "bookHelp": "Shows a chapter of this book.",
       "chapterHelp": "Shows chapter {{n, number}} to read and hear.",
       "nextChapterHelp": "Reads and plays the chapter after this one.",
       "previousChapterHelp": "Reads and plays the chapter before this one.",
       "removeHelp": "Takes it out of your Bibles on this device. You can add it again here.",
       "searchHelp": "Type a language’s name or code to find its Bibles."
+    },
+    "licence": {
+      "title": "Copyright and licence",
+      "publicDomain": "Public domain",
+      "allRightsReserved": "All rights reserved",
+      "textOwner": "Text {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Text and audio {{owner}}",
+      "read": "Read the licence",
+      "readHelp": "Opens the full text of the licence on the web.",
+      "fromHelp": "Opens the page where the publisher shares it.",
+      "fullNotice": "Full copyright notice",
+      "hideNotice": "Hide the full notice",
+      "fullNoticeHelp": "Shows the copyright notice as the publisher wrote it.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Shows who owns it and what your team may do with it.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Free to use",
+          "means": "Nobody owns the rights. Your team may read it, record it, change it and share it, for any use."
+        },
+        "cc0": {
+          "short": "Free to use, no conditions",
+          "means": "The owner gave up the rights. Your team may read it, record it, change it and share it, for any use. A credit is not necessary."
+        },
+        "by": {
+          "short": "Any use, with credit",
+          "means": "Your team may read it, record it, change it and share it, for any use. Give the owner credit with this notice."
+        },
+        "bySa": {
+          "short": "Share and change, same terms",
+          "means": "Your team may read it, record it, change it and share it. Give the owner credit with this notice. Share what you make from it under this same licence."
+        },
+        "byNd": {
+          "short": "Share it unchanged",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not share changed copies of it."
+        },
+        "byNc": {
+          "short": "Share and change, not for sale",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it."
+        },
+        "byNcSa": {
+          "short": "Share and change, not for sale, same terms",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it. Share what you make from it under this same licence."
+        },
+        "byNcNd": {
+          "short": "Share it unchanged, not for sale",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not sell it. Do not share changed copies of it."
+        },
+        "allRightsReserved": {
+          "short": "The owner keeps all rights",
+          "means": "Your team may use it in LangQuest. Ask the owner before you copy it or share it in other places."
+        },
+        "bibleBrain": {
+          "short": "Shared through Bible Brain",
+          "means": "The owner lets Bible Brain share it. Your team may read it and listen to it in LangQuest. Read the Bible Brain terms before you copy it or share it in other places."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7473,8 +7420,6 @@
     "chipHelp": "The language of their Bibles and study guides. Tap to change it.",
     "change": "Change",
     "rowHelp": "Adds this language for the team’s Bibles and guides, or takes it away. The line says what it has.",
-    "listed": "Only languages with Bibles or study guides are listed.",
-    "noMatch": "No language by that name has Bibles or study guides yet.",
     "setWords_one": "{{name}} ({{count, number}} word)",
     "setWords_other": "{{name}} ({{count, number}} words)",
     "bookNames": "Book names"
@@ -7499,6 +7444,7 @@
     "sameTime": "same time",
     "openHelp": "Its people, questions, what's on their screen and helps",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} question",
     "questionsCount_other": "{{count, number}} questions",
     "helpsCount_one": "{{count, number}} help",
@@ -7520,6 +7466,7 @@
     },
     "gone": "This is no longer one of the language's checks",
     "checkOf": "Check {{n}} · {{language}}",
+    "stepOf": "Step {{n}} · {{language}}",
     "people": "People",
     "questions": "Questions",
     "helps": "Helps",
@@ -7571,6 +7518,7 @@
     "addThisHelp": "Adds this check after the others.",
     "newCheckHelp": "A new check's name, when it is none of these.",
     "addCheckHelp": "Choose a check your organization knows, or name a new one.",
+    "addThis": "Add {{name}}",
     "draftDoneHelp": "Keeps these checks for the new language and goes back.",
     "removePersonHelp": "Takes them off this check. Add people puts them back.",
     "addPeopleHelp": "Choose who does this check. With nobody chosen, anyone can.",
@@ -7606,7 +7554,8 @@
         "guideText": "Guide text",
         "terms": "Key words",
         "notes": "Notes",
-        "earlier": "Earlier versions"
+        "earlier": "Earlier versions",
+        "dictionary": "Dictionary"
       },
       "allHidden": "All hidden",
       "onHelp": "On their screen. Tap to hide it.",
@@ -7625,7 +7574,8 @@
       "someOf": "{{n, number}} of {{total, number}}",
       "openHelp": "Opens a switch for each part of it.",
       "notesFrom": "Notes added during",
-      "earlierFrom": "Versions and feedback from"
+      "earlierFrom": "Versions and feedback from",
+      "dictionary": "Dictionary"
     },
     "peopleOpenHelp": "Opens who does this check.",
     "questionsOpenHelp": "Opens the questions they answer.",
@@ -7640,7 +7590,6 @@
     "checkedAtPickHelp": "This check listens to it.",
     "ownCheck": "A check of its own",
     "ownCheckHelp": "Adds a check right after this one that listens to it.",
-    "ownCheckName": "{{name}} check",
     "undoHelp": "Takes back your last change to the checks. Tap again to go further back.",
     "removeAsk": "Remove {{check}}?",
     "into": {
@@ -7653,6 +7602,28 @@
       "unlisted": "Not there? Use the name as you typed it.",
       "anotherHelp": "Finds another language in the language list.",
       "saved": "{{check}}: into {{language}}"
+    },
+    "madeFrom": {
+      "row": "Made from",
+      "rowHelp": "Opens what people make it from: the version, or what an earlier step made.",
+      "version": "The version",
+      "pickHelp": "People make it from this.",
+      "saved": "{{check}}: made from {{what}}",
+      "savedVersion": "{{check}}: made from the version"
+    },
+    "step": {
+      "checks": "Check something",
+      "checksHelp": "Someone listens and says if it is good.",
+      "makes": "Make something",
+      "makesHelp": "Someone makes a new recording from an earlier step, in a language you choose. It gets a check of its own."
+    },
+    "hears": {
+      "row": "What to check",
+      "rowHelp": "Opens what people check here: the version, or what an earlier step made, with the version.",
+      "pickHelp": "People check what that step made, with the version.",
+      "versionHelp": "People check the version only.",
+      "saved": "What to check: {{what}}",
+      "savedVersion": "What to check: the version"
     },
     "peopleWhenInvited": "Choose them as you invite"
   },
@@ -7707,6 +7678,7 @@
     },
     "lists": {
       "here": "Key words here",
+      "added": "Added by your team",
       "from": "From {{name}} · {{language}}",
       "words_one": "{{count, number}} word",
       "words_other": "{{count, number}} words",
@@ -8017,11 +7989,11 @@
     "available": "New version available",
     "update": "Update",
     "updateHelp": "Opens the store page for the newest version.",
-    "dismiss": "Dismiss",
-    "dismissHelp": "Hides this until a newer version comes out.",
     "required": "Please update the app",
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
+    "due": "You will be required to update on {{date}}",
+    "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },
@@ -8091,6 +8063,7 @@
     "changesWaiting_one": "{{count, number}} change waiting",
     "changesWaiting_other": "{{count, number}} changes waiting",
     "otherChanges": "Other changes",
+    "otherPeople": "Other people's work on this device",
     "recordings_one": "{{count, number}} recording",
     "recordings_other": "{{count, number}} recordings"
   },
@@ -8252,6 +8225,59 @@
       "newsTitle": "New at Bible Aquifer",
       "rowNews": "New at Bible Aquifer since your last import",
       "newsLine": "In your library · new at Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Opens the Digital Bible Library: bring in the Bibles that your organization may use there, with your organization's own DBL key.",
+      "noKeyLine": "Add your organization's DBL key",
+      "keyLine": "Key ending {{end}}",
+      "importingLine": "Importing · {{done, number}} of {{total, number}} Bibles",
+      "newsLine_one": "DBL has a newer version of {{count, number}} Bible",
+      "newsLine_other": "DBL has a newer version of {{count, number}} Bibles",
+      "newsBody": "They are ticked below. Import them to bring in the new version.",
+      "licensed": "Licensed to you",
+      "open": "Open to all",
+      "books_one": "{{count, number}} book",
+      "books_other": "{{count, number}} books",
+      "keyIntro": "Bring in the Bibles that {{org}} may use in the Digital Bible Library. Enter your organization's DBL key. LangQuest checks it with DBL and keeps it safe. Nobody can see it again.",
+      "keyWhere": "In DBL, open My account, then My organizations. Open your organization, then Roles, then Generate API key.",
+      "token": "API key",
+      "tokenHelp": "The API key that DBL made for your organization.",
+      "secret": "Secret key",
+      "secretHelp": "The secret key that DBL showed with the API key.",
+      "saveKey": "Check and save the key",
+      "saveKeyHelp": "LangQuest asks DBL if the key works, then keeps it for your organization.",
+      "savedTitle": "Key saved",
+      "keepKey": "Keep the key you have",
+      "keepKeyHelp": "Closes this form. LangQuest keeps the key it has.",
+      "refused": "DBL did not accept this key. Check both keys and try again.",
+      "badKey": "This is not a DBL key. Copy both keys from DBL again.",
+      "noKey": "Your organization has no DBL key now. Enter it again.",
+      "intro": "Tick the Bibles to bring into the library of {{org}}. LangQuest builds them on its server. Then you check them and publish them. They stay in your organization.",
+      "loading": "Asking DBL for your Bibles",
+      "none": "Your key opens no Bible text",
+      "noneSub": "Ask a Bible Society or a publisher for a license in DBL. Then come back.",
+      "search": "Find a Bible by name or language",
+      "searchHelp": "Type part of a Bible's name, its language, or who licenses it.",
+      "chosen_one": "Bibles · {{count, number}} chosen, up to {{max, number}}",
+      "chosen_other": "Bibles · {{count, number}} chosen, up to {{max, number}}",
+      "bibleHelp": "Tick it to bring this Bible into your library.",
+      "updateHelp": "This Bible is in your library. Import it again to bring in the latest version from DBL.",
+      "start_one": "Import {{count, number}} Bible",
+      "start_other": "Import {{count, number}} Bibles",
+      "pickOne": "Choose a Bible",
+      "startHelp": "LangQuest starts building the Bibles. Each takes a few minutes, and it goes on after you close this.",
+      "changeKey": "Change the key",
+      "changeKeyHelp": "Enter a new DBL key for your organization.",
+      "removeKey": "Remove the key",
+      "removeKeyHelp": "LangQuest deletes the DBL key of your organization. The Bibles you published stay in your library.",
+      "buildingBody": "LangQuest is building the Bibles on its server. You can close this, and it keeps going. Come back to publish them.",
+      "progress": "Bibles done: {{done, number}} of {{total, number}}",
+      "publishHelp": "Adds these Bibles to the library of your organization. Other organizations do not get them.",
+      "audio": "Audio",
+      "addAudio": "Add audio: {{name}}",
+      "audioHelp": "Tick it to bring in this recording with the Bible. People hear it with the text.",
+      "audioAloneHelp": "Tick it to bring in this recording. Your key opens no text of it in DBL."
     }
   },
   "moves": {
@@ -8480,15 +8506,9 @@
       "linkShared": "Link to a shared word",
       "linkSharedHelp": "Links this word to a shared word in another language.",
       "linkOwnWordHelp": "Links this word to a word that the organization shares, for example a Nepali word.",
-      "inLanguage": "Words in {{language}}",
-      "noneInLanguage": "No {{language}} word is linked to this word.",
       "linkOwn": "Link a {{language}} word",
       "linkOwnHelp": "Links one of the {{language}} key words to this word.",
-      "openLinkHelp": "Opens this link: its notes, and Remove link.",
-      "suggested": "Suggested",
-      "through": "through {{words}}",
-      "accept": "Link",
-      "acceptHelp": "Makes the link to {{word}}."
+      "openLinkHelp": "Opens this row: its words and its notes."
     },
     "pick": {
       "title": "Link {{word}} to",
@@ -8497,8 +8517,6 @@
       "none": "No word to link to."
     },
     "link": {
-      "title": "{{a}} and {{b}}",
-      "open": "Open {{word}}",
       "openHelp": "Opens the shared word: its meaning and its other links.",
       "noNotes": "No notes on this link.",
       "sayNote": "Say a note",
@@ -8508,7 +8526,7 @@
       "addNote": "Add note",
       "addNoteHelp": "Saves the note on this link.",
       "remove": "Remove link",
-      "removeHelp": "Removes the link between the two words. Its notes stay in the history."
+      "removeHelp": "Takes {{word}} out of this row. The other words stay linked. The notes stay in the history."
     },
     "toast": {
       "added": "{{word}} is added.",
@@ -8544,31 +8562,32 @@
     "orgList": "Organization list",
     "new": "New",
     "newHelp": "Adds a key word in {{language}}. Each language in the organization can link to it.",
-    "swap": "Swap the columns",
-    "swapHelp": "Puts the left language on the right, and the right language on the left.",
-    "leftTitle": "Left column",
-    "rightTitle": "Right column",
-    "leftHelp": "Chooses the language of the left column.",
-    "rightHelp": "Chooses the language of the right column.",
     "languageHelp": "Shows the {{language}} words in this column.",
     "search": "Search key words",
     "all": "All",
-    "allHelp": "Shows every word of the left column.",
+    "allHelp": "Shows every row.",
     "noLink": "No link",
-    "noLinkHelp": "Shows only the words that have no linked {{language}} word.",
+    "noLinkHelp": "Shows only the rows that have an empty column.",
     "empty": "No key words in {{language}}",
     "allLinked": "Each word has a link.",
     "openHelp": "Opens this word: its meaning, its links and the notes on them.",
     "plus": "Link a {{language}} word to {{word}}",
     "plusHelp": "Links a {{language}} word to this word, or adds a new one.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Find a word",
     "findOrAdd": "Find or add a word",
     "linkHelp": "Links this word to {{word}}.",
     "unlinkHelp": "Removes the link to {{word}}.",
     "add": "Add \"{{word}}\"",
     "addHelp": "Adds the word in {{language}} and links it to {{word}}.",
-    "noWords": "No {{language}} words yet."
+    "noWords": "No {{language}} words yet.",
+    "columnTitle": "Column {{n}}",
+    "columnHelp": "Chooses the language of this column. A language that is in another column changes places with this one.",
+    "addColumn": "Add a column",
+    "addColumnHelp": "Adds a column for one more language.",
+    "removeColumn": "Remove this column",
+    "removeColumnHelp": "Removes this column from the table. The words do not change.",
+    "inRows": "In {{n}} rows",
+    "inRowsHelp": "The number shows how many rows have this word."
   },
   "orgRemove": {
     "button": "Remove organization",
@@ -8591,5 +8610,79 @@
     "restoreHelp": "Brings the language back for everyone, as it was.",
     "removedHelp": "The languages an admin removed. Tap one to open it. An admin can restore it.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Languages I know",
+    "help": "Helps and Bibles in these languages come first when you review.",
+    "add": "Add {{name}}",
+    "addHelp": "Adds this language to the languages you know.",
+    "remove": "Remove {{name}}",
+    "removeHelp": "Takes this language off the list.",
+    "other": "Other languages",
+    "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
+  },
+  "contentTypes": {
+    "section": "Offline",
+    "title": "What phones may download for offline",
+    "none": "Online only",
+    "helpOrg": "Opens the types of reference material phones in every language may download for offline. Online, people can open all of it.",
+    "helpLanguage": "Opens the types of reference material this team's phones may download for offline. Online, people can open all of it.",
+    "subOrg": "People choose from these types when they download for offline. Online, every type still opens. A type turned off here is off in every language.",
+    "subLanguage": "People choose from these types when they download for offline. Online, every type still opens. Turning a type off stops new downloads; what a phone has stays.",
+    "offByOrg": "Turned off by {{organization}}",
+    "lockedHelp": "The organization turned this type off, so a language cannot turn it on.",
+    "switchHelp": "Lets phones download this type for offline, or stops new downloads of it. What a phone has stays, and online it still opens.",
+    "savedOn": "{{type}}: phones may download it for offline",
+    "savedOff": "{{type}}: no new offline downloads",
+    "name": {
+      "bibleText": "Bible text",
+      "bibleAudio": "Bible audio",
+      "guides": "Study guides",
+      "helps": "Notes and dictionaries",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Bibles to read",
+      "bibleAudio": "Bibles to listen to",
+      "guides": "Guides with their pictures and recordings",
+      "helps": "Study notes, questions, dictionaries and key words",
+      "videos": "Videos in guides and dictionaries"
+    }
+  },
+  "contentList": {
+    "title": "Reference material to include",
+    "working": "Working out what else can come…",
+    "none": "These passages have no reference material to download.",
+    "onlineOnly": "Plays online only",
+    "notThere": "Not on {{name}}'s phone",
+    "partThere": "{{name}}'s phone has {{there}} of {{size}}",
+    "needsConnection": "Needs a connection",
+    "here": "On this device",
+    "unknown": "Size not known yet",
+    "about": "About {{size}}",
+    "each": {
+      "show": "Show each one",
+      "hide": "Hide each one",
+      "help": "Shows each one with its own size and switch, or folds them under the total."
+    },
+    "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
+    "allOff": "Your next download starts with all of these off too, and passages you work on download with their recordings only.",
+    "change": {
+      "button": "What it includes",
+      "help": "Opens the list of what these passages keep on this device, to add to it or remove from it.",
+      "title": "What {{name}} includes",
+      "body": "What you turn on downloads now. What you turn off is no longer kept, so this device can clear it.",
+      "saveHelp": "Saves the list. What you added downloads, and what you removed is no longer kept.",
+      "saved": "Saved. This device is updating what it keeps."
+    },
+    "mine": {
+      "title": "What your passages take along",
+      "body": "Passages you work on download for offline with: {{types}}.",
+      "bodyNone": "Passages you work on download for offline with their recordings only.",
+      "change": "Change what comes",
+      "help": "Opens the switches for what downloads for offline with the passages you work on.",
+      "sub": "Passages asked of you, and those you worked on, download for offline by themselves. They take along what is on here, and the next download's list starts from it. Online, all of it still opens.",
+      "note": "A book you already downloaded keeps its own list. Change it on the book."
+    }
   }
 }

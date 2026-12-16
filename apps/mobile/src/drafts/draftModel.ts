@@ -7,7 +7,7 @@
 // Pure: the hook in useDraft.ts reads and writes AsyncStorage with these.
 
 /** What is being made: one draft per maker, per thing. */
-export type DraftKind = 'note' | 'review' | 'publish' | 'bt' | 'word' | 'editor' | 'newLanguage';
+type DraftKind = 'note' | 'review' | 'publish' | 'bt' | 'word' | 'editor' | 'newLanguage';
 
 /**
  * A draft's storage key. `actorId` is in every key: account deletion removes
@@ -65,4 +65,33 @@ export function isNoteDraft(x: unknown): x is NoteDraft {
 /** Any plain object: for drafts whose screen checks the fields it reads. */
 export function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+// ---- small guards for a stored draft (editorDrafts.ts, a new language's, a review's) ----
+// Functions, not arrow constants: the web bundle exports a constant through a getter, a few dozen bytes each.
+
+export function isString(x: unknown): x is string {
+  return typeof x === 'string';
+}
+
+export function isStringOrNull(x: unknown): x is string | null {
+  return x === null || typeof x === 'string';
+}
+
+export function isBool(x: unknown): x is boolean {
+  return typeof x === 'boolean';
+}
+
+/** A list each of whose items passes `guard`. */
+export function listOf(guard: (y: unknown) => boolean): (x: unknown) => boolean {
+  return (x) => Array.isArray(x) && x.every(guard);
+}
+
+export function isStringList(x: unknown): boolean {
+  return Array.isArray(x) && x.every(isString);
+}
+
+/** An object each of whose values passes `guard`. */
+export function recordOf(guard: (y: unknown) => boolean): (x: unknown) => boolean {
+  return (x) => isRecord(x) && Object.values(x).every(guard);
 }

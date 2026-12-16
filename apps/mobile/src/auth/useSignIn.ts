@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AuthResult } from './signInFlow';
 
 /**
@@ -22,4 +22,24 @@ export function useAuthStep(): { busy: boolean; error: string; checkEmail: boole
     }
   }
   return { busy, error, checkEmail, run };
+}
+
+/**
+ * The time now, ticking each second until `until`, then still: the count
+ * down to when a pattern may be drawn again after too many tries (the app
+ * lock, and signing back in with a pattern).
+ */
+export function useNow(until: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until <= Date.now()) return;
+    setNow(Date.now());
+    const tick = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (at >= until) clearInterval(tick);
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [until]);
+  return now;
 }

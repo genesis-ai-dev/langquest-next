@@ -9,8 +9,8 @@ import {
 import type { SharedItem } from '../src/library/model';
 import type { GuideSet, SetMember } from '../src/reference/guideSets';
 import {
-  familyItems, guidesArriving, helpItems, helpSections, inLibrary, matchesHelpItem, matchesWords, relatedItems, relatedLinks, relatedMember,
-  searchHelps, turnOnSay, turnOnWith, type HelpItem, type HelpItemsInput
+  familyItems, guidesArriving, helpItems, helpSections, inLibrary, matchesHelpItem, matchesWords, plainName, relatedItems, relatedLinks, relatedMember,
+  searchHelps, setsFollowing, switchAction, turnOnSay, turnOnWith, type HelpItem, type HelpItemsInput
 } from '../src/reference/helpItemsModel';
 
 const H = (c: string) => c.repeat(64);
@@ -84,10 +84,23 @@ describe('what can help a language\'s team', () => {
     expect(out.find((h) => h.name === 'Examples of notes')!.on).toBe(true);
   });
 
-  it('holds the FIA set back while shared documents are still arriving, and its members with it', () => {
-    const out = helpItems(input({ guidesIncoming: true }));
-    expect(out.map((h) => h.name)).toEqual(['Aardvark notes', 'Examples of notes']);
-    expect(out.some((h) => h.set)).toBe(false);
+  // FIA was missing from Reference material for minutes while a thousand shared Bibles came (Carl, 2026-12-10).
+  it('shows the FIA the library has while shared documents are still arriving, to be changed once they are in', () => {
+    const set = helpItems(input({ guidesIncoming: true })).find((h) => h.set)!;
+    expect(set).toMatchObject({ name: 'FIA study guides', on: true, waits: true });
+    // One language of it alone is not a set yet: its own row, waiting all the same, or a tap would turn it off without asking which language.
+    const { view } = world();
+    const one = helpItems(input({ items: ['aa', 'sub.langquest.fia.eng'].map(view), guidesIncoming: true }));
+    expect(one.map((h) => [h.name, h.on, !!h.waits])).toEqual([['Aardvark notes', true, false], ['FIA study guides (English)', true, true]]);
+    expect(helpItems(input()).some((h) => h.waits)).toBe(false);
+  });
+
+  it('holds back a set only others share until every language of it is in', () => {
+    const others = [shared('fia.eng', 'FIA study guides (English)', H('1')), shared('fia.hin', 'FIA study guides (Hindi)', H('5'))];
+    const { view } = world();
+    const items = ['ex', 'aa'].map(view);
+    expect(helpItems(input({ items, others, guidesIncoming: true })).map((h) => h.name)).toEqual(['Aardvark notes', 'Examples of notes']);
+    expect(helpItems(input({ items, others })).some((h) => h.set)).toBe(true);
   });
 
   it('offers another organization\'s guide only in the team\'s language or the reader\'s, and never turned on', () => {
@@ -103,6 +116,17 @@ describe('what can help a language\'s team', () => {
     const theirs = out.filter((h) => h.shared);
     expect(theirs.map((h) => h.name)).toEqual(['Their French guide']);
     expect(theirs[0]).toMatchObject({ on: false, from: 'Other', itemId: null, key: 'shared:other/x.fra' });
+  });
+
+  it('offers a shared guide by its languoid too: Aquifer\'s Traditional Chinese to a team that reads Mandarin', () => {
+    // decision 2026-12-07-imported-material-links-to-its-languoid
+    const others = [shared('x.zht', 'Their Chinese guide', H('8'), 'other'), shared('x.old', 'Their older Chinese guide', H('9'), 'other')];
+    const guides: Record<string, LibraryDoc> = {
+      [H('8')]: { ...fia('zht', 3), pattern: undefined, title: 'Their Chinese guide', languoid: { id: '00000000-0000-4000-8000-000000000c01', code: 'cmn' } },
+      [H('9')]: { ...fia('zht', 3), pattern: undefined, title: 'Their older Chinese guide' }
+    };
+    const out = helpItems(input({ others, doc: (h) => (h ? guides[h] ?? docs[h] ?? null : null), reads: 'cmn' }));
+    expect(out.filter((h) => h.shared).map((h) => h.name)).toEqual(['Their Chinese guide']);
   });
 
   it('skips shared notes (only Bibles and guides are shared in) and documents not yet here', () => {
@@ -266,6 +290,35 @@ describe('FIA\'s key words beside its guides', () => {
     expect(turnOnSay('n', 'note', { org: false, language: 'hidden', effective: null })).toEqual({ itemId: 'n', state: 'inherit' });
     expect(turnOnSay('b', 'source', { org: false, language: 'hidden', effective: null })).toEqual({ itemId: 'b', state: 'recommended' });
     expect(turnOnSay('b', 'source', { org: true, language: 'hidden', effective: null })).toEqual({ itemId: 'b', state: 'inherit' });
+  });
+
+  it('switches an item off as its switch does: a Bible or key-word list only the language chose follows the organization again, else it is hidden here', () => {
+    const off = { org: false, language: null, effective: null };
+    expect(switchAction(help('w', { kind: 'words', on: true }), off)).toBe('inherit');
+    expect(switchAction(help('w', { kind: 'words', on: true }), { ...off, org: true })).toBe('hide');
+    expect(switchAction(help('n', { on: true }), off)).toBe('hide');
+    // On, as turnOnSay says it.
+    expect(switchAction(help('w', { kind: 'words' }), { ...off, language: 'hidden' })).toBe('recommend');
+    expect(switchAction(help('n'), { ...off, language: 'hidden' })).toBe('inherit');
+    expect(switchAction(help('b', { kind: 'source' }), off)).toBe('recommend');
+  });
+
+  it('moves a set the team has in one language into the new main language, and leaves one offered in several as it is', () => {
+    const reg = (value: boolean) => ({ value, hlc: '000000000000001:000000:d', eventId: 'e' });
+    const words = setOf('lq|FIA|words', ['eng', 'fra', 'hin']);
+    const recs = { 'm.eng': reg(true) };
+    expect(setsFollowing([words], recs, null, 'fra', 'eng')).toEqual([{ set: words, member: words.members[1] }]);
+    // The same main language, or one the set does not have: nothing moves.
+    expect(setsFollowing([words], recs, null, 'eng', 'eng')).toEqual([]);
+    expect(setsFollowing([words], recs, null, 'swa', 'eng')).toEqual([]);
+    // A set chosen in no language stays off; one offered in two keeps both.
+    expect(setsFollowing([words], undefined, null, 'fra', 'eng')).toEqual([]);
+    expect(setsFollowing([words], { ...recs, 'm.fra': reg(true) }, null, 'hin', 'eng')).toEqual([]);
+  });
+
+  it('names a help without the team\'s language', () => {
+    expect(plainName('FIA key words (English)', 'English')).toBe('FIA key words');
+    expect(plainName('(English)', 'English')).toBe('(English)');
   });
 
   it('shows FIA\'s key words off once the language hides every language of them', () => {

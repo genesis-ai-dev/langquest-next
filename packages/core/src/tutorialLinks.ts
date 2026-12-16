@@ -25,7 +25,7 @@ export interface AppBuildInfo {
   updatedAt?: number;
 }
 
-export interface TutorialLink {
+interface TutorialLink {
   tutorial: string;
   sha256: string;
   youtube: boolean;

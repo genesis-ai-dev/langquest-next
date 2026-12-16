@@ -2,7 +2,10 @@
 // phones keep no copy of it. Adding a language offers what matches its name,
 // and a language's page links one added unlinked (v1.LanguageCodeSet). Lists
 // that offer only some languages (Bibles, guides) use it too, with what each
-// has (reference/useOfferedLanguageSearch.ts).
+// has (reference/useOfferedLanguageSearch.ts). A search of the whole list
+// ends with "Not found? Ask to add it" (languoidRequestModel.ts): the language
+// goes into the list at once, marked pending, and is picked.
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -13,6 +16,7 @@ import { hitLine, type LanguoidHit } from './languoidModel';
 import { C, space } from '../ui/theme';
 import { LANGUOID_RESULTS } from './languoidModel';
 import type { LanguoidSearch } from './useLanguoids';
+import { LanguoidAsk } from './lazyLanguoidAsk';
 
 /**
  * The matches to pick from, or the one picked with a way to change it.
@@ -26,17 +30,30 @@ export function LanguoidPicker(props: {
   unlisted: string; unreachable: string; noMatch?: string; detail?: (hit: LanguoidHit) => string | null;
 }) {
   const { search, picked } = props;
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { setAsking(false); }, [search.query]);
   const line = (h: LanguoidHit) => [hitLine(h), props.detail?.(h)].filter(Boolean).join(' · ');
+  // A language someone asked LangQuest to add, not checked yet: anyone may link to it, marked so.
+  const pending = (h: LanguoidHit) => (h.pending ? { badge: t('languoid.pending'), badgeTone: 'amber' as const } : {});
   if (picked) {
     return (
       <View style={{ gap: space.xs }}>
         <SectionLabel label={t('languoid.picker.inList')} />
         <Group>
-          <Row icon="globe" label={picked.name} sub={line(picked)} last right={<SmallBtn label={t('languoid.picker.change')} help={t('languoid.picker.changeHelp')} onPress={() => props.onPick(null)} />} />
+          <Row icon="globe" label={picked.name} sub={line(picked)} last {...pending(picked)}
+            right={<SmallBtn label={t('languoid.picker.change')} help={t('languoid.picker.changeHelp')} onPress={() => props.onPick(null)} />} />
         </Group>
       </View>
     );
   }
+  if (asking && search.query.length >= 2) {
+    return <LanguoidAsk name={search.query} onCancel={() => setAsking(false)} onSent={(h) => { setAsking(false); props.onPick(h); }} />;
+  }
+  const ask = search.requestable ? (
+    <Group>
+      <Row icon="send" label={t('languoid.request.row', { name: search.query })} last help={t('languoid.request.rowHelp')} onPress={() => setAsking(true)} />
+    </Group>
+  ) : null;
   if (search.status === 'idle') return null;
   if (search.status === 'unreachable') {
     return (
@@ -47,7 +64,12 @@ export function LanguoidPicker(props: {
     );
   }
   if (search.status === 'none') {
-    return <Text style={txt.smMuted}>{`${props.noMatch ?? t('languoid.picker.noMatch')} ${props.unlisted}`}</Text>;
+    return (
+      <View style={{ gap: space.xs }}>
+        <Text style={txt.smMuted}>{`${props.noMatch ?? t('languoid.picker.noMatch')} ${props.unlisted}`}</Text>
+        {ask}
+      </View>
+    );
   }
   // While a search runs, a card with a spinner leads the list, over the last matches until the new ones come.
   const searching = search.status === 'searching';
@@ -64,13 +86,14 @@ export function LanguoidPicker(props: {
           {search.hits.map((h, i) => (
             <HelpRow key={h.id} of="languoid.hit">
               <Row icon="globe" label={h.name} sub={line(h)} highlight={search.query} role="radio" selected={false} last={i === n - 1}
-                help={t('languoid.picker.pickHelp')} onPress={() => props.onPick(h)} />
+                help={t('languoid.picker.pickHelp')} {...pending(h)} onPress={() => props.onPick(h)} />
             </HelpRow>
           ))}
         </ScrollView>
       </Group>
       {!searching && n >= LANGUOID_RESULTS ? <Text style={txt.smMuted}>{t('languoid.picker.closest', { count: LANGUOID_RESULTS })}</Text> : null}
       {n ? <Text style={txt.smMuted}>{props.unlisted}</Text> : null}
+      {searching ? null : ask}
     </View>
   );
 }

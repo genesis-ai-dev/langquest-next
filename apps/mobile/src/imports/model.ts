@@ -2,10 +2,10 @@
 // Reference Material page shows them: which languages an importer offers,
 // where the latest run stands, and the line under its row. Pure.
 import { t } from '../i18n';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 
 /** What the server last found new at the source, by part (for FIA, a language): guides added, and guides at a new version. */
-export type SourceNews = Record<string, { added: number; updated: number }>;
+type SourceNews = Record<string, { added: number; updated: number }>;
 
 /** An importer LangQuest turned on for the organization, with what is new at its source since the last published import. */
 export interface Importer { importer: string; source: string; granted_at: string; checked_at?: string | null; found?: SourceNews | null }
@@ -14,13 +14,13 @@ export interface Importer { importer: string; source: string; granted_at: string
 export interface ImportedItem { itemId: string; kind: 'material'; name: string; description: string; docHash: string; count: number; language: string }
 
 /** Where a run stands, worked out on the server from its times. */
-export type RunState = 'waiting' | 'importing' | 'ready' | 'published' | 'failed' | 'withdrawn';
+type RunState = 'waiting' | 'importing' | 'ready' | 'published' | 'failed' | 'withdrawn';
 
 export interface ImportRun {
   id: string;
   importer: string;
   source: string;
-  options: { languages?: string[] };
+  options: { languages?: string[]; entries?: string[] };
   state: RunState;
   requestedAt: string;
   startedAt: string | null;
@@ -37,7 +37,7 @@ export interface ImportRun {
  * repository's folders, October 2026). English first; the run tells the
  * admin if one has gone.
  */
-export const FIA_LANGUAGES = ['eng', 'apd', 'arb', 'bis', 'fas', 'fra', 'hau', 'hin', 'ind', 'nep', 'por', 'rus', 'spa', 'swh', 'tpi', 'zhs', 'zht'] as const;
+const FIA_LANGUAGES = ['eng', 'apd', 'arb', 'bis', 'fas', 'fra', 'hau', 'hin', 'ind', 'nep', 'por', 'rus', 'spa', 'swh', 'tpi', 'zhs', 'zht'] as const;
 
 /** A language's name in the language showing, Aquifer's codes for Chinese too. */
 export const importLanguageName = (code: string): string => languageLabel(code);
@@ -51,7 +51,7 @@ export const importLanguageName = (code: string): string => languageLabel(code);
 export const AOSN_LANGUAGES = ['eng', 'arb', 'fra', 'hin', 'ind', 'por', 'rus', 'spa', 'swh', 'zht'] as const;
 
 /** The languages an importer offers. */
-export const importLanguages = (importer: string): readonly string[] => (importer === 'aquifer-notes' ? AOSN_LANGUAGES : FIA_LANGUAGES);
+const importLanguages = (importer: string): readonly string[] => (importer === 'aquifer-notes' ? AOSN_LANGUAGES : FIA_LANGUAGES);
 
 /** The languages to offer, English first and the rest by name. */
 export function languageChoices(importer: string): { code: string; name: string }[] {
@@ -59,16 +59,14 @@ export function languageChoices(importer: string): { code: string; name: string 
   return [first!, ...rest.sort((a, b) => a.name.localeCompare(b.name))];
 }
 
-/** FIA's languages to offer, English first and the rest by name. */
-export const fiaLanguageChoices = () => languageChoices('fia');
-
-/** The library item a language of an import becomes (server/publisherImport.ts makes the same ids). */
+/** The library item a language of an import becomes (server/fiaAquifer.ts and server/aquiferNotes.ts make the same ids). */
 export const importedItemId = (importer: string, lang: string): string => (importer === 'aquifer-notes' ? `aosn.${lang}` : `fia.${lang}`);
 
 /** The importer's name in a row or a title ("FIA", "Aquifer Open Study Notes"). */
 export function importerName(importer: string): string {
   if (importer === 'fia') return t('imports.fia.name');
   if (importer === 'aquifer-notes') return t('imports.notes.name');
+  if (importer === 'dbl') return t('imports.dbl.name');
   return importer;
 }
 
@@ -88,6 +86,7 @@ export function importerTexts(importer: string, org: string): { intro: string; l
 
 /** What one item a run made holds: FIA's guides, a set's notes, or its people. */
 export function importedLine(it: Pick<ImportedItem, 'itemId' | 'count'>): string {
+  if (it.itemId.startsWith('dbl.')) return t('imports.dbl.books', { count: it.count });
   if (it.itemId.startsWith('aosn-people.')) return t('imports.ready.people', { count: it.count });
   if (it.itemId.startsWith('aosn.')) return t('reference.notesCount', { count: it.count });
   return t('imports.ready.guides', { count: it.count });

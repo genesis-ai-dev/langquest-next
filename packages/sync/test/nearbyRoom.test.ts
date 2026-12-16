@@ -133,8 +133,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
 
     /** A's three recordings, which B (once it keeps their passage) needs; neither phone has any in holdings, as when the server has them. */
-    const keptFromA = async () => {
-      const [a, b] = await rooms(2, [WIFI, WIFI]);
+    const keptFromA = async (oa: Parameters<typeof roomFor>[3] = WIFI, ob = oa) => {
+      const [a, b] = await rooms(2, [oa, ob]);
       const hashes: string[] = [];
       for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
       for (const r of [a!, b!]) r.phone.files.held = async () => [];
@@ -178,6 +178,36 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       const sessions = air.pipes.length;
       for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
       expect(air.pipes.length).toBe(sessions);
+    });
+
+    // 2026-12-07 (LAN-388): recording cuts the session under way, and the phone recording counted the pair as up to date.
+    // Only its teammate met again, and where the tags said the recording phone connects, only after `waitToConnectMs`.
+    it.each(['sender', 'receiver'] as const)('a session cut because the %s began recording is met again by the tags, and the rest come', async (who) => {
+      // The phone that does not record waits an hour before it connects where it is not the lower tag, so in one of the two
+      // cases only the recording phone can bring the two together again soon: it must count the cut too.
+      const waitLong = { ...WIFI, room: { ...WIFI.room, tunables: { waitToConnectMs: 60 * 60_000 } } };
+      const { a, b, hashes } = who === 'sender' ? await keptFromA(WIFI, waitLong) : await keptFromA(waitLong, WIFI);
+      const recorder = who === 'sender' ? a : b;
+      // B gains a file of its own too, so either phone has a reason to meet now, and the lower tag connects at once.
+      shelf.set(`${b.phone.who.deviceId}/f00e`, new Uint8Array([2]));
+      b.phone.files.here.add('f00e');
+      const landed = b.phone.files.landed.bind(b.phone.files);
+      let cut = false;
+      b.phone.files.landed = async (file, staging, size) => {
+        await landed(file, staging, size);
+        if (!cut) {
+          cut = true;
+          await recorder.room.hold(true);
+        }
+      };
+      for (let i = 0; i < 40 && !cut; i++) await turn(air, time, [a, b]);
+      expect(cut).toBe(true);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(false);
+      await recorder.room.release();
+      // A few minutes at most: the back-off, never the hour a phone that is not the lower tag waits before it connects.
+      for (let i = 0; i < 90 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
     });
 
     it('a pair whose link goes before anything moves tries a few times, backed off, then waits for its summaries', async () => {
@@ -585,6 +615,54 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
+  // 2026-12-10, Carl's test of two Android tablets: the header's button said "needs you" a few times and then stopped by
+  // itself. A phone's salt turns every few minutes and at each start of Find; a teammate listening in bursts at "Up to
+  // date" echoes the new salt only at its next burst. The wait before a tap counted from when the teammate was first heard,
+  // long before, so "A teammate may be nearby" came at once for a teammate met minutes ago, and went with its next echo.
+  describe('a teammate that answered, whose echo lapses as this phone\'s salt turns', () => {
+    const LONG = { room: { idleLimitMs: Number.POSITIVE_INFINITY } };
+
+    /** Ana and Sam meet and are up to date, heard well past `tapAfterMs`; then Sam's phone stops hearing Ana's and her salt turns twice. */
+    const lapsed = async () => {
+      const [a, b] = await rooms(2, [LONG, LONG]);
+      await unit(a!.phone, 'a1');
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      const sam = (shown(a!) as { seen: readonly { tag: string }[] }).seen[0]!.tag;
+      const hear = b!.room['found'];
+      b!.room['found'] = () => undefined;
+      air.rotate(a!.radio.name);
+      air.rotate(a!.radio.name);
+      return { a: a!, b: b!, sam, hearAgain: () => { b!.room['found'] = hear; } };
+    };
+    const offered = (r: TestRoom) => r.events.some((e) => e.t === 'maybe');
+    const shows = (r: TestRoom, tag: string) => (shown(r) as { seen: readonly { tag: string }[] }).seen.some((s) => s.tag === tag);
+
+    it('is offered no tap and still shows until it echoes the new salt', async () => {
+      const { a, b, sam, hearAgain } = await lapsed();
+      // A minute and more with no echo of Ana's current or previous salt, as a teammate's minute between bursts.
+      for (let i = 0; i < 40; i++) {
+        await turn(air, time, [a, b]);
+        expect(offered(a)).toBe(false);
+        expect(shows(a, sam)).toBe(true);
+      }
+      hearAgain();
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(false);
+      expect(shows(a, sam)).toBe(true);
+      expect(air.pipes.length).toBe(1);
+    });
+
+    it('is offered a tap once it has not echoed for tapAfterLapseMs', async () => {
+      const { a, b } = await lapsed();
+      const from = time.now();
+      for (let i = 0; i < 200 && !offered(a); i++) await turn(air, time, [a, b]);
+      expect(offered(a)).toBe(true);
+      expect(time.now() - from).toBeGreaterThanOrEqual(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs - 4_000);
+      expect(time.now() - from).toBeLessThan(NEARBY_ROOM_DEFAULTS.tapAfterLapseMs + 6_000);
+    });
+  });
+
   it('refreshes the scan response every tick with a new mask, never repeated under a salt', async () => {
     const [a] = await rooms(1);
     for (let i = 0; i < 300; i++) await a!.room.tick(time.now() + i);
@@ -697,24 +775,75 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect([...x!.events, ...y!.events].some((e) => e.t === 'maybe')).toBe(false);
     });
 
-    it('an iPhone leaves an Android to connect, and connects itself after the wait when the Android cannot read its name', async () => {
+    // 2026-12-11: the wait was the 20 seconds two phones going by tag wait, so an Android only busy, or listening in bursts,
+    // was often connected to as well. An iPhone now waits `waitForAndroidMs` for an Android.
+    it('an iPhone leaves an Android to connect, and connects itself after the longer wait when the Android cannot read its name', async () => {
       const [android, iphone] = await rooms(2, [{ knobs: { noNameRead: true } }, NAMED]);
       await unit(android!.phone, 'a1');
       await unit(iphone!.phone, 'i1');
-      // The Android, hearing it alone, leaves it to connect; the iPhone, echoed, waits first for the Android.
-      for (let i = 0; i < 4; i++) await turn(air, time, [android!, iphone!]);
+      // The Android, hearing it alone, leaves it to connect; the iPhone, echoed, waits first for the Android, past the wait by tag.
+      const from = time.now();
+      await until([android!, iphone!], () => air.pipes.length > 0 || time.now() - from >= 60_000, 40);
       expect(air.pipes).toEqual([]);
       await until([android!, iphone!], () => air.pipes.length > 0, 40);
       expect(air.pipes[0]?.from).toBe(iphone!.radio.name);
+      expect(time.now() - from).toBeGreaterThanOrEqual(90_000);
       for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
       expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
     });
 
-    it('an Android echoes an iPhone heard by its advert alone, and the iPhone connects once echoed, with no tap', async () => {
+    it('two iPhones going by tag still wait only the shorter time', async () => {
+      const LONG = { ...NAMED, room: { tunables: { waitForAndroidMs: 60 * 60_000 } } };
+      const [x, y] = await rooms(2, [LONG, LONG]);
+      // The one that is to connect never can: the other waits the wait by tag, and connects itself.
+      let first: string | null = null;
+      for (const r of [x!, y!]) {
+        const openPipe = r.radio.openPipe.bind(r.radio);
+        r.radio.openPipe = (...to) => {
+          first ??= r.radio.name;
+          return first === r.radio.name ? Promise.reject(new Error('nobody there')) : openPipe(...to);
+        };
+      }
+      await unit(x!.phone, 'x1');
+      await unit(y!.phone, 'y1');
+      const from = time.now();
+      await until([x!, y!], () => air.pipes.length > 0, 30);
+      expect(first).not.toBeNull();
+      expect(air.pipes[0]?.from).not.toBe(first);
+      expect(time.now() - from).toBeLessThan(60_000);
+    });
+
+    // The time a phone began to wait was kept after the Android connected, so the next wait for it was over before it began.
+    it('an iPhone waits afresh for an Android that connected to it before', async () => {
+      const knobs: MemoryRadioKnobs = { noNameRead: true };
+      const [android, iphone] = await rooms(2, [{ knobs }, NAMED]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      // The iPhone begins to wait; then the Android reads its name and connects.
+      for (let i = 0; i < 4; i++) await turn(air, time, [android!, iphone!]);
+      expect(air.pipes).toEqual([]);
+      knobs.noNameRead = false;
+      await until([android!, iphone!], () => air.pipes.length > 0, 20);
+      expect(air.pipes[0]?.from).toBe(android!.radio.name);
+      // Long after, the iPhone has something new, and the Android cannot read its name again.
+      for (let i = 0; i < 60; i++) await turn(air, time, [android!, iphone!]);
+      expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
+      knobs.noNameRead = true;
+      for (let i = 0; i < 20; i++) await turn(air, time, [android!, iphone!]);
+      const pipes = air.pipes.length;
+      await unit(iphone!.phone, 'i2');
+      const from = time.now();
+      await until([android!, iphone!], () => air.pipes.length > pipes, 80);
+      expect(air.pipes[pipes]?.from).toBe(iphone!.radio.name);
+      expect(time.now() - from).toBeGreaterThanOrEqual(90_000);
+    });
+
+    // The iPhone cannot know its name did not come whole, so it waits for this Android as for any (2026-12-11).
+    it('an Android echoes an iPhone heard by its advert alone, and the iPhone connects after its wait for an Android, with no tap', async () => {
       const [android, iphone] = await rooms(2, [{}, IPHONE]);
       await unit(android!.phone, 'a1');
       await unit(iphone!.phone, 'i1');
-      await until([android!, iphone!], () => air.pipes.length > 0, 20);
+      await until([android!, iphone!], () => air.pipes.length > 0, 60);
       expect(air.pipes[0]?.from).toBe(iphone!.radio.name);
       for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
       expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
@@ -951,7 +1080,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       const [android, iphone] = await rooms(2, [{ room: OPEN }, { ...IPHONE, room: OPEN }]);
       await unit(android!.phone, 'a1');
       await unit(iphone!.phone, 'i1');
-      for (let i = 0; i < 40 && air.pipes.length === 0; i++) await turn(air, time, [android!, iphone!]);
+      // The iPhone, its name not come whole, connects after its wait for an Android (`waitForAndroidMs`).
+      for (let i = 0; i < 70 && air.pipes.length === 0; i++) await turn(air, time, [android!, iphone!]);
       for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
       expect(air.pipes.length).toBe(1);
       expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
@@ -1300,6 +1430,25 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       }
       expect(ticks).toBe(quiet);
       expect(busy.pipes.every((p) => p.pair.sent.b.opening === 0 && p.pair.sent.b.frames.length === 0)).toBe(true);
+    });
+
+    // The audit of 2026-12-11: each connection that said nothing held a session of its own, with no limit to how many.
+    it('holds only so many connections that have not opened, and closes the rest unanswered', async () => {
+      const [a] = await rooms(1, [{ room: { tunables: { strangersMax: 3 } } }]);
+      await turn(air, time, [a!]);
+      const stranger = air.radio('stranger');
+      // None of them says a word, so each waits out its reply time.
+      for (let i = 0; i < 10; i++) await stranger.openPipe(a!.radio.name, a!.radio.salt!, 0);
+      await Promise.resolve();
+      expect(air.pipes).toHaveLength(10);
+      expect(air.pipes.map((p) => p.pair.closedBy.b)).toEqual([false, false, false, true, true, true, true, true, true, true]);
+      // Once those went, the next is heard again.
+      for (let i = 0; i < 20 && air.pipes.slice(0, 3).some((p) => !p.pair.closedBy.b); i++) await turn(air, time, [a!]);
+      expect(air.pipes.slice(0, 3).every((p) => p.pair.closedBy.b)).toBe(true);
+      await stranger.openPipe(a!.radio.name, a!.radio.salt!, 0);
+      await Promise.resolve();
+      expect(air.pipes.at(-1)!.pair.closedBy.b).toBe(false);
+      await a!.room.stop();
     });
 
     it('stops at the run limit even during a session', async () => {

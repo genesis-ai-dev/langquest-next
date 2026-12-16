@@ -682,7 +682,12 @@
     },
     "progress": {
       "none": "لا توجد مقاطع بعد",
-      "line": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_zero": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_one": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_two": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_few": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_many": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_other": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
       "recorded": "مُسجَّل",
       "done": "مكتمل",
       "label": "التقدّم",
@@ -1186,7 +1191,6 @@
       "ownList": "قائمتك الخاصة"
     },
     "reference": "{{book}} {{place}}",
-    "bookChapter": "{{book}} {{chapter}}",
     "kinds": {
       "peer": {
         "step": "فحص الزملاء",
@@ -1493,14 +1497,7 @@
       "keepItHelp": "يُبقي ما يترجمونه الآن، ويعود."
     },
     "media": {
-      "both": "صوت ونص",
-      "audio": "صوت",
-      "text": "نص",
-      "listed": "مُدرج",
-      "bothInline": "صوت ونص",
-      "audioInline": "صوت",
-      "textInline": "نص",
-      "listedInline": "مُدرج"
+      "listed": "مُدرج"
     },
     "helps": {
       "fromOrg": "من {{org}}",
@@ -1549,10 +1546,10 @@
       "relatedOn_two": "تم تفعيل موردين مرتبطين",
       "relatedOn_few": "تم تفعيل {{count, number}} موارد مرتبطة",
       "relatedOn_many": "تم تفعيل {{count, number}} موردًا مرتبطًا",
-      "relatedOn_other": "تم تفعيل {{count, number}} مورد مرتبط"
+      "relatedOn_other": "تم تفعيل {{count, number}} مورد مرتبط",
+      "dictionaryChosen": "{{name}} الآن باللغة {{language}}"
     },
     "page": {
-      "title": "ما يساعدهم",
       "addMore": "أضف المزيد",
       "addToOffer": "أضف المزيد لتقدّم شيئًا",
       "bibles": "ترجمات الكتاب المقدس",
@@ -1585,9 +1582,7 @@
       "guideSub": "تابع دليلًا يشاركه آخرون، أو اكتب دليلك",
       "note": "ملاحظة للمترجمين",
       "noteSub": "شيء يجب معرفته قبل التسجيل",
-      "keyWordsSub": "كلمات تُقال بالطريقة نفسها في كل مرة",
-      "library": "كل ما في مكتبتك",
-      "librarySub": "مجموعات الأسئلة والمشاركة والمزيد"
+      "keyWordsSub": "كلمات تُقال بالطريقة نفسها في كل مرة"
     },
     "checks": {
       "onlyChoosers": "فقط من يختارون من يفحص يمكنهم تغيير هذا.",
@@ -2683,11 +2678,6 @@
         "desc": "رؤية الخريطة وسجلات المقاطع دون تغييرها، حيث ينطبق دورهم"
       }
     },
-    "privilegeGroups": {
-      "doTheWork": "القيام بالعمل",
-      "checkTheWork": "فحص العمل",
-      "runTheTeam": "إدارة الفريق"
-    },
     "referenceKinds": {
       "tmf": {
         "code": "TMF",
@@ -3304,6 +3294,7 @@
       "updated": "آخر تحديث {{date}}",
       "intro": "LangQuest مخصص لفرق الترجمة لتسجيل عملها ومراجعته وتنظيمه. بإنشاء حساب أو تسجيل الدخول، أنت توافق على هذه الشروط. يجب أن يكون عمرك 18 سنة أو أكثر. استخدم حسابك الخاص واحفظ كلمة المرور سرًا.",
       "yourWork": "ما تسجّله وتكتبه هو جزء من عمل منظمتك، ويُشارَك بترخيصها. يمكن لأعضاء منظمتك رؤيته.",
+      "licenses": "للأناجيل والمساعدات الأخرى في LangQuest تراخيصها الخاصة. أنت مسؤول عن اتباع ترخيص كل ما تستخدمه منها.",
       "notAllowedTitle": "غير مسموح",
       "notAllowedLead": "لا تسجّل أو تكتب أو تشارك:",
       "rules": {
@@ -3997,32 +3988,14 @@
       "refused": "رفض الخادم هذا الحساب لهذه المنظمة.",
       "tooOld": "حدّث التطبيق لتتم المزامنة.",
       "tooOldSends": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. عملك أنت ما زال يُرسل.",
-      "waitingUpload": "بانتظار الرفع",
-      "refusedByServer": "رفضه الخادم",
-      "latestConfirmed": "آخر ما تم تأكيده",
-      "localCheckpoint": "نقطة الحفظ المحلية",
-      "statLabel": "{{value}} {{label}}",
-      "audioUp": "رفع الصوت",
-      "audioDown": "تنزيل الصوت",
-      "transferIdle": "{{label}}: لا شيء",
-      "transferBusy": "{{label}}: {{done, number}} من {{total, number}}، {{speed}}",
-      "left_zero": "بقي {{count, number}} · {{speed}}",
-      "left_one": "بقي {{count, number}} · {{speed}}",
-      "left_two": "بقي {{count, number}} · {{speed}}",
-      "left_few": "بقي {{count, number}} · {{speed}}",
-      "left_many": "بقي {{count, number}} · {{speed}}",
-      "left_other": "بقي {{count, number}} · {{speed}}",
       "speedB": "{{value}} بايت/ث",
       "speedKB": "{{value}} كيلوبايت/ث",
       "speedMB": "{{value}} ميغابايت/ث",
-      "waitingCount": "بالانتظار · {{n, number}}",
       "refusedCount": "مرفوض · {{n, number}}",
-      "events_zero": "{{count, number}} حدث على هذا الجهاز",
-      "events_one": "حدث واحد على هذا الجهاز",
-      "events_two": "حدثان على هذا الجهاز",
-      "events_few": "{{count, number}} أحداث على هذا الجهاز",
-      "events_many": "{{count, number}} حدثًا على هذا الجهاز",
-      "events_other": "{{count, number}} حدث على هذا الجهاز",
+      "refusedWhy": {
+        "role": "غير مسموح به لهذا الدور",
+        "other": "لم يتمكن الخادم من استخدامه"
+      },
       "standing": {
         "live": "مباشر",
         "checking": "متصل",
@@ -4036,13 +4009,9 @@
         "checking": "متصل، لكن القناة المباشرة متوقفة، لذا يتحقق هذا الجهاز من التغييرات كل بضع دقائق. «زامن الآن» يتحقق فورًا.",
         "offline": "لا يوجد اتصال. كل ما تفعله محفوظ على هذا الجهاز ويُرسل تلقائيًا عند عودتك إلى الاتصال.",
         "refused": "الخادم لا يقبل التغييرات من هذا الجهاز. عملك ما زال محفوظًا هنا.",
-        "tooOld": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. حدّثه من المتجر.",
-        "toReceive": "ملفات ما زال هذا الجهاز ينزّلها لمقاطعه: تسجيلات وأدلة دراسة وصوت مرجعي.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
-      "details": "التفاصيل",
       "syncNowHelp": "يرسل ما ينتظر ويجلب ما هو جديد، فورًا.",
-      "detailsHelp": "كل تغيير منتظر أو مرفوض، ونقل الصوت: لمن يصلح مشكلة.",
       "eventHelp": "يفتح المقطع الذي يتعلق به هذا التغيير.",
       "title": "المزامنة والعمل بدون اتصال",
       "rowHelp": "يفتح ما يرسله هذا الجهاز ويستلمه، وما يحفظه للعمل بدون اتصال.",
@@ -4059,7 +4028,6 @@
         "refusedHelp": "تغييرات لم يقبلها الخادم، مع سبب كل منها. تبقى على هذا الجهاز.",
         "uploads": "الرفع",
         "uploadsHelp": "ما ينتظر الرفع على هذا الجهاز، حسب المقطع، وما رُفع.",
-        "downloads": "التنزيل",
         "readyHelp": "ما إذا كان لدى هذا الهاتف ما تحتاجه قبل أن تصبح بلا اتصال."
       },
       "down": {
@@ -4074,8 +4042,7 @@
         "files_two": "{{count, number}} ملف للاستلام",
         "files_few": "{{count, number}} ملفات للاستلام",
         "files_many": "{{count, number}} ملفًا للاستلام",
-        "files_other": "{{count, number}} ملف للاستلام",
-        "offline": "يبحث عن عمل جديد عند عودتك إلى الاتصال"
+        "files_other": "{{count, number}} ملف للاستلام"
       }
     },
     "lock": {
@@ -4165,7 +4132,6 @@
       "photo": "صورة",
       "illustration": "رسم توضيحي",
       "video": "فيديو",
-      "filmsOnWeb": "الأفلام تُعرض في تطبيق الويب حاليًا.",
       "notLoaded": "لم يُحمَّل. تحقق من اتصالك.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "افتح {{title}} بالحجم الكامل",
@@ -4272,10 +4238,17 @@
         "noteCount": "الرقم الذي في زاويته هو عدد ملاحظاته."
       },
       "addNoteHelp": "قل أو اكتب ملاحظة على هذا الجزء. تبقى مع الدراسة.",
-      "answerHelp": "قل أو اكتب إجابتك. تبقى مع الدراسة."
+      "answerHelp": "قل أو اكتب إجابتك. تبقى مع الدراسة.",
+      "notInYours": "لا يوجد دليل بـ{{wanted}} لهذا المقطع. يظهر {{shown}}.",
+      "notInYoursHelp": "ليس لهذا المقطع دليل بلغتك، لذلك يظهر الدليل بلغة أخرى. أنا ← اللغات التي أعرفها تحفظ لغاتك."
     },
     "preview": {
       "linksHelp": "الكلمات التي تحتها خط تفتح صورتها أو خريطتها أو معناها."
+    },
+    "video": {
+      "play": "تشغيل {{title}}",
+      "playHelp": "يشغّل الفيديو: من هذا الجهاز إذا كان منزّلًا، وإلا عبر الإنترنت.",
+      "cannotPlay": "لا يمكن التشغيل الآن"
     }
   },
   "passage": {
@@ -4286,7 +4259,6 @@
         "needsChanges": "يحتاج إلى تعديلات"
       },
       "outcomeStart": {
-        "recorded": "مُسجَّل",
         "looksGood": "يبدو جيدًا",
         "needsChanges": "يحتاج إلى تعديلات"
       },
@@ -4325,45 +4297,15 @@
         "voiceNote": "شُرح في ملاحظة صوتية."
       },
       "waitingOn": "بانتظار {{name}}",
-      "waiting": "بالانتظار",
-      "hero": {
-        "done": "مكتمل",
-        "recording": "التسجيل جارٍ",
-        "notStarted": "لم يبدأ",
-        "feedbackForYou": "ملاحظات عليك الرد عليها",
-        "inReview": "قيد المراجعة",
-        "yourTurn": "دورك: {{kind}}",
-        "next": "التالي: {{kind}}"
-      },
       "sheet": {
         "waitsFor": "ينتظر نقطة التحقق {{step}}.",
         "done": "هذه الخطوة مكتملة.",
         "movedPast": "تم تجاوز نقطة التحقق، مع ذكر السبب — يمكن للخطوات التالية أن تتقدم. تراجع عن ذلك من السجل.",
         "checkpoint": "نقطة تحقق — الخطوات التالية تنتظر هذه الخطوة."
       },
-      "caption": {
-        "latestOf_zero": "الأحدث من بين {{count, number}}",
-        "latestOf_one": "الأحدث من بين {{count, number}}",
-        "latestOf_two": "الأحدث من بين {{count, number}}",
-        "latestOf_few": "الأحدث من بين {{count, number}}",
-        "latestOf_many": "الأحدث من بين {{count, number}}",
-        "latestOf_other": "الأحدث من بين {{count, number}}",
-        "recorded": "مُسجَّل",
-        "older_zero": "أقدم · {{count, number}} أحدث منها",
-        "older_one": "أقدم · {{count, number}} أحدث منها",
-        "older_two": "أقدم · {{count, number}} أحدث منها",
-        "older_few": "أقدم · {{count, number}} أحدث منها",
-        "older_many": "أقدم · {{count, number}} أحدث منها",
-        "older_other": "أقدم · {{count, number}} أحدث منها"
-      },
       "startsAfter": "يبدأ بعد نقطة التحقق {{step}}",
       "startsAfterCheckpoint": "يبدأ بعد نقطة التحقق",
-      "kindSays": "{{kind}}: {{says}}",
-      "notReviewed": "لم يُراجَع",
-      "notReviewedHere": "لم يُراجَع في هذه النسخة",
       "setAsideBecause": "تُرك جانبًا: {{reason}}",
-      "notYet": "ليس بعد",
-      "whoOnVersion": "{{who}} على {{version}}",
       "actions": {
         "reviewNow": "راجعه الآن",
         "sendTo": "أرسل إلى {{target}}",
@@ -4493,7 +4435,6 @@
       "guestMessageNoName": "مرحبًا — هل يمكنك الاستماع إلى {{passage}} بلغة {{language}} وإخبارنا بما فهمته؟ لا حاجة إلى حساب:"
     },
     "path": {
-      "theCheck": "{{check}}",
       "study": "الدراسة",
       "studyDone": "{{name}} · مكتمل",
       "studySteps_zero": "{{name}} · {{done}} من {{count, number}} خطوة",
@@ -4502,6 +4443,7 @@
       "studySteps_few": "{{name}} · {{done}} من {{count, number}} خطوات",
       "studySteps_many": "{{name}} · {{done}} من {{count, number}} خطوة",
       "studySteps_other": "{{name}} · {{done}} من {{count, number}} خطوة",
+      "connectForGuides": "اتصل لتحميل أدلة الدراسة.",
       "record": "سجّل",
       "yourParts": "أجزاؤك مُسجَّلة، ولم تُنشر بعد.",
       "someParts": "بعض الأجزاء مُسجَّلة، ولم تُنشر بعد.",
@@ -4560,64 +4502,16 @@
       },
       "thenTheTeam": "ثم الفريق",
       "teamHears": "ثم يمكن للفريق سماعه",
-      "makeIt": "{{what}} · إنجازها",
-      "checkIt": "{{what}} · مراجعتها"
+      "makeIt": "تسجيل {{what}} من {{from}} إلى {{into}}",
+      "checkIt": "مراجعة {{what}} من {{from}} إلى {{into}}",
+      "checkItInSentence": "مراجعة {{what}} من {{from}} إلى {{into}}",
+      "madeName": "{{what}} من {{from}} إلى {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
-      "a11y": {
-        "complete": "مكتمل",
-        "answered": "تم الرد على الملاحظات",
-        "current": "التالي",
-        "todo": "لم يُعمل بعد",
-        "locked": "مقفل",
-        "attention": "يحتاج إلى انتباه",
-        "waiting": "بالانتظار",
-        "checkpoint": "نقطة تحقق",
-        "movedPast": "تم تجاوزه"
-      },
-      "kindOnVersion": "{{kind}} على {{version}}",
-      "recording": "التسجيل",
-      "partsNotPublished": "أجزاء مُسجَّلة، لم تُنشر بعد",
-      "notRecorded": "لم يُسجَّل بعد",
-      "backToLatest": "ارجع إلى أحدث نسخة",
-      "pill": {
-        "checkpoint": "نقطة تحقق",
-        "next": "التالي",
-        "feedback": "ملاحظات"
-      },
-      "eitherOrder": "بأي ترتيب",
-      "anyOrder": "بأي ترتيب",
-      "allOptions": "{{step}}، كل الخيارات",
-      "stepOptions": "خيارات هذه الخطوة",
-      "done": "مكتمل",
-      "allStepsDone": "كل خطوات {{flow}} مكتملة.",
-      "hintSteps": "اضغط على خطوة لتفتحها. خياراتها تتيح لك أن تطلب من شخص، أو تقول إنها حدثت بالفعل، أو تتركها جانبًا.",
-      "hintVersions": "اسحب، أو اضغط ‹ ›، لترى ما حدث لكل نسخة.",
-      "earlier": "نسخة أقدم",
-      "newer": "نسخة أحدث",
-      "versions": "النسخ",
-      "playVersion": "شغّل {{version}}",
-      "parts_zero": "{{count, number}} جزء",
-      "parts_one": "جزء واحد",
-      "parts_two": "جزءان",
-      "parts_few": "{{count, number}} أجزاء",
-      "parts_many": "{{count, number}} جزءًا",
-      "parts_other": "{{count, number}} جزء",
-      "openRecording": "افتح التسجيل",
-      "madeAfter": "صُنعت بعد",
-      "madeAfterShow": "صُنعت بعد {{label}}. اعرض تلك النسخة",
       "voiceFeedback": "ملاحظات صوتية",
-      "playVoiceFeedback": "شغّل الملاحظات الصوتية",
-      "theMade": "{{what}}",
       "playMade": "شغّل {{what}}",
-      "captured": "ما تم حفظه",
-      "playCaptured": "شغّل ما تم حفظه",
-      "ledToShow": "أدّى إلى {{version}}. اعرضها",
-      "ledTo": "أدّى إلى {{version}}",
-      "labelled": "<b>{{label}}: </b>{{text}}",
-      "keptWithReason": "أُبقي، مع ذكر السبب",
-      "showVersionHelp": "يعرض تلك النسخة وما حدث لها."
+      "captured": "ما تم حفظه"
     },
     "page": {
       "skipReasons": {
@@ -4643,6 +4537,7 @@
       "main": {
         "hearFeedback": "استمع إلى الملاحظات",
         "backTranslate": "اعمل الترجمة العكسية",
+        "again": "{{action}} مرة أخرى",
         "doCheck": "اعمل {{check}}",
         "study": "ادرس",
         "record": "سجّل",
@@ -5529,13 +5424,14 @@
       "downloadButton": "تنزيل",
       "downloadButtonSize": "تنزيل · {{size}}",
       "keepTitle": "هل تنزّل {{name}} للعمل بدون اتصال؟",
-      "keepWhat_zero": "تسجيلات {{count, number}} مقطع",
-      "keepWhat_one": "تسجيلات مقطع واحد",
-      "keepWhat_two": "تسجيلات مقطعين",
-      "keepWhat_few": "تسجيلات {{count, number}} مقاطع",
-      "keepWhat_many": "تسجيلات {{count, number}} مقطعًا",
-      "keepWhat_other": "تسجيلات {{count, number}} مقطع",
-      "keepReference": "وتصل موادها المرجعية أيضًا. لا يُعرف حجمها حتى تصل.",
+      "keepWhat_zero": "تسجيلات فريقك لـ{{count, number}} مقطع",
+      "keepWhat_one": "تسجيلات فريقك لمقطع واحد",
+      "keepWhat_two": "تسجيلات فريقك لمقطعين",
+      "keepWhat_few": "تسجيلات فريقك لـ{{count, number}} مقاطع",
+      "keepWhat_many": "تسجيلات فريقك لـ{{count, number}} مقطعًا",
+      "keepWhat_other": "تسجيلات فريقك لـ{{count, number}} مقطع",
+      "keepButton": "احفظ للعمل بدون اتصال",
+      "keptToast": "{{name}} محفوظ للعمل بدون اتصال. تصل التسجيلات الجديدة عند تسجيلها.",
       "keepRoom": "على هذا الجهاز مساحة تكفي {{room}}.",
       "keepSizeUnknown": "تعذّر حساب حجمها الآن.",
       "keepHereAlready": "تسجيلاتها موجودة على هذا الجهاز من قبل.",
@@ -5590,6 +5486,10 @@
         "someStay_many": "لم تعد محفوظة، ما عدا المقاطع التي هي من عملك ({{count, number}}).",
         "someStay_other": "لم تعد محفوظة، ما عدا المقاطع التي هي من عملك ({{count, number}})."
       }
+    },
+    "room": {
+      "free": "هذا الجهاز: {{room}} متاحة",
+      "uses": "يستخدم {{percent}}"
     }
   },
   "moderation": {
@@ -5735,7 +5635,31 @@
       "closest_other": "هذه أقرب {{count, number}} نتيجة. اكتب المزيد من اسمها لتضييقها.",
       "pickHelp": "يختار هذه من قائمة اللغات.",
       "changeHelp": "يلغي اختيارها، لتختار غيرها من القائمة."
-    }
+    },
+    "request": {
+      "title": "اطلب من LangQuest إضافتها",
+      "itsName": "اسمها",
+      "otherNames": "أسماء أخرى",
+      "otherNamesPlaceholder": "اسم واحد في كل سطر",
+      "place": "أين يتحدثها الناس",
+      "placePlaceholder": "قرية أو منطقة أو بلد",
+      "send": "أرسل إلى LangQuest",
+      "sendHelp": "يرسل هذا إلى LangQuest. تدخل اللغة القائمة فورًا، مع علامة قيد الانتظار.",
+      "notSent": "لم تُرسل",
+      "refused": {
+        "tooMany": "أرسلت طلبات كثيرة اليوم. حاول مرة أخرى غدًا.",
+        "badName": "اكتب اسمها.",
+        "offline": "اتصل بالإنترنت، ثم حاول مرة أخرى."
+      },
+      "itsNameHelp": "اسم اللغة كما يقوله المتحدثون بها.",
+      "otherNamesHelp": "أسماء أخرى يستخدمها الناس لها، اسم في كل سطر. تبحث LangQuest عن كل منها في القائمة.",
+      "placeHelp": "أين يتحدثها الناس: قرية أو منطقة أو بلد.",
+      "row": "غير موجودة؟ اطلب إضافة \"{{name}}\"",
+      "rowHelp": "يفتح نموذجًا قصيرًا. تضيف LangQuest اللغة إلى القائمة فورًا، مع علامة قيد الانتظار. ثم تراجعها LangQuest.",
+      "relinked": "وجدت LangQuest {{name}} في القائمة باسم {{linked}}. هي مرتبطة بـ {{linked}} الآن.",
+      "unlinked": "لم تضف LangQuest {{linked}} إلى القائمة. {{name}} غير مرتبطة الآن."
+    },
+    "pending": "قيد الانتظار"
   },
   "recording": {
     "parts": {
@@ -5763,8 +5687,6 @@
       "notOnDeviceYet": "الصوت ليس على هذا الجهاز بعد.",
       "notOnDevice": "الصوت ليس على هذا الجهاز بعد",
       "couldNotSeek": "تعذّر التنقل في الصوت (الرمز {{code}}).",
-      "rewindSource": "أرجع المصدر 10 ثوانٍ",
-      "forwardSource": "قدّم المصدر 10 ثوانٍ",
       "playAudio": "شغّل الصوت",
       "back10Help": "اسمع آخر بضع ثوانٍ مرة أخرى.",
       "note": "ملاحظة",
@@ -5999,55 +5921,6 @@
       "doneAskNobodyHelp": "يُنهي {{version}} دون أن تطلب من أحد. يمكن للفريق سماعها، ويمكن لأي مراجع فحصها.",
       "nextCheck": "الفحص التالي",
       "checkNowHelp": "يُنهي {{version}}، ثم يفتح الفحص التالي لتعمله بنفسك الآن."
-    },
-    "tray": {
-      "help": "المساعدة",
-      "helpHint": "الكلمات الرئيسية والدراسة والملاحظات والسجل لهذا المقطع",
-      "helpSub": "ما يعرفه الفريق عن هذا المقطع.",
-      "keyTerms": "الكلمات الرئيسية",
-      "studyPill": "دراسة {{pattern}} {{done}}/{{total}}",
-      "notes": "الملاحظات",
-      "history": "السجل",
-      "tied": "مربوطة بمسودتك.",
-      "noTerms": "لا توجد كلمات رئيسية في هذا المقطع.",
-      "noRendering": "لا توجد كلمة بعد",
-      "termLabel": "{{term}}. {{rendered}}",
-      "termLabelTied": "{{term}}. {{rendered}}. مربوطة بمسودتك",
-      "noLanguageRendering": "لا توجد كلمة بلغة {{language}} بعد",
-      "tiedBadge": "مربوط",
-      "tying": "جارٍ الربط…",
-      "tie": "اربطه بمسودتك",
-      "recordFirst": "سجّل جزءًا أولًا؛ ثم يمكنك ربط المصطلحات بمسودتك.",
-      "allTerms": "كل الكلمات الرئيسية ←",
-      "studyTitle": "دراسة {{pattern}} · {{passage}}",
-      "openStudy": "افتح الدراسة ←",
-      "anchor": {
-        "passage": "المقطع كله",
-        "draft": "مسودة",
-        "verse": "الآية {{verse}}",
-        "term": "كلمة رئيسية",
-        "study": "الدراسة"
-      },
-      "notesEmpty": "الملاحظات التي تتركها هنا تتبع المقطع — سيراها المراجعون والمترجم التالي.",
-      "noteAdded": "أُضيفت الملاحظة.",
-      "noteSheetSub": "مرتبطة بالمقطع كله. تتبع المقطع إلى المراجعات والنسخ اللاحقة.",
-      "saveNote": "احفظ الملاحظة",
-      "firstVersion": "ستكون هذه النسخة الأولى.",
-      "firstRecording": "أول تسجيل.",
-      "saidInVoiceNote": "قيل في ملاحظة صوتية.",
-      "playWhatChanged": "شغّل ما تغيّر في {{version}}",
-      "helpButtonHelp": "يفتح الكلمات الرئيسية والدراسة والملاحظات والسجل لهذا المقطع.",
-      "termsTabHelp": "يعرض الكلمات الرئيسية في هذا المقطع وكيف تقولها لغتك.",
-      "studyTabHelp": "يعرض خطوات الدراسة. الأرقام: الخطوات المكتملة من مجموعها.",
-      "notesTabHelp": "يعرض ملاحظات الفريق على هذا المقطع.",
-      "historyTabHelp": "يعرض كل نسخة سُجّلت حتى الآن، وما الذي تغيّر.",
-      "termHelp": "يفتح هذه الكلمة الرئيسية: ما معناها وكيف تُقال.",
-      "termTiedHelp": "مربوطة بمسودتك. يفتح هذه الكلمة الرئيسية: ما معناها وكيف تُقال.",
-      "tieHelp": "يعلّم أن هذه الكلمة الرئيسية قيلت في مسودتك. لا يمكن التراجع عن الربط.",
-      "allTermsHelp": "يفتح كل الكلمات الرئيسية، لا كلمات هذا المقطع فقط.",
-      "studyBarHelp": "كم اكتمل من الدراسة. يصبح أخضر عندما تكتمل كل خطوة.",
-      "openStudyHelp": "يفتح الدراسة كاملة لهذا المقطع.",
-      "addNoteHelp": "اترك ملاحظة على هذا المقطع، بالصوت أو بالكتابة. تتبع المقطع."
     },
     "vad": {
       "recordedFor": "مدة التسجيل {{time}}",
@@ -7392,82 +7265,25 @@
     },
     "parts": {
       "yourAnswer": "إجابتك",
-      "questions": "الأسئلة",
-      "requiredCount_zero": "المطلوب: {{count, number}}",
-      "requiredCount_one": "المطلوب: {{count, number}}",
-      "requiredCount_two": "المطلوب: {{count, number}}",
-      "requiredCount_few": "المطلوب: {{count, number}}",
-      "requiredCount_many": "المطلوب: {{count, number}}",
-      "requiredCount_other": "المطلوب: {{count, number}}",
       "leftUnanswered": "بلا إجابة:",
-      "answer": "أجب",
-      "cantAnswer": "لا تستطيع الإجابة عن هذا؟",
       "listen": "استمع",
-      "firstRecording": "أول تسجيل.",
-      "playVersion": "شغّل النسخة {{n}}",
-      "whatChanged": "ما الذي تغيّر:",
       "playWhatChanged": "شغّل ما تغيّر",
-      "publishedBy": "نشرها {{name}} · {{when}}",
       "asked": "طلب {{name}}",
       "playDirections": "شغّل توجيهاتهم",
       "toCompare": "{{kind}} للمقارنة",
-      "madeForCheckBt": "صُنعت لهذا الفحص: باللغة {{into}}، بكلمات صاحب الترجمة العكسية نفسه. قارن معناها بالمصدر.",
-      "madeForCheck": "صُنعت لهذا الفحص: باللغة {{into}}، بكلمات صانعها نفسه. قارن معناها بالمصدر.",
       "aRecording": "تسجيل",
       "compareFrom": "{{who}} · من النسخة {{n}} · {{when}}",
       "madeFromOlder": "صُنعت من النسخة {{from}} — وأنت تراجع النسخة {{now}}. تحقق مما تغيّر.",
       "playThe": "شغّل {{what}}",
+      "playMadeFrom": "شغّل {{language}} التي صُنعت منها",
       "playTheRecording": "شغّل التسجيل",
       "noRecording": "لا يوجد تسجيل مرفق.",
       "btNote": "ملاحظة صاحب الترجمة العكسية",
       "theirNote": "ملاحظتهم",
       "playTheirNote": "شغّل ملاحظتهم",
-      "recordings_zero": "{{count, number}} تسجيل",
-      "recordings_one": "تسجيل واحد",
-      "recordings_two": "تسجيلان",
-      "recordings_few": "{{count, number}} تسجيلات",
-      "recordings_many": "{{count, number}} تسجيلًا",
-      "recordings_other": "{{count, number}} تسجيل",
-      "review": "المراجعة",
-      "playRecorded": "شغّل ما سجّلوه",
-      "revised": "نُقّح:",
-      "kept": "أُبقي:",
-      "newVersionAnswered": "ردّت عليه نسخة جديدة.",
-      "keptAsIs": "أُبقي كما هو.",
-      "nothingElse": "لم يُقل شيء آخر.",
-      "earlierReviews": "مراجعات سابقة · {{kinds}}",
-      "fromTranslator": "من المترجم",
       "playNote": "شغّل الملاحظة",
-      "teamStudy": "دراسة الفريق · {{pattern}}",
-      "notStarted": "لم تبدأ",
-      "studyIntro": "{{summary}}. ما مرّ عليه الفريق قبل كتابة المسودة، وما قالوه. اضغط على خطوة لترى إجاباتهم وملاحظاتهم في مكانها.",
       "openStudy": "افتح الدراسة",
-      "bg": {
-        "source": "المصدر",
-        "terms_zero": "{{count, number}} مصطلح",
-        "terms_one": "مصطلح واحد",
-        "terms_two": "مصطلحان",
-        "terms_few": "{{count, number}} مصطلحات",
-        "terms_many": "{{count, number}} مصطلحًا",
-        "terms_other": "{{count, number}} مصطلح",
-        "notes_zero": "{{count, number}} ملاحظة",
-        "notes_one": "ملاحظة واحدة",
-        "notes_two": "ملاحظتان",
-        "notes_few": "{{count, number}} ملاحظات",
-        "notes_many": "{{count, number}} ملاحظة",
-        "notes_other": "{{count, number}} ملاحظة",
-        "study": "دراسة الفريق",
-        "earlier_zero": "{{count, number}} مراجعة سابقة",
-        "earlier_one": "مراجعة سابقة واحدة",
-        "earlier_two": "مراجعتان سابقتان",
-        "earlier_few": "{{count, number}} مراجعات سابقة",
-        "earlier_many": "{{count, number}} مراجعة سابقة",
-        "earlier_other": "{{count, number}} مراجعة سابقة"
-      },
       "background": "الخلفية",
-      "stagesLabel": "مراحل المراجعة",
-      "backToStage": "ارجع إلى {{stage}}",
-      "stageOf": "{{stage}}، المرحلة {{index, number}} من {{total, number}}",
       "oneFewer": "شخص أقل",
       "oneMore": "شخص آخر",
       "people_zero": "{{count, number}} شخص",
@@ -7477,8 +7293,7 @@
       "people_many": "{{count, number}} شخصًا",
       "people_other": "{{count, number}} شخص",
       "howManyListened": "كم شخصًا استمع؟",
-      "counterHelp": "يغيّر عدد من استمعوا. يُضاف إلى السجل مع المراجعة.",
-      "cantAnswerHelp": "اترك هذا السؤال بلا إجابة. تقول السبب."
+      "counterHelp": "يغيّر عدد من استمعوا. يُضاف إلى السجل مع المراجعة."
     },
     "screen": {
       "notInLanguage": "هذا المقطع ليس في هذه اللغة",
@@ -7506,7 +7321,6 @@
       "whoIsListening": "من يستمع؟",
       "addDetails": "أضف التفاصيل",
       "where": "أين",
-      "versionLatest": "النسخة {{n}} (الأحدث)",
       "retellingRecorded": "سُجّلت إعادة السرد",
       "retelling": "إعادة السرد",
       "answerIt": "أجب عنه",
@@ -7530,6 +7344,11 @@
       "onRecordWithAnswer": "يُضاف إلى السجل مع إجابتك",
       "nameHearsWithAnswer": "يسمعه {{name}} مع إجابتك",
       "whatShouldChange": "ما الذي يجب تغييره؟",
+      "goesTo": "تذهب إلى {{name}}",
+      "goesToTitle": "من يعدّلها؟",
+      "goesToHelp": "يفتح من يغيّرها: المترجم، أو من صنع ما يستمع إليه هذا الفحص.",
+      "goesToVersionHelp": "يعدّل المترجم النسخة.",
+      "goesToBtHelp": "يصنعونها مرة أخرى.",
       "sayWhatTheySaidMine": "قل ما قالوه. يُضاف إلى السجل.",
       "sayWhatTheySaid": "قل ما قالوه. سيسمعه {{name}}.",
       "sayInYourWordsMine": "قلها بكلماتك. تُضاف إلى السجل.",
@@ -7701,7 +7520,6 @@
       "hideNotes_other": "أخفِ الملاحظات على الآية {{verse}}",
       "atTime": "عند {{time}}",
       "findUnderMore": "ابحث عن واحدة في «ترجمات أخرى».",
-      "noteAdded": "أُضيفت الملاحظة — تتبع هذا المقطع",
       "noteOnVerse": "ملاحظة على الآية {{verse}}",
       "noteOnVerseAt": "ملاحظة على الآية {{verse}} · عند {{time}}",
       "playYourNoteAt": "شغّل ملاحظتك عند {{time}}",
@@ -7843,6 +7661,9 @@
     "listenTo": "استمع إلى النسخة {{n}}",
     "madeFrom": "صُنعت أجزاؤك من النسخة {{n}}",
     "madeFromBody": "صدرت النسخة {{n}} الآن، والنشر يضع {{what}} الخاصة بك معها. استمع مرة أخرى وأعد أي جزء تغيّر.",
+    "noSource": "بانتظار {{step}}",
+    "nothingForPart": "لا يوجد {{language}} لهذا الجزء",
+    "feedbackFrom": "يطلب {{name}} تعديلات · {{check}}",
     "openYour": "افتح {{what}} الخاصة بك",
     "yourWhat": "{{what}} الخاصة بك، {{said}}",
     "loadingParts": "جارٍ تحميل أجزائك…",
@@ -7916,7 +7737,9 @@
       "notes": "الملاحظات",
       "notesHint": "ملاحظات الفريق على هذا المقطع.",
       "earlier": "سابقًا",
-      "earlierHint": "كل ما سُجّل لهذا المقطع حتى الآن: النسخ والملاحظات والتعليقات."
+      "earlierHint": "كل ما سُجّل لهذا المقطع حتى الآن: النسخ والملاحظات والتعليقات.",
+      "dictionary": "قاموس",
+      "dictionaryHint": "ابحث عن كلمات هذا المقطع في قواميس اللغة."
     },
     "notPublished": "لم يُنشر: {{reason}}",
     "versionPublished": "نُشرت النسخة {{n}}.",
@@ -7989,7 +7812,8 @@
       "questions": "مجموعة أسئلة",
       "pictures": "صور",
       "other": "مادة",
-      "words": "الكلمات الرئيسية"
+      "words": "الكلمات الرئيسية",
+      "dictionary": "قاموس"
     },
     "facts": {
       "oldTestament": "العهد القديم",
@@ -8366,7 +8190,9 @@
       "howSays": "كيف تقولها {{language}}",
       "allHelp": "يفتح قائمة كل الكلمات الرئيسية في هذه اللغة.",
       "typeHelp": "اكتب كيف تقولها {{language}}.",
-      "addYourWord": "أضف كلمتك"
+      "addYourWord": "أضف كلمتك",
+      "inRow": "ضع كلمة {{language}} في هذا الصف",
+      "inRowHelp": "عندما تضيف الكلمة، تدخل في هذا الصف مع هذه الكلمات."
     },
     "notes": {
       "noteOnRef": "ملاحظة على {{verse}}",
@@ -8487,7 +8313,28 @@
       "questionsOffHelp": "يتوقف الفريق عن الحصول على هذه الأسئلة.",
       "picturesOffHelp": "يتوقف الفريق عن الحصول على هذه الصور.",
       "questionsRowHelp": "يختار هذه اللغة لأسئلة الفريق. السطر يبيّن كم سؤالًا فيها.",
-      "picturesRowHelp": "يختار هذه اللغة لعناوين صور الفريق. السطر يبيّن كم صورة فيها."
+      "picturesRowHelp": "يختار هذه اللغة لعناوين صور الفريق. السطر يبيّن كم صورة فيها.",
+      "dictionaryGaps_zero": "في {{language}}، لدى {{name}} {{count, number}} مقالة. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryGaps_one": "في {{language}}، لدى {{name}} مقالة واحدة. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryGaps_two": "في {{language}}، لدى {{name}} مقالتان. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryGaps_few": "في {{language}}، لدى {{name}} {{count, number}} مقالات. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryGaps_many": "في {{language}}، لدى {{name}} {{count, number}} مقالة. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryGaps_other": "في {{language}}، لدى {{name}} {{count, number}} مقالة. يعرض كل مقطع المقالات عن آياته.",
+      "dictionaryUseHelp": "يحصل الفريق على هذا القاموس بهذه اللغة.",
+      "dictionaryOffHelp": "يتوقف الفريق عن الحصول على هذا القاموس.",
+      "dictionaryRowHelp": "يختار هذه اللغة لقاموس الفريق. يذكر السطر عدد مقالاته.",
+      "titleMany": "بأي لغات يكون {{name}}؟",
+      "useSized": "استخدم {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "يحصل الفريق على هذا القاموس بكل لغة عليها علامة. يحمّلها كل هاتف جميعها.",
+      "dictionaryRowHelpMany": "يضع علامة على هذه اللغة لقاموس الفريق. يذكر السطر عدد مقالاته وحجم ما يحمّله كل هاتف.",
+      "subMany_zero": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_one": "متوفر بلغة واحدة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_two": "متوفر بلغتين. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_few": "متوفر بـ {{count, number}} لغات. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_many": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_other": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "guideManyUseHelp": "يحصل الفريق على هذه الأدلة بكل لغة محددة. يقرأ كل شخص دليل المقطع بلغة يعرفها.",
+      "guideRowHelpMany": "يحدد هذه اللغة لأدلة الفريق. يقول السطر كم مقطعًا له دليل."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8585,6 +8432,41 @@
       "seePictures_other": "اعرض الصور الـ{{count, number}}",
       "readQuestionsHelp": "يفتح كل الأسئلة على هذا المقطع، آية بعد آية، كل سؤال مع جوابه.",
       "seePicturesHelp": "يفتح كل الصور على هذا المقطع، آية بعد آية، كل صورة مع عنوانها. الصور تأتي من الإنترنت."
+    },
+    "dictionary": {
+      "articles_zero": "{{count, number}} مقالة",
+      "articles_one": "مقالة واحدة",
+      "articles_two": "مقالتان",
+      "articles_few": "{{count, number}} مقالات",
+      "articles_many": "{{count, number}} مقالة",
+      "articles_other": "{{count, number}} مقالة",
+      "articlesSub_zero": "{{count, number}} مقالة عن هذا المقطع",
+      "articlesSub_one": "مقالة واحدة عن هذا المقطع",
+      "articlesSub_two": "مقالتان عن هذا المقطع",
+      "articlesSub_few": "{{count, number}} مقالات عن هذا المقطع",
+      "articlesSub_many": "{{count, number}} مقالة عن هذا المقطع",
+      "articlesSub_other": "{{count, number}} مقالة عن هذا المقطع",
+      "inAll_zero": "في {{count, number}} قاموس",
+      "inAll_one": "في قاموس واحد",
+      "inAll_two": "في قاموسين",
+      "inAll_few": "في {{count, number}} قواميس",
+      "inAll_many": "في {{count, number}} قاموسًا",
+      "inAll_other": "في {{count, number}} قاموس",
+      "none": "لا مقالات عن هذه الآيات",
+      "lookUp": "ابحث عن كلمة",
+      "lookUpHelp": "يفتح البحث في القواميس الموجودة في هذا المقطع.",
+      "searchPlaceholder": "اكتب كلمة",
+      "searchAnother": "ابحث عن كلمة أخرى",
+      "searchHelp": "يجد الكلمات التي تبدأ بما تكتبه أو تحتويه، في كل قاموس هنا.",
+      "openHelp": "يفتح هذه المقالة.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "يعرض كل المقالات عن هذا المقطع.",
+      "verses": "الآيات في هذه المقالة",
+      "addWord": "أضف إلى كلماتنا الأساسية",
+      "addWordHelp": "يجعل هذه الكلمة من الكلمات الأساسية للفريق. تحتفظ الكلمة الأساسية برابطها بهذه المقالة.",
+      "lookItUp": "ابحث عنها",
+      "lookItUpHelp": "يفتح مقالات هذه الكلمة في قواميس الفريق.",
+      "noArticle": "لا مقالة لهذه الكلمة. انقر للبحث."
     }
   },
   "sources": {
@@ -8607,7 +8489,8 @@
       "offline": "بدون اتصال ✓",
       "audioStreams": "صوت يُبث مباشرة",
       "needsConnection": "يحتاج إلى اتصال",
-      "builtIn": "مدمج"
+      "builtIn": "مدمج",
+      "nothingHere": "لا شيء لهذا المقطع"
     },
     "player": {
       "couldNotPlay": "تعذّر تشغيل الصوت."
@@ -8616,7 +8499,6 @@
       "noAudioForChapter": "لا يوجد صوت لهذا الأصحاح.",
       "noVerses": "هذا المقطع لا يذكر آياته، لذلك لا يمكن مطابقة أي نص من الكتاب المقدس معه.",
       "moreBibles": "ترجمات أخرى",
-      "moreBiblesLabel": "ترجمات أخرى: ابحث عن ترجمة أخرى للكتاب المقدس وأضفها",
       "playIn": "شغّل المقطع في {{abbr}}",
       "forwardTen": "تقديم 10 ثوانٍ",
       "playingVerse": "يُشغَّل {{verse}}",
@@ -8635,11 +8517,8 @@
       "missingChapters_many": "لا يوجد صوت للأصحاحات {{chapters}} في {{abbr}}.",
       "missingChapters_other": "لا يوجد صوت للأصحاحات {{chapters}} في {{abbr}}.",
       "noBible": "لا توجد ترجمة للكتاب المقدس لهذا المقطع بعد.",
-      "findMore": "ابحث عن واحدة في «ترجمات أخرى».",
       "verseLabel": "الآية {{verse}}. {{text}}",
       "playsFromVerse": "يشغّل من هذه الآية",
-      "keyTerm": "{{term}}، كلمة رئيسية",
-      "keyTermTied": "{{term}}، كلمة رئيسية، مربوطة بمسودتك",
       "builtIn": "نص مدمج، حل أخير حتى توصي منظمتك بترجمات للكتاب المقدس.",
       "sharedBy": "شاركته {{org}}.",
       "copyright": "{{abbr}}: {{line}}",
@@ -8647,16 +8526,9 @@
       "termsLabel": "افتح شروط استخدام Bible Brain",
       "chipLibrary": "المكتبة",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "النص {{text}} · الصوت {{audio}}",
-      "fromRecommended": "موصى بها",
-      "fromMine": "ترجمتي",
-      "fromPassage": "لهذا المقطع",
       "forwardHelp": "يتخطى الثواني القليلة التالية.",
       "termsHelp": "يفتح شروط Faith Comes By Hearing لاستخدام Bible Brain.",
-      "verseHelpNote": "يختار هذه الآية، لتضيف ملاحظة عليها.",
-      "verseHelpPlays": "يشغّل من هذه الآية.",
-      "verseHelpPlaysNote": "يشغّل من هذه الآية ويختارها، لتضيف ملاحظة عليها.",
-      "versionHelp": "يعرض نص المقطع ويشغّله من هذه الترجمة."
+      "verseHelpPlays": "يشغّل من هذه الآية."
     },
     "text": {
       "noBibleBrain": "Bible Brain غير مُعدّ على هذا الجهاز.",
@@ -8735,12 +8607,71 @@
       "notRemoved": "لم تُزل. حاول مرة أخرى.",
       "addHelp": "يضيفها إلى ترجماتك الخاصة لهذه اللغة، على هذا الجهاز.",
       "bibleHelp": "يفتحها لتقرأ أصحاحًا وتسمعه، قبل أن تضيفها.",
+      "languageHelp": "يعرض الكتب المقدسة بهذه اللغة.",
       "bookHelp": "يعرض أصحاحًا من هذا السفر.",
       "chapterHelp": "يعرض الأصحاح {{n, number}} لتقرأه وتسمعه.",
       "nextChapterHelp": "يعرض الأصحاح التالي ويشغّله.",
       "previousChapterHelp": "يعرض الأصحاح السابق ويشغّله.",
       "removeHelp": "يزيلها من ترجماتك على هذا الجهاز. يمكنك إضافتها من جديد هنا.",
       "searchHelp": "اكتب اسم لغة أو رمزها لتجد ترجماتها."
+    },
+    "licence": {
+      "title": "حقوق النشر والترخيص",
+      "publicDomain": "ملكية عامة",
+      "allRightsReserved": "جميع الحقوق محفوظة",
+      "textOwner": "النص {{owner}}",
+      "audioOwner": "الصوت {{owner}}",
+      "bothOwner": "النص والصوت {{owner}}",
+      "read": "اقرأ الترخيص",
+      "readHelp": "يفتح النص الكامل للترخيص على الإنترنت.",
+      "fromHelp": "يفتح الصفحة التي ينشره فيها الناشر.",
+      "fullNotice": "إشعار حقوق النشر الكامل",
+      "hideNotice": "أخفِ الإشعار الكامل",
+      "fullNoticeHelp": "يعرض إشعار حقوق النشر كما كتبه الناشر.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "يعرض من يملكه وما يمكن لفريقك أن يفعله به.",
+      "kinds": {
+        "publicDomain": {
+          "short": "حر الاستخدام",
+          "means": "لا يملك أحد حقوقه. يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه، لأي استخدام."
+        },
+        "cc0": {
+          "short": "حر الاستخدام، بلا شروط",
+          "means": "تنازل المالك عن حقوقه. يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه، لأي استخدام. لا يلزم ذكر المالك."
+        },
+        "by": {
+          "short": "أي استخدام، مع ذكر المالك",
+          "means": "يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه، لأي استخدام. اذكر المالك بهذا الإشعار."
+        },
+        "bySa": {
+          "short": "شارك وغيّر، بالشروط نفسها",
+          "means": "يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه. اذكر المالك بهذا الإشعار. شارك ما تصنعه منه بهذا الترخيص نفسه."
+        },
+        "byNd": {
+          "short": "شارك دون تغيير",
+          "means": "يمكن لفريقك أن يقرأه ويسمعه وينقله كما هو، مع ذكر المالك. لا تشارك نسخًا مغيّرة منه."
+        },
+        "byNc": {
+          "short": "شارك وغيّر، ليس للبيع",
+          "means": "يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه، مع ذكر المالك. لا تبعه."
+        },
+        "byNcSa": {
+          "short": "شارك وغيّر، ليس للبيع، بالشروط نفسها",
+          "means": "يمكن لفريقك أن يقرأه ويسجله ويغيره ويشاركه، مع ذكر المالك. لا تبعه. شارك ما تصنعه منه بهذا الترخيص نفسه."
+        },
+        "byNcNd": {
+          "short": "شارك دون تغيير، ليس للبيع",
+          "means": "يمكن لفريقك أن يقرأه ويسمعه وينقله كما هو، مع ذكر المالك. لا تبعه. لا تشارك نسخًا مغيّرة منه."
+        },
+        "allRightsReserved": {
+          "short": "يحتفظ المالك بجميع الحقوق",
+          "means": "يمكن لفريقك أن يستخدمه في LangQuest. اسأل المالك قبل أن تنسخه أو تشاركه في أماكن أخرى."
+        },
+        "bibleBrain": {
+          "short": "مشارك عبر Bible Brain",
+          "means": "يسمح المالك لـ Bible Brain بمشاركته. يمكن لفريقك أن يقرأه ويسمعه في LangQuest. اقرأ شروط Bible Brain قبل أن تنسخه أو تشاركه في أماكن أخرى."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -8769,8 +8700,6 @@
     "chipHelp": "لغة كتبهم المقدسة وأدلة الدراسة. انقر لتغييرها.",
     "change": "تغيير",
     "rowHelp": "يضيف هذه اللغة لأناجيل الفريق وأدلته، أو يزيلها. يقول السطر ما فيها.",
-    "listed": "تظهر فقط اللغات التي لها كتب مقدسة أو أدلة دراسة.",
-    "noMatch": "لا توجد بعد لغة بهذا الاسم لها كتب مقدسة أو أدلة دراسة.",
     "setWords_zero": "{{name}} ({{count, number}} كلمة)",
     "setWords_one": "{{name}} (كلمة واحدة)",
     "setWords_two": "{{name}} (كلمتان)",
@@ -8799,6 +8728,7 @@
     "sameTime": "في الوقت نفسه",
     "openHelp": "الأشخاص والأسئلة وما على شاشتهم ووسائل المساعدة",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}، {{language}}",
     "questionsCount_zero": "{{count, number}} سؤال",
     "questionsCount_one": "سؤال واحد",
     "questionsCount_two": "سؤالان",
@@ -8828,6 +8758,7 @@
     },
     "gone": "لم يعد هذا من فحوصات اللغة",
     "checkOf": "الفحص {{n}} · {{language}}",
+    "stepOf": "الخطوة {{n}} · {{language}}",
     "people": "الأشخاص",
     "questions": "الأسئلة",
     "helps": "وسائل المساعدة",
@@ -8883,6 +8814,7 @@
     "addThisHelp": "يضيف هذا الفحص بعد الفحوصات الأخرى.",
     "newCheckHelp": "اسم فحص جديد، إن لم يكن أيًّا من هذه.",
     "addCheckHelp": "اختر فحصًا تعرفه منظمتك، أو سمِّ فحصًا جديدًا.",
+    "addThis": "أضف {{name}}",
     "draftDoneHelp": "يحتفظ بهذه الفحوصات للغة الجديدة ويعود.",
     "removePersonHelp": "يزيله من هذا الفحص. «أضف أشخاصًا» يعيده.",
     "addPeopleHelp": "اختر من يقوم بهذا الفحص. إن لم تختر أحدًا، يمكن لأي شخص القيام به.",
@@ -8918,7 +8850,8 @@
         "guideText": "نص الدليل",
         "terms": "الكلمات الرئيسية",
         "notes": "الملاحظات",
-        "earlier": "النسخ السابقة"
+        "earlier": "النسخ السابقة",
+        "dictionary": "قاموس"
       },
       "allHidden": "الكل مخفي",
       "onHelp": "على شاشتهم. اضغط لإخفائه.",
@@ -8937,7 +8870,8 @@
       "someOf": "{{n, number}} من {{total, number}}",
       "openHelp": "يفتح مفتاحًا لكل جزء منه.",
       "notesFrom": "ملاحظات أُضيفت أثناء",
-      "earlierFrom": "النسخ والملاحظات من"
+      "earlierFrom": "النسخ والملاحظات من",
+      "dictionary": "قاموس"
     },
     "peopleOpenHelp": "يفتح من يقوم بهذا الفحص.",
     "questionsOpenHelp": "يفتح الأسئلة التي يجيبون عنها.",
@@ -8952,7 +8886,6 @@
     "checkedAtPickHelp": "هذا الفحص يستمع إليه.",
     "ownCheck": "فحص خاص به",
     "ownCheckHelp": "يضيف بعد هذا الفحص مباشرة فحصًا يستمع إليه.",
-    "ownCheckName": "فحص {{name}}",
     "undoHelp": "يتراجع عن آخر تغيير أجريته على الفحوصات. المس مرة أخرى للرجوع أكثر.",
     "removeAsk": "إزالة {{check}}؟",
     "into": {
@@ -8965,6 +8898,28 @@
       "unlisted": "ليست هناك؟ استخدم الاسم كما كتبته.",
       "anotherHelp": "يبحث عن لغة أخرى في قائمة اللغات.",
       "saved": "{{check}}: إلى {{language}}"
+    },
+    "madeFrom": {
+      "row": "مصنوعة من",
+      "rowHelp": "يفتح ما يصنعه الناس منه: النسخة، أو ما صنعته خطوة سابقة.",
+      "version": "النسخة",
+      "pickHelp": "يصنعه الناس من هذا.",
+      "saved": "{{check}}: من {{what}}",
+      "savedVersion": "{{check}}: من النسخة"
+    },
+    "step": {
+      "checks": "فحص شيء",
+      "checksHelp": "يستمع شخص ويقول إن كان جيدًا.",
+      "makes": "صنع شيء",
+      "makesHelp": "يصنع شخص تسجيلًا جديدًا من خطوة سابقة، بلغة تختارها. وله فحص خاص به."
+    },
+    "hears": {
+      "row": "ما يُفحص",
+      "rowHelp": "يفتح ما يفحصه الناس هنا: النسخة، أو ما صنعته خطوة سابقة، مع النسخة.",
+      "pickHelp": "يفحص الناس ما صنعته تلك الخطوة، مع النسخة.",
+      "versionHelp": "يفحص الناس النسخة فقط.",
+      "saved": "ما يُفحص: {{what}}",
+      "savedVersion": "ما يُفحص: النسخة"
     },
     "peopleWhenInvited": "اخترهم عند دعوتهم"
   },
@@ -9039,6 +8994,7 @@
     },
     "lists": {
       "here": "الكلمات الرئيسية هنا",
+      "added": "أضافها فريقك",
       "from": "من {{name}} · {{language}}",
       "inPassage": "في هذا المقطع",
       "saidAs": "{{verses}} (“{{form}}”)",
@@ -9425,11 +9381,11 @@
     "available": "يتوفر إصدار جديد",
     "update": "تحديث",
     "updateHelp": "يفتح صفحة المتجر لأحدث إصدار.",
-    "dismiss": "إغلاق",
-    "dismissHelp": "يُخفي هذا حتى يصدر إصدار أحدث.",
     "required": "يُرجى تحديث التطبيق",
     "requiredSub": "تسجيلاتك وتغييراتك ما زالت تصل إلى فريقك. لن يصل شيء جديد منهم إلى هذا الهاتف حتى تُحدِّث التطبيق.",
     "requiredBar": "حدِّث التطبيق لتصلك أعمال فريقك",
+    "due": "سيلزمك تحديث التطبيق في {{date}}",
+    "grace": "يلزمك تحديث التطبيق الآن",
     "keepWorking": "متابعة العمل",
     "keepWorkingHelp": "يغلق هذا الآن. يمكنك متابعة التسجيل، وما زال عملك يصل إلى فريقك."
   },
@@ -9523,6 +9479,7 @@
     "changesWaiting_many": "{{count, number}} تغييرًا ينتظر",
     "changesWaiting_other": "{{count, number}} تغيير ينتظر",
     "otherChanges": "تغييرات أخرى",
+    "otherPeople": "عمل أشخاص آخرين على هذا الجهاز",
     "recordings_zero": "{{count, number}} تسجيل",
     "recordings_one": "تسجيل واحد",
     "recordings_two": "تسجيلان",
@@ -9728,6 +9685,75 @@
       "newsTitle": "جديد في Bible Aquifer",
       "rowNews": "جديد في Bible Aquifer منذ آخر استيراد",
       "newsLine": "في مكتبتك · جديد في Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "يفتح Digital Bible Library: أحضِر الأناجيل التي يحق لمنظمتك استخدامها هناك، بمفتاح DBL الخاص بمنظمتك.",
+      "noKeyLine": "أضِف مفتاح DBL لمنظمتك",
+      "keyLine": "مفتاح ينتهي بـ {{end}}",
+      "importingLine": "جارٍ الاستيراد · الكتب المقدسة: {{done, number}} من {{total, number}}",
+      "newsLine_zero": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsLine_one": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsLine_two": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsLine_few": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsLine_many": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsLine_other": "لدى DBL إصدار أحدث من كتب مقدسة: {{count, number}}",
+      "newsBody": "هي محددة أدناه. استوردها لتحصل على الإصدار الجديد.",
+      "licensed": "مرخّص لك",
+      "open": "مفتوح للجميع",
+      "books_zero": "الأسفار: {{count, number}}",
+      "books_one": "الأسفار: {{count, number}}",
+      "books_two": "الأسفار: {{count, number}}",
+      "books_few": "الأسفار: {{count, number}}",
+      "books_many": "الأسفار: {{count, number}}",
+      "books_other": "الأسفار: {{count, number}}",
+      "keyIntro": "أحضِر الكتب المقدسة التي يحق لـ {{org}} استخدامها في Digital Bible Library. أدخِل مفتاح DBL لمنظمتك. يتحقق LangQuest منه مع DBL ويحفظه بأمان. لا يستطيع أحد رؤيته مرة أخرى.",
+      "keyWhere": "في DBL، افتح My account، ثم My organizations. افتح منظمتك، ثم Roles، ثم Generate API key.",
+      "token": "مفتاح API",
+      "tokenHelp": "مفتاح API الذي أنشأه DBL لمنظمتك.",
+      "secret": "المفتاح السري",
+      "secretHelp": "المفتاح السري الذي أظهره DBL مع مفتاح API.",
+      "saveKey": "تحقق من المفتاح واحفظه",
+      "saveKeyHelp": "يسأل LangQuest موقع DBL هل يعمل المفتاح، ثم يحفظه لمنظمتك.",
+      "savedTitle": "تم حفظ المفتاح",
+      "keepKey": "احتفظ بالمفتاح الحالي",
+      "keepKeyHelp": "يغلق هذا النموذج. يحتفظ LangQuest بالمفتاح الحالي.",
+      "refused": "لم يقبل DBL هذا المفتاح. تحقق من المفتاحين وحاول مرة أخرى.",
+      "badKey": "هذا ليس مفتاح DBL. انسخ المفتاحين من DBL مرة أخرى.",
+      "noKey": "ليس لدى منظمتك مفتاح DBL الآن. أدخِله مرة أخرى.",
+      "intro": "حدّد الكتب المقدسة التي تريد إحضارها إلى مكتبة {{org}}. يبنيها LangQuest على خادمه. ثم تراجعها وتنشرها. تبقى في منظمتك.",
+      "loading": "جارٍ طلب كتبك المقدسة من DBL",
+      "none": "مفتاحك لا يفتح أي نص للكتاب المقدس",
+      "noneSub": "اطلب ترخيصًا في DBL من جمعية للكتاب المقدس أو ناشر. ثم ارجع.",
+      "search": "ابحث عن كتاب مقدس بالاسم أو اللغة",
+      "searchHelp": "اكتب جزءًا من اسم الكتاب المقدس أو لغته أو الجهة المرخِّصة.",
+      "chosen_zero": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "chosen_one": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "chosen_two": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "chosen_few": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "chosen_many": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "chosen_other": "الكتب المقدسة · المختار: {{count, number}}، والحد الأقصى {{max, number}}",
+      "bibleHelp": "حدّده لإحضار هذا الكتاب المقدس إلى مكتبتك.",
+      "updateHelp": "هذا الكتاب المقدس في مكتبتك. استورده مرة أخرى لتحصل على أحدث إصدار من DBL.",
+      "start_zero": "استيراد الكتب المقدسة: {{count, number}}",
+      "start_one": "استيراد الكتب المقدسة: {{count, number}}",
+      "start_two": "استيراد الكتب المقدسة: {{count, number}}",
+      "start_few": "استيراد الكتب المقدسة: {{count, number}}",
+      "start_many": "استيراد الكتب المقدسة: {{count, number}}",
+      "start_other": "استيراد الكتب المقدسة: {{count, number}}",
+      "pickOne": "اختر كتابًا مقدسًا",
+      "startHelp": "يبدأ LangQuest ببناء الكتب المقدسة. يستغرق كل واحد بضع دقائق، ويستمر بعد أن تغلق هذا.",
+      "changeKey": "غيّر المفتاح",
+      "changeKeyHelp": "أدخِل مفتاح DBL جديدًا لمنظمتك.",
+      "removeKey": "احذف المفتاح",
+      "removeKeyHelp": "يحذف LangQuest مفتاح DBL لمنظمتك. تبقى الكتب المقدسة التي نشرتها في مكتبتك.",
+      "buildingBody": "يبني LangQuest الكتب المقدسة على خادمه. يمكنك إغلاق هذا، ويستمر العمل. ارجع لنشرها.",
+      "progress": "الكتب المقدسة المكتملة: {{done, number}} من {{total, number}}",
+      "publishHelp": "يضيف هذه الكتب المقدسة إلى مكتبة منظمتك. لا تحصل عليها المنظمات الأخرى.",
+      "audio": "صوت",
+      "addAudio": "أضف الصوت: {{name}}",
+      "audioHelp": "حدده لإحضار هذا التسجيل مع الكتاب المقدس. يسمعه الناس مع النص.",
+      "audioAloneHelp": "حدده لإحضار هذا التسجيل. مفتاحك لا يفتح نصه في DBL."
     }
   },
   "moves": {
@@ -9960,15 +9986,9 @@
       "linkShared": "اربط بكلمة مشتركة",
       "linkSharedHelp": "يربط هذه الكلمة بكلمة مشتركة في لغة أخرى.",
       "linkOwnWordHelp": "يربط هذه الكلمة بكلمة تشاركها المنظمة، مثل كلمة نيبالية.",
-      "inLanguage": "كلمات بـ{{language}}",
-      "noneInLanguage": "لا توجد كلمة بـ{{language}} مرتبطة بهذه الكلمة.",
       "linkOwn": "اربط كلمة بـ{{language}}",
       "linkOwnHelp": "يربط إحدى الكلمات الرئيسية بـ{{language}} بهذه الكلمة.",
-      "openLinkHelp": "يفتح هذا الرابط: ملاحظاته، وأزل الرابط.",
-      "suggested": "مقترح",
-      "through": "عبر {{words}}",
-      "accept": "اربط",
-      "acceptHelp": "يصنع الرابط بـ{{word}}."
+      "openLinkHelp": "يفتح هذا الصف: كلماته وملاحظاته."
     },
     "pick": {
       "title": "اربط {{word}} بـ",
@@ -9977,8 +9997,6 @@
       "none": "لا توجد كلمة للربط."
     },
     "link": {
-      "title": "{{a}} و{{b}}",
-      "open": "افتح {{word}}",
       "openHelp": "يفتح الكلمة المشتركة: معناها وروابطها الأخرى.",
       "noNotes": "لا توجد ملاحظات على هذا الرابط.",
       "sayNote": "قل ملاحظة",
@@ -9988,7 +10006,7 @@
       "addNote": "أضف الملاحظة",
       "addNoteHelp": "يحفظ الملاحظة على هذا الرابط.",
       "remove": "أزل الرابط",
-      "removeHelp": "يزيل الرابط بين الكلمتين. تبقى ملاحظاته في السجل."
+      "removeHelp": "يُخرج {{word}} من هذا الصف. تبقى الكلمات الأخرى مرتبطة. تبقى الملاحظات في السجل."
     },
     "toast": {
       "added": "أُضيفت {{word}}.",
@@ -10024,31 +10042,32 @@
     "orgList": "قائمة المنظمة",
     "new": "جديد",
     "newHelp": "يضيف كلمة مفتاحية بلغة {{language}}. يمكن لكل لغة في المنظمة أن ترتبط بها.",
-    "swap": "تبديل العمودين",
-    "swapHelp": "يضع لغة اليسار في اليمين، ولغة اليمين في اليسار.",
-    "leftTitle": "العمود الأيسر",
-    "rightTitle": "العمود الأيمن",
-    "leftHelp": "يختار لغة العمود الأيسر.",
-    "rightHelp": "يختار لغة العمود الأيمن.",
     "languageHelp": "يعرض كلمات {{language}} في هذا العمود.",
     "search": "البحث في الكلمات المفتاحية",
     "all": "الكل",
-    "allHelp": "يعرض كل كلمة في العمود الأيسر.",
+    "allHelp": "يعرض كل الصفوف.",
     "noLink": "بلا رابط",
-    "noLinkHelp": "يعرض فقط الكلمات التي ليس لها كلمة {{language}} مرتبطة.",
+    "noLinkHelp": "يعرض فقط الصفوف التي فيها عمود فارغ.",
     "empty": "لا توجد كلمات مفتاحية بلغة {{language}}",
     "allLinked": "لكل كلمة رابط.",
     "openHelp": "يفتح هذه الكلمة: معناها وروابطها والملاحظات عليها.",
     "plus": "ربط كلمة {{language}} بـ {{word}}",
     "plusHelp": "يربط كلمة {{language}} بهذه الكلمة، أو يضيف كلمة جديدة.",
-    "pickSub": "{{left}} ← {{right}}",
     "find": "ابحث عن كلمة",
     "findOrAdd": "ابحث عن كلمة أو أضفها",
     "linkHelp": "يربط هذه الكلمة بـ {{word}}.",
     "unlinkHelp": "يزيل الرابط مع {{word}}.",
     "add": "إضافة «{{word}}»",
     "addHelp": "يضيف الكلمة بلغة {{language}} ويربطها بـ {{word}}.",
-    "noWords": "لا توجد كلمات {{language}} بعد."
+    "noWords": "لا توجد كلمات {{language}} بعد.",
+    "columnTitle": "العمود {{n}}",
+    "columnHelp": "يختار لغة هذا العمود. اللغة الموجودة في عمود آخر تتبادل المكان مع هذا العمود.",
+    "addColumn": "إضافة عمود",
+    "addColumnHelp": "يضيف عمودًا للغة أخرى.",
+    "removeColumn": "إزالة هذا العمود",
+    "removeColumnHelp": "يزيل هذا العمود من الجدول. لا تتغير الكلمات.",
+    "inRows": "في {{n}} صفوف",
+    "inRowsHelp": "يبين الرقم عدد الصفوف التي فيها هذه الكلمة."
   },
   "orgRemove": {
     "button": "إزالة المؤسسة",
@@ -10071,5 +10090,79 @@
     "restoreHelp": "تعيد اللغة للجميع كما كانت.",
     "removedHelp": "اللغات التي أزالها مسؤول. اضغط على واحدة لفتحها. يمكن للمسؤول استعادتها.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "اللغات التي أعرفها",
+    "help": "تظهر المساعدات والأناجيل بهذه اللغات أولاً عند المراجعة.",
+    "add": "أضف {{name}}",
+    "addHelp": "يضيف هذه اللغة إلى اللغات التي تعرفها.",
+    "remove": "أزل {{name}}",
+    "removeHelp": "يزيل هذه اللغة من القائمة.",
+    "other": "لغات أخرى",
+    "otherHelp": "مساعدات وأناجيل بلغات لم تخترها في أنا ← اللغات التي أعرفها."
+  },
+  "contentTypes": {
+    "section": "بدون اتصال",
+    "title": "ما يمكن للهواتف تنزيله للعمل بدون اتصال",
+    "none": "عبر الإنترنت فقط",
+    "helpOrg": "يفتح أنواع المواد المرجعية التي يمكن لهواتف كل اللغات تنزيلها للعمل بدون اتصال. مع الاتصال، يمكن فتحها كلها.",
+    "helpLanguage": "يفتح أنواع المواد المرجعية التي يمكن لهواتف هذا الفريق تنزيلها للعمل بدون اتصال. مع الاتصال، يمكن فتحها كلها.",
+    "subOrg": "يختار الناس من هذه الأنواع عند التنزيل للعمل بدون اتصال. مع الاتصال، يبقى كل نوع قابلًا للفتح. النوع الموقوف هنا موقوف في كل اللغات.",
+    "subLanguage": "يختار الناس من هذه الأنواع عند التنزيل للعمل بدون اتصال. مع الاتصال، يبقى كل نوع قابلًا للفتح. إيقاف نوع يوقف التنزيلات الجديدة، وما في الهاتف يبقى.",
+    "offByOrg": "أوقفته {{organization}}",
+    "lockedHelp": "أوقفت المنظمة هذا النوع، فلا يمكن للغة تشغيله.",
+    "switchHelp": "يسمح للهواتف بتنزيل هذا النوع للعمل بدون اتصال، أو يوقف تنزيلاته الجديدة. ما في الهاتف من قبل يبقى، ومع الاتصال يبقى قابلًا للفتح.",
+    "savedOn": "{{type}}: يمكن للهواتف تنزيله للعمل بدون اتصال",
+    "savedOff": "{{type}}: لا تنزيلات جديدة للعمل بدون اتصال",
+    "name": {
+      "bibleText": "نص الكتاب المقدس",
+      "bibleAudio": "صوت الكتاب المقدس",
+      "guides": "أدلة الدراسة",
+      "helps": "الملاحظات والقواميس",
+      "videos": "مقاطع الفيديو"
+    },
+    "holds": {
+      "bibleText": "ترجمات الكتاب المقدس للقراءة",
+      "bibleAudio": "ترجمات الكتاب المقدس للاستماع",
+      "guides": "الأدلة مع صورها وتسجيلاتها",
+      "helps": "ملاحظات الدراسة والأسئلة والقواميس والكلمات الرئيسية",
+      "videos": "مقاطع الفيديو في الأدلة والقواميس"
+    }
+  },
+  "contentList": {
+    "title": "المواد المرجعية المراد تضمينها",
+    "working": "يجري حساب ما يمكن أن يصل أيضًا…",
+    "none": "ليس لهذه المقاطع مواد مرجعية للتنزيل.",
+    "onlineOnly": "يُشغَّل عبر الإنترنت فقط",
+    "notThere": "غير موجود على هاتف {{name}}",
+    "partThere": "على هاتف {{name}} {{there}} من {{size}}",
+    "needsConnection": "يحتاج إلى اتصال",
+    "here": "على هذا الجهاز",
+    "unknown": "الحجم غير معروف بعد",
+    "about": "حوالي {{size}}",
+    "each": {
+      "show": "اعرض كل واحد",
+      "hide": "أخفِ كل واحد",
+      "help": "يعرض كل واحد بحجمه ومفتاحه، أو يطويها تحت المجموع."
+    },
+    "switchHelp": "يضمّ {{name}} إلى التنزيل أو يتركه. يتذكّر هذا الجهاز اختيارك.",
+    "allOff": "يبدأ تنزيلك التالي وكل هذه متوقفة أيضًا، والمقاطع التي تعمل عليها تُنزَّل مع تسجيلاتها فقط.",
+    "change": {
+      "button": "ما يتضمّنه",
+      "help": "يفتح قائمة ما تحفظه هذه المقاطع على هذا الجهاز، للإضافة إليها أو الإزالة منها.",
+      "title": "ما يتضمّنه {{name}}",
+      "body": "ما تشغّله يُنزَّل الآن. ما توقفه لا يبقى محفوظًا، ويمكن لهذا الجهاز أن يمسحه.",
+      "saveHelp": "يحفظ القائمة. ما أضفته يُنزَّل، وما أزلته لا يبقى محفوظًا.",
+      "saved": "تم الحفظ. يحدّث هذا الجهاز ما يحفظه."
+    },
+    "mine": {
+      "title": "ما تصحبه مقاطعك",
+      "body": "المقاطع التي تعمل عليها تُنزَّل للعمل بدون اتصال مع: {{types}}.",
+      "bodyNone": "المقاطع التي تعمل عليها تُنزَّل للعمل بدون اتصال مع تسجيلاتها فقط.",
+      "change": "تغيير ما يصل",
+      "help": "يفتح مفاتيح ما يُنزَّل للعمل بدون اتصال مع المقاطع التي تعمل عليها.",
+      "sub": "المقاطع المطلوبة منك والتي عملت عليها تُنزَّل تلقائيًا للعمل بدون اتصال. تصحب ما هو مشغَّل هنا، ومنه تبدأ قائمة التنزيل التالي. مع الاتصال، يبقى كل شيء قابلًا للفتح.",
+      "note": "الكتاب الذي نزّلته من قبل يحتفظ بقائمته. غيّرها من الكتاب."
+    }
   }
 }

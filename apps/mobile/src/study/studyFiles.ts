@@ -298,10 +298,6 @@ export function refusedBy(e: unknown): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
-export function studyWanted(): ReadonlyMap<string, string[]> {
-  return wanted;
-}
-
 /**
  * Is a study file of this passage coming down now: waiting its turn in this
  * download or being fetched, while the device is connected? Its download
@@ -540,7 +536,9 @@ export const studyFolder = {
   /** Addresses their source refused, and when; and those that failed otherwise. For a teammate's word (nearbyStudyFiles.native.ts). */
   refused: refusedAt, failed: failedAt, saveRefused,
   /** Does the wish list name every file this language's kept passages need (`setStudyWanted`'s `complete`)? */
-  whole: () => whole
+  whole: () => whole,
+  /** The language whose transfers a fetch is tallied under (`timedTransfer`), when one is open. */
+  tallyAs: () => tallyAs
 };
 
 /** Bumped on every change, for `useSyncExternalStore`. */

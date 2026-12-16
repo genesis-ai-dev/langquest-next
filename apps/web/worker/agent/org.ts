@@ -58,7 +58,7 @@ const HOUR_MS = 60 * 60 * 1000;
  * event, which never changes (decisions.md 188), so a partner reading the
  * same passages again asks the database only about what is new to it.
  */
-export const RECEIPTS_KEPT = 20_000;
+const RECEIPTS_KEPT = 20_000;
 /**
  * How long the object trusts that the import has kept no LangQuest v2 stamp
  * for something: it keeps them on each pass (every 15 minutes), for audio

@@ -13,7 +13,7 @@ import {
   button, byId, expect, expectNothingRefused, expectSent, expectSyncIdle, openAs, screenText, syncNow, tab, test, text, useWorld
 } from './support';
 import {
-  addNote, caughtUp, deviceAs, keptHere, noteAs, openByLabel, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setOffline, SYNC_CLEAR, syncChip, tile, tileLocator, toTab
+  addNote, caughtUp, deviceAs, keptHere, logHere, noteAs, openByLabel, openRecord, openSync, passageAs, quietReloads, recordAndPublish, serverHasAudio, setOffline, SYNC_CLEAR, syncChip, toTab
 } from './sync-helpers';
 
 const world = useWorld();
@@ -25,7 +25,6 @@ test.beforeEach(async ({ context }) => { await quietReloads(context); });
 const LIVE = 'Live';
 const POLLING = 'Connected';
 const OFFLINE = 'Offline';
-const idle = (page: Page, which: 'uploading' | 'downloading') => page.locator(`[aria-label="Audio ${which}: nothing"]`).locator('visible=true');
 const updates = (page: Page) => page.getByRole('button', { name: /^Updates/ }).locator('visible=true').first();
 
 test('SYNC-001 The Sync screen, online', async ({ page }) => {
@@ -42,22 +41,14 @@ test('SYNC-001 The Sync screen, online', async ({ page }) => {
   await button(page, 'What works offline').click();
   await expect(text(page, 'Always on this device')).toBeVisible();
   await expect(text(page, 'Needs a connection')).toBeVisible();
-  expect(await tile(page, 'waiting to upload')).toBe(0);
-  expect(await tile(page, 'refused by the server')).toBe(0);
-  await expect.poll(() => tile(page, 'latest confirmed')).toBeGreaterThan(0);
-  await expect(tileLocator(page, 'local checkpoint')).toBeVisible();
-  // Two by two on a phone.
-  const boxes = await Promise.all(['waiting to upload', 'refused by the server', 'latest confirmed', 'local checkpoint'].map((l) => tileLocator(page, l).boundingBox()));
-  expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(4);
-  expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 4);
-  await expect(text(page, 'Audio uploading')).toBeVisible();
-  await expect(text(page, 'Audio downloading')).toBeVisible();
-  await expect(idle(page, 'uploading')).toHaveCount(1);
-  await expect(idle(page, 'downloading')).toHaveCount(1, { timeout: 60_000 });
-  const body = await screenText(page);
-  expect(body).not.toMatch(/Waiting · \d/);
-  expect(body).not.toMatch(/Refused · \d/);
-  await expect(text(page, /^[\d,]+ events? on this device$/)).toBeVisible();
+  // Two folds, each one line: Uploads, and Ready for offline, which counts what is still coming down until it is here.
+  await expect(button(page, /^Uploads\. All uploaded/)).toBeVisible();
+  await expect(button(page, /^Ready for offline\. /)).not.toHaveAccessibleName(/to receive/, { timeout: 60_000 });
+  // Nothing refused, so no fold says so; and nothing is said twice (docs/decisions/2026-12-10-sync-and-offline-says-each-thing-once.md).
+  await expect(button(page, /^(Refused by the server|Downloads|Details)/)).toHaveCount(0);
+  const here = await logHere(page, w);
+  expect(here).toMatchObject({ waiting: 0, refused: 0 });
+  expect(here.confirmed).toBeGreaterThan(0);
   // The running build is on Me now (ACCT-001), not in the details.
   await expect(text(page, /^(store build|update [0-9a-f]{7}|update unknown|no update)/)).toHaveCount(0);
   await expect(button(page, 'Sync now')).toBeEnabled();
@@ -69,17 +60,15 @@ test('SYNC-002 The Sync screen, offline', async ({ page, context }) => {
   await caughtUp(page, w, 'TRANS');
   await setOffline(context, true);
   await openSync(page);
-  await expect.poll(() => tile(page, 'latest confirmed')).toBeGreaterThan(0);
-  const confirmed = await tile(page, 'latest confirmed');
+  const { confirmed } = await logHere(page, w);
+  expect(confirmed).toBeGreaterThan(0);
   // Known issue (wake.ts, decision 90): nothing tries the server when the network goes, so until something does the banner still says Live.
   await expect.soft(text(page, OFFLINE), 'the banner says Offline before Sync now').toBeVisible({ timeout: 15_000 });
   await button(page, 'Sync now').click();
   await expect(button(page, 'Sync now')).toBeEnabled({ timeout: 30_000 });
   await expect(text(page, OFFLINE)).toBeVisible();
   await expect(page.getByTestId('toast').locator('visible=true')).toHaveCount(0);
-  expect(await tile(page, 'latest confirmed')).toBe(confirmed);
-  expect(await tile(page, 'waiting to upload')).toBe(0);
-  expect(await tile(page, 'refused by the server')).toBe(0);
+  expect(await logHere(page, w)).toMatchObject({ confirmed, waiting: 0, refused: 0 });
 });
 
 test('SYNC-003 Waiting work is listed until it goes', async ({ page, context }) => {
@@ -90,23 +79,24 @@ test('SYNC-003 Waiting work is listed until it goes', async ({ page, context }) 
   await openRecord(page, w, 'P-SUBMITTED');
   for (const n of [1, 2, 3]) await addNote(page, w, 'P-SUBMITTED', `SYNC-003 note ${n}`, { open: false });
   await openSync(page);
-  await expect.poll(() => tile(page, 'waiting to upload')).toBeGreaterThanOrEqual(3);
-  const waiting = await tile(page, 'waiting to upload');
-  await expect(text(page, `Waiting · ${waiting}`)).toBeVisible();
-  // One row per event: its type without the version prefix and the passage it is about (design principle 11),
-  // and the time it was made, to the second.
-  const row = `NoteAdded · ${w.passages['P-SUBMITTED'].label}`;
-  await expect(page.getByText(row, { exact: true }).locator('visible=true')).toHaveCount(3);
-  expect((await screenText(page)).split(row + ' ').filter((rest) => /^\d{1,2}:\d{2}:\d{2}/.test(rest))).toHaveLength(3);
-  expect(await screenText(page)).not.toContain('v1.NoteAdded');
-  const confirmed = await tile(page, 'latest confirmed');
+  const { waiting, confirmed } = await logHere(page, w);
+  expect(waiting).toBeGreaterThanOrEqual(3);
+  // Three notes on one passage are one passage waiting (docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
+  const uploads = button(page, /^Uploads\. /);
+  await expect(uploads).toHaveAccessibleName(/1 passage waiting to upload/);
+  await uploads.click();
+  // One row, the passage (design principle 11): no event's name, and nothing for each note.
+  await expect(text(page, 'Waiting to upload')).toBeVisible();
+  await expect(button(page, new RegExp(`^${w.passages['P-SUBMITTED'].label}`))).toContainText('Saved on this device');
+  expect(await screenText(page)).not.toContain('NoteAdded');
   await setOffline(context, false);
-  await expect.poll(() => tile(page, 'waiting to upload'), { timeout: 30_000 }).toBe(0);
-  await expect(text(page, /^Waiting · \d/)).toBeHidden();
+  await expect(uploads).toHaveAccessibleName(/All uploaded/, { timeout: 30_000 });
+  await expect(text(page, 'Waiting to upload')).toBeHidden();
+  expect((await logHere(page, w)).waiting).toBe(0);
   // The position moves when the server's answer comes back, a moment after the upload.
   await syncNow(page);
-  await expect.poll(() => tile(page, 'latest confirmed'), { timeout: 30_000 }).toBeGreaterThan(confirmed);
-  expect(await tile(page, 'refused by the server')).toBe(0);
+  await expect.poll(async () => (await logHere(page, w)).confirmed, { timeout: 30_000 }).toBeGreaterThan(confirmed);
+  await expectNothingRefused(page, w);
 });
 
 test('SYNC-005 Sync now', async ({ page }) => {
@@ -114,8 +104,8 @@ test('SYNC-005 Sync now', async ({ page }) => {
   await openAs(page, w, 'TRANS');
   await caughtUp(page, w, 'TRANS');
   await openSync(page);
-  await expect.poll(() => tile(page, 'latest confirmed')).toBeGreaterThan(0);
-  const before = await tile(page, 'latest confirmed');
+  const before = (await logHere(page, w)).confirmed;
+  expect(before).toBeGreaterThan(0);
   await noteAs(w, 'COORD', 'P-SUBMITTED', 'SYNC-005 from Cora');
   // Slow the server's answers a little, so "Syncing…" can be seen.
   await page.route('**/rest/v1/rpc/**', async (route) => {
@@ -126,7 +116,7 @@ test('SYNC-005 Sync now', async ({ page }) => {
   await expect(button(page, 'Syncing…')).toBeDisabled();
   await expect(button(page, 'Sync now')).toBeEnabled({ timeout: 30_000 });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await expect.poll(() => tile(page, 'latest confirmed'), { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect.poll(async () => (await logHere(page, w)).confirmed, { timeout: 15_000 }).toBeGreaterThan(before);
   await openRecord(page, w, 'P-SUBMITTED');
   await text(page, 'Versions and history').click();
   await button(page, /^History\. /).click();
@@ -179,14 +169,13 @@ test('SYNC-009 A translator records and publishes offline @p0', async ({ page, c
   await expect(text(page, /^Version 1 · \d+:\d\d$/)).toBeVisible();
   await expect(text(page, /^Published/)).toBeVisible();
   await openSync(page);
-  await expect.poll(() => tile(page, 'waiting to upload')).toBeGreaterThan(0);
-  // Offline nothing moves, so the row says Offline rather than a speed (decision 166).
-  await expect(page.getByLabel('Audio uploading. Offline', { exact: true }).locator('visible=true')).toBeVisible();
+  expect((await logHere(page, w)).waiting).toBeGreaterThan(0);
+  // Offline nothing moves, so Uploads says what waits is saved here, never that it is uploading, nor a speed (decision 166).
+  await expect(button(page, /^Uploads\. /)).toHaveAccessibleName(/1 passage waiting to upload · Saved on this device$/);
   // Step 3 (kill and reopen offline) is phone-only: a browser needs a connection to load the page (decision 58, WEB-027).
   await setOffline(context, false);
-  await expect.poll(() => tile(page, 'waiting to upload'), { timeout: 30_000 }).toBe(0);
-  await expect(idle(page, 'uploading')).toHaveCount(1, { timeout: 60_000 });
-  expect(await tile(page, 'refused by the server')).toBe(0);
+  await expectSent(page, w);
+  await expect(button(page, /^Uploads\. All uploaded/)).toBeVisible({ timeout: 60_000 });
   await expectNothingRefused(page, w);
   // Device 2 (COORD): the same Version 1, by TRANS, and its audio on the server.
   const { view } = await passageAs(w, 'COORD', w.passages['P-NEW'].unitId);
@@ -353,9 +342,9 @@ test('SYNC-033 Offline, nothing claims a download, an upload or that nothing is 
   // Sync: what is new on the server cannot be known offline. Files this
   // device already knows it must fetch are counted; never "None".
   await openSync(page);
-  await expect(page.getByLabel(/^Downloads\. (Checks for new work when back online|[\d,]+ recordings? to receive)$/).locator('visible=true')).toBeVisible();
-  await expect(page.getByLabel('Audio downloading. Offline', { exact: true }).locator('visible=true')).toBeVisible();
-  await expect(text(page, 'All uploaded')).toHaveCount(0);
+  await expect(button(page, /^Ready for offline\. /)).toHaveAccessibleName(/^Ready for offline\. (No passages kept on this device yet|[\d,]+ passages? on this device|[\d,]+ of [\d,]+ passages? ready on this device)( · [\d,]+ (recordings?|files?) to receive)?$/);
+  await expect(page.getByLabel(/\/s$|Up to date|Uploading/).locator('visible=true')).toHaveCount(0);
+  await expect(page.getByLabel(/^Uploads\. All uploaded/).locator('visible=true')).toHaveCount(0);
 });
 
 test('SYNC-034 Connected but the server does not answer: Offline, and back once it answers @p0', async ({ page, context }) => {

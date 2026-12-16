@@ -5,7 +5,7 @@ import {
 import { entryRows, FILE, type KeptLanguage } from './keptLanguage';
 import type { KeptLines } from './keptLines';
 import { NO_UNIT } from './serverCut';
-import { OfflineError, type EventStore, type KeptRecord, type SnapshotHead, type SnapshotRowsPage, type Transport, type WriteBatch } from './types';
+import { MissingRpcError, OfflineError, type EventStore, type KeptRecord, type SnapshotHead, type SnapshotRowsPage, type Transport, type WriteBatch } from './types';
 
 type Verdict = LanguageState['blobs'][string];
 
@@ -29,14 +29,14 @@ export class CutGoneError extends Error {
 export type FillRows = (orgId: string, streamId: string, reducerVersion: number, minSeq: number, unitIds: readonly string[], after: SnapshotRowsPage['next'], limit: number) => Promise<SnapshotRowsPage>;
 
 /** Rows asked for at once: about the size of a snapshot piece (decision 18) at Koro's 250 bytes a row. */
-export const ROWS_PER_PAGE = 1_000;
+const ROWS_PER_PAGE = 1_000;
 
 /**
  * What a fill knows, kept beside the checkpoint (`fill:<org>/<stream>`) and
  * written with it: which passages the server has rows for, and how far
  * the lines it gave hold.
  */
-export interface FillMeta {
+interface FillMeta {
   /** The snapshot the shared part came from: rows come from it or a later one, never an earlier. */
   base: number;
   /** The stream's seq the server's lines hold at: a pulled event past it on a passage not filled in fills that passage first. */
@@ -426,7 +426,9 @@ export class KeptFill {
    * names) or the fill reaches them.
    */
   private async refreshLines(meta: FillMeta): Promise<void> {
-    const head = await this.transport.snapshotHead!(this.orgId, this.streamId, this.reducerVersion, LINES_VERSION, false);
+    // A server rolled back to before the cut answers as one with no lines: the old lines stand.
+    const head = await this.transport.snapshotHead!(this.orgId, this.streamId, this.reducerVersion, LINES_VERSION, false)
+      .catch((err: unknown) => { if (err instanceof MissingRpcError) return null; throw err; });
     const lines = head?.lines;
     const cursor = await this.store.cursor(this.orgId, this.streamId);
     if (!lines || lines.seq < meta.linesSeq || lines.seq > cursor) return;

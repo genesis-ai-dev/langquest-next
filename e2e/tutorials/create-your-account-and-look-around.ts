@@ -198,7 +198,7 @@ export const createYourAccountAndLookAround: Tutorial = {
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^Language/),
+      part: (page) => button(page, /^Language(?!s)/),
       say: 'Here you choose the language of the app.'
     },
     {

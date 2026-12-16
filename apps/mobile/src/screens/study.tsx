@@ -18,12 +18,12 @@
 // the study is advice: nothing waits on it (STUDY-6). App only: Write a
 // guide (`guide_editor`), from the steps sheet, for whoever manages
 // reference material; the editor itself is in src/guides/.
-import { newCommandId, checkShows, commands, isLicense, keyTermsForUnit, RECORD_STEP, type EventSpec, type PassageNote } from '@langquest-next/core';
+import { newCommandId, checkShows, commands, keyTermsForUnit, RECORD_STEP, type EventSpec, type PassageNote } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useRef, useState } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { licenseText } from '../i18n/coreText';
+import { guideCredit } from '../sources/licence';
 import type { Ctx } from '../shell/ctx';
 import { screenTitle } from '../shell/flow';
 import { HelpClip } from '../helpMode/helpBadge';
@@ -135,6 +135,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
     guide: { id: 'guide' as const, label: t('study.screen.chips.guide'), icon: 'star' as const, hint: t('study.screen.chips.guideHint') },
     bible: { id: 'bible' as const, label: t('study.screen.chips.bible'), icon: 'book' as const, hint: t('study.screen.chips.bibleHint') },
     terms: { id: 'terms' as const, label: t('study.screen.chips.terms'), icon: 'key' as const, hint: t('study.screen.chips.termsHint') },
+    dictionary: { id: 'dictionary' as const, label: t('translate.chips.dictionary'), icon: 'search' as const, hint: t('translate.chips.dictionaryHint') },
     notes: { id: 'notes' as const, label: t('study.screen.chips.notes'), icon: 'note' as const, count: notes.length, hint: t('study.screen.chips.notesHint') },
     earlier: { id: 'earlier' as const, label: t('study.screen.chips.earlier'), icon: 'clock' as const }
   })[c]);
@@ -195,9 +196,9 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
 
   // Whoever manages reference material edits the organization's own guide, or adapts anyone else's (guides/GuideEditor.tsx).
   const origin = guide.origin;
-  // Who made the material and its license, as its license asks (a study@1 guide carries both in its source line).
-  const credit = [guide.credit, guide.license && isLicense(guide.license) ? licenseText(guide.license).name : guide.license].filter(Boolean).join(' · ')
-    || (guide.source ? t('study.screen.source', { source: guide.source }) : '');
+  // Who made the material and its license, as its license asks (a study@1 guide carries both in its source line):
+  // the license once, by its one name, and a team's name, never an e-mail address (LAN-2).
+  const credit = guideCredit(guide) || (guide.source ? t('study.screen.source', { source: guide.source }) : '');
   const sheetFooter = (
     <View style={{ gap: space.sm, paddingTop: space.sm }}>
       {credit ? <Text style={txt.xs}>{credit}</Text> : null}

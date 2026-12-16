@@ -501,9 +501,9 @@ checkpoint already did.
 | During a fill, every line a list shows is the phone's own derivation, or the server's for a passage no pulled event has touched since its snapshot | `keptFill.test.ts`: a fill cut at every request for rows, against the server's log and the in-memory twin | done |
 | An E build drops a partly filled checkpoint; F reads E's | `keptFill.test.ts` | done |
 | A fleet whose phones take their first download by fill ends with the server's language and lines | `fleet.test.ts` | done |
-| A first download by fill stays inside the 40 MB heap | `packages/sync/test/memory/keptMemory.test.ts` | done |
+| A first download by fill stays inside the 56 MB heap | `packages/sync/test/memory/keptMemory.test.ts` | done |
 | The organization object answers the API and webhooks for a Bible-size language inside its isolate, as a whole fold answers | `apps/web/test/memory/orgFolderMemory.test.ts`, `apps/web/test/languageRecords.test.ts` | done |
-| A kept phone opens a 30 MB-snapshot language in a 40 MB heap, by snapshot and by log; held whole it runs out of memory there | `packages/sync/test/memory/keptMemory.test.ts` | done |
+| A kept phone opens a 30 MB-snapshot language in a 56 MB heap (40 MB until 2026-12-04), by snapshot and by log; held whole it runs out of memory there | `packages/sync/test/memory/keptMemory.test.ts` | done |
 | Peak memory on the 2 GB emulator, release build, Koro and Koro × 4 | a measurement recorded in `performance-audit-app.md`, repeated per release | manual |
 
 ## 6. Decision log

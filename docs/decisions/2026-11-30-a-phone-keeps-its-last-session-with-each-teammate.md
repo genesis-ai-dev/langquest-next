@@ -63,3 +63,23 @@ This amends decision 230. What was built is docs/nearby-sync-plan.md 15.20.
 Reverse if: a team's phones are taken and what this record says puts people at
 risk, or people read "Last shared" as a promise that the two hold the same work
 (it is when a session finished, not what each phone holds).
+
+Amended (2026-12-08, Carl Sauder): a session cut once all its work had gone
+across counts as finished. Since 2026-12-07
+(docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md)
+the rest of a language's guides and Bible books come after the recordings, and
+over the Bluetooth pipe they can take a minute. A session cut then said "Did not
+finish. It will try again." in amber, and "The last try did not finish", though
+every change and recording had come across. Carl asked for words that do not
+put the work in doubt. A session now reports `workDone` once every change and
+file either phone wanted came across, both ways, with none failed, capped, cut
+for a waiting teammate or short of room, or once both said they wanted no files.
+Such a session sets `okAt` and clears `failedAt`, as a finished one does
+(`sessionOutcomeOf`). This run's line under the row, and its card in What was
+shared, say "Changes and recordings shared. The rest finishes next time." in
+grey (`nearby.state.shared`, the teammate state `shared`). The room still meets
+the pair again to finish, since the session was cut. "Last shared" stays when
+the work last went across, not a promise that the two hold the same library.
+Reverse if: people find a guide missing after "Changes and recordings shared"
+and read it as the phone's fault, or `workDone` is seen on a session whose
+recordings did not all come.

@@ -766,6 +766,14 @@ Expected:
   study's steps, the recording view), back goes one step back, as the
   step's own Back does; on the first step it leaves the screen. ✕ leaves at
   once.
+- In a sheet with the keyboard up (a note or a reason being typed), back
+  puts the keyboard away and nothing else: the sheet stays, with what was
+  typed. The next back closes it, or goes to its step before. This holds
+  for TalkBack's back and a Back key on Android 16 too (kit's `sheetBack`),
+  where the key closed the sheet as well (2026-12-09). The flows that type
+  in a sheet and then `hideKeyboard`, which on Android is a Back key, hold
+  it: PASS-068, ACCT-057, JRN-006, P0-coordinator-ask-override,
+  P0-signout-handover.
 
 ## The crash screen
 

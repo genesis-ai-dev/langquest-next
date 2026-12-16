@@ -48,7 +48,7 @@ a decision entry (numbered 147 on the branch; `main` has since used 147 to
 
 | Section | Source |
 | --- | --- |
-| Needs attention | every section's alerts, using `scripts/diagSignals.ts` thresholds |
+| Needs attention | every section's alerts, using `server/diagSignals.ts` thresholds |
 | Server jobs | `diag.jobs()` (projection, push delivery, v2 import, Worker cron and requests, webhooks, invite email) |
 | Phones and browsers | `diag.installs`, `diag.records`: installs, builds in the field, sync outcomes and codes, errors, transfers, sign-in trouble, low disk, lost files, unsent work |
 | Database | `pg_stat_database`, `diag.rpc_stats()` |
@@ -321,6 +321,17 @@ Each organization row opens an organization page: members by role (counts),
 languages with their size and last activity, its Inbox health
 (`diag.inbox_health`), sync errors among its installs, and a link that opens
 it in the app as a Global Viewer.
+
+### 5.3a Uploads (built 2026-12-11)
+
+Caleb asked (2026-12-11) that Global Viewers see what every organization and
+language uploads, and a language that stops, as the old LangQuest stats
+window in Miro showed for LangQuest v2 (files per day, per language, per
+project). The Uploads page shows recordings and files per day, by the day
+they arrived or were recorded, how late they arrive, and each language with
+its 8 weeks; a language that falls under half its usual week raises a line
+for a person. docs/admin.md, Uploads, says what it reads;
+docs/decisions/2026-12-11-ops-dashboard-uploads-page.md, why.
 
 ### 5.4 Sync, data safety and the pipeline (new)
 

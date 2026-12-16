@@ -466,7 +466,7 @@ Expected:
 - Each shows an amber notice "No connection. Nothing was saved; try again
   when you are back online."
 - Nothing waits to send: the settings go only online (the Sync screen's
-  "waiting to upload" is unchanged).
+  "Uploads" line is unchanged).
 - Online again, saving works.
 
 ### RPT-022 Saving settings the server turns down

@@ -255,7 +255,7 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await expectNothingRefused(page, w);
 });
 
-test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, note on the link', async ({ page }) => {
+test('SETUP-082 Shared key words: add two, put them in a row, put a word of Alpha\'s in the row, note on the row', async ({ page }) => {
   const w = world();
   const tag = w.run.slice(-4);
   const english = `spirit ${tag}`;
@@ -268,7 +268,7 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   const book = trans.getState().units[unitId]?.parentUnitId ?? unitId;
   await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId: `kt-${randomUUID()}`, term: word, gloss: '', unitScope: [book], note: 'For SETUP-082' }), `TRANS adds "${word}"`);
   const picked = (name: string) => page.getByTestId(/^pick-/).filter({ hasText: name }).locator('visible=true').last();
-  const linkRow = (name: string) => page.getByTestId(/^link-/).filter({ hasText: name }).locator('visible=true').last();
+  const wordRows = () => page.getByTestId('word-rows').locator('visible=true').last();
 
   await openAs(page, w, 'ADMIN');
   await orgHome(page, w);
@@ -288,7 +288,7 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   await field(page, 'Word').fill(nepali);
   await button(page, 'Save').click();
   await expectToast(page, `${nepali} is added.`);
-  // Two columns, English and Nepali; + on the English word's row links the Nepali word.
+  // Two columns, English and Nepali; + in the English word's row puts the Nepali word in the row.
   await expectOnScreen(page, 'English', 'Nepali');
   await button(page, `Link a Nepali word to ${english}`).click();
   await page.getByTestId(/^kw-pick-/).filter({ hasText: nepali }).locator('visible=true').last().click();
@@ -298,16 +298,16 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   await expect(row.getByText(nepali, { exact: true })).toBeVisible();
   // + stays on the row once it has a link.
   await expect(button(page, `Link a Nepali word to ${english}`)).toBeVisible();
-  // The Nepali word opens its page, with the link.
+  // The Nepali word opens its page, with its row.
   await row.getByText(nepali, { exact: true }).click();
-  await expect(linkRow(english)).toBeVisible();
+  await expect(wordRows().getByText(english, { exact: true })).toBeVisible();
   await expectOrgSent(page, w);
   // Back to the organization's page, where the tabs are.
   await goBack(page, 'Organization list');
   await goBack(page, 'Reference material');
   await goBack(page, w.orgName);
 
-  // Alpha's word links to the Nepali word; the English one is only suggested through it.
+  // Alpha's word goes in the Nepali word's row, so the English word is in it too (docs/decisions/2026-12-07-key-words-in-rows.md).
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
   await text(page, /with a Alpha word$/).click();
@@ -315,11 +315,11 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   await button(page, 'Link to a shared word').click();
   await picked(nepali).click();
   await expectToast(page, `${word} and ${nepali} are linked.`);
-  await expectOnScreen(page, 'Suggested', `English · through ${nepali}`);
-  await button(page, 'Link').click();
-  await expectToast(page, `${word} and ${english} are linked.`);
-  // A note on the link to the Nepali word.
-  await linkRow(nepali).click();
+  await expect(wordRows().getByText(nepali, { exact: true })).toBeVisible();
+  await expect(wordRows().getByText(english, { exact: true })).toBeVisible();
+  await expect(wordRows().getByText(word, { exact: true })).toBeVisible();
+  // A note on the row.
+  await page.getByTestId('word-rows-0').locator('visible=true').last().click();
   await field(page, 'Or type a note').fill(note);
   await button(page, 'Add note').click();
   await expectToast(page, 'The note is saved.');

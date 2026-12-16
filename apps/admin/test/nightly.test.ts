@@ -36,7 +36,15 @@ describe('the line each nightly suite leaves', () => {
     expect(line('Web UI suite', { ran: null, passed: null, broke: '16 tests failed, which is one cause: 100%, it seems.', issues: [{ id: 'LAN-7', url: null }] }))
       .toMatchObject({ failed: true, broke: '16 tests failed, which is one cause: 100%, it seems.', issues: [{ id: 'LAN-7' }] });
     expect(line('Fleet simulation', { ran: null, passed: null, ok: true, broke: null })).toMatchObject({ ran: null, failed: false, broke: null });
-    expect(line('Mutation tests on core', { ran: null, passed: null, ok: false, broke: null })).toMatchObject({ failed: true, broke: null });
+    expect(line('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null })).toMatchObject({ failed: true, broke: null });
+    expect(line('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null })).not.toHaveProperty('detail');
+  });
+
+  it("reads back what a suite says beyond passing (the mutation scores), apart from its issues", () => {
+    const a = annotation(nightNotice('Mutation tests on core and sync', { ran: null, passed: null, ok: false, broke: null,
+      detail: 'Core 70% (−4.2 since 2026-12-14; floor 72%). Fell 5 points or more: changes.ts 47.8% → 40.1% (core).', issues: [{ id: 'LAN-9', url: null }] }));
+    expect(parseLine(a.title, a.message)).toEqual({ suite: 'Mutation tests on core and sync', ran: null, passed: null, failed: true, broke: null,
+      detail: 'Core 70% (−4.2 since 2026-12-14; floor 72%). Fell 5 points or more: changes.ts 47.8% → 40.1% (core).', issues: [{ id: 'LAN-9', url: null }] });
   });
 
   it("reads each phone's line as the phone reporter writes it", () => {
@@ -99,7 +107,7 @@ describe('the Nightly tests part', () => {
     onTestFinished(() => { vi.useRealTimers(); });
     const ui = annotation(nightNotice('Web UI suite', { ran: 682, passed: 680, broke: null, issues: [{ id: 'LAN-260', url: null }] }));
     const fetcher = routes([
-      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [{ id: 9, head_sha: 'abcdef1234', created_at: hAgo(10), html_url: 'https://github.com/o/r/actions/runs/9', run_number: 9, conclusion: 'failure' }] }],
+      ['/actions/workflows/guardrails.yml/runs', { workflow_runs: [{ id: 9, head_sha: 'abcdef1234', created_at: hAgo(10), html_url: 'https://github.com/o/r/actions/runs/9', run_number: 9, status: 'completed', conclusion: 'failure' }] }],
       ['/actions/workflows/phone-tests.yml/runs', { workflow_runs: [] }],
       ['/actions/runs/9/jobs', { jobs: [
         { id: 1, name: 'nightly-ui-web', conclusion: 'failure', status: 'completed' },
@@ -113,7 +121,7 @@ describe('the Nightly tests part', () => {
     ]);
     const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
     const d = s.data as Nightly;
-    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule&status=completed');
+    expect(String(vi.mocked(fetcher).mock.calls[0]![0])).toContain('branch=main&event=schedule&');
     expect(d.runs.map((r) => [r.workflow, r.run?.number ?? null])).toEqual([['guardrails.yml', 9], ['phone-tests.yml', null]]);
     expect(d.runs[0]!.suites).toEqual([
       { suite: 'Web UI suite', ran: 682, passed: 680, failed: true, broke: null, issues: [{ id: 'LAN-260', url: null }] },
@@ -122,5 +130,26 @@ describe('the Nightly tests part', () => {
     ]);
     expect(s.alerts.map((a) => a.level)).toEqual(['problem', 'watch']);
     expect(vi.mocked(fetcher).mock.calls.some(([u]) => String(u).includes('/check-runs/4/'))).toBe(false);
+  });
+
+  it("takes the newest finished run, though GitHub's finished filter leaves it out", async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const runOf = (id: number, h: number, status: string, conclusion: string | null) =>
+      ({ id, head_sha: `${id}`.padEnd(10, '0'), created_at: hAgo(h), html_url: `https://github.com/o/r/actions/runs/${id}`, run_number: id, status, conclusion });
+    // Tonight's run still goes; last night's finished, and the filtered list skips it and starts at the night before.
+    const newest = [runOf(30, 1, 'in_progress', null), runOf(20, 25, 'completed', 'failure'), runOf(10, 49, 'completed', 'failure')];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/actions/workflows/')) {
+        return Response.json({ workflow_runs: url.includes('status=completed') ? newest.filter((r) => r.status === 'completed' && r.id !== 20) : newest });
+      }
+      if (url.includes('/jobs')) return Response.json({ jobs: [] });
+      return new Response('not found', { status: 404 });
+    }) as unknown as typeof fetch;
+    const s = await nightlySection({ GITHUB_REPO: 'o/r' }, fetcher, NOW);
+    const d = s.data as Nightly;
+    expect(d.runs.map((r) => r.run?.number ?? null)).toEqual([20, 20]);
+    expect(s.alerts.filter((a) => a.key === 'nightly-stopped')).toEqual([]);
   });
 });

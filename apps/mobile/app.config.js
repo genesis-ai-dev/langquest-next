@@ -5,7 +5,7 @@
 // as LQ_STORE_VERSION_TIME, and the version is that time in UTC as
 // year.monthday.hourminute (2026-10-22T18:30:00Z is 2026.1022.1830), which
 // only grows; the Sync screen reads the time back from it (storeVersionTime,
-// src/shell/updateStatus.ts). Every other build keeps app.json's version.
+// src/appVersion/updateStatus.ts). Every other build keeps app.json's version.
 // The fingerprint leaves the version out (fingerprint.config.js), so a new
 // version number never needs a rebuild by itself.
 

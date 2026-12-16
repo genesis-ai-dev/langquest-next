@@ -2,7 +2,7 @@ import type { AnyEvent } from './events';
 import type { LanguageState } from './state';
 
 /**
- * What the fold changed, for caches of derived views (`passage.ts`,
+ * What the fold changed, for caches of derived views (`passageIndexes.ts`,
  * `indexes.ts`). All of it lives in WeakMaps outside the state, so snapshots,
  * the permutation tests and anything that clones a state never see it.
  *
@@ -73,7 +73,7 @@ export interface Touched {
   requests: readonly string[];
   notes: readonly string[];
 }
-export type Touch = Touched | 'all';
+type Touch = Touched | 'all';
 
 const NONE: readonly string[] = Object.freeze([]);
 const NOTHING: Touched = Object.freeze({ units: NONE, takes: NONE, reviews: NONE, departures: NONE, requests: NONE, notes: NONE });
@@ -88,7 +88,7 @@ const touched = (t: Partial<Touched>): Touched => ({ ...NOTHING, ...t });
  * teams or links, a redaction, a create-once id used twice, and any type
  * not listed here returns 'all'.
  */
-export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
+function touchedBy(state: LanguageState, event: AnyEvent): Touch {
   switch (event.type) {
     case 'v1.TakeComposed': {
       // A compose that could replace another moves a take between passages.
@@ -144,10 +144,14 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermItemSet':
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
+    case 'v1.KeyTermRowJoined':
+    case 'v1.KeyTermRowNoted':
     case 'v1.KeyTermWordReplaced':
     case 'v1.KeyTermUseKept':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
+    case 'v1.VideoDownloadsSet':
+    case 'v1.ContentTypeOffered':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
     case 'v1.BlobStored':
@@ -174,6 +178,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.LanguageClusterSet':
     case 'v1.LanguageRemoved':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgContentTypeOffered':
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':
     case 'v1.OrgKeyTermFieldShown':
@@ -183,6 +188,8 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.OrgKeyTermLinkNoted':
     case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
+    case 'v1.OrgKeyTermRowJoined':
+    case 'v1.OrgKeyTermRowNoted':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

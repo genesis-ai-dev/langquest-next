@@ -8,7 +8,7 @@ import {
 } from './bookDownload';
 import { downloadPartsOf, downloadStateOf, partsComplete, partsTotal, SERVER_DOWNLOAD_WORDS, type DownloadParts, type DownloadState, type ServerDownload } from './bookDownloadModel';
 import type { DownloadWords } from './DownloadSheet';
-import { keptOfflineMap } from './offlineText';
+import { useKeptOffline } from './useKeptOffline';
 import { useReferenceRevision } from './useOfflineSummary';
 import { isOffline } from './uploadsModel';
 
@@ -36,7 +36,7 @@ export interface ServerDownloadView {
 export function useServerDownload(ctx: Ctx, what: string): ServerDownloadView | null {
   const s = useBookDownloadState();
   const download = serverDownloadOf(s, ctx.language.orgId, ctx.language.languageId, what);
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const parts = useMemo(() => (download ? downloadPartsOf(download.unitIds, counted) : 'checking'), [download, counted]);
   const { keepOffline } = ctx.language.blobs;
   const stop = useCallback(() => {
@@ -57,8 +57,16 @@ export function useServerDownload(ctx: Ctx, what: string): ServerDownloadView | 
   };
 }
 
+/** Is there a book's download of this language to watch: one from the server, or one kept "Get when possible"? With none, the counts of what is kept are not followed. */
+export function useBookDownloadsToWatch(ctx: Ctx): boolean {
+  const { orgId, languageId } = ctx.language;
+  const ours = (d: { orgId: string; languageId: string } | null) => !!d && d.orgId === orgId && d.languageId === languageId;
+  const s = useBookDownloadState();
+  return ours(s.server) || s.eventual.some(ours);
+}
+
 /**
- * Mounted once beside the screens: the server download follows the counts and the connection (`serverDownloadNow`), and a
+ * Mounted once beside the screens while there is one to watch: the server download follows the counts and the connection (`serverDownloadNow`), and a
  * book kept "Get when possible" is said once when every file that can come is here, or forgotten once it is let go.
  */
 export function useBookDownloadWatch(ctx: Ctx): void {
@@ -66,7 +74,7 @@ export function useBookDownloadWatch(ctx: Ctx): void {
   // A passage is ready once its guide and reference audio are worked out, which is their news, not the language's: mounted
   // beside the screens, this would not be drawn again for it (a book stayed "Downloading" once all was here, 2026-12-01).
   useReferenceRevision();
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const { orgId, languageId } = ctx.language;
   const online = !isOffline(ctx.language.online);
   const { keptUnits } = ctx.language.blobs;

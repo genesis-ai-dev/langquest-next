@@ -1,5 +1,5 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -82,6 +82,21 @@ function bibleBrain(): Upstream {
       return ok({ data: { abbr: m[1], name: m[1] === 'ENGESV' ? 'English Standard Version®' : 'World English Bible', iso: 'eng', language: 'English: USA', books: BOOKS, filesets: { 'dbp-prod': m[1] === 'ENGESV' ? ESV_FILESETS : WEB_FILESETS } } });
     }
     if ((m = /^\/bibles\/filesets\/([^/]+)\/copyright$/.exec(path))) return ok({ id: m[1], copyright: { copyright: `© ${m[1]} holder` } });
+    if ((m = /^\/download\/([^/]+)\/([A-Z0-9]{3})$/.exec(path))) {
+      // A whole book's files, each with its size: FCBH's /download with no chapter.
+      if (!['ENGESVO_ET', 'ENGESVN_ET', 'ENGESVO1DA'].includes(m[1]!)) return status(403);
+      const chapters = BOOKS.find((b) => b.book_id === m![2])?.chapters ?? [];
+      if (chapters.length === 0) return status(404);
+      return ok({
+        data: [
+          ...chapters.map((c) => ({ ...audioRow(m![1]!, m![2]!, String(c)), filesize_in_bytes: 1_000_000 * c })),
+          // A second file of chapter 2 (a section): the phone fetches the first a chapter lists, so only it counts.
+          { ...audioRow(m[1]!, m[2]!, '2'), filesize_in_bytes: 77 },
+          { book_id: m[2], chapter_start: 9, path: signed('no-size.mp3') }
+        ],
+        meta: { pagination: { total: chapters.length + 2, last_page: 1 } }
+      });
+    }
     if ((m = /^\/download\/([^/]+)\/([A-Z0-9]{3})\/(\d+)$/.exec(path))) {
       // The ESV's text and OT audio may be downloaded; its NT audio and the WEB may not.
       if (!['ENGESVO_ET', 'ENGESVN_ET', 'ENGESVO1DA'].includes(m[1]!)) return status(403);
@@ -131,6 +146,7 @@ function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
+    orgsOf: async () => [],
     reports: async () => null,
     bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
   };
@@ -291,7 +307,7 @@ describe('the Bible routes', () => {
       const silent: NonNullable<BibleDeps['fetch']> = (_url, init) => new Promise((_, reject) => {
         init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
       });
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
       const answer = handleApi(new Request('https://next.langquest.org/api/bible/audio/ENGESVO1DA/GEN/1', { headers: { authorization: 'Bearer good' } }), deps);
       await vi.waitFor(() => expect(limits).toEqual([DBP_LIMIT_MS]));
       limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
@@ -306,7 +322,7 @@ describe('the Bible routes', () => {
   it('passes a chapter\'s file to a browser to keep, only when /download allows it, and keeps nothing (decisions.md 201)', async () => {
     const { up, cache, call } = setup();
     const file = async (path: string, token: string | null = 'good') => {
-      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null, bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW } };
       const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }), deps);
       const text = await res.text();
       seen.push(text, JSON.stringify([...res.headers]));
@@ -384,9 +400,80 @@ describe('the Bible routes', () => {
     expect(second.up.calls).toEqual(['/bibles/filesets/ENGESVN1DA/MAT/2']);
   });
 
+  it("says each chapter's recording size in a book, from one call FCBH answers for the whole book, and keeps it a week", async () => {
+    const { up, call, cache } = setup();
+    const res = await call('/api/bible/sizes/audio/ENGESVO1DA/GEN');
+    expect(res.status).toBe(200);
+    // Chapter 9's file has no size: it is left out, and the phone says what is known.
+    expect(res.body).toEqual({ chapters: [{ chapter: 1, bytes: 1_000_000 }, { chapter: 2, bytes: 2_000_000 }, { chapter: 3, bytes: 3_000_000 }] });
+    expect(up.calls).toEqual(['/download/ENGESVO1DA/GEN']);
+    const kept = [...cache.store].find(([k]) => k.endsWith('/sizes/audio/ENGESVO1DA/GEN'))![1];
+    expect(kept.maxAge).toBe(7 * 86_400);
+    // No signed link is kept or passed on: only numbers.
+    expect(kept.body).not.toContain('cdn.example');
+    await call('/api/bible/sizes/audio/ENGESVO1DA/GEN');
+    expect(up.calls).toHaveLength(1);
+  });
+
+  it('gives no recording sizes for a Bible FCBH lets phones only stream, or a book it has none of', async () => {
+    const { up, call } = setup();
+    expect((await call('/api/bible/sizes/audio/ENGWEBN2DA/MAT')).status).toBe(403);
+    // The refusal is remembered as the audio route remembers it: the next ask does not call FCBH.
+    await call('/api/bible/sizes/audio/ENGWEBN2DA/MAT');
+    expect(up.calls).toEqual(['/download/ENGWEBN2DA/MAT']);
+    expect((await call('/api/bible/sizes/audio/ENGESVO1DA/FRT')).status).toBe(404);
+  });
+
+  it("measures a book's first chapter of text as a phone keeps it, for the list to say about how large its chapters are", async () => {
+    const { call } = setup();
+    const res = await call('/api/bible/sizes/text/ENGESVO_ET/GEN');
+    const verses = (await call('/api/bible/text/ENGESVO_ET/GEN/1')).body;
+    expect(res.body).toEqual({ sample: { chapter: 1, verses: 3, bytes: new TextEncoder().encode(JSON.stringify(verses)).length } });
+    expect((await call('/api/bible/sizes/text/ENGESVO_ET/EXO')).status).toBe(404);
+    expect((await call('/api/bible/sizes/video/ENGESVO_ET/GEN')).status).toBe(404);
+  });
+
   it('lets a local development origin call it, and nobody else', async () => {
     const { call } = setup();
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'good', { origin: 'http://localhost:8081' })).headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
     expect((await call('/api/bible/text/ENGESVO_ET/GEN/1', 'good', { origin: 'https://evil.example' })).headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
+describe('bibleRead (the agent teams, through the log gate)', () => {
+  const read = (ask: Parameters<typeof bibleRead>[0], key: string | undefined = KEY) => {
+    const up = bibleBrain();
+    return { up, answer: bibleRead(ask, { key, fetch: up.fetch, cache: new MemoryCache(), now: () => NOW }) };
+  };
+
+  it('answers our route as a phone gets it, with no sign-in', async () => {
+    const { answer } = read({ path: '/bibles', query: { lang: 'eng' } });
+    const a = await answer;
+    expect(a.status).toBe(200);
+    expect((a.body as { bibles: { bibleId: string }[] }).bibles.map((b) => b.bibleId)).toEqual(['ENGESV', 'ENGWEB']);
+    expect(JSON.stringify(a.body)).not.toContain(KEY);
+  });
+
+  it('answers Bible Brain\'s own answer with raw, before our filters', async () => {
+    const { up, answer } = read({ path: '/bibles', raw: true, query: { language_code: 'eng' } });
+    const a = await answer;
+    expect(a.status).toBe(200);
+    expect(JSON.stringify(a.body)).toContain('ENGVID');
+    expect(up.calls).toEqual(['/bibles']);
+  });
+
+  it('refuses audio, files, other paths, the key as a query, and says when there is no key', async () => {
+    for (const ask of [{ path: '/audio/ENGESVO1DA/GEN/1' }, { path: '/file/ENGESVO1DA/GEN/1' }, { path: '/download/ENGESVO1DA/GEN/1', raw: true }, { path: '/bibles', query: { key: 'x' } }]) {
+      expect((await read(ask).answer).status).toBe(400);
+    }
+    expect((await read({ path: '/bibles' }, '').answer).status).toBe(503);
+  });
+
+  it('never passes on an answer that names the key', async () => {
+    const up = bibleBrain();
+    up.overrides.set('/countries', () => new Response(JSON.stringify({ data: [{ link: `https://x.example/?key=${KEY}` }] }), { status: 200 }));
+    const a = await bibleRead({ path: '/countries', raw: true }, { key: KEY, fetch: up.fetch, cache: null, now: () => NOW });
+    expect(a.status).toBe(502);
+    expect(JSON.stringify(a.body)).not.toContain(KEY);
   });
 });

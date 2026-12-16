@@ -123,3 +123,29 @@ record shows the phone wore no cover then, and a wait a cover ended writes
 nothing. The app lock is no wait, as a locked screen is not: time behind it
 would say the person uses the lock, which marks them, so it is never
 recorded. Durations, counts and fixed words only, never who.
+
+Amended (2026-12-04, Carl Sauder): an audit of Share nearby's recording found
+what a field report needed and no record said, and each is now recorded, in
+counts, codes and fixed words only, never who. Sharing while LangQuest is
+open recorded Find failing nowhere, so the ops line on `find` missed the
+quiet mode: it now writes a `find` record with the code and `mode` `open`,
+at most once an hour for each code in a language, since the mode rests a
+minute after each failure and tries again, and a phone offline for weeks
+must not fill its queue with them (the reason the mode's finished sessions
+are summed); the room it stopped carries the code. The quiet room's sums
+left out what a session's own record says beside what moved, so "the phone
+is full" and "a teammate's clock is wrong" were never recorded in that mode:
+they now sum `refused`, `overBudget`, `keyRefused`, `farAhead`, `noRoom`,
+`clockOff`, `older` and `cutBackups` too. A session's `farAhead` was the
+phone's running list of authors stamped far ahead, which every later session
+repeated and summaries multiplied; it is now the authors this session took
+work from. A session says `upCode`, the module's code of the last attempt at
+Wi-Fi Direct, a hotspot or awdl that would not come up, so a fall back to
+Bluetooth says why, and a quiet room keeps the last. A room whose start
+failed says `stop` `failed` with its code rather than `asked`; a connection
+to this phone that went before its opening checked counts in `pipeFails`;
+`blocked` says `limited` for a certificate ask the Worker answered 429; and a
+join says `granted` 0 when it ended before Hello, `copyNo` `versions` when the
+apps' versions differ, and a `refusal` for a stop before the grant
+(`used-up`, `said-no`, `no-tap`). A newcomer never let in writes no record,
+since it has no organization to file it under; the inviter's says why.

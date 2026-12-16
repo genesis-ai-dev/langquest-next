@@ -5,6 +5,7 @@
 import { orgName, type LibraryKind } from '@langquest-next/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { failureMessage } from '../diagnostics/report';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
@@ -66,6 +67,9 @@ function OfferSheet(props: { ctx: Ctx; move: LibraryMove; moves: ReturnType<type
       if (answer !== 'taken') { setProblem(problemText(answer)); return; }
       ctx.toast(t('moves.offer.taken', { name: move.name }));
       props.onClose();
+    } catch (e) {
+      // The server took it, and publishing it here failed: said, and reported unless core refused it.
+      setProblem(failureMessage('move accept: publish', e));
     } finally { setBusy(false); }
   }
 

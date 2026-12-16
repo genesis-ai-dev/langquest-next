@@ -53,3 +53,14 @@ opens what it means). The long explanation is one sentence in the style of
 other sites' notes on their checks: "A blue check means the LangQuest team
 has verified this organization. It is not an approval or endorsement of what
 the organization publishes."
+
+Amended (2026-12-10, Carl Sauder): the card after scanning an invite gets
+its check from the invite's preview (`preview_invite` answers with
+`verified`, the domain and when it was granted, or null), not from
+`org_badges`. A newcomer scanning an invite has no sign-in, so `org_badges`
+refused every one of them (57 refusals in the two weeks to 2026-12-10, all
+from people joining by invite) and the card showed no check, where telling
+the real organization from a look-alike matters most. Carl chose this over
+letting anyone ask `org_badges`: only someone holding an invite's token
+learns its organization's check, and `org_badges` stays for signed-in
+people. The phone no longer asks `org_badges` without a sign-in.

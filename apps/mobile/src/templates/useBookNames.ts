@@ -37,7 +37,7 @@ export function useUseBookNames(ctx: Ctx, lib: ReturnType<typeof useLibrary>, af
     if (busy || !ctx.session.can('manage_templates')) return;
     setBusy(true);
     try {
-      const itemId = set.itemId ?? (set.shared!.subscribable ? await lib.subscribe(set.shared!, true) : await lib.copy(set.shared!));
+      const itemId = set.itemId ?? await lib.adopt(set.shared!);
       // ctx.act says "Not saved" and why itself; stay here to try again.
       try {
         await ctx.act([selectBookNamesSpec({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), itemId, docHash: set.docHash, doc: set.doc })], message);

@@ -3,8 +3,10 @@
 // and every said word has a row to play it on its page and in the sheet that
 // changes it. The file is the organization's
 // (`<org>/_org/<hash>.<ext>`): it plays from this phone when it is here (it was
-// recorded here, or played here before), else it is fetched on the first tap
-// and kept (useKeyWordAudio.ts, as a key-word list's recording is).
+// recorded here, played here before, or taken along with the language's kept
+// passages because one of the language's words shares a row with it,
+// study/StudyPrefetch.tsx), else it is fetched on the first tap and kept
+// (useKeyWordAudio.ts, as a key-word list's recording is).
 import type { SharedKeyTermRecording } from '@langquest-next/core';
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';

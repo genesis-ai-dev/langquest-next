@@ -1,4 +1,4 @@
-// Which kept passages' study guides have been looked up (study/StudyPrefetch.tsx). Pure.
+// Which passages' study guides have been looked up (study/StudyPrefetch.tsx, and the open passage). Pure.
 
 /**
  * The passages whose guide has been looked up, found or not: only of these
@@ -44,6 +44,20 @@ export function lookedUp(o: {
     out.add(unitId);
   }
   return out;
+}
+
+/** What an open passage's guide waits for: its documents, coming now or only once there is a connection; null once looked up. */
+export type GuideWait = 'coming' | 'connection' | null;
+
+/**
+ * Whether a passage with no guide on screen may still have one. Until
+ * 2026-12-10 the passage showed its path without Study all the while, as
+ * one with no guide does, so on a slow tablet FIA looked missing (Carl).
+ * A read that failed says it needs a connection, so it never says it is
+ * looking for good.
+ */
+export function guideWait(o: { lookedUp: boolean; failed: boolean }): GuideWait {
+  return o.lookedUp ? null : o.failed ? 'connection' : 'coming';
 }
 
 /**

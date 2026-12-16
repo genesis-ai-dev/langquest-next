@@ -9,7 +9,7 @@
 // starts workers and gives a verdict with its change; a reviewer reads only
 // the change; then `gate` below decides, in code, whether the change merges
 // without a person or waits for a developer. No agent can change this file
-// (scripts/user-issues.mjs FIX_REFUSED), and the mode is a file on main.
+// (scripts/user-issues-fix.mjs FIX_REFUSED), and the mode is a file on main.
 //
 //   node scripts/agent-team.mjs review-needed <dir>
 //                                        writes yes=true|false to GITHUB_OUTPUT: whether the reviewer must read
@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkVet, runUrl } from './tutorial-review.mjs';
+import { PLAN_TEXT } from './watch-model.mjs';
 
 export { checkVet };
 
@@ -49,7 +50,17 @@ export const LABELS = { merge: 'agent-merge', waits: 'agent-waits' };
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const said = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
-const cut = (t, max) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+/**
+ * A text cut to the most characters its column keeps. A card shows the words, so the cut ends at the last whole
+ * sentence that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in it is
+ * cut in a word. card-words.mjs tells Claude to shorten a line before it gets here.
+ */
+export function cut(t, max) {
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? '].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
+}
 
 /** The mode the file names; anything odd or missing is `ask`, so a broken file never merges. */
 export function modeOf(text) {
@@ -103,8 +114,8 @@ export function verdictOf(raw) {
 
 // ---- when the cause is not proven yet ------------------------------------------------------------
 
-/** The longest of a plan's words (server/userIssues.ts PLAN_TEXT holds the same numbers). */
-export const NEXT_LIMITS = { do: 300, steps: 600 };
+/** The longest of a plan's words (scripts/watch-model.mjs PLAN_TEXT, which server/userIssues.ts checks against). */
+export const NEXT_LIMITS = { do: PLAN_TEXT.next, steps: PLAN_TEXT.steps };
 /** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
 export const NEXT_HOURS = { min: 0.25, max: 168 };
 /** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */
@@ -124,7 +135,7 @@ export const READS_LIMITS = { count: 6, sql: 1500 };
  * job's token (claude-code-action removes it), and the gate is what holds a read to reading.
  */
 /** A log the plan reads: `--logs <source> name=value ...` (prod-read.mjs, docs/production-reads.md "Logs"). */
-export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 
 export function readsOf(raw) {
   if (!Array.isArray(raw)) return [];
@@ -341,6 +352,39 @@ export function claimStops(body, claimed) {
 
 /** Claude tries this many times to get a pull request of the team into main; then it waits for a developer. */
 export const TRIES = 3;
+/**
+ * The gate's reasons a new fix is written again for, before it waits for a developer: a test or typecheck
+ * fails, the change has no test that proves the cause, or the reviewer refuses it. Claude writes it again with
+ * the reasons, up to TRIES tries in all (Caleb Koster, 2026-12-11: a team that finds an issue keeps going until
+ * it is fixed, or it tried 3 times; docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md).
+ */
+export const RETRY_REASONS = ['checks', 'cause', 'reviewer'];
+const RETRY_MARK = /^Claude writes the fix again \(try (\d+) of \d+\)/;
+
+/** Which try of a new fix this run was: the issue's last plan names the try it asked for, else the first. */
+export function fixTryOf(plan) {
+  const m = RETRY_MARK.exec(String(plan?.next ?? ''));
+  return m ? Math.min(Number(m[1]), 99) : 1;
+}
+
+/**
+ * The next step of a new fix the gate refused for one of RETRY_REASONS, as a plan (nextOf's shape): the watch
+ * hands the issue back at the next run, and the manager writes the fix again with `why`. Null when the fix
+ * waits for a developer now: it merges, another reason holds it, a developer is in it (an instruction, a claim,
+ * a fix that did not get into main), or this was the TRIES-th try. Only a fix the manager judged its own to
+ * merge (`fix`) is written again for the reviewer or the proof; a failing check is fixed for any verdict.
+ */
+export function retryOf({ decision, verdict = null, instructed = false, claimed = false, repair = false, tryNo = 1 }) {
+  if (decision.merge || !RETRY_REASONS.includes(decision.reason) || instructed || claimed || repair) return null;
+  if (decision.reason !== 'checks' && verdict?.verdict !== 'fix') return null;
+  if (tryNo >= TRIES) return null;
+  const what = { checks: 'a check failed', cause: 'the change had no test that proves the cause', reviewer: 'the reviewer refused it' }[decision.reason];
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the last try did not merge, because ${what}.`,
+    steps: cut(said(decision.why), NEXT_LIMITS.steps), inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
 /** At most this many pull requests a run go back to the fix team for a change. */
 export const REPAIR_MAX = 2;
 /**

@@ -13,7 +13,7 @@
 //                 (demo ADR-042; design principles 12, 13)
 // One main action per screen, the rest one labelled tap away (decision 56).
 // Pure reading lives in src/reference/ (model.ts, coverage.ts, timings.ts, offered.ts).
-import { newCommandId, derivePassage, keyTermsForUnit, languageName, type libraryUnitRange, materialsFor, unitTitle,
+import { newCommandId, derivePassage, sourceCredit, keyTermsForUnit, languageName, type libraryUnitRange, materialsFor, unitTitle,
   type RecommendationSource, type SourceDoc, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -25,6 +25,8 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { HelpRow } from '../helpMode/helpBadge';
+import { creditText, licenceName } from '../sources/licence';
+import { LicenceDetails } from '../sources/LicenceSheet';
 import { Badge, Banner, Card, Chip, ChipRow, ChipWrap, Disclosure, EmptyState, GhostBtn, Group, Header, PrimaryBtn, ProgressBar, Row, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
@@ -49,14 +51,16 @@ import { usePassages } from '../reference/usePassages';
 import { useRecommend, useRefItems, useTimingJobs, useTimingPublisher, type TimingJob } from '../reference/useReference';
 import { addBibleBrainSource, publishTimingJob, requestTimings } from '../reference/referenceActions';
 import { levelOf, referenceFailure } from '../reference/failureModel';
-import { teamLanguage, teamLanguages } from '../reference/languages';
+import { teamLanguage, teamLanguages, languageLabel } from '../reference/languages';
 import { termsInText } from '../recording/workspaceModel';
-import { languageLabel } from '../admin/adminModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
+import { DictionarySheet } from '../helps/lazyDictionary';
+import type { ArticleAt } from '../helps/DictionarySheet';
+import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, wordLabel } from '../reference/dictionaryModel';
 import { DashedBtn } from '../recording/blocks';
 import { useBible } from '../helps/useBible';
-import { ListWordSheet } from '../helps/reference';
+import { AddWordSheet, ListWordSheet } from '../helps/reference';
 import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
 import type { WordHere } from '../keyTerms/listsModel';
 import { bookOf } from '../recording/model';
@@ -261,8 +265,11 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
   }
 
   const readyDoc = readyPicked ? readyDocs.get(readyPicked.latest_hash) as SourceDoc | null : null;
-  const facts = picked ? sourceFacts(sourceFromBible(picked, '0'.repeat(64)), () => null, picked)
+  const pickedDoc = picked ? sourceFromBible(picked, '0'.repeat(64)) : null;
+  const facts = pickedDoc && picked ? sourceFacts(pickedDoc, () => null, picked)
     : readyDoc ? sourceFacts(readyDoc, readyDocs.get) : null;
+  // Who owns it and its licence, said once by one name, with what the licence lets the team do (LAN-2).
+  const credit = pickedDoc ? sourceCredit(pickedDoc) : readyDoc ? sourceCredit(readyDoc) : null;
   const unpick = () => { setPicked(null); setReadyPicked(null); };
   const shown = picked ? { name: picked.name, sub: [picked.abbreviation, picked.languageName, providerName('biblebrain')].join(' · '), add: () => void addBibleBrain(picked) }
     : readyPicked && readyDoc ? { name: readyPicked.name, sub: [readyDoc.abbreviation, languageLabel(readyDoc.language), readyPicked.org_name].join(' · '), add: () => void addReady(readyPicked) }
@@ -283,7 +290,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
             {testamentLines(facts).map((l, i, all) => <Row key={l.testament} icon="book" label={l.label} sub={l.line} last={i === all.length - 1} />)}
           </Group>
           <Text style={txt.sm}>{offlineLine(facts)}</Text>
-          {facts.copyright.map((c) => <Text key={c} style={txt.xs}>{c}</Text>)}
+          {credit ? <LicenceDetails credit={credit} /> : null}
         </>
       ) : (
         <>
@@ -301,10 +308,12 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
                     <Group>
                       {readyShown.map((s, i) => {
                         const doc = readyDocs.get(s.latest_hash) as SourceDoc;
+                        // Its licence by its one name only (Caleb, 2026-12-15); a tap on the row shows the details.
+                        const licence = sourceCredit(doc).licence;
                         return (
                           <HelpRow key={`${s.org_id}/${s.item_id}`} of="reference.readyBible">
                             <Row icon="book" label={s.name} disabled={busy} last={i === readyShown.length - 1}
-                              sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get))].join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
+                              sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get)), licence ? licenceName(licence) : ''].filter(Boolean).join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
                           </HelpRow>
                         );
                       })}
@@ -423,9 +432,9 @@ export function ReferenceSource(ctx: Ctx) {
       </Group>
       <Text style={[txt.sm, { paddingHorizontal: space.xs }]}>{offlineLine(facts)}</Text>
       {detailError && source.provider.kind === 'biblebrain' ? <Text style={[txt.xs, { paddingHorizontal: space.xs }]}>{t('reference.source.detailFailed', { reason: detailError })}</Text> : null}
-      {facts.copyright.length ? (
+      {creditText(sourceCredit(source)) ? (
         <Card>
-          {facts.copyright.map((c) => <Text key={c} style={txt.xs}>{c}</Text>)}
+          <LicenceDetails credit={sourceCredit(source)} />
           {source.provider.kind === 'biblebrain' ? <Text style={txt.xs}>{t('reference.source.fromBibleBrain')}</Text> : null}
         </Card>
       ) : null}
@@ -739,6 +748,20 @@ export function PassageReference(ctx: Ctx) {
     return books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
   };
   const [openedNotes, setOpenedNotes] = useState<string | null>(null);
+  // The dictionaries on this passage (decision 2026-12-07): each book's index, fetched only for it, says which articles speak of its verses.
+  const dicts = useMemo(() => (result ? dictionariesOf(rows.filter((r) => [...result.here, ...(canManage ? result.hidden : [])].some((h) => h.itemId === r.it.itemId))) : []),
+    [result, rows, canManage]);
+  const dictBookFor = useMemo(() => (result ? dictionaryBooks(dicts, result.range, result.versification, docs.get) : new Map<string, string>()), [result, dicts, docs.get]);
+  const dictDocs = useLibraryDocs(ctx.language.orgId, [...dictBookFor.values()], { deps: false });
+  const articlesOf = (itemId: string) => {
+    const d = dicts.find((x) => x.itemId === itemId);
+    return d && result ? articlesHere(d, dictBookFor.get(itemId), result.range, result.versification, (h) => dictDocs.get(h) ?? docs.get(h)) : null;
+  };
+  // The dictionary sheet: an article, or the search (start null); and a word on its way to the team's key words.
+  const [reading, setReading] = useState<{ start: ArticleAt | null } | null>(null);
+  const [allArticles, setAllArticles] = useState<string | null>(null);
+  const [addingWord, setAddingWord] = useState<{ term: string; gloss: string; termId: string } | null>(null);
+  const canAddWord = ctx.session.can('fill_reference') || ctx.session.can('manage_reference');
 
   if (!state || !passage || !result) {
     return <Screen header={<Header title={t('passage.else.whatHelps')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('reference.passage.gone') : t('common.loading')} /></Screen>;
@@ -758,7 +781,7 @@ export function PassageReference(ctx: Ctx) {
   }
 
   const cards = helpCards({
-    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf,
+    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf, articlesOf,
     wordsHere: fromLists.words.map((w) => ({ key: `${w.list.itemId}:${w.word.id}`, term: w.word.term })),
     onLink: (itemId, linked, message) => void link(itemId, linked, message)
   });
@@ -789,6 +812,25 @@ export function PassageReference(ctx: Ctx) {
                 ))}
               </View>
             ) : null}
+            {c.dictionary ? (
+              <View style={{ gap: space.sm }}>
+                {c.articles?.length ? (
+                  <View style={styles.words}>
+                    {(allArticles === c.key ? c.articles : c.articles.slice(0, ARTICLES_SHOWN)).map((a) => (
+                      <HelpRow key={a.id} of="reference.dictionary.article">
+                        <WordChip label={wordLabel(a, dicts.find((x) => x.itemId === c.key)?.dict.kind)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
+                      </HelpRow>
+                    ))}
+                    {allArticles !== c.key && c.articles.length > ARTICLES_SHOWN
+                      ? <WordChip label={t('reference.dictionary.more', { count: c.articles.length - ARTICLES_SHOWN })} help={t('reference.dictionary.moreHelp')} onPress={() => setAllArticles(c.key)} />
+                      : null}
+                  </View>
+                ) : null}
+                <View style={{ flexDirection: 'row' }}>
+                  <SmallBtn label={t('reference.dictionary.lookUp')} icon="search" help={t('reference.dictionary.lookUpHelp')} onPress={() => setReading({ start: null })} />
+                </View>
+              </View>
+            ) : null}
             {c.notes ? (
               <View style={{ flexDirection: 'row' }}>
                 {c.questions
@@ -806,9 +848,23 @@ export function PassageReference(ctx: Ctx) {
         const card = cards.find((c) => c.key === openedNotes);
         const set = byId.get(openedNotes)?.doc;
         return card?.notes && set?.format === 'helps@1'
-          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} onClose={() => setOpenedNotes(null)} />
+          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} orgId={ctx.language.orgId} onClose={() => setOpenedNotes(null)} />
           : null;
       })() : null}
+      {reading ? (
+        <DictionarySheet orgId={ctx.language.orgId} dicts={dicts} start={reading.start} onClose={() => setReading(null)}
+          {...(canAddWord ? {
+            onAddWord: (a: { dict: (typeof dicts)[number]; id: string; headword: string; body: string }) => {
+              setReading(null);
+              setAddingWord({ term: a.headword, gloss: firstSentence(a.body), termId: articleTermId(a.dict.dict, a.id, a.dict.itemId) });
+            }
+          } : {})} />
+      ) : null}
+      {addingWord ? (
+        <AddWordSheet ctx={ctx} v={{ languageId, language: languageName(ctx.org.state, languageId), unitId, title: passage.label, p: derivePassage(state, unitId, indexesFor(state)) }}
+          draftTakeId={undefined} rows={bible.rows} bibleName={bible.option?.abbreviation ?? ''} onClose={() => setAddingWord(null)}
+          prefill={{ term: addingWord.term, gloss: addingWord.gloss, taken: { termId: addingWord.termId, term: addingWord.term } }} />
+      ) : null}
       {openedWord ? (
         <ListWordSheet ctx={ctx} list={openedWord.list} word={openedWord.word} rows={bible.rows} bibleName={bible.option?.abbreviation ?? ''} onClose={() => setOpenedWord(null)}
           onPage={(word) => { setOpenedWord(null); ctx.go('key_term_detail', { languageId, unitId, listId: openedWord.list.itemId, wordId: word.id }); }}
@@ -843,6 +899,9 @@ export function PassageReference(ctx: Ctx) {
     </Screen>
   );
 }
+
+/** How many of a dictionary's articles show as chips before "+ N". */
+const ARTICLES_SHOWN = 8;
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },

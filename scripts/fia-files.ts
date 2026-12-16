@@ -11,7 +11,7 @@
  * to `langquest/_org/<sha256>.<format>`, where the Worker finds it for a person whose
  * organization may read a guide that names it (apps/web/worker/blobs.ts `whereKept`).
  *
- * Films are left at FIA's address: phones show them from there and never keep them.
+ * Films are left at FIA's address, with LangQuest's phone copy beside each (scripts/fia-films.ts).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import type { BlobFiles } from '@langquest-next/sync/server';
 export interface FiaFile { sha256: string; bytes: number; format: string }
 
 /** A file by FIA's address, as a guide names it: by hash, in the format the store keeps it. */
-export type FiaFileOf = (url: string) => { hash: string; format: string } | undefined;
+export type FiaFileOf = (url: string) => { hash: string; format: string; bytes?: number } | undefined;
 
 /** The organization whose copy the Worker reads (apps/web/worker/blobs.ts `LIBRARY_ORG`). */
 export const FILES_ORG = 'langquest';
@@ -68,7 +68,8 @@ function writeIndex(dir: string, index: ReadonlyMap<string, FiaFile>): void {
 export function fiaFileOf(index: ReadonlyMap<string, FiaFile>): FiaFileOf {
   return (url) => {
     const f = index.get(url);
-    return f ? { hash: f.sha256, format: f.format } : undefined;
+    // Its size too, so a download can say how large a guide's files are before it fetches them (core contentSizes.ts).
+    return f ? { hash: f.sha256, format: f.format, bytes: f.bytes } : undefined;
   };
 }
 

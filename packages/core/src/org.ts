@@ -1,6 +1,6 @@
 import type { AnyEvent, EventEnvelope, EventType, Role } from './events';
 import { decodeHlc, type Hlc } from './hlc';
-import { applyOrgRecommendation, type ReferenceOrgEvents } from './references';
+import { applyOrgContentType, applyOrgRecommendation, type ReferenceOrgEvents } from './references';
 import { applyOrgSharedKeyTermEvent, emptyOrgSharedKeyTerms, type OrgSharedKeyTerms, type SharedKeyTermOrgEvents } from './sharedKeyTerms';
 import { applyOrgKeyTermFieldEvent, emptyOrgKeyTermFields, type KeyTermFieldOrgEvents, type OrgKeyTermFields } from './keyTermFields';
 import { applyLibraryEvent, LIBRARY_EVENT_TYPES, type LibraryEvents, type LibraryItemState } from './library';
@@ -106,8 +106,9 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
-  'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
-  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
+  'v1.ReferenceRecommended', 'v1.OrgContentTypeOffered', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
+  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed',
+  'v1.OrgKeyTermRowJoined', 'v1.OrgKeyTermRowNoted', ...LIBRARY_EVENT_TYPES
 ];
 
 /**
@@ -118,7 +119,7 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
  * payload: see `privilegeFor`. The SQL `event_privilege` is this table; keep
  * them identical (`scripts/record-parity-sql.ts`).
  */
-export type EventPrivilege = Privilege | readonly Privilege[] | 'bootstrap' | null;
+type EventPrivilege = Privilege | readonly Privilege[] | 'bootstrap' | null;
 
 export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // organization stream
@@ -132,7 +133,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.RoleRetired': 'manage_roles',
   'v1.MemberAdded': 'invite_members',
   'v1.MemberRemoved': 'invite_members',
-  // Server-only, like a redemption: issue_invite_v3 and decide_join_request
+  // Server-only, like a redemption: issue_invite_v3 and decide_join_request_v2
   // append these after their own checks. A client's copy would be believed
   // as consent by may_help_sign_in (decisions.md 114).
   'v1.InviteIssued': null,
@@ -152,6 +153,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.ClusterNamed': 'manage_structure',
   'v1.LanguageClusterSet': 'manage_structure',
   'v1.ReferenceRecommended': 'manage_reference',
+  // Which types of reference material the organization's phones may download: whoever manages its reference material, at org scope.
+  'v1.OrgContentTypeOffered': 'manage_reference',
   // The fields every language's key words have, and which show (decision 2026-11-30-key-word-fields): org scope.
   'v1.OrgKeyTermFieldDefined': 'manage_reference',
   'v1.OrgKeyTermFieldOptionSet': 'manage_reference',
@@ -163,6 +166,9 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.OrgKeyTermLinkNoted': 'fill_reference',
   'v1.OrgKeyTermRecordingSet': 'fill_reference',
   'v1.OrgKeyTermLanguageNamed': 'fill_reference',
+  // Rows of shared words that mean the same thing, and notes on them (docs/decisions/2026-12-07-key-words-in-rows.md).
+  'v1.OrgKeyTermRowJoined': 'fill_reference',
+  'v1.OrgKeyTermRowNoted': 'fill_reference',
   'v1.LibraryItemDefined': 'by_kind',
   'v1.LibraryVersionPublished': 'by_kind',
   'v1.LibrarySharingSet': 'by_kind',
@@ -228,11 +234,16 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // A language's links to the organization's shared words, and notes on them.
   'v1.KeyTermSharedLinked': 'fill_reference',
   'v1.KeyTermLinkNoted': 'fill_reference',
+  // A language's words in rows, and notes on rows (docs/decisions/2026-12-07-key-words-in-rows.md).
+  'v1.KeyTermRowJoined': 'fill_reference',
+  'v1.KeyTermRowNoted': 'fill_reference',
   // Saying a word is said instead of another is the key words' work; keeping a version as it is, the translator's.
   'v1.KeyTermWordReplaced': 'fill_reference',
   'v1.KeyTermUseKept': 'translate',
   'v1.ReferenceSet': 'manage_reference',
   'v1.ReferenceLanguageAdded': 'manage_reference',
+  'v1.VideoDownloadsSet': 'manage_reference',
+  'v1.ContentTypeOffered': 'manage_reference',
   'v1.ReferenceLanguageSet': 'manage_reference',
   'v1.PassageReferenceLinked': 'manage_reference',
   // Whoever publishes a version (translate) or records a review (review, or translate for a logged check).
@@ -345,7 +356,7 @@ export function privilegesOfFixedRole(role: Role): Set<Privilege> {
 
 /**
  * The fixed role a privilege set amounts to, for labels and for code that
- * speaks `Role`. Same mapping as SQL `effective_role_of`.
+ * speaks `Role`.
  */
 export function effectiveRole(privs: ReadonlySet<Privilege>): Role | null {
   if (privs.has('manage_roles')) return 'owner';
@@ -447,6 +458,8 @@ export interface OrgState {
   license: Register<License> | null;
   /** itemId -> recommended to every language (`v1.ReferenceRecommended`, references.ts). */
   recommendations: Record<string, Register<boolean>>;
+  /** A type's id -> whether the organization offers it to its phones (`v1.OrgContentTypeOffered`, references.ts); absent until one is set, and in older states. */
+  contentTypes?: Record<string, Register<boolean>>;
   /** clusterId -> the cluster (`orgClusters`); absent in states folded before clusters existed. */
   clusters?: Record<string, OrgCluster>;
   /** The organization's key-word fields and which show (keyTermFields.ts); absent until one is set, and in older states. */
@@ -629,6 +642,9 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.ReferenceRecommended':
       applyOrgRecommendation(state.recommendations, event);
       break;
+    case 'v1.OrgContentTypeOffered':
+      applyOrgContentType((state.contentTypes ??= {}), event);
+      break;
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':
     case 'v1.OrgKeyTermFieldShown':
@@ -640,6 +656,8 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.OrgKeyTermLinkNoted':
     case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
+    case 'v1.OrgKeyTermRowJoined':
+    case 'v1.OrgKeyTermRowNoted':
       applyOrgSharedKeyTermEvent((state.sharedKeyTerms ??= emptyOrgSharedKeyTerms()), event);
       break;
     case 'v1.Redacted':

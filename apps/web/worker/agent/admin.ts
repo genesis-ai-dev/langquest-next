@@ -67,7 +67,7 @@ const no = (status: number, code: string, error: string): No => ({ ok: false, st
 let schemas: Record<string, Schema> | null = null;
 const allSchemas = () => (schemas ??= adminSchemas());
 
-export const adminOp = (id: string): AdminOp | undefined => ADMIN_OPS.find((o) => o.id === id);
+const adminOp = (id: string): AdminOp | undefined => ADMIN_OPS.find((o) => o.id === id);
 
 /** Why a token may not use an operation, in the words of its scopes. */
 function scopeRefusal(op: AdminOp): string {

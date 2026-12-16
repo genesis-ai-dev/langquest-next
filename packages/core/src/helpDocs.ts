@@ -17,6 +17,7 @@
  * Pure: shapes, validation and placement, like libraryDocs.ts.
  */
 import { mapRange, type VerseRange, type VersificationDoc } from './versification';
+import type { LanguoidRef } from './libraryDocs';
 
 /** One note, question or picture, on one place in a book. */
 export interface HelpRow {
@@ -33,6 +34,19 @@ export interface HelpRow {
   answer?: string;
   /** A picture's web address (`https://`): a set of pictures has a row for each run of verses a picture shows, its title the row's text. */
   picture?: string;
+  /**
+   * LangQuest's copy of the picture, by SHA-256, as the importer kept it in LangQuest's files
+   * (`langquest/_org/<hash>.<format>`; docs/offline-content-plan.md section 8, 2026-12-11): a phone keeps it with
+   * the passages it is on and passes it to a teammate's phone. Absent in sets imported before, which show the
+   * picture from its address alone.
+   */
+  pictureFile?: { hash: string; format: string; bytes?: number };
+  /**
+   * The picture's own credit and licence, as its publisher gives it for this picture ("© H. Zell, CC BY-SA 3.0, via
+   * Wikimedia Commons"; UBS's ubs-release.xml): a set of pictures gathered from many places has one for each (LAN-2,
+   * 2026-12-15). Absent where the publisher gives none, and in sets imported before: the set's credit covers them.
+   */
+  pictureCredit?: string;
 }
 
 /** One book of a set, or one part of a big book (a run of its chapters). */
@@ -44,8 +58,8 @@ export interface HelpBookDoc {
   deps: string[];
 }
 
-export type HelpsKind = 'notes' | 'questions' | 'pictures';
-export const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
+type HelpsKind = 'notes' | 'questions' | 'pictures';
+const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
 
 /**
  * A set of notes, questions or pictures, book by book, placed in `versification`. Each
@@ -60,6 +74,8 @@ export interface HelpsDoc {
   description?: string;
   /** ISO 639-3 language its words are in. */
   language: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   /** The work it is, the same in every language ("AOSN"): one set chosen with its language, as FIA's guides are (decision 84). */
   pattern?: string;
   /** Who it is from and its licence, as readers see it. */
@@ -71,12 +87,10 @@ export interface HelpsDoc {
   deps: string[];
 }
 
-export type HelpDoc = HelpsDoc | HelpBookDoc;
-
 // ---- places -------------------------------------------------------------------------
 
 /** A row's place, read: a verse range, a whole chapter, or an introduction. */
-export type HelpPlace =
+type HelpPlace =
   | { kind: 'verses'; chapter: number; verse: number; endChapter: number; endVerse: number }
   | { kind: 'chapter'; chapter: number }
   | { kind: 'intro'; chapter: number | 'front' };
@@ -194,6 +208,12 @@ export function helpDocError(d: Record<string, unknown>): string | null {
       if (!helpPlace(r['ref'] as string)) return `row ${String(r['id'])} has a place that does not read: ${String(r['ref'])}`;
       if (!optStr(r['title']) || !optStr(r['quote']) || !optStr(r['answer'])) return 'a row\'s title, quote and answer are text';
       if (r['picture'] !== undefined && !(typeof r['picture'] === 'string' && /^https:\/\/\S+$/.test(r['picture']))) return `row ${String(r['id'])} names its picture by an https address`;
+      const file = r['pictureFile'];
+      if (file !== undefined && !(isObj(file) && isHash(file['hash']) && str(file['format']) && (file['bytes'] === undefined || count(file['bytes'])))) {
+        return `row ${String(r['id'])} names its picture's copy by a hash and a format`;
+      }
+      if (file !== undefined && r['picture'] === undefined) return `row ${String(r['id'])} has a copy of a picture it does not name`;
+      if (!optStr(r['pictureCredit']) || (r['pictureCredit'] !== undefined && r['picture'] === undefined)) return `row ${String(r['id'])} credits a picture it does not name`;
       if (ids.has(r['id'] as string)) return `row ${String(r['id'])} is repeated`;
       ids.add(r['id'] as string);
     }

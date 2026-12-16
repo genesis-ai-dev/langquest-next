@@ -2,8 +2,8 @@
 // an action writes and which languages need to move to a newer version. Kept
 // free of React Native so it can be tested.
 import {
-  followerItemId, libraryItemView, privilegesFor, type EventPayloads, type LibraryItemState, type LibraryKind, type LanguageState, type OrgState,
-  type Privilege
+  followerItemId, followLibraryItem, libraryItemView, privilegesFor, publishToLibrary, setFollowing, type LibraryItemState, type LibraryKind, type LanguageState, type OrgEventSpec,
+  type OrgState, type Privilege
 } from '@langquest-next/core';
 import { t } from '../i18n';
 
@@ -31,9 +31,9 @@ export function mayWriteLibrary(org: OrgState | null, profileId: string, kind: L
 }
 
 /** One organization-stream write, in the order to apply it. */
-export type LibraryOp = { [T in keyof EventPayloads]: { type: T; payload: EventPayloads[T] } }[
+export type LibraryOp = OrgEventSpec<
   'v1.LibraryItemDefined' | 'v1.LibraryVersionPublished' | 'v1.LibrarySharingSet' | 'v1.LibraryItemArchived' | 'v1.LibrarySubscribed' | 'v1.LibraryPinned'
-];
+>;
 
 /** An item another organization shares, as `library_shared_items` lists it. */
 export interface SharedItem {
@@ -58,33 +58,20 @@ export function newItemId(name: string, random: string): string {
 /**
  * Publish a document as a version of an item this organization controls:
  * the item's definition when it is new or renamed, then the version (unless
- * that exact document already is one).
+ * that exact document already is one). Core builds them (`publishToLibrary`),
+ * and refuses an item that follows another organization.
  */
 export function publishOps(
   library: Record<string, LibraryItemState>,
   c: { itemId: string; kind: LibraryKind; name: string; description: string; docHash: string; note?: string }
 ): LibraryOp[] {
-  const it = libraryItemView(library, c.itemId);
-  if (it?.source === 'subscription') throw new Error('This follows another organization; copy it to change it.');
-  const ops: LibraryOp[] = [];
-  if (!it || it.name !== c.name || it.description !== c.description) {
-    ops.push({ type: 'v1.LibraryItemDefined', payload: { itemId: c.itemId, kind: c.kind, name: c.name, description: c.description } });
-  }
-  if (!it?.versions.some((v) => v.docHash === c.docHash)) {
-    ops.push({ type: 'v1.LibraryVersionPublished', payload: { itemId: c.itemId, kind: c.kind, docHash: c.docHash, ...(c.note ? { note: c.note } : {}) } });
-  }
-  return ops;
+  return publishToLibrary({ library }, c);
 }
 
 /** Make another organization's item this organization's own, starting from one of its versions. */
 export function copyOps(shared: SharedItem, itemId: string, docHash = shared.latest_hash): LibraryOp[] {
-  return [
-    {
-      type: 'v1.LibraryItemDefined',
-      payload: { itemId, kind: shared.kind, name: shared.name, description: shared.description, copiedFrom: { orgId: shared.org_id, orgName: shared.org_name, itemId: shared.item_id, docHash } }
-    },
-    { type: 'v1.LibraryVersionPublished', payload: { itemId, kind: shared.kind, docHash } }
-  ];
+  const copiedFrom = { orgId: shared.org_id, orgName: shared.org_name, itemId: shared.item_id, docHash };
+  return publishToLibrary(null, { itemId, kind: shared.kind, name: shared.name, description: shared.description, docHash, copiedFrom });
 }
 
 /**
@@ -96,28 +83,16 @@ export function subscribeOps(shared: SharedItem, autoUpdate: boolean, library: R
   const itemId = followerItemId(library, shared.org_id, shared.item_id);
   return {
     itemId,
-    ops: [
-      {
-        type: 'v1.LibrarySubscribed',
-        payload: { itemId, kind: shared.kind, sourceOrgId: shared.org_id, sourceOrgName: shared.org_name, sourceItemId: shared.item_id, name: shared.name, autoUpdate, active: true }
-      },
-      { type: 'v1.LibraryPinned', payload: { itemId, kind: shared.kind, docHash: shared.latest_hash } }
-    ]
+    ops: followLibraryItem({ library }, {
+      itemId, kind: shared.kind, sourceOrgId: shared.org_id, sourceOrgName: shared.org_name, sourceItemId: shared.item_id, name: shared.name, autoUpdate,
+      docHash: shared.latest_hash
+    })
   };
 }
 
 /** Change how a subscription follows, or stop following (its pinned version stays in use). */
 export function followOps(library: Record<string, LibraryItemState>, itemId: string, change: { autoUpdate?: boolean; active?: boolean }): LibraryOp[] {
-  const sub = library[itemId]?.subscription.value;
-  const kind = library[itemId]?.kind.value;
-  if (!sub || !kind) return [];
-  return [{
-    type: 'v1.LibrarySubscribed',
-    payload: {
-      itemId, kind, sourceOrgId: sub.sourceOrgId, sourceOrgName: sub.sourceOrgName, sourceItemId: sub.sourceItemId, name: sub.name,
-      autoUpdate: change.autoUpdate ?? sub.autoUpdate, active: change.active ?? sub.active
-    }
-  }];
+  return setFollowing({ library }, itemId, change);
 }
 
 /** Something a language uses from the library that has since moved to another version. */

@@ -9,9 +9,9 @@ import type { Env } from '../env';
  * page reads this.
  */
 
-export type RoadmapItemState = 'progress' | 'planned' | 'considering' | 'done' | 'hidden';
+type RoadmapItemState = 'progress' | 'planned' | 'considering' | 'done' | 'hidden';
 
-export interface RoadmapNote {
+interface RoadmapNote {
   /** 0 not important, 1 nice to have, 2 important, 3 critical. */
   importance: number;
   words: string | null;
@@ -22,7 +22,7 @@ export interface RoadmapNote {
   suggestion: boolean;
 }
 
-export interface RoadmapItem {
+interface RoadmapItem {
   id: string;
   state: RoadmapItemState;
   title: string;
@@ -39,7 +39,7 @@ export interface RoadmapItem {
   notes: RoadmapNote[];
 }
 
-export interface RoadmapSuggestion { id: string; importance: number; words: string; email: string | null; language: string; at: string }
+interface RoadmapSuggestion { id: string; importance: number; words: string; email: string | null; language: string; at: string }
 
 export interface Roadmap {
   items: RoadmapItem[];
@@ -49,7 +49,7 @@ export interface Roadmap {
   dayMax: number;
 }
 
-export const ROADMAP_MIGRATION = 'Needs migration 20261127233000_ops_roadmap.sql on this database.';
+const ROADMAP_MIGRATION = 'Needs migration 20261127233000_ops_roadmap.sql on this database.';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

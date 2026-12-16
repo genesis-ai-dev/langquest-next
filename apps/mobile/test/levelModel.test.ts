@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CEILING_DB, LEVEL, levelPart, limiter, LOOKAHEAD_S, needsCopy, nextGain, PASSES } from '../src/audio/levelModel';
+import { CEILING_DB, LEVEL, levelSteps, limiter, LOOKAHEAD_S, needsCopy, nextGain, PASSES, type Levelled } from '../src/audio/levelModel';
 import { loudnessMeter, MAX_BOOST_DB, playGainDb, TARGET_LUFS, VOICELESS_DB } from '../src/audio/loudnessModel';
 
 const RATE = 48000;
+
+/** levelSteps straight through. */
+function levelPart(x: Float32Array, rate: number): Levelled {
+  const steps = levelSteps(x, rate);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
 const CEILING = 10 ** (CEILING_DB / 20);
 
 /** A seeded stream of numbers, so the noise is the same every run. */

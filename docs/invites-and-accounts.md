@@ -130,7 +130,9 @@ Server tables (no new events: membership still enters the log as
 Server functions:
 
 - `preview_invite(token)`: what a key means, for anyone holding it (also
-  signed out): organization, role, language, the label, who made it, and
+  signed out): organization, role, language, the label, who made it, the
+  organization's blue check (`verified`: its domain and when it was granted,
+  or null; docs/verified-organizations.md), and
   whether it is usable (`ok`, `expired`, `used`, `not_found`). This is what
   the scan screen shows. Offline, the screen says only "Invitation to join
   an organization", as today.

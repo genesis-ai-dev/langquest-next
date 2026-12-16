@@ -25,7 +25,7 @@ vi.mock('../src/auth/signInHelp', () => ({ recordHelp: async () => undefined }))
 vi.mock('../src/auth/signBackIn', () => ({ signBackIn: async () => ({ kind: 'none' }) }));
 vi.mock('../src/auth/passwordReset', () => ({ askForResetLink: async () => undefined, chooseNewPassword: async () => undefined, ResetError: class extends Error {} }));
 vi.mock('../src/diagnostics/authDiag', () => ({ recordAuth: () => undefined, recordAuthFailure: () => undefined, since: () => 0 }));
-vi.mock('../src/diagnostics/report', () => ({ failureMessage: () => 'failed', noteExpected: () => undefined, reportError: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({ errorCode: () => undefined, failureMessage: () => 'failed', noteExpected: () => undefined, reportError: () => undefined }));
 vi.mock('../src/server/localPerson', () => ({ readLocalPerson: async () => fake.local }));
 vi.mock('../src/session/signOutCause', () => ({ signingOutByChoice: (fn: () => Promise<void>) => fn() }));
 vi.mock('../src/server/secureStorage', () => ({ secureStorage: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }));

@@ -151,7 +151,8 @@ tags:
           id: "header-back"
       - tapOn:
           id: "tab-me"
-      - assertVisible: ".*\\d+ passages? on this device.*"
+      # The note waiting comes before how much is kept here.
+      - assertVisible: "Sync and offline.*1 passage waiting to upload.*|1 passage waiting to upload"
       - tapOn:
           id: "tab-work"
 - runFlow:

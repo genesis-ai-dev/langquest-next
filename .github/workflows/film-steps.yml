@@ -1,0 +1,134 @@
+# Before a change merges: does each tutorial video it may break still walk to
+# its end? (docs/tutorial-videos.md "Before a change merges",
+# docs/decisions/2026-12-14-film-agents-fix-films-alone.md). affected.ts finds
+# the videos whose script, film code, screens' own code or named app words
+# the pull request changes, and each language filmed each night walks them
+# without voice or film (make-videos.ts --dry), against the same local stack
+# and web export as the UI tests. A step that cannot find what it taps or
+# waits for makes this check red, with the screen where it stopped in the
+# job's artifact, so the person or agent who made the change sees it before
+# it merges. It is not a check the merge queue needs (gate): the night's
+# films still try every video, and Claude fixes a broken film by itself
+# (tutorial-review.yml). No key: the voice, the frame check and the release
+# are the night's.
+name: film-steps
+
+on:
+  pull_request:
+    paths: ['apps/mobile/**', 'e2e/tutorials/**', '.github/workflows/film-steps.yml']
+
+permissions:
+  contents: read
+
+# A new push to the pull request makes the last walk worthless.
+concurrency:
+  group: film-steps-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # The languages filmed each night (tutorials.yml NIGHTLY_LANGUAGES; the ops
+  # dashboard's switches cannot be read from a pull request).
+  FILM_LANGUAGES: en,fr,es
+
+jobs:
+  affected:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      walks: ${{ steps.which.outputs.walks }}
+    steps:
+      # The base's files too: a catalog line is compared with what it was.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - id: which
+        name: The videos this change may break
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: npx tsx e2e/tutorials/affected.ts --base "$BASE" --languages "$FILM_LANGUAGES" 2>> "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
+
+  walk:
+    needs: affected
+    if: ${{ needs.affected.outputs.walks != '' && needs.affected.outputs.walks != '[]' }}
+    runs-on: ubuntu-latest
+    # Every video, one at a time, when the code that writes the app's words changed.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.affected.outputs.walks) }}
+    env:
+      CI: 'true'
+      UI_PORT: '8787'
+      LANGUAGE: ${{ matrix.language }}
+      VIDEOS: ${{ matrix.videos }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - name: Keep the stack's ports out of the outbound port range
+        run: bash scripts/ci-reserve-ports.sh
+      # As in tutorials.yml: the stack starts in the background while the export builds.
+      - name: Start the local stack in the background
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+      - name: Build the web export in the background
+        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
+      - uses: ./.github/actions/playwright
+        with: { browsers: chromium }
+      - name: Wait for the web export
+        run: bash scripts/ci-background.sh wait export
+      - name: Wait for the local stack
+        run: bash scripts/ci-background.sh wait stack
+      - name: Serve the export and seed the library with Bibles and their timings
+        run: |
+          nohup env WEB_EXPORTED=1 bash e2e/ui-web.sh "$UI_PORT" > "$RUNNER_TEMP/web.log" 2>&1 &
+          for _ in $(seq 150); do curl -sf "http://localhost:$UI_PORT" > /dev/null && break; sleep 2; done
+          curl -sf "http://localhost:$UI_PORT" > /dev/null || { tail -50 "$RUNNER_TEMP/web.log"; exit 1; }
+          npm run library:seed -- --sources --timings library/timings/bsb-fs
+      # The readings the people in a video's world recorded, as the night made them; nothing is said here.
+      - name: The night's voices, for the readings
+        id: voices
+        run: |
+          mkdir -p e2e/results/tutorials
+          if gh release download tutorials -D "$RUNNER_TEMP" -p "voice-$LANGUAGE.tgz"; then tar xzf "$RUNNER_TEMP/voice-$LANGUAGE.tgz" -C e2e/results/tutorials; fi
+          if gh release download tutorials -D "$RUNNER_TEMP" -p pieces-grace.tgz; then tar xzf "$RUNNER_TEMP/pieces-grace.tgz" -C e2e/results/tutorials; fi
+          if ! npx tsx e2e/tutorials/make-readings.ts "$LANGUAGE" > "$RUNNER_TEMP/readings.log" 2>&1; then
+            tail -20 "$RUNNER_TEMP/readings.log"
+            echo "::notice title=Videos not walked::The night's readings in $LANGUAGE are not all there, so the videos are not walked here. Tonight's films try them."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Walk each video without voice or film
+        if: ${{ steps.voices.outputs.ready != 'false' }}
+        # VIDEOS is split into ids on purpose.
+        run: |
+          report="$RUNNER_TEMP/walk.jsonl"
+          status=0
+          TUTORIAL_REPORT="$report" TUTORIAL_AT_ONCE=1 npx tsx e2e/tutorials/make-videos.ts --dry --language "$LANGUAGE" $VIDEOS || status=$?
+          node -e '
+            const fs = require("fs");
+            const rows = fs.existsSync(process.argv[1]) ? fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+            const failed = rows.filter((r) => !r.ok);
+            const lines = [`### ${process.env.LANGUAGE}: ${rows.length - failed.length} of ${rows.length} videos walk to their end`];
+            for (const r of failed) lines.push(`- ${r.id}: stopped. The screen where it stopped is in the artifact film-steps-${process.env.LANGUAGE} (films/${process.env.LANGUAGE}/${r.id}/failed-*).`);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            for (const r of failed) console.log(`::error title=A tutorial video stops::${r.id} in ${process.env.LANGUAGE} cannot walk to its end on this change. Fix the app or the video before it merges (docs/tutorial-videos.md).`);
+          ' "$report"
+          exit "$status"
+      - name: Keep the logs and the screens where a video stopped
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: film-steps-${{ matrix.language }}
+          path: |
+            e2e/results/tutorials/films/*/*/log.txt
+            e2e/results/tutorials/films/*/*/failed-*
+          if-no-files-found: ignore
+          retention-days: 14

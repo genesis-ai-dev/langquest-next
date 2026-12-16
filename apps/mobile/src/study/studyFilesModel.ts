@@ -1,4 +1,5 @@
 // Which study files a phone may clear (study/studyFiles.ts). Pure.
+import type { FailureClass } from '@langquest-next/sync';
 
 /** A study file on this phone: its name (a hash of its address), how big it is, and when it was written. */
 export interface StudyFileHere {
@@ -57,7 +58,7 @@ export function failedNow(failedFor: string | undefined, shown: string | undefin
 }
 
 /** A file a guide names by hash, and the address it gives beside it (FIA's), when it gives one. */
-export interface GuideFile { hash: string; format: string; url?: string }
+interface GuideFile { hash: string; format: string; url?: string }
 
 /**
  * The files a team's own guide names by hash (`study@2`, the guide editor's): each step's audio,
@@ -83,6 +84,17 @@ export function guideFilesOf(guide: {
   for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.file, m.url);
   for (const g of Object.values(guide.glossary ?? {})) add(g.audioFile, g.audioUrl);
   return [...out.values()];
+}
+
+/**
+ * A download failure every file would meet now: no connection, or no sign-in the server takes (none on
+ * this phone, or one it refuses). It is about the phone, not the file, so the guide files' download
+ * ahead stops at it and goes on after `offlineRetryMs`, and the file is not held back as one that
+ * failed for a reason of its own (`guideFileWaiting`). On 2026-12-04 a phone whose app was locked asked
+ * for all 900 guide files it still lacked, each refused at once for want of a session.
+ */
+export function failsEveryFile(failure: FailureClass): boolean {
+  return failure === 'offline' || failure === 'auth';
 }
 
 /**

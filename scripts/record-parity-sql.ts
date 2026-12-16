@@ -2,8 +2,9 @@
  * SQL that holds the server's validate_payload, privilege table and
  * language-of-event rule to core's, for every event type in the fixtures
  * (both streams) plus broken variants of each (every field missing,
- * wrong-typed or null, and the edge cases each type has). The fitness
- * function for invariant 11; `npm run db:test` runs it.
+ * wrong-typed or null, and the edge cases each type has), and checks that
+ * the rows reach every family function the first two hand events to. The
+ * fitness function for invariant 11; `npm run db:test` runs it.
  */
 import { writeFileSync } from 'node:fs';
 import {
@@ -30,7 +31,7 @@ for (const type of Object.keys(EVENT_PRIVILEGE)) {
 // the fixture leaves the field out.
 const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.ReviewKindDefined': ['description', 'usualReviewer', 'withholdsContext', 'produces'],
-  'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts'],
+  'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts', 'of'],
   'v1.DepartureRecorded': ['kindId', 'stepId', 'reviewId', 'reasonBlobHash'],
   'v1.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
   'v2.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
@@ -85,8 +86,17 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReviewRecorded':
       variants.push({ ...p, outcome: 'recorded', artifacts: [] }, { ...p, artifacts: [{ hash: 'x' }] }, { ...p, artifacts: ['x'] },
         { ...p, people: -1 }, { ...p, answers: { q: 5 } }, { ...p, answers: [] }, { ...p, via: 'email' },
-        ...[0, 4200, -1, 1.5, '3', null].map((atMs) => ({ ...p, artifacts: [{ hash: 'x', durationMs: 900, format: 'm4a', atMs }] })));
+        ...[0, 4200, -1, 1.5, '3', null].map((atMs) => ({ ...p, artifacts: [{ hash: 'x', durationMs: 900, format: 'm4a', atMs }] })),
+        { ...p, of: '' }, { ...p, of: 'rv1' }, { ...p, of: ['rv1'] });
       break;
+    case 'v1.ReviewKindDefined': {
+      const made = { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'consultant' };
+      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } },
+        ...[{ id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'eng' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'stan1293' }, { id: 'x', code: 'eng' },
+          { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'ENG' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1' }, { code: 'eng' }, 'eng', null, []]
+          .map((languoid) => ({ ...p, produces: { ...made, languoid } })));
+      break;
+    }
     case 'v1.RecordingAdded':
       variants.push({ ...p, cards: [{ hash: '', durationMs: 1 }] }, { ...p, cards: [{ hash: 'x', durationMs: '1' }] }, { ...p, cards: {} });
       break;
@@ -114,6 +124,13 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReferenceSet':
       variants.push({ ...p, state: 'pinned' });
       break;
+    case 'v1.ContentTypeOffered':
+    case 'v1.OrgContentTypeOffered':
+      variants.push({ ...p, type: '' }, { ...p, type: 'Bible Audio' }, { ...p, type: '__proto__' }, { ...p, type: 'x'.repeat(33) }, { ...p, type: 5 }, { ...p, offered: 'yes' }, { type: 'videos' }, {});
+      break;
+    case 'v1.VideoDownloadsSet':
+      variants.push({ ...p, downloads: 'sometimes' }, { ...p, downloads: true }, {});
+      break;
     case 'v1.ReferenceLanguageAdded':
       variants.push({ ...p, language: '' }, { ...p, language: 'Greek' }, { ...p, language: 'x' }, { ...p, added: 'yes' });
       break;
@@ -122,6 +139,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       break;
     case 'v1.ReviewTeamKindSet':
       variants.push({ ...p, kindId: ['peer'] });
+      break;
+    case 'v1.LibrarySharingSet':
+      // A Bible from the Digital Bible Library is never shared; taking back a share is.
+      variants.push({ ...p, itemId: 'dbl.swh.0123456789abcdef', shared: true }, { ...p, itemId: 'dbl.swh.0123456789abcdef', shared: false, subscribable: false });
       break;
     case 'v1.FlowStepLinksSet':
       variants.push({ ...p, allowed: 'yes' }, { ...p, stepId: '' });
@@ -169,6 +190,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.FlowSelected':
       for (const flowId of ['a/b', 'a@b', 'a b']) variants.push({ ...p, flowId });
       variants.push({ ...p, docHash: 'abc' }, { ...p, docHash: HASH });
+      break;
+    case 'v1.MaterialFieldSet':
+      // A field said aloud names its file; the fixtures only write text.
+      variants.push({ ...p, blobHash: HASH }, { materialId: p['materialId'], fieldId: p['fieldId'], blobHash: HASH });
       break;
     case 'v1.MaterialDefined':
       variants.push({ ...p, scope: { teamId: 'x' } }, { ...p, scope: { unitId: '' } }, { ...p, scope: [] }, { ...p, scope: { unitId: 5 } },
@@ -359,12 +384,34 @@ const accessRows = {
   members: accessMembers
 };
 
-writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `do $$ declare r jsonb; begin
-  for r in select * from jsonb_array_elements(${sql(rows)}) loop
+writeFileSync(process.argv[2] ?? '/tmp/record-parity.sql', `create temp table parity_rows as select value as r from jsonb_array_elements(${sql(rows)});
+do $$ declare r jsonb; f text; reached boolean; begin
+  for r in select x.r from parity_rows x loop
     if (public.validate_payload(r->>'type', r->'payload') is null) is distinct from (r->>'valid')::boolean then
       raise exception 'validate_payload disagrees with core: % (sql says %)', r, public.validate_payload(r->>'type', r->'payload');
     end if;
   end loop;
+  -- validate_payload, event_privilege, _entity_key, _event_files and _org_event_types hand
+  -- each event to its family's function (20261210091800_validation_by_event_family.sql,
+  -- 20261210143100_event_lists_by_family.sql). Each family refuses some payload above, names a
+  -- privilege, an entity or a file for some event, or lists some type, so the checks below
+  -- prove every one.
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and (starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_') or starts_with(p.proname, '_entity_key_')) loop
+    execute format('select exists (select 1 from parity_rows x where public.%I(x.r->>''type'', x.r->''payload'') is not null)', f) into reached;
+    if not reached then raise exception '% answers null for every row: add its events to packages/core/test/fixtures.ts', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_event_files_') loop
+    execute format('select exists (select 1 from parity_rows x, public.%I(x.r->>''type'', x.r->''payload''))', f) into reached;
+    if not reached then raise exception '% names no file for any row: add an event that names one to packages/core/test/fixtures.ts or to the variants above', f; end if;
+  end loop;
+  for f in select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_org_event_types_') loop
+    execute format('select cardinality(public.%I()) > 0', f) into reached;
+    if not reached then raise exception '% lists no type', f; end if;
+  end loop;
+  if (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and starts_with(p.proname, '_validate_payload_')) < 2 then
+    raise exception 'no family functions of validate_payload found';
+  end if;
   for r in select * from jsonb_array_elements(${sql(perms)}) loop
     if public.role_may_emit_event(r->>'role', r->>'type', r->'payload') is distinct from (r->>'allowed')::boolean then
       raise exception 'role_may_emit_event disagrees with core: %', r;
