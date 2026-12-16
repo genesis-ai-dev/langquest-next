@@ -60,6 +60,7 @@ function costs(r: FleetReport): Record<string, number> {
     pushedDuplicates: p.pushedDuplicates,
     maxPending: p.maxPending,
     workLists: p.workLists,
+    offlineCounts: p.offlineCounts,
     opens: p.opens,
     propagationP95Minutes: Math.round(p.propagationMinutes.p95),
     pushDelayP95Minutes: Math.round(p.pushDelayMinutes.p95)

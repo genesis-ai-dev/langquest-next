@@ -41,11 +41,11 @@ export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; 
   // Its recordings are here, and its study guide or its reference audio has not been worked out yet: the device
   // cannot say its files are here. Online that is a moment's checking; offline what it needs may not be on this
   // device to work it out, so it is not here yet.
-  if ((u.studyUnknown || u.refUnknown) && u.toFetch === 0) {
+  if ((u.studyUnknown || u.refUnknown || u.textUnknown) && u.toFetch === 0) {
     return o.offline ? { kind: 'partial', label: t('offline.notHere.title') } : { kind: 'checking', label: t('offline.summary.checking') };
   }
-  const here = u.here + u.studyHere + u.refHere;
-  const total = u.audio + u.studyTotal + u.refTotal;
+  const here = u.here + u.studyHere + u.refHere + u.textHere;
+  const total = u.audio + u.studyTotal + u.refTotal + u.textTotal;
   // Kept, but its rows have not reached this device yet (decisions.md 147); offline where nearby runs, a teammate brings them.
   if (total === 0) return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, null) ?? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
   if (o.downloading && !o.offline) return { kind: 'downloading', label: t('offline.passage.downloadingCount', { here, total }) };
@@ -360,8 +360,8 @@ export function groupProgress(g: GroupOffline, unitIds: readonly string[], count
     const u = counted.get(unitId);
     // Not kept to be offered, so kept a moment ago: the count has not caught up with it yet.
     if (!u?.reason) return 'checking';
-    here += u.here + u.studyHere + u.refHere;
-    total += u.here + u.toFetch + u.studyTotal + u.refTotal;
+    here += u.here + u.studyHere + u.refHere + u.textHere;
+    total += u.here + u.toFetch + u.studyTotal + u.refTotal + u.textTotal;
   }
   return total > 0 ? { here: Math.min(here, total), total } : null;
 }

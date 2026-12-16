@@ -66,3 +66,5 @@ waiting so long that Start now is the usual way out (then move backups out
 of the join).
 
 Amended (2026-12-11, Carl Sauder): this will narrow once more: a guide's files go only to a phone that keeps the book and whose choice for it includes the guide (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md). On a join the newcomer chooses on their own phone after the starting copy, so the book's guide files no longer come before they are asked for. Until phases 5 and 6 of docs/offline-content-plan.md are built the code stands as above.
+
+Amended (2026-12-16, Carl Sauder): a newcomer no longer keeps its inviter's `lib-held` from the join as the list of what that phone holds (`nearbyLibHeld`). The list names only the work it was given and key words, which the newcomer takes in full, so a download's list from that phone read every other file as missing and said "Not on" its phone for guides and key words it held. With no list kept, the newcomer's download list from that phone keeps its switches until an ordinary session says what the phone holds. What the inviter offers on the join is unchanged.

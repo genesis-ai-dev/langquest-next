@@ -13,8 +13,8 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node';
 export const SLOW_SECONDS: Record<string, number> = {
   // Seconds alone on a laptop, 2026-10-23 (vitest's JSON reporter).
   'apps/web/test/memory/orgFolderMemory.test.ts': 37.5,
-  // 2026-12-15: every phone runs the app's sessions, with their transfer workers' minute ticks.
-  'packages/sync/test/fleet.test.ts': 48,
+  // 2026-12-16: every phone runs the app's sessions; their idle file work cut (48 s on 2026-12-15).
+  'packages/sync/test/fleet.test.ts': 37,
   'packages/sync/test/memory/keptMemory.test.ts': 10,
   'apps/mobile/test/i18n.test.ts': 6.7,
   'scripts/library-seed.test.ts': 5.1,

@@ -559,9 +559,6 @@
       "continueHelp": "Reprend avec les fichiers qui manquent encore.",
       "doneHelp": "Ferme ceci. Ce qui est arrivé reste sur ce téléphone.",
       "parts": {
-        "recordings": "Enregistrements",
-        "study": "Images et audio d’étude",
-        "reference": "Audio de référence",
         "count": "{{here, number}} sur {{total, number}}"
       },
       "cannot_one": "{{count, number}} fichier ne peut pas arriver sur ce téléphone pour l’instant",

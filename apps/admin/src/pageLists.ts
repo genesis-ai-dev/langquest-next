@@ -453,6 +453,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
   // The timelines of the Research, Tutorial videos and Uploads pages (pageLine.ts): the list or the timeline, the zoom, the window's close.
   'data-lnview', 'data-lnh', 'data-lnzoom', 'data-lnclose',
+  // The Uploads page's grid of languages (pageUploads.ts): Show all.
+  'data-upall',
   // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
   'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
   'data-rl-za', 'data-rl-zb', 'data-rl-zoom',

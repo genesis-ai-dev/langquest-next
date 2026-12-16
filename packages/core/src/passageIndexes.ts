@@ -196,38 +196,40 @@ function patchIndexes(state: LanguageState, prev: RecordIndexes, changes: readon
   }
   const nothing = !units.size && !takes.size && !reviews.size && !departures.size && !requests.size && !notes.size;
   if (nothing && (idx ?? prev.idx) === prev.idx) return prev;
-  const ri: RecordIndexes = {
-    ...prev,
-    idx: idx ?? prev.idx,
-    versions: new Map(prev.versions), drafts: new Map(prev.drafts), children: new Map(prev.children),
-    reviewsByTake: new Map(prev.reviewsByTake), withdrawnByTake: new Map(prev.withdrawnByTake),
-    departures: new Map(prev.departures), requests: new Map(prev.requests),
-    requestsTo: new Map(prev.requestsTo), requestsBy: new Map(prev.requestsBy), notes: new Map(prev.notes),
-    changeNotes: new Map(prev.changeNotes), passages: new Map(prev.passages)
+  // The maps are shared with `prev` until one is written: a copy of each map an event edits, not of all twelve.
+  const ri: RecordIndexes = { ...prev, idx: idx ?? prev.idx };
+  const copied = new Set<keyof RecordIndexes>();
+  const own = <K extends keyof RecordIndexes>(key: K): RecordIndexes[K] => {
+    if (!copied.has(key)) {
+      copied.add(key);
+      ri[key] = new Map(prev[key] as Map<unknown, unknown>) as RecordIndexes[K];
+    }
+    return ri[key];
   };
   for (const id of reviews) {
     const r = state.kindReviews[id];
     if (!r) continue;
     // A take-back can arrive before the review it names (decisions.md 111): the review then goes with the withdrawn ones.
     const withdrawn = withdrawnBy(state.withdrawnReviews, id, r);
-    edit(ri.reviewsByTake, r.takeId, (l) => (withdrawn ? withoutId(l, id) : [...withoutId(l, id), r]));
-    edit(ri.withdrawnByTake, r.takeId, (l) => (withdrawn ? [...withoutId(l, id), { ...r, withdrawn }] : withoutId(l, id)));
+    edit(own('reviewsByTake'), r.takeId, (l) => (withdrawn ? withoutId(l, id) : [...withoutId(l, id), r]));
+    edit(own('withdrawnByTake'), r.takeId, (l) => (withdrawn ? [...withoutId(l, id), { ...r, withdrawn }] : withoutId(l, id)));
     takes.add(r.takeId);
   }
   for (const id of departures) {
     const d = state.departures[id];
     if (!d) continue;
-    edit(ri.departures, d.unitId, (l) => insertSorted(withoutId(l, id), d, byHlc));
+    edit(own('departures'), d.unitId, (l) => insertSorted(withoutId(l, id), d, byHlc));
     units.add(d.unitId);
   }
   for (const id of requests) {
     const r = state.requests[id];
     if (!r) continue;
-    edit(ri.requests, r.unitId, (l) => insertSorted(withoutId(l, id), r, byHlc));
-    edit(ri.requestsBy, r.by, (l) => insertSorted(withoutId(l, id), r, byHlc));
+    edit(own('requests'), r.unitId, (l) => insertSorted(withoutId(l, id), r, byHlc));
+    edit(own('requestsBy'), r.by, (l) => insertSorted(withoutId(l, id), r, byHlc));
     const to = requestRecipients(state, r);
-    for (const p of new Set(to)) edit(ri.requestsTo, p, (l) => withoutId(l, id));
-    for (const p of to) edit(ri.requestsTo, p, (l) => insertSorted(l, r, byHlc));
+    const requestsTo = own('requestsTo');
+    for (const p of new Set(to)) edit(requestsTo, p, (l) => withoutId(l, id));
+    for (const p of to) edit(requestsTo, p, (l) => insertSorted(l, r, byHlc));
     units.add(r.unitId);
   }
   for (const id of notes) {
@@ -235,16 +237,16 @@ function patchIndexes(state: LanguageState, prev: RecordIndexes, changes: readon
     if (!n) continue;
     // A note whose take-back came first is left out, as a full build leaves it.
     if (withdrawnBy(state.withdrawnNotes, id, n)) {
-      if (n.anchor.kind !== 'version' || n.anchor.role !== 'change') edit(ri.notes, n.unitId, (l) => withoutId(l, id));
+      if (n.anchor.kind !== 'version' || n.anchor.role !== 'change') edit(own('notes'), n.unitId, (l) => withoutId(l, id));
       units.add(n.unitId);
       continue;
     }
     if (n.anchor.kind === 'version' && n.anchor.role === 'change') {
       const had = ri.changeNotes.get(n.anchor.takeId);
-      if (!had || had.id === id || byHlc(n, had) < 0) ri.changeNotes.set(n.anchor.takeId, n);
+      if (!had || had.id === id || byHlc(n, had) < 0) own('changeNotes').set(n.anchor.takeId, n);
       takes.add(n.anchor.takeId);
     } else {
-      edit(ri.notes, n.unitId, (l) => insertSorted(withoutId(l, id), n, byHlc));
+      edit(own('notes'), n.unitId, (l) => insertSorted(withoutId(l, id), n, byHlc));
     }
     units.add(n.unitId);
   }
@@ -255,12 +257,15 @@ function patchIndexes(state: LanguageState, prev: RecordIndexes, changes: readon
     const t = state.takes[id];
     if (!t?.unitId) continue;
     units.add(t.unitId);
-    if (t.parentTakeId) edit(ri.children, t.parentTakeId, (l) => (l.includes(id) ? [...l] : [...l, id]));
-    edit(ri.versions, t.unitId, (l) => l.filter((x) => x !== id));
-    edit(ri.drafts, t.unitId, (l) => l.filter((x) => x !== id));
-    if (state.submissions[id]) edit(ri.versions, t.unitId, (l) => insertSorted(l, id, versionOrder(state)));
-    else if (isDraft(state, id)) edit(ri.drafts, t.unitId, (l) => insertSorted(l, id, draftOrder(state)));
+    if (t.parentTakeId) edit(own('children'), t.parentTakeId, (l) => (l.includes(id) ? [...l] : [...l, id]));
+    edit(own('versions'), t.unitId, (l) => l.filter((x) => x !== id));
+    edit(own('drafts'), t.unitId, (l) => l.filter((x) => x !== id));
+    if (state.submissions[id]) edit(own('versions'), t.unitId, (l) => insertSorted(l, id, versionOrder(state)));
+    else if (isDraft(state, id)) edit(own('drafts'), t.unitId, (l) => insertSorted(l, id, draftOrder(state)));
   }
-  for (const u of units) ri.passages.delete(u);
+  if (units.size) {
+    const passages = own('passages');
+    for (const u of units) passages.delete(u);
+  }
   return ri;
 }

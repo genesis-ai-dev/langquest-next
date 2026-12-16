@@ -553,9 +553,6 @@
       "continueHelp": "继续获取仍缺少的文件。",
       "doneHelp": "关闭此页。已收到的内容会留在这部手机上。",
       "parts": {
-        "recordings": "录音",
-        "study": "学习图片和音频",
-        "reference": "参考音频",
         "count": "{{here, number}}/{{total, number}}"
       },
       "cannot_other": "有 {{count, number}} 个文件现在无法传到这部手机",
