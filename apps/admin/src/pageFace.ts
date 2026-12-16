@@ -1,0 +1,151 @@
+/**
+ * The face of every card on the ops dashboard (docs/card-words.md "The face of a card";
+ * docs/decisions/2026-12-16-every-card-face-is-five-short-lines.md). Caleb Koster, 2026-12-16, on the LAN-295 card:
+ * "I open the card and get assaulted with this wall of text. Like wtf am I supposed to do with this?" He approved this
+ * shape: a title that names the problem, then What you see, Why, Fix and What to do, each one short sentence, and
+ * everything else under one Details tap, closed. Then he added So far: "an equally brief summary of the history of
+ * the problem and what Claude's attempted to do, and past conversation with the agent".
+ *
+ * The limits come from plain-language research: readers understand more than 90% of sentences of about 14 words, and
+ * it becomes difficult at 25 (GOV.UK, "Sentence length: why 25 words is our limit"); the bottom line comes first
+ * (BLUF); a status update says the impact, the state, and what happens next, in a few sentences (Atlassian incident
+ * templates). So each line of the face is one sentence of at most 25 words, and the face at most 110 words: about
+ * 30 seconds of reading.
+ *
+ * Each line takes the FIRST sentence of what Claude wrote for the card: the rest stays whole under Details, so
+ * nothing is cut in the middle. What to do and So far are not Claude's words: the page writes them from what is true
+ * now (the pull request's state, the messages, the steps), so they cannot go stale.
+ * Plain JavaScript inside page.ts's script (inside pageIssues.ts's ISSUE_LOGIC); everything shown is escaped.
+ */
+
+/** The face's look: the card's lines (pageIssues.ts dl.three) with room for the labels, and the state word in bold. */
+export const FACE_CSS = String.raw`
+dl.three.face { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 14px; }
+dl.three.face dd b.fst { font-weight: 600; margin-right: 4px; }
+dl.three.face dd b.fst.bad { color: var(--red); } dl.three.face dd b.fst.good { color: var(--green); }
+dl.three.face dd.todo { font-weight: 600; }
+@container (max-width: 560px) { dl.three.face { grid-template-columns: minmax(0, 1fr); gap: 2px 0; } dl.three.face dd { margin-bottom: 8px; } }
+`;
+
+/** Pure: the words of the face, which the tests and scripts/card-words.mjs read too. Uses the page's esc. */
+export const FACE_LOGIC = String.raw`
+/**
+ * The limits of a card's face (docs/card-words.md "The face of a card"): words in one line (one sentence), in So far
+ * (at most three short sentences), in the whole face, and in a title. scripts/card-words.mjs FACE_LIMITS holds the same.
+ */
+const FACE_LIMITS = { line: 25, soFar: 45, face: 110, title: 12 };
+/** The face's lines, in order, with their labels. */
+const FACE_LABELS = [['see', 'What you see'], ['why', 'Why'], ['fix', 'Fix'], ['soFar', 'So far'], ['todo', 'What to do']];
+/** The words in a text, HTML tags left out. */
+const faceWords = (t) => String(t || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
+/**
+ * The sentences of a text: a sentence ends at . ! or ? before a space and a capital, a digit or a quote. A dot inside
+ * a word (server/tutorialPublish.ts, e.g., 4.2 s) does not end one.
+ */
+function sentencesOf(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return [];
+  return t.split(/(?<=[A-Za-z0-9)"'”’%][.!?])\s+(?=["'“‘(]?[A-Z0-9])/).map((s) => s.trim()).filter(Boolean);
+}
+/** The first sentence of a text: what the face shows of it. The rest stays under Details. '' for no text. */
+const firstSaid = (text) => sentencesOf(text)[0] || '';
+/** A short quote of a person's words: at most n words, with … when there were more. */
+function quoteOf(text, n) {
+  const w = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  return w.length <= n ? w.join(' ') : w.slice(0, n).join(' ').replace(/[,.;:]$/, '') + '…';
+}
+/** A day in the viewer's clock, as "Dec 15". */
+const dayOf = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
+
+/**
+ * What to do, for a user issue's card: one action for the reader, or "Nothing" and who acts. From what is true now:
+ * the issue's way (pageIssues.ts issueWay), its pull request (with its draft and conflict state, sources/fixes.ts),
+ * the team's record and the messages to Claude. Never a guess: LAN-295's card said "The draft fix merges when its
+ * checks pass" while pull request 1152 was a draft with a conflict, and nothing would merge it.
+ */
+function issueTodo(o) {
+  const way = o.way || {}, pr = o.pr || null, fix = o.fix || null, issue = o.issue || 'the issue';
+  const n = pr && pr.number ? pr.number : null;
+  if ((o.notes || []).some((x) => x.state === 'waiting' || x.state === 'working')) return 'Nothing. Claude works on your message now.';
+  if (way.tab === 'closed') return 'Nothing. ' + issue + ' is closed.';
+  if (way.back) return 'Nothing. Claude looks at it again at the next run of the watch.';
+  if (way.gone) return 'Close ' + issue + ' if the problem is gone, or tell Claude what to do.';
+  if (n && pr.state === 'open' && pr.conflict) return 'Pull request ' + n + ' has a conflict with main. Fix the conflict, or tell Claude to write the fix again.';
+  if (way.tab === 'claude' && n) return 'Nothing. Pull request ' + n + ' merges by itself when its checks pass.';
+  if (way.tab === 'merged') return 'Nothing. The fix is merged and goes live by itself.';
+  if (way.tab === 'you' && n) {
+    if (fix && fix.reason === 'checks') return 'Read the failed check of pull request ' + n + ', or tell Claude to fix it.';
+    // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
+    // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
+    if (o.proven === false) return fix && fix.plan && fix.plan.next ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.';
+    if (o.canMerge) return 'Tap Merge pull request ' + n + ', or read it first.';
+    return 'Read pull request ' + n + ', then merge it.';
+  }
+  if (way.tab === 'nofix' && fix && fix.plan && fix.plan.next) return 'Nothing. Claude proves the cause first, then writes the fix.';
+  if (way.tab === 'nofix') return 'Nothing. Claude looks at it at the next run of the watch.';
+  if (way.tab === 'open') return 'Nothing yet. The page reads the pull requests.';
+  if (fix && fix.reason === 'decision') return 'Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.');
+  if (fix && fix.reason === 'not_a_bug') return 'Close ' + issue + ' if you agree that it is not a bug. If not, tell Claude why.';
+  return 'Tell Claude what to do next, in the box below.';
+}
+
+/**
+ * So far, for a user issue's card: when it was found, what Claude tried, and the last message with Claude's answer,
+ * in at most three short sentences (Caleb Koster, 2026-12-16). From the issue's steps (newest 25, ops.user_issue_steps)
+ * and its messages; the whole story stays in Steps and Talk with Claude, under Details.
+ */
+function issueSoFar(o) {
+  const out = [];
+  const people = Number(o.people) || 0;
+  if (o.firstAt) out.push('Found ' + dayOf(o.firstAt) + (people ? ', ' + people + (people === 1 ? ' person' : ' people') + ' hit it' : '') + '.');
+  const steps = (o.steps || []).slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const tries = steps.filter((s) => s.kind === 'handed').length;
+  const fixes = steps.filter((s) => s.kind === 'fix' && s.pr);
+  const last = fixes[fixes.length - 1];
+  const merged = steps.filter((s) => s.kind === 'merged').pop();
+  if (merged) out.push('Pull request ' + merged.pr + ' merged on ' + dayOf(merged.at) + '.');
+  else if (last && last.detail && last.detail.reason === 'stalled') out.push('Claude wrote pull request ' + last.pr + ', then tried 3 times to merge it.');
+  else if (last) out.push('Claude wrote pull request ' + last.pr + ' on ' + dayOf(last.at) + (tries > 1 ? ', after ' + tries + ' tries' : '') + '.');
+  else if (tries) out.push('Claude made ' + tries + (tries === 1 ? ' try' : ' tries') + ' and has no fix yet.');
+  const notes = (o.notes || []).filter((n) => !n.local);
+  const note = notes[notes.length - 1];
+  if (note) {
+    const answer = note.state === 'answered' ? firstSaid(note.answer) : '';
+    const reply = quoteOf(answer, 10);
+    out.push(dayOf(note.at) + ', an admin wrote "' + quoteOf(note.text, 8) + '".' + (answer ? ' Claude: ' + reply + (/[.!?…]$/.test(reply) ? '' : '.') : note.state === 'answered' ? '' : ' No answer yet.'));
+  }
+  return out.join(' ');
+}
+
+/**
+ * A card's face as HTML. face: { see, why, fix, soFar, todo }, each [state, words] or words; a state is a short bold
+ * word before the words ("Not proven yet."), with its look ('bad', 'good' or ''). see, why and soFar are text; fix and
+ * todo may hold HTML that the caller escaped (a link to the pull request). A line with no words is left out. face.labels
+ * may give a line another label ({ see: 'What can happen' }).
+ */
+function faceHtml(face) {
+  const rows = FACE_LABELS.map(([key, word]) => {
+    // A card may name a line its own way: a research item's risk is what can happen, not what a person sees now.
+    const label = (face.labels && face.labels[key]) || word;
+    const v = face[key];
+    if (!v) return '';
+    const [state, words, look] = Array.isArray(v) ? v : ['', v, ''];
+    if (!words && !state) return '';
+    const html = key === 'fix' || key === 'todo' ? words : esc(words);
+    return '<dt>' + esc(label) + '</dt><dd' + (key === 'todo' ? ' class="todo"' : '') + '>' + (state ? '<b class="fst' + (look ? ' ' + look : '') + '">' + esc(state) + '</b>' : '') + html + '</dd>';
+  }).join('');
+  return rows ? '<dl class="three face">' + rows + '</dl>' : '';
+}
+/** The words of a face, as scripts/card-words.mjs and the tests count them. */
+function faceWordCount(face) {
+  return FACE_LABELS.reduce((n, [key]) => { const v = face[key]; return n + (Array.isArray(v) ? faceWords(v[0]) + faceWords(v[1]) : faceWords(v)); }, 0);
+}
+/**
+ * A talk's parts (pageIssues.ts issueTalk, pageAsk.ts askTalk, pageIssues.ts talkHtml): the past messages, which go
+ * under Details, and the box to send one, which stays on the face of the card.
+ */
+function talkParts(html) {
+  const t = String(html || ''), i = t.indexOf('<div class="tell">');
+  return i < 0 ? { log: t, box: '' } : { log: t.slice(0, i), box: t.slice(i) };
+}
+`;

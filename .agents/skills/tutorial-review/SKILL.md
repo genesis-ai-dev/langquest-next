@@ -181,7 +181,10 @@ at most 200 characters. Do not start it with the video's name: the card
 shows that already. The `detail` (at most 4000) is in two parts:
 
 1. For the admin: what is wrong, as a viewer sees it, and what will change,
-   in two to four short sentences. Name the pictures by their numbers
+   in two to four short sentences. The card's face shows only the first
+   sentence (What you see) until an admin taps Details (docs/card-words.md,
+   "The face of a card"): it says the whole point alone, in at most 20
+   words. Keep the `title` to 12 words. Name the pictures by their numbers
    ("Picture 1 shows ...").
 2. A line that starts `For the fix:`, then what to change and where, and
    why, so that whoever makes the change can do it without reading the

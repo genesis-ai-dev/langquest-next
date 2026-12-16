@@ -316,8 +316,8 @@ dashboard read; the issue lists the installs so a developer can read more
 The developer reads the issue on their phone, between other things.
 
 - `title`: what a person sees go wrong, in plain words, at most 80
-  characters, no code names ("Reference audio won't download in the web
-  app"). The script adds "User issue: " in front.
+  characters and 12 words, no code names ("Reference audio won't download
+  in the web app"). The script adds "User issue: " in front.
 - `summary`: two to four short sentences. What goes wrong for people, how
   many and on which platforms and app versions, since when, and how bad.
   Plain words, no headings. The script adds the watch's numbers and the
@@ -333,6 +333,15 @@ The developer reads the issue on their phone, between other things.
   most 20 characters: `Person`, `Phone`, `Browser`, `Server`, or the
   screen's name) and `"wrong": true` on the step that goes wrong. Your own
   words only, as for the three lines.
+- **The face of the card** (docs/card-words.md, "The face of a card"):
+  the dashboard shows only five short lines until an admin taps Details:
+  What you see (the first sentence of `problem`), Why (the first sentence
+  of `known`), Fix (the pull request and the first sentence of
+  `solution`), So far and What to do (the page writes those two). So the
+  first sentence of `problem`, `known` and `solution` says the whole point
+  alone, in at most 20 words; the sentences after it show only under
+  Details. `node scripts/card-words.mjs` fails a first sentence of more
+  than 20 words and a title of more than 12.
 - `context`, `problem`, `known`, `solution`: the issue in short lines, for
   its card on the ops dashboard. The card leads with Wrong (`problem`), Known
   (`known`) and Next (`solution`); `context` and the diagram are one tap
@@ -810,8 +819,14 @@ card on the ops dashboard and, on an issue the watch filed, its summary and
 title in Linear. Write it for a reader who knows nothing of the problem, in
 the order of a report:
 
-- `title` (at most 80 characters): what a person sees go wrong, with the
-  screen's name ("Swahili Bibles are missing from More Bibles").
+- `title` (at most 80 characters and 12 words): what a person sees go
+  wrong, with the screen's name ("Swahili Bibles are missing from More
+  Bibles"). Name the problem the person has, not the part of the code
+  (Caleb Koster, 2026-12-16, on LAN-295: the title named a code
+  problem and the card spoke of another).
+- The first sentence of `problem`, `known` and `solution` is all the card
+  shows until an admin taps Details (part "How to write it", "The face of
+  the card"): at most 20 words each, and each says the whole point alone.
 - `context`: who saw what, and where. Name the person's role or team and
   the screen, as the app names it ("The Kabwa team's admin opens Reference
   material, then More Bibles, to find a Swahili Bible for Exodus.").
