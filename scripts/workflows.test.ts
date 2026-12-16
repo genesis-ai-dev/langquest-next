@@ -60,8 +60,7 @@ describe('GitHub Actions workflows', () => {
     // a late or dropped run only leaves a new film without a phone copy a week
     // longer, and phones stream it meanwhile.
     // timings.yml, each hour while timing jobs wait and each Monday for new
-    // Bibles, holds the Bible Brain key and LangQuest's GitHub App (to read
-    // fia-align's private repository), and reaches the timing job queue only
+    // Bibles, holds the Bible Brain key alone, and reaches the timing job queue only
     // through the Worker's /api/timing-jobs by its OIDC token
     // (docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md);
     // a late or dropped run only makes the timings later.

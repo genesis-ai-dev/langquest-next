@@ -660,7 +660,8 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   The queue never takes the same recording and books twice
   (`timing_jobs_add_batch`).
 - **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
-  run `scripts/timings/runner.py` with fia-align. Each claims a job (a
+  run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
+  here from genesis-ai-dev/fia). Each claims a job (a
   person's request first), saves each chapter's `timing@1` as it is made
   (`timing_job_save`), and ends the job; near its time limit it lets go
   (`timing_job_release`), and the next run's claim gets the chapters saved

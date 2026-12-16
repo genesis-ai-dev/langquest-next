@@ -9,10 +9,10 @@
 #   Bibles.
 # - align (each hour while jobs wait, and by hand): up to TIMINGS_RUNNERS
 #   aligners (a repository variable, 16 when unset) each claim jobs and time
-#   them with fia-align (genesis-ai-dev/fia, read with LangQuest's GitHub
-#   App), saving each chapter as it is made. Near five and a half hours an
+#   them with fia-align (tools/fia-align), saving each chapter as it is made. Near five and a half hours an
 #   aligner lets go of its job and the next run goes on. Each aligner slot
 #   runs one at a time, so an hourly run only starts the slots that are free.
+# - test (a pull request that changes the aligner): its unit tests.
 # - proof (by hand): fia-align on chapters FCBH timed, compared verse by
 #   verse with FCBH's timestamps, and on some untimed ones; nothing is
 #   written anywhere but the run's artifact.
@@ -24,9 +24,11 @@
 name: timings
 
 on:
+  pull_request:
+    paths: [tools/fia-align/**, scripts/timings/**, .github/workflows/timings.yml]
   push:
     branches: [claude/project-thread-dbgljs]
-    paths: [.github/workflows/timings.yml, scripts/timings/**, .github/actions/fia-align/**]
+    paths: [.github/workflows/timings.yml, scripts/timings/**, .github/actions/fia-align/**, tools/fia-align/**]
   schedule:
     - cron: '17 * * * *'
     - cron: '41 4 * * 1'
@@ -91,19 +93,7 @@ jobs:
     outputs:
       runners: ${{ steps.n.outputs.runners }}
     steps:
-      # The aligners read fia-align's private repository with LangQuest's GitHub App: without that, none starts.
-      - id: fia
-        continue-on-error: true
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          owner: genesis-ai-dev
-          repositories: fia
-          permission-contents: read
       - id: n
-        env:
-          FIA: ${{ steps.fia.outcome }}
         run: |
           token=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fnext.langquest.org%2Fapi%2Ftiming-jobs" | jq -r .value)
@@ -111,10 +101,6 @@ jobs:
           echo "$status" | jq .
           waiting=$(echo "$status" | jq '(.waiting // 0) + (.running // 0)')
           n=$(( waiting < RUNNERS ? waiting : RUNNERS ))
-          if [ "$FIA" != success ] && [ "$n" -gt 0 ]; then
-            echo "::warning title=Needs you%3A fia access::$waiting timing jobs wait, but LangQuest's GitHub App (langquest-release-branches) cannot read genesis-ai-dev/fia. Add fia to the app's repository access."
-            n=0
-          fi
           echo "runners=$(jq -cn --argjson n "$n" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
           echo "Jobs waiting or running: $waiting. Aligner slots this run: $n. $(echo "$status" | jq -c .)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -137,20 +123,6 @@ jobs:
         runner: ${{ fromJSON(needs.waiting.outputs.runners) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          owner: genesis-ai-dev
-          repositories: fia
-          permission-contents: read
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: genesis-ai-dev/fia
-          token: ${{ steps.token.outputs.token }}
-          path: fia
-          persist-credentials: false
       - uses: ./.github/actions/fia-align
       - name: Time the jobs that wait
         env:
@@ -158,26 +130,24 @@ jobs:
           SLOT: ${{ matrix.runner }}
         run: ~/aligner/bin/python -I scripts/timings/runner.py --minutes 320 --name "$SLOT"
 
+  # The aligner's own tests, on a change to it.
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/fia-align
+      - run: |
+          ~/aligner/bin/pip install -q pytest
+          ~/aligner/bin/python -m pytest -q tools/fia-align/tests
+
   proof:
     if: inputs.what == 'proof' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          owner: genesis-ai-dev
-          repositories: fia
-          permission-contents: read
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: genesis-ai-dev/fia
-          token: ${{ steps.token.outputs.token }}
-          path: fia
-          persist-credentials: false
       - uses: ./.github/actions/fia-align
       - name: Compare fia-align with FCBH's timestamps, and try untimed recordings
         env:

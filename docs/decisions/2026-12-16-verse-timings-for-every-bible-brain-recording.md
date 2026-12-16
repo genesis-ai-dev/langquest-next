@@ -23,9 +23,12 @@ once take about 8 days. So:
   Worker's `/api/timing-jobs` (timingJobs.ts), which lets in that workflow on
   main by its OIDC token, as the tutorial and merge-check doors do (141, 186).
   The aligner holds the Bible Brain key, as the numbering survey does, and is
-  paced so the app's shared key stays far under FCBH's limit. fia-align's code
-  (genesis-ai-dev/fia, private) is checked out with the release GitHub App's
-  token for that repository.
+  paced so the app's shared key stays far under FCBH's limit.
+- fia-align's aligning code moves into this repository (`tools/fia-align`,
+  Caleb, 2026-12-16), so the run needs no access to the private
+  genesis-ai-dev/fia; only the aligning code came, not fia's verse editor,
+  survey or database worker. It is now public, as this repository is; the
+  MMS_FA weights it downloads stay CC BY-NC 4.0.
 - A person's request (`request_timings`) is taken before the batch's jobs.
 - Most of these Bibles are not library items, so decision 62's publisher
   cannot reach them. The Worker's `/api/bible/timestamps` answers our passing
