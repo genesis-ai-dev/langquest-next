@@ -556,9 +556,6 @@
       "continueHelp": "Goes on with the files still missing.",
       "doneHelp": "Closes this. What came stays on this phone.",
       "parts": {
-        "recordings": "Recordings",
-        "study": "Study pictures and audio",
-        "reference": "Reference audio",
         "count": "{{here, number}} of {{total, number}}"
       },
       "cannot_one": "{{count, number}} file can't come to this phone now",
