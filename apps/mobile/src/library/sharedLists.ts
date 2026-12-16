@@ -40,7 +40,7 @@ export function keptSharedList(kind: LibraryKind): Promise<SharedItem[] | null> 
 export function serverSharedList(kind: LibraryKind, orgId: string): Promise<SharedItem[]> {
   return once(serverReads, `${kind}|${orgId}`, async () => {
     const { data, error } = await server.allSharedItems(kind);
-    if (error) throw new Error(error.message);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     const list = ((data ?? []) as SharedItem[]).filter((r) => r.org_id !== orgId);
     void keep(kind, list);
     return list;

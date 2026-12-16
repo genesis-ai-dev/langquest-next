@@ -191,6 +191,8 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     const uri = here(url);
     return uri ? { uri, size: new File(uri).size ?? 0 } : null;
   },
+  // Read once a run, as the room's sums are: a teammate's download list sizes what this phone holds by it (2026-12-16).
+  sizeOf: (url) => (here(url) !== undefined ? sizeOf(studyFolder.nameOf(url)) || undefined : undefined),
   stage: (url) => {
     const dir = studyFolder.dir();
     if (!dir) return null;

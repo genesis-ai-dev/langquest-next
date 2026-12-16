@@ -25,9 +25,15 @@ now runs `request_session_live` first (`pgrst.db_pre_request`, migration
 is no longer in `auth.sessions`, or is past its `not_after`, gets `LQ002`.
 A request with no `session_id` passes (the public and service role keys,
 and claims set by hand: the nearby relay, the SQL smokes). On `LQ002` the
-app renews its sign-in at once (`supabaseTransport.ts`); Supabase Auth
-refuses an ended one and the phone signs out, as decision 87 already does
-on Auth's refusal, so nothing but Auth's answer ends a sign-in. Unlike the
+app renews its sign-in at once (`supabaseTransport.ts`), and Supabase Auth
+refuses an ended one. supabase-js (2.120) keeps a sign-in whose renewal was
+refused while its access token is still valid, so the lost phone still shows
+the person signed in until that token ends, as before; every sync it tries
+meanwhile is refused and stays queued on it. Then the next refusal signs it
+out, as decision 87 does, so nothing but Auth's answer ends a sign-in.
+`packages/sync/test/integration.test.ts` signs a phone out from another and
+syncs it: on the old database it sent a change, now it sends and gets
+nothing. Unlike the
 Worker, the database cannot fail to answer its own question, so there is
 no fallback. It costs one read of `auth.sessions` by its primary key per
 request. Rejected: a check inside each sync function (every other RPC

@@ -87,12 +87,12 @@ describe('SupabaseTransport error classification', () => {
     expect(rpcs).toBe(2);
   });
 
-  it('a sign-in the server ended is renewed at once, so Supabase Auth can refuse it and the phone signs out', async () => {
+  it('a sign-in the server ended is renewed at once, so Supabase Auth can refuse it', async () => {
     // Why: LAN-442. A phone reported lost and signed out from another kept
     // syncing with its old access token for up to an hour. The database now
-    // answers LQ002 for it; the transport must ask Auth at once (whose
-    // refusal makes supabase-js sign the phone out, decision 87), not wait
-    // for the token to expire.
+    // answers LQ002 for it; the transport asks Auth at once, and a refused
+    // renewal leaves the work queued, not a server fault. The whole path
+    // runs against the local stack in integration.test.ts.
     let renewals = 0;
     let rpcs = 0;
     const client = {

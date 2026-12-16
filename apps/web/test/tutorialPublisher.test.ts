@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
+import { publishTutorials, type Channel, type Due, type PublishReport, type Recent, type Up } from '../../../server/tutorialPublisher';
 import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, homed: 0, homeWhy: [], firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -18,14 +18,16 @@ type Section = { id: string; snippet: { type: string; position: number; title?: 
  * take for a channel; `fieldRefused`: a setting of the channel's it will not take back, by its name;
  * `sections`: the rows on the channel's home page, kept from one run to the next; `entries`: the videos in
  * each playlist, in order, by its id; `shown`: the videos anyone can find (public), the rest unlisted;
- * `playlistLanguageRefused`: YouTube makes a playlist only without a language.
+ * `playlistLanguageRefused`: YouTube makes a playlist only without a language; `channelFull`: whether the
+ * channel of an upload's authorization is at its own limit now.
  */
 function youtube(options: {
   uploads?: number; perChannel?: number; tokenRefused?: string; channel?: string; brandRefused?: string; fieldRefused?: string; sections?: Section[];
-  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean;
+  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean; channelFull?: (authorization: string) => boolean;
+  lists?: { id: string; snippet: { title: string } }[];
 } = {}) {
   const sections = options.sections ?? [];
-  const lists = [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
+  const lists = options.lists ?? [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
   const calls: string[] = [];
   const sent: Record<string, unknown>[] = [];
   /** Every JSON body sent, by call. */
@@ -44,7 +46,7 @@ function youtube(options: {
     if (path === '/upload/youtube/v3/videos') {
       const channel = new Headers(init?.headers).get('authorization') ?? '';
       if (uploaded >= (options.uploads ?? 100)) return Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 });
-      if ((byChannel.get(channel) ?? 0) >= (options.perChannel ?? 100)) return Response.json({ error: { errors: [{ reason: 'uploadLimitExceeded' }] } }, { status: 400 });
+      if (options.channelFull?.(channel) || (byChannel.get(channel) ?? 0) >= (options.perChannel ?? 100)) return Response.json({ error: { errors: [{ reason: 'uploadLimitExceeded' }] } }, { status: 400 });
       byChannel.set(channel, (byChannel.get(channel) ?? 0) + 1);
       return new Response(null, { headers: { location: 'https://upload.example/session' } });
     }
@@ -110,7 +112,7 @@ function youtube(options: {
     if (path === '/youtube/v3/videos') return Response.json({ id: 'oldvideo001' });
     return new Response('{}', { status: 404 });
   };
-  return { calls, sent, bodies, fetcher };
+  return { calls, sent, bodies, fetcher, lists };
 }
 
 const BANNER = new Uint8Array([137, 80, 78, 71]);
@@ -125,13 +127,15 @@ function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string
       channels: async () => channels,
       banner: async () => BANNER,
       branded: async (c: Channel, brand: string | null, failed: string | null) => { marks.push(`${c.language} ${brand ? 'branded' : `failed ${failed}`}`); c.branded = brand ?? c.branded; },
+      homed: async (channelId: string, home: string) => { const c = channels.find((x) => x.channelId === channelId); if (c) c.home = home; },
       held: async (c: Channel, count: number) => { marks.push(`${c.language} held ${count}`); },
       due: async () => due,
       up: async () => up,
       refreshToken: async (channelId: string) => refresh[channelId] ?? null,
       file: async () => ({ body: new Response('video').body!, bytes: 5 }),
       published: async (v: Due, id: string | null, failed: string | null) => { marks.push(`${v.tutorial} ${id ?? `failed ${failed}`}`); },
-      stopping: () => false
+      stopping: () => false,
+      recent: async (): Promise<Recent[]> => []
     }
   };
 }
@@ -209,6 +213,75 @@ describe('the publish job', () => {
     expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(4);
   });
 
+  describe('a channel full from the day before (LAN-300)', () => {
+    // YouTube counts a channel's own limit over the last 24 hours, and each morning's run comes at the same time: on
+    // 2026-12-15 the run reached Spanish two seconds before the day-old uploads left Spanish's 24 hours.
+    const DAY = 24 * 3_600_000;
+    const start = Date.parse('2026-12-15T08:08:00Z');
+    const es = (tutorial: string) => video(tutorial, { sha256: tutorial.padEnd(64, '0').replace(/[^0-9a-f]/g, '0') });
+    const en = (tutorial: string) => video(tutorial, { language: 'en', channelId: CHANNELS.en });
+
+    /** Spanish's uploads of the day before, `first` ms after this run's start less a day and `apart` ms apart, and a limit of `limit` in any 24 hours. */
+    function setUp(first: number, count: number, limit: number, apart = 5_000) {
+      let clock = start;
+      const spanish = Array.from({ length: count }, (_, i) => start - DAY + first + i * apart);
+      const yt = youtube({ channelFull: (auth) => auth.endsWith('1//es') && spanish.filter((at) => at > clock - DAY).length >= limit });
+      const d = deps([en('a'), en('b'), es('c1'), es('c2'), es('c3'), es('c4'), es('c5')], yt, { [CHANNELS.es]: '1//es', [CHANNELS.en]: '1//en' });
+      const waits: number[] = [];
+      const published = d.deps.published;
+      Object.assign(d.deps, {
+        now: () => clock,
+        wait: async (ms: number) => { waits.push(ms); clock += ms; },
+        // Each upload takes five seconds, and the database keeps when it went up.
+        file: async () => {
+          clock += 5_000;
+          return { body: new Response('video').body!, bytes: 5 };
+        },
+        published: async (v: Due, id: string | null, failed: string | null) => {
+          if (id && v.language === 'es') spanish.push(clock);
+          await published(v, id, failed);
+        },
+        recent: async (): Promise<Recent[]> => spanish.filter((at) => at > clock - DAY).map((at) => ({ channelId: CHANNELS.es, at: new Date(at).toISOString() }))
+      });
+      return { yt, d, waits, clock: () => clock };
+    }
+
+    it('waits for the day-old uploads to leave the channel\'s 24 hours, and then puts its videos up', async () => {
+      // Eleven Spanish uploads the day before, from 47 s after this run's start less a day; Spanish is reached after 10 s.
+      const { d, waits, clock } = setUp(47_000, 11, 11);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 7, failed: 0, channelsFull: 1, outOfQuota: false });
+      expect(d.marks).toEqual(['a video000001', 'b video000002', 'c1 video000003', 'c2 video000004', 'c3 video000005', 'c4 video000006', 'c5 video000007']);
+      // It waited until 15 s past the oldest one's 24 hours, about a minute, not for the whole day.
+      expect(waits.reduce((a, b) => a + b, 0)).toBeLessThan(2 * 60_000);
+      expect(clock() - start).toBeLessThan(3 * 60_000);
+    });
+
+    it('leaves the channel for the next run when its room comes later than the wait allows', async () => {
+      // The uploads that fill it went up an hour after this time the day before.
+      const { d, waits } = setUp(3_600_000, 11, 11);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 2, channelsFull: 1 });
+      expect(d.marks).toEqual(['a video000001', 'b video000002']);
+      expect(waits).toEqual([]);
+    });
+
+    it('waits 15 minutes at most in all, however the room comes', async () => {
+      // The day before's Spanish uploads went up ten minutes apart: one room after about a minute, the next ten minutes later.
+      const { d, waits } = setUp(47_000, 11, 11, 10 * 60_000);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 4, channelsFull: 1 });
+      expect(d.marks).toEqual(['a video000001', 'b video000002', 'c1 video000003', 'c2 video000004']);
+      expect(waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(15 * 60_000);
+    });
+
+    it('waits once only when YouTube still finds the channel full after its room came', async () => {
+      // YouTube counts uploads the database does not know (by hand in YouTube Studio): room never comes.
+      const { yt, d, waits } = setUp(47_000, 11, 1);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 2, channelsFull: 1 });
+      expect(d.marks).toEqual(['a video000001', 'b video000002']);
+      expect(waits.length).toBeGreaterThan(0);
+      expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(4);
+    });
+  });
+
   it('fails a channel whose token Google took back, and goes on with the others', async () => {
     const yt = youtube({ tokenRefused: 'invalid_grant' });
     const d = deps([video('a'), video('b', { language: 'en', channelId: CHANNELS.en })], yt, { [CHANNELS.es]: '1//es' });
@@ -232,10 +305,10 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homed: 1, homeWhy: ['es row 0: missing', 'es row 1: missing', 'es row 2: missing'] });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
-      'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
+      'GET /youtube/v3/playlists', 'GET /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
     ]);
     // The other 15 channels in two rows of 8 and 7, then its one playlist so far (decisions.md 191).
     expect(rows.map((r) => [r.snippet.type, r.snippet.position, r.contentDetails.playlists ?? r.contentDetails.channels!.length])).toEqual([
@@ -249,12 +322,21 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['es branded', 'es held 3', 'record-a-passage video000001']);
     expect(es.branded).toBe(await brandOf('es', BANNER));
 
-    // The next run changes nothing on the channel, and counts again.
+    expect(es.home).toMatch(/^[0-9a-f]{64}$/);
+
+    // The next run changes nothing on the channel and does not read its home page: its rows are the ones last put
+    // there (on 2026-12-16 putting every row of 16 home pages again took 6,116 of the day's 9,781 units). It counts again.
     const again = youtube({ sections: rows });
-    await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
+    expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ homed: 0, homeWhy: [] });
     expect(again.calls).toEqual([
-      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
+      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
+
+    // Even when YouTube answers the rows otherwise than they were put (here: in another order), a run puts them only once.
+    rows.reverse();
+    const third = youtube({ sections: rows });
+    expect(await publishTutorials(deps([], third, undefined, [es]).deps, fresh())).toMatchObject({ homed: 0 });
+    expect(third.calls.filter((c) => c.includes('channelSections'))).toEqual([]);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {
@@ -264,10 +346,11 @@ describe('the publish job', () => {
     const d = deps([video('do-a-check', { playlist: 'Revisores y consultores' })], yt, undefined, [es]);
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 1, incomplete: 0, firstError: null });
     expect(rows.map((r) => r.contentDetails.playlists ?? 'channels')).toEqual(['channels', 'channels', ['PLtrad'], ['PLnew']]);
-    // A run that made none looks at the home page once, before its videos.
-    const again = youtube({ sections: rows });
+    // A run that made none does not read the home page: its rows are the ones last put there.
+    expect(es.home).toMatch(/^[0-9a-f]{64}$/);
+    const again = youtube({ sections: rows, lists: yt.lists });
     await publishTutorials(deps([video('record-a-passage')], again, undefined, [es]).deps, fresh());
-    expect(again.calls.filter((c) => c === 'GET /youtube/v3/channelSections')).toHaveLength(1);
+    expect(again.calls.filter((c) => c.includes('channelSections'))).toEqual([]);
   });
 
   it('puts a channel\'s description and banner on without its language when YouTube refuses the language', async () => {

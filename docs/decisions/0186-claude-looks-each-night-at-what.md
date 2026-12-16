@@ -237,3 +237,11 @@ admin asks to see it first, and the video is filmed again as soon as it is
 in main. When Claude finds that the cause of an accepted change is in the
 app, the change goes to the agent team by itself
 (docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md).
+
+Amended (2026-12-14, Caleb Koster): for a held or failed film, a clear fix
+may now change the films' shared code and one non-English app language's
+words, not only the video's own files; a test film from the fix's branch
+must pass the frame check before the fix merges; and a failed fix is tried
+again, up to 3 times, before it waits on an admin
+(docs/decisions/2026-12-14-film-agents-fix-films-alone.md). A fix from a
+comment still changes only the video's own files.

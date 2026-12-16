@@ -14,7 +14,8 @@
 -- its not_after. A request with no session_id passes: the anon and service
 -- role keys, and claims set by hand (the nearby relay, the SQL smokes).
 -- LQ002 makes the app renew its sign-in at once (supabaseTransport.ts);
--- Supabase Auth refuses an ended one, and the phone signs out (decision 87).
+-- Supabase Auth refuses an ended one. The phone signs out when its access
+-- token ends (decision 87); until then each request it makes is refused.
 -- The cost is one read of auth.sessions by its primary key per request.
 
 create or replace function public.request_session_live()

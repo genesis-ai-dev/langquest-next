@@ -1,3 +1,4 @@
+import type { ContentTypeId } from './contentTypes';
 import { libraryItems, libraryItemView, type LibraryItemView } from './library';
 import { docHeadOf, isHash, mediaFileOf, type DocHead, type LibraryDoc, type LibraryFile } from './libraryDocs';
 import type { OrgState } from './org';
@@ -38,9 +39,10 @@ export function mayGoInStartingCopy(doc: LibraryDoc | null | undefined): boolean
 }
 
 /**
- * The formats a library file may take between teammates' phones: audio and pictures. Never a film,
- * which is large and which phones show from its address, and never a name that is not media, so a
- * carried build's file can never be one (Carl, 2026-11-24).
+ * The formats a library file may take between teammates' phones: audio and pictures, and never a
+ * name that is not media, so a carried build's file can never be one (Carl, 2026-11-24). A film
+ * was never one either until 2026-12-11; since then a film's phone copy goes as an MP4, named only
+ * where a document names a film (`kind: 'film'` below), never as one of these.
  */
 const LIBRARY_FILE_FORMATS: ReadonlySet<string> = new Set(['m4a', 'mp3', 'ogg', 'aac', 'wav', 'jpg', 'png', 'webp', 'gif']);
 /**
@@ -57,22 +59,43 @@ const LIBRARY_AUDIO_ONLY_FORMATS: ReadonlySet<string> = new Set(['webm']);
  * illustration (`study@2`), and a
  * key-word list's audio that has no address (`material@1`, as `useKeyWordAudio` reads it), and a
  * source book's chapter audio (`sourceBook@1`, `kind: 'source'`), which moves only for chapters a
- * phone's kept passages want. Not a film, and not a file named only by its address
- * (`libraryLinksOf`). Sorted by hash, with no repeats.
+ * phone's kept passages want. Since 2026-12-11 (docs/offline-content-plan.md section 8) also a
+ * key-word list's audio that has an address beside its hash, and a film's phone copy with its
+ * still picture (`kind: 'film'`: a guide's, a dictionary article's), which only a phone whose kept
+ * passages' downloads include videos takes. Never a film that has no phone copy, and not a file
+ * named only by its address (`libraryLinksOf`). Sorted by hash, with no repeats.
  */
 export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
   const out = new Map<string, LibraryFile>();
   const add = (f: LibraryFile | undefined, audio = false) => {
     if (f && isHash(f.hash) && (LIBRARY_FILE_FORMATS.has(f.format) || (audio && LIBRARY_AUDIO_ONLY_FORMATS.has(f.format)))) out.set(f.hash, f);
   };
+  // A film as a phone keeps it (the app's `guideFilmsOf`, `videoFilesOf`): its phone copy, an MP4, and its still
+  // picture when that is kept by hash. A film with no phone copy is never kept whole, so it is not here. A file
+  // something else already named keeps that kind.
+  const film = (v: { lowHash?: string | undefined; poster?: string | undefined } | undefined) => {
+    if (!v || !isHash(v.lowHash)) return;
+    if (!out.has(v.lowHash)) out.set(v.lowHash, { hash: v.lowHash, format: 'mp4', kind: 'film' });
+    if (isHash(v.poster) && !out.has(v.poster)) out.set(v.poster, { hash: v.poster, format: 'jpg', kind: 'film' });
+  };
   switch (doc.format) {
     case 'study@2':
       for (const s of doc.steps ?? []) add(mediaFileOf(s.audio, 'audio', true), true);
       for (const r of doc.resources ?? []) for (const m of r.media ?? []) if (m.kind !== 'video') add(mediaFileOf(m.file, 'image', true));
       for (const t of doc.terms ?? []) add(mediaFileOf(t.audio, 'audio', true), true);
+      for (const r of doc.resources ?? []) for (const m of r.media ?? []) if (m.kind === 'video') film(m.file);
       break;
     case 'material@1':
-      for (const w of doc.terms ?? []) if (!w.audio?.url) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
+      // With or without an address beside it: LangQuest's copy by hash is what phones keep and pass on (2026-12-11).
+      for (const w of doc.terms ?? []) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
+      break;
+    case 'dictionaryPart@1':
+      for (const e of doc.entries ?? []) film(e.video);
+      break;
+    case 'helpBook@1':
+      // A picture on verses (UBS's) that LangQuest keeps a copy of (2026-12-11): as a key-word list's audio, it comes
+      // within the spare room or as a kept passage's file.
+      for (const r of doc.rows ?? []) if (r.pictureFile) add({ hash: r.pictureFile.hash, format: r.pictureFile.format === 'jpeg' ? 'jpg' : r.pictureFile.format, kind: 'words' });
       break;
     case 'sourceBook@1':
       // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
@@ -101,9 +124,11 @@ export function libraryLinkFormat(url: string): string | null {
  * The web addresses of files a guide names that a phone keeps by address in its study folder
  * (2026-11-24): what the app takes along for a passage kept offline (`studyUrls`), each step's
  * audio, each picture, map and illustration, and each word's audio, never a film. FIA's guides
- * (`study@1`) name nothing else, and a team's (`study@2`) may name an address beside a file. Only
- * https addresses of audio and pictures (`libraryLinkFormat`). A key-word list's audio is played
- * from its address and never kept, so it is not here. Sorted, with no repeats.
+ * (`study@1`) name nothing else, and a team's or FIA's (`study@2`) may name an address beside a
+ * file: such an address is here only when the file is not one `libraryFilesOf` names, since a file
+ * named by hash goes by hash and is checked (2026-12-11). Only https addresses of audio and
+ * pictures (`libraryLinkFormat`). A key-word list's audio goes by its hash, never by address, so
+ * it is not here. Sorted, with no repeats.
  */
 export function libraryLinksOf(doc: LibraryDoc): string[] {
   const out = new Set<string>();
@@ -116,11 +141,19 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
       for (const r of doc.resources ?? []) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.url);
       for (const t of doc.terms ?? []) add(t.audioUrl);
       break;
-    case 'study@2':
-      for (const s of doc.steps ?? []) add(s.audio?.url);
-      for (const r of doc.resources ?? []) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.file?.url);
-      for (const t of doc.terms ?? []) add(t.audio?.url);
+    case 'study@2': {
+      // An address beside a file `libraryFilesOf` names is not passed by address (2026-12-11, docs/offline-content-plan.md
+      // section 8): the file goes by the hash of LangQuest's copy, which the receiving phone checks, not on the
+      // teammate's word.
+      const byHash = (ref: Parameters<typeof mediaFileOf>[0], kind: 'audio' | 'image') => {
+        const f = mediaFileOf(ref, kind, true);
+        return !!f && isHash(f.hash) && (LIBRARY_FILE_FORMATS.has(f.format) || (kind === 'audio' && LIBRARY_AUDIO_ONLY_FORMATS.has(f.format)));
+      };
+      for (const s of doc.steps ?? []) if (!byHash(s.audio, 'audio')) add(s.audio?.url);
+      for (const r of doc.resources ?? []) for (const m of r.media ?? []) if (m.kind !== 'video' && !byHash(m.file, 'image')) add(m.file?.url);
+      for (const t of doc.terms ?? []) if (!byHash(t.audio, 'audio')) add(t.audio?.url);
       break;
+    }
     default:
       break;
   }
@@ -135,8 +168,11 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
  * The shape of `nearbyDocHeadOf`'s heads, which a phone keeps on disk (review P6): raised whenever
  * what it or `docHeadOf` puts in a head changes, so heads kept by an older build are read again.
  * 2: a guide set's `set` (review P13). 3: a key-word list's audio says `kind: 'words'` (2026-12-09).
+ * 4: `always`, what comes whatever a person leaves out of a download (2026-12-11). 5: films' phone copies and still
+ * pictures, a key-word list's audio that has an address beside its hash and a picture on verses' copy are files too,
+ * and an address beside a file named by hash is no longer a link (2026-12-11).
  */
-export const NEARBY_HEAD_VERSION = 3;
+export const NEARBY_HEAD_VERSION = 5;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];
@@ -323,6 +359,55 @@ export function docsThisLanguageSetsUp(org: OrgLibrary, state: LanguageState, ge
     for (const r of head.refs) if (isHash(r) && !seen.has(r)) queue.push(r);
   }
   return [...out].sort();
+}
+
+/** The type of what lies below a head read a passage at a time: what a person's choice is asked about. */
+const BELOW_TYPE: Readonly<Record<string, ContentTypeId>> = { 'collection@1': 'guides', 'source@1': 'bible-text', 'helps@1': 'helps', 'dictionary@1': 'helps' };
+
+/** Is this the format of an item's head, with its documents below it read a passage at a time (a Bible, a guide collection, study notes, a dictionary)? */
+export function isItemHeadFormat(format: unknown): boolean {
+  return typeof format === 'string' && Object.prototype.hasOwnProperty.call(BELOW_TYPE, format);
+}
+
+/**
+ * The documents of a language's list (`docsThisLanguageUses`) that a person's choice leaves out
+ * (docs/offline-content-plan.md section 6): what lies below a guide collection, a Bible, study
+ * notes or a dictionary (`READ_A_PASSAGE_AT_A_TIME`) whose item the choice does not include for
+ * its type. A phone does not ask a teammate for these. The head itself always comes, so the
+ * download's list can name the item, with its numbering and a dictionary's indexes
+ * (`DocHead.always`), so the list can say which of its documents some passages need; and so
+ * does an item that is one document (a single guide, a list of key words). A document the language is set up with (`docsThisLanguageSetsUp`: its
+ * template's numbering, say), or one an included item also names, stays. `includes` is asked
+ * with the item's id, or none for a Bible another organization shares that is no item here.
+ */
+export function docsChoiceLeavesOut(
+  org: OrgLibrary, state: LanguageState, list: readonly string[], get: (hash: string) => DocHead | null | undefined,
+  includes: (type: ContentTypeId, itemId: string | undefined) => boolean
+): Set<string> {
+  const itemOf = new Map<string, string>();
+  for (const view of libraryItems(org.library)) if (view.current && !itemOf.has(view.current)) itemOf.set(view.current, view.itemId);
+  const out = new Set<string>();
+  const kept = new Set<string>();
+  for (const root of list) {
+    const head = get(root);
+    const type = head ? BELOW_TYPE[head.format] : undefined;
+    if (!head || !type || !head.refs) continue;
+    const to = includes(type, itemOf.get(root)) ? kept : out;
+    // Everything below it: a Bible's books and their timings, a collection's guides.
+    const seen = new Set<string>([root, ...(head.always ?? [])]);
+    const queue = head.refs.filter((r) => isHash(r) && !seen.has(r));
+    while (queue.length > 0) {
+      const hash = queue.pop()!;
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      to.add(hash);
+      for (const r of get(hash)?.refs ?? []) if (isHash(r) && !seen.has(r)) queue.push(r);
+    }
+  }
+  if (out.size === 0) return out;
+  for (const hash of docsThisLanguageSetsUp(org, state, get)) out.delete(hash);
+  for (const hash of kept) out.delete(hash);
+  return out;
 }
 
 /**

@@ -398,6 +398,24 @@ export function bookEntries(all: readonly Entry[], bookId: string): Entry[] {
   return all.filter((e) => (bookId === OTHER ? !canonBook(e.place.bookId) : e.place.bookId === bookId));
 }
 
+/**
+ * The book a join's list is for (docs/offline-content-plan.md section 7): of the passages a teammate gave a newcomer,
+ * those in the book that holds the most of them, first in the Map's order on a tie. The list is named by one book, so
+ * passages given in another are offered on that book's own line. Null when none of them is on the Map.
+ */
+export function joinListBook(all: readonly Entry[], unitIds: readonly string[]): { bookId: string; unitIds: string[] } | null {
+  const given = new Set(unitIds);
+  const by = new Map<string, string[]>();
+  for (const e of all) {
+    if (!given.has(e.unitId)) continue;
+    const bookId = canonBook(e.place.bookId) ? e.place.bookId! : OTHER;
+    by.set(bookId, [...(by.get(bookId) ?? []), e.unitId]);
+  }
+  let best: { bookId: string; unitIds: string[] } | null = null;
+  for (const [bookId, ids] of by) if (!best || ids.length > best.unitIds.length) best = { bookId, unitIds: ids };
+  return best;
+}
+
 /** The passages a filter lets through. */
 export function filterEntries(entries: readonly Entry[], filter: MapFilter): Entry[] {
   return entries.filter((e) => filter === 'all' || matchesFilter(e.s, filter));

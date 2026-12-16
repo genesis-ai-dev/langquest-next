@@ -116,6 +116,7 @@ export const KINDS = {
   'nearby-revoked-near': { part: 'nearby', title: 'A revoked phone tried to share with a team', recheck: WEEK_PHONES, person: true },
 
   // ---- Uploads (diag.ops_uploads, counted every 10 minutes; docs/decisions/2026-12-11-ops-dashboard-uploads-page.md) ----
+  // The two uploads kinds are no longer raised (2026-12-16, docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md): kept so older lines still read.
   'uploads-language-dropped': { part: 'uploads', title: 'A language sent under half its usual week', recheck: { everyMin: 10, windowH: 168 }, person: true },
   'uploads-language-quiet': { part: 'uploads', title: 'A language sent nothing for 7 days', recheck: { everyMin: 10, windowH: 168 }, person: true },
 

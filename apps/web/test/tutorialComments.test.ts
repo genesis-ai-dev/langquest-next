@@ -82,6 +82,17 @@ describe('linear', () => {
     expect(await linear.info([])).toEqual([]);
   });
 
+  it('reads issues\' states with their titles in Linear, without the watch\'s "User issue: "', async () => {
+    const linear = linearIssues(async () => Response.json({ data: { issues: { nodes: [
+      { identifier: 'LAN-315', title: 'User issue: Phones went quiet warns about phones that people put away', state: { name: 'Todo', type: 'unstarted' }, completedAt: null, canceledAt: null, attachments: { nodes: [] } },
+      { identifier: 'LAN-312', title: '  ', state: { name: 'Live', type: 'completed' }, completedAt: '2026-12-12T00:00:00Z', canceledAt: null, attachments: { nodes: [{ url: 'https://github.com/genesis-ai-dev/langquest-next/pull/725' }] } }
+    ] } } }), 'lin_key');
+    expect(await linear.states(['LAN-315', 'LAN-312'])).toEqual([
+      { issue: 'LAN-315', state: 'Todo', closed: false, closedAt: null, fixedBy: null, title: 'Phones went quiet warns about phones that people put away' },
+      { issue: 'LAN-312', state: 'Live', closed: true, closedAt: '2026-12-12T00:00:00Z', fixedBy: 725, title: null }
+    ]);
+  });
+
   it('turns a refusal into a code', async () => {
     const linear = linearIssues(async () => Response.json({ errors: [{ extensions: { code: 'AUTHENTICATION_ERROR' } }] }, { status: 400 }), 'bad');
     await expect(linear.create('t', 'd')).rejects.toEqual(new LinearError('authentication_error'));
@@ -181,6 +192,16 @@ describe('tendComments', () => {
     const report = await tendComments(d, freshReport(), () => 'Spanish');
     expect(asked).toBe(FILE_MAX);
     expect(report.fileFailed).toBe(1);
+  });
+
+  it('closes the issue of a video problem that people decided against, then marks it closed', async () => {
+    const { d, marks } = deps({
+      toClose: async () => ['LAN-600'],
+      close: async (issue) => { marks.push(`close ${issue}`); },
+      closed: async (issue) => { marks.push(`closed ${issue}`); }
+    });
+    await tendComments(d, freshReport(), () => 'Spanish');
+    expect(marks.slice(-2)).toEqual(['close LAN-600', 'closed LAN-600']);
   });
 
   it('does nothing once it is told to stop', async () => {
