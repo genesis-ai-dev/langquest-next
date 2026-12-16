@@ -4111,6 +4111,7 @@
       "help": {
         "study": "Hagan juntos la guía de estudio antes de grabar. Nada depende de esto.",
         "record": "Graba el pasaje en tu idioma. Puedes intentarlo las veces que quieras.",
+        "askRecord": "Elige quién graba este pasaje. Lo encontrará en su Mi trabajo.",
         "publish": "Cuando todas las partes estén grabadas, toca Listo: el equipo puede escucharla y pasa a su siguiente verificación.",
         "feedback": "Alguien escuchó y pidió cambios. Escucha lo que dijo.",
         "fix": "Graba una versión nueva con el cambio, o deja esta y di por qué.",

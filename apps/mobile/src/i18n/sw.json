@@ -3985,6 +3985,7 @@
       "help": {
         "study": "Pitieni mwongozo wa kujifunza pamoja kabla ya kurekodi. Hakuna kinachousubiri.",
         "record": "Rekodi kifungu katika lugha yako. Majaribio mengi kadiri unavyotaka.",
+        "askRecord": "Chagua nani atarekodi kifungu hiki. Atakipata kwenye Kazi Yangu yake.",
         "publish": "Kila sehemu ikisharekodiwa, gusa Nimemaliza: timu inaweza kukisikia, na kinaenda kwenye ukaguzi wake unaofuata.",
         "feedback": "Mtu amesikiliza na kuomba mabadiliko. Sikia alichosema.",
         "fix": "Rekodi toleo jipya lenye mabadiliko, au baki na hili na useme kwa nini.",

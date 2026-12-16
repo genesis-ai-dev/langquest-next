@@ -1,7 +1,7 @@
 // The record's small parts: its sheets and pills, a missing passage, a clip to play (screens/passage.tsx).
 import { newCommandId, type FlowStepStatus, type KindStatus, type PassageNote, type ReviewView } from '@langquest-next/core';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
 import { stateLabel } from '../i18n/coreText';
@@ -16,7 +16,10 @@ import { rowBar, rowButtons, type SheetRow } from './recordModel';
 import { clipSeconds, clock as clockOf } from '../audio/clipTime';
 import { feedbackSource, passageCrumbs, type PassageView } from './passageView';
 import { authoredText } from '../moderation/reportTargets';
-import { C, radius, space, TINT } from '../ui/theme';
+import { C, radius, space, target, TINT } from '../ui/theme';
+import { useHelpSpot } from '../helpMode/useHelpMode';
+import { HelpBadge } from '../helpMode/helpBadge';
+import { Faces } from '../checks/parts';
 import { VoiceNote } from '../recording/voiceNote';
 import { useDraft } from '../drafts/useDraft';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
@@ -183,7 +186,39 @@ export function KindActionRow(props: {
   );
 }
 
+/**
+ * The Record step's person line, as each check by the team has one
+ * (docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md): an
+ * empty face and "Ask someone" while nobody is asked, then the faces and names
+ * of those asked. A tap opens Ask someone to record (recordModel recordAskLine).
+ */
+export function RecordAskLine(props: { ctx: Ctx; people: string[]; teams: string[]; onPress: () => void }) {
+  const ask = t('passage.record.actions.askSomeone');
+  const names = [...props.people.map((id) => props.ctx.name(id)), ...props.teams].join(t('admin.list.separator'));
+  const spot = useHelpSpot(ask, t('passage.path.help.askRecord'), props.onPress);
+  return (
+    <Pressable testID="record-ask-line" onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={names ? `${names}. ${ask}` : ask}
+      style={({ pressed }) => [styles.askLine, pressed && { opacity: 0.7 }]}>
+      {names ? (
+        <>
+          {props.people.length ? <Faces people={props.people} size={26} /> : <View style={styles.askFace}><Ico name="people" size={14} color={C.primary} /></View>}
+          <Text style={[styles.askText, { color: C.muted }]} numberOfLines={1}>{names}</Text>
+        </>
+      ) : (
+        <>
+          <View style={styles.askFace}><Ico name="plus" size={16} color={C.primary} strokeWidth={2.6} /></View>
+          <Text style={styles.askText} numberOfLines={1}>{ask}</Text>
+        </>
+      )}
+      <HelpBadge spot={spot} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  askLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: target.min, alignSelf: 'flex-start', maxWidth: '100%' },
+  askFace: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: C.primary, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  askText: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: C.primary },
   notePill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.lg, backgroundColor: TINT.amber },
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   btnRow: { flexDirection: 'row', gap: space.sm },

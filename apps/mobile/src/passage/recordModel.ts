@@ -420,6 +420,21 @@ export function elseMove(o: ElseOption): ElseMove {
   return { id: 'override', stepId: o.stepId! };
 }
 
+/**
+ * Who records a passage nobody has recorded yet, for the person line on its
+ * Record step (docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md):
+ * the people and teams asked to record it, both empty when nobody is. None for
+ * someone who may not ask, once a version is published, or on an earlier
+ * section, which is kept to be heard, not worked on (decision 80).
+ */
+export function recordAskLine(p: Pick<PassageState, 'recorded' | 'openRequests'>, o: { can: Pick<RecordCan, 'ask'>; earlier: boolean }): { people: string[]; teams: string[] } | undefined {
+  if (p.recorded || !o.can.ask || o.earlier) return undefined;
+  const asks = p.openRequests.filter((r) => r.what === 'record');
+  const people = [...new Set(asks.flatMap((r) => (r.profileId ? [r.profileId] : [])))];
+  const teams = [...new Set(asks.flatMap((r) => (!r.profileId && r.team ? [r.team.name] : [])))];
+  return { people, teams };
+}
+
 /** The teammate's latest note on the whole passage, shown in the lit Record step (not your own). */
 export function passageNoteFor(p: PassageState, me: string): PassageNote | undefined {
   return p.notes.filter((n) => n.anchor.kind === 'passage' && n.by !== me).at(-1);

@@ -3985,6 +3985,7 @@
       "help": {
         "study": "Pag-aralan nang magkakasama ang gabay sa pag-aaral bago ka mag-record. Walang naghihintay rito.",
         "record": "I-record ang sipi sa iyong wika. Kahit ilang ulit mo gusto.",
+        "askRecord": "Piliin kung sino ang magre-record ng siping ito. Makikita nila ito sa kanilang Aking Gawain.",
         "publish": "Kapag na-record na ang bawat bahagi, i-tap ang Tapos na: maririnig ito ng pangkat, at pupunta ito sa susunod nitong pagsusuri.",
         "feedback": "May nakinig at humiling ng mga pagbabago. Pakinggan ang sinabi nila.",
         "fix": "Mag-record ng bagong bersiyon na may pagbabago, o panatilihin ito at sabihin kung bakit.",

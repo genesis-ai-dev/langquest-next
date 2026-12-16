@@ -3985,6 +3985,7 @@
       "help": {
         "study": "Go through the study guide together before you record. Nothing waits on it.",
         "record": "Record the passage in your language. As many tries as you like.",
+        "askRecord": "Choose who records this passage. They find it on their My Work.",
         "publish": "When every part is recorded, tap Done: the team can hear it, and it goes to its next check.",
         "feedback": "Someone listened and asked for changes. Hear what they said.",
         "fix": "Record a new version with the change, or keep this one and say why.",
