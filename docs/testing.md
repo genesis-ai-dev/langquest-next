@@ -117,7 +117,10 @@ These keep the suite fast enough to run and stable enough to trust.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
-  builds (`__langquestTestState`: sync idle, pending count, last pull).
+  builds (`__langquestTestState`: sync idle, pending count, writes the
+  screen shows that are still being saved, last pull). "Nothing left to
+  send" (`expectSent`) waits for both: a tap redraws before its write is in
+  the log, and a page closed then loses the write (LAN-434).
   `page.waitForTimeout` is forbidden; the hygiene test fails on one unless
   the line carries `// sleep: <why nothing observable exists>`.
 - **Ask for the pass, do not wait for the clock.** A test that needs what
@@ -234,7 +237,7 @@ These keep the suite fast enough to run and stable enough to trust.
 | PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
-| Nightly (CI) | the whole web suite, `@quarantine` apart; fleet `normalDay`; Stryker on core and sync | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
+| Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
 | `npm run ship` | typecheck, then `@p0` web tests on the local stack (`SHIP_UNTESTED=1` skips, loudly) | |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
@@ -310,7 +313,7 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
 | Layer | Command |
 | --- | --- |
 | 1 and 3 | `npm test` (about 10 s); `npm run test:coverage` with the thresholds |
-| 2 | `npm run db:test`, `npm run test:integration`, `npm run fleet -- normalDay` (Docker, local stack) |
+| 2 | `npm run db:test`, `npm run test:integration` (Docker, local stack); `npm run fleet:guard` (no stack) |
 | 4 | `npm run db:start`, then `npm run test:ui:web`; one file: `npm run test:ui:web -- e2e/ui/<file>` |
 | 5 | `npm run test:ui:build -- --platform ios --device <simulator udid>` (Android: `--platform android --device <AVD name>`), then `npm run test:ui:phone` (`-- --platform android`) |
 | Beside them | `npm run lint`, `npm run test:web-smoke` (web smoke), `npm run test:mutation`, `npm run test:mutation:sync` |
@@ -348,7 +351,9 @@ the machine, and two parts of it belong to the checkout that started them:
 ## Adding a test
 
 - Layer 1 to 3: beside the code's existing tests, titled with the spec ID
-  when it implements one.
+  when it implements one. They run in UTC on every machine
+  (`vitest.config.ts` sets `TZ`), as on CI and in cloud threads. A test of
+  a local date or time is a test of UTC's.
 - Layer 4: a `test('ID title @p0', …)` in the area's spec file, using the
   helpers in `e2e/ui/support.ts`. Run the file alone first:
   `npm run test:ui:web -- e2e/ui/<file>`.

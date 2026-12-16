@@ -144,7 +144,9 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
     expect(steps).toContain('closed in Linear as Done');
     expect(steps).toContain('href="' + RUN + '"');
     // The steps of the run on the instruction show under it, and not again in the card's steps.
-    const talk = card.slice(card.indexOf('Find the cause.'), card.indexOf('I found it.'));
+    // (The face's So far quotes the message and the answer too: the talk is under Details.)
+    const from = card.indexOf('<p class="said you">Find the cause.');
+    const talk = card.slice(from, card.indexOf('I found it.', from));
     expect(talk).toContain('class="tline"');
     expect(talk).toContain('started a try to prove the cause and fix it');
     expect(talk).toContain('<b>A second Claude</b> checked the work as the reviewer.');

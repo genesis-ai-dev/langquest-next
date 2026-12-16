@@ -859,6 +859,42 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(updated.client.passageLines(), Object.keys(full.units))).toEqual(linesOf(languageLines(full), Object.keys(full.units)));
   });
 
+  it('opens a checkpoint that left a withdrawal unplaced without losing a row kept on disk', async () => {
+    // Why: a checkpoint keeps an entry whose passage it cannot find yet. A review's withdrawal that arrives with the
+    // review, of a version already on disk, is one: the review goes to disk in that same write. The next open finds
+    // it on disk and placed the withdrawal, and read that as a checkpoint from before records were kept on disk:
+    // it replaced every kept row with the one it placed (found by the fleet, docs/fleet-simulation.md, 2026-12-15).
+    const server = new FakeServer();
+    const lead = await language(server, 20);
+    await lead.client.append('v1.TakeComposed', { takeId: 't1', unitId: 'u3', cardHashes: ['h3'], parentTakeId: null });
+    await lead.client.append('v1.TakeSubmitted', { takeId: 't1' });
+    await lead.client.sync();
+    const store = makeStore();
+    const first = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await first.client.load();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    expect(await store.keptCount('org1', 'p1', 'take')).toBe(1);
+    // The review and its withdrawal reach the phone together, with enough after them for a checkpoint.
+    const reviewer = phone(server, 'dR', 'r2');
+    await reviewer.client.load();
+    await reviewer.client.sync();
+    await reviewer.client.append('v1.ReviewRecorded', { reviewId: 'rv1', takeId: 't1', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await reviewer.client.append('v1.ReviewWithdrawn', { reviewId: 'rv1' });
+    for (let i = 0; i < 3; i++) await reviewer.client.append('v1.StudyStepMarked', { unitId: `u${i}`, guideId: 'fia:g1', stepId: 's1', done: true });
+    await reviewer.client.sync();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    const inMemory = phone(server, 'dC', 'r3');
+    await inMemory.client.load();
+    await inMemory.client.sync();
+    const expected = comparable(inMemory.client.getState());
+    expect(comparable(await whole(first.client, store))).toEqual(expected);
+    // The app opens the language again on the same store.
+    const reopened = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await reopened.client.load();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(20);
+    expect(comparable(await whole(reopened.client, store))).toEqual(expected);
+  });
+
   it('an update rolled back drops the checkpoint it cannot read, and rolled forward again keeps the language whole', async () => {
     // Why: a kept language's checkpoint leaves its passages out. A build from before (an update rolled back) read it
     // as the whole language, showed passages empty and saved that, at the same reducer version (decisions.md 143).

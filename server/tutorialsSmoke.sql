@@ -612,6 +612,14 @@ do $$ declare v jsonb; begin
     format('French, then the rest by place; English last, its last version went up today: %s', v);
 end $$;
 reset role;
+-- A channel's home page rows, kept so the run lays it out again only when they change (decision 191, amended 2026-12-16).
+set local role service_role;
+do $$ begin
+  assert (select bool_and(c->>'home' is null) from jsonb_array_elements(public.ops_youtube_channels()) c), 'no home page rows put yet';
+  perform public.ops_youtube_homed('UCDdH4nGZOzkE4cAsk43qhog', repeat('7', 64));
+  assert (select c->>'home' from jsonb_array_elements(public.ops_youtube_channels()) c where c->>'language' = 'fr') = repeat('7', 64), 'French keeps its rows';
+end $$;
+reset role;
 
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.

@@ -556,9 +556,6 @@
       "continueHelp": "अझै बाँकी फाइलहरूसँग अघि बढ्छ।",
       "doneHelp": "यसलाई बन्द गर्छ। आएका कुरा यो फोनमा रहन्छन्।",
       "parts": {
-        "recordings": "रेकर्डिङहरू",
-        "study": "अध्ययनका तस्बिर र अडियो",
-        "reference": "सन्दर्भ अडियो",
         "count": "{{total, number}} मध्ये {{here, number}}"
       },
       "cannot_one": "{{count, number}} फाइल अहिले यो फोनमा आउन सक्दैन",

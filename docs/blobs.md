@@ -51,8 +51,10 @@ below was earned in production there.
    4 and 25 with whole files in memory, which is the peak-memory risk on a
    weak phone. Tune upward only from measurements on a representative
    device. Debounce 2 s up, 0.5 s down. A 60 s periodic tick as the
-   catch-all. Re-entrancy via a draining/dirty flag so a signal mid-pass
-   schedules exactly one more pass. Transfers also pause while the
+   catch-all, while online (rule 8). Re-entrancy via a draining/dirty flag so a signal mid-pass
+   schedules exactly one more pass; a pass that tried no file works its list
+   out once, at its start
+   (`docs/decisions/2026-12-16-a-phone-does-no-file-work-it-cannot-use.md`). Transfers also pause while the
    microphone is open or a recording is being saved (`isDeferred`).
 7. **Stop while pulling.** No transfers while a pull is in progress, and the
    check repeats before each file inside a batch: a batch of thousands of
@@ -60,7 +62,13 @@ below was earned in production there.
    metered link. This was the "runaway train" incident.
 8. **Offline is honest and quiet.** Report the pending count, attempt
    nothing, leave backoff untouched. Online means HTTPS reachability, not the
-   sync channel being connected.
+   sync channel being connected. The minute tick does not pass offline: a
+   change to the work asks for its own pass (a file's news, a sync attempt, a
+   passage kept), which counts it, and the way back online calls `trigger`.
+   A download that cannot fit in the space the device has free
+   (`LocalFiles.freeBytes`) is not fetched either: it fails at once
+   (`NoRoomError`) and waits on rule 5's ladder, since on a phone its bytes
+   came before the write failed, at every try.
 9. **Local file index.** One directory listing at startup, additive after.
    A phone lists names alone, so a launch does not wait on thousands of
    files; their sizes are read just after, and nothing is freed until then.

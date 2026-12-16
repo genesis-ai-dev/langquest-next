@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, FACE_LIMITS, fileProblems, firstSentenceProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -182,11 +182,28 @@ describe('every card starts from the people and their data', () => {
   it('lets through a card that starts from a role and what that person does or owns', () => {
     expect(researchItemProblems({
       ...LAN_448,
-      title: 'A stranger who changes an outside system could read and change every team\'s translation work',
+      title: 'A stranger could read and change every team\'s translation work',
       why: 'Let\'s say a person who wants to do harm changes the Node system that our server jobs start from. Each day translators record and review passages, and the server jobs keep that work. At the next merge, the server jobs run that person\'s code with the database key.',
       ask: { why: 'A fixed version keeps out a changed copy of Node. Someone must then move the version for each Node security fix.',
         choices: [{ label: 'Fix the Node version', then: 'The server jobs run only the copy of Node that the team checked.' }, { label: 'Keep the version name only', then: 'The server jobs take each new copy of Node at the next merge.' }] }
     })).toEqual([]);
+  });
+
+  it('keeps the face short: a title of 12 words, and a first sentence of 20 that says the point (Caleb Koster, 2026-12-16)', () => {
+    // LAN-295's card, word for word: its title and its first lines.
+    const lan295 = { verdict: 'review', card: { title: 'Ops dashboard warns each day that the YouTube upload job did part of its work',
+      problem: 'The team\'s admins see a warning on the ops dashboard every day: the YouTube upload job did only part of its work. The admins expected the warning only when an upload fails.',
+      known: 'The job counted each stop at YouTube\'s daily limit as work left undone. From Dec 8 to Dec 15, all 74 runs got the warning, and no upload failed.',
+      solution: 'The team\'s admins see the warning only when an upload or a step of the job fails.', proven: 'A test runs the job as YouTube stops it.' } };
+    const p = fileProblems(lan295);
+    expect(p).toContain('card.title: Has 15 words. Use 12 or fewer here; put the rest under Details.');
+    expect(p.some((x) => /^card\.problem: The first sentence has 22 words/.test(x))).toBe(true);
+    expect(p.some((x) => /^card\.(known|solution): The first sentence/.test(x))).toBe(false);
+    const mended = { ...lan295, card: { ...lan295.card, title: 'Admins see a false daily warning about YouTube uploads',
+      problem: 'The team\'s admins see a daily warning that the YouTube upload job did only part of its work. No upload failed.' } };
+    expect(fileProblems(mended).filter((x) => /title|first sentence/i.test(x))).toEqual([]);
+    expect(firstSentenceProblems('Too short.')[0]).toMatch(/has 2 words/);
+    expect(FACE_LIMITS).toEqual({ first: 20, title: 12, line: 25, soFar: 45, face: 110 });
   });
 
   it('needs a role, not "a person", in the first sentence, and the work by the second', () => {

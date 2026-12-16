@@ -556,9 +556,6 @@
       "continueHelp": "Itinutuloy ang mga file na kulang pa.",
       "doneHelp": "Isinasara ito. Mananatili sa teleponong ito ang dumating.",
       "parts": {
-        "recordings": "Mga recording",
-        "study": "Mga larawan at audio ng pag-aaral",
-        "reference": "Audio ng sanggunian",
         "count": "{{here, number}} sa {{total, number}}"
       },
       "cannot_one": "Hindi pa makararating sa teleponong ito ang {{count, number}} file",

@@ -409,6 +409,12 @@ export interface SyncInspection {
   total: number;
   cursor: number;
   checkpointSeq: number | null;
+  /**
+   * Local writes queued or in flight when this was read (`SyncClient.saving`). A change the
+   * screen already shows is in `pending` only once its write lands: zero here and an empty
+   * `pending` together mean nothing is left to send.
+   */
+  saving: number;
 }
 
 export interface SnapshotMeta {
@@ -444,6 +450,15 @@ export function rejectCodeOf(reason: string | undefined): RejectCode {
 /** The request never reached the server: no connection, DNS, or a dead link. */
 export class OfflineError extends Error {
   override name = 'OfflineError';
+}
+
+/**
+ * A file the device has no room for was not fetched. On a phone its bytes
+ * come before the write fails, so a full phone fetched each such file again at
+ * every retry (docs/fleet-simulation.md, What it found, 2026-12-15).
+ */
+export class NoRoomError extends Error {
+  override name = 'NoRoomError';
 }
 
 /**

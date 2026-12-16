@@ -556,9 +556,6 @@
       "continueHelp": "Yana ci gaba da fayilolin da har yanzu ba su iso ba.",
       "doneHelp": "Yana rufe wannan. Abin da ya iso yana zama a wannan wayar.",
       "parts": {
-        "recordings": "Rikodi",
-        "study": "Hotuna da sautin nazari",
-        "reference": "Sautin bincike",
         "count": "{{here, number}} cikin {{total, number}}"
       },
       "cannot_one": "Fayil {{count, number}} ba zai iya isowa wannan wayar yanzu ba",
