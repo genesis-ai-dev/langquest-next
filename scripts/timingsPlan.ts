@@ -24,11 +24,16 @@ export interface PlannedJob {
   versification?: string;
   /** One of LangQuest's own editions, which the publisher adds the timings to (decision 62). */
   publishItem?: string;
+  /** Bible Brain's ISO 639-3 code and name, for the review page. */
+  language?: string;
+  bibleName?: string;
 }
 
 /** A Bible as `/bibles` lists it. */
 export interface ListedBible {
   abbr?: unknown;
+  iso?: unknown;
+  name?: unknown;
   filesets?: unknown;
 }
 
@@ -76,7 +81,11 @@ export function planJobs(bibles: ListedBible[], stamped: Set<string>, downloadab
       seen.add(`${a} ${t}`);
       testaments[t]++;
       const edition = byId.get(bibleId);
-      const extra = edition ? { publishItem: `langquest.source.${edition.slug}`, ...(edition.versification ? { versification: edition.versification } : {}) } : {};
+      const extra = {
+        ...(typeof b.iso === 'string' && /^[a-z]{3}$/.test(b.iso) ? { language: b.iso } : {}),
+        ...(typeof b.name === 'string' && b.name ? { bibleName: b.name.slice(0, 200) } : {}),
+        ...(edition ? { publishItem: `langquest.source.${edition.slug}`, ...(edition.versification ? { versification: edition.versification } : {}) } : {})
+      };
       if (t === 'NT') nt.push({ bibleId, audioFileset: a, textFileset: x, books: NT_BOOKS, ...extra });
       else for (const books of OT_GROUPS) ot.push({ bibleId, audioFileset: a, textFileset: x, books, ...extra });
     }

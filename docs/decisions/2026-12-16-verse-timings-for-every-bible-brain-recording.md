@@ -39,6 +39,12 @@ once take about 8 days. So:
   item, as decision 62 does for an organization's request.
 - Audio is deleted after each chapter and only the timings are kept (the
   Bible Brain licence, `docs/reference-material.md`).
+- A person checks the run by ear (Caleb, 2026-12-16): the app Worker's
+  `/timings-review` page shows one sample chapter for each language
+  (`timing_samples`), plays it from Bible Brain's own link as a phone streams
+  it, lights up each verse at our timing, and keeps a Global Viewer's verdict
+  (good, close or off) in `timing_reviews` through `/api/timing-review`. It
+  signs in with the ops dashboard's sign-in in the same tab.
 Reverse if: FCBH objects to our timings (then the route stops answering ours),
 the batch starves the repository's other checks of runners (then fewer
 aligners at once), or a host with a GPU becomes cheaper than free runners.

@@ -107,7 +107,7 @@ jobs:
   align:
     needs: waiting
     if: needs.waiting.outputs.runners != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
     timeout-minutes: 350
     permissions:
       contents: read
@@ -133,7 +133,7 @@ jobs:
   # The aligner's own tests, on a change to it.
   test:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,7 +144,7 @@ jobs:
 
   proof:
     if: inputs.what == 'proof' || github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Python 3.12: torch 2.8 has no wheel for a newer Python (.github/actions/fia-align)
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

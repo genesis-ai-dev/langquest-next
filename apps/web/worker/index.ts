@@ -33,6 +33,7 @@ import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
 import { mergeChecksDeps } from './mergeChecks';
 import { ownTimingsOf, timingJobsDeps } from './timingJobs';
+import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -291,6 +292,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
       ? Response.json({ floors }, { headers: { 'cache-control': 'public, max-age=300' } })
       : Response.json({ floors: null }, { status: 503, headers: { 'cache-control': 'no-store' } });
   }
+  // One sample chapter for each language the batch run of verse timings timed, to check by ear (timingReviewPage.ts).
+  if (url.pathname === '/timings-review' && request.method === 'GET') {
+    const { timingReviewPage } = await import('./timingReviewPage');
+    return timingReviewPage({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY ?? '' });
+  }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
     const { handleRoadmap, roadmapDeps } = await import('./roadmap');
@@ -374,6 +380,8 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
     // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
     timingJobs: timingJobsDeps(env, github),
+    // Its samples, one chapter for each language, for a Global Viewer to check by ear (timingReview.ts).
+    timingReview: timingReviewRpc(env),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });

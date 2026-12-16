@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NT_BOOKS, OT_GROUPS, planJobs } from './timingsPlan';
 
 const fs = (id: string, type: string, size: string) => ({ id, type, size });
-const bible = (abbr: string, ...filesets: ReturnType<typeof fs>[]) => ({ abbr, filesets: { 'dbp-prod': filesets } });
+const bible = (abbr: string, ...filesets: ReturnType<typeof fs>[]) => ({ abbr, iso: 'aaa', name: `${abbr} Bible`, filesets: { 'dbp-prod': filesets } });
 
 describe('the plan of the batch run of verse timings', () => {
   it('groups the Old Testament in four parts that cover it once, and the New Testament in one', () => {
@@ -27,7 +27,7 @@ describe('the plan of the batch run of verse timings', () => {
     expect(plan.testaments).toEqual({ NT: 2, OT: 1 });
     expect(plan.refused).toEqual(['DDDWBTN1DA']);
     expect(plan.jobs.map((j) => `${j.audioFileset} ${j.books[0]}`)).toEqual(['AAAWBTN1DA MAT', 'ENGBERN1DA MAT', 'AAAWBTO1DA GEN', 'AAAWBTO1DA JOS', 'AAAWBTO1DA JOB', 'AAAWBTO1DA ISA']);
-    expect(plan.jobs[0]).toEqual({ bibleId: 'AAAWBT', audioFileset: 'AAAWBTN1DA', textFileset: 'AAAWBTN_ET', books: NT_BOOKS });
+    expect(plan.jobs[0]).toEqual({ bibleId: 'AAAWBT', audioFileset: 'AAAWBTN1DA', textFileset: 'AAAWBTN_ET', books: NT_BOOKS, language: 'aaa', bibleName: 'AAAWBT Bible' });
     // One of LangQuest's own editions also gets the timings in its library item.
     expect(plan.jobs[1]!.publishItem).toBe('langquest.source.bsb');
   });

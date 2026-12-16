@@ -9,9 +9,12 @@
 
 create index if not exists timing_jobs_fileset on public.timing_jobs (audio_fileset);
 
+-- What a batch job's Bible is, for the review page: Bible Brain's ISO 639-3 code and name.
+alter table public.timing_jobs add column if not exists language text, add column if not exists bible_name text;
+
 -- New batch jobs, skipping any audio and books a job already has (open or done,
 -- passed or failed: the weekly plan never asks twice). Each element:
--- { bibleId, audioFileset, textFileset, books: [USFM], versification?, publishItem? }.
+-- { bibleId, audioFileset, textFileset, books: [USFM], versification?, publishItem?, language?, bibleName? }.
 -- The order given is the order they are taken in.
 create or replace function public.timing_jobs_add_batch(p jsonb)
 returns int language plpgsql security definer set search_path = '' as $$
@@ -33,10 +36,12 @@ begin
     end if;
     if exists (select 1 from public.timing_jobs t where t.audio_fileset = j->>'audioFileset' and t.books && v_books) then continue; end if;
     v_item := coalesce(j->>'publishItem', 'biblebrain.' || (j->>'bibleId'));
-    insert into public.timing_jobs (org_id, item_id, requested_by, requested_at, bible_id, audio_fileset, text_fileset, books, versification, total, publish_org, publish_item)
+    insert into public.timing_jobs (org_id, item_id, requested_by, requested_at, bible_id, audio_fileset, text_fileset, books, versification, total,
+                                    publish_org, publish_item, language, bible_name)
     values ('langquest', v_item, 'timings-batch', now() + make_interval(secs => v_i / 1000.0), j->>'bibleId', j->>'audioFileset', j->>'textFileset',
             v_books, coalesce(nullif(j->>'versification', ''), 'eng'), 0,
-            case when j->>'publishItem' is not null then 'langquest' end, j->>'publishItem');
+            case when j->>'publishItem' is not null then 'langquest' end, j->>'publishItem',
+            case when j->>'language' ~ '^[a-z]{3}$' then j->>'language' end, left(j->>'bibleName', 200));
     v_n := v_n + 1;
   end loop;
   return v_n;
@@ -123,10 +128,60 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   from public.timing_jobs j;
 $$;
 
+
+-- A person's verdict on a sample chapter (the review page, /timings-review in the app Worker).
+create table if not exists public.timing_reviews (
+  audio_fileset text not null,
+  book text not null,
+  chapter int not null,
+  verdict text not null check (verdict in ('good', 'close', 'off')),
+  note text,
+  by_profile text not null,
+  at timestamptz not null default now(),
+  primary key (audio_fileset, book, chapter, by_profile)
+);
+alter table public.timing_reviews enable row level security;
+
+-- One sample chapter for each language the batch timed: a passing or failing chapter from its first job
+-- with chapters, a well-known chapter first (Mark 1, John 3, Luke 2, Genesis 1), with how its jobs went
+-- and the latest verdict.
+create or replace function public.timing_samples()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with jobs as (
+    select j.*, coalesce(j.language, lower(left(j.bible_id, 3))) as lang from public.timing_jobs j where j.requested_by = 'timings-batch'
+  ), chapters as (
+    select j.lang, j.bible_id, j.bible_name, j.audio_fileset, j.text_fileset, r.book, r.chapter, r.ok, r.body,
+           row_number() over (partition by j.lang order by
+             case (r.book || ' ' || r.chapter) when 'MRK 1' then 0 when 'JHN 3' then 1 when 'LUK 2' then 2 when 'GEN 1' then 3 else 4 end,
+             j.requested_at, r.book, r.chapter) as n
+      from jobs j join public.timing_job_results r on r.job_id = j.id
+  ), counts as (
+    select j.lang, count(*) filter (where r.ok) as passed, count(*) filter (where not r.ok) as failed,
+           count(distinct j.bible_id) as bibles
+      from jobs j left join public.timing_job_results r on r.job_id = j.id group by j.lang
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'language', c.lang, 'bibleId', c.bible_id, 'bibleName', c.bible_name, 'audioFileset', c.audio_fileset, 'textFileset', c.text_fileset,
+    'book', c.book, 'chapter', c.chapter, 'ok', c.ok, 'check', c.body->'check', 'durationMs', c.body->'audio'->'durationMs',
+    'introEndMs', c.body->'introEndMs', 'segments', c.body->'segments',
+    'passed', k.passed, 'failed', k.failed, 'bibles', k.bibles,
+    'verdict', (select jsonb_build_object('verdict', v.verdict, 'note', v.note, 'at', v.at) from public.timing_reviews v
+                 where v.audio_fileset = c.audio_fileset and v.book = c.book and v.chapter = c.chapter order by v.at desc limit 1)
+  ) order by c.lang), '[]'::jsonb)
+  from chapters c join counts k on k.lang = c.lang where c.n = 1;
+$$;
+
+create or replace function public.timing_review_set(p_profile text, p_fileset text, p_book text, p_chapter int, p_verdict text, p_note text)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.timing_reviews (audio_fileset, book, chapter, verdict, note, by_profile)
+  values (p_fileset, p_book, p_chapter, p_verdict, left(nullif(p_note, ''), 1000), p_profile)
+  on conflict (audio_fileset, book, chapter, by_profile) do update set verdict = excluded.verdict, note = excluded.note, at = now();
+$$;
+
 do $$
 declare f text;
 begin
-  foreach f in array array['timing_jobs_add_batch', 'timing_job_claim', 'timing_job_save', 'timing_job_release',
+  foreach f in array array['timing_samples', 'timing_review_set', 'timing_jobs_add_batch', 'timing_job_claim', 'timing_job_save', 'timing_job_release',
                            'bible_brain_timing', 'bible_brain_timed_filesets', 'timing_batch_status'] loop
     execute format('revoke all on function public.%I from public, anon, authenticated', f);
     execute format('grant execute on function public.%I to service_role', f);

@@ -676,6 +676,12 @@ docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
   `timestamps` is true for a recording whose jobs all ended
   (`bible_brain_timed_filesets`). A phone keeps the answer like FCBH's, and
   asks again a week after a chapter had none (`bibleBrain.ts`).
+- **Checking by ear**: `/timings-review` (`timingReviewPage.ts`) lists one
+  sample chapter for each language (`timing_samples`: Mark 1, John 3, Luke 2
+  or Genesis 1 when timed, else the first chapter timed). A Global Viewer
+  plays it, sees each verse light up at its timing, and says good, close or
+  off (`/api/timing-review`, `timing_reviews`). Open it from a tab signed in
+  to the ops dashboard.
 
 ## Guide editor
 

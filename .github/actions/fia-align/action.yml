@@ -13,7 +13,8 @@ runs:
     - shell: bash
       run: |
         sudo apt-get install -y -qq ffmpeg > /dev/null
-        python3 -m venv ~/aligner
+        # Python 3.12, the newest with a torch 2.8 wheel (tools/fia-align/pyproject.toml pins 2.8).
+        python3.12 -m venv ~/aligner
         ~/aligner/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
         ~/aligner/bin/pip install -q "./tools/fia-align[uroman]"
         echo "CPUs: $(nproc); torch threads: $(~/aligner/bin/python -c 'import torch; print(torch.get_num_threads())')"
