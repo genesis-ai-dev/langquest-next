@@ -33,7 +33,7 @@ const SMOKES = [
   'server/opsDashboardSmoke.sql',
   'server/dailyTotalsSmoke.sql', 'server/opsDetailSmoke.sql', 'server/opsCountsSmoke.sql', 'server/opsUploadsSmoke.sql', 'server/releaseLineSmoke.sql',
   'server/opsActionsSmoke.sql',
-  'server/tutorialsSmoke.sql', 'server/tutorialFixInAppSmoke.sql', 'server/tutorialFixedElsewhereSmoke.sql',
+  'server/tutorialsSmoke.sql', 'server/tutorialFixInAppSmoke.sql', 'server/tutorialFixedElsewhereSmoke.sql', 'server/tutorialProblemsSmoke.sql',
   'server/userIssuesSmoke.sql', 'server/opsLinesSmoke.sql', 'server/opsCardRecordSmoke.sql', 'server/cardQuestionsSmoke.sql', 'server/opsLineResolvesSmoke.sql', 'server/opsMergeChecksSmoke.sql', 'server/issueClaimsSmoke.sql', 'server/issueStepsSmoke.sql',
   'server/moderation-smoke.sql',
   'server/inviteKeysSmoke.sql',

@@ -25,7 +25,9 @@ the standard. For an answer it checks the first paragraph as card words, the
 people and their daily work in the first two paragraphs, and the length of
 each sentence of the prose. Code, tables and steps with a command can stay.
 When you do not mend them, a later step mends the words for you, and the
-admin waits longer.
+admin waits longer. The first sentence of an answer is the answer, in at most
+20 words (BLUF: the main point first; docs/card-words.md, "The face of a
+card"); the detail follows it.
 
 Tie every answer to the people and their data (Caleb Koster, 2026-12-14:
 "It all comes back to the people and their data."). After the result,

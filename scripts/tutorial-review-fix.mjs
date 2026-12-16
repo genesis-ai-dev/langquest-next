@@ -355,6 +355,8 @@ export function fixPull(suggestion, fix, checks, run, vet) {
     '',
     'First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass: no person needs to read or merge it (decisions.md 186, amended 2026-11-16 and 2026-12-14). When the test film fails, the pull request is closed and Claude tries again, up to 3 times. When it is merged into main, the video is filmed again at once, and its film names this pull request as the cause. To stop it, close it.',
     '',
+    // The problem's own Linear issue (migration 20261216011500_tutorial_problems.sql): the pipeline moves it when this merges.
+    ...(typeof suggestion.issue === 'string' && /^LAN-\d{1,6}$/.test(suggestion.issue) ? [`Fixes ${suggestion.issue}`, ''] : []),
     `Suggestion ${suggestion.id}`
   ].join('\n');
   return { title, body };

@@ -181,7 +181,10 @@ at most 200 characters. Do not start it with the video's name: the card
 shows that already. The `detail` (at most 4000) is in two parts:
 
 1. For the admin: what is wrong, as a viewer sees it, and what will change,
-   in two to four short sentences. Name the pictures by their numbers
+   in two to four short sentences. The card's face shows only the first
+   sentence (What you see) until an admin taps Details (docs/card-words.md,
+   "The face of a card"): it says the whole point alone, in at most 20
+   words. Keep the `title` to 12 words. Name the pictures by their numbers
    ("Picture 1 shows ...").
 2. A line that starts `For the fix:`, then what to change and where, and
    why, so that whoever makes the change can do it without reading the
@@ -296,7 +299,16 @@ comment asked for, and that is clear by the rule above: list it in
 Name only the ones you checked against main tonight.
 
 Before suggesting, look at `suggestions`. One waiting that covers it: put the
-inputs in `attach` instead. One rejected for the same thing: suggest it
+inputs in `attach` instead.
+
+One problem is one card on the dashboard and one Linear issue (decisions.md
+186, amended 2026-12-16). So when the problem you found is one a suggestion
+in `suggestions` already names, waiting or failed (the same fault in another
+language's film, or the same fault on another night), still write your
+suggestion for this film, but give it `"same": "<that suggestion's id>"`. It
+joins that problem: its card and its issue. A suggestion about another
+problem of the same video gets no `same`. Never repeat a problem with no
+`same`: the admin then sees two cards and two issues for one thing. One rejected for the same thing: suggest it
 again only when the new inputs give a reason the rejection did not weigh,
 and say so in the detail; otherwise put the inputs in `looked`, naming the
 rejection.
@@ -338,7 +350,7 @@ never a commit, a pull request's number or a video's id.
       "pictures": [
         { "file": "en/record-a-passage/steps/09.png", "caption": "Step 9. The button at the bottom says Done, not Save.", "ring": [0.03, 0.85, 0.94, 0.07] }
       ] },
-    { "kind": "screen", "tutorial": "answer-feedback", "language": "fr", "clear": true, "title": "The French video stops at step 4",
+    { "kind": "screen", "tutorial": "answer-feedback", "language": "fr", "clear": true, "same": "<id of the waiting suggestion about the Spanish film's step 4>", "title": "The French video stops at step 4",
       "detail": "A French translator who opens the feedback video sees the film stop at step 4. The step waits for a button that has a new name (picture 1). The step will wait for the new name.\nFor the fix: status-fr.json: failed. Step 4 waits for \"Sur cet appareil\"; #389 renamed the button (slots). Find the step's new words in the film's failure screen.",
       "inputs": [],
       "pictures": [
@@ -478,6 +490,13 @@ be right on its own.
 - **Already done is not a failure.** When the video already does what the
   suggestion says (another change made it), change nothing and say how in
   `already`, naming the step: the dashboard shows "No change needed".
+- **"Keep it as it is" is not a failure either.** When the admin's
+  instruction says to keep the video as it is, to leave the problem, or that
+  they do not mind it, change nothing and write `already`, saying the admin
+  chose to keep the video as it is. That ends the problem and closes its
+  card. Never answer such an instruction with `noFix` and `unclear`: you did
+  understand it (Caleb, 2026-12-15: "Keep as is" became a card that said
+  Claude did not understand).
 
 Everything you write here is public: the change, the pull request and
 `fix.json`. `.tutorial-fix/fix.json`, one JSON object:

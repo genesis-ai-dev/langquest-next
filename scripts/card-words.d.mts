@@ -1,5 +1,9 @@
 // Types for scripts/card-words.mjs, which is plain Node so that workflows run it before `npm ci`.
 export declare const LIMITS: { sentence: number; line: number };
+/** The limits of a card's face (docs/card-words.md "The face of a card"). */
+export declare const FACE_LIMITS: { first: number; title: number; line: number; soFar: number; face: number };
+export declare const FACE_FIELDS: string[];
+export declare function firstSentenceProblems(text: string | null | undefined, opts?: { which?: 'first' | 'last' }): string[];
 export declare const JARGON: string[];
 export declare const CARD_FIELDS: string[];
 export declare function sentencesOf(text: string | null | undefined): string[];
