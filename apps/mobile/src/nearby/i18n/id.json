@@ -553,9 +553,6 @@
       "continueHelp": "Melanjutkan dengan file yang masih kurang.",
       "doneHelp": "Menutup ini. Yang sudah datang tetap di ponsel ini.",
       "parts": {
-        "recordings": "Rekaman",
-        "study": "Gambar dan audio belajar",
-        "reference": "Audio referensi",
         "count": "{{here, number}} dari {{total, number}}"
       },
       "cannot_other": "{{count, number}} file tidak bisa sampai ke ponsel ini sekarang",

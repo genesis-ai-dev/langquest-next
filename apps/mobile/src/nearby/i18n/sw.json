@@ -556,9 +556,6 @@
       "continueHelp": "Inaendelea na faili ambazo bado hazipo.",
       "doneHelp": "Inafunga hii. Kilichofika kinabaki kwenye simu hii.",
       "parts": {
-        "recordings": "Rekodi",
-        "study": "Picha na sauti za kujifunza",
-        "reference": "Sauti ya marejeo",
         "count": "{{here, number}} kati ya {{total, number}}"
       },
       "cannot_one": "Faili {{count, number}} haiwezi kufika kwenye simu hii sasa",

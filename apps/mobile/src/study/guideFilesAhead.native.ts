@@ -19,12 +19,15 @@ import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 import { fetchGuideFile, guideFileWaiting } from './guideFileFetch';
-import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
+import { countStoredStudyFiles, keepUntilMoved, noStudyCounts, studyFolder, type StudyType, type StudyTypeCounts } from './studyFiles';
 import { failsEveryFile, guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
-/** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
-export type GuideFile = StoredFile & { url?: string };
+/**
+ * A guide file as the blob store names it, the address the guide gives beside it, if any, and the type of the
+ * download's list it is taken for (a guide's when not said).
+ */
+export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 
 /** As many at a time as studyFiles.ts fetches addresses: a book's FIA guides name over a thousand files. */
 const CONCURRENCY = 2;
@@ -96,13 +99,15 @@ export function setGuideFilesWanted(
   }
 }
 
-/** How many of a kept passage's guide files are here, out of how many its guide names. */
-export function guideFileCounts(unitId: string): { here: number; total: number } {
-  const files = wanted.get(unitId) ?? [];
-  if (!store) return { here: 0, total: files.length };
-  let here = 0;
-  for (const f of files) if (store.has(f.hash)) here++;
-  return { here, total: files.length };
+/** How many of a kept passage's files named by hash are here, out of how many it wants, by the type each is taken for. */
+export function guideFileCounts(unitId: string): StudyTypeCounts {
+  const out = noStudyCounts();
+  for (const f of wanted.get(unitId) ?? []) {
+    const c = out[f.type ?? 'guides'];
+    c.total++;
+    if (store?.has(f.hash)) c.here++;
+  }
+  return out;
 }
 countStoredStudyFiles(guideFileCounts);
 
