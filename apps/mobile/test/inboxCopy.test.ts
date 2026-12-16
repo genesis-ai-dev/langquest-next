@@ -13,7 +13,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     removeItem: async (k: string) => { store.delete(k); }
   }
 }));
-vi.mock('../src/notifications/push', () => ({ requestPushToken: async () => 'token' }));
+vi.mock('../src/notifications/push', () => ({ requestPushToken: async () => 'token', setAppBadge: async () => true }));
 vi.mock('../src/server/notifications', () => ({
   notificationsAfter: async (_profile: string, cursor: number) => {
     pulls.push(cursor);
