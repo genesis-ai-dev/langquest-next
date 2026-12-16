@@ -66,7 +66,7 @@ export interface Channel {
   trailer?: string | null;
 }
 
-export interface PublisherDeps {
+interface PublisherDeps {
   fetcher: Fetch;
   client: Client;
   channels(): Promise<Channel[]>;
@@ -87,6 +87,18 @@ export interface PublisherDeps {
   published(video: Due, youtubeId: string | null, failed: string | null): Promise<void>;
   /** The run was asked to stop (SIGTERM): finish nothing new. */
   stopping(): boolean;
+  /** Every upload of the last 24 hours, on every channel, with when it went up (ISO time), as `ops_youtube_uploads_recent` answers it. */
+  recent(): Promise<Recent[]>;
+  /** The time now, in ms; a test gives its own clock. */
+  now?: () => number;
+  /** Waits `ms`; a test moves its own clock. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+/** One upload of the last 24 hours: its channel and when it went up. */
+export interface Recent {
+  channelId: string;
+  at: string;
 }
 
 export interface PublishReport {
@@ -105,16 +117,26 @@ export interface PublishReport {
   tidied: number;
   /** Out of the day's uploads or units: the rest wait for tomorrow. */
   outOfQuota: boolean;
-  /** Channels that reached their own day's limit: their videos wait, the others went on. */
+  /** Channels that reached their own day's limit, each counted once a run: their videos wait, the others went on. */
   channelsFull: number;
   /** The first failure's code, for the job run. */
   firstError: string | null;
 }
 
 /** Most a run takes on: YouTube's day of uploads. */
-export const DAY_UPLOADS = 100;
+const DAY_UPLOADS = 100;
 /** How many due versions are asked for at once: enough to reach every language past the channels that are full. */
 const ASKED = 500;
+/** A channel's own limit counts its uploads of the last 24 hours (youtube.ts `channelFull`). */
+const DAY_MS = 24 * 3_600_000;
+/** Past those 24 hours: the database's time of an upload comes a little after YouTube's. */
+const ROOM_MARGIN_MS = 15_000;
+/**
+ * Most a run waits for room on full channels, in all. Each morning's run puts its
+ * videos up within minutes of the same time, so the room yesterday's uploads
+ * leave comes within minutes; room later than this waits for the next run.
+ */
+const ROOM_WAIT_MS = 15 * 60_000;
 
 /** A code that fits the database's columns, from anything thrown. */
 export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code : e instanceof Error ? e.name.replace(/[^A-Za-z0-9_]/g, '').slice(0, 80) || 'Error' : 'unknown');
@@ -122,15 +144,24 @@ export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code :
 /**
  * Puts up what is due, then asks again, so videos chosen while it ran go up
  * in the same run; each version is tried once a run, and no more than a
- * day's uploads are tried.
+ * day's uploads are tried. When only full channels have videos left, the run
+ * waits for room on the one whose room comes first, when it comes soon
+ * (`waitForRoom`): on 2026-12-15 the run reached Spanish two seconds before
+ * the day-old uploads left Spanish's 24 hours, and no Spanish video went up
+ * that day (LAN-300).
  */
 export async function publishTutorials(deps: PublisherDeps, report: PublishReport): Promise<PublishReport> {
-  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
+  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map(), upOn: new Map(), freedAt: new Map(), noRoom: new Set(), waited: 0 };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
-    const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
-    if (!due.length) break;
-    await publishSome(deps, run, due, report);
+    const asked = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)));
+    const due = asked.filter((v) => !run.full.has(v.channelId));
+    if (due.length) {
+      await publishSome(deps, run, due, report);
+      continue;
+    }
+    const full = new Set(asked.map((v) => v.channelId).filter((c) => !run.noRoom.has(c)));
+    if (!full.size || !(await waitForRoom(deps, run, full))) break;
   }
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
@@ -157,6 +188,47 @@ interface Run {
   full: Set<string>;
   /** The channels that got a playlist this run, whose home pages want its row. */
   newPlaylists: Map<string, ChannelLanguage>;
+  /** Per channel: how many videos this run put up on it. */
+  upOn: Map<string, number>;
+  /** Per channel the run waited for: how many it had put up on it when the wait ended. */
+  freedAt: Map<string, number>;
+  /** The channels YouTube still found full after a wait for their room, before one upload: they wait for the next run. */
+  noRoom: Set<string>;
+  /** How long the run waited for room, in ms: never more than ROOM_WAIT_MS in all. */
+  waited: number;
+}
+
+/**
+ * Waits for room on the full channel among `channels` whose room comes
+ * first: when the oldest of its uploads of the last 24 hours passes them.
+ * True when it waited and the channel may be tried again; false when the
+ * room comes later than the run's ROOM_WAIT_MS of waits allow, or the run
+ * was asked to stop.
+ */
+async function waitForRoom(deps: PublisherDeps, run: Run, channels: Set<string>): Promise<boolean> {
+  const now = deps.now ?? Date.now;
+  const since = now() - DAY_MS;
+  const oldest = new Map<string, number>();
+  for (const upload of await deps.recent()) {
+    const at = Date.parse(upload.at);
+    if (!channels.has(upload.channelId) || !(at > since)) continue;
+    oldest.set(upload.channelId, Math.min(at, oldest.get(upload.channelId) ?? Infinity));
+  }
+  const [channelId, at] = [...oldest].sort((a, b) => a[1] - b[1])[0] ?? [];
+  if (channelId === undefined || at === undefined) return false;
+  const until = at + DAY_MS + ROOM_MARGIN_MS;
+  if (until - now() > ROOM_WAIT_MS - run.waited) return false;
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  // In steps, so a SIGTERM during the wait ends it.
+  while (now() < until) {
+    if (deps.stopping()) return false;
+    const step = Math.min(5_000, until - now());
+    await wait(step);
+    run.waited += step;
+  }
+  run.full.delete(channelId);
+  run.freedAt.set(channelId, run.upOn.get(channelId) ?? 0);
+  return true;
 }
 
 /** A channel's access token for this run: asked again past 45 minutes, and never again once Google refused it. */
@@ -311,9 +383,11 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
       });
     } catch (e) {
       if (channelFull(e)) {
-        // Not the video's failure: it goes up when the channel may upload again.
+        // Not the video's failure: it goes up when the channel may upload again, in this run after a wait for room.
+        run.tried.delete(key(video));
+        if (!run.freedAt.has(video.channelId)) report.channelsFull += 1;
+        else if (run.freedAt.get(video.channelId) === (run.upOn.get(video.channelId) ?? 0)) run.noRoom.add(video.channelId);
         run.full.add(video.channelId);
-        report.channelsFull += 1;
         report.firstError ??= failureCode(e);
         continue;
       }
@@ -326,6 +400,7 @@ async function publishSome(deps: PublisherDeps, run: Run, due: Due[], report: Pu
     }
     await deps.published(video, youtubeId, null);
     report.published += 1;
+    run.upOn.set(video.channelId, (run.upOn.get(video.channelId) ?? 0) + 1);
     try {
       const key = `${video.channelId}\n${video.playlist}`;
       let playlistId = playlists.get(key);

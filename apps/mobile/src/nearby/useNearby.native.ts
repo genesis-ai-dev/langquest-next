@@ -5,7 +5,7 @@ import { NavigationContext } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { noteChainNames } from '../account/chainNames';
+import { noteChainNames } from './chainNames';
 import { noteExpected } from '../diagnostics/report';
 import type { NativeCapabilities } from '../../modules/nearby-link';
 import { showsLock } from '../appLock/appLockModel';
@@ -13,17 +13,23 @@ import { useAppLock } from '../appLock/useAppLock';
 import type { Ctx } from '../shell/ctx';
 import { useAppCovered } from '../shell/useAppCovered';
 import { isOffline } from '../sync/uploadsModel';
-import { currentHoldChoice } from './holdChoice.native';
-import { certificateLimited, nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressHoldChoice, pressOpenSwitch } from './nearbyIdentity.native';
+import { certificateLimited, nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressOpenSwitch } from './nearbyIdentity.native';
+import { holdsCertificate } from './nearbyPhone.native';
 import { nearbyFlag, onNearbyFlag } from './nearbyFlag';
 import { nearbyRowShown } from './nearbyRowModel';
 import { nearbyRadio } from './nearbyLink.native';
-import { carryFactsOf, quietFactsOf, type StoredCarryFacts } from './nearbyCarry.native';
+import { carryFactsOf, lastSessionsOf, noteLastSession, quietFactsOf, type StoredCarryFacts } from './nearbyCarry.native';
+import type { LastSession } from './lastSessionModel';
 import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { nearbyBlockedOf } from './nearbyDiagModel';
-import { holdByDefault, notesMetOf, radiosMayRun } from './nearbyModel';
+import { holdsTeammates, notesMetOf, radiosMayRun } from './nearbyModel';
+import { endShareRun, startShareRun } from './shareRun';
+import { runUntil } from './shareRunModel';
+import { cardKeys, type NearbyCard } from './nearbyCardsModel';
+import { cardsLocalNet } from './nearbyCards';
+import { askLocalNetwork } from './nearbyAwdl.native';
 import { nearbyOwner } from './nearbyOwner';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import {
@@ -31,27 +37,36 @@ import {
 } from './nearbyPermissionsModel';
 import { nearbyDiagFor, nearbyNamesOf, nearbyOfferedFor, nearbyPiecesFor, nearbyRoomOf } from './nearbyRun.native';
 import {
-  NEARBY_OPEN_FRESH_MS, NEARBY_PROGRESS_MS, NEARBY_RUN_START, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, nearbyRunReducer, nearbyViewOf, startWithin, type NearbyHandle, type NearbyWhyNot
+  NEARBY_PROGRESS_MS, NEARBY_RUN_START, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, nearbyRunReducer, nearbyViewOf, startWithin, type NearbyHandle,
+  type NearbyWhyNot
 } from './nearbyRunModel';
-import { quietLinesShown, quietUntilOf } from './quietUntilModel';
-import { readyToCarryOf, teammatesOf, type CarryTeammate } from './readyToCarryModel';
+import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
+import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
+import { radiosReported } from './radiosNow';
+import { sharingTap } from './sharingRunNow';
+import { useNearbyCards, useShareRun, useSharingNoted, useSharingRun } from './useSharingRun';
 
 /**
- * Share nearby on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8, 5.11, 5.12, and
- * section 7's phase 5). It builds the room for the open language from the phone's identity pieces
- * (nearbyRun.native.ts) and runs it only while `radiosMayRun` says so: focused, on screen, not
- * covered, not stopped, and on a phone that wears a cover, pressed. Every start asks the gate again
- * after each await. A `blur` or the background stops it; on a phone with no cover it resumes from
- * the vector, and on one that wears a cover the lock clears the press, so only a new press restarts
- * it. The room's own stops (idle, the run limit, "Up to date" on a worn phone) latch until Look
- * again, reopening the screen, or a press. Keep-awake follows the room, under its own tag. Progress
- * stays in this hook's state, read by Share nearby alone, never in `ctx`. It hands the screen plain
- * data and draws nothing. The permission rules are the phone's own (nearbyPermissions.android.ts,
+ * Share nearby on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8, 5.11, 5.12, 15.23, and section 7's
+ * phase 5): what the screen shows and does, as plain data; it draws nothing. On a phone with no cover the page is a
+ * view (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md): it runs no room and claims no radio.
+ * The one sharing room runs by itself on every screen while the Share nearby switch is on (useNearbyWhileOpen,
+ * docs/decisions/2026-12-08-share-nearby-is-one-switch.md), and the page shows what it sees (`useSharingRun`) and the
+ * cards that wait on the person (`useNearbyCards`), sets the switch, starts a share at full speed from a card's button
+ * (shareRun.ts) and sends Connect to the room (`sharingTap`), so opening the page changes nothing and leaving it cuts
+ * nothing. Turning the switch on asks an iPhone's Local Network question once Bluetooth is allowed.
+ *
+ * A phone that wears a cover has no switch and no cards, and keeps the page's own room (decision 231): built for the
+ * open language from the phone's identity pieces (nearbyRun.native.ts) and run only while `radiosMayRun` says so:
+ * focused, on screen, not covered, not stopped, pressed, and offline. Every start asks the gate again after each
+ * await. A `blur` or the background stops it, and the lock clears the press, so only a new press restarts it. Its own
+ * stops (idle, the run limit, "Up to date") latch until Look again or a press. It keeps the screen awake from start to
+ * stop, under its own tag. While focused it claims the radios (`useRadioClaim`) and its room starts and stops in
+ * `nearbyOwner`'s turn, so two rooms never run together (15.6). Progress stays in this hook's state, read by Share
+ * nearby alone, never in `ctx`. The permission rules are the phone's own (nearbyPermissions.android.ts,
  * nearbyPermissions.ios.ts), and only Android serves a newcomer's starting copy (nearbyCopySource).
- * While focused it claims the radios (`useRadioClaim`), which stops the quiet room of sharing while
- * LangQuest is open, and its room starts and stops in `nearbyOwner`'s turn, so the two never run
- * together (15.6). It also shows and sets that mode's switch where the organization has it.
  */
 
 const KEEP_AWAKE = 'nearby-share';
@@ -77,15 +92,24 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const { actorId, readOnly } = ctx.session;
   const { orgId, languageId } = language;
   const { covered, worn } = useAppCovered();
-  const [run, dispatch] = useReducer(nearbyRunReducer, NEARBY_RUN_START);
+  // The page's own room's, on a phone that wears a cover; on any other the one sharing room's.
+  const [own, dispatch] = useReducer(nearbyRunReducer, NEARBY_RUN_START);
+  const sharing = useSharingRun();
+  const run = worn ? own : sharing;
+  const share = useShareRun();
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers>({});
   const [offered, setOffered] = useState<boolean | null>(null);
-  const [hold, setHoldShown] = useState(() => currentHoldChoice()?.hold ?? holdByDefault(worn));
+  // Teammates' recordings are held unless the phone wears a cover: no row to turn it off (2026-11-30).
+  const hold = holdsTeammates(worn);
   const holding = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().holding);
   const present = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().present);
   const [stored, setStored] = useState<StoredCarryFacts | null>(null);
-  const [whileOpen, setWhileOpenShown] = useState<boolean | null>(null);
+  /** When this phone last finished a session with each teammate (`nearbyLast`, 2026-11-30), read with Ready to carry's facts. */
+  const [last, setLast] = useState<ReadonlyMap<string, LastSession>>(() => new Map());
+  /** The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), null until read. */
+  const [switchOn, setSwitchShown] = useState<boolean | null>(null);
+  const offline = isOffline(language.online);
   /** What this person's starting copy still needs of a teammate (2026-11-24, review items 6 and 26), as Share nearby says it. */
   const [copyNeed, setCopyNeed] = useState<CopyNeed>(null);
   const [copyHeld, setCopyHeld] = useState(false);
@@ -93,13 +117,26 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   wornRef.current = worn;
   const { os, sdk } = phoneSystem();
 
-  /** Ready to carry's facts from the store: on opening, after each session and at "Up to date" (5.8). */
+  /**
+   * Ready to carry's facts from the store, and what a starting copy still needs: on opening, after each session and at
+   * "Up to date" (5.8).
+   */
   const nearbyLanguage = language.nearby;
+  const orgClientNow = useRef(org.client);
+  orgClientNow.current = org.client;
   const readCarry = useCallback(() => {
     const open = nearbyLanguage();
     if (!open) return;
     carryFactsOf(open, orgId, languageId).then(setStored).catch((e: unknown) => noteExpected('nearby: ready to carry', e));
-  }, [nearbyLanguage, orgId, languageId]);
+    lastSessionsOf(open, orgId, languageId).then(setLast).catch((e: unknown) => noteExpected('nearby: last sessions', e));
+    roomCopyTargetFor({ actorId, orgId, languageId, language: open.client, org: orgClientNow.current() })
+      .then((t) => setCopyNeed(t?.need ?? null)).catch((e: unknown) => noteExpected('nearby: copy need', e));
+    Promise.all([open.client.holdsCopy(), orgClientNow.current()?.holdsCopy() ?? false])
+      .then(([mine, org]) => setCopyHeld(mine || org)).catch((e: unknown) => noteExpected('nearby: copy held', e));
+  }, [nearbyLanguage, actorId, orgId, languageId]);
+  // The sharing room finished noting a session, or said "Up to date": the lines again (a phone with no cover).
+  const noted = useSharingNoted();
+  useEffect(() => { if (!worn) readCarry(); }, [noted, worn, readCarry]);
 
   /** What the phone, its permissions and its identity say now: asked on focus and on coming back, never with a prompt. */
   const refresh = useCallback(() => {
@@ -108,15 +145,13 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     nearbyOfferedFor(actorId, orgId, languageId).then(setOffered).catch((e: unknown) => { noteExpected('nearby: offered', e); setOffered(false); });
-    setHoldShown(currentHoldChoice()?.hold ?? holdByDefault(wornRef.current));
-    Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()])
-      .then(([orgs, on]) => setWhileOpenShown(orgs.has(orgId) ? on : null))
-      .catch((e: unknown) => noteExpected('nearby: open', e));
+    nearbyOpenSwitch().then(setSwitchShown).catch((e: unknown) => noteExpected('nearby: switch', e));
   }, [radio, actorId, orgId, languageId, readCarry]);
   useEffect(refresh, [refresh]);
 
   const focused = useFocus(useCallback(() => { dispatch({ t: 'reopened', worn: wornRef.current }); refresh(); }, [refresh]));
-  useRadioClaim(focused);
+  // Only the room of a phone that wears a cover runs here, and claims the radios while the page is focused.
+  useRadioClaim(focused && worn);
 
   // The background stops the radios, but not a permission prompt or the hotspot's join dialog on a phone with no cover (5.8).
   // An iPhone's system prompts (Bluetooth, Local Network, a Wi-Fi join) and Control Center leave the app `inactive`, still on
@@ -126,11 +161,19 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') { setOnScreen(true); refresh(); return; }
       if (state === 'inactive') return;
-      if (!wornRef.current && (askingForNearby() || radio?.joiningHotspot())) return;
+      if (!wornRef.current && askingForNearby()) return;
+      if (!wornRef.current && radio?.joiningHotspot()) {
+        // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.
+        void radio.whenJoinsEnd().then(() => { if (AppState.currentState === 'background') setOnScreen(false); });
+        return;
+      }
       setOnScreen(false);
     });
     return () => sub.remove();
   }, [radio, refresh]);
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
+  // page says a radio is off, read again until it is on, as the header and the sharing room do (2026-12-08).
+  useRadiosRecheck(radio, facts, os, focused && onScreen, setFacts);
 
   // A lock clears the press, and a code typed afterwards does not set it again (Carl's answer 15).
   useEffect(() => { if (covered) dispatch({ t: 'covered', worn }); }, [covered, worn]);
@@ -138,11 +181,16 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const diag = useMemo(() => nearbyDiagFor(orgId, languageId), [orgId, languageId]);
   useEffect(() => radio?.onFindError((code) => {
     dispatch({ t: 'find-error', code });
-    diag({ t: { event: 'find', code } });
+    // Its mode, as sharing while LangQuest is open says its own (2026-12-04).
+    diag({ t: { event: 'find', code, mode: 'screen' } });
   }), [radio, diag]);
 
+  // A phone holding the organization's certificate but not yet this language's key says so: the header's button opens
+  // this page where it cannot share here, and said the same in its own words before 2026-12-04. `nearbyOfferedFor` has
+  // read the certificates by the time `offered` is known.
   const whyNot: NearbyWhyNot | null = readOnly ? 'read-only'
-    : unavailableReasonOf(facts, radio !== null, sdk, os) ?? (facts === null || offered === null ? 'loading' : offered ? null : certificateLimited(actorId) ? 'limited' : 'no-certificate');
+    : unavailableReasonOf(facts, radio !== null, sdk, os) ?? (facts === null || offered === null ? 'loading' : offered ? null
+      : certificateLimited(actorId) ? 'limited' : holdsCertificate(actorId, orgId) ? 'no-key' : 'no-certificate');
   const radiosOff = useMemo(() => radiosOffOf(facts, os), [facts, os]);
   const state = permissionsStateOf(sdk, answers, os);
   const step = useMemo(
@@ -159,8 +207,10 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   // The app lock stands in front like a cover: a phone left on this screen does not start again behind it (decision 253).
   const locked = showsLock(useAppLock());
-  const mayRun = radiosMayRun({ focused, onScreen, covered: covered || locked, worn, pressed: run.pressed, stopped: run.stopped !== null })
-    && whyNot === null && radiosOff.length === 0 && step.t === 'ready' && org.state !== null && language.state !== null;
+  // Only on a phone that wears a cover, after a press, and only offline (2026-11-29); any other shares through the one
+  // sharing room (2026-12-04).
+  const mayRun = worn && radiosMayRun({ focused, onScreen, covered: covered || locked, worn, pressed: own.pressed, stopped: own.stopped !== null })
+    && offline && whyNot === null && radiosOff.length === 0 && step.t === 'ready' && org.state !== null && language.state !== null;
   const gate = useRef(mayRun);
   gate.current = mayRun;
 
@@ -168,15 +218,22 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const attempt = useRef(0);
   const names = useRef<ReadonlyMap<string, string>>(new Map());
   const lastProgress = useRef(0);
+  const awake = useRef(false);
+  const keepAwake = useCallback((on: boolean) => {
+    if (awake.current === on) return;
+    awake.current = on;
+    if (on) activateKeepAwakeAsync(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+    else deactivateKeepAwake(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+  }, []);
 
   const release = useCallback((room: NearbyRoom | null) => {
     const h = held.current;
     if (!h || (room && h.room !== room)) return null;
     held.current = null;
     if (h.ticker) clearInterval(h.ticker);
-    deactivateKeepAwake(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+    keepAwake(false);
     return h.room;
-  }, []);
+  }, [keepAwake]);
 
   const stop = useCallback(async () => {
     attempt.current += 1;
@@ -200,16 +257,17 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     try {
       const got = await nearbyPiecesFor({ actorId, orgId, languageId, org: fold, inspectOrg: () => inspectOrg.current() });
       names.current = await nearbyNamesOf(open, orgId);
-      // Where this phone may share while LangQuest is open, Hello notes the day each teammate is met here (15.8).
-      const [openOrgs, switchOn] = await Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()]);
-      const notesMet = notesMetOf({ feature: openOrgs.has(orgId), switchOn, worn });
       if (!still()) return;
       if (!got.ok) {
+        // The screen says it stopped; diagnostics say why it could not run, as for a reason known before a start (2026-12-04).
+        diag({ t: { event: 'blocked', why: got.why } });
         dispatch({ t: 'room', report: { t: 'stopped', why: 'no-key' }, worn });
         return;
       }
       let room: NearbyRoom | null = null;
       const report = (e: NearbyRoomEvent) => {
+        // The radios' state for the header's button, whichever room says it (radiosNow.ts).
+        if (e.t === 'radios') radiosReported(e.on);
         dispatch({ t: 'room', report: e, worn, names: names.current });
         if (e.t === 'ended') void nearbyNamesOf(open, orgId).then((n) => { names.current = n; }).catch(() => undefined);
         // Someone let in offline, met before the server knows them: their chain names them (14.1, 5).
@@ -218,7 +276,10 @@ export function useNearby(ctx: Ctx): NearbyHandle {
           const named = [...(e.report.peer?.name ? [{ profileId: e.report.peer.profileId, name: e.report.peer.name }] : []), ...e.report.names];
           void noteChainNames(actorId, named).catch((x: unknown) => noteExpected('nearby: chain name', x));
         }
-        if (e.t === 'ended' || e.t === 'level') readCarry();
+        // How the session ended, for the teammate's row (`nearbyLast`), then the store read again; none under a cover (2026-11-30).
+        if (e.t === 'ended' && !wornRef.current) {
+          void noteLastSession(open, orgId, languageId, e.report).catch((x: unknown) => noteExpected('nearby: last session', x)).finally(readCarry);
+        } else if (e.t === 'ended' || e.t === 'level') readCarry();
         // A copy taken: what is still wanted, read again for the screen.
         if (e.t === 'ended' && e.report.copy) void roomCopyTargetFor({ actorId, orgId, languageId, language: open.client, org: orgClient.current() })
           .then((t) => setCopyNeed(t?.need ?? null)).catch((x: unknown) => noteExpected('nearby: copy need', x));
@@ -244,8 +305,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       setCopyHeld(holdsCopy);
       room = nearbyRoomOf({
         radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn, report, progress, copy, library,
-        ...(takeCopy ? { takeCopy: takeCopy.target } : {}),
-        ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {})
+        ...(takeCopy ? { takeCopy: takeCopy.target } : {})
       });
       held.current = { room, ticker: null };
       const starting = room;
@@ -267,16 +327,18 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       }
       if (!room.isRunning) { release(room); return; }
       dispatch({ t: 'started' });
-      activateKeepAwakeAsync(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+      keepAwake(true);
       const ticking = room;
-      held.current.ticker = setInterval(() => { void ticking.tick(Date.now()).catch((e: unknown) => noteExpected('nearby: tick', e)); }, NEARBY_TICK_MS);
+      held.current.ticker = setInterval(() => {
+        void ticking.tick(Date.now()).catch((e: unknown) => noteExpected('nearby: tick', e));
+      }, NEARBY_TICK_MS);
     } catch (e) {
       noteExpected('nearby: start', e, e instanceof NearbyStartHeld ? e.at : undefined);
       const room = release(null);
       if (room) await nearbyOwner.turn(() => room.stop()).catch(() => undefined);
       if (mine === attempt.current) dispatch({ t: 'failed' });
     }
-  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry]);
+  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry, diag, keepAwake]);
 
   // Runs while the gate is open, and stops when it closes, when the language or person changes, and on leaving.
   useEffect(() => {
@@ -285,6 +347,12 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     return () => { void stop(); };
   }, [mayRun, start, stop]);
 
+  /** An iPhone's Local Network question, once Bluetooth is allowed and the switch is on (2026-12-08); nothing once answered, or on Android. */
+  const askLocalNet = useCallback(() => {
+    if (os !== 'ios' || worn) return;
+    askLocalNetwork().then((answer) => { if (answer) cardsLocalNet(answer); }).catch((e: unknown) => noteExpected('nearby: local network', e));
+  }, [os, worn]);
+
   const askPermissions = useCallback(async () => {
     if (step.t !== 'explain') return;
     const got = await askNearbyPermissions(step.permissions);
@@ -292,24 +360,42 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     setAnswers((before) => afterPrompt(before, got));
     // An iPhone says whether Bluetooth is on only once Bluetooth is allowed.
     radio?.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
-  }, [step, radio]);
+    if (Object.values(got).every((a) => a === 'granted')) askLocalNet();
+  }, [step, radio, askLocalNet]);
+
+  const granted = state === 'granted' || state === 'none';
 
   const actions = useMemo(() => ({
     press: () => dispatch({ t: 'press', worn }),
     lookAgain: () => dispatch({ t: 'look-again', worn }),
-    tap: (tag: string) => { held.current?.room.tap(tag); dispatch({ t: 'tapped', tag, all: tapCoversAll }); },
+    // Connect: the page's own room on a phone that wears a cover, else the one sharing room, which offers it (2026-12-08).
+    tap: (tag: string) => {
+      if (!worn) { sharingTap(tag, tapCoversAll); return; }
+      held.current?.room.tap(tag);
+      dispatch({ t: 'tapped', tag, all: tapCoversAll });
+    },
     warned: () => dispatch({ t: 'warned' }),
     askPermissions,
     openSettings: openNearbySettings,
-    setHold: async (next: boolean) => {
-      await pressHoldChoice(next, worn);
-      setHoldShown(next);
-    },
-    setWhileOpen: async (on: boolean) => {
+    setSwitch: async (on: boolean) => {
+      setSwitchShown(on);
+      // Off ends a tapped share too: nothing runs with the switch off.
+      if (!on) endShareRun();
       await pressOpenSwitch(on);
-      setWhileOpenShown(on);
-    }
-  }), [worn, askPermissions, tapCoversAll]);
+      // On, with Bluetooth allowed already: Local Network now, the one question left (2026-12-08).
+      if (on && granted) askLocalNet();
+    },
+    share: (card: NearbyCard) => {
+      if (worn) return;
+      if (card.t === 'connect') { sharingTap(card.tag, tapCoversAll); return; }
+      if (card.t === 'recordings' && card.who === 'settings') { void openNearbySettings(); return; }
+      if (card.t === 'recordings' && card.who === 'there') return;
+      // Their own tap: an iPhone that said no to joining a teammate's Wi-Fi may be asked again.
+      radio?.forgetDeclined();
+      startShareRun(card.t, cardKeys(card));
+    },
+    stopShare: () => endShareRun()
+  }), [worn, askPermissions, tapCoversAll, granted, askLocalNet, radio]);
 
   const members = useMemo(() => [...languagePeople(org.state, languageId).keys()], [org.state, languageId]);
   const carry = useMemo(() => readyToCarryOf({
@@ -321,9 +407,11 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   }), [actorId, members, present, run.teammates, hold, run.sessions, run.farAhead, stored]);
 
   const iphone = os === 'ios';
+  const cards = useNearbyCards(tapCoversAll);
+  const shareShown = useMemo(() => (share ? { keys: share.keys, until: runUntil(share) } : null), [share]);
   const view = useMemo(
-    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, whileOpen, carry, copyNeed, copyHeld }),
-    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, whileOpen, carry, copyNeed, copyHeld]
+    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, sharing: shareShown, cards, offline, carry, copyNeed, copyHeld, last }),
+    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, shareShown, cards, offline, carry, copyNeed, copyHeld, last]
   );
   return useMemo(() => ({ view, actions }), [view, actions]);
 }
@@ -362,39 +450,13 @@ export function useNearbyOffered(ctx: Ctx): { offered: boolean; whyNot: NearbyWh
 }
 
 /**
- * Sync and offline's Teammates fold (docs/nearby-sync-plan.md 15.4): each teammate and how recent
- * the newest work held from them is, as Ready to carry says on Share nearby but with no room
- * running. Read from the store when Sync opens and each time it is focused again, so coming back
- * from Share nearby shows what moved; never in `ctx`, so nothing else redraws. Empty until read, and
- * where Share nearby cannot run here (`usable`).
- */
-export function useNearbyTeammates(ctx: Ctx, usable: boolean): CarryTeammate[] {
-  const { language, org } = ctx;
-  const { actorId } = ctx.session;
-  const { orgId, languageId } = language;
-  const [stored, setStored] = useState<{ languageId: string; facts: StoredCarryFacts } | null>(null);
-  const nearbyLanguage = language.nearby;
-  const read = useCallback(() => {
-    const open = usable ? nearbyLanguage() : null;
-    if (!open) return;
-    carryFactsOf(open, orgId, languageId).then((facts) => setStored({ languageId, facts })).catch((e: unknown) => noteExpected('nearby: ready to carry', e));
-  }, [usable, nearbyLanguage, orgId, languageId]);
-  useEffect(read, [read]);
-  useFocus(read);
-  const members = useMemo(() => [...languagePeople(org.state, languageId).keys()], [org.state, languageId]);
-  return useMemo(() => {
-    if (!usable || stored?.languageId !== languageId) return [];
-    return teammatesOf({ ...stored.facts, me: actorId, members, todayStartMs: new Date().setHours(0, 0, 0, 0) });
-  }, [usable, stored, languageId, actorId, members]);
-}
-
-/**
- * The Teammates fold's line while LangQuest is open (docs/nearby-sync-plan.md 15.8): until when
- * this phone shares with each teammate, as far as it knows (`quietUntilOf`). Read with the fold,
- * and again when the switch is pressed; null where the mode does not run here (the feature, the
+ * Share nearby's Teammates list, while LangQuest is open (docs/nearby-sync-plan.md 15.8): until when
+ * this phone shares with each teammate, as far as it knows (`quietUntilOf`), as each one's line
+ * (`quietLineOf`), so the web's Share nearby chunk carries none of the model. Read when the screen
+ * opens or is focused, and again when the switch is pressed; null where the mode does not run here (the feature, the
  * switch, a cover) or while the language is online, where it never runs.
  */
-export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, number> | null {
+export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, QuietLine> | null {
   const { language } = ctx;
   const { actorId } = ctx.session;
   const { orgId, languageId } = language;
@@ -415,5 +477,14 @@ export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, nu
   useEffect(load, [load, switched]);
   useFocus(load);
   const shown = usable && !worn && read?.languageId === languageId && quietLinesShown({ notesMet: read.notesMet, offline });
-  return shown ? read.until : null;
+  return useMemo(() => {
+    if (!shown) return null;
+    const now = Date.now();
+    const lines = new Map<string, QuietLine>();
+    for (const [profileId, untilMs] of read.until) {
+      const line = quietLineOf(untilMs, now);
+      if (line) lines.set(profileId, line);
+    }
+    return lines;
+  }, [shown, read]);
 }

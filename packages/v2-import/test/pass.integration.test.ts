@@ -6,6 +6,9 @@
  *   SUPABASE_URL=http://127.0.0.1:54421 node scripts/with-local-keys.mjs npx vitest run packages/v2-import/test/pass.integration.test.ts
  *
  * Skipped without a service-role key, so `npm test` never needs a database.
+ * `npm run test:integration` runs it too (the CI server job, after
+ * `npm run library:seed`), and sets REQUIRE_STACK=1: there a missing key fails
+ * the run instead of passing it with no test run.
  */
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +19,9 @@ import type { V2ProjectRows } from '../src/rows';
 
 const URL = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const SERVICE = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '';
+if (process.env['REQUIRE_STACK'] === '1' && !SERVICE) {
+  throw new Error('REQUIRE_STACK=1, and SUPABASE_SERVICE_ROLE_KEY is not set: run through node scripts/with-local-keys.mjs (npm run test:integration does)');
+}
 
 /** A WAV file of `ms` milliseconds of silence, 8 kHz mono 16-bit, with `tag` making its bytes its own. */
 function wav(ms: number, tag: number): Uint8Array {

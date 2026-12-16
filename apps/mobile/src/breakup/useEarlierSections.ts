@@ -6,7 +6,7 @@ import { indexesFor } from '../sync/indexes';
 import { useLibraryDocs } from '../library/useLibrary';
 import { numberedLike } from './earlierSections';
 
-export interface Earlier {
+interface Earlier {
   /** Current section -> the expired sections with work that overlap it. */
   over: Map<string, string[]>;
   /** An expired section -> how it was numbered, when that is not how the language numbers now. */

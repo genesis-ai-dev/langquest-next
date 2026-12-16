@@ -106,7 +106,7 @@ function researchSays(item) {
 const choiceText = (c) => 'I choose: ' + c.label + '.' + (c.then ? ' ' + c.then : '');
 /** The beats of the week, for each day (daily ones are on every day, so the page lists them once, above). */
 function weekOf(team) {
-  return WEEK_DAYS.map(([d, name]) => ({ day: d, name, beats: (team || []).filter((b) => b.every === d || (d === 'sat' && String(b.every).startsWith('sat-'))) }));
+  return WEEK_DAYS.map(([d, name]) => ({ day: d, name, beats: (team || []).filter((b) => b.every === d || String(b.every).startsWith(d + '-')) }));
 }
 `;
 
@@ -125,9 +125,9 @@ function researchHead(reports, rep) {
   return '<div class="rhead">' + (days.length > 1 ? '<p class="rdays" role="group" aria-label="The report of a day">' + days.map((d) =>
       '<button type="button" data-rday="' + esc(d) + '" aria-pressed="' + (d === rep.day) + '">' + esc(new Date(d + 'T12:00:00Z').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) + '</button>').join('') + '</p>' : '') +
     '<h3>' + esc(rep.headline) + '</h3>' + ((rep.summary || []).length ? '<ul>' + rep.summary.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul>' : '') +
-    '<small>' + [rep.lead === 'failed' ? 'The lead did not finish: these are the scouts\' own notes, not checked a second time' : '', 'Written ' + when(rep.at), safeLink(rep.runUrl) ? outLink(rep.runUrl, 'The run') : ''].filter(Boolean).join(' · ') + '</small></div>';
+    '<small>' + [rep.lead === 'failed' ? 'The editor did not finish: these are the topic teams\' own reports, with no summary' : '', 'Written ' + when(rep.at), safeLink(rep.runUrl) ? outLink(rep.runUrl, 'The run') : ''].filter(Boolean).join(' · ') + '</small></div>';
 }
-/** The team as a map: facts, the lead plans, the scouts side by side, the lead checks, then the report, the fix team and you. */
+/** The team as a map: facts, each topic's lead plans, the topic teams side by side, the leads check, the editor, then the report, the fix team and you. */
 function researchMap(rep, team, waiting) {
   const beats = rep ? (rep.beats || []) : (team || []).filter((b) => b.every === 'day');
   const node = (label, sub, cls) => '<div class="rnode ' + (cls || '') + '"><b>' + esc(label) + '</b><small>' + sub + '</small></div>';
@@ -135,9 +135,9 @@ function researchMap(rep, team, waiting) {
   const f = rep && rep.facts;
   const cols = [
     ['1 · Facts', [node('Facts, no AI', f ? num(f.packages) + ' packages · ' + num(f.advisories) + ' known holes · ' + num(f.outdated) + ' with a new version' : 'known holes, versions, dates')]],
-    ['2 · Plan', [node('Lead · Opus', 'reads the facts, gives each scout its focus')]],
-    ['3 · Scouts, side by side', beats.map((b) => node(b.title || b.id, modelWord(b.model) + (b.result ? ' · ' + esc(b.result === 'found' ? 'found something' : b.result === 'clear' ? 'nothing found' : b.result) : ''), b.result === 'failed' ? 'failed' : b.result === 'found' ? 'found' : ''))],
-    ['4 · Check', [node('Lead · Opus', 'opens each claim, keeps only what it can show')]],
+    ['2 · Plan', [node('Topic leads · Opus', 'each lead gives each of its scouts a part')]],
+    ['3 · Topic teams, side by side', beats.map((b) => node(b.title || b.id, modelWord(b.model) + (b.result ? ' · ' + esc(b.result === 'found' ? 'found something' : b.result === 'clear' ? 'nothing found' : b.result) : ''), b.result === 'failed' ? 'failed' : b.result === 'found' ? 'found' : ''))],
+    ['4 · Check', [node('Topic leads · Opus', 'open each claim, keep only what they can show'), node('Editor · Opus', 'joins the topics into this report')]],
     ['5 · Then', [
       node('This report', c ? num(c.found) + ' found today' : 'each day'),
       node('Fix team', c ? num(c.toFix) + ' to fix and test' : 'fixes and tests'),
@@ -151,13 +151,13 @@ function researchWeek(team) {
   const today = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getUTCDay()];
   const daily = (team || []).filter((b) => b.every === 'day');
   return '<p class="rdaily"><b>Each day:</b> ' + esc(daily.map((b) => b.title).join(', ')) + '</p><ol class="rweek">' + weekOf(team).map((d) =>
-    '<li class="' + (d.day === today ? 'today' : '') + '"><b>' + esc(d.name) + '</b>' + (d.beats.length ? d.beats.map((b) => '<span>' + esc(b.title) + (String(b.every).startsWith('sat-') ? ' <small class="muted">' + (b.every === 'sat-even' ? 'even weeks' : 'odd weeks') + '</small>' : '') + '</span>').join('') : '<span class="muted">Only the daily ones</span>') + '</li>').join('') + '</ol>';
+    '<li class="' + (d.day === today ? 'today' : '') + '"><b>' + esc(d.name) + '</b>' + (d.beats.length ? d.beats.map((b) => '<span>' + esc(b.title) + (/-(even|odd)$/.test(String(b.every)) ? ' <small class="muted">' + (String(b.every).endsWith('-even') ? 'even weeks' : 'odd weeks') + '</small>' : '') + '</span>').join('') : '<span class="muted">Only the daily ones</span>') + '</li>').join('') + '</ol>';
 }
-/** What each scout of the day looked at, with its result. */
+/** What each topic team of the day looked at, with its result. */
 function researchBeats(rep) {
   if (!rep || !(rep.beats || []).length) return '';
   const word = { found: ['Found something', 'warn'], clear: ['Nothing found', 'good'], failed: ['Failed', 'bad'], skipped: ['Did not run', ''] };
-  return '<h3 class="part">What each scout looked at</h3><ul class="rbeats">' + rep.beats.map((b) => {
+  return '<h3 class="part">What each topic team looked at</h3><ul class="rbeats">' + rep.beats.map((b) => {
     const w = word[b.result] || [b.result, ''];
     return '<li><b>' + esc(b.title || b.id) + '<br><small>' + modelWord(b.model) + '</small></b><span class="tag ' + w[1] + '">' + esc(w[0]) + '</span><span>' + esc(b.checked || '') + (b.note ? '<br><small>' + esc(b.note) + '</small>' : '') + '</span></li>';
   }).join('') + '</ul>';
@@ -188,11 +188,16 @@ function researchCard(item, way, tab, d) {
       ['Found', '<p>' + esc(item.found) + '</p>'],
       ['Deadline', item.deadline ? '<b>' + esc(item.deadline) + '</b>' : ''],
       ['Where', where.length ? '<div class="rlinks">' + where.join('') + '</div>' : ''],
-      ['Claude', fixLine(fix, { tab: '' })]
+      // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
+      ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
+      // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : []),
+      // What the after-merge check found, for its issue or for the item itself (pageMergeChecks.ts).
+      ...[mergeCheckLine(item.issue) || mergeCheckLine('research:' + item.tag)].filter(Boolean)
     ],
     pill: way.pill,
-    side: choicesHtml(item, notes) +
-      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button dark') : '') +
+    side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +
+      (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
       (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',
     record: item.issue ? issueRecord(item.issue, item.firstAt ? { at: item.firstAt, who: 'The research team', said: 'found it' } : null, way.pill) : ''
@@ -217,9 +222,11 @@ function researchHtml(raw) {
   return researchHead(d.reports, rep) + stats + researchMap(rep, team, waiting) +
     '<h3 class="part">The week</h3>' + researchWeek(team) + researchBeats(rep) +
     '<h3 class="part">What the team found</h3>' +
-    (rows.length ? '<div class="rlist"><div class="itabs" role="group" aria-label="What the team found, by state">' +
+    (rows.length ? '<div class="rlist"><div class="ln-top"><div class="itabs" role="group" aria-label="What the team found, by state">' +
       RESEARCH_TABS.map((x) => '<button type="button" data-rtab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
-      '<div class="icards">' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
+      // The timeline (pageLineResearch.ts) draws these items; a card opened over it comes from the card list, hidden under it.
+      lnSwitch('research') + '</div>' + researchLine(rows, d, t.tab) +
+      '<div class="icards"' + (lnOn('research') ? ' hidden' : '') + '>' + rows.map((x) => researchCard(x.item, x.way, t.tab, d)).join('') + '</div></div>' : '<p class="muted">Nothing found yet.</p>') +
     (rep && rep.minutes ? '<p class="rtime">The team took ' + num(Math.round(rep.minutes)) + ' minutes' + (rep.turns ? ' and ' + num(rep.turns) + ' turns' : '') + '. It stops at 50 minutes. It uses the agent team\'s own Claude account.</p>' : '');
 }
 document.addEventListener('click', (e) => {

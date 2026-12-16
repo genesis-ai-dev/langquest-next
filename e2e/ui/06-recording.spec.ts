@@ -655,12 +655,15 @@ test('REC-025 Web: closing the tab while recording asks first', async ({ page, c
   // A reload while speaking (Playwright's page.close with beforeunload leaves the page unable to navigate after a cancel).
   await page.evaluate(() => { window.location.reload(); });
   await expect.poll(() => dialogs).toEqual(['beforeunload']);
-  // Cancelled: the page stays and recording goes on; the part ends at the pause.
+  // Cancelled: the page stays and recording goes on; what was said through the question is kept at the pause.
   await expect(recordButton(page)).toHaveAttribute('aria-label', 'Stop recording');
   await say(page, 2500); // the part said, then the quiet that ends it
-  await expectParts(page, before + 1, 8_000);
+  // At least one part more. How many the splitter makes of speech said through the question is the runner's: on a
+  // loaded nightly the tone came out as three parts, twice (LAN-314, LAN-184). The count left is what must come back.
+  await expect.poll(() => partCount(page), { timeout: 8_000, message: 'the part said through the question is kept' }).toBeGreaterThan(before);
   await m.syllables(false);
   await leaveSession(page);
+  const after = await draftParts(page);
   // Idle, with nothing left to send (else the leave guard asks, storageGate.tsx), a reload asks nothing.
   await expectUploaded(page, w);
   // Until the upload count catches up the leave guard is still on; then nothing holds the page.
@@ -669,7 +672,7 @@ test('REC-025 Web: closing the tab while recording asks first', async ({ page, c
   await waitForApp(page);
   expect(dialogs).toEqual(['beforeunload']);
   await openWorkspace(page, w, 'P-Q3', 'Continue recording');
-  await expectParts(page, before + 1);
+  await expectParts(page, after);
   // The tab killed outright (no question asked) right after a session was
   // left: every part it kept was stored in the browser before it went, and
   // is there when LangQuest opens again in the same browser
@@ -681,9 +684,9 @@ test('REC-025 Web: closing the tab while recording asks first', async ({ page, c
   const again = await context.newPage();
   await openAs(again, w, 'TRANS');
   await openWorkspace(again, w, 'P-Q3', 'Continue recording');
-  await expectParts(again, before + 2, 30_000);
+  await expectParts(again, after + 1, 30_000);
   await expectUploaded(again, w);
-  expect((await onServer(w, 'P-Q3')).drafts.map((d) => d.cardHashes.length)).toEqual([before + 2]);
+  expect((await onServer(w, 'P-Q3')).drafts.map((d) => d.cardHashes.length)).toEqual([after + 1]);
 });
 
 test('REC-031 Tapping record and stop very fast', async ({ page }) => {

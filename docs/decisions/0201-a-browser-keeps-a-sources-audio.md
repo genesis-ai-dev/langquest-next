@@ -24,3 +24,10 @@ promise is the same on every platform, 58).
 Reverse if: the sources serve cross-site reads and the policy can name
 them, or the traffic through the Worker costs more than keeping the files
 would.
+
+Amended (2026-12-03, Caleb Koster): `SOURCE_AUDIO_HOSTS` also names
+`cdn.aquifer.bible`, Bible Aquifer's server, which holds the recordings of
+the open Bibles LangQuest brings in from Aquifer
+(`docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md`). The Worker
+fetches a chapter from it for a browser as it does from openbible.com, and
+from no other host.

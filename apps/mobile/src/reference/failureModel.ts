@@ -4,7 +4,7 @@
 import { CommandError } from '@langquest-next/core';
 import { commandErrorText } from '../i18n/coreText';
 import { t } from '../i18n';
-import { failureMessage } from '../diagnostics/report';
+import { failureMessage, noteExpected } from '../diagnostics/report';
 import { refusalKind } from '../diagnostics/refusalModel';
 import { BibleError } from '../sources/bibleBrain';
 import type { Level } from './model';
@@ -17,12 +17,23 @@ export function levelOf(ctx: { params: Record<string, string | undefined>; langu
 
 export const NETWORK = /network|fetch|offline|timed? ?out|not connected/i;
 
-/** Say "not connected" plainly for a server action, else the fault with a code. */
+/**
+ * Say "not connected" plainly for a server action, else the fault with a
+ * code. No connection and Bible Brain's answers are expected, and noted
+ * here under `where` by their kind (`offline`, or the BibleError's), once:
+ * the Bible Brain client notes nothing itself.
+ */
 export function referenceFailure(where: string, e: unknown): string {
-  if (e instanceof Error && !(e instanceof CommandError) && !(e instanceof BibleError) && NETWORK.test(e.message)) return t('common.notConnected');
+  if (e instanceof Error && !(e instanceof CommandError) && !(e instanceof BibleError) && NETWORK.test(e.message)) {
+    noteExpected(where, e, 'offline');
+    return t('common.notConnected');
+  }
   if (e instanceof CommandError) return commandErrorText(e);
   // Bible Brain's errors are worded in the language showing (sources/bibleBrain.ts).
-  if (e instanceof BibleError) return e.message;
+  if (e instanceof BibleError) {
+    noteExpected(where, e, e.kind);
+    return e.message;
+  }
   return failureMessage(where, e);
 }
 

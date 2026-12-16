@@ -51,7 +51,8 @@ always a way back to a home.
 
 | Screen | What the person needs to see | Main action | Secondary | Rarer | Way back |
 | --- | --- | --- | --- | --- | --- |
-| Me | Four rows: their name, Ready for offline, How LangQuest works, More settings; Switch Organization under the name for someone in several organizations | Their name (name, email and password: Edit Profile, LAN-304) | Ready for offline | Sign out; More settings (account, notifications, switch organization for someone in one, sync, App icon on an Android phone (decision 171), diagnostics, blocked people, Delete account, where the stores are told) | — (tab) |
+| Me | Every setting, on one screen (decision 71, amended 2026-12-01): first the account card (their name, email, and role · organization); then How LangQuest works, Sync and offline, Language and, on a phone, Notifications; Switch Organization; This device (App icon on an Android phone (decision 171), Lock the app on a phone, Send diagnostics, Blocked people once someone is blocked); the running build last | The account card (opens Edit Account, LAN-304) | Sync and offline | Switch Organization (or start a new one); A phone of mine was lost or taken; Sign out | — (tab) |
+| Edit Account | Their name, email and password | Save | — | Delete account, a quiet link at the bottom (where the stores are told it is) | Back to Me |
 | Inbox (from the bell) | Updates, newest first | An update | — | Join requests and reports (admins) | Back to My Work |
 
 ## Getting in

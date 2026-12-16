@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { readingsFor } from '../passage/scripture';
 import { lower } from './model';
 
-export interface BookStructureData {
+interface BookStructureData {
   language: string;
   label: string;
   segments: Segment[];

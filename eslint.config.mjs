@@ -56,7 +56,8 @@ const pure = {
   patterns: [
     { regex: '^expo(-|$)', message: `A model is pure: no Expo modules (${D105}).` },
     { regex: '(^|/)server/', message: `A model is pure: call the server from a hook or module, not a model (${D105}).` },
-    { regex: '(^|/)(store|blobs|kit|SyncIndicator)$', allowTypeImports: true, message: `A model is pure: no storage, files or UI; types are fine (${D105}).` },
+    // The kit and its parts (src/ui/kit.tsx re-exports kitIcons, kitLayout, kitButtons and the rest).
+    { regex: '(^|/)(store|blobs|kit([A-Z]\\w*)?|SyncIndicator)$', allowTypeImports: true, message: `A model is pure: no storage, files or UI; types are fine (${D105}).` },
     { regex: '(^|/)use[A-Z][A-Za-z]*$', allowTypeImports: true, message: `A model is pure: hooks call models, not the other way round; types are fine (${D105}).` }
   ]
 };

@@ -17,7 +17,7 @@ export const PAGE = /^[a-z0-9_]{1,40}$/;
 /** The longest title, card words, question and answer the database keeps. */
 export const QUESTION_MAX = { title: 300, context: 6000, text: 2000, answer: 8000 } as const;
 /** At most this many questions in one run's answer. */
-export const ANSWERED_MAX = 20;
+const ANSWERED_MAX = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);

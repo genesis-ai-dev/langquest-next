@@ -1,7 +1,7 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppendResult, KnownEvent, RowCursor, SnapshotHead, SnapshotMeta, SnapshotRowsPage, Transport, WatchHandlers } from './types';
-import { ClientTooOldError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
+import { ClientTooOldError, MissingRpcError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
 
 interface EventRow {
   id: string;
@@ -81,8 +81,9 @@ export class SupabaseTransport implements Transport {
       p_lines_version: linesVersion,
       p_with_shared: withShared
     });
-    // A server from before the cut (decisions.md 147) has no such function: the phone downloads the whole snapshot.
-    if (error?.code === 'PGRST202') return null;
+    // A server from before the cut (decisions.md 147) has no such function: the phone downloads the whole snapshot,
+    // and says it was for want of the function (`no_rpc`), not of a cut of the newest snapshot (`no_cut`).
+    if (error?.code === 'PGRST202') throw new MissingRpcError(error.message);
     if (error) throw toError(error, status);
     const head = data as { server_seq: number; shared?: unknown; units: [string, number][]; lines: { seq: number; lines: unknown[] } | null } | null;
     if (!head) return null;
@@ -133,14 +134,29 @@ export class SupabaseTransport implements Transport {
    * server lets only someone who may read the stream hear it
    * (20261016090000_private_pokes.sql), since even a bare poke says when a
    * language is working. The events themselves come through the RPC.
+   *
+   * The join carries whatever sign-in the realtime client holds at the moment
+   * of `subscribe`, and supabase-js reads the saved sign-in from storage
+   * afterwards. A stream opened as the app starts joined as no one and was
+   * refused (LAN-324). So read the sign-in into the realtime client first
+   * (`realtime.setAuth()` asks the auth client for the session), then join.
    */
   watch(orgId: string, streamId: string, handlers: WatchHandlers): () => void {
-    const channel = this.supabase
-      .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
-      .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
-      .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+    let channel: ReturnType<SupabaseClient['channel']> | null = null;
+    let stopped = false;
+    void Promise.resolve()
+      .then(() => this.supabase.realtime.setAuth())
+      .catch(() => { /* the join goes with what the client holds, as before */ })
+      .then(() => {
+        if (stopped) return;
+        channel = this.supabase
+          .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
+          .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
+          .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+      });
     return () => {
-      void this.supabase.removeChannel(channel);
+      stopped = true;
+      if (channel) void this.supabase.removeChannel(channel);
     };
   }
 

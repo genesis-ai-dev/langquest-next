@@ -1,5 +1,5 @@
 // "A phone of mine was lost or taken" (decisions.md 200, docs/nearby-sync-plan.md section 6):
-// New password sends `lost` only when it is on, and More settings' row is for email accounts.
+// New password sends `lost` only when it is on, and Me's row is for email accounts.
 import { lostPhoneRowShown, newPasswordBody } from '../src/auth/model';
 
 const sent: unknown[] = [];
@@ -27,7 +27,7 @@ describe('a lost or taken phone', () => {
     expect(Object.keys(sent[1] as object)).not.toContain('lost');
   });
 
-  it('More settings offers the row to an account with its own email only', () => {
+  it('Me offers the row to an account with its own email only', () => {
     expect(lostPhoneRowShown({ isManaged: false, email: 'ana@x.org' })).toBe(true);
     expect(lostPhoneRowShown({ isManaged: true, email: 'akol-3@managed.langquest.org' })).toBe(false);
     expect(lostPhoneRowShown({ isManaged: false, email: null })).toBe(false);

@@ -16,7 +16,7 @@ test('ACCT-021 A looked-after account sets a password', async ({ page }) => {
   const password = 'kept-pw-8';
   await openOnce(page, stateFor(w, 'KEPT'));
   await tab(page, 'me').click();
-  // Edit Profile, from Me's name row: the one place for a password (LAN-304).
+  // Edit Account, from Me's account card: the one place for a password (LAN-304).
   await row(page, kept.name).click();
   await field(page, 'Password (optional)').fill(password);
   await field(page, 'Confirm password').fill(password);
@@ -24,7 +24,7 @@ test('ACCT-021 A looked-after account sets a password', async ({ page }) => {
   await expect(page.getByTestId('toast').locator('visible=true').last())
     .toContainText(`Saved. You sign in with ${kept.signInName} and this password.`, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Me', exact: true })).toBeVisible();
-  // Edit Profile again.
+  // Edit Account again.
   await row(page, kept.name).click();
   await expect(field(page, 'New password (optional)')).toBeVisible();
   await expect(text(page, `You sign in with ${kept.signInName} and this password. Write the name down.`)).toBeVisible();

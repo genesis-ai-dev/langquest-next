@@ -72,8 +72,10 @@ export const ASK_SCRIPT = String.raw`
 let QUESTIONS = null;
 const askNext = () => sendClock(nextRun(Date.now(), ASK_MINUTES));
 /** Reads the questions again and draws every box. A failed read keeps what the page shows. */
-async function loadQuestions() {
-  try { QUESTIONS = (await api('/ops/api/questions')) || {}; } catch { if (!QUESTIONS) QUESTIONS = {}; }
+async function loadQuestions() { takeQuestions(await api('/ops/api/questions').catch(() => undefined)); }
+/** The questions as a read gave them; undefined, a read that failed, keeps what the page has. */
+function takeQuestions(read) {
+  QUESTIONS = read === undefined ? QUESTIONS || {} : read || {};
   pruneAsks();
   redrawAsks();
 }
@@ -148,5 +150,21 @@ document.addEventListener('click', (e) => {
   if (!text) { say('Write your question first.', 'red'); sayAt(b, 'Write your question first.', 'red'); return; }
   perform({ kind: 'card-question', card, page: b.dataset.askPage, title: b.dataset.askTitle || card, context: askWordsOf(b), text: text.slice(0, ASK_MAX.text) }, b,
     { talk: { key: 'ask:' + card, text: text.slice(0, ASK_MAX.text), box: id } });
+});
+/**
+ * A box that talks to Claude (.tell: Ask Claude, Send to Claude): Enter sends it, as its button does, and Shift+Enter
+ * starts a new line (Caleb Koster, 2026-12-15). An Enter that picks a word in a keyboard of characters (Chinese,
+ * Japanese, Korean) is the keyboard's, not a send.
+ */
+function tellSendOf(e) {
+  if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing || e.keyCode === 229) return null;
+  const t = e.target, tell = t && t.tagName === 'TEXTAREA' && t.closest ? t.closest('.tell') : null;
+  return tell ? tell.querySelector(':scope > button[data-ask], :scope > button[data-uinote], :scope > button[data-instruct]') : null;
+}
+document.addEventListener('keydown', (e) => {
+  const b = tellSendOf(e);
+  if (!b) return;
+  e.preventDefault();
+  if (!b.disabled && !e.target.readOnly) b.click();
 });
 `;

@@ -572,6 +572,25 @@ test('NAV-030 The bell\'s count and the Inbox, from My Work @p0', async ({ page 
   expect(all).not.toMatch(/Tom Translator (asked|published|recorded|approved|made)/);
   await back(page).click();
   await expect.poll(() => headerTitle(page)).toBe('My Work');
+  // Looking at the Inbox clears the bell's number, as in most apps (2026-12-03); the rows stay unread.
+  await expect(button(page, /^Updates$/)).toBeVisible();
+  await button(page, /^Updates$/).click();
+  await expect(text(page, `Unread (${n})`)).toBeVisible();
+});
+
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md: the bell on Me as on My Work, for someone with a My Work.
+test('NAV-034 The bell on Me opens the Inbox, and Back returns to Me @p0', async ({ page }) => {
+  await open(page, 'TRANS');
+  await tab(page, 'me').click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
+  const bell = button(page, /^Updates, \d+ new$/);
+  await expect(bell).toBeVisible();
+  await bell.click();
+  await expect.poll(() => headerTitle(page)).toBe('Inbox');
+  await expect(byId(page, 'header-back')).toBeVisible();
+  await expect.poll(() => litTab(page)).toBe('me');
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
 });
 
 test('NAV-031 An update opens its passage and is marked read', async ({ page }) => {
@@ -586,8 +605,9 @@ test('NAV-031 An update opens its passage and is marked read', async ({ page }) 
   const all = await screen(page);
   expect(all.indexOf(`Feedback on ${label('P-NEEDS')}`), 'under Earlier').toBeGreaterThan(all.search(/Earlier/i));
   await back(page).click();
-  await expect(button(page, `Updates, ${unread - 1} new`)).toBeVisible();
-  // Read state is kept per device: TRANS's second device still counts it.
+  // The Inbox was seen, so the bell has no number (2026-12-03).
+  await expect(button(page, /^Updates$/)).toBeVisible();
+  // Read and seen are kept per device: TRANS's second device still counts it.
   const other = await device(page.context().browser()!, 'TRANS');
   await expect(button(other.page, `Updates, ${unread} new`)).toBeVisible();
   await other.context.close();
@@ -759,12 +779,36 @@ test('NAV-060 Header Back and ✕', async ({ page }) => {
 
 // ---- Sync chip ---------------------------------------------------------------------------------
 
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md: the sync icon in every header, not My Work's alone; it opens
+// Sync and offline from wherever it is. (The Share nearby button beside it is a phone's alone: the web has none.)
+test('NAV-096 The sync icon is in every header and opens Sync and offline @p0', async ({ page }) => {
+  await open(page, 'TRANS');
+  const icon = () => byId(page, 'sync-indicator').locator('visible=true').first();
+  for (const where of ['map', 'me'] as const) {
+    await tab(page, where).click();
+    await expect(icon()).toBeVisible();
+  }
+  // A screen with Back: Sync and offline's own header has it too, and Back leaves it.
+  await icon().click();
+  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await expect(icon()).toBeVisible();
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
+  // From the Map, the same: it opens Sync and offline, and Back returns to the Map.
+  await tab(page, 'map').click();
+  const mapTitle = await headerTitle(page);
+  await icon().click();
+  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe(mapTitle);
+});
+
 test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await open(page, 'TRANS');
   await page.context().setOffline(true);
   await syncNow(page).catch(() => undefined);
   // Others' recordings may still be coming down: the icon then says so after the state (decision 165).
-  await expect(button(page, /^Offline(, receiving recordings)?$/)).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, /^Offline(, receiving files)?$/)).toBeVisible({ timeout: 60_000 });
   await button(page, /^\d+ more for you$/).click();
   await text(page, label('P-NEW')).click();
   await text(page, 'Something else?').click();

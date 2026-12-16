@@ -49,3 +49,13 @@ as before whenever either phone holds files the server lacks), or teammates
 meeting too seldom for events to keep up (then `partnerGapMs` shrinks), or a
 sender's in-order answers are found to break with several asks out (then one
 at a time again).
+
+Amended (2026-12-07, Carl Sauder): the first reverse condition came true
+(LAN-388): a teammate's recordings were left behind again and again because the
+sessions were cut before `wants`. The link still comes up only after the
+events, when either phone wants files, but the documents that went between
+the events and `wants` now come after the files, so `wants` follows the
+events at once
+(docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md).
+The other remedy, bringing the link up before the events whenever a phone
+holds files the server lacks, was not taken: the events would wait on it.

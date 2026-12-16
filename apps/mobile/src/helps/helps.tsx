@@ -7,7 +7,8 @@
 // organization's other languages say it. The Bible is the recorder's
 // (`useBible`, `BibleSheet`); pure rules are in helpsModel.ts.
 import { languageName, unitTitle, type KeyTermView, type PassageNote } from '@langquest-next/core';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { classifyTransferFailure } from '@langquest-next/sync';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { BlobFile } from '../sync/blobs';
@@ -23,12 +24,14 @@ import { noteExpected } from '../diagnostics/report';
 import type { VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import { firstTouched, keyLabel, runKey, tapVerse, wordHits, type OtherSays, type VerseRun } from './helpsModel';
 import { styles as ps } from '../recording/blockStyles';
 import { BibleSheet, type Bible } from './BibleSheet';
 import { useBible } from './useBible';
 import { useClip } from '../audio/useClip';
+import { countAudio } from '../audio/audioTally';
+import { PlayWait } from '../audio/playWait';
 import type { ListenHooks } from '../recording/useListenLoop';
 import { textMissing } from './helpsModel';
 import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
@@ -48,7 +51,7 @@ const verseOf = (row: VerseRow) => keyLabel(row.key.includes(':') ? row.key.slic
 const NOTHING = () => undefined;
 
 /** The chosen Bible (tap to choose another) and Listen, as two amber chips (demo `BibleChips`). */
-export function BibleChips(props: { ctx: Ctx; bible: Bible }) {
+function BibleChips(props: { ctx: Ctx; bible: Bible }) {
   const { bible } = props;
   const listen = useHelpSpot(t('reference.passageText.listen'), t('reference.passageText.listenHelp'), bible.player.toggle);
   if (!bible.option) return null;
@@ -402,17 +405,30 @@ function OtherVoice(props: { ctx: Ctx; o: OtherSays; onFailed: () => void; liste
   const ref = { hash: o.voice!, format: (o.voiceFormat ?? 'm4a') as BlobFile['format'] };
   const { uri, stream } = useStreamedUri(ctx, o.languageId, ref);
   const [wanted, setWanted] = useState(false);
+  /** The tap's wait for sound, begun before the file's link is asked for, so the link's time is part of it (playWait.ts). */
+  const waiting = useRef<PlayWait | null>(null);
   const clip = useClip(ctx.language, [], { ...(uri ? { uri } : {}), ...(props.listen ? { listen: props.listen } : {}) });
   useEffect(() => {
     if (!wanted || !uri) return;
     setWanted(false);
-    clip.toggle();
+    const w = waiting.current;
+    waiting.current = null;
+    if (w) clip.playWaited(w); else clip.toggle();
   }, [wanted, uri]); // eslint-disable-line react-hooks/exhaustive-deps -- plays once the asked-for file has a uri; clip is new on every draw
+  useEffect(() => () => { waiting.current?.end(); waiting.current = null; }, []);
   const press = () => {
     if (uri) { clip.toggle(); return; }
     setWanted(true);
-    stream().catch((e: unknown) => {
-      noteExpected('other language word audio', e);
+    waiting.current?.end();
+    const w = new PlayWait();
+    waiting.current = w;
+    w.link(stream()).catch((e: unknown) => {
+      noteExpected('other language word audio', e, classifyTransferFailure(e));
+      // A play that never got its file: counted as the clip players count one (useClip.ts).
+      countAudio(ctx.language, 'plays');
+      countAudio(ctx.language, 'streamFail');
+      w.end();
+      if (waiting.current === w) waiting.current = null;
       setWanted(false);
       props.onFailed();
     });

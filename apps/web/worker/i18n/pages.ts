@@ -21,7 +21,7 @@ import th from './th.json';
 import tl from './tl.json';
 import zhHans from './zh-Hans.json';
 
-export type PageWords = typeof en;
+type PageWords = typeof en;
 type Area = keyof PageWords;
 
 export const PAGE_CATALOGS: Record<UiLanguage, { [A in Area]?: Partial<PageWords[A]> }> = {

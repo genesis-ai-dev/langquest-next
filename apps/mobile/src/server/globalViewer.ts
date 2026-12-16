@@ -35,13 +35,6 @@ export async function globalViewerDirectory(orgId: string): Promise<
   return { data: data as { id: string; display_name: string | null }[] | null, error };
 }
 
-/** Has this sign-in entered an authenticator code (aal2), and could it? */
-export async function assuranceLevel(): Promise<{ current: string | null; next: string | null }> {
-  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (error) throw error;
-  return { current: data.currentLevel, next: data.nextLevel };
-}
-
 /** The authenticators this account has, verified or not (an unfinished set-up is `unverified`). */
 export async function authenticatorFactors(): Promise<{ id: string; type: string; status: string }[]> {
   const { data, error } = await supabase.auth.mfa.listFactors();

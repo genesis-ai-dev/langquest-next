@@ -7,7 +7,7 @@ describe('My Work, the things gathered around its lead', () => {
   it('reads readiness from the summary\'s four answers, and has no next question once ready', () => {
     expect(readinessFrom({ ready: false, done: [false, false, false, false] })).toMatchObject({ done: 0, step: 1 });
     expect(readinessFrom({ ready: false, done: [true, false, true, true] })).toMatchObject({ done: 3, step: 2 });
-    // Members: any third answer counts as two, the team being more than its admin.
+    // The fourth answer (someone to translate, or an invite out) is read as the summary gives it.
     expect(readinessFrom({ ready: false, done: [true, true, true, false] })).toMatchObject({ done: 3, step: 4 });
     expect(readinessFrom({ ready: true, done: [true, true, true, true] })).toMatchObject({ done: 4, next: null, step: 0 });
   });

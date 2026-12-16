@@ -15,7 +15,8 @@
  * Run by hand it leaves no job run.
  */
 import { createClient } from '@supabase/supabase-js';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { chosenOnIntake, filmName, intakeCode, manifestName, takeInFilms, TUTORIALS_RELEASE, type Film, type IntakeReport } from './tutorialIntakeModel';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
@@ -26,10 +27,11 @@ if (!key || !apiUrl) {
   console.error('SUPABASE_SERVICE_ROLE_KEY and API_URL are required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'tutorial-intake' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'tutorial-intake' ? recordCrashes('tutorial_intake', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 
-const started = Date.now();
 let stopping = false;
 process.once('SIGTERM', () => {
   stopping = true;
@@ -40,7 +42,7 @@ const report: IntakeReport = { languages: 0, films: 0, brought: 0, listed: 0, fa
 
 // A 5xx is the server's trouble, not the film's: the intake tries once again, then stops (serverFailed).
 const failed = (name: string, status: number) => Object.assign(new Error(`${name} ${status}`), { name: `${name}_${status}`, server: status >= 500 });
-const video = (language: string, film: Film) => `${apiUrl}/api/tutorials/${language}/${film.tutorial}/${film.sha256}.mp4`;
+const video = (language: string, film: Pick<Film, 'tutorial' | 'sha256'>) => `${apiUrl}/api/tutorials/${language}/${film.tutorial}/${film.sha256}.mp4`;
 
 let error: unknown;
 try {

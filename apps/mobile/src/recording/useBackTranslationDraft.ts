@@ -9,7 +9,7 @@ import type { Card } from '@langquest-next/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { recorderFaultCode } from './recorderFaultModel';
+import { recorderFaultCode } from '../diagnostics/recorderFaultModel';
 import { parseBackTranslationDraft, withoutPart, withPart, type BackTranslationDraft } from './workspaceModel';
 
 /** A draft that could not be read is never overwritten: writes refuse until it can be. */

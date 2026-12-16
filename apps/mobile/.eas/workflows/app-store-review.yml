@@ -32,18 +32,28 @@ concurrency:
 
 defaults:
   tools:
-    node: '24.22.3'
+    node: '24.23.0'
 
 jobs:
+  # `action` says what the run did (wait, submit, none, held, no-key, ...):
+  # the ops dashboard reads the newest one, so a build that waits for this
+  # step's next run is not called stuck (apps/admin/src/sources/pipeline.ts).
+  # A failed run keeps its exit code, and its job fails.
   review_ios:
     name: Send to App Review when no review is open
     environment: production
+    outputs:
+      action: ${{ steps.review.outputs.action }}
     steps:
       - uses: eas/checkout
-      - name: Send the newest build to App Review, or let it wait in TestFlight
+      - id: review
+        name: Send the newest build to App Review, or let it wait in TestFlight
         run: |
           cd ../..
-          node scripts/app-store-review.mjs
+          code=0
+          node scripts/app-store-review.mjs --action-file /tmp/app-store-action || code=$?
+          set-output action "$(cat /tmp/app-store-action 2>/dev/null || echo failed)"
+          exit $code
   review_android:
     name: Send to Play production review when nothing is in review
     environment: production

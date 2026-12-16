@@ -64,12 +64,12 @@ export const findYourWayAround: Tutorial = {
       part: (page) => tab(page, 'Me'),
       say: 'Tap Me.',
       tap: true,
-      until: (page) => button(page, /^More settings/).waitFor({ timeout: 30_000 }),
+      until: (page) => id(page, 'me-account').waitFor({ timeout: 30_000 }),
       stay: 0.8
     },
     {
       screen: 'settings_home',
-      part: (page) => [button(page, /Name, email and password$/), button(page, /^More settings/)],
+      part: (page) => [id(page, 'me-account'), button(page, /^Sync and offline/)],
       say: 'Me has your name, what this phone keeps for when there is no internet, and your settings.'
     },
     {

@@ -13,19 +13,18 @@ import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
-import { Chip, SectionLabel } from '../ui/kit';
+import { Chip, SectionLabel, ChoiceCard, Question, QuietLink } from '../ui/kit';
 import { HelpRow } from '../helpMode/helpBadge';
 import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
 import { FindBiblePage, FindWaysPage, NumberingChosenPage, NumberingContext, NumberingListPage, QuizPage, WhyNumberingPage, type NumberingChoice } from './NumberingStep';
 import { factsOf, numberingsWait } from './numberingGuide';
-import { ChoiceCard, Question, QuietLink } from '../admin/admin';
 import { space } from '../ui/theme';
 import { emptyLine, WAY_ITEMS, type WayRow } from './model';
 import { LessonSheet, PreviewSheet, WayCard } from './parts';
 import type { useTranslate } from './useTranslate';
 
-export type Translate = ReturnType<typeof useTranslate>;
+type Translate = ReturnType<typeof useTranslate>;
 
 /** The question on screen, one page at a time. `lang` names the language ("Hadiyya"). */
 export function TranslateQuestion(props: { ctx: Ctx; t: Translate; lang: string; canMake: boolean; onMake: () => void }) {

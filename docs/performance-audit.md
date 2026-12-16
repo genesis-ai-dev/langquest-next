@@ -414,6 +414,19 @@ bump the revision once per batch instead of once per event
   woke each of the app's three sync schedulers (organization, language,
   hand-over) once, and nothing woke while it was on.
 
+- **A network rejoined behind another app (fixed 2026-11-30).** Android
+  blocks a background app's network and tells it there is none; back in
+  front it says only that the block lifted, which expo-network does not pass
+  on. A phone that left and rejoined Wi-Fi from its settings came back to
+  LangQuest saying Offline until the next network change: no sync, and Share
+  nearby's radios on as if offline. The app now keeps one copy of the
+  network state (`apps/mobile/src/sync/osNetwork.ts`) and reads it again
+  when it comes back in front, on Sync now, and every 30 seconds while it
+  says offline in front: a local call, no request, and no timer while
+  online. On the Android emulator (API 36), rejoining Wi-Fi from its
+  settings twice brought LangQuest back online within six seconds each time;
+  before, it stayed Offline for over eight minutes.
+
 - **Reading people's names (fixed 2026-10-13).** The app read `profiles`
   with no filter and left the row policy (`profile_visible`) to choose, so
   every read ran a membership join for every profile on the server. The UI

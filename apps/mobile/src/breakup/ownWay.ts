@@ -114,7 +114,7 @@ export interface Drawn {
 }
 
 /** What is drawn, kept on this phone until Done (useDraft, decision 127). Empty: nothing changed. */
-export interface OwnWayDraft {
+interface OwnWayDraft {
   starts: At[];
   names: Record<At, string>;
 }

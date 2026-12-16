@@ -1,6 +1,9 @@
 import CoreBluetooth
 import Foundation
 
+/** How long a start asked of Core Bluetooth may go without an answer before it counts as failed. */
+private let startMs: Int64 = 10_000
+
 /**
  * Find on an iPhone (docs/nearby-sync-plan.md 5.12, and section 7's phase 5): an advert holding one
  * service UUID worked out from `kFind` and a rotating salt, and nothing else, since Core Bluetooth
@@ -9,7 +12,9 @@ import Foundation
  * filter, matched here against every key in `scanKeys`, so that only teammates and the salts of
  * adverts of this form go up. No name, no manufacturer or service data, and no fixed UUID anywhere.
  * Rotation stops the advert, swaps the GATT service and advertises under a new salt, on a jittered
- * period from JavaScript, and waits while a pipe that passed its opening holds the salt.
+ * period from JavaScript, and waits while a pipe that passed its opening holds the salt. One start
+ * is asked of Core Bluetooth at a time (`starting`), so each answer is its own start's: a new name
+ * or a rotation that comes due meanwhile waits for it.
  *
  * Neither manager exists until `askPermission` or `startFind`, since making one shows the Bluetooth
  * prompt. Every call and callback runs on `queue`. `kFind` and the scan keys live here only while
@@ -34,8 +39,17 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
   /** Every `r` given under the current salt: a mask is never used twice. */
   private var usedR = Set<String>()
   private var advertising = false
-  private var pendingSalt: [UInt8]?
-  private var pendingDone: ((Bool) -> Void)?
+  /** What a start asked of Core Bluetooth is for: a rotation's new salt, with what waits on it, or a new name under the same salt (`update`). */
+  private enum Start {
+    case rotation(salt: [UInt8], done: (Bool) -> Void)
+    case rename
+  }
+  /** The one start whose answer has not come. No other is asked for until it has, so an answer is never read as another's. */
+  private var starting: Start?
+  /** Ends a start whose answer never came (`startMs`). */
+  private var startLate: DispatchWorkItem?
+  /** A new name came while a start was under way: it goes on the air once that one has its answer. */
+  private var renameDue = false
   private var saltHeld = false
   private var rotationDue = false
   private var rotating = false
@@ -118,6 +132,8 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     if p.state != .poweredOn {
       advertising = false
       rotating = false
+      // The answer to a start under way will not come: what waits on it hears no, and Bluetooth going off says its own code.
+      dropStart()
       pipes.lost()
     }
     radioChanged()
@@ -164,9 +180,9 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
   }
 
   /**
-   * On `queue`. Keeps a new payload and `r`, never a new salt. An iPhone sends no scan response
-   * (phase 5), so nothing changes on the air; an `r` already given under this salt is skipped, as
-   * the Kotlin skips it.
+   * On `queue`. Keeps a new payload and `r`, never a new salt, and puts the new scan response on the air as the advert's
+   * name (`FindCodec.nameOf`, 2026-11-30), as the Kotlin puts a new one in its scan response: an iPhone cannot send a
+   * scan response of its own. An `r` already given under this salt is skipped, as the Kotlin skips it.
    */
   func update(payload: [UInt8], r: [UInt8]) throws {
     if kFind == nil { throw NearbyError(NearbyCode.FIND_NOT_RUNNING, "Find is not running") }
@@ -174,6 +190,22 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     self.payload = payload
     if salt != nil && !usedR.insert(Bytes.hex(r)).inserted { return }
     self.r = r
+    renameNow()
+  }
+
+  /**
+   * On `queue`. The current name on the air under the current salt: the advert goes off and on again. While a start is
+   * under way (a rotation's, which carries the name it finds as it starts, or an earlier name's) it waits for that
+   * start's answer, so two starts never wait on Core Bluetooth at once.
+   */
+  private func renameNow() {
+    guard let key = kFind, let s = salt, let p = peripheral, p.state == .poweredOn else { return }
+    if rotating || starting != nil {
+      renameDue = true
+      return
+    }
+    p.stopAdvertising()
+    beginStart(p, .rename, key, s)
   }
 
   /** On `queue`. While held, rotation waits; once released, a rotation that came due runs at once. */
@@ -205,9 +237,6 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     matcher?.clear()
     matcher = nil
     salt = nil
-    pendingSalt = nil
-    let pending = pendingDone
-    pendingDone = nil
     usedR.removeAll()
     heardResponses.removeAll()
     formSaltsAt.removeAll()
@@ -218,7 +247,7 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     rotating = false
     scanHeld = false
     offSaid = false
-    pending?(false)
+    dropStart()
   }
 
   /** On `queue`. The key a pipe to a phone heard under `scanKeys[scan]` is opened with. */
@@ -250,32 +279,80 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
       }
       self.salt = newSalt
       self.usedR = [Bytes.hex(self.r)]
-      self.pendingSalt = newSalt
-      self.pendingDone = done
-      p.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, newSalt)))]])
+      self.beginStart(p, .rotation(salt: newSalt, done: done), key, newSalt)
     }
   }
 
+  /** On `queue`. Asks Core Bluetooth to advertise under the salt `s`, with the name of now, and keeps what its answer is for. */
+  private func beginStart(_ p: CBPeripheralManager, _ what: Start, _ key: [UInt8], _ s: [UInt8]) {
+    starting = what
+    // The advert reads the payload and `r` of now, so no newer name waits.
+    renameDue = false
+    startLate?.cancel()
+    startLate = after(startMs) { [weak self] in self?.startEnded(ok: false) }
+    p.startAdvertising(advertisement(key, s))
+  }
+
+  /** On `queue`. Forgets the start under way with no word to JavaScript: Find stopped, or Bluetooth went off. What waited on a rotation hears no. */
+  private func dropStart() {
+    let waiting = starting
+    starting = nil
+    startLate?.cancel()
+    startLate = nil
+    renameDue = false
+    if case let .rotation(_, done)? = waiting { done(false) }
+  }
+
+  /**
+   * The advert under `salt`: its id, and as its name the scan response an Android sends in a second UUID
+   * (`FindCodec.nameOf`, 2026-11-30), under the current `r` and payload.
+   */
+  private func advertisement(_ key: [UInt8], _ salt: [UInt8]) -> [String: Any] {
+    [
+      CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, salt)))],
+      CBAdvertisementDataLocalNameKey: FindCodec.nameOf(FindCodec.scanResponse(key, salt, r, payload)),
+    ]
+  }
+
   func peripheralManagerDidStartAdvertising(_ p: CBPeripheralManager, error: Error?) {
-    rotating = false
-    let done = pendingDone
-    let started = pendingSalt
-    pendingDone = nil
-    pendingSalt = nil
-    guard error == nil, kFind != nil, let s = started else {
-      advertising = false
-      if kFind == nil {
-        p.stopAdvertising()
-      } else {
+    // Find stopped while this start was on its way: the advert it began goes off.
+    if kFind == nil { return p.stopAdvertising() }
+    startEnded(ok: error == nil)
+  }
+
+  /**
+   * On `queue`. The answer to the one start under way, or its time running out with none. An answer with no start
+   * waiting (one that came after its time) says nothing. Then whatever waited on this start runs: a rotation that came
+   * due, else a newer name.
+   */
+  private func startEnded(ok: Bool) {
+    guard let what = starting else { return }
+    starting = nil
+    startLate?.cancel()
+    startLate = nil
+    switch what {
+    case .rename:
+      // A new name under the same salt: no rotation waits on it. One that would not start leaves the next `update` to try.
+      advertising = ok
+    case let .rotation(started, done):
+      rotating = false
+      guard ok else {
+        advertising = false
         events?.findError(NearbyCode.ADVERTISE_FAILED)
+        return done(false)
       }
-      done?(false)
-      return
+      advertising = true
+      events?.salt(Bytes.b64url(started))
+      scheduleRotation()
+      done(true)
     }
-    advertising = true
-    events?.salt(Bytes.b64url(s))
-    scheduleRotation()
-    done?(true)
+    // `done` may have stopped Find.
+    if kFind == nil { return }
+    if rotationDue && !saltHeld {
+      rotateNow()
+    } else if renameDue {
+      renameNow()
+    }
   }
 
   private func stopAdvert() {
@@ -292,19 +369,20 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
   /** A new salt: the advert stops, the GATT service is swapped, and the advert starts again under the new salt. */
   private func rotateNow() {
     if kFind == nil || rotating { return }
-    if saltHeld {
+    // Held by a pipe, or a new name's start is under way: releasing the salt, or that start's answer, runs it.
+    if saltHeld || starting != nil {
       rotationDue = true
       return
     }
     rotationDue = false
-    if !advertising { return }
+    // Also after a new name that would not start: a new salt is the next try, and a rotation is never left unscheduled.
     stopAdvert()
     startSet(newSalt()) { [weak self] ok in self?.advertFailed(ok) }
   }
 
-  /** A new salt's advert did not start while Find still runs: JavaScript hears it. */
+  /** A new salt's advert did not start while Find still runs and Bluetooth is on: JavaScript hears it. Bluetooth going off says its own code. */
   private func advertFailed(_ ok: Bool) {
-    if !ok && kFind != nil { events?.findError(NearbyCode.ADVERTISE_FAILED) }
+    if !ok && kFind != nil && peripheral?.state == .poweredOn { events?.findError(NearbyCode.ADVERTISE_FAILED) }
   }
 
   // ---- scanning ------------------------------------------------------------------
@@ -345,15 +423,16 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     guard let m = matcher else { return }
     guard let services = ad[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID], !services.isEmpty else { return }
     let uuids = services.map { [UInt8]($0.data) }
-    let other = ad[CBAdvertisementDataLocalNameKey] != nil
-      || ad[CBAdvertisementDataManufacturerDataKey] != nil
+    // An iPhone's name is its scan response (`FindCodec.nameOf`, 2026-11-30); anything else besides the UUIDs is not this form.
+    let name = ad[CBAdvertisementDataLocalNameKey] as? String
+    let other = ad[CBAdvertisementDataManufacturerDataKey] != nil
       || !((ad[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data])?.isEmpty ?? true)
       || !((ad[CBAdvertisementDataSolicitedServiceUUIDsKey] as? [CBUUID])?.isEmpty ?? true)
       || !((ad[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID])?.isEmpty ?? true)
     let connectable = (ad[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
     let peer = p.identifier.uuidString
-    switch m.hear(uuids, otherData: other) {
-    case let .match(scan, salt, response):
+    switch m.hear(uuids, otherData: other, name: name) {
+    case let .match(scan, salt, response, viaName):
       keep(p)
       let saltText = Bytes.b64url(salt)
       let rText = Bytes.b64url(response.r)
@@ -371,6 +450,7 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
         "connectable": connectable,
         "rssi": rssi.intValue,
         "scan": scan,
+        "viaName": viaName,
       ])
     case let .advert(scan, salt):
       keep(p)

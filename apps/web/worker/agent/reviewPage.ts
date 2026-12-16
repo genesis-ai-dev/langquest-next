@@ -5,7 +5,8 @@ import { fill, languageChoices, pageWords } from '../i18n/pages';
  * `/r/<code>`: the page someone opens from a shared review link
  * (decisions.md 72, links.ts). No account, no app, nothing else on screen:
  * listen, say something at the moment it matters (as many voice clips as
- * needed, each pinned to where the audio was), choose looks good or needs
+ * needed, each pinned to where the audio was, and to one of the part's verses
+ * and some words if the reviewer likes), choose looks good or needs
  * changes, and send under any name, which this browser remembers. Built for
  * a phone on a weak connection: one small page, audio streamed card by
  * card, clips recorded as MP4 where the browser can and otherwise as 16 kHz
@@ -50,8 +51,13 @@ button:disabled { opacity: .45; }
 .say { width: 100%; min-height: 64px; margin-top: 14px; border-radius: 16px; font-size: 19px; }
 .say.on { background: var(--red); border-color: var(--red); color: #fff; }
 .clips { list-style: none; margin: 10px 0 0; padding: 0; }
-.clips li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.clips li { padding: 6px 0 10px; border-top: 1px solid var(--line); }
 .clips li:first-child { border-top: 0; }
+.clips .head { display: flex; align-items: center; gap: 8px; }
+.verses { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
+.verses button { min-width: 48px; border-radius: 24px; padding: 0 14px; }
+.verses button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.clips textarea { min-height: 52px; }
 .clips .at { flex: 1; text-align: left; border: 0; background: none; padding: 0 4px; min-height: 48px; }
 .clips .x { width: 48px; padding: 0; color: var(--muted); }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -132,7 +138,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 let browserId = store.get('lq-review-browser'); if (!browserId) { browserId = rid(); store.set('lq-review-browser', browserId); }
 let outcome = null, submissionId = rid(), player = null;
-/** { blob, atMs, durationMs, url } — kept in the page until Send. */
+/** { blob, atMs, durationMs, url, verses, verse, text } — kept in the page until Send; verses are those of the part it is on. */
 let clips = [];
 
 function say(text, tone) { const o = $('out'); o.textContent = ''; if (!text) return; const p = document.createElement('p'); p.className = 'notice ' + (tone || ''); p.textContent = text; o.append(p); }
@@ -178,6 +184,13 @@ function makePlayer(cards) {
   const api = {
     get playing() { return playing; },
     now,
+    /** The verses of the part a moment is in, as the server finds that part (core partAt). */
+    versesAt(ms) {
+      if (!total) return cards[0].verses || [];
+      let start = 0;
+      for (let n = 0; n < cards.length; n++) { const end = start + Math.max(0, cards[n].durationMs || 0); if (ms < end || n === cards.length - 1) return cards[n].verses || []; start = end; }
+      return [];
+    },
     play() { playing = true; setIcon(); audio.play().catch(() => { playing = false; setIcon(); say(T('tapPlayAgain'), 'red'); }); },
     pause() { playing = false; setIcon(); audio.pause(); },
     seek(ms) {
@@ -217,7 +230,8 @@ $('say').addEventListener('click', async () => {
     if (durationMs < 600) return; // a slip of the thumb
     try {
       const blob = MP4 ? raw : await toWav(raw);
-      clips.push({ blob, atMs: clipAt, durationMs, url: URL.createObjectURL(blob) });
+      const verses = player ? player.versesAt(clipAt) : [];
+      clips.push({ blob, atMs: clipAt, durationMs, url: URL.createObjectURL(blob), verses, verse: verses.length === 1 ? verses[0] : null, text: '' });
       clips.sort((a, b) => a.atMs - b.atMs);
       drawClips();
     } catch { say(T('clipNotKept'), 'red'); }
@@ -234,12 +248,29 @@ function drawClips() {
   const marks = $('marks'); marks.textContent = '';
   clips.forEach((c, n) => {
     const li = document.createElement('li');
+    const head = document.createElement('div'); head.className = 'head';
     const at = document.createElement('button'); at.type = 'button'; at.className = 'at';
     at.textContent = T('clipAt', { at: fmt(c.atMs), seconds: String(Math.max(1, Math.round(c.durationMs / 1000))) });
     at.addEventListener('click', () => { if (player) player.seek(c.atMs); new Audio(c.url).play().catch(() => {}); });
     const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', T('removeClip', { at: fmt(c.atMs) }));
     x.addEventListener('click', () => { URL.revokeObjectURL(c.url); clips.splice(n, 1); drawClips(); });
-    li.append(at, x); list.append(li);
+    head.append(at, x); li.append(head);
+    // The part's verses: a tap puts the clip on that verse, a second tap on the whole part again.
+    if (c.verses.length) {
+      const row = document.createElement('div'); row.className = 'verses';
+      for (const v of c.verses) {
+        const name = v.slice(v.indexOf(':') + 1);
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+        b.setAttribute('aria-label', T('verse', { verse: name })); b.setAttribute('aria-pressed', String(c.verse === v));
+        b.addEventListener('click', () => { c.verse = c.verse === v ? null : v; drawClips(); });
+        row.append(b);
+      }
+      li.append(row);
+    }
+    const words = document.createElement('textarea'); words.maxLength = 4000; words.value = c.text;
+    words.placeholder = T('commentPlaceholder'); words.setAttribute('aria-label', T('clipComment', { at: fmt(c.atMs) }));
+    words.addEventListener('input', () => { c.text = words.value; });
+    li.append(words); list.append(li);
     if (player && player.total) { const m = document.createElement('span'); m.style.left = (100 * c.atMs / player.total) + '%'; marks.append(m); }
   });
 }
@@ -282,7 +313,8 @@ $('form').addEventListener('submit', async (e) => {
   if (!name) { say(T('nameFirst'), 'red'); $('ask-name').hidden = false; $('name').focus(); return; }
   $('send').disabled = true;
   try {
-    const voiceNotes = [];
+    // A clip on a verse or with words is a note on its part (decisions 2026-12-03); a bare clip stays a voice note at its moment.
+    const voiceNotes = [], notes = [];
     for (let n = 0; n < clips.length; n++) {
       say(T('sendingClip', { n: String(n + 1), total: String(clips.length) }));
       const c = clips[n];
@@ -292,12 +324,14 @@ $('form').addEventListener('submit', async (e) => {
         if (!up.ok) throw new Error(T('clipDidNotSend'));
         c.uploaded = body.voiceNote;
       }
-      voiceNotes.push({ ...c.uploaded, durationMs: c.durationMs, atMs: c.atMs });
+      const text = c.text.trim();
+      if (c.verse || text) notes.push({ on: { kind: 'part', atMs: c.atMs, ...(c.verse ? { verse: c.verse } : {}) }, ...(text ? { text } : {}), voiceNote: { ...c.uploaded, durationMs: c.durationMs } });
+      else voiceNotes.push({ ...c.uploaded, durationMs: c.durationMs, atMs: c.atMs });
     }
     say(T('sending'));
     const comment = $('comment').value.trim();
     const res = await fetch(API + '/reviews', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ outcome, name, browserId, submissionId, ...(comment ? { comment } : {}), ...(voiceNotes.length ? { voiceNotes } : {}) }) });
+      body: JSON.stringify({ outcome, name, browserId, submissionId, ...(comment ? { comment } : {}), ...(voiceNotes.length ? { voiceNotes } : {}), ...(notes.length ? { notes } : {}) }) });
     const body = await res.json();
     if (!res.ok) throw new Error(T('answerDidNotSend'));
     store.set('lq-review-name', name);

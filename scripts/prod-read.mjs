@@ -23,6 +23,7 @@
 //   npm run prod:read -- --logs app-store-api path=v1/apps/{app}/betaFeedbackCrashSubmissions
 //   npm run prod:read -- --logs app-store-report name="App Crashes"
 //   npm run prod:read -- --logs r2-blobs keys='["org/stream/<sha256>.m4a"]'
+//   npm run prod:read -- --logs bible-brain path=/bibles raw=true language_code=swh
 //   npm run prod:read -- --logs                     (lists every source)
 //
 // Who it reads as comes from where it runs:

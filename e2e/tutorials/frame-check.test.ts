@@ -11,7 +11,7 @@ const film = {
   said: [
     { t: 1.2, seconds: 3, words: "Here's how to record a passage." },
     { t: 1.3, seconds: 0.2, words: 'Too close to the last to look at again.' },
-    { t: 9, seconds: 4, words: 'Tap Record.' }
+    { t: 9, seconds: 4, words: 'Tap Record.', lit: 'Record' }
   ]
 };
 
@@ -20,7 +20,7 @@ describe('the frame check', () => {
     expect(stillsOf(film)).toEqual([
       { t: 0.5, says: '' },
       { t: 2.7, says: "Here's how to record a passage." },
-      { t: 11, says: 'Tap Record.' },
+      { t: 11, says: 'Tap Record.', lit: 'Record' },
       { t: 20.8, says: '' }
     ]);
     expect(promptOf('Grabar un pasaje', 'es')).toContain('with the app in Spanish');
@@ -76,7 +76,9 @@ describe('the frame check', () => {
     expect(content[0]!.text).toContain('"Record a passage", with the app in English');
     expect(content.filter((c) => c.type === 'image')).toHaveLength(4);
     expect(content.find((c) => c.type === 'image')!.source).toEqual({ type: 'base64', media_type: 'image/jpeg', data: Buffer.from('still at 0.5').toString('base64') });
-    expect(content.map((c) => c.text).filter(Boolean)).toContain('Still 3, at 0:11. The voice says: "Tap Record."');
+    // With the part the film made sure was lit, where it did: Claude took a lit purple button for no light at all.
+    expect(content.map((c) => c.text).filter(Boolean)).toContain('Still 3, at 0:11. The voice says: "Tap Record." Lit: "Record".');
+    expect(content.map((c) => c.text).filter(Boolean)).toContain('Still 2, at 0:02. The voice says: "Here\'s how to record a passage."');
     expect(checked.map((s) => s.problems.length)).toEqual([0, 1, 0, 0]);
     expect(checked[1]!.boxes).toEqual([[0.25, 0.1, 0.5, 0.05]]);
     expect(readdirSync(path.join(folder, 'check'))).toEqual(['02.jpg']);

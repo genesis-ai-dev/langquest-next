@@ -212,13 +212,13 @@ function nearbyView(d) {
   if (!d) return null;
   const n = (x) => Number(x) || 0;
   const orgs = d.orgs || [];
-  const on = orgs.filter((o) => o.nearby).length, quiet = orgs.filter((o) => o.open).length;
+  const on = orgs.filter((o) => o.nearby).length;
   if (!on && !n(d.installs)) return null;
   const s = d.screen || {}, o = d.open || {}, c = d.deliver || {}, r = d.refusals || {};
   const t = nearbyTotals(d);
   const met = (pct) => (pct === null ? '' : ', ' + pct + '% synced with a teammate');
   return [
-    { n: on, label: quiet ? 'organizations with nearby, ' + quiet + ' sharing while open' : 'organizations with nearby' },
+    { n: on, label: 'organizations with nearby' },
     { n: n(d.installs), label: 'phones used it' },
     { n: n(s.rooms), label: 'times Share nearby ran' + met(t.screenSynced) },
     { n: n(o.runs), label: 'times it ran while open' + met(t.openSynced) },
@@ -428,6 +428,7 @@ document.addEventListener('click', (e) => {
     if (!t) return false;
     t.click();
     const again = document.querySelector('#card-' + v.id + ' [data-' + attr + '="' + tab + '"]') || t;
+    holdFree();
     again.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     again.focus({ preventScroll: true });
     return true;
@@ -440,7 +441,8 @@ function issueCounts() {
   const d = okData(results, 'userissues');
   if (!d) return null;
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
-  const ways = (d.issues || []).map((r) => issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null));
+  const claims = mineClaims();
+  const ways = (d.issues || []).map((r) => claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims));
   return { d, count: issueTabs(ways, null).count };
 }
 PAGE_BLOCKS.userissues = () => {

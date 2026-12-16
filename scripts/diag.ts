@@ -8,7 +8,7 @@
 //   npm run diag -- inbox <org>                          push delivery for one organization (counts and ages)
 //   npm run diag -- v2                                   the v2 import, per project
 //   npm run diag -- error <E-XXXXXX>
-//   npm run diag -- timeline <installId> [--days 2]
+//   npm run diag -- timeline <installId> [--days 2] [--limit 500]
 //   npm run diag -- feedback [--days 30] [--install <id>] [--shot <feedbackId>] [--picture <feedbackId>] [--voice <feedbackId>]
 //   npm run diag -- --hosted …    the same against the hosted database
 //
@@ -22,8 +22,8 @@
 // (scripts/diag-access.sh puts it there once).
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { REDUCER_VERSION } from '../packages/core/src/index';
-import { buildLabel, jobSignals, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from './diagSignals';
+import { LINES_VERSION, REDUCER_VERSION } from '../packages/core/src/index';
+import { batteryWords, buildLabel, jobSignals, notAPerson, OPEN_WAIT_HELD, OPEN_WAIT_RESTS, signals, throughput, type InstallSummary, type JobStat, type Member, type LanguageHealth, type NearbyBatteryField, type NearbyCopyField, type NearbyLibraryField, type RpcStat } from '../server/diagSignals';
 
 if (process.argv.includes('--hosted')) {
   const rest = process.argv.slice(1).filter((a) => a !== '--hosted');
@@ -81,6 +81,12 @@ function resolve(orgText: string, langText: string): { org: Found; lang: Found }
 const mb = (b?: number | null) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : '0');
 const s = (ms?: number | null) => (ms ? `${(ms / 1000).toFixed(1)} s` : '-');
 
+/** What sharing cost the battery on runs that stayed on battery (2026-11-30), when any did; '' when none. */
+function battery(x: Partial<Record<NearbyBatteryField, number>>): string {
+  const words = batteryWords(x);
+  return words ? `; used ${words}` : '';
+}
+
 /** Library documents taken from teammates and library files moved nearby (2026-11-24), when there were any; '' when none. */
 function library(x: Partial<Record<NearbyLibraryField | 'libTheirs', number>>): string {
   const n = (k: NearbyLibraryField | 'libTheirs') => x[k] ?? 0;
@@ -103,15 +109,30 @@ function copies(x: Partial<Record<NearbyCopyField, number>>): string {
   return `; joins granted ${n('granted')}, the newest work after the copy ${n('exchanged')}${why}${took}${n('copyParts') ? `; copy parts given ${n('copyParts')}, refused ${n('copyNos')}` : ''}`;
 }
 
+/**
+ * The profile ids that are our own accounts (`diag.our_accounts()`, ops.watch_ignored: the store
+ * review account, Claude's test account), so a report marks their phones ("Who hit it",
+ * docs/diagnostics.md). Empty on a database without the function.
+ */
+function ourAccounts(): Set<string> {
+  try {
+    return new Set(query<string[]>(`select coalesce(jsonb_agg(a), '[]') from diag.our_accounts() a`));
+  } catch {
+    return new Set();
+  }
+}
+
 function report(orgText: string, langText: string): void {
   const { org, lang } = resolve(orgText, langText);
   const days = flag('days', '14')!;
-  const vars = { org: org.org_id, lang: lang.language_id!, since: `${Number(days)} days`, install: flag('install') ?? '' };
-  const health = query<LanguageHealth>(`select diag.language_health(:'org', :'lang', ${REDUCER_VERSION})`, vars);
+  const install = flag('install') ?? '';
+  const vars = { org: org.org_id, lang: lang.language_id!, since: `${Number(days)} days`, install };
+  const health = { ...query<LanguageHealth>(`select diag.language_health(:'org', :'lang', ${REDUCER_VERSION})`, vars), linesVersion: LINES_VERSION };
   const members = query<Member[]>(`select coalesce(jsonb_agg(m), '[]') from diag.members(:'org', :'lang') m`, vars);
   const summary = query<Record<string, InstallSummary>>(`select diag.summary(:'org', :'lang', :'since'::interval, nullif(:'install', ''))`, vars);
   const rpc = query<RpcStat[]>(`select coalesce(jsonb_agg(r), '[]') from diag.rpc_stats() r`);
-  const found = [...signals(health, members, summary, rpc), ...jobSignals(jobStats('2 days'))];
+  const ours = ourAccounts();
+  const found = [...signals(health, members, summary, rpc, { install: install || null, ours }), ...jobSignals(jobStats(`${Number(days)} days`))];
   if (asJson) {
     console.log(JSON.stringify({ org, language: lang, health, members, summary, rpc, signals: found }, null, 2));
     return;
@@ -124,12 +145,13 @@ function report(orgText: string, langText: string): void {
   const snap = health.snapshots.find((x) => x.reducerVersion === REDUCER_VERSION);
   out.push('', '## Language stream', '',
     `- ${health.events.events} events (${health.events.events7d} in 7 days), last at ${health.events.lastEventAt ?? 'never'}`,
-    `- snapshot for reducer ${REDUCER_VERSION}: ${snap ? `seq ${snap.seq}, ${snap.tail} behind, ${mb(snap.bytes)}, made ${snap.createdAt}` : 'none'}`,
+    `- snapshot for reducer ${REDUCER_VERSION}: ${snap ? `seq ${snap.seq}, ${snap.tail} behind, ${mb(snap.bytes)}, made ${snap.createdAt}, cut ${snap.units ?? '?'} rows` : 'none'}`,
+    `- passage lines for LINES_VERSION ${LINES_VERSION}: ${health.lines?.[String(LINES_VERSION)] ? `seq ${health.lines[String(LINES_VERSION)]!.seq}, ${health.lines[String(LINES_VERSION)]!.passages} passages` : 'none'}; last projected ${health.projectedAt ?? 'never'}${health.projectedSeq ? ` (seq ${health.projectedSeq})` : ''}`,
     `- audio: ${health.blobs.count} files, ${mb(health.blobs.bytes)} (largest ${mb(health.blobs.maxBytes)})`,
     `- roles: ${Object.entries(health.roles).map(([r, n]) => `${r} ${n}`).join(', ') || 'none'}`);
   out.push('', '## Members', '', '| profile | roles | last event here | installs with diagnostics |', '|---|---|---|---|');
   for (const m of members) out.push(`| ${m.profile_id} | ${m.roles} | ${m.last_event_at ?? 'never'} | ${m.installs?.join(', ') ?? 'none'} |`);
-  for (const [install, x] of Object.entries(summary)) out.push(...installLines(install, x));
+  for (const [id, x] of Object.entries(summary)) out.push(...installLines(id, x, ours));
   if (rpc.length) {
     out.push('', '## Server RPCs (all orgs, since stats reset)', '', '| rpc | calls | mean ms | max ms | rows/call |', '|---|---|---|---|---|');
     for (const r of rpc) out.push(`| ${r.rpc} | ${r.calls} | ${r.mean_ms} | ${r.max_ms} | ${r.rows_per_call} |`);
@@ -176,13 +198,14 @@ function phoneLine(c: Record<string, string | undefined>): string {
 }
 
 /** One install's section of a report: what it recorded, in the order support reads it. */
-function installLines(install: string, x: InstallSummary & { roles?: string; languages?: Record<string, number> | null }): string[] {
+function installLines(install: string, x: InstallSummary & { roles?: string; languages?: Record<string, number> | null }, ours: ReadonlySet<string> = new Set()): string[] {
   const c = x.context;
+  const who = notAPerson(x, ours);
   const out = ['', `## Install ${install}`, '',
-    `profile ${x.profileId}${x.roles ? ` (${x.roles})` : ''} · ${phoneLine(c)} · last seen ${x.lastSeen}`];
+    `profile ${x.profileId}${x.roles ? ` (${x.roles})` : ''} · ${phoneLine(c)} · last seen ${x.lastSeen}${who ? ` · not a person in the field: ${who}` : ''}`];
   if (x.languages) out.push(`- languages recorded: ${Object.entries(x.languages).map(([l, n]) => `${l} (${n})`).join(', ')}`);
   if (x.sync) {
-    out.push(`- sync: ${x.sync.count} recorded, p50 ${s(x.sync.p50Ms)}, p95 ${s(x.sync.p95Ms)}; network ${s((x.sync.pullNetMs ?? 0) + (x.sync.pushNetMs ?? 0))} vs phone ${s(x.sync.applyMs)}; pulled ${x.sync.pulled ?? 0}; outcomes ${JSON.stringify(x.sync.outcomes ?? {})}`);
+    out.push(`- sync: ${x.sync.count} recorded, ${x.sync.okCount ?? '?'} reached the server: p50 ${s(x.sync.p50Ms)}, p95 ${s(x.sync.p95Ms)}; network ${s((x.sync.pullNetMs ?? 0) + (x.sync.pushNetMs ?? 0))} vs phone ${s(x.sync.applyMs)} (phone-bound ${x.sync.phoneBound ?? '?'}, link-bound ${x.sync.linkBound ?? '?'}); pushed ${x.sync.pushed ?? 0}, pulled ${x.sync.pulled ?? 0}; outcomes ${JSON.stringify(x.sync.outcomes ?? {})}${x.sync.repeats ? `, ${x.sync.repeats} repeats unrecorded` : ''}`);
     const rej = Object.entries(x.sync.rejectedBy ?? {}).filter(([, n]) => n);
     if (rej.length) out.push(`- rejected: ${rej.map(([k, n]) => `${k} ${n}`).join(', ')}`);
     if (x.sync.errorCodes) out.push(`- sync errors: ${Object.entries(x.sync.errorCodes).map(([k, n]) => `${k} ×${n}`).join(', ')}`);
@@ -197,22 +220,26 @@ function installLines(install: string, x: InstallSummary & { roles?: string; lan
     const fails = Object.entries(t).filter(([k, n]) => k.startsWith('fail') && n).map(([k, n]) => `${k.slice(4)} ${n}`);
     out.push(`- ${what}: ${t.count} files, ${mb(t.bytes)}, ${rate ? `${(rate / 1024).toFixed(1)} KB/s` : '-'}; sign ${s(t.signMs)}, network ${s(t.fetchMs)}, verify ${s(t.verifyMs)}; slowest ${s(t.maxMs)}${fails.length ? `; failed: ${fails.join(', ')}` : ''}`);
   }
-  if (x.load) out.push(`- open: p50 ${s(x.load.p50Ms)}, p95 ${s(x.load.p95Ms)}, up to ${x.load.maxEvents} events; read ${s(x.load.readMs)}, fold ${s(x.load.foldMs)}; folds by reason ${JSON.stringify(x.load.reasons ?? {})}`);
-  if (x.checkpoints) out.push(`- checkpoints: ${x.checkpoints.count}, p95 ${s(x.checkpoints.p95Ms)}, up to ${x.checkpoints.maxKb ?? '?'} KB`);
-  for (const o of x.opens ?? []) out.push(`- first pull of ${o.streamId}${o.cold === 'yes' ? ' (cold)' : ''}: ${s(o.ms)} over ${o.syncs ?? '?'} syncs, snapshot ${s(o.snapshotMs)}, at ${o.at}`);
+  if (x.load) out.push(`- open: ${x.load.count} opens, p50 ${s(x.load.p50Ms)}, p95 ${s(x.load.p95Ms)}, up to ${x.load.maxEvents ?? '?'} events, ${x.load.fromScratch ?? 0} with no checkpoint; read ${s(x.load.readMs)}, fold ${s(x.load.foldMs)}; folds by reason ${JSON.stringify(x.load.reasons ?? {})}`);
+  if (x.checkpoints) out.push(`- checkpoints: ${x.checkpoints.count}, p95 ${s(x.checkpoints.p95Ms)}, up to ${x.checkpoints.maxKb ?? '?'} KB, ${x.checkpoints.slowPath ?? 0} the slow way`);
+  for (const o of x.opens ?? []) out.push(`- first pull of ${o.streamId}${o.cold === 'yes' ? ' (cold)' : ''}${o.first ? ', a first download' : ''}: ${s(o.ms)}${o.waitMs ? ` (${s(o.waitMs)} of it with no connection)` : ''} over ${(o.sessions ?? 1) > 1 ? `${o.sessions} app sessions (${o.syncs ?? '?'} syncs in the last)` : `${o.syncs ?? '?'} syncs`}, snapshot ${s(o.snapshotMs)}, at ${o.at}`);
   if (x.device) {
     const d = x.device;
     out.push(`- phone: ${d.freeDiskMb ?? '?'} MB free of ${d.totalDiskMb ?? '?'}, audio cache ${d.blobCacheMb ?? '?'} MB, ${d.blobsWanted ?? '?'} files still wanted; ${d.streams ?? '?'} streams, ${d.localEvents ?? '?'} events, database ${d.dbMb ?? '?'} MB`);
     out.push(`- work waiting: ${d.uploadsWaiting ?? '?'} uploads (oldest ${d.oldestUnsentMin ?? '?'} min), ${d.journalPending ?? 0} takes mid-save, ${d.journalFailed ?? 0} not recovered, ${d.lostFiles ?? 0} files lost (${d.lostRecordings ?? 0} unsent recordings); diagnostics queued ${d.diagQueued ?? '?'}, dropped ${x.diagDropped ?? 0}`);
   }
-  if (x.audio) out.push(`- audio: ${Object.entries(x.audio).filter(([, n]) => n).map(([k, n]) => `${k} ${k.endsWith('Ms') ? s(n) : n}`).join(', ')}`);
+  if (x.audio) {
+    const { longestWait, ...counts } = x.audio;
+    const lw = longestWait ? `; longest wait ${s(longestWait.ms)}: link ${s(longestWait.linkMs)}, copy ${s(longestWait.copyMs)}, load ${s(longestWait.loadMs)}, busy ${s(longestWait.busyMs)}${longestWait.streamed ? ', streamed' : ''}` : '';
+    out.push(`- audio: ${Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `${k} ${k.endsWith('Ms') ? s(n as number) : n}`).join(', ')}${lw}`);
+  }
   for (const g of x.auth ?? []) out.push(`- auth ${g.op}${g.action ? `/${g.action}` : ''}: ${g.outcome}${g.code ? ` (${g.code})` : ''} ×${g.count}, last ${g.lastAt}${g.last ? ` ${JSON.stringify(g.last)}` : ''}`);
   if (x.nearby) {
     const n = x.nearby;
     const rt = n.roomTotals ?? {};
     out.push(`- share nearby: ${n.rooms?.length ?? 0} rooms (last ${n.lastAt ?? '?'}), stopped ${(n.rooms ?? []).map((r) => (r.mode === 'open' ? `${r.stop} (open)` : r.stop)).join(', ') || '-'}; heard ${rt.heard ?? 0}, echoed ${rt.echoed ?? 0}, bare adverts ${rt.alone ?? 0}, taps ${rt.taps ?? 0}/${rt.maybe ?? 0}, pipes failed ${rt.pipeFails ?? 0}, strangers ${rt.strangers ?? 0}`);
     const o = n.openTotals;
-    if (o?.count) out.push(`- while open: ${o.count} runs, ${o.openMin ?? 0} min (off ${o.pauseMin ?? 0}, scanning ${o.scanMin ?? 0}, syncing ${o.syncMin ?? 0}); met anyone in ${o.met ?? 0}; ${o.done ?? 0} sessions finished, ${o.viaDirect ?? 0} over Wi-Fi Direct; events ${o.events ?? 0} in, ${o.sent ?? 0} out; files ${o.files ?? 0} in, ${o.served ?? 0} out${library(o)}; longest wait to meet ${s(o.maxMeetMs)}`);
+    if (o?.count) out.push(`- while open: ${o.count} runs, ${o.openMin ?? 0} min (off ${o.pauseMin ?? 0}, scanning ${o.scanMin ?? 0}, syncing ${o.syncMin ?? 0}); met anyone in ${o.met ?? 0}; ${o.done ?? 0} sessions finished, ${o.viaDirect ?? 0} over Wi-Fi Direct; events ${o.events ?? 0} in, ${o.sent ?? 0} out; files ${o.files ?? 0} in, ${o.served ?? 0} out${library(o)}; longest wait to meet ${s(o.maxMeetMs)}${battery(o)}`);
     const w = n.openWaits;
     if (w?.count) {
       const held = (Object.keys(OPEN_WAIT_HELD) as (keyof typeof OPEN_WAIT_HELD)[]).filter((k) => w[k]).map((k) => `${k} ${s(w[k])}`);
@@ -225,13 +252,15 @@ function installLines(install: string, x: InstallSummary & { roles?: string; lan
     if (n.codes || n.blocked) out.push(`- nearby codes ${JSON.stringify(n.codes ?? {})}${n.blocked ? `, could not run ${JSON.stringify(n.blocked)}` : ''}`);
   }
   for (const e of x.expected ?? []) out.push(`- expected: ${e.count}× "${e.where}" ${e.name}${e.code ? ` (${e.code})` : ''}, last ${e.lastAt}`);
-  for (const e of x.errors ?? []) out.push(`- error: ${e.count}× ${e.name}${e.code ? ` (${e.code})` : ''} at "${e.where}", latest ${e.lastErrorId}`);
+  for (const e of x.errors ?? []) out.push(`- error: ${e.count}× ${e.name}${e.code ? ` (${e.code})` : ''} at "${e.where}"${e.fatal ? `, ${e.fatal} crashed the app` : ''}, first ${e.firstAt ?? '?'}${e.firstUpdate ? ` on OTA update ${e.firstUpdate.slice(0, 7)}` : ''}, latest ${e.lastErrorId}`);
   return out;
 }
 
 interface OrgSummary {
   installs: Record<string, InstallSummary & { roles?: string; languages?: Record<string, number> | null }>;
   silent: { profileId: string; roles: string }[];
+  /** Members heard from before, with nothing in the window (from 2026-12-04). */
+  quiet?: { profileId: string; roles: string; lastSeen: string | null }[];
 }
 
 /** Every member's phones in an organization, whatever language they opened, and the members never heard from. */
@@ -241,7 +270,8 @@ function orgReport(orgText: string): void {
   if (!org) throw new Error(orgs.length ? `"${orgText}" matches several orgs:\n${orgs.map((o) => `  ${o.org_id}  ${o.name}`).join('\n')}` : `No org matches "${orgText}".`);
   const days = flag('days', '14')!;
   const summary = query<OrgSummary>(`select diag.org_summary(:'org', :'since'::interval)`, { org: org.org_id, since: `${Number(days)} days` });
-  const found = signals(null, [], summary.installs, []);
+  const ours = ourAccounts();
+  const found = signals(null, [], summary.installs, [], { ours });
   if (asJson) {
     console.log(JSON.stringify({ org, summary, signals: found }, null, 2));
     return;
@@ -249,8 +279,13 @@ function orgReport(orgText: string): void {
   const out = [`# ${org.name}`, '', `org ${org.org_id} · last ${days} days · ${Object.keys(summary.installs).length} installs`, '', '## Signals', ''];
   if (found.length === 0) out.push('Nothing stands out.');
   for (const f of found) out.push(`- **${f.level}**${f.install ? ` [${f.install}]` : ''} ${f.text}`);
-  for (const m of summary.silent) out.push(`- **watch** Member ${m.profileId} (${m.roles}) has never delivered diagnostics.`);
-  for (const [install, x] of Object.entries(summary.installs)) out.push(...installLines(install, x));
+  for (const m of summary.silent) {
+    if (!ours.has(m.profileId)) out.push(`- **watch** Member ${m.profileId} (${m.roles}) has never delivered diagnostics.`);
+  }
+  for (const m of summary.quiet ?? []) {
+    if (!ours.has(m.profileId)) out.push(`- **info** Member ${m.profileId} (${m.roles}) delivered nothing in the window; the last delivery was ${m.lastSeen ?? '?'}: the phone has not reached the server since, or diagnostics went off.`);
+  }
+  for (const [install, x] of Object.entries(summary.installs)) out.push(...installLines(install, x, ours));
   console.log(out.join('\n'));
 }
 
@@ -275,10 +310,10 @@ function nearbyReport(orgText: string): void {
     const quiet = x.rooms?.open;
     if (quiet) {
       out.push(`- while open: ${quiet.count} runs on ${quiet.installs} installs, ${quiet.openMin ?? 0} min (off ${quiet.pauseMin ?? 0}, scanning ${quiet.scanMin ?? 0}, syncing ${quiet.syncMin ?? 0}); heard anyone in ${quiet.heardAny}, met anyone in ${quiet.met}; median longest wait to meet ${s(quiet.p50MeetMs)}, longest ${s(quiet.maxMeetMs)}`,
-        `  ${quiet.done ?? 0} sessions finished (${quiet.viaDirect ?? 0} over Wi-Fi Direct): events ${quiet.events ?? 0} in, ${quiet.sent ?? 0} out; files ${quiet.files ?? 0} in, ${quiet.served ?? 0} out, ${quiet.fileFails ?? 0} failed${library(quiet)}; stopped ${JSON.stringify(quiet.stops ?? {})}`);
+        `  ${quiet.done ?? 0} sessions finished (${quiet.viaDirect ?? 0} over Wi-Fi Direct): events ${quiet.events ?? 0} in, ${quiet.sent ?? 0} out; files ${quiet.files ?? 0} in, ${quiet.served ?? 0} out, ${quiet.fileFails ?? 0} failed${library(quiet)}${battery(quiet)}; stopped ${JSON.stringify(quiet.stops ?? {})}`);
     }
     const screen = x.rooms?.screen;
-    if (screen) out.push(`- Share nearby: ${screen.count} rooms on ${screen.installs} installs; heard anyone in ${screen.heardAny}, met anyone in ${screen.met}; ${screen.greets ?? 0} greetings to note a teammate's day; median longest wait to meet ${s(screen.p50MeetMs)}; stopped ${JSON.stringify(screen.stops ?? {})}`);
+    if (screen) out.push(`- Share nearby: ${screen.count} rooms on ${screen.installs} installs; heard anyone in ${screen.heardAny}, met anyone in ${screen.met}; ${screen.greets ?? 0} greetings to note a teammate's day; median longest wait to meet ${s(screen.p50MeetMs)}${battery(screen)}; stopped ${JSON.stringify(screen.stops ?? {})}`);
     if (x.sessions) out.push(`- sessions with a record of their own (mode:end:bye:refusal): ${Object.entries(x.sessions).map(([k, c]) => `${k} ×${c}`).join(', ')}`);
     if (x.links) out.push(`- links: ${JSON.stringify(x.links)}`);
     if (x.codes || x.blocked) out.push(`- codes ${JSON.stringify(x.codes ?? {})}${x.blocked ? `, could not run ${JSON.stringify(x.blocked)}` : ''}`);
@@ -436,13 +471,17 @@ function main(): void {
       console.log(JSON.stringify(query(`select diag.error(:'id')`, { id: rest[0] ?? '' }), null, 2));
       return;
     case 'timeline': {
-      const vars = { install: rest[0] ?? '', since: `${Number(flag('days', '2'))} days` };
+      const limit = Math.min(2000, Number(flag('limit', '500')));
+      const vars = { install: rest[0] ?? '', since: `${Number(flag('days', '2'))} days`, limit: String(limit) };
       // Which phone and build first; each record also names the update it was made under.
       const phone = asJson ? null
         : query<{ context: Record<string, string>; lastSeen: string; profileId: string | null } | null>(`select jsonb_build_object('context', i.context, 'lastSeen', i.last_seen, 'profileId', i.profile_id) from diag.installs i where i.install_id = :'install'`, vars);
       // The account names the next step for someone in no organization: `person <profileId>`.
       if (phone) console.log(`# Install ${vars.install} · ${phoneLine(phone.context)} · last seen ${phone.lastSeen}${phone.profileId ? ` · profile ${phone.profileId}` : ''}\n`);
-      console.log(JSON.stringify(query(`select coalesce(jsonb_agg(x), '[]') from diag.timeline(:'install', :'since'::interval) x`, vars), null, 2));
+      const rows = query<unknown[]>(`select coalesce(jsonb_agg(x), '[]') from diag.timeline(:'install', :'since'::interval, :'limit'::int) x`, vars);
+      console.log(JSON.stringify(rows, null, 2));
+      // The newest come first: a full page means older records in the window were left out.
+      if (rows.length >= limit) console.error(`(the newest ${limit} records only: narrow --days or raise --limit, up to 2000)`);
       return;
     }
     case 'feedback':

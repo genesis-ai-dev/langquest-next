@@ -15,5 +15,9 @@ npx tsx scripts/web-dev-vars.ts
 # /__scheduled to the Worker.
 node scripts/build-jobs.mjs
 PORT="${1:-${UI_PORT:-8787}}"
+# The fix team's Claude has no Docker (scripts/agent-sandbox.mjs): its Worker runs without the job
+# container, so a test that waits for the projection pass fails there, and only there.
+containers=()
+if [ -n "${AGENT_STACK:-}" ]; then containers=(--enable-containers=false); fi
 cd apps/web
-exec node ../../scripts/job-tick.mjs "$PORT" -- npx wrangler dev -c .wrangler.dev.jsonc --port "$PORT" --test-scheduled
+exec node ../../scripts/job-tick.mjs "$PORT" -- npx wrangler dev -c .wrangler.dev.jsonc --port "$PORT" --test-scheduled "${containers[@]}"

@@ -36,8 +36,9 @@ tags:
       - tapOn: "(?i)Allow|While using the app|OK"
 - assertVisible: "Stop recording"
 - extendedWaitUntil:
-    visible: "Recording…"
-    timeout: 10000
+    visible: "Recording…|Recording what you say"
+    # Maestro counts this from the last tap, not from here.
+    timeout: 60000
 - runFlow:
     when:
       platform: iOS

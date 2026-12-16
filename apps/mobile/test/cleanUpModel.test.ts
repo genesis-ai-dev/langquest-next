@@ -1,6 +1,6 @@
 import { buildIndexes, commands, emptyLanguageState, foldLanguage, type AnyEvent, type EventPayloads, type EventType } from '@langquest-next/core';
 import { mixGain } from '../modules/microphone-energy/src/deepFilter';
-import { buttonLabel, cleanSums, cleanUpOffer, gainOf, limitAt, mixBars, needsConnection, placeOf, SLIDER_START, snapPlace, toneBars, type CleanSums } from '../src/recording/cleanUpModel';
+import { buttonLabel, cleanSums, cleanUpOffer, gainOf, limitAt, mixBars, needsConnection, SLIDER_START, snapPlace, toneBars, type CleanSums } from '../src/recording/cleanUpModel';
 
 describe('a part Clean up could not start in a browser (LAN-333)', () => {
   it('needs a connection when its files could not come while offline, and is not a fault', () => {
@@ -18,13 +18,12 @@ describe('a part Clean up could not start in a browser (LAN-333)', () => {
 });
 
 describe('the slider (decision 179; Caleb, 2026-10-28)', () => {
-  it('starts at 12 dB, goes from 6 dB at Less to no limit at More, and reads back its place', () => {
+  it('starts at 12 dB and goes from 6 dB at Less to no limit at More', () => {
     expect(limitAt(SLIDER_START)).toBe(12);
     expect(limitAt(0)).toBe(6);
     expect(limitAt(2 / 3)).toBe(24);
     expect(limitAt(0.999)).toBe(48);
     expect(limitAt(1)).toBeNull();
-    for (const p of [0, 1 / 3, 2 / 3, 1]) expect(placeOf(limitAt(p))).toBeCloseTo(p, 5);
   });
 
   it('counts a finger near an end as at it, so a drag reaches More', () => {

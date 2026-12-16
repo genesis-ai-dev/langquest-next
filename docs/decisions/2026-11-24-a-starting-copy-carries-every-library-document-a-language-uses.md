@@ -113,3 +113,12 @@ more than 16 are lacking. An event that names a document in the same session
 is then covered without a second session. Reverse if: other organizations'
 shared Bibles are found to fill a newcomer's share of the pipe ahead of the
 team's own guides (then they come after the guides).
+
+Amended (2026-12-07, Carl Sauder): a member's documents no longer all go
+where this decision put them. Between phones that say `docs-after-files`,
+only the few a language is set up with go there (before Have, or after the
+events on the pipe), and the rest of its list after the files, on any link:
+over the pipe a language's guides and Bible books held sessions for a minute
+before either phone said it wanted files, and each was cut before a
+recording moved (LAN-388,
+docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md).

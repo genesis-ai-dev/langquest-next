@@ -44,10 +44,11 @@ tags:
 - assertVisible: "UI Offline Org ${output.stamp}"
 - tapOn:
     id: "tab-me"
+# Me's Sync and offline line says it in the upload bar's words.
 - extendedWaitUntil:
-    visible: ".*waiting to send.*"
+    visible: ".*waiting to upload.*"
     timeout: 120000
 - setAirplaneMode: disabled
 - extendedWaitUntil:
-    notVisible: ".*waiting to send.*"
+    notVisible: ".*waiting to upload.*"
     timeout: 60000

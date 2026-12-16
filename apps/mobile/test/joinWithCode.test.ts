@@ -47,10 +47,12 @@ vi.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => new Uint8Array(ra
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async (k: string, v: string) => { fake.saved.set(k, v); }, removeItem: async () => undefined, multiSet: async () => undefined }
 }));
-vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test' }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test', DEV_LAUNCH: undefined }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/library/docStore', () => ({ docText: async () => null, heldDoc: async () => null, heldDocHead: async () => null, keepFetchedDoc: async () => undefined }));
 vi.mock('../src/server/auth', () => ({ savedSignIn: async () => null }));
+// The phone's file stores (expo-file-system) are no part of how a join is built: sizes are asked only between teammates.
+vi.mock('../src/nearby/nearbySizes.native', () => ({ phoneSizesFor: () => undefined }));
 vi.mock('../src/server/localPerson', () => ({
   keepLocalPerson: async (p: { stage: string }) => { fake.kept.push(p); fake.order.push(`kept ${p.stage}`); return true; }, readLocalPerson: async () => null
 }));
@@ -60,7 +62,8 @@ vi.mock('../src/storage/store', () => ({ getStore: async () => fake.store, holds
 vi.mock('../src/sync/handOver', () => ({ anyHandOvers: async () => false }));
 vi.mock('../src/sync/appLanguage', () => ({ appLanguagePlatform: async () => fake.platform }));
 vi.mock('../src/nearby/nearbyIdentity.native', () => ({
-  keepOpenOrgsFromJoin: async () => undefined, nearbyOpenOrgs: async () => new Set<string>(), nearbyOpenSwitch: async () => fake.switchOn
+  keepOpenOrgsFromJoin: async () => undefined, nearbyOpenOrgs: async () => new Set<string>(), nearbyOpenSwitch: async () => fake.switchOn,
+  pressOpenSwitch: async (on: boolean) => { fake.switchOn = on; }
 }));
 vi.mock('../src/nearby/nearbyPhone.native', () => ({
   keepChains: async () => undefined, nearbyGateFor: async () => ({ people: () => [] }), nearbyMakerFor: async () => undefined, readChains: async () => ({}),
@@ -171,8 +174,10 @@ describe('a newcomer\'s join, as the app builds it', () => {
   });
 
   // Item 8: the join is a meeting on the newcomer's phone too, where it may share while LangQuest is open: by the grant's word.
-  it('the grant answers the copy\'s target and the person\'s own keep, and a meeting\'s length only where the grant says the organization shares while open', async () => {
-    fake.grant = ['nearby', 'nearby_join', 'nearby_open'];
+  // A phone let in offline starts with the Share nearby switch on, unless it wears a cover (2026-11-29).
+  it('the grant answers the copy\'s target and the person\'s own keep, turns the switch on, and a meeting\'s length only where the grant says nearby and no cover', async () => {
+    fake.switchOn = false;
+    fake.grant = ['nearby', 'nearby_join'];
     await join();
     const answered = fake.answered as NearbyJoinGranted;
     expect(answered.target).toMatchObject({ languageId: 'l1', language: { keptOnDisk: true } });
@@ -180,12 +185,15 @@ describe('a newcomer\'s join, as the app builds it', () => {
     expect(typeof answered.target?.language.dropCopy).toBe('function');
     expect(answered.keep).toBeDefined();
     expect(answered.notesMetForMs).toBe(14 * 86_400_000);
-    for (const [features, switchOn, worn] of [[['nearby'], true, false], [['nearby', 'nearby_open'], false, false], [['nearby', 'nearby_open'], true, true]] as const) {
+    expect(fake.switchOn).toBe(true);
+    // A grant that names no nearby, or a phone with a cover, which never shares quietly: no meeting kept, and the switch left off.
+    for (const [features, worn] of [[[], false], [['nearby', 'nearby_join'], true]] as const) {
       fake.store = new MemoryStore();
-      fake.switchOn = switchOn;
+      fake.switchOn = false;
       fake.grant = [...features];
       await join(worn);
-      expect((fake.answered as NearbyJoinGranted).notesMetForMs, JSON.stringify({ features, switchOn, worn })).toBeUndefined();
+      expect((fake.answered as NearbyJoinGranted).notesMetForMs, JSON.stringify({ features, worn })).toBeUndefined();
+      expect(fake.switchOn, JSON.stringify({ features, worn })).toBe(false);
     }
   });
 
@@ -260,7 +268,8 @@ describe('a newcomer\'s join, as the app builds it', () => {
   });
 
   // Item 14: the newcomer's join in field diagnostics, queued with the rest until the person is set and online.
-  it('records the join in field diagnostics under the organization and language granted, and under none before a grant', async () => {
+  // A newcomer never let in has no organization to file the record under nor a person to send it: the inviter's record says why (2026-12-04).
+  it('records the join in field diagnostics under the organization and language granted, and none before a grant', async () => {
     fake.grant = ['nearby'];
     await join();
     expect(fake.diag).toEqual([{ orgId: 'o1', languageId: 'l1', record: { t: { event: 'session', mode: 'join' }, n: { ms: expect.any(Number) } } }]);
@@ -268,6 +277,6 @@ describe('a newcomer\'s join, as the app builds it', () => {
     fake.grant = null;
     fake.report = { ...REPORT, join: { granted: false, refused: 'not let in', exchange: false }, copy: null };
     await join();
-    expect(fake.diag).toEqual([{ orgId: '', languageId: '', record: expect.objectContaining({ t: { event: 'session', mode: 'join' } }) }]);
+    expect(fake.diag).toEqual([]);
   });
 });

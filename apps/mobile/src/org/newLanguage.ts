@@ -19,7 +19,7 @@ export type Making = 'passages' | 'checks' | 'helps' | 'listing' | 'saving' | 'c
 export interface NewOne { key: string; name: string; code: string; languoidId: string | null }
 
 /** The cluster new languages go in: one already here, or a new one with its name; and languages already here it takes in. */
-export interface ClusterTarget { clusterId: string; name?: string; existing?: readonly string[] }
+interface ClusterTarget { clusterId: string; name?: string; existing?: readonly string[] }
 
 /**
  * Something a new language's team is offered from the start: an item here, one another organization shares,
@@ -28,7 +28,9 @@ export interface ClusterTarget { clusterId: string; name?: string; existing?: re
 export interface Offer { itemId: string | null; shared: SharedItem | null; name: string; label: string; set?: GuideSet; member?: SetMember; bibleBrain?: { bibleId: string } }
 
 /** One thing New language can give a new team, on its Reference material step (decision 146): a Bible, a set of study guides, key words (decision 172), a note. */
-export type MaterialChoice = Offer & { key: string; kind: 'source' | 'guide' | 'words' | 'note'; sub: string };
+export type MaterialChoice = Offer & { key: string; kind: 'source' | 'guide' | 'words' | 'note'; sub: string;
+  /** The codes of the language it is in (its own and its languoid's); none when it gives none. */
+  languages?: readonly string[] };
 
 /**
  * The parts Continue goes through: helps only when something is offered.
@@ -87,20 +89,6 @@ type NewLanguageInput = {
   /** The book names it starts with (decision 193): an item here, or another organization's, followed first. */
   bookNames?: { itemId: string | null; shared: SharedItem | null; name: string; docHash: string; doc: NamesDoc } | null;
 };
-
-/**
- * Add a language (ORG-2, decisions 63, 71, 76, 84, 91, 146, 193): listed in
- * the organization's stream first, then its own stream starts with the
- * template, its book names, its checks as they were set up before it
- * existed, and what its team is offered.
- * The new language has no members yet, so its first events go in under
- * org-scope privileges. What helps is never required and a language can be
- * added offline: an offer that could not be followed is named, not fatal.
- */
-export async function createLanguage(input: NewLanguageInput & { name: string; code: string; languoidId: string | null }, deps: NewLanguageDeps): Promise<{ languageId: string; name: string; notOffered: string[] }> {
-  const made = await createLanguages({ ...input, languages: [{ key: 'one', name: input.name, code: input.code, languoidId: input.languoidId }] }, deps);
-  return { ...made.languages[0]!, notOffered: made.notOffered };
-}
 
 /**
  * Add several languages set up alike, and the cluster they go in (decision

@@ -1,6 +1,7 @@
 // What a passage's download button and line say, from what this device knows (decisions.md 166). Pure.
 import { t } from '../i18n';
 import { formatBytes, formatNumber } from '../i18n/format';
+import type { WaitReason } from './bookDownloadModel';
 import type { KeptOffline } from './offlineText';
 
 /**
@@ -15,7 +16,21 @@ import type { KeptOffline } from './offlineText';
  */
 export type OfflineLook = { kind: 'checking' | 'none' | 'noConnection' | 'downloading' | 'partial' | 'ready'; label: string };
 
-export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; downloading: boolean; nearby?: boolean }): OfflineLook {
+/**
+ * Why a passage kept offline still waits, in its own line's words (docs/book-download-plan.md, section 4, Carl,
+ * 2026-12-01): as a book's line says it, with the passage's files here of all, or alone while it has none to count.
+ * Null where the phone gives no reason, and the line keeps its own words.
+ */
+function passageWaitWords(wait: WaitReason | null | undefined, counts: { here: number; count: number } | null): string | null {
+  if (!wait) return null;
+  switch (wait.t) {
+    case 'coming': return counts ? t('nearby.wait.passageComing', { ...counts, name: wait.name }) : t('nearby.wait.passageComingNone', { name: wait.name });
+    case 'near': return counts ? t('nearby.wait.passageNear', { ...counts, name: wait.name }) : t('nearby.wait.passageNearNone', { name: wait.name });
+    case 'nobody': return counts ? t('nearby.wait.passageNobody', counts) : t('nearby.wait.passageNobodyNone');
+  }
+}
+
+export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; downloading: boolean; nearby?: boolean; wait?: WaitReason | null }): OfflineLook {
   if (u === 'checking') return { kind: 'checking', label: t('offline.summary.checking') };
   const fromTeammate = o.offline && o.nearby === true;
   if (!u.reason) {
@@ -32,9 +47,10 @@ export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; 
   const here = u.here + u.studyHere + u.refHere;
   const total = u.audio + u.studyTotal + u.refTotal;
   // Kept, but its rows have not reached this device yet (decisions.md 147); offline where nearby runs, a teammate brings them.
-  if (total === 0) return { kind: 'partial', label: fromTeammate ? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
+  if (total === 0) return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, null) ?? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
   if (o.downloading && !o.offline) return { kind: 'downloading', label: t('offline.passage.downloadingCount', { here, total }) };
-  return { kind: 'partial', label: fromTeammate ? t('offline.passage.teammateBringsRest', { here, count: total }) : t('offline.passage.onlySomeHere', { here, count: total }) };
+  const counts = { here, count: total };
+  return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, counts) ?? t('offline.passage.teammateBringsRest', counts) : t('offline.passage.onlySomeHere', counts) };
 }
 
 /**
@@ -54,7 +70,7 @@ export function referenceUnits(blobs: { scope: ReadonlySet<string>; keptUnits: R
  * The choice is still each passage's own (decisions.md 61): this is those
  * passages counted together, from the same counts their own buttons read.
  */
-export interface GroupOffline {
+interface GroupOffline {
   /** Passages in the group. */
   count: number;
   /** Kept, with every file here. */
@@ -91,7 +107,7 @@ export function groupOffline(unitIds: readonly string[], counted: ReadonlyMap<st
 }
 
 /** What a tap on a group's button does: keep the passages not kept, let go those the person chose, or only say why they are kept. */
-export type GroupTap = 'keep' | 'letGo' | 'why';
+type GroupTap = 'keep' | 'letGo' | 'why';
 
 export interface GroupLook {
   /** `noRoom`: the passages not kept would not fit on this device. */
@@ -118,8 +134,13 @@ export interface GroupLook {
    * from the phone that made it, or reference audio that cannot be downloaded (decision 61, amended 2026-11-23).
    */
   note: string | null;
-  /** How much the recordings a download would bring are, on its button: null until worked out, or with none to fetch. */
+  /** How much the recordings a download would bring are: null until worked out, or with none to fetch. */
   size: string | null;
+  /**
+   * The same as a number, 0 where there are none to fetch or the device could not work it out (as the sheet counts it):
+   * null where no download is offered, or while it is worked out. A book's button adds its list to it (`groupButtonSize`).
+   */
+  bytes: number | null;
   /**
    * Why a download cannot run now: the button stays where it is, dimmed, and a tap says this (short of room, a tap
    * asks again, since room changes). Null where it can run, or where no download is offered.
@@ -136,20 +157,28 @@ export interface GroupLook {
  * every passage's own count says so, "downloading" only while a file of one
  * is coming down. Before anything is kept it says how much audio its
  * recordings are (`cost`; null where it could not be worked out); their
- * reference material comes too, and its size is not known before it comes.
+ * reference material is the sheet's list, with a size for each type
+ * (study/ContentRows.tsx).
  * A download that would leave no room for recording (`room`, null where the
  * device cannot say) does not run: its button is dimmed, and a tap asks again.
  * `sizing`: the size is still being worked out; the button is there already,
  * since a tap asks again. `filling`: a first download is still bringing the
  * language in (decisions.md 147), so the device does not know every passage's
  * files and could not tell whether they fit: the button is dimmed until it
- * ends, and a tap says why.
+ * ends, and a tap says why. `teammateMoving`: offline where Share nearby runs, a session with a
+ * teammate's phone is bringing files now, so passages waiting for them say they are coming, not
+ * that they wait (2026-11-30: the book said "Waiting" while its files came, and after they stopped).
  */
 export function groupLook(
   g: GroupOffline,
-  o: { offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean }
+  o: {
+    offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean;
+    teammateMoving?: boolean;
+    /** Offline where Share nearby runs, why kept passages still wait (docs/book-download-plan.md, section 4); a phone says it. */
+    wait?: WaitReason | null;
+  }
 ): GroupLook {
-  const none = { note: null, size: null, blocked: null };
+  const none = { note: null, size: null, bytes: null, blocked: null };
   // Offline where Share nearby can run, keeping is a want a teammate's phone fills: offered as online, under the same room
   // rule (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
   const fromTeammate = o.offline && o.nearby === true;
@@ -163,10 +192,22 @@ export function groupLook(
   // book just downloaded read "Not on this device" with nothing to say it had been asked for (Carl, 2026-11-23).
   const waiting = g.count - g.toKeep.length - g.ready;
   const counted = { here: g.ready, total: g.count };
+  // Kept only as the person's work (asked of them, or worked on), none chosen: online the header says so and counts
+  // those. A phone signed in again downloads them unasked, and "Downloading for offline · 3 of 28" read as the whole book
+  // downloading before anything was asked for (Carl, 2026-12-02).
+  const own = g.chosen.length === 0 ? { here: g.ready, total: g.count - g.toKeep.length } : null;
   const { title: here, tone } = waiting > 0
-    ? o.downloading && !o.offline ? { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
+    ? o.downloading && !o.offline ? own ? { title: t('offline.group.downloadingOwn', own), tone: 'downloading' as const }
+      : { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
+      // Only a phone says it, so its words are nearby sync's, which the web does not carry.
+      : fromTeammate && o.wait?.t === 'coming' ? { title: t('nearby.wait.comingFrom', { ...counted, name: o.wait.name }), tone: 'downloading' as const }
+      : fromTeammate && !o.wait && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      // Why it waits, so "Waiting for a teammate's phone" no longer stands for every case (Carl, 2026-12-01).
+      : fromTeammate && o.wait?.t === 'near' ? { title: t('nearby.wait.near', { ...counted, name: o.wait.name }), tone: 'waiting' as const }
+      : fromTeammate && o.wait?.t === 'nobody' ? { title: t('offline.group.statusNoTeammate', counted), tone: 'waiting' as const }
       : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
       : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
+      : own ? { title: t('offline.group.statusWaitingOwn', own), tone: 'waiting' as const }
       : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }
     : g.ready === 0 ? { title: t('offline.group.statusNone'), tone: 'plain' as const }
     : g.ready === g.count ? { title: t('offline.onDevice'), tone: 'ready' as const }
@@ -185,16 +226,16 @@ export function groupLook(
     if (!fits(bytes, o.room)) {
       // A tap asks again, since room changes: it keeps them if they fit by then, and says so if they do not.
       const sub = noRoomWords(bytes, o.room ?? 0);
-      return { kind: 'noRoom', title: here, tone, sub, help: t('offline.group.noRoomHelp'), tap: 'keep', ...none, size: formatBytes(bytes), blocked: sub };
+      return { kind: 'noRoom', title: here, tone, sub, help: t('offline.group.noRoomHelp'), tap: 'keep', ...none, size: formatBytes(bytes), bytes, blocked: sub };
     }
     // How much of the recordings would come, or that there are none yet, so a book nobody has recorded does not look
-    // like a download that never starts. Their reference material comes too; its size is not known before it does.
+    // like a download that never starts. Their reference material is the sheet's list (study/ContentRows.tsx).
     // Nothing to fetch with files here is not "no recordings": a book let go keeps its files until room is needed.
     // The line does not say they are here either, under "0 of 97 ready" (Carl, 2026-11-23): it says what comes.
     const sub = bytes > 0 ? t('offline.group.sizeLine', { size: formatBytes(bytes) })
       : o.cost?.files === 0 && !o.cost.here ? t('offline.group.nothingYet')
       : t('offline.group.whatComes');
-    return { kind: 'none', title: here, tone, sub, help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'), tap: 'keep', ...none, size: bytes > 0 ? formatBytes(bytes) : null };
+    return { kind: 'none', title: here, tone, sub, help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'), tap: 'keep', ...none, size: bytes > 0 ? formatBytes(bytes) : null, bytes };
   }
   // Every passage is kept: a tap lets go what the person chose, or says why none of it was a choice.
   const tap: GroupTap = g.chosen.length ? 'letGo' : 'why';
@@ -236,14 +277,19 @@ export interface KeepAsk {
   confirm: string;
   /** What help mode says of that button. */
   help: string;
+  /** The recordings' size and the room, as numbers: the sheet adds what its list includes to them. */
+  bytes: number;
+  room: number | null;
+  /** Nothing of the recordings is to fetch: none are made yet, or they are on this device already. */
+  none: boolean;
 }
 
 /**
  * What a book's sheet says before its passages download (Carl, 2026-11-25:
  * say how much data will come, and let the person confirm or cancel), from
  * what the tap just asked: the recordings' size for the passages not kept
- * yet, that their reference material comes too though its size is not known
- * before it does, and the room this device has for it. Offline where Share
+ * yet, and the room this device has for it. Their reference material is the
+ * list under it, which the sheet adds (docs/offline-content-plan.md section 2). Offline where Share
  * nearby can run it says a teammate's phone brings them.
  */
 export function keepAsk(name: string, count: number, cost: GroupCost, fromTeammate: boolean): KeepAsk {
@@ -255,17 +301,43 @@ export function keepAsk(name: string, count: number, cost: GroupCost, fromTeamma
     : bytes > 0 || cost.files ? null
     : cost.here ? t('offline.group.keepHereAlready')
     : t('offline.group.keepNoneYet');
+  // Their reference material is the sheet's list, each type with its size and a switch (study/ContentRows.tsx).
   const lines = [
     why,
-    t('offline.group.keepReference'),
     cost.room === null ? null : t('offline.group.keepRoom', { room: formatBytes(cost.room) }),
     fromTeammate ? t('offline.group.keepTeammate') : null
   ].filter((l): l is string => !!l);
   return {
     title: t('offline.group.keepTitle', { name }), size, what: t('offline.group.keepWhat', { count }), lines,
     confirm: size ? t('offline.group.downloadButtonSize', { size }) : t('offline.group.downloadButton'),
-    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp')
+    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'),
+    bytes, room: cost.room, none: cost.bytes === 0 && !cost.files
   };
+}
+
+/**
+ * The size sheet's button, from what its list includes (`extra`, study/contentListModel.ts `listTotal`; null while the
+ * list is worked out): the download's size, recordings and list together. Where nothing would come now, no recordings
+ * to fetch and nothing switched on left to fetch, it says "Keep for offline" and starts no download: the passages are
+ * still kept, so their recordings come as they are made (Carl, 2026-12-15: with every switch off, "Download" downloaded
+ * nothing). A part switched on whose size is not known may bring something, so it downloads.
+ */
+export function keepConfirm(ask: KeepAsk, extra: { bytes: number; atLeast: boolean } | null): { label: string; download: boolean } {
+  if (ask.none && extra && extra.bytes === 0 && !extra.atLeast) return { label: t('offline.group.keepButton'), download: false };
+  const label = extra && extra.bytes > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(ask.bytes + extra.bytes) }) : ask.confirm;
+  return { label, download: true };
+}
+
+/**
+ * The size on a book's Download button: what its sheet's Download comes to (`keepConfirm`), the team's recordings and
+ * what the list includes under the choice the sheet starts from (`extra`, `listTotal`; null while it is worked out), so
+ * the two buttons say one size (Carl, 2026-12-15: the book's said the recordings alone, and matched the sheet's only
+ * with every switch off). Null until both are worked out, so no size grows under a thumb, and where nothing is to fetch.
+ */
+export function groupButtonSize(look: GroupLook, extra: { bytes: number } | null): string | null {
+  if (look.bytes === null || !extra) return null;
+  const bytes = look.bytes + extra.bytes;
+  return bytes > 0 ? formatBytes(bytes) : null;
 }
 
 /**
@@ -299,9 +371,44 @@ export function fits(bytes: number, room: number | null): boolean {
   return room === null || bytes <= room;
 }
 
+/**
+ * The sheet a book's Download opens at once, from the size worked out before the tap: only when that size is known and
+ * fits, since otherwise the tap must ask before it can say anything true. Asking again took seconds while the person's
+ * own passages came down, the tap seemed to do nothing, and the sheet came up late (Carl, 2026-12-02).
+ */
+export function keepAskAtOnce(name: string, count: number, cost: GroupCost | null, fromTeammate: boolean): KeepAsk | null {
+  return cost && cost.bytes !== null && fits(cost.bytes, cost.room) ? keepAsk(name, count, cost, fromTeammate) : null;
+}
+
+/** A book's size sheet, and whether it is open. */
+export type KeepShown = { ask: KeepAsk; open: boolean } | null;
+
+/**
+ * What the size sheet shows once the size and room asked again at the tap come back (`fresh`, null where the passages no
+ * longer fit, which a toast has said). Opened at once: while it is still open it says the fresh answer, or closes where
+ * they no longer fit; kept or cancelled meanwhile, it stays closed. Not opened at once: it opens with the fresh answer.
+ */
+export function keepShownAfter(shown: KeepShown, openedAtOnce: boolean, fresh: KeepAsk | null): KeepShown {
+  if (!openedAtOnce) return fresh ? { ask: fresh, open: true } : shown;
+  if (!shown?.open) return shown;
+  return fresh ? { ask: fresh, open: true } : { ...shown, open: false };
+}
+
 /** What a tap says when the passages would not fit: asked again at the tap, since room changes. */
 export function noRoomWords(bytes: number, room: number): string {
   return t('map.joinSentences', { first: t('offline.group.noRoom'), next: t('offline.group.noRoomNeeds', { size: formatBytes(bytes), room: formatBytes(room) }) });
+}
+
+/**
+ * What an outline section's round mark does at a tap: one mark where a book's card has two buttons, in the order the card
+ * leads with (Carl, 2026-12-09). A download under way, from the server or a teammate's phone, opens its sheet; offline, a
+ * teammate in range whose phone holds what the section lacks brings it; else the download, in the book's flow (its size
+ * sheet, or "Get when possible", or why it cannot run now); once every passage is kept, letting them go; else what the
+ * passages' state says at a tap. Null: the mark does nothing.
+ */
+type SectionTap = 'follow' | 'teammate' | 'download' | 'letGo' | 'why';
+export function sectionTapOf(can: Readonly<Record<SectionTap, boolean>>): SectionTap | null {
+  return (['follow', 'teammate', 'download', 'letGo', 'why'] as const).find((k) => can[k]) ?? null;
 }
 
 /** A group's two lines, as one spoken label: a first line that already ends a sentence ("Checking this device…") takes no second stop. */

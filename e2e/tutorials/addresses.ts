@@ -1,6 +1,6 @@
 // Addresses a viewer can read. The tests' accounts have run-numbered addresses
-// ("ui-mvrfl11c287b-admin@example.test"), which show on Edit Profile and More
-// settings; a filmed world gives each person "<first name>@example.com"
+// ("ui-mvrfl11c287b-admin@example.test"), which show on Edit Account and
+// on Me; a filmed world gives each person "<first name>@example.com"
 // instead. Every film uses the same addresses, so whoever had one in an
 // earlier film's world gives it up first, and films at the same time would
 // take each other's addresses: TUTORIAL_SLOT gives each of up to three films

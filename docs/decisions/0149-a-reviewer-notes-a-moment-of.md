@@ -63,3 +63,12 @@ notes are for.
 Reverse if: teams need a reviewer's notes before the verdict (a long
 consultant session); then a note could be sent on its own, still carrying
 its part and its check.
+
+Amended (2026-12-03, Caleb Koster): a hold on anything on Listen (a part,
+a key word, a study step, what changed, one of the check's helps) adds a
+note on it, and the player's Note opens the sheet of the part playing,
+where the reviewer can narrow the note to one of its verses (`verse` on the
+version anchor). The notes wait in a collapsible Feedback section at the
+bottom of Listen and Decide, still sent only with the verdict, and the
+translator's notes open what they are on
+(`docs/decisions/2026-12-03-a-note-says-what-it-is-on.md`).

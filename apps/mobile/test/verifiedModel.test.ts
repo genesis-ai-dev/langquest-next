@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  codeOf, domainProblem, emailProblem, isPublicEmailDomain, maskedEmail, normalizeDomain, PUBLIC_EMAIL_DOMAINS, stageOf, suggestedEmail,
+  codeOf, domainProblem, emailProblem, isPublicEmailDomain, maskedEmail, normalizeDomain, problemText, PUBLIC_EMAIL_DOMAINS, stageOf, suggestedEmail,
   type VerificationState
 } from '../src/verified/model';
+import { t } from '../src/i18n';
 
 const migration = readFileSync(join(__dirname, '../../../supabase/migrations/20261027000000_verified_organizations.sql'), 'utf8');
 
@@ -71,5 +72,18 @@ describe('where a request stands', () => {
     expect(stageOf(request({ status: 'declined' }), at)).toBe('declined');
     expect(stageOf(request({ status: 'withdrawn' }), at)).toBe('ask');
     expect(stageOf(null, at)).toBe('ask');
+  });
+});
+
+describe('why a code did not go, in words', () => {
+  it('says retry when the email did not go', () => {
+    expect(problemText('send_failed', 'Org', 'example.org')).toBe(t('verified.problem.sendFailed'));
+  });
+
+  it('says the address refuses email, not retry, when the email service refuses it (LAN-353)', () => {
+    const text = problemText('email_refused', 'Org', 'example.org');
+    expect(text).toBe(t('verified.problem.emailRefused'));
+    expect(text).not.toBe(t('verified.problem.sendFailed'));
+    expect(text).not.toBe('verified.problem.emailRefused');
   });
 });

@@ -3,7 +3,11 @@ import { buildIndexes, type Indexes } from './indexes';
 import { MAX_KEY_TERM_AUDIO_MS, TG_MATERIAL_ID } from './materials';
 import type { FlowSelection, LanguageState } from './state';
 import { canDeleteVersion, derivePassage, latestDraftBy, type PassageState } from './passage';
+import { withdrawnBy } from './passageIndexes';
 import type { UsedReference } from './references';
+import { languageLinksOf, rowMemberKey } from './sharedKeyTerms';
+import { keepKey, MAX_MARKED_PASSAGES, replacementKey } from './keyTermChanges';
+import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
 import { cleanUpOf, mayCleanUp } from './cards';
 import { CUSTOM_FLOW, flowStepId, flowStepPrefix, type DepartureType, type KindDef, type NoteAnchor, type QuestionSpec, type RecordEvents, type ReviewOutcome, type ReviewVia } from './record';
@@ -46,10 +50,77 @@ export function unboundId(id: string): string {
   return id.replace(/^by:[^:]+:/, '');
 }
 
+/**
+ * Why a command refused, by a code that does not change: the app says it in
+ * the language showing (i18n/coreText.ts), and the English here is for logs,
+ * the admin API and tests. A new refusal adds a code; a code is never
+ * reworded into another meaning.
+ */
+export const COMMAND_REFUSALS = {
+  nothingToKeep: 'Nothing to keep.',
+  recordBeforePublishing: 'Record something before publishing.',
+  nothingChanged: 'Nothing changed since the last version.',
+  sayWhatChanged: 'Say what changed.',
+  pickVersionHeard: 'Pick the version that was heard.',
+  onlyPublishedReviewed: 'Only a published version can be reviewed.',
+  sayWhatToChange: 'Say what to change.',
+  recordBeforeSaving: 'Record something before saving.',
+  onlyPublishedBackTranslated: 'Only a published version can be back-translated.',
+  sayWhy: 'Say why.',
+  pickWhoToAsk: 'Pick who to ask.',
+  teamOrPerson: 'Ask a team or a person, not both.',
+  requestNamesKind: 'A review request names its kind.',
+  noteNeedsContent: 'A note needs words, a voice note or a photo.',
+  nameKind: 'Name the kind of review.',
+  stepNeedsKind: 'Every step needs a kind of review.',
+  nameTerm: 'Name the term.',
+  giveTitle: 'Give it a title.',
+  versionOrReview: 'Name the version or the review, not both.',
+  draftGone: 'That draft is already gone.',
+  draftNotYours: 'Only whoever recorded a draft can delete it.',
+  draftNotHere: 'That draft is not on this passage.',
+  versionNotYours: 'Only whoever published a version, or an admin, can delete it.',
+  onlyPublishedAsked: 'Only a published version of this passage can be asked about.',
+  onlyCheckAsked: 'Only a check is asked about a version.',
+  backTranslationNotOnRecord: 'That back translation is not on the record.',
+  sourceNotOnRecord: 'What it is made from is not on the record.',
+  soundAlreadyPart: 'That sound is already a part of this draft.',
+  partNotInDraft: 'That part is not in this draft.',
+  partCleaned: 'That part was cleaned already.',
+  sayOrTypeNote: 'Say or type the note.',
+  termNotHere: 'That key term is not here.',
+  recordTermBeforeSaving: 'Record the term before saving.',
+  termTooLong: 'Keep a term to a few seconds.',
+  sayWhichWay: 'Say which way of saying it this is.',
+  sayWhatToAdd: 'Say what to add.',
+  wordInsteadOfItself: 'A word cannot be said instead of itself.',
+  chooseSharedWord: 'Choose a shared word.',
+  chooseRow: 'Choose a row.',
+  fieldNotHere: 'That field is not here.',
+  nameField: 'Name the field.',
+  badFieldId: 'That field id cannot be used.',
+  badChoiceId: 'That choice id cannot be used.',
+  nameChoice: 'Name the choice.',
+  followsAnother: 'This follows another organization; copy it to change it.'
+} as const;
+export type CommandErrorCode = keyof typeof COMMAND_REFUSALS;
+
 /** The intent is not valid against the current fold; nothing was appended. */
 export class CommandError extends Error {
   override name = 'CommandError';
+  /**
+   * Core's refusals carry their code. A CommandError the app makes itself is
+   * already in the language showing and carries none.
+   */
+  readonly code: CommandErrorCode | undefined;
+  constructor(message: string, code?: CommandErrorCode) {
+    super(message);
+    this.code = code;
+  }
 }
+
+/** Core's refusal by its code, with its English message. */
+export const refusal = (code: CommandErrorCode): CommandError => new CommandError(COMMAND_REFUSALS[code], code);
 
 export interface Commands {
   /** Save one recorded card against a passage. Idempotent by recordingId. */
@@ -126,6 +197,8 @@ export interface Commands {
     commandId: string; takeIds: string[]; kindId: string; outcome: Exclude<ReviewOutcome, 'recorded'>; via: ReviewVia;
     comment?: string; commentBlobHash?: string; answers?: Record<string, string>; skipped?: Record<string, string>;
     people?: number; place?: string; givenBy?: string; requestId?: string; artifacts?: Card[];
+    /** Feedback on a back translation, not on the version: its review id (record.ts `of`). */
+    of?: string;
   }): EventSpec[];
   /**
    * Save what a producing kind made (a back translation, REV-5): its cards,
@@ -135,12 +208,20 @@ export interface Commands {
   produceContent(c: {
     commandId: string; fromTakeId: string; kindId: string; cards: Card[]; via?: ReviewVia; note?: string; noteBlobHash?: string;
     givenBy?: string; people?: number; place?: string; answers?: Record<string, string>; skipped?: Record<string, string>; requestId?: string;
+    /**
+     * Made from another step's content (a back translation of a back translation): its review id
+     * (record.ts `of`). `fromTakeId` is then the version that content was made from.
+     */
+    of?: string;
   }): EventSpec[];
   /** Comply or explain: set a step aside, move past a checkpoint, keep a version despite feedback. */
   depart(c: { commandId: string; unitId: string; type: DepartureType; kindId?: string; stepId?: string; reviewId?: string; reason: string; reasonBlobHash?: string }): EventSpec[];
   undoDeparture(c: { commandId: string; departureId: string }): EventSpec[];
-  /** Ask someone (ASK-1..5): a teammate, a guest by link, or a review team (ADR-029). */
-  ask(c: Omit<RecordEvents['v1.RequestMade'], 'requestId'> & { commandId: string }): EventSpec[];
+  /**
+   * Ask someone (ASK-1..5): a teammate, a guest by link, or a review team (ADR-029).
+   * With `takeId`, about that version (v2.RequestMade): its check hears it, not the latest.
+   */
+  ask(c: Omit<RecordEvents['v1.RequestMade'], 'requestId'> & { commandId: string; takeId?: string }): EventSpec[];
   withdrawRequest(c: { commandId: string; requestId: string }): EventSpec[];
   /** Take back reviews you recorded (decisions.md 111): one Undo can take back a check logged on several passages, and the notes sent with them (149). */
   withdrawReviews(c: { commandId: string; reviewIds: string[] }): EventSpec[];
@@ -160,7 +241,39 @@ export interface Commands {
     rendering?: string; context?: string; note: string; blobHash?: string; duringTakeId?: string }): EventSpec[];
   /** Adjust a term or add a rendering (TERM-5): a why is required; the rendering is optional; ties to the draft when given. */
   adjustKeyTermRendering(c: { commandId: string; termId: string; rendering?: string; context?: string; note: string; blobHash?: string;
-    duringTakeId?: string; tieToTakeId?: string }): EventSpec[];
+    duringTakeId?: string; tieToTakeId?: string;
+    /** The older word the new one is said instead of (keyTermChanges.ts); left out, the new word is said as well. */
+    replacesWordId?: string;
+    /** With `replacesWordId`: the passages whose versions it marks (`usesWordBefore`). */
+    unitIds?: readonly string[] }): EventSpec[];
+  /** Say a key word's word instead of an older one from now on, or no longer (keyTermChanges.ts). Nothing when it is so already. */
+  replaceKeyWord(c: { commandId: string; termId: string; wordId: string; replacedWordId: string; replaced: boolean; unitIds?: readonly string[] }): EventSpec[];
+  /** Keep a version as it says a key word, though the team said `wordId` instead after it was published (keyTermChanges.ts). */
+  keepKeyWordUse(c: { commandId: string; takeId: string; termId: string; wordId: string }): EventSpec[];
+  /** A word's value for a field that holds one (text, a choice, yes or no); '' clears it. Nothing when it already holds that value. */
+  setKeyTermValue(c: { commandId: string; termId: string; fieldId: string; value: string }): EventSpec[];
+  /** Put one item on a word's field that holds several (choices, linked words, other forms), or take it off. Nothing when it is already so. */
+  setKeyTermItem(c: { commandId: string; termId: string; fieldId: string; item: string; on: boolean }): EventSpec[];
+  /** Link one of the language's words to a shared word of the organization, or take the link off (docs/decisions/2026-11-30-shared-key-words.md). Nothing when it is already so. */
+  linkSharedKeyTerm(c: { commandId: string; termId: string; sharedTermId: string; linked: boolean }): EventSpec[];
+  /** A note on the link between one of the language's words and a shared word: words, a voice note, or both. */
+  noteKeyTermLink(c: { commandId: string; termId: string; sharedTermId: string; text: string; blobHash?: string }): EventSpec[];
+  /**
+   * Put words in a row, or take them out, as the language sees it: its own
+   * words, or shared words (docs/decisions/2026-12-07-key-words-in-rows.md).
+   * Nothing for a word the language already has so.
+   */
+  joinKeyTermRow(c: { commandId: string; rowId: string; termIds: readonly string[]; joined: boolean }): EventSpec[];
+  /** A note on a row: words, a voice note, or both. */
+  noteKeyTermRow(c: { commandId: string; rowId: string; text: string; blobHash?: string }): EventSpec[];
+  /** A field the language adds to its own key words, with its first choices (decision 2026-11-30-key-word-fields). */
+  defineKeyTermField(c: { commandId: string; fieldId: string; name: string; kind: KeyTermFieldKind; options?: { optionId: string; label: string }[] }): EventSpec[];
+  /** Rename one of the language's own fields. */
+  renameKeyTermField(c: { commandId: string; fieldId: string; name: string }): EventSpec[];
+  /** Add, rename or take off one choice of the language's own field. */
+  setKeyTermFieldOption(c: { commandId: string; fieldId: string; optionId: string; label: string; removed: boolean }): EventSpec[];
+  /** The language's say on a field: show it, hide it, or follow the organization. */
+  showKeyTermField(c: { commandId: string; fieldId: string; state: KeyTermFieldLanguageSay }): EventSpec[];
   /** A new reference material with its first fields; an empty scope is the whole language. */
   defineMaterial(c: { commandId: string; materialId: string; kind: string; title: string; scope: { unitId?: string; stepId?: string };
     templateRef?: string; fields?: { fieldId: string; text: string }[] }): EventSpec[];
@@ -202,6 +315,10 @@ export type { QuestionSpec };
 /** One part's pick in Clean up (decisions.md 176): kept as recorded, or its cleaned file in its place. */
 export type CleanUpChoice = { hash: string; use: 'original' } | { hash: string; use: 'cleaned'; cleaned: { hash: string; format: 'wav' | 'm4a' } };
 
+/** The passages a key word change marks: each once, in the caller's order, the first MAX_MARKED_PASSAGES (keyTermChanges.ts). */
+const markedPassages = (unitIds: readonly string[] | undefined): string[] => [...new Set((unitIds ?? []).filter((u) => u))].slice(0, MAX_MARKED_PASSAGES);
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
 export function commands(state: LanguageState, idx: Indexes = buildIndexes(state)): Commands {
   /**
    * What a new take of a draft continues (decisions.md 83), and the take it
@@ -213,7 +330,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       return { parent: mine?.takeId ?? passage.latest?.takeId ?? null, retire: mine?.takeId };
     }
     if (c.parentTakeId === null) return { parent: null, retire: undefined };
-    if (state.takes[c.parentTakeId]?.unitId !== c.unitId) throw new CommandError('That draft is not on this passage.');
+    if (state.takes[c.parentTakeId]?.unitId !== c.unitId) throw refusal('draftNotHere');
     const open = passage.drafts.find((d) => d.takeId === c.parentTakeId && d.by === c.actorId);
     return { parent: c.parentTakeId, retire: open?.takeId };
   };
@@ -229,7 +346,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
   });
 
   const keepTake: Commands['keepTake'] = (c) => {
-    if (c.cardHashes.length === 0) throw new CommandError('Nothing to keep.');
+    if (c.cardHashes.length === 0) throw refusal('nothingToKeep');
     const next = ids(c.commandId);
     const takeId = `take:${c.commandId}`;
     const passage = derivePassage(state, c.unitId, idx);
@@ -248,14 +365,14 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     const marks: EventSpec[] = [];
     const swap = new Map<string, string>();
     for (const part of c.parts) {
-      if (!c.cardHashes.includes(part.hash)) throw new CommandError('That part is not in this draft.');
-      if (!mayCleanUp(state, c.unitId, part.hash) || notes.some((n) => (n.payload as { hash: string }).hash === part.hash)) throw new CommandError('That part was cleaned already.');
+      if (!c.cardHashes.includes(part.hash)) throw refusal('partNotInDraft');
+      if (!mayCleanUp(state, c.unitId, part.hash) || notes.some((n) => (n.payload as { hash: string }).hash === part.hash)) throw refusal('partCleaned');
       if (part.use === 'original') {
         notes.push({ id: next(), type: 'v1.CardCleanUpSet', payload: { unitId: c.unitId, hash: part.hash, use: 'original', ...how } });
         continue;
       }
       const cleaned = part.cleaned.hash;
-      if (cleaned === part.hash || c.cardHashes.includes(cleaned) || [...swap.values()].includes(cleaned)) throw new CommandError('That sound is already a part of this draft.');
+      if (cleaned === part.hash || c.cardHashes.includes(cleaned) || [...swap.values()].includes(cleaned)) throw refusal('soundAlreadyPart');
       notes.push({ id: next(), type: 'v1.CardCleanUpSet', payload: { unitId: c.unitId, hash: part.hash, use: 'cleaned', cleanedHash: cleaned, cleanedFormat: part.cleaned.format, ...how } });
       swap.set(part.hash, cleaned);
     }
@@ -285,14 +402,14 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
 
     deleteDraft(c) {
       const draft = derivePassage(state, c.unitId, idx).drafts.find((d) => d.takeId === c.takeId);
-      if (!draft) throw new CommandError('That draft is already gone.');
-      if (draft.by !== c.actorId) throw new CommandError("Only whoever recorded a draft can delete it.");
+      if (!draft) throw refusal('draftGone');
+      if (draft.by !== c.actorId) throw refusal('draftNotYours');
       return [{ id: ids(c.commandId)(), type: 'v1.TakeArchived', payload: { takeId: c.takeId } }];
     },
 
     deleteVersion(c) {
       const passage = derivePassage(state, c.unitId, idx);
-      if (!canDeleteVersion(passage, c.takeId, c.actorId, c.admin)) throw new CommandError('Only whoever published a version, or an admin, can delete it.');
+      if (!canDeleteVersion(passage, c.takeId, c.actorId, c.admin)) throw refusal('versionNotYours');
       return [{ id: ids(c.commandId)(), type: 'v1.TakeArchived', payload: { takeId: c.takeId } }];
     },
 
@@ -355,12 +472,12 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     publishVersion(c) {
-      if (c.cardHashes.length === 0) throw new CommandError('Record something before publishing.');
+      if (c.cardHashes.length === 0) throw refusal('recordBeforePublishing');
       const passage = derivePassage(state, c.unitId, idx);
       const latest = passage.latest;
-      if (latest && same(latest.cardHashes, c.cardHashes)) throw new CommandError('Nothing changed since the last version.');
+      if (latest && same(latest.cardHashes, c.cardHashes)) throw refusal('nothingChanged');
       const note = c.note?.trim();
-      if (latest && !note && !c.noteBlobHash) throw new CommandError('Say what changed.');
+      if (latest && !note && !c.noteBlobHash) throw refusal('sayWhatChanged');
       const next = ids(c.commandId);
       const takeId = `take:${c.commandId}`;
       const { parent, retire } = c.actorId === undefined && c.parentTakeId === undefined
@@ -380,9 +497,16 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     recordReview(c) {
-      if (c.takeIds.length === 0) throw new CommandError('Pick the version that was heard.');
-      for (const t of c.takeIds) if (!state.submissions[t]) throw new CommandError('Only a published version can be reviewed.');
-      if (c.outcome === 'needs_changes' && !c.comment?.trim() && !c.commentBlobHash) throw new CommandError('Say what to change.');
+      if (c.takeIds.length === 0) throw refusal('pickVersionHeard');
+      for (const t of c.takeIds) if (!state.submissions[t]) throw refusal('onlyPublishedReviewed');
+      if (c.outcome === 'needs_changes' && !c.comment?.trim() && !c.commentBlobHash) throw refusal('sayWhatToChange');
+      if (c.of !== undefined) {
+        const content = state.kindReviews[c.of];
+        if (c.outcome !== 'needs_changes' || c.takeIds.length !== 1 || !content || content.outcome !== 'recorded'
+          || content.takeId !== c.takeIds[0] || withdrawnBy(state.withdrawnReviews, c.of, content)) {
+          throw refusal('backTranslationNotOnRecord');
+        }
+      }
       const next = ids(c.commandId);
       const { commandId: _c, takeIds, ...rest } = c;
       return takeIds.map((takeId, i) => ({
@@ -393,22 +517,28 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     produceContent(c) {
-      if (c.cards.length === 0) throw new CommandError('Record something before saving.');
-      if (!state.submissions[c.fromTakeId]) throw new CommandError('Only a published version can be back-translated.');
+      if (c.cards.length === 0) throw refusal('recordBeforeSaving');
+      if (!state.submissions[c.fromTakeId]) throw refusal('onlyPublishedBackTranslated');
+      if (c.of !== undefined) {
+        const source = state.kindReviews[c.of];
+        if (!source || source.outcome !== 'recorded' || source.takeId !== c.fromTakeId || withdrawnBy(state.withdrawnReviews, c.of, source)) {
+          throw refusal('sourceNotOnRecord');
+        }
+      }
       const note = c.note?.trim();
       return [{
         id: ids(c.commandId)(), type: 'v1.ReviewRecorded', payload: {
           reviewId: `review:${c.commandId}`, takeId: c.fromTakeId, kindId: c.kindId, outcome: 'recorded', via: c.via ?? 'app',
           artifacts: c.cards.map((x) => ({ hash: x.hash, durationMs: x.durationMs, ...(x.format ? { format: x.format } : {}), ...(x.atMs !== undefined ? { atMs: Math.max(0, Math.round(x.atMs)) } : {}) })),
           ...(note ? { comment: note } : {}), ...(c.noteBlobHash ? { commentBlobHash: c.noteBlobHash } : {}),
-          ...clean({ givenBy: c.givenBy, people: c.people, place: c.place, answers: c.answers, skipped: c.skipped, requestId: c.requestId })
+          ...clean({ givenBy: c.givenBy, people: c.people, place: c.place, answers: c.answers, skipped: c.skipped, requestId: c.requestId, of: c.of })
         }
       }];
     },
 
     depart(c) {
       const reason = c.reason.trim();
-      if (!reason && !c.reasonBlobHash) throw new CommandError('Say why.');
+      if (!reason && !c.reasonBlobHash) throw refusal('sayWhy');
       const { commandId, ...rest } = c;
       return [{ id: ids(commandId)(), type: 'v1.DepartureRecorded', payload: { ...clean(rest), reason: reason || 'Voice note', departureId: `dep:${commandId}` } }];
     },
@@ -418,12 +548,18 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     ask(c) {
-      if (!c.profileId && !c.guest && !c.teamId) throw new CommandError('Pick who to ask.');
-      if (c.teamId && (c.profileId || c.guest)) throw new CommandError('Ask a team or a person, not both.');
-      if (c.what === 'review' && !c.kindId) throw new CommandError('A review request names its kind.');
-      const { commandId, ...rest } = c;
+      if (!c.profileId && !c.guest && !c.teamId) throw refusal('pickWhoToAsk');
+      if (c.teamId && (c.profileId || c.guest)) throw refusal('teamOrPerson');
+      if (c.what === 'review' && !c.kindId) throw refusal('requestNamesKind');
+      const { commandId, takeId, ...rest } = c;
       const note = rest.note?.trim();
-      return [{ id: ids(commandId)(), type: 'v1.RequestMade', payload: { ...clean(rest), ...(note ? { note } : {}), requestId: `req:${commandId}` } }];
+      const payload = { ...clean(rest), ...(note ? { note } : {}), requestId: `req:${commandId}` };
+      // About the latest version, a v1 request says the same thing, and every build shows it.
+      if (takeId === undefined || derivePassage(state, c.unitId, idx).latest?.takeId === takeId) return [{ id: ids(commandId)(), type: 'v1.RequestMade', payload }];
+      const take = state.takes[takeId];
+      if (!take || take.unitId !== c.unitId || !state.submissions[takeId] || take.archived) throw refusal('onlyPublishedAsked');
+      if (c.what !== 'review') throw refusal('onlyCheckAsked');
+      return [{ id: ids(commandId)(), type: 'v2.RequestMade', payload: { ...payload, takeId } }];
     },
 
     withdrawRequest(c) {
@@ -447,7 +583,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
 
     addNote(c) {
       const text = c.text?.trim();
-      if (!text && !c.blobHash && !c.photoHash) throw new CommandError('A note needs words, a voice note or a photo.');
+      if (!text && !c.blobHash && !c.photoHash) throw refusal('noteNeedsContent');
       const latest = derivePassage(state, c.unitId, idx).latest;
       const onTake = c.anchor.kind === 'study' ? undefined : latest?.takeId;
       return [{
@@ -468,7 +604,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
 
     defineKind(c) {
       const { commandId, ...payload } = c;
-      if (!payload.name.trim()) throw new CommandError('Name the kind of review.');
+      if (!payload.name.trim()) throw refusal('nameKind');
       return [{ id: ids(commandId)(), type: 'v1.ReviewKindDefined', payload: clean(payload) as RecordEvents['v1.ReviewKindDefined'] }];
     },
 
@@ -497,7 +633,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
         kindIds: [...s.kindIds],
         checkpoint: s.checkpoint
       }));
-      if (steps.some((s) => s.kindIds.length === 0)) throw new CommandError('Every step needs a kind of review.');
+      if (steps.some((s) => s.kindIds.length === 0)) throw refusal('stepNeedsKind');
       const name = c.name;
       const keep = new Set(steps.map((s) => s.stepId));
       const dropped = Object.keys(state.flowSteps).filter((id) => id.startsWith(prefix) && !state.removedSteps[id] && !keep.has(id)).sort();
@@ -509,11 +645,11 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     addKeyTermAudio(c) {
-      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (!state.keyTerms[c.termId]?.term) throw refusal('termNotHere');
       const durationMs = Math.round(c.durationMs);
-      if (!c.wayId) throw new CommandError('Say which way of saying it this is.');
-      if (!(durationMs > 0)) throw new CommandError('Record the term before saving.');
-      if (durationMs > MAX_KEY_TERM_AUDIO_MS) throw new CommandError('Keep a term to a few seconds.');
+      if (!c.wayId) throw refusal('sayWhichWay');
+      if (!(durationMs > 0)) throw refusal('recordTermBeforeSaving');
+      if (durationMs > MAX_KEY_TERM_AUDIO_MS) throw refusal('termTooLong');
       return [{ id: ids(c.commandId)(), type: 'v1.KeyTermAudioRenderingAdded', payload: { termId: c.termId, renderingId: `audio:${c.commandId}`, blobHash: c.blobHash, durationMs, wayId: c.wayId, ...(c.duringTakeId ? { duringTakeId: c.duringTakeId } : {}) } }];
     },
 
@@ -526,8 +662,8 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     defineKeyTerm(c) {
-      if (!c.term.trim()) throw new CommandError('Name the term.');
-      if (!c.note.trim() && !c.blobHash) throw new CommandError('Say why.');
+      if (!c.term.trim()) throw refusal('nameTerm');
+      if (!c.note.trim() && !c.blobHash) throw refusal('sayWhy');
       const next = ids(c.commandId);
       const out: EventSpec[] = [{ id: next(), type: 'v1.KeyTermDefined', payload: { termId: c.termId, term: c.term.trim(), gloss: c.gloss.trim(), unitScope: [...c.unitScope] } }];
       if (c.rendering?.trim()) out.push({ id: next(), type: 'v1.KeyTermRenderingAdded', payload: { termId: c.termId, renderingId: `rendering:${c.commandId}`, rendering: c.rendering.trim(), context: c.context?.trim() ?? '' } });
@@ -539,7 +675,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     adjustKeyTermRendering(c) {
-      if (!c.note.trim() && !c.blobHash) throw new CommandError('Say why.');
+      if (!c.note.trim() && !c.blobHash) throw refusal('sayWhy');
       const next = ids(c.commandId);
       const adjustmentId = `adjustment:${c.commandId}`;
       const out: EventSpec[] = [];
@@ -551,11 +687,118 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       if (c.tieToTakeId && !state.keyTermLinks[c.tieToTakeId]?.[c.termId]) {
         out.push({ id: next(), type: 'v1.KeyTermLinked', payload: { takeId: c.tieToTakeId, termId: c.termId, adjustmentId } });
       }
+      // A new word, written or only said, may be said instead of an older one.
+      const wordId = c.rendering?.trim() ? `rendering:${c.commandId}` : c.blobHash ? adjustmentId : null;
+      if (c.replacesWordId && wordId && c.replacesWordId !== wordId) {
+        out.push({ id: next(), type: 'v1.KeyTermWordReplaced', payload: { termId: c.termId, wordId, replacedWordId: c.replacesWordId, replaced: true, unitIds: markedPassages(c.unitIds) } });
+      }
       return out;
     },
 
+    replaceKeyWord(c) {
+      if (!state.keyTerms[c.termId]?.term) throw refusal('termNotHere');
+      if (c.wordId === c.replacedWordId) throw refusal('wordInsteadOfItself');
+      const now = state.keyTermChanges?.replacements[replacementKey(c.termId, c.wordId, c.replacedWordId)];
+      const unitIds = c.replaced ? markedPassages(c.unitIds) : [];
+      if ((now?.value ?? false) === c.replaced && (!c.replaced || sameSet(now?.unitIds ?? [], unitIds))) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermWordReplaced', payload: { termId: c.termId, wordId: c.wordId, replacedWordId: c.replacedWordId, replaced: c.replaced, unitIds } }];
+    },
+
+    keepKeyWordUse(c) {
+      if (!state.keyTerms[c.termId]?.term) throw refusal('termNotHere');
+      if (state.keyTermChanges?.kept[keepKey(c.takeId, c.termId, c.wordId)]) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermUseKept', payload: { takeId: c.takeId, termId: c.termId, wordId: c.wordId } }];
+    },
+
+    setKeyTermValue(c) {
+      const term = state.keyTerms[c.termId];
+      if (!term?.term) throw refusal('termNotHere');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw refusal('fieldNotHere');
+      const value = c.value.trim();
+      const now = keyTermFieldValues(term.fieldChanges).values[c.fieldId]?.value ?? '';
+      if (value === now) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermValueSet', payload: { termId: c.termId, fieldId: c.fieldId, value } }];
+    },
+
+    setKeyTermItem(c) {
+      const term = state.keyTerms[c.termId];
+      if (!term?.term) throw refusal('termNotHere');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw refusal('fieldNotHere');
+      const item = c.item.trim();
+      if (!item) throw refusal('sayWhatToAdd');
+      const on = (keyTermFieldValues(term.fieldChanges).items[c.fieldId] ?? []).includes(item);
+      if (on === c.on) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermItemSet', payload: { termId: c.termId, fieldId: c.fieldId, item, on: c.on } }];
+    },
+
+    linkSharedKeyTerm(c) {
+      if (!state.keyTerms[c.termId]?.term) throw refusal('termNotHere');
+      if (!c.sharedTermId) throw refusal('chooseSharedWord');
+      const on = languageLinksOf(state.sharedLinks, c.termId).some((l) => l.termId === c.sharedTermId);
+      if (on === c.linked) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermSharedLinked', payload: { termId: c.termId, sharedTermId: c.sharedTermId, linked: c.linked } }];
+    },
+
+    noteKeyTermLink(c) {
+      if (!state.keyTerms[c.termId]?.term) throw refusal('termNotHere');
+      if (!c.sharedTermId) throw refusal('chooseSharedWord');
+      const text = c.text.trim();
+      if (!text && !c.blobHash) throw refusal('sayOrTypeNote');
+      const next = ids(c.commandId);
+      return [{ id: next(), type: 'v1.KeyTermLinkNoted', payload: { noteId: c.commandId, termId: c.termId, sharedTermId: c.sharedTermId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
+    },
+
+    joinKeyTermRow(c) {
+      if (!c.rowId) throw refusal('chooseRow');
+      const next = ids(c.commandId);
+      const rows = state.sharedLinks?.rows ?? {};
+      return c.termIds.filter((termId, i) => termId && c.termIds.indexOf(termId) === i && rows[rowMemberKey(c.rowId, termId)]?.value !== c.joined)
+        .map((termId) => ({ id: next(), type: 'v1.KeyTermRowJoined' as const, payload: { rowId: c.rowId, termId, joined: c.joined } }));
+    },
+
+    noteKeyTermRow(c) {
+      if (!c.rowId) throw refusal('chooseRow');
+      const text = c.text.trim();
+      if (!text && !c.blobHash) throw refusal('sayOrTypeNote');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermRowNoted', payload: { noteId: c.commandId, rowId: c.rowId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
+    },
+
+    defineKeyTermField(c) {
+      const name = c.name.trim();
+      if (!name) throw refusal('nameField');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId) || RESERVED_KEY_TERM_FIELD_IDS.includes(c.fieldId)) throw refusal('badFieldId');
+      const next = ids(c.commandId);
+      const options = (c.kind === 'choice' || c.kind === 'choices' ? c.options ?? [] : []).filter((o) => o.label.trim());
+      return [
+        { id: next(), type: 'v1.KeyTermFieldDefined', payload: { fieldId: c.fieldId, name, kind: c.kind } },
+        ...options.map((o) => ({ id: next(), type: 'v1.KeyTermFieldOptionSet' as const, payload: { fieldId: c.fieldId, optionId: o.optionId, label: o.label.trim(), removed: false } }))
+      ];
+    },
+
+    renameKeyTermField(c) {
+      const d = state.keyTermFields?.defs[c.fieldId];
+      if (!d || d.kind.value === '') throw refusal('fieldNotHere');
+      const name = c.name.trim();
+      if (!name) throw refusal('nameField');
+      if (name === d.name.value) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldDefined', payload: { fieldId: c.fieldId, name, kind: d.kind.value } }];
+    },
+
+    setKeyTermFieldOption(c) {
+      if (!state.keyTermFields?.defs[c.fieldId]?.kind.value) throw refusal('fieldNotHere');
+      if (!KEY_TERM_FIELD_ID.test(c.optionId)) throw refusal('badChoiceId');
+      const label = c.label.trim();
+      if (!label) throw refusal('nameChoice');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldOptionSet', payload: { fieldId: c.fieldId, optionId: c.optionId, label, removed: c.removed } }];
+    },
+
+    showKeyTermField(c) {
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw refusal('fieldNotHere');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldShown', payload: { fieldId: c.fieldId, state: c.state } }];
+    },
+
     defineMaterial(c) {
-      if (!c.title.trim()) throw new CommandError('Give it a title.');
+      if (!c.title.trim()) throw refusal('giveTitle');
       const next = ids(c.commandId);
       return [
         { id: next(), type: 'v1.MaterialDefined', payload: { materialId: c.materialId, kind: c.kind, title: c.title.trim(), scope: { ...c.scope }, ...(c.templateRef ? { templateRef: c.templateRef } : {}) } },
@@ -576,7 +819,7 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     },
 
     referencesUsed(c) {
-      if (!!c.takeId === !!c.reviewId) throw new CommandError('Name the version or the review, not both.');
+      if (!!c.takeId === !!c.reviewId) throw refusal('versionOrReview');
       const byId = new Map<string, UsedReference>();
       for (const item of c.items) {
         if (!item.itemId || !item.name) continue;

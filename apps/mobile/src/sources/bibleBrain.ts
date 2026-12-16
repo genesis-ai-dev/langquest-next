@@ -83,6 +83,8 @@ export const CACHE_PREFIX = 'biblebrain:';
 
 /** A Bible's detail is asked again after this long when connected: FCBH may withdraw `/download`. */
 const DETAIL_FRESH_MS = 24 * 60 * 60 * 1000;
+/** A book's sizes before it comes are asked again after this long when connected: FCBH seldom replaces a file. */
+const SIZES_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /** Bible Brain's whole language list is asked again after this long when connected. */
 const LANGUAGES_FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -98,7 +100,14 @@ export class BibleBrainClient {
     } catch {
       throw new BibleError(t('sources.bibleBrain.noConnection'), 'offline');
     }
-    const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+    let body: (T & { error?: string }) | null;
+    try {
+      body = (await res.json()) as T & { error?: string };
+    } catch (e) {
+      // A body that stopped coming (the connection went, or the app's time limit stopped it) is no connection, not a bad answer.
+      if (e instanceof TypeError) throw new BibleError(t('sources.bibleBrain.noConnection'), 'offline');
+      body = null;
+    }
     if (res.status === 503) throw new BibleError(t('sources.bibleBrain.notSetUp'), 'unavailable', 503);
     if (res.status === 404) {
       // A route that is not deployed answers 404 without our JSON shape; an empty chapter answers with it.
@@ -184,6 +193,32 @@ export class BibleBrainClient {
       }
       throw e;
     }
+  }
+
+  /**
+   * Each chapter's recording size in a book, as FCBH lists its files (`/sizes/audio`): what a download's list says
+   * before the recordings come. Kept, and asked again after a week when connected; `online: false` reads only what is
+   * kept, and null when nothing is.
+   */
+  async audioSizes(filesetId: string, book: string, online = true): Promise<{ chapter: number; bytes: number }[] | null> {
+    const key = `sizes:audio:${filesetId}:${book}`;
+    if (!online) return (await this.held<{ chapters: { chapter: number; bytes: number }[] }>(key))?.chapters ?? null;
+    return (await this.fresh<{ chapters: { chapter: number; bytes: number }[] }>(key, `sizes/audio/${encodeURIComponent(filesetId)}/${book}`, SIZES_FRESH_MS)).chapters;
+  }
+
+  /** A book's first chapter of text measured as this phone keeps it (`/sizes/text`), for its chapters' size about; kept as `audioSizes` is. */
+  async textSample(filesetId: string, book: string, online = true): Promise<{ chapter: number; verses: number; bytes: number } | null> {
+    type Sample = { sample: { chapter: number; verses: number; bytes: number } };
+    const key = `sizes:text:${filesetId}:${book}`;
+    if (!online) return (await this.held<Sample>(key))?.sample ?? null;
+    return (await this.fresh<Sample>(key, `sizes/text/${encodeURIComponent(filesetId)}/${book}`, SIZES_FRESH_MS)).sample;
+  }
+
+  /** The answer kept under `key`, without asking; null when none is. */
+  private async held<T>(key: string): Promise<T | null> {
+    const raw = await this.cache.get(CACHE_PREFIX + key).catch(() => null);
+    if (!raw) return null;
+    try { return (JSON.parse(raw) as { v: T }).v; } catch { return null; }
   }
 
   /** A signed link to a chapter's MP3 (never kept: it expires). `offline` asks for a link through `/download`. */

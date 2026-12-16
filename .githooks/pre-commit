@@ -1,18 +1,21 @@
 #!/bin/bash
-# Before a commit: the push delivery function's bundle follows its source.
-# Supabase deploys the committed bundle when a pull request merges
-# (server/README.md, Deploying), so a commit that changes what it is built
-# from (server/, the build script)
-# carries the rebuilt bundle with it. About 0.2 s, and only then.
+# Before a commit: what the Edge Functions take from server/ follows its
+# source (scripts/build-edge.mjs). Supabase deploys the committed files when
+# a pull request merges (server/README.md, Deploying), so a commit that
+# changes what they are built from (server/, core's accounts.ts, the build
+# script, or the lockfile, which names supabase-js's version) carries them
+# rebuilt.
+# About half a second, and only then.
 # It builds from the working tree, so a partly staged change can bundle
 # what is not committed; the guardrails check catches that.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-BUNDLE=supabase/functions/push-delivery/index.ts
-if git diff --cached --name-only | grep -qE '^(server/|scripts/build-push-delivery\.mjs$)'; then
-  npm run --silent build:push-delivery
-  if ! git diff --quiet -- "$BUNDLE"; then
-    git add "$BUNDLE"
-    echo "pre-commit: rebuilt $BUNDLE and added it to this commit"
+BUILT=(supabase/functions/push-delivery/index.ts supabase/functions/_shared/server)
+if git diff --cached --name-only | grep -qE '^(server/|packages/core/src/accounts\.ts$|scripts/build-edge\.mjs$|package-lock\.json$)'; then
+  npm run --silent build:edge
+  # Changed from what is staged, or new to git.
+  if ! git diff --quiet -- "${BUILT[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${BUILT[@]}")" ]; then
+    git add -- "${BUILT[@]}"
+    echo "pre-commit: rebuilt ${BUILT[*]} and added them to this commit"
   fi
 fi

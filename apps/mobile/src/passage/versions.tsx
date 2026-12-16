@@ -2,7 +2,8 @@
 // for the passage, to work on freely. A person's drafts first, each one to
 // hear, edit, publish or delete (with Undo); then the published versions,
 // newest first, each to hear, open, or edit into a new draft (a published
-// version never changes), and the latest one asked for its next check. The
+// version never changes), and each one sent to a check with Ask for review
+// (docs/decisions/2026-12-02-ask-for-review-on-any-version.md). The
 // published ones are deleted by whoever published them (LAN-83), or by an
 // admin of the language (decisions.md 124, amended 2026-11-13). Deleting
 // a draft or a version asks first (ConfirmDelete). A draft part of which
@@ -38,8 +39,10 @@ import { useClipsReach } from '../audio/useClipsReach';
 
 export function VersionsPage(props: {
   ctx: Ctx; v: PassageView; canRecord: boolean;
-  /** Asking for the latest version's next check, when it is this person's to ask. */
-  ask?: { label: string; onPress: () => void };
+  /** Ask for review: a check for this version, when asking is this person's to do. */
+  onAsk?: (takeId: string) => void;
+  /** Only a version's author sends it on (ADR-029), or a lead who hands out work. */
+  mayAsk?: (by: string) => boolean;
   go: (to: ScreenId, extra?: Record<string, string>) => void;
   onBack: () => void;
   /** The study, reviews by version and the history, under the versions. */
@@ -113,7 +116,7 @@ export function VersionsPage(props: {
       {[...p.versions].reverse().map((ver) => (
         <HelpRow key={ver.takeId} of="versions.version">
           <VersionCard ctx={ctx} v={v} ver={ver} latest={ver.takeId === p.latest?.takeId} length={length(ver.cardHashes)}
-            canRecord={props.canRecord} {...(ver.takeId === p.latest?.takeId && props.ask ? { ask: props.ask } : {})}
+            canRecord={props.canRecord} {...(props.onAsk && (props.mayAsk?.(ver.by) ?? true) ? { onAsk: () => props.onAsk?.(ver.takeId) } : {})}
             {...(props.canRecord && canDeleteVersion(p, ver.takeId, me, deletesAny(ctx.session)) ? { onDelete: () => setAsking({ name: versionTitle(ver.n), sub: length(ver.cardHashes), go: () => deleteVersion(ctx, v, ver) }) } : {})}
             onOpen={() => props.go('version_detail', { takeId: ver.takeId })} onEdit={() => props.go('workspace', { from: ver.takeId })} />
         </HelpRow>
@@ -140,7 +143,7 @@ function DraftDone(props: { ctx: Ctx; hashes: readonly string[]; unchanged: bool
 
 function VersionCard(props: {
   ctx: Ctx; v: PassageView; ver: Version; latest: boolean; length: string; canRecord: boolean;
-  ask?: { label: string; onPress: () => void }; onOpen: () => void; onEdit: () => void; onDelete?: () => void;
+  onAsk?: () => void; onOpen: () => void; onEdit: () => void; onDelete?: () => void;
 }) {
   const { ctx, v, ver } = props;
   const reviews = v.p.reviews.filter((r) => r.versionN === ver.n);
@@ -150,7 +153,7 @@ function VersionCard(props: {
       lines={[`${ctx.name(ver.by)} · ${when(ver.hlc)}`, props.length, ...(reviews.length ? [versionReviewsSummary(reviews, v.kinds)] : [])]}
       trailing={<Ico name="right" size={22} color={C.muted} />}>
       {props.canRecord ? <SmallBtn label={t('common.edit')} icon="edit" help={t('passage.versions.editVersionHelp')} onPress={props.onEdit} /> : null}
-      {props.ask ? <SmallBtn label={props.ask.label} icon="send" tone="primary" help={t('passage.page.mainHelp.ask')} onPress={props.ask.onPress} /> : null}
+      {props.onAsk ? <SmallBtn label={t('passage.versions.askForReview')} icon="send" tone="primary" help={t('passage.versions.askForReviewHelp')} onPress={props.onAsk} /> : null}
       {props.onDelete ? (
         <View style={{ marginLeft: 'auto' }}>
           <IconBtn name="trash" label={t('passage.versions.delete', { name: title })} help={t('passage.versions.deleteVersionHelp')} bg="transparent" color={C.muted} size={44} onPress={props.onDelete} />
@@ -161,7 +164,7 @@ function VersionCard(props: {
 }
 
 /** One draft or version: play it, its name and what it holds, then its buttons. */
-function ItemCard(props: {
+export function ItemCard(props: {
   ctx: Ctx; hashes: string[]; title: string; lines: string[]; badge?: string | undefined; trailing?: ReactNode;
   onOpen?: () => void; openHelp?: string; children?: ReactNode;
 }) {

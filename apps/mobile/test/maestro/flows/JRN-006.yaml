@@ -62,6 +62,11 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
+# A fresh install brings the language down after sign-in: the card says
+# "Open its map" once it is on the device (LAN-308).
+- extendedWaitUntil:
+    visible: "${LANG_A}: .*Open its map.*"
+    timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
 - tapOn: "Find.*"
 - inputText: ${P_CHECK.split(':')[0]}
@@ -94,7 +99,6 @@ tags:
 - scrollUntilVisible:
     element: "Consultant check, moved past.*"
     direction: DOWN
-    centerElement: true
     timeout: 20000
 - tapOn: "Versions and history"
 - tapOn: "History.*"
@@ -121,10 +125,12 @@ tags:
 - tapOn:
     text: "Looks good"
     waitToSettleTimeoutMs: 0
+# Only seen, not tapped, so not centred: the last row cannot reach the middle,
+# and the swipes that try ran past the 20 s (iOS nightly 2026-11-19 and
+# 2026-11-25, LAN-335).
 - scrollUntilVisible:
     element: ".*Final approval.*looks good.*"
     direction: DOWN
-    centerElement: true
     timeout: 20000
 # Step 5: VIEW: chapter 15 lists P-CHECK done, the chapter only started.
 - runFlow: ../common/launch.yaml
@@ -137,6 +143,9 @@ tags:
 - extendedWaitUntil:
     visible: "Progress"
     timeout: 60000
+- extendedWaitUntil:
+    visible: "${LANG_A}: .*Open its map.*"
+    timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
 - tapOn: "Luke\\..*"
 # Luke lists its passages, 25 at a time (decision 166): P-CHECK's row says Done.
@@ -151,7 +160,6 @@ tags:
 - scrollUntilVisible:
     element: "Consultant check, moved past.*"
     direction: DOWN
-    centerElement: true
     timeout: 20000
 - assertNotVisible:
     id: "primary-action"
