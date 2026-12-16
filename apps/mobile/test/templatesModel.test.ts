@@ -1,14 +1,18 @@
 // The template screens' rules (src/templates/model.ts): which view this is,
 // the lines a card says, what the picker offers, and when the editor may save.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LibraryItemView, TemplateDoc, TemplateDocV2, VersificationDoc } from '@langquest-next/core';
-import { newTemplateForm, type LibraryChoice, type TemplateForm } from '../src/templates/contentTemplatesModel';
+import { addCatalog, showLanguage } from '../src/i18n';
+import { newTemplateForm, partWords, type LibraryChoice, type TemplateForm } from '../src/templates/contentTemplatesModel';
 import type { SharedItem } from '../src/library/model';
 import {
   bookRowSub, choiceInUse, defaultDisplay, displayExample, editorSub, filterBooks, formReady, isOpenLanguage, joinNames, languageSummary,
   languageVersionView, levelNameAt, levelSub, missingBooks, movesLine, outlineHolds, outlineSummary, partsCount, pendingUpdate,
   pickerLists, pickerNote, publishedVersion, redividedBooks, renamedTitle, savedToast, splitArchived, templatesLevel, versionLineOf, versificationLabel
 } from '../src/templates/model';
+
+const catalog = (code: string) => JSON.parse(readFileSync(new URL(`../src/i18n/${code}.json`, import.meta.url), 'utf8')) as Parameters<typeof addCatalog>[1];
 
 const item = (over: Partial<LibraryItemView> = {}): LibraryItemView => ({
   itemId: 'stories.abc', kind: 'template', name: 'Stories', description: '', source: 'own', copiedFrom: null, subscription: null,
@@ -115,6 +119,30 @@ describe("a language's template card", () => {
       bibleLine: '1 of its 2 books · English versification',
       countsLine: '4 stories · 2 recorded'
     });
+  });
+
+  // LangQuest's templates name their pieces in English ("Passage"); the card counts them in the
+  // language showing, as New language does (decision 195), never "613 passage" in French.
+  it("counts LangQuest's pieces in the language showing, made plural there", () => {
+    const fia = { structure: 'bible', levels: [{ name: 'Book' }, { name: 'Passage' }], bible: { books: [{ book: 'LUK' }] } } as unknown as TemplateDoc;
+    const chunks = { ...fia, levels: [{ name: 'Book' }, { name: 'Chunk' }] } as unknown as TemplateDoc;
+    const summary = (doc: TemplateDoc, total: number) =>
+      languageSummary({ doc, chosenBooks: null, v11n: null, bookRows: 1, progress: { total, recorded: 6 }, words: partWords(doc) }).countsLine;
+    expect(summary(fia, 613)).toBe('613 passages · 6 recorded');
+    for (const code of ['fr', 'es'] as const) addCatalog(code, catalog(code));
+    try {
+      showLanguage('fr');
+      expect(summary(fia, 613)).toBe('613 passages · 6 enregistrés');
+      expect(summary(fia, 1)).toBe('1 passage · 6 enregistrés');
+      expect(summary(chunks, 40)).toBe('40 morceaux · 6 enregistrés');
+      showLanguage('es');
+      expect(summary(fia, 613)).toBe('613 pasajes · 6 grabados');
+      expect(summary(fia, 1)).toBe('1 pasaje · 6 grabados');
+      // A word an organization typed stays as typed outside English.
+      expect(summary({ ...fia, levels: [{ name: 'Book' }, { name: 'Story' }] } as unknown as TemplateDoc, 3)).toBe('3 story · 6 grabados');
+    } finally {
+      showLanguage('en');
+    }
   });
 
   it('counts books in the counts line only when the template is not Scripture', () => {
