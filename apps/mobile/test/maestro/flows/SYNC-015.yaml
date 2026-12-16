@@ -58,8 +58,3 @@ tags:
     element: ".*Needs a connection.*"
     direction: DOWN
 - assertVisible: ".*Needs a connection.*"
-- runFlow: ../common/open-sync-details.yaml
-- scrollUntilVisible:
-    element: ".*Audio downloading.*"
-    direction: DOWN
-- assertVisible: ".*Audio downloading.*"

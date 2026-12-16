@@ -1,6 +1,6 @@
 import { createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { pathBeside } from '../../../scripts/testFiles';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unstable_startWorker } from 'wrangler';
 import { base64urlDecode, base64urlEncode, bytesToHex, certRequestText, checkChain, nearbyBytes, utf8Encode, type Verify } from '@langquest-next/core/nearby';
@@ -27,7 +27,7 @@ const nodeVerifyFn: Verify = (publicKey, message, signature) =>
 const DEVICE = '33333333-3333-4333-8333-333333333333';
 const NOW = 1730000000000 - CERTIFICATE_MS;
 
-const CONFIG = fileURLToPath(new URL('./workerd/wrangler.jsonc', import.meta.url));
+const CONFIG = pathBeside('./workerd/wrangler.jsonc', import.meta.url);
 const jsonc = (file: string) => JSON.parse(readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')) as
   { compatibility_date: string; compatibility_flags: string[] };
 
@@ -44,7 +44,7 @@ afterAll(async () => {
 
 describe('the Worker\'s nearby key under workerd', () => {
   it('runs on the app Worker\'s compatibility date and flags', () => {
-    const app = jsonc(fileURLToPath(new URL('../wrangler.jsonc', import.meta.url)));
+    const app = jsonc(pathBeside('../wrangler.jsonc', import.meta.url));
     const mine = jsonc(CONFIG);
     expect([mine.compatibility_date, mine.compatibility_flags]).toEqual([app.compatibility_date, app.compatibility_flags]);
   });

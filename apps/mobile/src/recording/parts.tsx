@@ -1,21 +1,16 @@
 // Pieces the workspace and back translation share (demo translate.tsx):
 // the big red record button (REC-W2, ADR-028), the list of parts with play
 // and delete, and the line that says a save failed with a way to retry.
-import { CommandError } from '@langquest-next/core';
 import { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { AudioClip } from '../audio/audioClip';
-import type { Ctx } from '../shell/ctx';
-import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
+import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
-import { GhostBtn, Ico, IconBtn } from '../ui/kit';
+import { GhostBtn, Ico } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { reportError } from '../diagnostics/report';
 import { lift } from '../ui/shadow';
-import { C, radius, space, target, TINT, withAlpha } from '../ui/theme';
-import { mmss } from './workspaceModel';
+import { C, radius, space, TINT, withAlpha } from '../ui/theme';
 import { MicRefused } from './micRefused';
 import { a11yState } from '../ui/a11yModel';
 
@@ -45,42 +40,6 @@ export function RecordButton(props: { recording: boolean; disabled?: boolean; on
   );
 }
 
-export interface ListedCard {
-  hash: string;
-  label: string;
-  durationMs?: number;
-}
-
-/** "Your recording": each part plays and deletes (REC-W2). */
-export function CardList(props: {
-  ctx: Ctx;
-  cards: ListedCard[];
-  empty: string;
-  disabled: boolean;
-  onDelete: (hash: string) => void;
-}) {
-  if (props.cards.length === 0) {
-    return <View style={styles.list}><Text style={[txt.smMuted, styles.empty]}>{props.empty}</Text></View>;
-  }
-  return (
-    <View style={styles.list}>
-      {props.cards.map((c, i) => (
-        <HelpRow key={`${c.hash}-${i}`} of="recording.part">
-          <View style={[styles.row, i > 0 && styles.rowBorder]}>
-            <AudioClip language={props.ctx.language} hashes={[c.hash]} label={t('recording.player.playTitle', { title: c.label })} disabled={props.disabled} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[txt.body, { fontWeight: '600' }]} numberOfLines={1}>{c.label}</Text>
-              <Text style={txt.xs}>{mmss(c.durationMs)}</Text>
-            </View>
-            <IconBtn name="trash" label={t('recording.deleteItem', { item: c.label })} help={t('recording.recorder.deletePartHelp')} bg="transparent" color={C.muted} disabled={props.disabled}
-              onPress={() => props.onDelete(c.hash)} />
-          </View>
-        </HelpRow>
-      ))}
-    </View>
-  );
-}
-
 /** A card that did not save, or a change that did not reach the record: say so, offer to try again. */
 export function SaveProblem(props: { message: string; retryLabel?: string; onRetry?: () => void; busy?: boolean }) {
   // Said as it appears (A11Y-6): a failed save must not wait to be found.
@@ -105,10 +64,6 @@ export function RecorderProblem(props: { rec: { error: string; micRefused: boole
 const styles = StyleSheet.create({
   record: { width: 80, height: 80, borderRadius: 40, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center',
     ...lift({ color: C.red, opacity: 0.35, radius: 12, y: 6, elevation: 4 }) },
-  list: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden' },
-  empty: { paddingHorizontal: space.lg, paddingVertical: space.xl, textAlign: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: target.row },
-  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   // Edged, so it stands out on the recorder pane's warm ground.
   problem: { backgroundColor: TINT.red, borderRadius: radius.lg, borderWidth: 1, borderColor: withAlpha(C.red, 0.45), padding: space.md, gap: space.sm }
 });

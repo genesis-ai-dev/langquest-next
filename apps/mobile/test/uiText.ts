@@ -36,7 +36,7 @@ export const TEXT_PROPS = new Set([
 
 /** Calls whose string arguments never reach a person. */
 const QUIET_CALLS = new Set([
-  'noteExpected', 'reportError', 'reportFault', 'failureMessage', 'failure', 'require', 'describe', 'it', 'test', 'expect', 'addBreadcrumb',
+  'noteExpected', 'retriedRead', 'reportError', 'reportFault', 'failureMessage', 'failure', 'require', 'describe', 'it', 'test', 'expect', 'addBreadcrumb',
   'console.log', 'console.warn', 'console.error', 'console.info', 'console.debug',
   'AsyncStorage.getItem', 'AsyncStorage.setItem', 'AsyncStorage.removeItem', 'AsyncStorage.multiRemove',
   'Error', 'TypeError', 'RangeError', 'Symbol', 'RegExp', 'Intl.DateTimeFormat', 'Intl.NumberFormat',
@@ -174,6 +174,8 @@ export function keysNamed(path: string, text: string): { literals: Set<string>; 
   const literals = new Set<string>();
   const prefixes = new Set<string>();
   const visit = (node: ts.Node) => {
+    // A HelpRow's `of` names a kind of row for help mode, not a key: `of={`getReady.${kind}`}` uses no words.
+    if (ts.isJsxAttribute(node) && node.name.getText(source) === 'of' && helpRowOf(node)) return;
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) literals.add(node.text);
     // A key built at run time (`t(`books.${id}`)`, or kept first in a variable): its fixed start names the keys under it.
     if (ts.isTemplateExpression(node) && /^[a-z][A-Za-z]*\.([A-Za-z0-9]+\.)*$/.test(node.head.text)) prefixes.add(node.head.text);
@@ -181,6 +183,12 @@ export function keysNamed(path: string, text: string): { literals: Set<string>; 
   };
   visit(source);
   return { literals, prefixes };
+}
+
+/** Is this attribute on a HelpRow (src/helpMode/helpBadge.tsx)? */
+function helpRowOf(attr: ts.JsxAttribute): boolean {
+  const element = attr.parent.parent;
+  return (ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element)) && element.tagName.getText() === 'HelpRow';
 }
 
 /** Every .ts and .tsx file of the app that can draw or say something. */

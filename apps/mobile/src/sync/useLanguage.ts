@@ -6,10 +6,10 @@ import { useServerReach } from './useServerReach';
 import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
-  type LanguageState, type LostFilesView, type OfflineSummary, type PassageLines, type UnitOffline, type Update
+  type LanguageState, type LostFilesView, type PassageLines, type Update
 } from '@langquest-next/core';
 import type { BlobFile, BlobStore } from './blobs';
-import { streamUrl } from '../server/blobTransport';
+import { streamUrl, wholeFileUri } from '../server/blobTransport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RateMeter } from './rate';
 import { keepOpening, openLanguage, type OpenedLanguage } from './openLanguage';
@@ -73,7 +73,7 @@ export interface LanguageHandle {
   nearby: () => NearbyLanguage | null;
   /**
    * What changes while syncing (pending, lastSync, transfer counts, the files
-   * here) is not on this handle: it would redraw every screen on every tick.
+   * here, how much of each kept passage is here) is not on this handle: it would redraw every screen on every tick.
    * Components that show it call `useSyncStatus()`; the app gives it this store.
    */
   syncStatus: LanguageStatusStore;
@@ -83,6 +83,8 @@ export interface LanguageHandle {
     uriFor: (ref: BlobFile) => string | null;
     /** A link to play a file the server has, without keeping it here; rejects offline. */
     streamUri: (ref: BlobFile) => Promise<string>;
+    /** A file the server has, fetched whole into the phone's cache to play (an iPhone's streamed parts, LAN-323); rejects offline. */
+    wholeUri: (ref: BlobFile) => Promise<string>;
     store: BlobStore | null;
     keptUnits: ReadonlySet<string>;
     /** Keep a passage offline, with its reference material, or stop keeping it; a book's or a section's passages go as one list. */
@@ -91,14 +93,6 @@ export interface LanguageHandle {
     offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
-    /**
-     * The passages kept offline and how much of each one's audio is here,
-     * and the whole scope at a glance; null until first counted. Counted
-     * from the phone's table after changes (decisions.md 143), so a screen
-     * reads them without waiting.
-     */
-    keptOffline: ReadonlyMap<string, UnitOffline> | null;
-    offlineSummary: OfflineSummary | null;
     /** The passages this person keeps offline by default (asked of them or worked in). */
     scope: ReadonlySet<string>;
     /** What these files a phone lost were (decisions.md 92). */
@@ -153,7 +147,7 @@ const NO_LINES: PassageLines = languageLines(emptyLanguageState());
 
 const NOTHING_YET: LanguageStatus = {
   revision: 0, pending: 0, refusedEvents: 0, lastSync: 'never', online: null, tooOld: false,
-  refused: null, pulled: false, live: false, pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0,
+  refused: null, pulled: false, live: false, pendingUp: 0, pendingDown: 0, holding: 0,
   present: new Set(), keptUnits: new Set(), keptOffline: null, offlineSummary: null, scope: new Set(), lines: NO_LINES, fill: null,
   uploads: new Map(), sent: [], uploading: new Set(), downloading: new Set(), work: NO_WORK
 };
@@ -222,8 +216,9 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       setStatus((prev) => (slowSame(prev, now) ? prev : now));
       syncStatus.set({
         pending: now.pending, lastSync: now.lastSync, pendingUp: now.pendingUp, pendingDown: now.pendingDown, holding: now.holding,
-        peakUp: now.peakUp, peakDown: now.peakDown, present: now.present, uploads: now.uploads, sent: now.sent,
-        uploading: now.uploading, downloading: now.downloading, work: now.work
+        present: now.present, uploads: now.uploads, sent: now.sent,
+        uploading: now.uploading, downloading: now.downloading, work: now.work,
+        keptOffline: now.keptOffline, offlineSummary: now.offlineSummary
       });
     };
     // Another language opened (docs/decisions.md 37): nothing from the last
@@ -327,13 +322,14 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   }, []);
   const uriFor = useCallback((ref: BlobFile) => filesRef.current?.uriFor(ref) ?? null, []);
   const streamUri = useCallback((ref: BlobFile) => streamUrl(orgId, languageId, ref), [orgId, languageId]);
+  const wholeUri = useCallback((ref: BlobFile) => wholeFileUri(orgId, languageId, ref), [orgId, languageId]);
   const rates = useCallback(() => ({ up: upMeter.current.perSecond(), down: downMeter.current.perSecond() }), []);
   const unsent = useCallback(() => sessionRef.current?.unsent() ?? Promise.resolve([]), []);
-  const { keptUnits, keptOffline, offlineSummary, scope } = status;
-  // One object until something it shows changes. The offline counts come worked out from the phone's table (decisions.md 143).
+  const { keptUnits, scope } = status;
+  // One object until something it shows changes.
   const blobs = useMemo(
-    () => ({ uriFor, streamUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, keptOffline, offlineSummary, scope, lost }),
-    [uriFor, streamUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, keptOffline, offlineSummary, scope, lost]
+    () => ({ uriFor, streamUri, wholeUri, store: files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost }),
+    [uriFor, streamUri, wholeUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
   const triggerDownload = useCallback(() => sessionRef.current?.triggerDownload(), []);
@@ -371,6 +367,6 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
 function slowSame(a: LanguageStatus, b: LanguageStatus): boolean {
   return a.revision === b.revision && a.refusedEvents === b.refusedEvents && a.online === b.online && a.tooOld === b.tooOld
     && a.refused === b.refused && a.pulled === b.pulled && a.live === b.live && a.keptUnits === b.keptUnits
-    && a.keptOffline === b.keptOffline && a.offlineSummary === b.offlineSummary && a.scope === b.scope && a.lines === b.lines
+    && a.scope === b.scope && a.lines === b.lines
     && a.fill?.filled === b.fill?.filled && a.fill?.total === b.fill?.total;
 }

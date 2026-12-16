@@ -202,6 +202,35 @@ seed will not publish FIA's guides or key words without `--fia-files`.
 npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --fia-terms ../fia/output/terms.json --only langquest.fia.eng --only langquest.fia-words.eng --fia-files ../fia/output/files
 ```
 
+### Films in the published FIA guides
+
+`npm run library:fia-films` adds FIA's films to the FIA guides published
+now, and changes nothing else in them (`scripts/fia-films-add.ts`). The
+guides published before 2026-12-08 have no film: the seed read only a
+picture's size. A full re-seed puts the films in, but it builds every
+guide again from a full download of FIA's material. This reads only FIA's
+media items now: from FIA's API with `FIA_ACCESS_KEY`, a pericope at a time (one query for
+every media item answered "An internal error occurred"), or from the
+pericopes in `--fia-dir`. It puts each film into each published guide for
+the film's passages, where FIA puts it among the pictures, with
+LangQuest's phone copy beside it. It puts the copies in R2 through the
+Worker at `API_URL`, then publishes each changed collection's new version.
+Steps, text, recordings, pictures, maps and key words stay as published,
+and the name, description and sharing of each collection stay too. It
+prints the same comparison as `--compare` and stops if a step would lose
+its recording. A second run publishes nothing new. `--only <itemId>` limits
+it to one collection; `--files <dir>` is where the copies download (a
+folder in `$TMPDIR` by default).
+
+FIA's API answers "An internal error occurred" when asked for its list of
+pericopes (2026-12-11), so `--pericopes-from <dir>` takes the ids from the
+names of a download's `pericope_*.json` files; the films are still read
+from the API.
+
+```sh
+FIA_ACCESS_KEY=… npm run library:fia-films -- --dry-run --hosted --pericopes-from ../fia/output/pericopes-2026-10
+```
+
 Publish FIA's guides with their files to a hosted project only once phones
 run a build that moves a file kept by FIA's address over to its hash
 (`adoptKept` in `apps/mobile/src/study/guideFilesAhead.native.ts`) and

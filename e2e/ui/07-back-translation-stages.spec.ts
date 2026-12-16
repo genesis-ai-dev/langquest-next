@@ -314,8 +314,12 @@ test("REV-064 A step's language: the organization's languages first, then the te
   await expect(anglais).toHaveAttribute('aria-checked', 'true');
   await expect(anglais).toContainText('Not linked yet');
   await expect(linkIt).toBeVisible();
-  // Bravo comes before the reference languages.
-  expect((await bravo.boundingBox())!.y).toBeLessThan((await english.boundingBox())!.y);
+  // Bravo comes before the reference languages, once the sheet has stopped: read one after the other while it
+  // slid up, Bravo was still below the screen (y 1251 of 932) and English already above it (run of 2026-12-10).
+  await expect.poll(async () => {
+    const [b, e] = await Promise.all([bravo.boundingBox(), english.boundingBox()]);
+    return b && e ? b.y < e.y : false;
+  }).toBe(true);
   await shot(page, 'L2-language-sheet', bravo, [english, swahili], [anglais, linkIt]);
 
   // Link it: a search of the language list for its name, which keeps the name.

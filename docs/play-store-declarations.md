@@ -26,7 +26,7 @@ First filled in: 2026-09-30, Caleb Koster, with Claude.
 | Default language | English (United States), en-US |
 | App or game | App |
 | Free or paid | Free (cannot become paid later) |
-| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from an X25519 exchange, HKDF and HMAC with SHA-256, Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
+| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
 | Developer account | The organization account (D-U-N-S) that publishes LangQuest v2; not subject to the 12-tester rule for new personal accounts |
 | Track | Production: every new build that a merge to `main` makes goes to production review and is public once approved, with no staged rollout (decisions.md 157, which replaced decision 45's internal testing only). Carried builds (decisions.md 246) go to the alpha track as drafts, are never released there or sent to review, and their Play-signed universal APK is offered at `https://next.langquest.org/apk/<name>` for phones with no Play Store or no internet (Distribution, below) |
 | Managed publishing | Off |
@@ -45,7 +45,7 @@ These stay at `next.langquest.org` after the web app moved to
 `app.langquest.org`: the host is an alias of the same Worker, so what they
 serve is the same, and no Play Console answer changes (decisions.md 210).
 Before `next.` ever redirects, change them here, in `apps/mobile/src/auth/legal.ts`
-and in Play Console.
+(the privacy policy's, which the app links to) and in Play Console.
 
 | Field | Answer |
 | --- | --- |
@@ -126,13 +126,13 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Question | Answer |
 | --- | --- |
 | Collects or shares required data types | Yes |
-| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from an X25519 exchange that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
+| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from X25519MLKEM768 (ML-KEM-768 and X25519, HKDF over both), on every link a teammate or a QR-started join opens, that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
 | Account creation | Username, password and other authentication: an email and password (someone with a LangQuest v2 account signs in with that account's email and password, which our server checks with LangQuest v2, our own app, once; decisions.md 94); or, for someone joining by invite with no email, the invite itself (a one-time QR code) makes the account, and they get back in with a one-time code from someone who can invite them, or with their sign-in name and a password if they set one (docs/invites-and-accounts.md, decisions.md 59), until they add an email of their own on Edit Profile, which they then sign in with (LAN-304); or, on Android in an organization with joining offline on, for someone a teammate let in with no internet, an account made the first time their phone reaches our server, from the teammate's signed invitation, with an id that follows from a key their phone made, and signed in once by proof of that key, after which they get back in as other looked-after accounts do (decisions.md 243, 244); no OAuth. LangQuest's own Global Viewer accounts (support staff, decisions.md 158) also enter a code from an authenticator app; no user of the app is asked for one, and nothing new is collected from users |
 | Account deletion URL | https://next.langquest.org/delete-account |
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, and Anthropic and Linear for the watch for user issues,
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
 which read diagnostics and feedback, with its screenshots and pictures, to
 find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -349,21 +349,30 @@ reads from our server (`app_versions()`). The version is compared on the
 phone and is not sent anywhere. `expo-application` was already in every
 build (`expo-notifications` depends on it), so no native code changes. The
 Update button opens the App Store or Google Play page as a link. The server
-learns which version is live from Apple's public lookup and Google Play's
-public app page, which send no user data. Nothing is collected or sent, and no Play Console answer
-changes.
+learns which version is live, and the oldest iOS or Android it runs on, from
+Apple's public lookup and Google Play's public app page, which send no user
+data. The lowest version that may still sync rises by itself 21 days after a
+version goes live, and the app says the day to update by from the same
+answer (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md);
+the Worker's `/api/version-floor` gives the same store versions to anyone.
+Nothing is collected or sent, and no Play Console answer changes.
 
 A phone's disguise (decisions.md 171): under Me → App icon,
 someone may give the app one of ten icons, five calculators and five
 notepads, and a code of 4 to 12 digits. From then on the app opens on a
 working calculator or notepad, and the code typed there opens LangQuest.
 `expo-alternate-app-icons` changes the icon: on Android it turns one of ten
-`<activity-alias>` launcher entries on and the usual one off (made by
+`<activity-alias>` launcher entries on and LangQuest's own entry off (made by
 `./plugins/withAndroidAppIcons`, which runs only the package's Android steps,
-labels each "Calculator" or "Notes" in the phone's language and copies the
-app's link filters onto each; since 2026-11-05 it holds the icon list itself,
-so the iPhone build's embedded settings carry none, and Android's manifest is
-the same as before). It needs no permission,
+labels each "Calculator" or "Notes" in the phone's language and leaves
+every link with the app's own activity, which stays on; since 2026-11-05 it
+holds the icon list itself, so the iPhone build's embedded settings carry
+none). Since 2026-12-09 a small Android module (`modules/disguise-launcher`)
+puts right, as an update lands, the entries an older build left on a
+disguised phone, so LangQuest's icon does not show beside the disguise's
+(on an app that was force-stopped, until it is next opened; decisions.md
+171, amended 2026-12-09); it listens only for the system's
+own "this app was updated" broadcast. It needs no permission,
 and only the person changes it, from inside the app, and can change it back
 there (Deceptive Behavior: changes to the home screen with the user's
 knowledge and consent, easily reversed). The code is kept on the phone as a
@@ -476,7 +485,7 @@ team's unsent work between the two phones, with no internet.
   read that language. From 2026-11-24 also the library documents that language uses which the
   other phone lacks (templates, flows, key-word lists, study guides, sources), and which of
   them this phone holds, and over Wi-Fi the files a team's guides and key-word lists and FIA's
-  guides name (pictures, maps and audio, never a film) and a library source's chapter audio for
+  guides name (pictures, maps and audio; from 2026-12-11 also a film's small copy and still picture, a picture on verses, and the recordings of the organization's shared key words) and a library source's chapter audio for
   passages the phone keeps (never Bible Brain's), with which of them this phone holds, FIA's by
   a hash of their web address: reference material the organization chose, which every member already reads in the app and which the
   app already declares (guide media). Never a recording as such a file. From 2026-11-24 also
@@ -640,12 +649,13 @@ web browsing, app interactions beyond diagnostics, other personal info.
 Play Console's "US export laws" is a declaration that the app complies, not a
 questionnaire, so its wording does not change; what it covers does. From
 phase 3 the Android app has its own encrypted protocol between phones,
-besides HTTPS: X25519 key agreement, HKDF and HMAC with SHA-256 and Ed25519
-signatures (`@noble/curves`, `@noble/hashes`, code inside the app), and
-AES-256-GCM for every frame and file (the module, on Android's own
+besides HTTPS: X25519MLKEM768 key agreement (ML-KEM-768 and X25519 together,
+on every link between phones, a QR-started join's too, from 2026-12-10;
+X25519 alone before that), HKDF and HMAC with SHA-256 and Ed25519 signatures
+(`@noble/curves`, `@noble/hashes` and `@noble/post-quantum`, code inside the
+app), and AES-256-GCM for every frame and file (the module, on Android's own
 `javax.crypto`), all published standard algorithms, used to protect the
-team's own data. That
-is mass-market encryption of the kind the US Export Administration
+team's own data. That is mass-market encryption of the kind the US Export Administration
 Regulations treat under 5D992.c; the developer must confirm that
 classification, and whether a self-classification report is due, before the
 build with it goes to review. From phase 5 iPhones carry the same protocol;
@@ -694,12 +704,12 @@ this block.
     "expo-audio {\"enableBackgroundPlayback\":false,\"microphonePermission\":\"LangQuest records your voice to translate passages.\"}",
     "expo-camera {\"cameraPermission\":\"LangQuest uses the camera to scan invite QR codes.\"}",
     "expo-localization {\"supportedLocales\":[\"en\",\"es\",\"pt-BR\",\"fr\",\"ar\",\"sw\",\"ha\",\"am\",\"hi\",\"bn\",\"ne\",\"id\",\"zh-Hans\",\"th\",\"my\",\"fil\"]}",
-    "expo-notifications",
+    "expo-notifications {\"color\":\"#6B48C8\",\"icon\":\"./assets/notification-icon.png\"}",
     "expo-secure-store {\"configureAndroidBackup\":true,\"faceIDPermission\":false}",
     "expo-sqlite"
   ],
   "mobileDependencies": [
-    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes",
+    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
     "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",

@@ -19,12 +19,15 @@ import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 import { fetchGuideFile, guideFileWaiting } from './guideFileFetch';
-import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
+import { countStoredStudyFiles, keepUntilMoved, noStudyCounts, STUDY_NEWS_MS, studyFolder, type StudyType, type StudyTypeCounts } from './studyFiles';
 import { failsEveryFile, guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
-/** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
-export type GuideFile = StoredFile & { url?: string };
+/**
+ * A guide file as the blob store names it, the address the guide gives beside it, if any, and the type of the
+ * download's list it is taken for (a guide's when not said).
+ */
+export type GuideFile = StoredFile & { url?: string; type?: StudyType };
 
 /** As many at a time as studyFiles.ts fetches addresses: a book's FIA guides name over a thousand files. */
 const CONCURRENCY = 2;
@@ -89,6 +92,7 @@ export function setGuideFilesWanted(
   else {
     void getBlobStore().then((s) => {
       store = s;
+      s.onChange(heardStore);
       // Counts drawn before the store was open said none was here.
       studyFolder.changed();
       void drain();
@@ -96,13 +100,37 @@ export function setGuideFilesWanted(
   }
 }
 
-/** How many of a kept passage's guide files are here, out of how many its guide names. */
-export function guideFileCounts(unitId: string): { here: number; total: number } {
-  const files = wanted.get(unitId) ?? [];
-  if (!store) return { here: 0, total: files.length };
-  let here = 0;
-  for (const f of files) if (store.has(f.hash)) here++;
-  return { here, total: files.length };
+/**
+ * How many of the kept passages' guide files were here when the counts were last told. A file that lands by another way
+ * than this pass's own fetch (a teammate's phone, a join) tells nobody: Genesis said 39 of 1,821 files after 928 came
+ * from a teammate's phone, and stayed so until something else moved the counts (Carl, 2026-12-16). The sources pass
+ * hears its chapters so (useSourceOffline.ts).
+ */
+let hereTold = -1;
+let storeCheck: ReturnType<typeof setTimeout> | null = null;
+
+/** The file store changed: at most once in `STUDY_NEWS_MS`, the guide files here are counted, and the counts told if that moved. */
+function heardStore(): void {
+  if (storeCheck) return;
+  storeCheck = setTimeout(() => {
+    storeCheck = null;
+    let here = 0;
+    for (const files of wanted.values()) for (const f of files) if (store?.has(f.hash)) here++;
+    if (here === hereTold) return;
+    hereTold = here;
+    studyFolder.changed();
+  }, STUDY_NEWS_MS);
+}
+
+/** How many of a kept passage's files named by hash are here, out of how many it wants, by the type each is taken for. */
+export function guideFileCounts(unitId: string): StudyTypeCounts {
+  const out = noStudyCounts();
+  for (const f of wanted.get(unitId) ?? []) {
+    const c = out[f.type ?? 'guides'];
+    c.total++;
+    if (store?.has(f.hash)) c.here++;
+  }
+  return out;
 }
 countStoredStudyFiles(guideFileCounts);
 
@@ -113,13 +141,21 @@ keepUntilMoved(function* () {
   }
 });
 
-/** A kept passage's guide files by hash that are not on this phone: what a teammate's phone holding them could bring (2026-12-01). */
-export function guideFilesLacking(unitId: string): string[] {
+/**
+ * A kept passage's guide files by hash that are not on this phone, each with the type of the download's list it is
+ * counted under: what a teammate's phone holding them could bring (2026-12-01).
+ */
+export function guideFilesLacking(unitId: string): { hash: string; type: StudyType }[] {
   const files = wanted.get(unitId) ?? [];
-  return files.filter((f) => !store?.has(f.hash)).map((f) => f.hash);
+  return files.filter((f) => !store?.has(f.hash)).map((f) => ({ hash: f.hash, type: f.type ?? 'guides' }));
 }
 
-/** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and a covered phone for these alone. */
+/** A kept passage's guide files by hash, here or not: what this phone offers a newcomer given that passage (2026-12-09). */
+export function guideFilesOfUnit(unitId: string): string[] {
+  return (wanted.get(unitId) ?? []).map((f) => f.hash);
+}
+
+/** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and the only ones any phone takes (2026-12-09). */
 export function guideFilesWanted(): ReadonlySet<string> {
   return new Set([...wanted.values()].flat().map((f) => f.hash));
 }

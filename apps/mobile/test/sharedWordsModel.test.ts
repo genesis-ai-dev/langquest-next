@@ -1,24 +1,16 @@
 // The organization's shared key words as the screens show them
-// (docs/decisions/2026-11-30-shared-key-words.md): a section per language,
-// the main list first; what a new word's language may be; the words a
+// (docs/decisions/2026-11-30-shared-key-words.md): what a new word's
+// language may be; the words a
 // word may be linked to. The rows a word is in: test/columnsModel.test.ts.
 import { describe, expect, it } from 'vitest';
 import type { SharedKeyTerm } from '@langquest-next/core';
 import {
-  languageNameMatches, linkChoices, sameNamedLanguage, sharedLanguageChoices, sharedSections, typedLanguageCode
+  languageNameMatches, linkChoices, sameNamedLanguage, sharedLanguageChoices, typedLanguageCode
 } from '../src/keyTerms/sharedModel';
 
 const word = (over: Partial<SharedKeyTerm>): SharedKeyTerm => ({ termId: 'x', language: 'eng', term: 'x', gloss: '', archived: false, ...over });
 
 describe('shared key words on screen', () => {
-  it('lists a section per language, the main list first, without words taken out of the list', () => {
-    const words = [word({ termId: 'a', language: 'npi', term: 'ख' }), word({ termId: 'b', term: 'wind' }), word({ termId: 'c', term: 'Spirit' }), word({ termId: 'd', term: 'old', archived: true })];
-    const sections = sharedSections(words, '', ['eng'], (x, y) => x.localeCompare(y));
-    expect(sections.map((s) => [s.language, s.words.map((w) => w.term)])).toEqual([['eng', ['Spirit', 'wind']], ['npi', ['ख']]]);
-    // What is typed finds the word or its meaning, without accents.
-    expect(sharedSections([word({ term: 'esprit', gloss: 'Ésprit saint' })], 'esprit saint', [], (x, y) => x.localeCompare(y))).toHaveLength(1);
-  });
-
   it('offers the languages the words use, then the teams\' and the reader\'s, each once', () => {
     expect(sharedLanguageChoices([word({ language: 'npi' })], ['eng', 'npi', null, 'Not a code', 'nep'])).toEqual(['npi', 'eng']);
   });

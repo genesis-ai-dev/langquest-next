@@ -7,7 +7,6 @@ from (values
   ('public.preview_invite(text)'),
   ('public.can_help_sign_in(text)'),
   ('public.create_join_request(text,text,text)'),
-  ('public.decide_join_request(text,boolean,text)'),
   ('public.decide_join_request_v2(text,boolean,text,jsonb)'),
   ('public.listed_organizations()'),
   ('public.save_profile(text)'),

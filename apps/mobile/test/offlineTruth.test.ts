@@ -1,7 +1,7 @@
 // Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
 import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
-import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
+import { fillBanner, fits, groupButtonSize, groupLook,groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepConfirm, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import { waitingHere } from '../src/sync/uploadsModel';
 
@@ -9,7 +9,8 @@ import { waitingHere } from '../src/sync/uploadsModel';
 // offline, "On this device" only once counted, "Downloading" only while a file moves.
 const kept = (o: Partial<KeptOffline>): KeptOffline => ({
   reason: 'chosen', audio: 3, here: 1, toFetch: 2, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 0, studyTotal: 0,
-  studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false, ...o
+  studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false, textHere: 0, textTotal: 0, textUnknown: false,
+  studyBy: { guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } }, ...o
 });
 const NOT_KEPT = kept({ reason: null, audio: 0, here: 0, toFetch: 0 });
 const idle = { offline: false, downloading: false };
@@ -313,22 +314,71 @@ describe("a book's download line tells the truth", () => {
   });
 
   // Carl, 2026-11-25: a book's download says how much data will come and asks to confirm or cancel before it starts.
-  it('asks before a book downloads, saying how much its recordings are, what else comes and the room there is', () => {
+  // Their reference material is the sheet's list, with a size and a switch for each type (docs/offline-content-plan.md section 2).
+  it('asks before a book downloads, saying how much its recordings are and the room there is', () => {
     const cost = { bytes: 240 * MB, files: 120, here: 0, room: 3 * 1024 * MB };
     expect(keepAsk('Luke', 97, cost, false)).toEqual({
-      title: 'Download Luke for offline?', size: '240 MB', what: 'Recordings for 97 passages',
-      lines: ["Their reference material comes too. Its size isn't known until it arrives.", 'This device has room for 3 GB.'],
-      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB,
+      title: 'Download Luke for offline?', size: '240 MB', what: "Your team's recordings for 97 passages",
+      lines: ['This device has room for 3 GB.'],
+      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB, none: false,
       help: "Keeps every passage's recordings and reference material on this device, so they work without a connection."
     });
-    expect(keepAsk('Luke', 1, cost, false).what).toBe('Recordings for 1 passage');
+    expect(keepAsk('Luke', 1, cost, false).what).toBe("Your team's recordings for 1 passage");
     // A browser cannot say how much room it has: nothing is said of it.
-    expect(keepAsk('Luke', 97, { ...cost, room: null }, false).lines).toEqual(["Their reference material comes too. Its size isn't known until it arrives."]);
+    expect(keepAsk('Luke', 97, { ...cost, room: null }, false).lines).toEqual([]);
     // Offline where Share nearby runs, a teammate's phone brings them.
     expect(keepAsk('Luke', 97, cost, true)).toMatchObject({
       lines: expect.arrayContaining(["They come from teammates' phones when you meet, or from the internet once you're online."]),
       help: expect.stringMatching(/^Keeps every passage's recordings and reference material on this phone\./)
     });
+  });
+
+  // Carl, 2026-12-15: with every switch off and no recordings to fetch, "Download" downloaded nothing. The passages are
+  // still kept, so their recordings come as they are made: the button says so, and no download follows.
+  it('keeps the passages with no download where nothing would come now, else says what the download comes to', () => {
+    const nothing = keepAsk('Genesis', 50, { bytes: 0, files: 0, here: 0, room: null }, false);
+    expect(nothing.none).toBe(true);
+    // Their recordings are on this device already: nothing of them comes either.
+    expect(keepAsk('Genesis', 50, { bytes: 0, files: 0, here: 8, room: null }, false).none).toBe(true);
+    // Not worked out: something may come.
+    expect(keepAsk('Genesis', 50, { bytes: null, files: null, here: null, room: null }, false).none).toBe(false);
+    const recordings = keepAsk('Genesis', 50, { bytes: 1.7 * MB, files: 8, here: 0, room: null }, false);
+    expect(recordings.none).toBe(false);
+
+    expect(keepConfirm(nothing, { bytes: 0, atLeast: false })).toEqual({ label: 'Keep for offline', download: false });
+    // A part switched on whose size is not known, or a list still being worked out, may bring something.
+    expect(keepConfirm(nothing, { bytes: 0, atLeast: true })).toEqual({ label: 'Download', download: true });
+    expect(keepConfirm(nothing, null)).toEqual({ label: 'Download', download: true });
+    expect(keepConfirm(nothing, { bytes: 2 * MB, atLeast: false })).toEqual({ label: 'Download · 2 MB', download: true });
+    // Every switch off: the recordings alone.
+    expect(keepConfirm(recordings, { bytes: 0, atLeast: false })).toEqual({ label: 'Download · 1.7 MB', download: true });
+    expect(keepConfirm(recordings, { bytes: 2 * MB, atLeast: false })).toEqual({ label: 'Download · 3.7 MB', download: true });
+  });
+
+  // Carl, 2026-12-15: the book's Download said the team's recordings alone, and its sheet's Download added what the list
+  // includes, so the two said one size only with every switch off.
+  it("says on the book's button the size its sheet's Download says: the recordings and the list together", () => {
+    const cost = { bytes: 1.7 * MB, files: 8, here: 0 };
+    const look = groupLook(none, { ...online, cost });
+    const ask = keepAsk('Genesis', 3, { ...cost, room: null }, false);
+    for (const extra of [{ bytes: 0, atLeast: false }, { bytes: 2 * MB, atLeast: false }, { bytes: 2 * MB, atLeast: true }]) {
+      expect(`Download · ${groupButtonSize(look, extra)}`).toBe(keepConfirm(ask, extra).label);
+    }
+    expect(groupButtonSize(look, { bytes: 2 * MB, atLeast: false })).toBe('3.7 MB');
+    // No recordings to fetch: the list's size alone, and none where nothing would come.
+    const noRecordings = groupLook(none, { ...online, cost: { bytes: 0, files: 0 } });
+    expect(groupButtonSize(noRecordings, { bytes: 2 * MB, atLeast: false })).toBe('2 MB');
+    expect(groupButtonSize(noRecordings, { bytes: 0, atLeast: false })).toBeNull();
+    // A size the device could not work out counts as none, as the sheet counts it.
+    expect(groupButtonSize(groupLook(none, online), { bytes: 2 * MB, atLeast: false })).toBe('2 MB');
+    // Until both are worked out there is no size, rather than one that grows under a thumb.
+    expect(groupButtonSize(look, null)).toBeNull();
+    expect(groupButtonSize(groupLook(none, { ...online, sizing: true }), { bytes: 2 * MB, atLeast: false })).toBeNull();
+    // Short of room, the button still says what the download comes to.
+    expect(groupButtonSize(groupLook(none, { ...online, cost: { bytes: 900 * MB }, room: 300 * MB }), { bytes: 2 * MB, atLeast: false })).toBe('902 MB');
+    // Nothing to download, or none offered: no size.
+    expect(groupButtonSize(groupLook(all([{ ready: true }, { ready: true }, { ready: true }]), online), { bytes: 2 * MB, atLeast: false })).toBeNull();
+    expect(groupButtonSize(groupLook(none, { ...online, offline: true }), { bytes: 2 * MB, atLeast: false })).toBeNull();
   });
 
   // Carl, 2026-12-02: while his own passages came down, a tap on Download took seconds to open the sheet, since it asked
@@ -358,16 +408,32 @@ describe("a book's download line tells the truth", () => {
     expect(keepShownAfter(null, false, null)).toBeNull();
   });
 
+  // Carl, 2026-12-09: an outline section's round mark takes a book's flow, one tap where the book's card has two buttons.
+  it('gives an outline section\'s one mark the tap a book\'s card leads with', () => {
+    const none = { follow: false, teammate: false, download: false, letGo: false, why: false };
+    expect(sectionTapOf(none)).toBeNull();
+    // Some passages not kept: the download, which opens the size sheet, though some are kept and could be let go.
+    expect(sectionTapOf({ ...none, download: true, letGo: true, why: true })).toBe('download');
+    // Every passage kept: letting them go, as before.
+    expect(sectionTapOf({ ...none, letGo: true, why: true })).toBe('letGo');
+    // Offline, a teammate's phone in range that holds what the section lacks, before the download kept for later.
+    expect(sectionTapOf({ ...none, teammate: true, download: true })).toBe('teammate');
+    // A download under way opens its sheet again, whatever else could be done.
+    expect(sectionTapOf({ follow: true, teammate: true, download: true, letGo: true, why: true })).toBe('follow');
+    // Nothing to do but say why (the language still filling in, say).
+    expect(sectionTapOf({ ...none, why: true })).toBe('why');
+  });
+
   it('says why there is no size to say: not worked out, recordings here already, or none made yet', () => {
     const room = null;
     expect(keepAsk('Luke', 97, { bytes: null, files: null, here: null, room }, false)).toMatchObject({
-      size: null, confirm: 'Download', lines: ["Their size couldn't be worked out now.", "Their reference material comes too. Its size isn't known until it arrives."]
+      size: null, confirm: 'Download', lines: ["Their size couldn't be worked out now."]
     });
     // A book let go keeps its files until room is needed.
     expect(keepAsk('Luke', 97, { bytes: 0, files: 0, here: 6, room }, false).lines[0]).toBe("Their recordings are on this device already.");
     expect(keepAsk('Luke', 97, { bytes: 0, files: 0, here: 0, room }, false).lines[0]).toBe('None are recorded yet. Recordings come as they are made.');
     // Files whose size the server has not said: no size, and nothing claimed about them.
-    expect(keepAsk('Luke', 97, { bytes: 0, files: 4, here: 0, room }, false)).toMatchObject({ size: null, lines: ["Their reference material comes too. Its size isn't known until it arrives."] });
+    expect(keepAsk('Luke', 97, { bytes: 0, files: 4, here: 0, room }, false)).toMatchObject({ size: null, lines: [] });
   });
 
   it("counts a book's download in files once it is asked for, from each passage's own counts", () => {

@@ -37,7 +37,7 @@ export interface KeyTermChangeEvents {
 }
 
 /** A word said instead of another, on or off, and who last said so. */
-export interface KeyTermReplacement {
+interface KeyTermReplacement {
   termId: string;
   wordId: string;
   replacedWordId: string;
@@ -50,7 +50,7 @@ export interface KeyTermReplacement {
 }
 
 /** A version kept as it is, after the team said `wordId` instead. */
-export interface KeyTermKeep {
+interface KeyTermKeep {
   takeId: string;
   termId: string;
   wordId: string;
@@ -210,11 +210,4 @@ export function keyWordFlags(
     }
   }
   return out.sort((a, b) => (a.unitId === b.unitId ? (a.termId < b.termId ? -1 : 1) : a.unitId < b.unitId ? -1 : 1));
-}
-
-/** The passages with a key mark, each with how many key words. */
-export function keyMarkCounts(flags: readonly Pick<KeyWordFlag, 'unitId'>[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const f of flags) out.set(f.unitId, (out.get(f.unitId) ?? 0) + 1);
-  return out;
 }

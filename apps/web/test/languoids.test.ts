@@ -16,6 +16,7 @@ class MapCache implements ResponseCache {
 
 const deps = (load: () => Promise<unknown>, cache = new MapCache()): ApiDeps => ({
   profileOf: async () => null,
+  orgsOf: async () => [],
   reports: async () => null,
   languoids: { load, cache }
 });
@@ -49,7 +50,7 @@ describe('/api/languoids', () => {
   });
 
   it('answers 503 where it is not set up', async () => {
-    const res = await handleApi(new Request('https://x/api/languoids'), { profileOf: async () => null, reports: async () => null });
+    const res = await handleApi(new Request('https://x/api/languoids'), { profileOf: async () => null, orgsOf: async () => [], reports: async () => null });
     expect(res.status).toBe(503);
   });
 });

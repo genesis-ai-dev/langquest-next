@@ -64,7 +64,7 @@ const env = (name: string, fallback?: string): string => {
 // service-role key from the Supabase CLI you are logged in with. Nothing is printed.
 const PRODUCTION_REF = 'xymxnebdwtbkfxlbylch';
 if (flag('production') && !process.env['V2_HOSTED_RUN']) {
-  const keys = spawnSync('npx', ['supabase', 'projects', 'api-keys', '--project-ref', PRODUCTION_REF, '-o', 'json'], { cwd: root, encoding: 'utf8' });
+  const keys = spawnSync('npx', ['supabase', 'projects', 'api-keys', `--remote=${PRODUCTION_REF}`, '-o', 'json'], { cwd: root, encoding: 'utf8' });
   const list = keys.status === 0 ? (JSON.parse(keys.stdout.slice(keys.stdout.indexOf('['))) as { name: string; api_key: string }[]) : [];
   const service = list.find((k) => k.name === 'service_role')?.api_key;
   if (!service) {
@@ -112,8 +112,8 @@ async function readPeople(ids: string[]): Promise<V2Person[]> {
       if (Date.now() - cliFailedAt < 5 * 60_000) break;
       // Read-only, through Supabase's API as you; from an empty folder, so this checkout's link is not used.
       cliDir ??= await mkdtemp(join(tmpdir(), 'v2-people-'));
-      const r = spawnSync(join(root, 'node_modules/.bin/supabase'), ['db', 'query', '--linked', '--project-ref', V2_REF, '--output-format', 'json',
-        `${PEOPLE_SQL}(array[${batch.map((id) => `'${id}'`).join(',')}]::uuid[])`], { cwd: cliDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      const r = spawnSync(join(root, 'node_modules/.bin/supabase'), ['db', 'query', '--output-format', 'json',
+        `${PEOPLE_SQL}(array[${batch.map((id) => `'${id}'`).join(',')}]::uuid[])`, `--remote=${V2_REF}`, '--read-only'], { cwd: cliDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       // The rows come bare, or wrapped as { rows } when the CLI thinks an agent is reading; an update notice may follow.
       let list: { people: typeof rows }[] | null = null;
       try {

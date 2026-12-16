@@ -38,7 +38,7 @@ export interface NativeCapabilities {
 }
 
 /** `FindTunables` in packages/sync/src/nearbyLink.ts, as the module reads it. */
-export interface NativeFindTunables {
+interface NativeFindTunables {
   rotateMinMs: number;
   rotateMaxMs: number;
   scanStartGapMs: number;
@@ -53,7 +53,7 @@ export interface NativeFindTunables {
 }
 
 /** A link's sizes and waits; each falls back to the module's own when left out. */
-export interface NativeLinkTunables {
+interface NativeLinkTunables {
   queueMessages?: number;
   fileChunk?: number;
   fileWaitMs?: number;
@@ -61,6 +61,14 @@ export interface NativeLinkTunables {
   byeWaitMs?: number;
   /** How long a close reads on after its goodbye until the other side closes too, so the close is not a reset. */
   byeDrainMs?: number;
+  /** A pipe asks for the short connection interval while it is open. False, as in a build from before it, leaves the phone's own. */
+  pipeLowLatency?: boolean;
+  /** A pipe's client writes without an acknowledgement but for one each this many bytes. 0, as in a build from before it, asks for every one. */
+  pipeAckBytes?: number;
+  /** How long a Wi-Fi link's other phone may give no sign of life before the link counts as gone. 0, as in a build from before it, leaves the system's own times. */
+  deadAfterMs?: number;
+  /** A file being received asks the disk what it has free once each this many bytes. 0, as in a build from before it, asks at every write. */
+  freeCheckBytes?: number;
 }
 
 export interface NativeHosted {
@@ -75,7 +83,7 @@ export interface NativeHosted {
 }
 
 /** The install file Give the app hands over (docs/nearby-sync-plan.md 14.5), kept in the app's own folder. */
-export interface NativeKeptFile {
+interface NativeKeptFile {
   /** The carried build's name, as core's `carriedApkName` writes it. */
   name: string;
   size: number;
@@ -86,7 +94,7 @@ export interface NativeKeptFile {
   builtMs?: number | null;
 }
 /** A Give the app session: the Wi-Fi Direct group the new phone joins, and the page's address on it. */
-export interface NativeGiving {
+interface NativeGiving {
   ssid: string;
   passphrase: string;
   /** The group's own address, such as 192.168.49.1. */
@@ -94,7 +102,7 @@ export interface NativeGiving {
   port: number;
 }
 /** What the page's server has done so far. */
-export interface NativeGiveStatus {
+interface NativeGiveStatus {
   serving: boolean;
   /** Bytes of the install file sent, over every request. */
   sent: number;

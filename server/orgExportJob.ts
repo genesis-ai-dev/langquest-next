@@ -22,10 +22,10 @@ export interface ExportDeps {
   now(): number;
 }
 
-export interface ExportProgress { phase: 'reading' | 'audio' | 'log' | 'done'; filesDone: number; filesTotal: number; bytes: number }
+interface ExportProgress { phase: 'reading' | 'audio' | 'log' | 'done'; filesDone: number; filesTotal: number; bytes: number }
 
 /** Events per file of the raw log: a Bible-size language stays in files a tool can open. */
-export const LOG_FILE_EVENTS = 20_000;
+const LOG_FILE_EVENTS = 20_000;
 
 export async function allEvents(deps: Pick<ExportDeps, 'pull'>, orgId: string, streamId: string, each: (page: AnyEvent[]) => Promise<void>): Promise<void> {
   for (let after = 0; ;) {
@@ -36,7 +36,7 @@ export async function allEvents(deps: Pick<ExportDeps, 'pull'>, orgId: string, s
   }
 }
 
-export interface ExportResult { languages: number; files: number; missing: number; bytes: number; events: number }
+interface ExportResult { languages: number; files: number; missing: number; bytes: number; events: number }
 
 export async function writeExport(deps: ExportDeps, req: ExportRequest, zip: ZipWriter, shouldStop: () => boolean = () => false): Promise<ExportResult> {
   const now = deps.now();
@@ -56,7 +56,7 @@ export async function writeExport(deps: ExportDeps, req: ExportRequest, zip: Zip
 
   // The names come from the database, which the plan cannot read: plan once to learn who appears, then again with their names.
   const seen = new Set<string>();
-  const first = planOrgExport({ orgId: req.orgId, org, languages, nameOf: (id) => { seen.add(id); return id; }, now });
+  planOrgExport({ orgId: req.orgId, org, languages, nameOf: (id) => { seen.add(id); return id; }, now });
   const names = await deps.names([...seen]);
   const plan = planOrgExport({ orgId: req.orgId, org, languages, nameOf: (id) => names[id] || id, now });
 

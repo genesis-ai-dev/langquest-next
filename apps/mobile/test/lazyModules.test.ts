@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const env = vi.hoisted(() => ({ platform: { OS: 'web' } }));
 vi.mock('react-native', () => ({ Platform: env.platform }));
 
-import { prefetchLazyScreens, readModule, registerLoader } from '../src/shell/lazyModules';
+import { prefetchLazyScreens, readModule, registerLoader } from '../src/ui/lazyModules';
 
 /** What readModule threw, so a test can tell suspending (a promise) from failing (an error). */
 function thrown(f: () => unknown): unknown {

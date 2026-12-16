@@ -7,6 +7,12 @@ import type { Mic } from './tutorial';
 export const id = (page: Page, testId: string): Locator => page.getByTestId(testId).locator('visible=true').last();
 export const button = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).locator('visible=true').last();
+/**
+ * A passage's row for reviewing what a step made ("Review Lumari to English back translation"), by its id, which is
+ * the checking kind's with -check (path.tsx): its words put the step after the languages in English and before them
+ * in Spanish and French, where a pattern of the English did not find it (films of 2026-12-09).
+ */
+export const reviewOfMade = (page: Page): Locator => page.locator('[data-testid^="team-row-"][data-testid$="-check"]').locator('visible=true').first();
 export const shows = (page: Page, testId: string): Promise<void> => id(page, testId).waitFor({ state: 'visible', timeout: 30_000 });
 /** Waits for the note at the foot of the screen (a toast) to show, if it does, and go: a step's offCamera, where it would cover the next part. */
 export const toastGone = async (page: Page): Promise<void> => {

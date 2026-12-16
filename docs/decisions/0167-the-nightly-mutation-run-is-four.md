@@ -43,3 +43,8 @@ the score a whole run on a laptop measured that day without the shim (71.86%:
 it, as coverage's thresholds do. The
 shards' cache key names the Stryker and vitest versions and both configs, so
 results a broken setup recorded are not carried into a night that works.
+
+Amended (2026-12-15, Carl Sauder): `packages/sync` runs too, in eight shards
+of its own beside core's four, each shard now has 120 minutes (sync's
+`syncClient.ts` alone takes about 70 on a runner), and core's floor is 72%
+(2026-12-15-mutation-runs-over-sync-and-says-its-score).

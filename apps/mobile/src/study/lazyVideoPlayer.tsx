@@ -4,7 +4,7 @@
 // frame of the film's size holds its place, so nothing under it moves; a phone has it in its one bundle already.
 import { Suspense, type ComponentProps } from 'react';
 import { View } from 'react-native';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import { radius } from '../ui/theme';
 import type * as Player from './VideoPlayer';
 

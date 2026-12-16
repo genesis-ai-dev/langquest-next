@@ -55,7 +55,7 @@ export function verseLabel(keys: readonly string[], key: string): string | undef
 }
 
 /** What a sent note's Open goes to: the part to record over, the key word, or the study step; null for the rest. */
-export type NoteOpen = { kind: 'part'; takeId: string; part: string } | { kind: 'term'; termId: string } | { kind: 'study'; guideId: string; stepId: string };
+type NoteOpen = { kind: 'part'; takeId: string; part: string } | { kind: 'term'; termId: string } | { kind: 'study'; guideId: string; stepId: string };
 
 export function noteOpen(anchor: NoteAnchor): NoteOpen | null {
   if (anchor.replyTo) return null;

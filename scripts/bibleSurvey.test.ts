@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { numberedBibles, numberingFor, numberingsModule, report, surveyOne, type Survey, type Surveyed } from './bible-survey';
-import { chapterKey, chaptersToRead, expected, fits, lastVerseOf, lastVersesOf, SYSTEMS, verdict, type LastVerses, type System } from './bibleSurvey';
+import { expected, fits, lastVersesOf, SYSTEMS, type LastVerses, type System } from '../server/bibleNumberings';
+import { chapterKey, chaptersToRead, lastVerseOf, verdict } from './bibleSurvey';
 
 const systems = Object.fromEntries(SYSTEMS.map((s) => [
   s, lastVersesOf(JSON.parse(readFileSync(new URL(`../library/versifications/${s}.json`, import.meta.url), 'utf8')).maxVerses)

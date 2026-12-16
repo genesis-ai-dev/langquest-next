@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "lib": ["ES2023", "DOM"],
+    "paths": {
+      "@langquest-next/core": ["../packages/core/src/index.ts"],
+      "@langquest-next/core/nearby": ["../packages/core/src/nearby.ts"],
+      "@langquest-next/sync": ["../packages/sync/src/index.ts"],
+      "@langquest-next/sync/server": ["../packages/sync/src/server.ts"],
+      "@langquest-next/v2-import": ["../packages/v2-import/src/index.ts"]
+    },
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}

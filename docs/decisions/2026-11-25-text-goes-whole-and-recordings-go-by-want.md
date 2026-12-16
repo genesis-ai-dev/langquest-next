@@ -81,3 +81,5 @@ Amended (2026-12-08, Carl Sauder): the battery sets the switch's limit on
 files: none on the charger or at half the battery and above, the 100 MB
 limit down to a fifth, and below a fifth 25 MB of recordings alone; a share a
 person tapped for has none (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+
+Amended (2026-12-09, Carl Sauder): the choice of what the new person will work on is required, as the role is: Show the code waits for a book or "Nothing for now" wherever the language has a book to offer, since an inviter overlooked it and the join then sent every book's guides. The join brings the chosen book's guide pictures and audio with its recordings, and no other book's; Let someone else in clears the choice (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).

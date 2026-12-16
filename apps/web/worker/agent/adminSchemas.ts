@@ -14,12 +14,12 @@ import { API_LIBRARY_KINDS } from './adminScopes';
  */
 
 /** The most entries one list of a request may hold: a change stays small enough to write whole. */
-export const LIST_MAX = 200;
+const LIST_MAX = 200;
 /** Key words on a page, when `limit` names none, and the most it may name. */
 export const KEY_WORDS_PAGE = 200;
 export const KEY_WORDS_PAGE_MAX = 1000;
 /** The most steps a review flow holds. */
-export const FLOW_STEPS_MAX = 30;
+const FLOW_STEPS_MAX = 30;
 
 const HASH = { pattern: '^[0-9a-f]{64}$' };
 const ID = { minLength: 1, maxLength: 200 };

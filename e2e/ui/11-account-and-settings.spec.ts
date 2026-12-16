@@ -635,6 +635,21 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
   await waitForApp(page);
   expect(loads).toBe(1);
   expect(await page.evaluate(() => [document.documentElement.lang, document.documentElement.dir])).toEqual(['ar', 'rtl']);
+  // Each switch's knob on its track: react-native-web drew an on knob past the track, over the row's words (the
+  // Arabic film of choose-the-app-language, 2026-12-09). The drawn switch is an input (a row that is a switch is
+  // not), whose first two siblings are the track and the knob.
+  await tab(page, 'me').click();
+  const switches = await page.locator('input[role="switch"]').locator('visible=true').all();
+  expect(switches.length).toBeGreaterThan(0);
+  for (const sw of switches) {
+    await sw.scrollIntoViewIfNeeded();
+    const [track, knob] = await sw.evaluate((el) => [...el.parentElement!.children].slice(0, 2).map((k) => {
+      const b = k.getBoundingClientRect();
+      return [b.left, b.right];
+    }));
+    expect(knob![0]).toBeGreaterThanOrEqual(track![0]! - 1);
+    expect(knob![1]).toBeLessThanOrEqual(track![1]! + 1);
+  }
   // The French catalog cannot be fetched: the app opens in English, with no raw keys.
   // The export asks for /i18n/fr.json?v=<build> (catalogs.web.ts), so the query is matched too.
   const french = /\/i18n\/fr\.json(\?|$)/;

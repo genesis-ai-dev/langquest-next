@@ -12,6 +12,12 @@ export interface LanguoidSearch {
   /** What was typed, trimmed: bold where it appears in each match. */
   query: string;
   retry: () => void;
+  /**
+   * Whether a language it lacks can be asked for here ("Not found? Ask to
+   * add it", languoidRequestModel.ts): yes in the whole list, no in a list
+   * that offers only some languages (Bibles, guides).
+   */
+  requestable?: boolean;
 }
 
 /** Searches the list a moment after someone stops typing; nothing under two letters. */
@@ -38,7 +44,7 @@ export function useLanguoidSearch(query: string, enabled = true): LanguoidSearch
     }, 300);
     return () => { live = false; clearTimeout(timer); };
   }, [q, enabled, attempt]);
-  return { ...result, query: q, retry: () => setAttempt((n) => n + 1) };
+  return { ...result, query: q, retry: () => setAttempt((n) => n + 1), requestable: true };
 }
 
 /** A languoid's name, read online; null offline or until it comes. */

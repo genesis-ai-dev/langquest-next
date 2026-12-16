@@ -3,7 +3,7 @@ import type { LostFile } from '@langquest-next/sync';
 import { lostFilesView, unitTitle, type LanguageState, type LostFilesView } from '@langquest-next/core';
 
 /** Passages named in the alert; the rest are counted. */
-export const NAMED = 4;
+const NAMED = 4;
 
 export interface LostFilesWords {
   total: number;

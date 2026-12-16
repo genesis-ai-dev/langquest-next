@@ -70,12 +70,15 @@ function print(scenarioName: string, k: Knobs, r: FleetReport, f: Record<string,
   console.log(`  downloaded    ${p.mbDown} MB; ${p.pulled} events pulled; ${p.pushedDuplicates} duplicate pushes; most pending ${p.maxPending}`);
   console.log(`  reach others  ${s(p.propagationMinutes, ' min')}`);
   console.log(`  reach server  ${s(p.pushDelayMinutes, ' min')}`);
+  console.log(`  organization  ${r.org.events} events, ${r.org.syncs} syncs; ${r.org.notMemberReads} reads refused as not a member`);
+  if (Object.keys(p.refused).length) console.log(`  refused       ${Object.entries(p.refused).map(([why, n]) => `${n} ${why}`).join(', ')}`);
+  console.log(`  apps          ${p.opens} opened again, ${p.openHoursPerPhonePerDay} h open a day per phone; ${p.workLists} transfer work lists, ${p.workListCpuSeconds} s CPU; ${p.offlineCounts} offline counts, ${p.offlineCountCpuSeconds} s CPU`);
   if (r.audio) {
     const a = r.audio;
     console.log(`  audio         ${a.recorded} recorded, ${a.onServer} on the server, ${a.lost} lost; ${a.uploads} up (${a.mbUp} MB, ${a.uploadFailures} failed), ${a.downloads} down (${a.mbDown} MB, ${a.downloadFailures} failed)`);
     console.log(`  audio reaches server    ${s(a.toServerMinutes, ' min')}`);
     console.log(`  playable elsewhere      ${s(a.playableElsewhereMinutes, ' min')}`);
-    console.log(`  transfer work lists     ${a.workLists} built, ${a.workListCpuSeconds} s CPU`);
+    if (a.evicted || a.invalidated) console.log(`  storage       ${a.evicted} files freed (${a.mbEvicted} MB), ${a.redownloads} fetched again, ${a.downloadsNoRoom} downloads with no room; ${a.invalidated} found gone on the server`);
   }
   if (r.agreement) {
     const a = r.agreement;

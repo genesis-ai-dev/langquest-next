@@ -12,13 +12,12 @@ import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
 import { deriveKinds } from '../i18n/coreText';
 import { indexesFor } from '../sync/indexes';
-import { Group, Header, PrimaryBtn, Row, Screen } from '../ui/kit';
+import { Group, Header, PrimaryBtn, Row, Screen, NumberedSteps, PickCard, RadioRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { HelpRow } from '../helpMode/helpBadge';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { failureMessage } from '../diagnostics/report';
-import { NumberedSteps, PickCard, RadioRow } from '../admin/admin';
-import { checksLine, flowSub, flowWho, sameChecks } from '../admin/adminModel';
+import { checksLine, flowSub, flowWho, sameChecks } from '../flows/kindsModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
 

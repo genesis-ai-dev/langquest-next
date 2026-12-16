@@ -2,6 +2,7 @@
 import { keyTermView, notePart, noteHelp, replyOf, type PassageNote } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
+import { firstName } from '../ui/people';
 import { versionTitle } from '../passage/passageView';
 import { keyLabel } from './helpsModel';
 import { partLabel } from '../recording/model';
@@ -16,7 +17,7 @@ export function noteLabel(ctx: Ctx, n: PassageNote, versionN?: (takeId: string) 
     const reply = replyOf(n.anchor);
     if (reply) {
       const to = state?.notes[reply];
-      const name = to ? ctx.name(to.by).split(' ')[0] : undefined;
+      const name = to ? firstName(ctx.name(to.by)) : undefined;
       const said = name ? t('review.capture.anchor.replyTo', { name }) : t('review.capture.anchor.reply');
       return { on: said, note: said };
     }

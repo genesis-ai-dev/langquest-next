@@ -4,7 +4,7 @@
 // src/shell/lazyScreens.tsx). Until the module is here nothing shows; a
 // phone has it in its one bundle already.
 import { Suspense, type ComponentProps } from 'react';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import type * as Parts from './FieldParts';
 
 const loadParts = () => import('./FieldParts');

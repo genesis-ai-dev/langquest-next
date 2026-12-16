@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  bookOf, mmss, parseHeardLevels, partLabel, partsRange, passageClock, recorderLines, refChips,
-  stepAfterDone, stepGroups, totalMs, verseRefs
-} from '../src/recording/model';
+import { bookOf, mmss, partLabel, partsRange, passageClock, recorderLines, refChips, stepAfterDone, totalMs, verseRefs } from '../src/recording/model';
+import { parseHeardLevels } from '../src/mic/model';
 
 describe('the recorder cards (decision 71, demo ADR-036)', () => {
   it('counts parts, since parts carry no verse labels yet', () => {
@@ -69,10 +67,6 @@ describe('the study reader', () => {
     expect(stepAfterDone(steps([false, true, false]), 0)).toBe(2);
     expect(stepAfterDone(steps([false, false, false]), 2)).toBe(0);
     expect(stepAfterDone(steps([true, true, false]), 2)).toBeNull();
-  });
-  it('groups steps by their part of the method, in order', () => {
-    const g = stepGroups([{ phase: 'Hear' }, { phase: 'Hear' }, { phase: 'Speak' }, {}]);
-    expect(g.map((x) => [x.phase, x.items.map((i) => i.index)])).toEqual([['Hear', [0, 1]], ['Speak', [2]], ['', [3]]]);
   });
 });
 

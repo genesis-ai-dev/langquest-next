@@ -1,9 +1,9 @@
-import { createHash, createHmac, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, createPublicKey, hkdfSync, sign, verify } from 'node:crypto';
 import fc from 'fast-check';
 import type { InviteLink, JoinPass, WorkerLink } from '../src/nearbyChain';
 import {
-  NEARBY_OPENING_BYTES, NEARBY_PREFIXES, PASS_WINDOW_MS, attestationText, parseAttestation, parseBatchManifest, type BatchManifest, base64urlDecode, base64urlEncode, bytesToHex, certRequestText, concatBytes, eventDigest, eventText, firstContactText, holdingsFilesHash,
-  holdingsText, isBase64url, linkText, manifestText, nearbyBytes, newcomerIdBytes, openingMaskInput, openingTagInputI, openingTagInputR, parseRevocationList, passIdOf, passIdText, passText, passWindowAt, proofText, revocationText,
+  NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, NEARBY_PREFIXES, PASS_WINDOW_MS, attestationText, parseAttestation, parseBatchManifest, type BatchManifest, base64urlDecode, base64urlEncode, bytesToHex, certRequestText, concatBytes, eventDigest, eventText, firstContactText, holdingsFilesHash,
+  holdingsText, isBase64url, linkText, manifestText, nearbyBytes, newcomerIdBytes, openingMaskInfo, openingTagInputI, openingTagInputR, parseRevocationList, passIdOf, passIdText, passText, passWindowAt, proofText, revocationText,
   sameEventBytes, summaryOf, transcriptInput
 } from '../src/nearbySigning';
 import type { AnyEvent } from '../src/events';
@@ -67,7 +67,7 @@ describe('the texts phones sign, as golden vectors', () => {
   });
 
   it('a session proof names the role', () => {
-    expect(text(nearbyBytes('proof', proofText('i', v.OPENING.th)))).toBe(`lq-nearby-proof-v1\ni\n${v.OPENING.th}`);
+    expect(text(nearbyBytes('proof', proofText('i', v.TH)))).toBe(`lq-nearby-proof-v1\ni\n${v.TH}`);
     expect(proofText('r', 'ab')).toBe('r\nab');
   });
 
@@ -113,20 +113,23 @@ describe('the texts phones sign, as golden vectors', () => {
     expect(await eventDigest(v.EVENT_NO_PARENT, (b) => Promise.resolve(sha256(b)))).toBe(v.EVENT_NO_PARENT_DIGEST);
   });
 
-  it('the opening: exactly 80 bytes each way, bound to the salt and to what came before', () => {
-    const { kOpen, salt, nonceI, ephI, nonceR, ephR, i, r, th } = v.OPENING;
+  it('the opening: X25519MLKEM768, 1264 bytes one way and 1168 the other, bound to the salt and to what came before', () => {
+    const { kOpen, salt, nonceI, ek, ephI, nonceR, cipherText, ephR } = v.OPENING;
     const hmac = (m: Uint8Array) => new Uint8Array(createHmac('sha256', fromHex(kOpen)).update(m).digest());
+    const maskOf = (info: string, length: number) => new Uint8Array(hkdfSync('sha256', fromHex(kOpen), new Uint8Array(0), info, length));
     const xor = (a: Uint8Array, b: Uint8Array) => a.map((x, k) => x ^ b[k]!);
     const s = fromHex(salt);
-    const maskedI = xor(fromHex(ephI), hmac(openingMaskInput('i', s, fromHex(nonceI))));
+    const shareI = concatBytes(fromHex(ek), fromHex(ephI));
+    const maskedI = xor(shareI, maskOf(openingMaskInfo('i', s, fromHex(nonceI)), shareI.length));
     const openingI = concatBytes(fromHex(nonceI), maskedI, hmac(openingTagInputI(s, fromHex(nonceI), maskedI)).slice(0, 16));
-    expect(hex(openingI)).toBe(i);
-    expect(openingI.length).toBe(NEARBY_OPENING_BYTES);
-    const maskedR = xor(fromHex(ephR), hmac(openingMaskInput('r', s, fromHex(nonceI), fromHex(nonceR))));
+    expect(openingI.length).toBe(NEARBY_OPENING_I_BYTES);
+    expect([hex(sha256(openingI)), hex(openingI.slice(-48))]).toEqual([v.OPENING.iSha256, v.OPENING.iTail]);
+    const shareR = concatBytes(fromHex(cipherText), fromHex(ephR));
+    const maskedR = xor(shareR, maskOf(openingMaskInfo('r', s, fromHex(nonceI), fromHex(nonceR)), shareR.length));
     const openingR = concatBytes(fromHex(nonceR), maskedR, hmac(openingTagInputR(s, openingI, fromHex(nonceR), maskedR)).slice(0, 16));
-    expect(hex(openingR)).toBe(r);
-    expect(openingR.length).toBe(NEARBY_OPENING_BYTES);
-    expect(hex(sha256(transcriptInput(fromHex(ephI), fromHex(ephR), fromHex(nonceI), fromHex(nonceR))))).toBe(th);
+    expect(openingR.length).toBe(NEARBY_OPENING_R_BYTES);
+    expect([hex(sha256(openingR)), hex(openingR.slice(-48))]).toEqual([v.OPENING.rSha256, v.OPENING.rTail]);
+    expect(hex(sha256(transcriptInput(shareI, shareR, fromHex(nonceI), fromHex(nonceR))))).toBe(v.OPENING.th);
   });
 });
 

@@ -32,3 +32,12 @@ Its reads before Claude starts stay, for answers a plan waits for.
 Reverse if: the action offers a supported way to give Claude a read token,
 or the gate's log shows a read through the relay that agent_reader should not
 make.
+
+Amended (2026-12-14, Caleb Koster): the issue manager reads through the
+relay while it searches the web and opens the pages of a list of sites,
+behind a firewall and a proxy that allow only those hosts. Caleb chose this
+on a card ("Search + listed sites"). Any other page goes to the web
+researcher, which reads no production and gets only a question with none of
+what people sent
+(`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`).
+Every other Claude with the web still runs after the relay stops.

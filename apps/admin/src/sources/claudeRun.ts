@@ -12,7 +12,7 @@ import { githubApi, type GitHubEnv } from './githubApi';
  */
 
 /** One stage of the work on the issue, in the order the run does them. */
-export interface RunStage {
+interface RunStage {
   key: StageKey;
   state: 'waiting' | 'running' | 'done' | 'skipped' | 'failed';
   startedAt: string | null;
@@ -21,17 +21,46 @@ export interface RunStage {
   now: string | null;
 }
 
-export interface ClaudeRun {
+/**
+ * What Claude read the admin's message as and the steps it chose for it
+ * (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md): Claude's own words, kept by the
+ * Worker while the fix job runs (scripts/user-issues-steps.mjs). Null before Claude wrote them.
+ */
+export interface NotePlan {
+  kind: string | null;
+  steps: { words: string; state: 'waiting' | 'running' | 'done' | 'skipped' }[];
+  at: string | null;
+}
+
+interface ClaudeRun {
   /** The run, or null when none started yet for the instruction. */
   run: { id: number; url: string; status: string; conclusion: string | null; createdAt: string } | null;
   stages: RunStage[];
+  /** Claude's own steps for the message, when it wrote them (index.ts adds them from the database). */
+  plan?: NotePlan | null;
   /** When GitHub was read. */
   readAt: string;
 }
 
+/** The note's steps, from the database (migration 20261214180000_user_issue_note_steps.sql). */
+export const NOTE_STEPS_SQL = `select diag.ops_user_issue_note_steps($1::text, $2::timestamptz) as v`;
+
+/** The steps as the page may show them: only what has the shape the Worker kept; null for anything else. */
+export function planOf(raw: unknown): NotePlan | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const steps = (Array.isArray(o['steps']) ? o['steps'] : [])
+    .filter((x): x is { words: string; state: NotePlan['steps'][number]['state'] } =>
+      !!x && typeof x === 'object' && typeof (x as Record<string, unknown>)['words'] === 'string' && ['waiting', 'running', 'done', 'skipped'].includes(String((x as Record<string, unknown>)['state'])))
+    .map((x) => ({ words: x.words.slice(0, 120), state: x.state }))
+    .slice(0, 12);
+  if (!steps.length) return null;
+  return { kind: typeof o['kind'] === 'string' ? o['kind'].slice(0, 80) : null, steps, at: typeof o['at'] === 'string' ? o['at'] : null };
+}
+
 /** The jobs of user-issues.yml that work on one issue, in order: their names before " (LAN-1)". */
-export const STAGE_KEYS = ['watch', 'fix', 'check', 'picture', 'vet', 'open'] as const;
-export type StageKey = (typeof STAGE_KEYS)[number];
+const STAGE_KEYS = ['watch', 'fix', 'check', 'picture', 'vet', 'open'] as const;
+type StageKey = (typeof STAGE_KEYS)[number];
 
 interface GhStep { name: string; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null }
 interface GhJob { name: string; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null; steps?: GhStep[] }
@@ -39,6 +68,20 @@ interface GhRun { id: number; html_url: string; status: string; conclusion: stri
 
 /** Steps every job has, which say nothing about the work: they never show as the step a job is at. */
 const PLUMBING = /^(Set up job|Complete job|Post |Run actions\/)/;
+
+/**
+ * The step of each stage after the manager's that does the stage's work, by its name in user-issues.yml
+ * (apps/admin/test/claudeRun.test.ts reads the workflow for them). A job whose work step was skipped did
+ * nothing for the message: Claude wrote no change (a question, a choice), so the stage was not needed.
+ * `open` opens a pull request only for a change: it is not needed when `check` had no change to test.
+ */
+export const WORK_STEPS: Partial<Record<StageKey, RegExp>> = {
+  check: /^(Typecheck|The manager's probe)$/,
+  picture: /^The screen without the change$/,
+  vet: /^The reviewer reads the change$/
+};
+const CHANGE_STEP = /^Typecheck$/;
+const ran = (s: GhStep) => s.status === 'completed' && s.conclusion !== 'skipped';
 
 /** A job's stage, or null for a job that is not about this issue (follow, research, another issue's fix). */
 export function stageOf(job: Pick<GhJob, 'name'>, issue: string): StageKey | null {
@@ -54,11 +97,17 @@ export function stageOf(job: Pick<GhJob, 'name'>, issue: string): StageKey | nul
  * was not needed. The step a running job is at: the last one that started, past the steps every job has.
  */
 export function runStages(jobs: GhJob[], issue: string, runDone: boolean): RunStage[] {
+  const checkJob = jobs.find((j) => stageOf(j, issue) === 'check');
   return STAGE_KEYS.map((key) => {
     const job = jobs.find((j) => stageOf(j, issue) === key);
     if (!job) return { key, state: runDone ? 'skipped' : 'waiting', startedAt: null, endedAt: null, now: null };
+    const work = WORK_STEPS[key];
+    // A job that ended well without its work step, or the pull request's job when there was no change to test.
+    const idle = job.status === 'completed' && job.conclusion === 'success' && (work
+      ? !(job.steps || []).some((s) => work.test(s.name) && ran(s))
+      : key === 'open' && !!checkJob && checkJob.status === 'completed' && !(checkJob.steps || []).some((s) => CHANGE_STEP.test(s.name) && ran(s)));
     const state: RunStage['state'] = job.status !== 'completed' ? (job.status === 'in_progress' ? 'running' : 'waiting')
-      : job.conclusion === 'success' ? 'done' : job.conclusion === 'skipped' ? 'skipped' : 'failed';
+      : idle ? 'skipped' : job.conclusion === 'success' ? 'done' : job.conclusion === 'skipped' ? 'skipped' : 'failed';
     const at = (job.steps || []).filter((s) => !PLUMBING.test(s.name) && (s.status === 'in_progress' || s.status === 'completed') && s.conclusion !== 'skipped');
     const now = state === 'running' ? (at.find((s) => s.status === 'in_progress') || at[at.length - 1])?.name ?? null : null;
     return { key, state, startedAt: job.started_at, endedAt: state === 'running' || state === 'waiting' ? null : job.completed_at, now };

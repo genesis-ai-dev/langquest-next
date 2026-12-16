@@ -4,8 +4,8 @@ import {
   type AnyEvent, type EventPayloads, type EventType, type SourcedQuestion
 } from '@langquest-next/core';
 import {
-  canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindLabel, listenLine,
-  clockToMs, momentIn, noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
+  canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, listenLine,
+  noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
   namedRecording, typedWords,
   reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor
 } from '../src/reviewing/capture';
@@ -178,13 +178,6 @@ describe('reviewing is three short steps: Listen, Questions, Decide (REV-0, SIMP
     expect(summaryLine([false, null])).toBe('');
   });
 
-  it('kinds read in sentence case under the passage, abbreviations kept', () => {
-    expect(kindLabel('Community Check')).toBe('Community check');
-    expect(kindLabel('Peer Review')).toBe('Peer review');
-    expect(kindLabel('FIA Check')).toBe('FIA check');
-    expect(kindLabel('Retell Check by FCBH')).toBe('Retell check by FCBH');
-  });
-
   it('Decide asks the kind’s own question, and anything else asks whether it is clear', () => {
     expect(verdictQuestion('community')).toBe('Is it clear?');
     expect(verdictQuestion('consultant')).toBe('Does it carry the meaning?');
@@ -308,19 +301,6 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, named)).toBe('Study · Step 1');
     expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 'gone' }, named)).toBe('Study');
     expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, look)).toBe('Study');
-  });
-
-  it('a note on a part reads back as the moment in the whole version the reviewer heard', () => {
-    const lengths = new Map([['p1', 3000], ['p2', 3000], ['p3', 3000]]);
-    expect(clockToMs('0:04')).toBe(4000);
-    expect(clockToMs('1:02:05')).toBe(3_725_000);
-    expect(clockToMs('soon')).toBeNull();
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, 'p2', '0:01')).toBe(4000);
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, 'p3', undefined)).toBe(6000);
-    expect(momentIn(['p1', 'p2'], lengths, 'p3', '0:01')).toBeNull();
-    // And back: the player's moment is the part and the time in it.
-    const at = partAt([3000, 3000, 3000], 4000);
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, ['p1', 'p2', 'p3'][at.index]!, clockMs(at.atMs))).toBe(4000);
   });
 
   it('a reply is on what its note is on, answering that note', () => {

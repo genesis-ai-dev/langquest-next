@@ -23,8 +23,9 @@ Differences from v2: `download_profiles` is gone (it was PowerSync's
 per-user sync list), `ui_ready` is gone (it marked v2's interface
 languages; see "Interface languages" below), and `creator_id` names a
 profile here. Everyone may read every column but `creator_id`, which is
-the service role's only (decision 75), and only the service role writes
-until adding a missing language has its request flow. A column added to
+the service role's only (decision 75), and only the service role writes,
+staff too: they add a missing language through the request functions
+below. A column added to
 these tables later needs its own grant to `anon` and `authenticated`.
 
 ## Ids
@@ -160,7 +161,6 @@ starts with it, names that contain it, and near spellings; languages come
 before dialects and families, and a languoid's own name before another's
 other name (`20261009210000_search_own_name_first.sql`). It can be narrowed
 to levels and to a nation or macroarea, and says which other name matched.
-`list_nations_with_languages` and `list_nation_names` are v2's.
 
 The app searches online, and phones keep no copy of these tables. Adding a
 language (New language, step 1) searches languages and dialects as its name
@@ -168,9 +168,49 @@ is typed (`apps/mobile/src/org/languoidPicker.tsx`); picking one fills in the
 name and gives the language the languoid's code and a `LanguageCodeSet`
 linking it. Offline, or when nothing fits, the typed name and code are added
 unlinked. A language's page (Languages, They translate into) says whether it is
-linked, and whoever may rename it links it there, or links it again. Not
-built yet: sending a missing language to us as a request (agreed
-2026-10-07).
+linked, and whoever may rename it links it there, or links it again.
+
+## A missing language
+
+Every search of the whole list ends with "Not found? Ask to add "…""
+(decision 2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request;
+`LanguoidPicker`, `LanguoidAsk.tsx`). The form sends its name, its other
+names and where people speak it (`languoid_request_send`, into
+`languoid_requests`; nothing in any organization's log). The languoid is in
+the list at once: the name, the other names as aliases, the place as the
+property `spoken_in`, the asker as `creator_id`, and a `langquest` source
+row as its code (`x-rasuwa-tamang`, `languoid_code()`). The search picks it.
+Until staff decide it is pending: `search_languoids` returns `pending` true
+and the app marks it "Pending", and anyone may link to it. A Glottolog
+release leaves such a languoid alone: it has no glottocode.
+`search_languoids` finds it by that code, and returns it in the
+`glottocode` column when there is no glottocode, so older builds link it
+too.
+
+Staff look on the ops dashboard (Support, Language requests) or with the
+script:
+
+```
+npm run language-requests -- list waiting --hosted
+npm run language-requests -- found <request id> <code or languoid id> --hosted
+npm run language-requests -- add <request id> [--dialect] [--parent <code>] --hosted
+npm run language-requests -- decline <request id> --hosted
+```
+
+Search the list for each name first (`/languages`): a language is often
+there under another name. `found` merges the pending languoid into that one
+(retired, with the property `merged_into`; its name becomes an alias of
+that one). `add` confirms it. `decline` retires it. The phones of people who
+may link a language read `languoid_states()` for languages linked to an
+`x-` code and write its `LanguageCodeSet`: to the one it was merged into, or
+unlinked, code kept, when declined (`useRelinkLanguoids`).
+
+A language's name on any screen is the app's own, else the platform's, else
+this list's (`apps/mobile/src/reference/listNamesModel.ts`): the app reads the
+names of the codes it cannot name from `languoid_source` (iso639-3 and glottolog, a
+language's name before a dialect's, never a family's) and keeps them on the
+phone, so the library's Bibles in some 1,000 languages show names, not codes
+(docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).
 
 ## Interface languages (proposed, not built)
 

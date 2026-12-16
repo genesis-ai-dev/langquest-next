@@ -24,7 +24,7 @@ export function cantAnswerReasons(): string[] {
 }
 
 /** A yes/no answer as the record keeps it ("Yes", "No"): stored words, shown through `yesNoLabel`. */
-export type YesNo = 'Yes' | 'No';
+type YesNo = 'Yes' | 'No';
 // i18n-ignore: the values a yes/no answer is stored with in the event log; yesNoLabel shows them
 export const YES_NO: readonly YesNo[] = ['Yes', 'No'];
 
@@ -163,19 +163,6 @@ export function nextLabel(stage: Stage): string {
     case 'questions': return t('review.capture.next.questions');
     case 'decide': return stage.icon === 'mic' ? t('review.capture.next.recordIt') : t('review.capture.next.decide');
   }
-}
-
-/**
- * A kind's name as the simple screens say it under the passage: "Community
- * check", "Peer review". Words after the first lose their capital unless
- * they are an abbreviation ("FIA check" stays). That is English's title
- * case undone; other languages write their names as they are said, so the
- * name is shown as it is.
- */
-export function kindLabel(name: string): string {
-  if (currentLanguage() !== 'en') return name;
-  const words = name.trim().split(/\s+/);
-  return words.map((w, i) => (i === 0 || w.length < 2 || w === w.toUpperCase() ? w : w.charAt(0).toLowerCase() + w.slice(1))).join(' ');
 }
 
 /**
@@ -382,7 +369,7 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
 }
 
 /** "Verse 20" for the verse of a part a note is on. */
-export function verseText(key: string, look: Pick<AnchorLook, 'verse'>): string {
+function verseText(key: string, look: Pick<AnchorLook, 'verse'>): string {
   return t('review.capture.anchor.verse', { verse: look.verse?.(key) ?? key });
 }
 
@@ -390,26 +377,6 @@ export function verseText(key: string, look: Pick<AnchorLook, 'verse'>): string 
 export function replyAnchor(n: { id: string; anchor: NoteAnchor }): NoteAnchor {
   const { replyTo: _note, ...on } = n.anchor;
   return { ...on, replyTo: n.id };
-}
-
-/** "0:14" or "1:02:05" as written by `clockMs`, in milliseconds; null when it is not a clock. */
-export function clockToMs(clock: string): number | null {
-  const m = /^(?:(\d+):)?(\d+):(\d{2})$/.exec(clock.trim());
-  if (!m) return null;
-  return ((Number(m[1] ?? 0) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000;
-}
-
-/**
- * Where a note on a part sits in the whole version (decisions.md 149): the
- * parts before it, then how far into it. Null when the part is not one of
- * the version's. The reviewer hears and names the whole; the note keeps the
- * part, so whoever fixes it records over that part.
- */
-export function momentIn(hashes: readonly string[], lengths: ReadonlyMap<string, number>, part: string, at: string | undefined): number | null {
-  const i = hashes.indexOf(part);
-  if (i < 0) return null;
-  const before = hashes.slice(0, i).reduce((n, h) => n + (lengths.get(h) ?? 0), 0);
-  return before + (at ? clockToMs(at) ?? 0 : 0);
 }
 
 

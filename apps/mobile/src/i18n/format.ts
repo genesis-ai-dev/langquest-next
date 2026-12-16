@@ -128,3 +128,14 @@ function reviewInSentence(name: string): string | undefined {
   const values = Object.fromEntries(keys.map((k, i) => [k, m[i + 1]!])) as { what: string; from: string; into: string };
   return t('passage.path.checkItInSentence', values);
 }
+
+/**
+ * "Amharic and English", "Amharic, English and Oromo", in the language
+ * showing (Hermes has no Intl.ListFormat). Repeats are said once unless
+ * `unique` is false (a step may hold one kind twice).
+ */
+export function joinAnd(names: readonly string[], unique = true): string {
+  const list = unique ? [...new Set(names.filter(Boolean))] : names.filter(Boolean);
+  if (list.length <= 1) return list.join('');
+  return t('admin.list.and', { before: list.slice(0, -1).join(t('admin.list.separator')), last: list.at(-1)! });
+}

@@ -21,10 +21,12 @@ export const LOCAL_PERSON_KEY = 'nearby-local-person';
  * - `joined`: first contact gave a session for this id; the certificate route has not answered
  *   yet, which is what ends key sign-in (Carl's answer 10), so it is asked again until it does.
  * - `done`: the certificate route answered. The record stays only until the organization's fold
- *   has any entry for the person, so the membership overlay holds through the first download.
+ *   has any entry for the person, so the membership overlay holds through the first download,
+ *   and only while their session is here (`recordLeftBehind`, 2026-12-16): from here on they
+ *   sign in and out as anyone does, and the record holds the phone for nobody (`holdsPhone`).
  */
-export const LOCAL_STAGES = ['asking', 'filling', 'ready', 'joined', 'done'] as const;
-export type LocalStage = (typeof LOCAL_STAGES)[number];
+const LOCAL_STAGES = ['asking', 'filling', 'ready', 'joined', 'done'] as const;
+type LocalStage = (typeof LOCAL_STAGES)[number];
 
 export interface LocalPerson {
   v: 1;
@@ -55,7 +57,7 @@ export interface LocalPerson {
 }
 
 /** What the invite link gives this person, for the membership overlay (core `withChainMembership`). */
-export interface LocalMembership {
+interface LocalMembership {
   profileId: string;
   orgId: string;
   languageId: string;
@@ -167,4 +169,15 @@ export function overlayFor(p: LocalPerson | null | undefined, orgId: string | nu
 /** The record has done its work once the certificate route answered and the fold has the person (section 14.1, 6 "After"). */
 export function recordDone(p: LocalPerson | null | undefined, members: Record<string, Record<string, unknown>> | null | undefined): p is LocalPerson {
   return p?.stage === 'done' && foldKnows(members, p.profileId);
+}
+
+/**
+ * The id whose `done` record has nothing left to do, since its overlay counts only while they are
+ * signed in here (section 14.1, 6 "The record goes"): their session went (signed out, the account
+ * deleted, or ended by the server), or someone else's is here. Null for anyone else, and until the
+ * saved sign-in (`authId`, null for none) is read.
+ */
+export function recordLeftBehind(authId: string | null | undefined, p: LocalPerson | null | undefined): string | null {
+  if (authId === undefined || p?.stage !== 'done') return null;
+  return authId === p.profileId ? null : p.profileId;
 }

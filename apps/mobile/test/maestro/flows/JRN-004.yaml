@@ -53,7 +53,7 @@ tags:
     commands:
       - tapOn: "(?i)Allow|While using the app"
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 - tapOn:
     id: "record-button"
@@ -180,7 +180,7 @@ tags:
     commands:
       - tapOn: "(?i)Allow|While using the app"
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 - tapOn:
     id: "record-button"

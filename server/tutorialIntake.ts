@@ -42,7 +42,7 @@ const report: IntakeReport = { languages: 0, films: 0, brought: 0, listed: 0, fa
 
 // A 5xx is the server's trouble, not the film's: the intake tries once again, then stops (serverFailed).
 const failed = (name: string, status: number) => Object.assign(new Error(`${name} ${status}`), { name: `${name}_${status}`, server: status >= 500 });
-const video = (language: string, film: Film) => `${apiUrl}/api/tutorials/${language}/${film.tutorial}/${film.sha256}.mp4`;
+const video = (language: string, film: Pick<Film, 'tutorial' | 'sha256'>) => `${apiUrl}/api/tutorials/${language}/${film.tutorial}/${film.sha256}.mp4`;
 
 let error: unknown;
 try {

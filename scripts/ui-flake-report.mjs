@@ -46,11 +46,16 @@ const EVENTS = ['pull_request', 'merge_group', 'push'];
 /** Is this run of main's code and tests, not of a release branch's older copy? */
 export const isMainLine = (run) => !/^(release|copy)\//.test(run.head_branch ?? '');
 
-/** The last `count` completed runs worth counting, newest first. `get(path)` is a GitHub REST GET returning JSON. */
+/**
+ * The last `count` completed runs worth counting, newest first. `get(path)` is
+ * a GitHub REST GET returning JSON. It asks without GitHub's `status=completed`
+ * filter, which can leave out a finished run for a day or more (LAN-402): a run
+ * still going has no conclusion yet, so the success-or-failure test skips it.
+ */
 export async function recentRuns(get, repo, count, maxPages = 5) {
   const runs = [];
   for (let page = 1; page <= maxPages && runs.length < count; page++) {
-    const { workflow_runs: batch } = await get(`/repos/${repo}/actions/workflows/${WORKFLOW}/runs?status=completed&per_page=100&page=${page}`);
+    const { workflow_runs: batch } = await get(`/repos/${repo}/actions/workflows/${WORKFLOW}/runs?per_page=100&page=${page}`);
     if (!batch.length) break;
     for (const run of batch) {
       if (EVENTS.includes(run.event) && ['success', 'failure'].includes(run.conclusion) && isMainLine(run)) runs.push(run);

@@ -25,9 +25,10 @@ const starts = (name: string | null, query: string) => !!name && matchRanges(nam
  * matches that are on offer (with its name for them), then those found by
  * their own names (where a word starts) or code. A code typed in full
  * comes first, then names that start with what was typed. Nothing under
- * two letters.
+ * two letters. With `all`, the world list's other matches stay too
+ * (New language's languages the translators use, decision 193).
  */
-export function offeredHits(offered: readonly OfferedLanguage[], world: readonly LanguoidHit[], query: string): LanguoidHit[] {
+export function offeredHits(offered: readonly OfferedLanguage[], world: readonly LanguoidHit[], query: string, all = false): LanguoidHit[] {
   const q = query.trim();
   if (q.length < 2) return [];
   const out: LanguoidHit[] = [];
@@ -35,6 +36,8 @@ export function offeredHits(offered: readonly OfferedLanguage[], world: readonly
   for (const h of world) {
     const o = offered.find((x) => sameLanguage(x.code, h.code));
     if (o && !has(o.code)) out.push({ ...h, code: o.code });
+    // `all`: every language in the world's list, those with something in them under the code they are offered by.
+    else if (!o && all && !has(h.code)) out.push(h);
   }
   for (const o of offered) {
     if (has(o.code)) continue;

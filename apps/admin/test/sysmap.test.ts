@@ -30,7 +30,7 @@ describe('Where problems can happen', () => {
   });
 
   it('opens only section pages the dashboard has, and reads only its parts', () => {
-    const parts = new Set(GROUPS.flatMap((g) => [...g.parts]));
+    const parts = new Set<string>(GROUPS.flatMap((g) => [...g.parts]));
     expect(new Set(nodes.map((n) => n.id)).size).toBe(nodes.length);
     for (const n of nodes) {
       expect(GROUPS.some((g) => g.id === n.group), n.id).toBe(true);
@@ -62,7 +62,7 @@ describe('Where problems can happen', () => {
 
   it("shows each box as its parts answered: loading, not connected, could not read, its own lines, or working", () => {
     const db = node('database');
-    const part = db.src[0];
+    const part = db.src[0]!;
     const key = db.list.find((k) => KINDS[k as keyof typeof KINDS].part === part)!;
     expect(logic.smStateOf(db, {}, LEVELS).state).toBe('wait');
     const all = (s: unknown) => Object.fromEntries(db.src.map((p) => [p, s]));
@@ -81,7 +81,7 @@ describe('Where problems can happen', () => {
     const db = node('database');
     const other = Object.keys(KINDS).find((k) => KINDS[k as keyof typeof KINDS].part === db.src[0] && !db.list.includes(k));
     const results = Object.fromEntries(db.src.map((p) => [p, ok()]));
-    if (other) results[db.src[0]] = ok([{ level: 'problem', key: other, text: 'x' }]);
+    if (other) results[db.src[0]!] = ok([{ level: 'problem', key: other, text: 'x' }]);
     expect(logic.smStateOf(db, results, LEVELS).state).toBe('ok');
   });
 

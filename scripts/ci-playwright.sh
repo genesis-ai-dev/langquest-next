@@ -7,7 +7,8 @@
 #
 #   bash scripts/ci-playwright.sh <cache-dir> <browser>...
 #
-# When the cache was restored (PLAYWRIGHT_CACHE_HIT=true), the cached .deb
+# When a cache was restored (PLAYWRIGHT_CACHED=true), from this runner image
+# or another (the action says which), the cached .deb
 # files are installed with apt and the browsers come from the cache, with no
 # apt-get update; the browsers must then start, or the network install below
 # runs. apt installs the cached files all or none: a runner that lacks a
@@ -18,7 +19,9 @@
 # cached come from Ubuntu's own servers first, then Azure's mirror. apt retries, gives up on a
 # stalled server after 20 seconds, and keeps what it downloads. Each try of
 # the install may take 4 minutes; a slow one is stopped and tried again,
-# up to three times, and apt resumes where it left off.
+# up to three times, and apt resumes where it left off. The runner image of
+# 2026-12-07 came to some jobs with no Ubuntu package source, only Microsoft's,
+# so no try could find a package: after such a try, Ubuntu's own is added.
 set -euo pipefail
 cache="$1"; shift
 debs="$cache/debs"
@@ -39,6 +42,19 @@ if [ -f /etc/apt/apt-mirrors.txt ]; then
     | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
 fi
 
+add_ubuntu_source() {
+  echo "::warning::This runner knows no source for Ubuntu's packages; adding Ubuntu's own."
+  local codename
+  codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+  sudo tee /etc/apt/sources.list.d/ci-ubuntu.sources > /dev/null <<SOURCES
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: $codename $codename-updates $codename-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+SOURCES
+}
+
 # Whether each browser starts: Playwright refuses to launch one whose system
 # libraries are missing, so this fails rather than leave a broken browser.
 browsers_start() {
@@ -53,10 +69,10 @@ browsers_start() {
   ' "$@"
 }
 
-# A cache hit: install the cached packages and browsers without the network
+# A cache: install the cached packages and browsers without the network
 # (no apt-get update, which needs the mirror too), and check that the
 # browsers start. Anything wrong falls through to the full install below.
-if [ "${PLAYWRIGHT_CACHE_HIT:-}" = true ] && compgen -G "$debs/*.deb" > /dev/null; then
+if [ "${PLAYWRIGHT_CACHED:-}" = true ] && compgen -G "$debs/*.deb" > /dev/null; then
   echo "Installing $(ls "$debs"/*.deb | wc -l) cached packages without the network."
   # All or none, removing nothing: a missing dependency stops it before any package changes.
   if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --allow-downgrades --no-remove "$debs"/*.deb > "$RUNNER_TEMP/dpkg.log" 2>&1 \
@@ -74,16 +90,22 @@ if compgen -G "$debs/*.deb" > /dev/null; then
 fi
 
 for try in 1 2 3; do
-  if timeout 240 npx playwright install --with-deps "$@" && browsers_start "$@"; then
+  status=0
+  timeout 240 npx playwright install --with-deps "$@" 2>&1 | tee "$RUNNER_TEMP/playwright-install.log" || status=$?
+  why="failed (exit $status)"
+  if [ "$status" -eq 124 ]; then why="did not finish within 4 minutes"; fi
+  if [ "$status" -eq 0 ] && browsers_start "$@"; then
     mkdir -p "$debs"
     cp /var/cache/apt/archives/*.deb "$debs"/ 2> /dev/null || true
     exit 0
   fi
-  echo "::warning::Installing Playwright's browsers did not finish within 4 minutes (try $try of 3); trying again."
+  if [ "$status" -eq 0 ]; then why="left one that does not start"; fi
+  echo "::warning::Installing Playwright's browsers $why (try $try of 3)."
   # timeout stops npx, not the apt it started: stop that too, and finish any half-done package setup.
   sudo pkill -f 'apt-get' || true
   sleep 2
   sudo dpkg --configure -a || true
+  if grep -q '^E: Unable to locate package' "$RUNNER_TEMP/playwright-install.log"; then add_ubuntu_source; fi
 done
-echo "::error::Playwright's browsers could not be installed in three tries; the package mirror may be down."
+echo "::error::Playwright's browsers could not be installed in three tries: the last one $why."
 exit 1

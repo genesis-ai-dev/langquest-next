@@ -50,7 +50,7 @@ export async function leaveBookWaiting(world: UiWorld, who: AccountKey, usfm: st
   await act(c, () => parts.map((unitId) => ({ id: id(), type: 'v1.UnitHidden', payload: { unitId, hidden: true } } as EventSpec)), `hide ${usfm}`);
 }
 
-/** NOORG asks to join ORG with a message (Request Access, invites.ts `requestAccess`). */
+/** NOORG asks to join ORG with a message (Request Access, the `create_join_request` RPC). */
 export async function askToJoin(world: UiWorld, who: AccountKey, message: string): Promise<void> {
   const { sb } = await signIn(world, who);
   const { error } = await sb.rpc('create_join_request', { p_org: world.orgId, p_request_id: id(), p_message: message });

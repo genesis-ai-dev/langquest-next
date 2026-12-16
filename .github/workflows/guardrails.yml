@@ -19,7 +19,8 @@
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
 # android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
-#           and the http-pings module's (apps/mobile/modules/http-pings)
+#           and the http-pings and disguise-launcher modules'
+#           (apps/mobile/modules/http-pings, apps/mobile/modules/disguise-launcher)
 #           compiled in the Android project that `expo prebuild` makes, their
 #           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
@@ -29,7 +30,7 @@
 #           simulator on a Mac; only when the module's Swift or what both
 #           halves share, the app's package.json or the root lockfile changes
 #           (docs/nearby-sync-plan.md section 7, phase 5).
-# nightly:  the whole web UI suite, a fleet scenario and Stryker on core,
+# nightly:  the whole web UI suite, a fleet scenario and Stryker on core and sync,
 #           on a schedule; not blocking, but each job files its failures in
 #           Linear (scripts/nightly-report.mjs; a dry run off main) and
 #           leaves one line on the run, which the ops dashboard's Nightly
@@ -60,18 +61,24 @@
 #    39360456537 failed with toomanyrequests). A start the registry turns
 #    away is retried (scripts/ci-retry-pull.sh), and the Supabase CLI pulls
 #    the same images from ghcr.io when ECR refuses. `server` and the nightly
-#    jobs also restore the images from actions/cache first and save them when
-#    the cache was not complete (.github/actions/docker-images); the browser
+#    jobs also restore the images from actions/cache first, and on main save
+#    them when the cache was not complete (.github/actions/docker-images); the browser
 #    jobs pull instead, which was a minute faster than loading the 1.2 GB
 #    archive (decisions.md 164). Optional secrets DOCKERHUB_USERNAME and
 #    DOCKERHUB_TOKEN sign in to Docker Hub for a higher limit; without them
 #    pulls are anonymous.
+#  - Downloads: a Gradle plugin or the Android NDK that did not come is
+#    asked for again (scripts/ci-retry-download.sh).
 #  - Package mirror: Playwright's browsers need system packages, and the
 #    runners' Ubuntu mirror has sent them at 20 kB/s (15 MB in 12 minutes on
 #    a ui-web shard, and web-smoke's whole 30 minutes on 2026-10-22). Each
 #    job installs them through .github/actions/playwright, which caches the
 #    browsers and the packages, and stops a slow try after 4 minutes and
 #    tries again (scripts/ci-playwright.sh).
+#  - Cache space: a repository's caches may take 10 GB, GitHub drops the
+#    oldest past that, and one that a pull request saves is read by that pull
+#    request alone (those were half of all held on 2026-12-11). So the big ones, the
+#    images, the browsers, Gradle's and Xcode's, are saved on main only.
 #  - Load: the stack is about a dozen containers, and wrangler dev, the job
 #    container and the browsers share a 4-vCPU runner. The stack leaves out
 #    what the tests do not use (SUPABASE_EXCLUDE), ui-web runs two browsers
@@ -182,15 +189,19 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npm run --silent server-calls
-      # Supabase deploys the committed push delivery bundle on merge (server/README.md,
-      # Deploying); refuse one that is behind its source. The pre-commit and
-      # post-merge hooks (.githooks, enabled by npm install) rebuild it, so
-      # this fails only for a commit made without them (or a rebase).
-      - name: Push delivery bundle matches its source
+      # Supabase deploys the committed Edge Functions on merge (server/README.md,
+      # Deploying); refuse what they take from server/ (the push delivery
+      # bundle, _shared/server) behind its source, or a function that imports
+      # supabase-js at another version than the lockfile's (scripts/build-edge.mjs).
+      # The pre-commit and post-merge hooks (.githooks, enabled by npm install)
+      # rebuild it, so this fails only for a commit made without them (or a
+      # rebase), or a lockfile that moved supabase-js.
+      - name: What the Edge Functions take from server/ matches its source
         run: |
-          npm run build:push-delivery
-          git diff --exit-code -- supabase/functions || {
-            echo "::error::The push delivery function's bundle (supabase/functions/push-delivery) is behind its source. Run npm run build:push-delivery and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
+          npm run build:edge
+          git diff --exit-code -- supabase/functions && [ -z "$(git status --porcelain -- supabase/functions)" ] || {
+            git status --short -- supabase/functions
+            echo "::error::What supabase/functions builds from server/ (push-delivery, _shared/server) is behind its source. Run npm run build:edge and commit supabase/functions, or run npm install once so the git hooks in .githooks rebuild it on every commit."
             exit 1
           }
 
@@ -398,14 +409,18 @@ jobs:
         run: bash scripts/ci-load.sh start "$RUNNER_TEMP/load"
       - name: Keep the stack's ports out of the outbound port range
         run: bash scripts/ci-reserve-ports.sh
-      # As in web-smoke: the job container's images (with retries) and the
-      # stack's are pulled and the stack starts in the background, while the
-      # export builds.
-      - name: Start the local stack in the background (pulls, migrations, library, push delivery)
+      # The job container's images (with retries), and then its system
+      # packages: Playwright waited 51 s (the median of 60 shards, 2026-12-10)
+      # for wrangler dev to install those, with everything else ready.
+      - name: Start on the job container's image in the background
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+        run: bash scripts/ci-background.sh start image bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-docker-images.sh layers'
+      # As in web-smoke: the stack's images are pulled and the stack starts in
+      # the background, while the export builds.
+      - name: Start the local stack in the background (pulls, migrations, library, push delivery)
+        run: bash scripts/ci-background.sh start stack bash scripts/ci-retry-pull.sh npm run db:start
       # Without the size budget: web-smoke's production export holds it, and
       # is the bigger of the two, so a bundle over it fails one job there
       # instead of these four shards as well, and the shards still say
@@ -418,6 +433,8 @@ jobs:
         run: bash scripts/ci-background.sh wait export
       - name: Wait for the local stack
         run: bash scripts/ci-background.sh wait stack
+      - name: Wait for the job container's image
+        run: bash scripts/ci-background.sh wait image
       - name: P0 web UI tests on the export (shard ${{ matrix.shard }} of 4)
         shell: bash
         env:
@@ -460,15 +477,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      # Gradle's caches, keyed by the files that decide what it downloads.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            package-lock.json
-            apps/mobile/modules/*/android/build.gradle
+      # What Gradle downloaded for the nightly phone tests' Android build on
+      # main (phone-tests.yml, which saves it), the newest there is when the
+      # pull request changes the lockfile, as most that run this job do. This
+      # job saves none of its own: each was 1.8 GB of the 10 GB that a
+      # repository's caches may take, readable by one pull request alone, and
+      # pushed out the ones that every pull request reads.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: phone-tests-gradle-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          restore-keys: phone-tests-gradle-
       - name: The Android project (expo prebuild)
         working-directory: apps/mobile
         run: npx expo prebuild -p android --no-install
@@ -477,10 +502,15 @@ jobs:
       # compiles its Kotlin before a store build either. And the microphone
       # module's Kotlin (the recording pipeline), which has no JUnit tests
       # yet: compiled only, so a change to it fails here and not first in the
-      # store build after merge (decisions.md 150, amended 2026-12-04).
-      - name: Compile the nearby, http-pings and microphone modules, run the JUnit tests and lint
+      # store build after merge (decisions.md 150, amended 2026-12-04). And the
+      # disguise-launcher module (Android only, decisions.md 171, amended
+      # 2026-12-09), whose JUnit tests hold what an update turns on and off.
+      - name: Compile the nearby, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :microphone-energy:compileReleaseKotlin
+        # Expo's own C++ is compiled on the way, for one processor and not all
+        # four: these modules have none of their own. A download that failed
+        # (a Gradle plugin, the NDK) is tried again.
+        run: bash "$GITHUB_WORKSPACE/scripts/ci-retry-download.sh" ./gradlew --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -491,6 +521,8 @@ jobs:
             apps/mobile/modules/nearby-link/android/build/test-results
             apps/mobile/modules/http-pings/android/build/reports
             apps/mobile/modules/http-pings/android/build/test-results
+            apps/mobile/modules/disguise-launcher/android/build/reports
+            apps/mobile/modules/disguise-launcher/android/build/test-results
           if-no-files-found: ignore
 
   ios-native:
@@ -513,12 +545,36 @@ jobs:
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - name: Xcode
-        run: xcodebuild -version
-      - name: The pure Swift against the golden vectors
-        working-directory: apps/mobile/modules/nearby-link/ios
-        run: swift test
+        id: xcode
+        run: |
+          xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/^Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+      # A minute, while the app's pods download.
+      - name: The pure Swift against the golden vectors, in the background
+        run: bash scripts/ci-background.sh start swift bash -c 'cd apps/mobile/modules/nearby-link/ios && swift test'
+      # What Xcode compiled in the nightly run on main, each file by what
+      # went into it, so a pull request compiles only what it changes. The
+      # nightly saves one for each lockfile, made from nothing so that it
+      # holds nothing old; a pull request that changes the lockfile takes the
+      # newest there is.
+      - name: What Xcode compiled before
+        id: compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xcode-compiled
+          key: ios-compiled-${{ steps.xcode.outputs.build }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('ios-compiled-{0}-', steps.xcode.outputs.build) || '' }}
       - name: The iPhone app, nearby module included, for the simulator
-        run: node scripts/maestro-build.mjs --platform ios --build-only --abi arm64
+        run: node scripts/maestro-build.mjs --platform ios --build-only --abi arm64 --compile-cache "$RUNNER_TEMP/xcode-compiled"
+      - name: The pure Swift's tests
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci-background.sh wait swift
+      - name: Keep what Xcode compiled
+        if: github.ref == 'refs/heads/main' && steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/xcode-compiled
+          key: ios-compiled-${{ steps.xcode.outputs.build }}-${{ hashFiles('package-lock.json') }}
 
   gate:
     # The one check that main requires. A job that the changed files do not
@@ -751,7 +807,8 @@ jobs:
 
   nightly-fleet:
     # A fleet of phones on simulated time (docs/fleet-simulation.md): the
-    # sync code's cost, kept as a number to compare with docs/fleet-baselines.md.
+    # guarded runs held to scripts/fleet/expected.json (agreement and nothing
+    # lost exactly, each cost within 10%), every report kept as an artifact.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -760,11 +817,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      - run: npm run fleet -- normalDay --json=fleet-normalDay.json
+      - run: npm run fleet:guard -- --json=fleet-guard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          name: fleet-normalDay
-          path: fleet-normalDay.json
+          name: fleet-guard
+          path: fleet-guard.json
       - name: Tell Linear and the ops dashboard
         if: always()
         env:
@@ -774,18 +832,34 @@ jobs:
         run: node scripts/nightly-report.mjs job --name nightly-fleet --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
 
   nightly-mutation-shard:
-    # Stryker over packages/core (docs/testing.md): a test would notice a
-    # line changing, not just that it ran. One run over all of core takes
-    # hours on a runner, so it goes in four shards of core's files, each
-    # with its own incremental file (scripts/mutation-shards.mjs,
-    # decisions.md 167); nightly-mutation puts their reports together.
+    # Stryker over packages/core and packages/sync (docs/testing.md): a test
+    # would notice a line changing, not just that it ran. One run over a
+    # package takes hours on a runner, so each goes in shards of its files,
+    # each with its own incremental file (scripts/mutation-shards.mjs,
+    # decisions.md 167 and 2026-12-15-mutation-runs-over-sync-and-says-its-score);
+    # nightly-mutation puts their reports together.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # A night with no incremental file runs every mutant: core's longest shard took 67 minutes
+    # (2026-12-12), and sync's, syncClient.ts alone, is about 75.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        # The shards of each package (scripts/mutation-shards.mjs TARGETS), with the configs its cache key names.
+        include:
+          - { target: core, shard: 1, of: 4, config: stryker.config.json, vitest: vitest.stryker.config.ts }
+          - { target: core, shard: 2, of: 4, config: stryker.config.json, vitest: vitest.stryker.config.ts }
+          - { target: core, shard: 3, of: 4, config: stryker.config.json, vitest: vitest.stryker.config.ts }
+          - { target: core, shard: 4, of: 4, config: stryker.config.json, vitest: vitest.stryker.config.ts }
+          - { target: sync, shard: 1, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 2, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 3, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 4, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 5, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 6, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 7, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
+          - { target: sync, shard: 8, of: 8, config: stryker.sync.config.json, vitest: vitest.stryker.sync.config.ts }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -794,27 +868,28 @@ jobs:
       # The shard's incremental file, so a night only re-tests what changed in its files.
       # Stryker reuses a mutant's result while its code and its tests are unchanged, and
       # does not notice that the runner or its configuration changed. So the key names the
-      # versions of Stryker and vitest and the two configs: when one moves, the night
-      # starts from nothing, and a result the old setup got wrong is not carried on (the
-      # nights of 2026-11-11 to 2026-12-04 recorded every mutant as survived).
+      # versions of Stryker and vitest and the package's two configs: when one moves, the
+      # night starts from nothing, and a result the old setup got wrong is not carried on
+      # (the nights of 2026-11-11 to 2026-12-08 recorded every mutant as survived).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .stryker-tmp/incremental-${{ matrix.shard }}.json
-          key: stryker-core-${{ hashFiles('stryker.config.json', 'vitest.stryker.config.ts', 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-4-${{ github.sha }}
-          restore-keys: stryker-core-${{ hashFiles('stryker.config.json', 'vitest.stryker.config.ts', 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-4-
-      - run: node scripts/mutation-shards.mjs run ${{ matrix.shard }} 4
+          path: .stryker-tmp/incremental-${{ matrix.target }}-${{ matrix.shard }}.json
+          key: stryker-${{ matrix.target }}-${{ hashFiles(matrix.config, matrix.vitest, 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-${{ matrix.of }}-${{ github.sha }}
+          restore-keys: stryker-${{ matrix.target }}-${{ hashFiles(matrix.config, matrix.vitest, 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-${{ matrix.of }}-
+      - run: node scripts/mutation-shards.mjs run ${{ matrix.target }} ${{ matrix.shard }} ${{ matrix.of }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mutation-core-${{ matrix.shard }}
+          name: mutation-${{ matrix.target }}-${{ matrix.shard }}
           path: reports/mutation
           if-no-files-found: ignore
 
   nightly-mutation:
-    # The shards' reports as one, with the score over all of core; the one
-    # Linear hears about. The merge fails when no mutant was killed or the
-    # score is under stryker.config.json's thresholds.break (decisions.md 167,
-    # amended 2026-12-04).
+    # The shards' reports as one per package, each scored and held to its floor;
+    # the one Linear hears about. The merge fails when a package killed no mutant
+    # or scored under its config's thresholds.break (decisions.md 167, amended
+    # 2026-12-04), and says each score's change since the last night it has kept,
+    # and the files that fell, on the line the ops dashboard shows.
     needs: nightly-mutation-shard
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     runs-on: ubuntu-latest
@@ -825,14 +900,29 @@ jobs:
         with: { node-version-file: .node-version, package-manager-cache: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mutation-core-*
+          pattern: mutation-*
           path: reports/shards
+      # The scores the last night kept (each package's and each file's), to say what moved.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .mutation-scores/scores.json
+          key: mutation-scores-${{ github.run_id }}
+          restore-keys: mutation-scores-
       - name: Merge the shards' reports
-        run: node scripts/mutation-shards.mjs merge reports/shards reports/mutation/mutation.json
+        run: node scripts/mutation-shards.mjs merge reports/shards reports/mutation --prior .mutation-scores/scores.json
+      # Tonight's, for tomorrow; a package that killed nothing keeps the last night's (mutation-shards.mjs merge).
+      - name: Keep tonight's scores
+        if: always() && hashFiles('reports/mutation/scores.json') != ''
+        run: mkdir -p .mutation-scores && cp reports/mutation/scores.json .mutation-scores/scores.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && hashFiles('reports/mutation/scores.json') != ''
+        with:
+          path: .mutation-scores/scores.json
+          key: mutation-scores-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mutation-core
+          name: mutation
           path: reports/mutation
           if-no-files-found: ignore
       - name: Tell Linear and the ops dashboard
@@ -842,4 +932,4 @@ jobs:
           # Failed when a shard failed or was cancelled, or the merge did.
           JOB_STATUS: ${{ needs.nightly-mutation-shard.result != 'success' && needs.nightly-mutation-shard.result || job.status }}
           DRY: ${{ github.ref != 'refs/heads/main' && '--dry-run' || '' }}
-        run: node scripts/nightly-report.mjs job --name nightly-mutation --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $DRY
+        run: node scripts/nightly-report.mjs job --name nightly-mutation --status "$JOB_STATUS" --sha "$GITHUB_SHA" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --detail-file reports/mutation/detail.txt $DRY

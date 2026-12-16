@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIA_LANGUAGES, fiaLanguageChoices, importerLine, isOpen, latestRun, newsIn, sourceNews, type ImportRun } from '../src/imports/model';
+import { importerLine, isOpen, latestRun, newsIn, sourceNews, type ImportRun } from '../src/imports/model';
 import { bibleLine, dblEntries, picksOf, recordingsFor, sheetBibles, type DblBible } from '../src/imports/dblModel';
 
 const run = (over: Partial<ImportRun>): ImportRun => ({
@@ -9,15 +9,6 @@ const run = (over: Partial<ImportRun>): ImportRun => ({
 const importer = { importer: 'fia', source: 'BibleAquifer', granted_at: '2026-10-26T00:00:00Z' };
 
 describe('imports on Reference Material (decisions.md 174)', () => {
-  it('offers English first and every other FIA language once, by name', () => {
-    const choices = fiaLanguageChoices();
-    expect(choices[0]).toEqual({ code: 'eng', name: 'English' });
-    expect(new Set(choices.map((c) => c.code))).toEqual(new Set(FIA_LANGUAGES));
-    expect(choices.find((c) => c.code === 'zhs')?.name).toBe('Chinese (Simplified)');
-    const rest = choices.slice(1).map((c) => c.name);
-    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b)));
-  });
-
   it('talks about the open run, else the latest', () => {
     const old = run({ id: 'old', state: 'published' });
     const open = run({ id: 'open', state: 'importing', done: 1, total: 2 });

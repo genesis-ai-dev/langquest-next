@@ -4,7 +4,7 @@ import {
   COPY_DOC_MAX_CHARS, COPY_HELD_MAX_CHARS, COPY_LABELS_MAX_COUNT, COPY_SHARED_MAX_COUNT, DOCS_AT_ONCE, HELD_WORTH_ASKING, LibraryDocsSender, parseLabels, parseShared, StartingCopySender, takeLabels, takeLibraryDocs, takeShared,
   type CopyAsker, type NearbyDocs, type NearbyLabel, type NearbyLabels, type NearbyLibrary, type NearbyShared, type NearbySharedRow
 } from '../src/nearbyCopy';
-import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, DOCS_AFTER_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
+import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, DOCS_AFTER_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { OfflineError } from '../src/types';
 import { encodeMessage, parseMessage, type Message } from '../src/nearbyWire';
 import { NEARBY_ROOM_DEFAULTS } from '../src/nearbyRoom';

@@ -25,7 +25,7 @@ export function kindFilterLabel(k: KindFilter): string {
 }
 
 /** The filters on the list: what kind, in which language, about which book, and whether it reaches the open language's passages. */
-export interface GuideFilters { kind: KindFilter; language: string | null; book: string | null; covers: boolean }
+interface GuideFilters { kind: KindFilter; language: string | null; book: string | null; covers: boolean }
 
 /** A set of questions or pictures placed on verses (unfoldingWord's Translation Questions, UBS's pictures), which lists as notes do; an older question list does not. */
 const versesQuestions = (r: RefItem) => ((r.kind === 'questions' || r.kind === 'pictures') && r.doc?.format === 'helps@1') || r.kind === 'dictionary';

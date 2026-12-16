@@ -23,6 +23,7 @@ NotesPane), `src/screens/config.tsx` (KeyTerms, KeyTermDetail),
   its steps is marked done when it starts; STUDY-003 and STUDY-004 mark them.
 - STUDY-016 adds the key word "heaven" to LANG-A; later key-term tests use it.
 - STUDY-031 adds a Bible to TRANS's My Bibles on one device.
+- STUDY-037 adds the key word "mercy", only said, to LANG-A.
 When a test is run alone, bring its passage to the state its Preconditions
 name by following the test that creates it.
 
@@ -411,7 +412,7 @@ Steps:
 Expected:
 - The screen is "Key Words" with the sub "Luke 15:11-32 · Alpha".
 - "New term" is in the header (TRANS holds Fill reference).
-- Sections "In this passage · N" (including "heaven") and "Other terms · N".
+- Sections "Added by your team · N" first (including "heaven"; the words the team made itself, newest first), then "In this passage · N" and "Other terms · N" for the rest.
 - Terms without a rendering read "No Alpha rendering yet". FIA terms carry an FIA badge.
 - Step 2 narrows the list to "heaven"; a search with no match reads "Nothing matches “…”.".
 - Back returns to the workspace with the chip and parts unchanged.
@@ -553,8 +554,10 @@ Expected:
 - Step 3 plays from verse 20 when the Bible has verse timings; otherwise the verse is selected, and the pane says it plays the whole chapter ("Plays the whole chapter: this recording has no verse timings yet.").
 - Verses with notes show "● N".
 - Step 4 opens that key term's page (STUDY-023); while recording, key words are not links.
-- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's copyright line, and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible.
+- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's short credit line ("{abbr}: {owners} · {licence}"), and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible. The built-in BSB shows "Built-in text, a last resort until your organization recommends Bibles." and no credit line.
 - No audio shows "{Bible} · no audio for this passage", and no Bible at all shows "No Bible for this passage yet".
+
+Changed (2026-12-16, LAN-461): the credit line is the short one of LAN-2 (`docs/decisions/2026-12-15-one-licence-name-and-short-credit-per-source.md`), and the built-in BSB has none.
 
 ### STUDY-029 Choose a Bible
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -700,6 +703,38 @@ Expected:
 
 Known issue (2026-10-12, found automating it): offline, a passage whose Bible was never opened on this device shows "No Bible for this passage yet" in the player and the pane, as if there were none, instead of the Bible with "Audio is not on this device yet." (P-Q2 in the workspace, web). Like STUDY-009, something that exists but has not come to the device must not be called missing.
 
+### STUDY-037 A word the team adds comes first, also when the Bible text lacks it, and a word only said plays
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED's workspace (Luke 15:11-32), on "Key words", recorder idle. "mercy" is not a key term of LANG-A, and the passage's Bible text does not have it.
+
+Steps:
+1. Tap "Add a key word", type "mercy", tap "Say it in Alpha", say a word, stop. Type nothing in "Or type it".
+2. Tap "Add the word".
+3. Tap "All key words".
+4. Tap the pill on the "mercy" row.
+
+Expected:
+- After step 2, "Added by your team" is the first group under "Add a key word", and "mercy" is its first tile, with "Recorded word" and ▶ (Caleb, 2026-12-11: a new word must not hide behind "All key words").
+- Step 3: "Added by your team · N" is the first section; the "mercy" row reads "Recorded word", never "No Alpha word yet", and has a pill with a waveform.
+- Step 4 plays the word: the pill shows ■ and the time; a tap on ■ stops it.
+
+### STUDY-038 Two taps on Study open the study once, with no message
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED has its study. "John 3:1–8" is not started and has a guide.
+
+Steps:
+1. Open P-SUBMITTED, and tap the "Study" step row two times, the second tap before the study is drawn.
+2. Tap ✕.
+3. Open "John 3:1–8", and tap its main button "Study" two times the same way.
+
+Expected:
+- Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
+- Step 2 leads back to P-SUBMITTED's record.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -730,3 +765,58 @@ Steps:
 Expected:
 - Step 2: the Swahili guide shows ("Sikia kwa Moyo"), with no mark.
 - Step 3: the English guide shows ("Hear and Heart"), with a mark at the top: "Swahili" struck through, an arrow, "English" (read aloud as "No guide in Swahili for this passage. It shows English.").
+
+### STUDY-092 A passage whose guide has not come yet says so
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Reported 2026-12-10: on a slow tablet a passage showed Record alone while its FIA guide was still coming, as a passage with no guide does.
+
+Preconditions:
+- P-SUBMITTED has a guide. The device has not read the library's documents yet, and the server is slow to give them.
+
+Steps:
+1. TRANS: open P-SUBMITTED.
+2. Lose the connection to the server.
+3. Get it back.
+
+Expected:
+- Step 1: "Looking for study guides…" over the path, and no Study row.
+- Step 2: "Connect to load the study guides." in its place.
+- Step 3: the Study row shows by itself within 15 seconds, and the line goes.
+
+### STUDY-093 The guides the organization has show in Reference material before what others share
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Reported 2026-12-10: Reference material said "Looking for study guides…" for minutes over a guide the organization already had, until the last Bible other organizations share had come.
+
+Preconditions:
+- STUDY-090 ran. The server gives the organization's own library at once, and is slow with what others share.
+
+Steps:
+1. ADMIN: Alpha's page → "Reference material".
+2. Wait until what others share has come, and tap "Test FIA study guides".
+
+Expected:
+- Step 1: "Test FIA study guides" shows, on, and cannot be tapped; "Looking for study guides…" under it.
+- Step 2: the line goes, and the sheet asks which languages it should be in.
+
+### STUDY-094 A picture in a guide opens on the whole screen, and two fingers pinch it bigger
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Asked 2026-12-16 (Caleb): a picture in a study guide must open on a tap, and pinch to zoom.
+
+Preconditions:
+- STUDY-090 ran. In the English guide for Luke 15:11-32, the carob pods (step 2) have a picture.
+
+Steps:
+1. ADMIN: open P-SUBMITTED, tap its Study row, tap "Next step", tap "Carob pods".
+2. Tap the picture.
+3. Put two fingers on the picture and spread them apart.
+4. Tap the picture two times.
+5. Tap ✕.
+
+Expected:
+- Step 2: the picture fills the screen on black, whole; "Carob pods", ? and ✕ at the top.
+- Step 3: the picture grows with the fingers (more than two times), and the spot between the fingers stays under them. The page itself does not zoom.
+- Step 4: the whole picture shows again.
+- Step 5: the guide's sheet with the picture shows again.

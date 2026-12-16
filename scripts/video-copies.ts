@@ -29,9 +29,13 @@ import { filmUrl } from './fia-films';
 const REPO = 'https://raw.githubusercontent.com/BibleAquifer/VideoBibleDictionary/main';
 const CATALOG = 'https://catalog.aquifer.bible/api/catalog';
 
-/** The copy: 360 lines, H.264 at about 380 kbit/s, mono AAC at 48 kbit/s, playable as it arrives (faststart). */
+/**
+ * The copy: 360 lines, H.264 at about 380 kbit/s, mono AAC at 48 kbit/s, playable as it arrives (faststart).
+ * 8-bit colour (`format=yuv420p`): FIA made film a2377 in 10-bit colour (High 10), which H.264's main
+ * profile cannot hold, so its copy failed (2026-12-11); phones play only 8-bit H.264.
+ */
 export const COPY_ARGS = [
-  '-vf', 'scale=-2:360', '-c:v', 'libx264', '-profile:v', 'main', '-preset', 'medium', '-crf', '30', '-maxrate', '380k', '-bufsize', '760k',
+  '-vf', 'scale=-2:360,format=yuv420p', '-c:v', 'libx264', '-profile:v', 'main', '-preset', 'medium', '-crf', '30', '-maxrate', '380k', '-bufsize', '760k',
   '-c:a', 'aac', '-ac', '1', '-b:a', '48k', '-movflags', '+faststart'
 ];
 

@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { validateDoc, type SourceBookDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
 import {
-  bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, isOpenLicence, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
+  bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, chapterTimes, isOpenLicence, timingDoc, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
   NUMBERINGS, type BibleEdition, type Numbering
 } from '../../../server/aquiferBibles';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { BOOKS } from '../../../server/fiaAquifer';
 
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(readFileSync(new URL(`../../../library/versifications/${n}.json`, import.meta.url), 'utf8')) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;
@@ -62,6 +62,34 @@ describe('Aquifer\'s Bibles: which, and their words', () => {
   });
 });
 
+describe('Aquifer\'s Bibles: verse timings', () => {
+  const url = 'https://cdn.aquifer.bible/a/HIN_IRV_008_RUT_001.mp3';
+  const rec = (times: string, ref: string) => ({ references: [[times], [ref]] });
+
+  it('reads where each verse starts and ends in each chapter\'s recording, a run of verses as one', () => {
+    const t = chapterTimes({ groups: [
+      { documents: [{ scheme: 'vtt-timecode', docid: url }], records: [
+        rec('000:00:24.000 --> 000:00:41.000', 'RUT 1:2-3'), rec('000:00:08.000 --> 000:00:24.000', 'RUT 1:1'),
+        rec('000:00:41.000 --> 000:00:40.000', 'RUT 1:4'), rec('000:00:41.000 --> 000:00:48.500', 'RUT 2:1'), rec('000:00:50.000 --> 000:00:55.000', 'GEN 1:1'), rec('nonsense', 'RUT 1:5')
+      ] },
+      { documents: [{ docid: 'https://example.org/x.mp3' }], records: [rec('000:00:01.000 --> 000:00:02.000', 'RUT 2:1')] }
+    ] }, 'RUT');
+    expect([...t]).toEqual([[1, { url, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }, { verseStart: 2, verseEnd: 3, startMs: 24000, endMs: 41000 }] }]]);
+    expect(chapterTimes(null, 'RUT').size).toBe(0);
+  });
+
+  it('makes a library timing named by the recording and the numbering, marked by hand', () => {
+    const v11n = 'a'.repeat(64);
+    const doc = timingDoc('RUT', 1, v11n, { url, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }] }, { sha256: 'b'.repeat(64), durationMs: 268728, bytes: 1188260 });
+    expect(doc).toEqual({
+      format: 'timing@1', book: 'RUT', chapter: 1, versification: v11n,
+      audio: { sha256: 'b'.repeat(64), durationMs: 268728, bytes: 1188260, codec: 'mp3', source: { url } },
+      introEndMs: 8000, segments: [{ verseStart: 1, verseEnd: 1, startMs: 8000, endMs: 24000 }], source: 'manual', deps: [v11n]
+    });
+    expect(validateDoc(doc as unknown as Record<string, unknown>)).toBeNull();
+  });
+});
+
 describe('Aquifer\'s Bibles: their numbering', () => {
   it('gives a whole Bible the library numbering its chapters fit', () => {
     for (const n of ['eng', 'org', 'rso'] as const) {
@@ -87,7 +115,7 @@ describe('Aquifer\'s Bibles: their numbering', () => {
     expect(numberingOf(wholeBible(systems.eng, (b, c, l) => (b === 'JOB' && c === 40 ? l + NEAR_VERSES + 1 : l)), systems)).toBeNull();
     // A Gospel of 16 chapters may part at two.
     const mark = wholeBible(systems.eng).filter((b) => b.book === 'MRK');
-    const markPlus = (at: number[]) => mark.map((b) => ({ ...b, chapters: b.chapters.map((c) => (at.includes(c.chapter) ? { ...c, verses: [...c.verses, [c.verses.length + 1, c.verses.length + 1, 'w'] as [number, number, string]] } : c)) }));
+    const markPlus = (at: number[]) => mark.map((b) => ({ ...b, chapters: b.chapters.map((c) => (at.includes(c.chapter) && c.verses ? { ...c, verses: [...c.verses, [c.verses.length + 1, c.verses.length + 1, 'w'] as [number, number, string]] } : c)) }));
     expect(numberingOf(markPlus([9, 10]), systems)).toBe('eng');
     expect(numberingOf(markPlus([4, 9, 10]), systems)).toBeNull();
   });

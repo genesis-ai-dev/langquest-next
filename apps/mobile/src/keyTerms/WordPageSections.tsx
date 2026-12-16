@@ -11,7 +11,7 @@ import { Badge, Chip, ChipWrap, Group, Ico, Row, SectionLabel, ShowMore } from '
 import { txt } from '../ui/textStyles';
 import { C, radius, space, TINT } from '../ui/theme';
 import { AudioClip } from '../audio/audioClip';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { deriveKinds } from '../i18n/coreText';
 import { bookOf, verseRefs } from '../recording/model';
 import { when } from '../passage/passageView';

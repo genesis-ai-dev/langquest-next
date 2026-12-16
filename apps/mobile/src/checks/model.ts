@@ -15,7 +15,7 @@ export interface CheckRow {
   stepId?: string;
 }
 
-export interface Step {
+interface Step {
   stepId?: string;
   kindIds: string[];
   checkpoint: boolean;
@@ -88,19 +88,6 @@ export function moveRow(rows: readonly CheckRow[], from: number, to: number): Ch
   const { stepId: _keep, ...plain } = moving;
   rest.splice(at, 0, { ...plain, together: false, ...(alone && moving.stepId ? { stepId: moving.stepId } : {}) });
   return rest;
-}
-
-/** Row `i` happens with the check above it, or on its own. */
-export function setTogether(rows: readonly CheckRow[], i: number, on: boolean): CheckRow[] {
-  if (i <= 0 || i >= rows.length || rows[i]!.together === on) return [...rows];
-  const out = rows.map((r) => ({ ...r }));
-  if (on) {
-    out[i] = { ...out[i]!, together: true, checkpoint: out[head(out, i - 1)]!.checkpoint };
-  } else {
-    out[i] = { ...out[i]!, together: false };
-    delete out[i]!.stepId;
-  }
-  return out;
 }
 
 /** The whole step of row `i` must pass, or not. */
@@ -226,7 +213,7 @@ export function nextChecker(kinds: readonly KindDef[], rows: readonly CheckRow[]
   return after.find((id) => checkedBy(kinds, id).length === 0) ?? after[0];
 }
 
-/** A kind id from a name: its letters and digits, numbered past any taken (config/model.ts newKindId, kept pure here). */
+/** A kind id from a name: its letters and digits, numbered past any taken (flows/kindsModel.ts newKindId, kept pure here). */
 function freshId(name: string, taken: readonly string[]): string {
   const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'step';
   const used = new Set(taken);

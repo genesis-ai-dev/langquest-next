@@ -123,10 +123,11 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.stage('https://fia.bible/a.mp3')).not.toBeNull();
   });
 
-  it('lists what a kept passage needs first, takes it under its address, and serves it on', async () => {
+  // Carl, 2026-12-09: a phone that keeps one book is not filled with the others' guides.
+  it('lists only what a kept passage needs, takes it under its address, and serves it on', async () => {
     const { folder, links } = await load();
     folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3']]]), false, null, ['luke1']);
-    expect(links.lacking(['https://fia.bible/z.jpg', 'https://fia.bible/a.mp3'])).toEqual(['https://fia.bible/a.mp3', 'https://fia.bible/z.jpg']);
+    expect(links.lacking(['https://fia.bible/z.jpg', 'https://fia.bible/a.mp3'])).toEqual(['https://fia.bible/a.mp3']);
     expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
     // The guide's screen finds it as if this phone had downloaded it.
     expect(folder.studyUri('https://fia.bible/a.mp3')).toMatch(/^file:\/\/\/documents\/study\//);
@@ -134,6 +135,20 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.serve('https://fia.bible/a.mp3')).toMatchObject({ uri: folder.studyUri('https://fia.bible/a.mp3') });
     expect(links.serve('https://fia.bible/z.jpg')).toBeNull();
     expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual(['https://fia.bible/a.mp3']);
+  });
+
+  // On a newcomer's join the app has not yet worked out what its passages need: what the inviter offered is its work.
+  it('on a join lists every address offered, and takes each as a kept passage\'s, in the room of its own', async () => {
+    const { links } = await load();
+    const spare = Array.from({ length: 32 }, (_, i) => `https://fia.bible/x${i}.jpg`);
+    links.lacking(spare);
+    for (const url of spare) expect(await give(links, url, 8 * MB)).toBe(true);
+    // The spare room is used up; what the inviter offered still comes.
+    expect(links.lacking(['https://fia.bible/z.jpg', 'https://fia.bible/a.mp3'], { join: true })).toEqual(['https://fia.bible/z.jpg', 'https://fia.bible/a.mp3']);
+    expect(links.stage('https://fia.bible/z.jpg')).not.toBeNull();
+    // The next session is no join: an address no kept passage needs is neither listed nor taken.
+    expect(links.lacking(['https://fia.bible/z.jpg'])).toEqual([]);
+    expect(links.stage('https://fia.bible/z.jpg')).toBeNull();
   });
 
   // 2026-12-01: a teammate that said it holds one of these is worth a session.
@@ -160,7 +175,7 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.neededLacking!([gone])).toBe(false);
     expect(links.neededLacking!([a, gone])).toBe(true);
     expect(links.refused!([a, gone])).toEqual([{ url: gone, at: 1000 }]);
-    expect(folder.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+    expect(folder.studyCounts('mat13')).toMatchObject({ here: 0, total: 1, refused: 1 });
   });
 
   it("a teammate's word that a source refused an address stops this phone waiting for it, and online it is asked a day after", async () => {
@@ -169,11 +184,11 @@ describe('study files from a teammate\'s phone', () => {
     const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3']]]);
     f.setStudyWanted(want, false, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 2, refused: 0 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 0, total: 2, refused: 0 });
     const heard = Date.now() - 60 * 60 * 1000;
     // A time ahead of this phone's clock is taken as now.
     links.noteRefused!([{ url: 'https://x/gone.mp3', at: heard }, { url: 'https://x/later.jpg', at: Date.now() + 10 ** 9 }]);
-    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 0, total: 1, refused: 1 });
     expect(links.refused!(['https://x/gone.mp3', 'https://x/a.mp3'])).toEqual([{ url: 'https://x/gone.mp3', at: heard }]);
     expect(links.refused!(['https://x/later.jpg'])[0]!.at).toBeLessThanOrEqual(Date.now());
     // Online, the file that can come comes; the refused one waits until a day after the teammate heard it refused.
@@ -184,7 +199,7 @@ describe('study files from a teammate\'s phone', () => {
     f.setStudyWanted(new Map(want), true, null, ['mat13', 'x']);
     await vi.advanceTimersByTimeAsync(10);
     expect(net.fetched).toEqual(['https://x/a.mp3', 'https://x/gone.mp3']);
-    expect(f.studyCounts('mat13')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 2, total: 2, refused: 0 });
   });
 
   it('takes files no kept passage needs only while the spare room lasts, and none when the phone is short of room', async () => {

@@ -110,9 +110,14 @@ token, and the gate still holds every read to agent_reader, read only.
 
 A step stops the relay after Claude, and before any Claude that has the web
 (`WebFetch`, `WebSearch`), so that a read cannot reach a web page. The relay
-also stops itself after an hour. `scripts/prodReadRelay.test.ts` checks both
-workflows for this
+also stops itself after an hour (`RELAY_MINUTES`; the fix job sets 150).
+`scripts/prodReadRelay.test.ts` checks both workflows for this
 (`docs/decisions/2026-11-24-agent-teams-read-production-while-claude-runs.md`).
+One Claude reads while it has the web: the issue manager, which works as
+its own Linux user behind a firewall, searches the web and opens only the
+sites of a list (`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`,
+docs/agent-team.md "The manager's machine"). It runs its copy as
+`node /srv/agent/tools/prod-read.mjs`.
 
 | Job | Claude that reads |
 |---|---|
@@ -163,7 +168,12 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
-Worker's log, as a statement is. The rate limit is the read gate's, counted
+Worker's log, as a statement is. When a provider says that what was asked
+is not there or not well formed (400, 404, 410, 422: a run or job id that
+does not exist, a job log GitHub no longer keeps), the answer keeps that
+status; a refused key, a rate limit or a provider's failure is a 502
+(`upstreamStatus` in `apps/admin/src/logsShared.ts`). The app's Worker
+counts each 5xx of the ops dashboard as a server error (LAN-327). The rate limit is the read gate's, counted
 apart. Log lines are production data too: "Where answers go" below holds.
 
 Every key the Worker reads logs and APIs with is read-only. Workers Logs take a token

@@ -4,12 +4,13 @@ import { getBlobStore, RECORDING_RESERVE_BYTES } from './blobs';
 import { downloadBlob, uploadBlob } from '../server/blobTransport';
 import { diagnostics, flushDiagnostics, registerDeviceProbe, timedTransfer } from '../diagnostics/diagnostics';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { appBuild } from '../diagnostics/appBuild';
+import { DEV_LAUNCH } from '../diagnostics/appBuild';
 import { getRecordingJournal } from '../recording/recordingJournal';
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { isRecording } from '../recording/recorderState';
 import { getStore } from '../storage/store';
 import { nearbyFilesFor, nearbyMakerFor } from '../nearby/nearbyPhone';
+import { lastHeardAt } from '../server/sessionSafeFetch';
 import { serverTransport } from './serverTransport';
 import { trackSync } from './syncActivity';
 import type { LanguagePlatform } from './openLanguage';
@@ -40,16 +41,17 @@ export async function appLanguagePlatform(): Promise<LanguagePlatform> {
       newId: () => Crypto.randomUUID(),
       // A long catch-up shares the thread with taps and the meter.
       yieldBetweenPages: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
-      diag: diagnostics
+      diag: diagnostics,
+      heardAt: lastHeardAt
     },
     aroundSync: trackSync,
-    build: appBuild(),
+    build: DEV_LAUNCH,
     newId: () => Crypto.randomUUID(),
     send: uploadBlob,
     fetch: downloadBlob,
     timedTransfer,
     registerProbe: registerDeviceProbe,
-    settled: (f, blobsWanted) => { void flushDiagnostics({ blobCacheBytes: f.totalBytes(), blobsWanted }).catch(() => {}); },
+    settled: (f, blobsWanted) => { void flushDiagnostics({ ...(f.sized ? { blobCacheBytes: f.totalBytes() } : {}), blobsWanted }).catch(() => {}); },
     reportError: (where, error) => { reportError(where, error); },
     // A phone's file gives each person and organization one nearby half; on the web there is none.
     nearby: nearbyMakerFor,

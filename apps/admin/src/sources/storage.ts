@@ -20,7 +20,7 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // ---- R2 and Cloudflare usage -------------------------------------------------------------------
 
-export const R2_STORAGE_QUERY = `query ($account: string!, $bucket: string!, $since: Date!, $until: Date!) {
+const R2_STORAGE_QUERY = `query ($account: string!, $bucket: string!, $since: Date!, $until: Date!) {
   viewer { accounts(filter: { accountTag: $account }) {
     r2StorageAdaptiveGroups(limit: 100, filter: { bucketName: $bucket, date_geq: $since, date_leq: $until }, orderBy: [date_ASC]) {
       max { objectCount payloadSize metadataSize }
@@ -34,7 +34,7 @@ export const R2_STORAGE_QUERY = `query ($account: string!, $bucket: string!, $si
  * by class. Container time is not in the public analytics schema the page
  * reads, so it is left to the Cloudflare dashboard.
  */
-export const USAGE_QUERY = `query ($account: string!, $since: Time!, $until: Time!, $sinceDate: Date!, $untilDate: Date!) {
+const USAGE_QUERY = `query ($account: string!, $since: Time!, $until: Time!, $sinceDate: Date!, $untilDate: Date!) {
   viewer { accounts(filter: { accountTag: $account }) {
     workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $since, datetime_leq: $until }) { sum { requests } }
     durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: { date_geq: $sinceDate, date_leq: $untilDate }) { sum { requests } }
@@ -59,7 +59,7 @@ export const DB_FULL_SHARE = 0.9;
  * (Durable Object requests 4% over cost under a cent in October 2026) only
  * hid what mattered.
  */
-export const COST_WATCH_USD = 5;
+const COST_WATCH_USD = 5;
 
 /** What going past an allowance costs so far this month, US dollars. */
 export const extraUsd = (used: number, included: number, perUnit: number): number => Math.max(0, used - included) * perUnit;
@@ -92,7 +92,7 @@ async function graphql<T>(fetcher: typeof fetch, token: string, account: string,
 
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export async function r2Days(fetcher: typeof fetch, env: Env, now: number): Promise<{ date: string; objects: number; bytes: number }[]> {
+async function r2Days(fetcher: typeof fetch, env: Env, now: number): Promise<{ date: string; objects: number; bytes: number }[]> {
   const row = await graphql<{ r2StorageAdaptiveGroups?: { max: { objectCount: number; payloadSize: number; metadataSize: number }; dimensions: { date: string } }[] }>(
     fetcher, env.ADMIN_CLOUDFLARE_TOKEN!, env.CLOUDFLARE_ACCOUNT_ID, R2_STORAGE_QUERY,
     { bucket: env.R2_BUCKET, since: day(now - 29 * 86_400_000), until: day(now) }, 'R2 storage');
@@ -130,11 +130,11 @@ export function latestBackup(b: { pitr_enabled?: boolean; backups?: { inserted_a
   return { pitr: b.pitr_enabled ?? null, latest: done.at(-1) ?? null, count: done.length };
 }
 
-export const LOST_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
+const LOST_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
   select to_char(date_trunc('day', received_at), 'YYYY-MM-DD') as day, count(distinct install_id) as installs, sum((n->>'lostFiles')::numeric) as files
   from diag.records where kind = 'device' and received_at > now() - interval '14 days' and (n->>'lostFiles')::numeric > 0 group by 1) x`;
 
-export const RECONCILE_SQL = `select to_jsonb(r) as v from (select started_at as at, outcome, n from diag.job_runs where job = 'blob_reconcile' order by started_at desc limit 1) r`;
+const RECONCILE_SQL = `select to_jsonb(r) as v from (select started_at as at, outcome, n from diag.job_runs where job = 'blob_reconcile' order by started_at desc limit 1) r`;
 
 export function storageAlerts(s: Storage, now = Date.now()): Alert[] {
   const out: Alert[] = [];
@@ -192,7 +192,7 @@ export interface Capacity {
 }
 
 /** The fold canary records the database's sizes each night (server/foldCanary.ts). */
-export const SIZE_HISTORY_SQL = `select coalesce(jsonb_agg(jsonb_build_object('at', started_at, 'dbBytes', (n->>'dbBytes')::numeric) order by started_at), '[]'::jsonb) as v
+const SIZE_HISTORY_SQL = `select coalesce(jsonb_agg(jsonb_build_object('at', started_at, 'dbBytes', (n->>'dbBytes')::numeric) order by started_at), '[]'::jsonb) as v
   from diag.job_runs where job = 'fold_canary' and n ? 'dbBytes' and started_at > now() - interval '60 days'`;
 
 export function capacityAlerts(c: Capacity): Alert[] {

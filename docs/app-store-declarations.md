@@ -28,7 +28,7 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
 | `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
 | `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on, by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
-| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). |
+| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). Since 2026-12-11 that check looks over Apple's direct Wi-Fi as well as the Wi-Fi network the phone is on, and its service has the same kind of random name as a link's (`docs/nearby-sync-plan.md` 15.25). |
 
 No background modes: the radios run only while LangQuest is open and in
 front and the phone is offline, with the Share nearby switch on (since
@@ -131,10 +131,12 @@ first iPhone build with it goes to review.
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was
 true while iPhones carried only HTTPS and the sign-out lock. From phase 5 an
 iPhone also has Share nearby's protocol between phones, as Android has had
-since phase 3: X25519 key agreement, HKDF and HMAC with SHA-256 and Ed25519
-signatures in JavaScript (`@noble/curves`, `@noble/hashes`), and AES-256-GCM
-for every frame and file in the module (Apple's CryptoKit), all published
-standard algorithms protecting the team's own data. Play's "Encryption"
+since phase 3: X25519MLKEM768 key agreement (ML-KEM-768 and X25519 together,
+on every link between phones, from 2026-12-10; X25519 alone before that), HKDF
+and HMAC with SHA-256 and Ed25519 signatures in JavaScript (`@noble/curves`,
+`@noble/hashes`, `@noble/post-quantum`), and AES-256-GCM for every frame and
+file in the module (Apple's CryptoKit), all published standard algorithms
+protecting the team's own data. Play's "Encryption"
 section names the classification the developer must confirm (mass-market,
 5D992.c). **Before the first iPhone build with phase 5 goes to review, the
 developer decides Apple's export compliance answers from that

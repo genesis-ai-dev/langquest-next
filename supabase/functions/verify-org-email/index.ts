@@ -4,7 +4,7 @@
 // role only, so no client ever holds a code it was not emailed), and the
 // invite-email Worker sends it. The app then confirms it with
 // org_verification_confirm, as the person.
-import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';
@@ -31,7 +31,7 @@ Deno.serve(async (request) => {
   // `orgId` is whatever the caller typed. Never the address or the code. Never holds up or fails the send.
   let orgOf: string | null = null;
   const record = (outcome: EmailRun['outcome'], n: Record<string, number>, errorClass: string | null = null) =>
-    recordEmailRun(service, { job: 'verification_email', startedAt: started, outcome, n, errorClass, orgId: orgOf, profileId: auth.user.id });
+    recordEmailRun({ job: 'verification_email', startedAt: started, outcome, n, errorClass, orgId: orgOf, profileId: auth.user.id });
   // The invite relay's address names its invite route; the code route sits beside it on the same Worker.
   const inviteRelay = Deno.env.get('INVITE_RELAY_URL');
   const relaySecret = Deno.env.get('INVITE_RELAY_SECRET');

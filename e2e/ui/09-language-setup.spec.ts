@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, openSignedOut, primary, screenText, syncNow, tab, test,
   text, useWorld, waitForApp
 } from './support';
-import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
+import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
 
 const world = useWorld();
 
@@ -405,7 +405,7 @@ test('SETUP-026 What will help them: FIA\'s language', async ({ page }) => {
   await referenceMaterial(page);
   await expectOnScreen(page, 'Reference material', 'FIA study guides');
   // The guide set's row: its switch opens the language sheet.
-  await text(page, 'FIA study guides').click();
+  await guideSetRow(page, 'FIA study guides').click();
   // Several languages may be ticked (decision 84, amended 2026-12-08): each person reads the one they know.
   await expectOnScreen(page, 'Which languages should FIA be in?', 'It comes in 5 languages. Tick each one Alpha\'s team knows.', 'Keep English', 'Don\'t offer FIA');
   await text(page, 'French').click();
@@ -413,7 +413,7 @@ test('SETUP-026 What will help them: FIA\'s language', async ({ page }) => {
   await expectToast(page, 'FIA study guides are now in English and French');
   await expectSent(page, w);
   // Back to English alone.
-  await text(page, 'FIA study guides').click();
+  await guideSetRow(page, 'FIA study guides').click();
   await text(page, 'French').click();
   await text(page, /^Use English/).click();
   await expectToast(page, 'FIA study guides are now in English');

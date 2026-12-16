@@ -5,14 +5,16 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
-import { bibleAudioLater, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer } from '../nearby/nearbySaveModel';
-import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
+import {
+  bibleAudioLater, partsFromTeammate, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer
+} from '../nearby/nearbySaveModel';
+import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer, useTeammateHolds } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
-import { keptOfflineMap } from '../sync/offlineText';
+import { useKeptOffline } from '../sync/useKeptOffline';
 import { isOffline } from '../sync/uploadsModel';
 import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
@@ -46,7 +48,7 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
   const { ctx } = props;
   const view = useNearbySaveView(ctx, props.languageId, props.unitIds);
   const transfer = useNearbyTransfer(ctx, props.languageId);
-  const counted = keptOfflineMap(ctx);
+  const counted = useKeptOffline(ctx);
   const coming = useMemo(() => stillComing(props.unitIds, counted), [props.unitIds, counted]);
   const start = useNearbySaveStart(ctx);
   // A session with no file yet shows once it has gone on a while: time alone changes that.
@@ -63,14 +65,18 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
 
 /**
  * A save from a teammate's phone as a book's download (docs/book-download-plan.md): its sheet, with how much of each kind
- * of file is here and the result it ended with, which the book's progress bar opens again, and that its Bible audio comes
+ * of file is here of what that phone can bring (`partsFromTeammate`) and the result it ended with, which the book's progress bar opens again, and that its Bible audio comes
  * once the phone is online where it could not come from the teammate. Continue, where the teammate went out of range or
  * room ran out, saves the rest from the same phone.
  */
 function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop: () => void; onDismiss: () => void }) {
   const { ctx, save } = props;
-  const counted = keptOfflineMap(ctx);
-  const parts = useMemo(() => downloadPartsOf(save.unitIds, counted), [save.unitIds, counted]);
+  const counted = useKeptOffline(ctx);
+  const holds = useTeammateHolds(save.key);
+  const parts = useMemo(() => {
+    const all = downloadPartsOf(save.unitIds, counted);
+    return all === 'checking' ? all : partsFromTeammate(all, save.unitIds, counted, holds);
+  }, [save.unitIds, counted, holds]);
   // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
   const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);

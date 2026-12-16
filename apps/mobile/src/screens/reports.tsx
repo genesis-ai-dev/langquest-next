@@ -4,7 +4,6 @@
 // Worker (decision 44), which a phone could not total itself (decision 37).
 // Ports the old web dashboard's shell and language page (apps/web/src/screens:
 // shell, Language); the sections and their parts are in src/reports/.
-import { NotSavedError } from '@langquest-next/sync';
 import {
   clustersOf, dayPercents, orgClusters, paceOf, percent, privilegesFor, recencyOf, TARGET_SCOPES,
   type LanguageReport, type LanguageRow, type TargetScope
@@ -17,22 +16,20 @@ import type { Ctx } from '../shell/ctx';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
-import { noteExpected, reportError } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { Chip, ChipRow, ChipWrap, EmptyState, Field, Header, IconBtn, Screen, SearchField, Sheet, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { filterByCluster, type ClusterFilter } from '../clusters/model';
-import { saveLanguageSetting } from '../reports/languageSettings';
 import { C, measure, space } from '../ui/theme';
 import { ActivityChart, DayBars, ProgressLine, WorkBar } from '../reports/charts';
 import { countryCodes, countryName } from '../reports/countries';
 import { useLibrary } from '../library/useLibrary';
-import { useReports } from '../reports/useReports';
+import { useLanguageSetting, useReports } from '../reports/useReports';
 import { bottleneckText, milestoneText, paceAdvice, paceLabel, PACE_TONE, recencyAdvice, recencyLabel, RECENCY_TONE, scopeLabel, stageName } from '../reports/labels';
 import { Activity, Alerts, FieldReport, Geography, Languages, Ledger, Overview, Pace, type SectionProps } from '../reports/sections';
 import { openAlerts, sectionLabel, SECTIONS, type SectionId, sectionHelp } from '../reports/sectionsModel';
 import { AttentionPanel, Bar, Columns, CoverageRows, Freshness, HeadlineStats, ListLine, NoReports, Notice, Panel, ProgressPair, Stat, Stats, ToneBadge } from '../reports/ui';
-import { bookOf, dayYear, num, pctText, shortDate, signed, type Tone } from '../reports/format';
+import { bookOf, dayYear, num, pctText, shortDate, signed } from '../reports/format';
 import { languageCsv } from '../reports/csvModel';
 import { canPrint, exportCsv, fileName, printPage } from '../reports/exportFiles';
 import { useOrgInChrome } from '../ui/useLayout';
@@ -331,17 +328,6 @@ function FlowPanel(props: { report: LanguageReport }) {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const validDay = (d: string) => DAY.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 
-/** Why a setting was not saved, by the client's reason (its own message is English). */
-function notSavedText(e: unknown): string {
-  if (!(e instanceof NotSavedError)) return t('reports.settings.notSaved');
-  switch (e.reason) {
-    case 'offline': return t('reports.settings.offline');
-    case 'refused': return t('reports.settings.refused');
-    case 'unconfirmed': return t('reports.settings.unconfirmed');
-    case 'failed': return t('reports.settings.failed');
-  }
-}
-
 /**
  * Country and target, for people who manage the organization's structure
  * (decision 41). Saved online straight to the organization's stream on the
@@ -358,8 +344,7 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
   // No target yet: the dates start empty, so nothing made up is saved by a tap; 18 months is offered, not filled in (UI audit, finding 74).
   const [start, setStart] = useState(r.target?.startDate ?? '');
   const [end, setEnd] = useState(r.target?.targetDate ?? '');
-  const [busy, setBusy] = useState<'' | 'country' | 'target'>('');
-  const [status, setStatus] = useState<{ tone: Tone; text: string } | null>(null);
+  const { busy, status, save } = useLanguageSetting(row.orgId, ctx.session.actorId, r.languageId, props.refresh);
   const datesOk = validDay(start) && validDay(end) && end > start;
   const typed = start !== '' && end !== '';
   const suggestedEnd = new Date(Date.parse(`${validDay(start) ? start : new Date(now).toISOString().slice(0, 10)}T00:00:00Z`) + 548 * 86_400_000).toISOString().slice(0, 10);
@@ -368,25 +353,6 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
   const q = search.trim().toLowerCase();
   const choices = q ? codes.filter((c) => countryName(c).toLowerCase().includes(q) || c.toLowerCase() === q) : codes;
   const countrySpot = useHelpSpot(country ? countryName(country) : t('reports.settings.chooseCountry'), t('reports.settings.countryHelp'), () => setPicking(true));
-
-  async function save(what: 'country' | 'target') {
-    setBusy(what);
-    setStatus(null);
-    try {
-      await saveLanguageSetting(row.orgId, ctx.session.actorId, what === 'country'
-        ? { type: 'v1.LanguageCountrySet', payload: { languageId: r.languageId, country } }
-        : { type: 'v1.LanguageTargetSet', payload: { languageId: r.languageId, scope, startDate: start, targetDate: end } });
-      setStatus({ tone: 'green', text: t('reports.settings.saved') });
-      props.refresh();
-    } catch (e) {
-      // The client's reason is expected and said; anything else is a fault.
-      if (e instanceof NotSavedError) noteExpected('reports: language setting', e, e.reason);
-      else reportError('reports: language setting', e);
-      setStatus({ tone: e instanceof NotSavedError && e.reason === 'offline' ? 'amber' : 'red', text: notSavedText(e) });
-    } finally {
-      setBusy('');
-    }
-  }
 
   return (
     <Panel title={t('reports.settings.title')} sub={t('reports.settings.sub')}>
@@ -398,7 +364,7 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
           <Text style={txt.body}>{country ? countryName(country) : t('reports.settings.chooseCountry')}</Text>
           <HelpBadge spot={countrySpot} />
         </Pressable>
-        <SmallBtn label={busy === 'country' ? t('common.saving') : t('reports.settings.saveCountry')} tone="primary" help={t('reports.settings.saveCountryHelp')} onPress={() => void save('country')}
+        <SmallBtn label={busy === 'country' ? t('common.saving') : t('reports.settings.saveCountry')} tone="primary" help={t('reports.settings.saveCountryHelp')} onPress={() => void save('country', { country })}
           disabled={busy !== '' || !country || country === r.country} />
       </View>
       <Text style={[txt.xsStrong, { marginTop: space.sm }]}>{t('reports.settings.target')}</Text>
@@ -417,7 +383,7 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
       {typed && !datesOk ? <Text style={txt.error} accessibilityRole="alert">{t('reports.settings.datesInvalid')}</Text> : null}
       <View style={{ alignSelf: 'flex-start' }}>
         <SmallBtn label={busy === 'target' ? t('common.saving') : t('reports.settings.saveTarget')} tone="primary" help={t('reports.settings.saveTargetHelp')}
-          onPress={() => void save('target')} disabled={busy !== '' || !datesOk || !changed} />
+          onPress={() => void save('target', { target: { scope, startDate: start, targetDate: end } })} disabled={busy !== '' || !datesOk || !changed} />
       </View>
       {status ? <Notice tone={status.tone} title={status.text} /> : null}
       <Sheet visible={picking} title={t('reports.settings.country')} sub={r.name} onClose={() => setPicking(false)}>
