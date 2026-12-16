@@ -16,7 +16,9 @@ import { isRecording } from '../recording/recorderState';
 import type { Session } from '../shell/session';
 import { bibleBrain, myKey, readMine, textKept } from '../sources/store';
 import { chaptersOf, filesetsFor, unitCoordinates, type SourceOption } from '../sources/model';
-import { offlineOptions, sourceHashes, textAheadOptions } from '../sources/offlineModel';
+import { bibleBrainTextKey, offlineOptions, sourceHashes, textAheadOptions } from '../sources/offlineModel';
+import { BibleError } from '../sources/bibleBrain';
+import { bibleTextFailed, bibleTextState } from '../sync/bibleTextCounts';
 import { readContentChoices } from '../sync/contentChoice';
 import { readAskedItems } from '../study/contentList';
 import { referenceUnits } from '../sync/offlineModel';
@@ -84,11 +86,18 @@ export async function helpsAheadPass(language: LanguageHandle, org: OrgHandle, s
         const fileset = range ? filesetsFor(option, range.book).text : null;
         if (!range || !fileset) continue;
         for (const c of chaptersOf(range)) {
-          if (textKept(fileset, range.book, c)) continue;
+          // One Bible Brain would not send is not asked again until the language opens anew.
+          if (textKept(fileset, range.book, c) || bibleTextState().failed.has(bibleBrainTextKey(fileset, range.book, c))) continue;
           if (read >= CHAPTERS_PER_PASS) return true;
           if (isRecording()) return false;
           try { await bibleBrain.text(fileset, range.book, c); read++; }
-          catch (e) { noteExpected('helps ahead: bible text', e); return false; }
+          catch (e) {
+            // A chapter Bible Brain says it has not, or will not send now: its passages name it rather than wait for it
+            // (sync/bibleTextCounts.ts), as for its audio. A dropped connection is tried again.
+            if (e instanceof BibleError && e.kind !== 'offline' && e.kind !== 'failed') bibleTextFailed(bibleBrainTextKey(fileset, range.book, c));
+            noteExpected('helps ahead: bible text', e);
+            return false;
+          }
         }
       }
     }

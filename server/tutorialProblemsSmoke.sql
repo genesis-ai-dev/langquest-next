@@ -58,10 +58,12 @@ begin
   update ops.tutorial_suggestions set issue = null, issue_url = null where title = 'Another video';
   assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 1, 'a failed change waits for Linear';
 
-  -- An old problem (before this change) waits for a person's yes before it is filed.
+  -- An older problem is filed too, while the dashboard lists it (migration *_tutorial_problems_backlog.sql);
+  -- one older than 90 days is not.
   insert into ops.tutorial_suggestions (kind, tutorial, language, title, detail, made_at)
-  values ('screen', 'key-words', 'fr', 'Old', 'Old problem.', timestamptz '2026-12-10 00:00:00+00');
-  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 1, 'the old problem is not filed';
+  values ('screen', 'key-words', 'fr', 'Old', 'Old problem.', now() - interval '10 days'),
+         ('screen', 'key-words', 'es', 'Very old', 'Very old problem.', now() - interval '100 days');
+  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 2, 'the old problem is filed, the very old one not';
 end $$;
 
 do $$ begin

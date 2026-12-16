@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPlan } from './claude-plan.mjs';
 import { linearGql, TEAM_KEY } from './linear-client.mjs';
 import { dryApi, linearApi, move } from './linear-sync.mjs';
 import { door, runUrl } from './merge-checks-door.mjs';
@@ -52,9 +53,32 @@ const URL_RE = /https?:\/\/\S+/g;
 export const checkMark = (pr, finding) => `merge-check · ${pr ? `PR ${pr}` : 'recheck'} · ${finding}`;
 
 /** How many jobs the checks that wait need. */
-export function shardsFor(due) {
-  const n = Math.max(0, Math.min(JOBS_MAX, Math.ceil((Number(due) || 0) / PER_JOB)));
+export function shardsFor(due, room = JOBS_MAX) {
+  const n = Math.max(0, Math.min(JOBS_MAX, room, Math.ceil((Number(due) || 0) / PER_JOB)));
   return Array.from({ length: n }, (_, i) => i + 1);
+}
+
+/**
+ * The Frontier plan is shared with the fix team, which must never wait for these proofs. So the proofs use
+ * only room the plan has to spare: none when a window is nearly full or there is no reading (a full window
+ * gives none), one job when the five hours are partly used, and all of them only when they are almost unused.
+ */
+export const PLAN_ROOM = { fiveHourStop: 0.4, weekStop: 0.6, fiveHourAll: 0.15 };
+export function roomFor(reading) {
+  if (!reading) return { room: 0, why: 'the Claude plan gave no reading: a window may be full' };
+  const five = reading.fiveHour?.used;
+  const week = reading.week?.used;
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  if (typeof week === 'number' && week >= PLAN_ROOM.weekStop) return { room: 0, why: `the Claude plan's week is ${pct(week)} used` };
+  if (typeof five === 'number' && five >= PLAN_ROOM.fiveHourStop) return { room: 0, why: `the Claude plan's five hours are ${pct(five)} used` };
+  if (typeof five === 'number' && five >= PLAN_ROOM.fiveHourAll) return { room: 1, why: `the Claude plan's five hours are ${pct(five)} used` };
+  return { room: JOBS_MAX, why: null };
+}
+
+/** Whether Claude did any work in its session (a tool call): a session the plan refused ends before its first. */
+export function claudeStarted(messages) {
+  if (!Array.isArray(messages)) return false;
+  return messages.some((m) => m?.type === 'assistant' && Array.isArray(m.message?.content) && m.message.content.some((c) => c?.type === 'tool_use'));
 }
 
 /** Claude's words, as the card and Linear show them: one paragraph, no address, no link; null when too short. */
@@ -249,7 +273,17 @@ async function apply(dir, opt) {
   } catch {
     console.log('::warning::Claude wrote no proofs.json: each check it took waits for the next try.');
   }
-  const open = taken.filter((c) => !c.closed);
+  let open = taken.filter((c) => !c.closed);
+  // A session that never started (the plan was full, or Claude Code failed at once) is not a try: its checks
+  // stay as they are, and the next job takes them when the hold ends.
+  if (!raw && opt.execution) {
+    let messages = null;
+    try { messages = JSON.parse(readFileSync(opt.execution, 'utf8')); } catch { /* no session */ }
+    if (!claudeStarted(messages)) {
+      console.log(`::warning::Claude did no work in its session: the ${open.length} checks it took count no try and wait for the next job.`);
+      open = [];
+    }
+  }
   const mergedCache = new Map();
   const merged = (pr) => {
     if (!mergedCache.has(pr)) mergedCache.set(pr, mergeOf(pr));
@@ -311,10 +345,17 @@ async function main() {
     });
     const due = Number(answer?.due) || 0;
     console.log(`${due} checks wait for a proof`);
-    return output({ due, shards: JSON.stringify(shardsFor(due)) });
+    let room = JOBS_MAX;
+    if (due) {
+      const { reading, why: noReading } = await readPlan();
+      const r = roomFor(reading);
+      room = r.room;
+      if (r.why) console.log(`::notice::${room ? `Only ${room} proof job` : 'No proof job'} now: ${r.why}${reading ? '' : ` (${noReading})`}. The fix team keeps the rest.`);
+    }
+    return output({ due, shards: JSON.stringify(shardsFor(due, room)) });
   }
   if (!dir || !['recheck', 'take', 'apply'].includes(command)) {
-    console.error('usage: merge-checks.mjs due | recheck <dir> (--all | --items a,b) | take <dir> [--max n] | apply <dir> --from-copy <dir> [--dry-run]');
+    console.error('usage: merge-checks.mjs due | recheck <dir> (--all | --items a,b) | take <dir> [--max n] | apply <dir> --from-copy <dir> [--execution <file>] [--dry-run]');
     process.exit(2);
   }
   if (command === 'recheck') return recheck(dir, opt);

@@ -10,7 +10,7 @@ import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { documentsLeft, sizeLibraryRun } from '../../../server/librarySizes';
-import { RequestTally, routeClass } from './requestTally';
+import { RequestTally, timeRequest } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -140,18 +140,12 @@ let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
 /** The app's Worker: `/api/*` here, everything else is the built page. */
 export default {
   async fetch(request, env, ctx) {
-    const route = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
-    const began = Date.now();
     try {
-      response = await serve(request, env, ctx);
-    } catch (e) {
-      if (route) tally.add(route, 500, Date.now() - began);
+      response = await timeRequest(tally, request.method, new URL(request.url).pathname, (bibleBrainCalled) => serve(request, env, ctx, bibleBrainCalled));
+    } finally {
       flushTally(env, ctx);
-      throw e;
     }
-    if (route) tally.add(route, response.status, Date.now() - began);
-    flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
     return ownsResponse(new URL(request.url), request) ? withSecurityHeaders(response) : response;
@@ -219,9 +213,9 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to
-    // `RUN_BATCHES` batches of those with no size yet, each file they name without a size looked up in the file
-    // store, and how many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
+    // batches of those with no size yet, each file they name without a size looked up in the file store, and how
+    // many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
     const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then(async (r) => {
       n.documentsSized = r.sized;
       n.sizeLookups = r.lookups;
@@ -244,8 +238,11 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
-/** Everything but the tally: `/api/*` here, everything else is the built page. */
-async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+/**
+ * Everything but the tally: `/api/*` here, everything else is the built page. `bibleBrainCalled` is told when
+ * a Bible request waits on Bible Brain, so the tally times it apart (requestTally.ts `timeRequest`).
+ */
+async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
@@ -349,7 +346,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       return globalViewerOnCached(who.profileId, who.aal);
     },
     edge,
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),

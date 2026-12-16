@@ -9,7 +9,7 @@ import type { Scenario } from './types';
  * reinstall with an empty store, as this scenario did before), while the
  * team keeps working and the projection pass rewrites the snapshot every
  * five minutes (audit items 4 and 5). Updates reach phones over an hour.
- * Read the snapshot outcomes (`stale` means a download was thrown away),
+ * Read the snapshot outcomes (`moved` means a download was thrown away),
  * how long each phone took to catch up, and the megabytes it cost.
  * The defaults are the server's snapshot rule (decisions.md 88); the rule
  * before it is `--snapshotMinNew=1 --snapshotMaxAgeMin=0 --snapshotRetainHours=0`.

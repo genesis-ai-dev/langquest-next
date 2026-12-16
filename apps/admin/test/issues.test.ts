@@ -181,8 +181,8 @@ describe('the cards', () => {
     expect(html).toContain('<button type="button" data-itab="nofix" aria-pressed="false">No fix yet<span class="count">1</span></button>');
     expect(html).not.toContain('data-itab="open"');
     // Short: Wrong, the Cause with its state, and Next (Caleb Koster, 2026-12-14, LAN-380: a card says whether the cause is proven).
-    for (const label of ['Wrong', 'Cause · not proven yet', 'Next']) expect(html).toContain('<dt>' + label + '</dt>');
-    expect(html).not.toContain('<dt>Known</dt>');
+    for (const label of ['Wrong', 'Cause · not proven yet', 'Next']) expect(html).toContain('<h5 class="imh">' + label + '</h5>');
+    expect(html).not.toContain('<h5 class=\"imh\">Known</h5>');
     expect(html).toContain('<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span>');
     // The steps are behind Details.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
@@ -202,7 +202,7 @@ describe('the cards', () => {
     expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
       '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
       '<span class="imeta">2 people · First seen then · Cause not proven yet · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
-      '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three">');
+      '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three face">');
     // The number, the line under the title and the product area are on the folded line, so the card does not repeat them; Open in Linear is a button in the card.
     expect(html.split('<article')[1]!.match(/Phones and browsers/g)).toHaveLength(1);
     expect(html.match(/First seen then/g)).toHaveLength(2);
@@ -225,26 +225,30 @@ describe('the cards', () => {
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const words = { context: 'A person saves a recording.', problem: 'The recording is <gone>.', known: 'The phone saw the save start, not its end.', solution: 'Keep the file until the save ends.' };
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<dl class="three"><dt>Wrong</dt><dd><p>The recording is &#60;gone&#62;.</p></dd><dt>Cause · not proven yet</dt><dd><p><small class="muted">What the records show:</small> The phone saw the save start, not its end.</p></dd>' +
-      '<dt>Next</dt><dd>Keep the file until the save ends.</dd></dl>');
+    // The face: one short sentence each, from the first sentence of each line (pageFace.ts).
+    expect(html).toContain('<dl class="three face"><dt>What you see</dt><dd>The recording is &#60;gone&#62;.</dd><dt>Why</dt><dd><b class="fst bad">Not proven yet. </b>The phone saw the save start, not its end.</dd>' +
+      '<dt>Fix</dt><dd>No fix yet.</dd><dt>So far</dt><dd>Found Nov 10, 2 people hit it.</dd><dt>What to do</dt><dd class="todo">Nothing. Claude looks at it at the next run of the watch.</dd></dl>');
+    // The whole lines are under Details, closed.
+    expect(html).toContain('<details class="imore"><summary>Details</summary><div><div><h5 class="imh">Wrong</h5><p>The recording is &#60;gone&#62;.</p></div><div><h5 class="imh">Cause · not proven yet</h5><p><small class="muted">What the records show:</small> The phone saw the save start, not its end.</p></div>' +
+      '<div><h5 class="imh">Next</h5>Keep the file until the save ends.</div>');
     // Each fact once: what happened and the records' keys are behind Details, not on the card's face.
     const face = html.slice(0, html.indexOf('<details class="imore">'));
     expect(face).not.toContain('A person saves a recording.');
     expect(face).not.toContain('error:TypeError:library');
     expect(html).toContain('<h5 class="imh">What happened</h5><p>A person saves a recording.</p>');
     // An issue filed before the watch kept words shows the records' keys as Wrong.
-    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).toContain('<dt>Wrong</dt><dd><code>error:TypeError:library</code></dd>');
+    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).toContain('<h5 class=\"imh\">Wrong</h5><code>error:TypeError:library</code></div>');
   });
 
   it('says first that the problem is not on the page now, and what still waits, never that it is fixed', () => {
     const words = { problem: 'The build failed.', solution: 'Run the build again.', keys: ['ops:worker-build-failed:langquest-next'], gone: true };
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const html = draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(html).toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now, and no pull request fixed it. Close LAN-9 if it is done, or tell Claude what to do.</b></p></dd>');
-    expect(html).not.toContain('Run the build again.</dd>');
+    expect(html).toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now, and no pull request fixed it. Close LAN-9 if it is done, or tell Claude what to do.</b></p></div>');
+    expect(html).not.toContain('Run the build again.</div>');
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
     expect(draw.userIssuesHtml({ issues: [issue(words)], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null }))
-      .toContain('<dt>Next</dt><dd><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');
+      .toContain('<h5 class=\"imh\">Next</h5><p class="inext"><b>The problem is not on this page now. Pull request 7 still waits, to stop it coming back.</b></p>PR 7 waits on a developer\'s merge.');
   });
 
   it('says so when the pull requests could not be read, and never says No fix yet then', () => {
@@ -279,16 +283,16 @@ describe('the cards', () => {
       tutorial: 'share', language: 'en', instruct: 'The film was held.', pictures: [{ picture: 'a' }],
       instructed: { at: '2026-11-17T01:00:00Z', text: 'Dismiss <the> dialog.', looked: true, fix: { state: 'open', pr: 507, at: '2026-11-17T02:00:00Z', run: null, note: 'A new step taps Allow.' } }
     });
-    expect(html).toContain('<article class="icard pics">');
+    expect(html).toContain('<article class="icard short">');
     expect(html).toContain('<span class="ipill claude">Claude acts next</span>');
     expect(html).toContain('<p class="said you">Dismiss &#60;the&#62; dialog.</p>');
     expect(html).toContain('<div class="said claude"><p><strong>It merges itself.</strong></p><p>A new step taps Allow.</p></div>');
     expect(html).toContain('>PR 507</a>');
     expect(html).toContain('Step 5 of 5: the change waits on its merge');
-    expect(html).toContain('<dt>What happened</dt>');
-    expect(html).toContain('<dt>What goes wrong</dt>');
+    expect(html).toContain('<h5 class=\"imh\">What happened</h5>');
+    expect(html).toContain('<h5 class=\"imh\">What goes wrong</h5>');
     // What happens next is Claude's answer now, not the line written before the admin said anything.
-    expect(html).not.toContain('<dt>The fix</dt>');
+    expect(html).not.toContain('<h5 class=\"imh\">The fix</h5>');
     expect(html).toContain('data-instruct="held"');
     expect(html).toContain('placeholder="Send another instruction…"');
   });
@@ -302,7 +306,7 @@ describe('the cards', () => {
         { film: 'langquest', label: 'Nowhere', links: [{ text: 'Bad', href: 'https://evil.example/x' }] }
       ]
     });
-    expect(html).toContain('<dt>Watch the video</dt>');
+    expect(html).toContain('<h5 class=\"imh\">Watch the video</h5>');
     expect(html).toContain('<li><span class="vwname"><i>film</i>The held film (not on YouTube)</span><span class="vwlinks"><a class="vwat" href="/api/tutorials/fr/share/abc.mp4#t=9" target="_blank" rel="noopener noreferrer">At 0:09</a>');
     expect(html).toContain('<a class="vwat" href="https://youtu.be/xyz?t=9" target="_blank" rel="noopener noreferrer">At 0:09</a></span></li>');
     expect(html).not.toContain('javascript:');
@@ -321,7 +325,7 @@ describe('the cards', () => {
     expect(html).toContain('data-sg="abc" data-decision="accept" data-kind="voice">Accept</button>');
     expect(html).toContain('data-sg="abc" data-decision="reject">Reject</button>');
     expect(html).toContain('The button is Done.');
-    expect(html).toContain('<dt>The fix</dt><dd>Accept: Claude makes the change.</dd>');
+    expect(html).toContain('<h5 class=\"imh\">The fix</h5>Accept: Claude makes the change.</div>');
     expect(html).toContain('Step 3 of 5: waits on your answer');
     expect(html).toContain('placeholder="Tell Claude what to do…"');
     expect(html).not.toContain('class="talk"');
@@ -333,8 +337,8 @@ describe('the cards', () => {
       link: 'https://www.youtube.com/watch?v=v1&lc=c1',
       reply: { id: 'r1', comment: 'Can I record <offline>?', original: 'Puis-je ?', text: 'Oui.', english: 'Yes.', link: 'https://www.youtube.com/watch?v=v1&lc=c1' }
     });
-    expect(html).toContain('<article class="icard reply">');
-    expect(html).toContain('<dt>Comment</dt>');
+    expect(html).toContain('<article class="icard short reply">');
+    expect(html).toContain('<h5 class=\"imh\">Comment</h5>');
     expect(html).toContain('Can I record &#60;offline&#62;?');
     expect(html).toContain('<details><summary>As written</summary>Puis-je ?</details>');
     expect(html).toContain('<textarea id="rp-r1" maxlength="2000" rows="4">Oui.</textarea>');
@@ -343,7 +347,7 @@ describe('the cards', () => {
     expect(html).toContain('data-reply-done="r1" data-done="posted"');
     expect(html).toContain('data-reply-done="r1" data-done="none"');
     // The steps are the card's own; the line written for a card without them is not shown too.
-    expect(html).not.toContain('<dt>The fix</dt>');
+    expect(html).not.toContain('<h5 class=\"imh\">The fix</h5>');
     expect(html).not.toContain('class="steps"');
   });
 
@@ -532,27 +536,27 @@ describe('the cards', () => {
     expect(plain()).toContain('<small class="muted">A fix</small>');
     expect(plain()).not.toContain('ifixwords');
     // Whether Claude proved that the fix works, and how, beside the cause (Caleb Koster, 2026-12-15, on LAN-378).
-    expect(plain()).toContain('<dt>Fix · proven</dt><dd><p>A test in the change fails without the fix and passes with it.</p></dd>');
+    expect(plain()).toContain('<h5 class=\"imh\">Fix · proven</h5><p>A test in the change fails without the fix and passes with it.</p></div>');
     expect(plain()).toContain('Fix proven');
-    expect(plain({ card: { problem: 'P.', solution: 'S.', proven: 'A new test taps Start twice, as the translator did.', causeProof: '9 of 9 taps.' } })).toContain('<dt>Fix · proven</dt><dd><p>A new test taps Start twice, as the translator did.</p></dd>');
+    expect(plain({ card: { problem: 'P.', solution: 'S.', proven: 'A new test taps Start twice, as the translator did.', causeProof: '9 of 9 taps.' } })).toContain('<h5 class=\"imh\">Fix · proven</h5><p>A new test taps Start twice, as the translator did.</p></div>');
     expect(plain({ proof: null, beforeAfter: true })).toContain('<p>The pictures show the screen before the fix and with it.</p>');
-    expect(plain({ proof: null })).toContain('<dt>Fix · not proven</dt><dd><p>Claude wrote no proof that the fix works. Read the change before you merge it.</p></dd>');
-    expect(plain({ reason: 'cause' })).toContain('<dt>Fix · not proven</dt>');
+    expect(plain({ proof: null })).toContain('<h5 class=\"imh\">Fix · not proven</h5><p>Claude wrote no proof that the fix works. Read the change before you merge it.</p></div>');
+    expect(plain({ reason: 'cause' })).toContain('<h5 class=\"imh\">Fix · not proven</h5>');
     expect(plain({ reason: 'reviewer' })).toContain('A second Claude read the change and asks a developer to look.');
     // A record from before the managers wrote cards, given the cause in plain words later: that, not the code's place.
-    expect(plain({ cause: 'listModel.ts line 42.', card: { known: 'The list sorts the chapters as words.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<dt>Cause · proven</dt><dd><p>The list sorts the chapters as words.</p><p><small class="muted">The proof:</small> All 9 lists.</p></dd>');
+    expect(plain({ cause: 'listModel.ts line 42.', card: { known: 'The list sorts the chapters as words.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<h5 class=\"imh\">Cause · proven</h5><p>The list sorts the chapters as words.</p><p><small class="muted">The proof:</small> All 9 lists.</p></div>');
     // Never proven from the verdict alone (Caleb Koster, 2026-12-15, on LAN-322): with no proof of the cause, the cause
     // is what Claude found so far, and the fix's test does not prove that the change ends the problem.
     const unproven = plain({ verdict: 'review', cause: 'Not proven yet. The sync time holds a frozen tab.', card: { known: 'A browser stops a hidden tab.', solution: 'S.', proven: 'A test leaves 20 frozen minutes out.' } });
-    expect(unproven).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> A browser stops a hidden tab.</p></dd>');
-    expect(unproven).toContain('<dt>Fix · not proven</dt><dd><p>The cause is not proven, so nothing shows yet that the change ends the problem. What the test shows: A test leaves 20 frozen minutes out.</p></dd>');
+    expect(unproven).toContain('<h5 class=\"imh\">Cause · not proven yet</h5><p><small class="muted">What Claude found so far:</small> A browser stops a hidden tab.</p></div>');
+    expect(unproven).toContain('<h5 class=\"imh\">Fix · not proven</h5><p>The cause is not proven, so nothing shows yet that the change ends the problem. What the test shows: A test leaves 20 frozen minutes out.</p></div>');
     expect(unproven).not.toMatch(/Cause proven|Fix proven|Cause · proven|Fix · proven/);
     // A proven cause, and a test that does less than the person did: the fix is not proven, in Claude's words (LAN-378).
     const rule = plain({ card: { problem: 'P.', solution: 'S.', causeProof: 'All 2 records.', notProven: 'A test checks the rule for a second tap. No test taps twice in the app.' } });
-    expect(rule).toContain('<dt>Fix · not proven</dt><dd><p>A test checks the rule for a second tap. No test taps twice in the app.</p></dd>');
-    expect(rule).toContain('<dt>Cause · proven</dt>');
-    expect(plain({ verdict: 'review', card: null })).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> listModel.ts line 42 sorts labels as text.</p></dd>');
-    expect(plain({ verdict: 'unconfirmed', card: { problem: 'P.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<dt>Cause · not proven yet</dt>');
+    expect(rule).toContain('<h5 class=\"imh\">Fix · not proven</h5><p>A test checks the rule for a second tap. No test taps twice in the app.</p></div>');
+    expect(rule).toContain('<h5 class=\"imh\">Cause · proven</h5>');
+    expect(plain({ verdict: 'review', card: null })).toContain('<h5 class=\"imh\">Cause · not proven yet</h5><p><small class="muted">What Claude found so far:</small> listModel.ts line 42 sorts labels as text.</p></div>');
+    expect(plain({ verdict: 'unconfirmed', card: { problem: 'P.', solution: 'S.', causeProof: 'All 9 lists.' } })).toContain('<h5 class=\"imh\">Cause · not proven yet</h5>');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');
@@ -602,7 +606,7 @@ describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const html = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': decided } });
     expect(html).toContain('Cause proven · ');
-    expect(html).toContain('<dt>Cause · proven</dt><dd><p>The Android app has no Google push project, so Android refuses each phone.</p><p><small class="muted">The proof:</small> All 11 failures are on Android, on 6 app versions.</p></dd>');
+    expect(html).toContain('<h5 class=\"imh\">Cause · proven</h5><p>The Android app has no Google push project, so Android refuses each phone.</p><p><small class="muted">The proof:</small> All 11 failures are on Android, on 6 app versions.</p></div>');
     expect(html).not.toContain('All hits are on one update.');
     expect(html).not.toContain('Find why the registration fails.');
     expect(html).toContain('<b>Claude needs your choice.</b> Choose: make the Google push project, or remove the switch.');
@@ -610,11 +614,11 @@ describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
 
   it('shows the manager\'s own card line as the cause when it wrote one', () => {
     const html = draw.userIssuesHtml({ ...base, issues: [issue({ ...watch, known: 'Android gives a push address only to apps with a Google push project.', carded: true })], fixes: { 'LAN-9': decided } });
-    expect(html).toContain('<dt>Cause · proven</dt><dd><p>Android gives a push address only to apps with a Google push project.</p><p><small class="muted">The proof:</small>');
+    expect(html).toContain('<h5 class=\"imh\">Cause · proven</h5><p>Android gives a push address only to apps with a Google push project.</p><p><small class="muted">The proof:</small>');
     // The same record with no proof of the cause: not proven, whatever the verdict (LAN-322, 2026-12-15).
     const noProof = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': { ...decided, card: null } } });
     expect(noProof).toContain('Cause not proven yet · ');
-    expect(noProof).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What Claude found so far:</small> The Android app has no Google push project, so Android refuses each phone.</p></dd>');
+    expect(noProof).toContain('<h5 class=\"imh\">Cause · not proven yet</h5><p><small class="muted">What Claude found so far:</small> The Android app has no Google push project, so Android refuses each phone.</p></div>');
   });
 
   it('says the cause is not proven yet while nobody proved it, and shows the watch\'s line as what the records show', () => {
@@ -622,10 +626,10 @@ describe('the cause on a card (Caleb Koster, 2026-12-14, LAN-380)', () => {
     for (const fixes of [{}, { 'LAN-9': unproven }]) {
       const html = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes });
       expect(html).toContain('Cause not proven yet · ');
-      expect(html).toContain('<dt>Cause · not proven yet</dt><dd><p><small class="muted">What the records show:</small> All hits are on one update.</p></dd>');
+      expect(html).toContain('<h5 class=\"imh\">Cause · not proven yet</h5><p><small class="muted">What the records show:</small> All hits are on one update.</p></div>');
     }
     const noBug = draw.userIssuesHtml({ ...base, issues: [issue(watch)], fixes: { 'LAN-9': { ...decided, verdict: 'not_a_bug', reason: 'not_a_bug' } } });
-    expect(noBug).toContain('<dt>Cause · no bug found</dt>');
+    expect(noBug).toContain('<h5 class=\"imh\">Cause · no bug found</h5>');
   });
 });
 

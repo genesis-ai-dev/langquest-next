@@ -157,9 +157,9 @@ The fields of an item:
 | `beat` | The id of the beat that found it. |
 | `kind` | `vulnerability`, `upgrade`, `replace`, `bug`, `risk`, `cost`, `deadline` or `other`. |
 | `severity` | `critical`, `high`, `medium`, `low` or `info`. See below. |
-| `title` | What a person would see or lose, in plain words, at most 200 characters. Name the role or their work ("Translators' recordings ...", "An admin cannot ..."). Say the effect, not the code. |
+| `title` | What a person would see or lose, in plain words, at most 200 characters and 12 words. Name the role or their work ("Translators' recordings ...", "An admin cannot ..."). Say the effect, not the code. |
 | `found` | What you found in the code and where, for a developer, at most 600. The card shows it after `why`. |
-| `why` | What it means for people, at most 600: a "Let's say" case (part "Words"), then how it happens, in common words. No file, code word or package tag. |
+| `why` | What it means for people, at most 600: a "Let's say" case (part "Words"), then how it happens, in common words. No file, code word or package tag. The card's face shows only its first sentence (The case) and its last sentence (What happens) until an admin taps Details (docs/card-words.md, "The face of a card"): each at most 20 words, and each says its point alone. |
 | `places` | Files of main, as `path` or `path:line`, at most 8. |
 | `links` | Public `https` pages that back it (an advisory, release notes, a store's rule), at most 6. |
 | `decision`, `action` | See below. |

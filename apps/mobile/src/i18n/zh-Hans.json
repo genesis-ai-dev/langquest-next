@@ -3564,7 +3564,10 @@
       "lowResMap": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。",
       "lowResFilm": "低分辨率副本，以节省流量。这部影片还没有小尺寸副本。",
       "lowResMapFilm": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。这部影片还没有小尺寸副本。",
-      "openFullSizeHelp": "在应用外以原尺寸打开地图。"
+      "openFullSizeHelp": "在应用外以原尺寸打开地图。",
+      "zoomOpen": "全屏打开{{title}}",
+      "zoomOpenHelp": "全屏打开图片。用两根手指捏合来缩放。点按两次可放大或缩小。",
+      "zoomCloseHelp": "关闭图片。"
     },
     "glossary": {
       "sub": "词汇表 · {{source}}",

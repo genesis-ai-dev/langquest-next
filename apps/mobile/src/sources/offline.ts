@@ -40,9 +40,13 @@ import type { LanguageHandle } from '../sync/useLanguage';
 import { isRecording } from '../recording/recorderState';
 import { BibleError } from './bibleBrain';
 import { offlineAllowed, sourceEvictions, type SourceOption } from './model';
-import { audioFormatOf, bbKey, bookHashesFor, keysToFree, libAudioKey, offlineOptions, sourceHashes, wantsByUnit, type AudioFormat, type Takes, type Want } from './offlineModel';
+import {
+  audioFormatOf, bbKey, bookHashesFor, keysToFree, libAudioKey, offlineOptions, sourceHashes, textAheadOptions, textWantsByUnit, wantsByUnit,
+  type AudioFormat, type Takes, type TextWant, type Want
+} from './offlineModel';
 import { forgetReference, publishReference, referenceArrived, referenceState, type ReferenceMissing } from '../sync/referenceCounts';
-import { bibleBrain, type MyBible } from './store';
+import { bibleTextArrived, forgetBibleText, publishBibleText } from '../sync/bibleTextCounts';
+import { bibleBrain, listeners as textKeptNews, loadKeptIndex, textKept, type MyBible } from './store';
 import { bibleFilePath, fetchThroughWorker, libraryAudioPath } from './throughWorker';
 
 // The key and format helpers are offlineModel.ts's; other files still import them from here.
@@ -275,9 +279,31 @@ const freeFrom = new Map<string, Set<string>>();
 
 /** What the passages' reference audio was when last worked out, kept so a phone that opens offline knows at once. */
 const wantsKey = (orgId: string, languageId: string) => `source-audio:wants:${orgId}/${languageId}`;
-interface WantsRecord { wanted: [string, string[]][]; known: string[]; missing: [string, ReferenceMissing][] }
+interface WantsRecord {
+  wanted: [string, string[]][]; known: string[]; missing: [string, ReferenceMissing][];
+  /** The passages' Bible text, counted beside their audio (sync/bibleTextCounts.ts); absent in a record written before 2026-12-16. */
+  text?: { wanted: [string, string[]][]; wants: TextWant[] };
+}
 /** The record as last written, with its key, so a pass that learned nothing new writes nothing. */
 let savedRecord = '';
+
+/** The Bible text the last pass worked out, so a chapter Bible Brain's text is kept for is counted as it comes. */
+let textWantsNow = new Map<string, TextWant>();
+textKeptNews.add(() => {
+  const kept: string[] = [];
+  for (const w of textWantsNow.values()) if ('fileset' in w && textKept(w.fileset, w.book, w.chapter)) kept.push(w.key);
+  bibleTextArrived(kept);
+});
+
+/** Which of the passages' Bible text is on this device: a library book's document held, a chapter from Bible Brain kept. */
+async function textHere(wants: Iterable<TextWant>, docs: ReadonlyMap<string, unknown>): Promise<Set<string>> {
+  await loadKeptIndex();
+  const here = new Set<string>();
+  for (const w of wants) {
+    if ('fileset' in w ? textKept(w.fileset, w.book, w.chapter) : docs.has(w.hash) || !!(await heldDoc(w.hash).catch(() => null))) here.add(w.key);
+  }
+  return here;
+}
 
 /**
  * When a language opens: what its passages' reference audio was when last
@@ -287,6 +313,8 @@ let savedRecord = '';
  */
 export async function restoreReference(orgId: string, languageId: string, store: BlobStore | null): Promise<void> {
   forgetReference();
+  forgetBibleText();
+  textWantsNow = new Map();
   const raw = await AsyncStorage.getItem(wantsKey(orgId, languageId)).catch(() => null);
   if (!raw) return;
   let record: WantsRecord;
@@ -296,6 +324,10 @@ export async function restoreReference(orgId: string, languageId: string, store:
   const wanted = new Map(record.wanted);
   const here = new Set([...wanted.values()].flat().filter((k) => { const e = idx[k]; return !!e && files.has(e.hash); }));
   publishReference({ wanted, known: new Set(record.known), here, missing: new Map(record.missing.filter(([k]) => !here.has(k))), coming: new Set() });
+  // Its Bible text too, where the record has it: a record from before 2026-12-16 leaves it to the first pass.
+  if (!record.text) return;
+  textWantsNow = new Map(record.text.wants.map((w) => [w.key, w]));
+  publishBibleText({ wanted: new Map(record.text.wanted), known: new Set(record.known), here: await textHere(record.text.wants, new Map()) });
 }
 
 /**
@@ -347,11 +379,15 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   // Only the books the scope's passages are in (a source lists all it has), of the Bibles they take along.
   const books = await docsFor(language.orgId, [...bookHashesFor(scope, options, takes)], fetching);
   for (const [h, d] of books.docs) docs.set(h, d);
-  // Bible Brain picks phones may keep (the Worker said so when they were added; it says again at download).
+  // Bible Brain picks phones may keep (the Worker said so when they were added; it says again at download): their
+  // recordings where it allows those, and for their text, every pick (`textAheadOptions` asks of its own).
+  const library = [...options];
+  const picks: SourceOption[] = [];
   for (const m of mine.filter((x) => x.kind === 'biblebrain' && x.bibleId)) {
     const bible = await bibleBrain?.keptBible(m.bibleId!);
     if (bible) {
       const o: SourceOption = { itemId: m.itemId, kind: 'biblebrain', from: 'mine', name: m.name, abbreviation: m.abbreviation, language: m.language, bible };
+      picks.push(o);
       if (offlineAllowed(o)) options.push(o);
     }
   }
@@ -361,6 +397,14 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   const keep = new Set(wants.map((w) => w.key));
   const wanted = new Map([...worked.perUnit].map(([unitId, keys]) => [unitId, keys.filter((k) => keep.has(k))]));
   const known = new Set([...scope].filter((u) => !worked.unknown.has(u)));
+  // Their Bible text, counted beside their audio (sync/bibleTextCounts.ts): a library book's document, which the read
+  // above brings, and Bible Brain's chapters, which the text read ahead brings (helps/helpsAhead.ts). Offline, or with
+  // no service to send them, Bible Brain's cannot come, since no teammate's phone may hand them on.
+  const text = textWantsByUnit(scope, library, textAheadOptions(library, picks), takes);
+  textWantsNow = text.wants;
+  const textNow = await textHere(text.wants.values(), docs);
+  const textAway = [...text.wants.values()].filter((w) => 'fileset' in w && !textNow.has(w.key) && (!bibleBrain || language.online === false));
+  publishBibleText({ wanted: text.perUnit, known, here: textNow, unavailable: new Set(textAway.map((w) => w.key)) });
   const present = (key: string) => { const e = idx[key]; return !!e && store.has(e.hash); };
   // A chapter already in the store under the hash its document names (a teammate's phone handed it over, or another
   // language fetched it) is indexed now, offline too: before this, only a pass that could fetch did it.
@@ -375,7 +419,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   if (indexed) await saveIndex();
   const missing = new Map<string, ReferenceMissing>();
   const tell = (coming: Set<string>) => publishReference({ wanted, known, here: new Set([...keep].filter(present)), missing: new Map(missing), coming });
-  const record: WantsRecord = { wanted: [...wanted], known: [...known], missing: [] };
+  const record: WantsRecord = { wanted: [...wanted], known: [...known], missing: [], text: { wanted: [...text.perUnit], wants: [...text.wants.values()] } };
   const save = async () => {
     const key = wantsKey(language.orgId, languageId);
     const text = JSON.stringify({ ...record, missing: [...missing] });
@@ -384,9 +428,10 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     await AsyncStorage.setItem(key, text).catch(() => undefined);
   };
 
-  // A Bible's recordings removed from what this person keeps, or a book let go: the chapters this language wanted
-  // before and no passage of it wants now are freed, unless another language on this phone wants them. Only once
-  // every passage's wants are known and the language has counted what it keeps: a pass before that knows too little.
+  // A Bible's recordings removed from what this person keeps (never a book let go: `askToFree`): the chapters this
+  // language wanted before and no passage of it wants now are freed, unless another language on this phone wants them.
+  // Only once every passage's wants are known and the language has counted what it keeps: a pass before that knows too
+  // little.
   const mineKey = wantsKey(language.orgId, languageId);
   /** The chapters a language's record says it wanted. */
   const wantedIn = async (k: string): Promise<string[]> => {

@@ -127,14 +127,54 @@ The rules that card keeps, for every issue card of every agent team:
 7. **Choose in a few words.** A choice has at most three options. Each
    option says who does what, and what the people get. One is recommended
    when Claude can tell.
-8. **Short and whole.** The face of the card (Wrong, Cause, Also found,
-   Next and the choice) has at most 150 words, and the choice at most 70.
+8. **Short and whole.** The face of the card is five short lines with at
+   most 110 words in all (part "The face of a card"), and a choice at most 70.
    Nothing is cut in the middle of a word or a sentence: a text that is
    too long is shortened by Claude before it is saved
    (`card-words.mjs`), and a cut ends at a whole sentence.
 9. **Claude's proven cause replaces the first guess.** Once the manager
    proves the cause, its card replaces the watch's lines, and the watch's
    old idea of a fix leaves the card's face.
+
+## The face of a card
+
+Caleb Koster, 2026-12-16, on LAN-295: "I open the card and get assaulted
+with this wall of text. ... We're looking for max digestibility here." The
+card had 1,104 words in view. Readers understand more than 90% of a
+sentence of 14 words and less of a longer one (GOV.UK, "Writing for
+GOV.UK"); a report puts the main point first (BLUF), then the impact, the
+state and the next step (incident report templates).
+
+Every card of the ops dashboard (user issues, research items, tutorial
+videos, the Overview's lines and reports) shows only these five lines
+until a person taps Details:
+
+| Line | What it says | From |
+| --- | --- | --- |
+| What you see | What the person sees go wrong. | First sentence of `problem` (research: of `why`) |
+| Why | The cause, with "Proven." or "Not proven yet." in front. | First sentence of `known` (research: last sentence of `why`) |
+| Fix | The pull request, "Proven." or "Not proven.", and what the fix changes. | First sentence of `solution` |
+| So far | When it was found, how many people hit it, what Claude tried, and the last message with Claude's answer. | The page, from the steps and the talk |
+| What to do | One action, or "Nothing." with the reason. | The page, from the true state of the pull request and the talk |
+
+- A line has at most 25 words: one sentence. The first sentence of
+  `problem`, `known` and `solution` has at most 20 words and says its whole
+  point alone; the sentences after it show only under Details.
+- So far has at most 45 words, and the face at most 110. A title has at
+  most 12 words and names the problem the person has, not a part of the
+  code.
+- The page writes So far and What to do from the true state at each load,
+  so they never go stale: a pull request with a conflict says so, and its
+  Merge button hides. A fix whose cause or effect nobody proved never asks a
+  person to merge it: What to do says that Claude proves both first, or asks
+  the person to tell Claude to (Caleb Koster, 2026-12-16: "The cause and the
+  solution always need to be proven").
+- Details is closed at first. It holds the long lines, the steps, the talk
+  with Claude, the code detail and the records. The box to tell Claude what
+  to do stays in view under Details.
+- `FACE_LIMITS` in `scripts/card-words.mjs` and in
+  `apps/admin/src/pageFace.ts` hold the numbers; `apps/admin/test/face.test.ts`
+  keeps the two the same.
 
 ## The shape of a card
 
@@ -165,7 +205,8 @@ The rules that card keeps, for every issue card of every agent team:
 - No file path, file name, code word, id, commit, table, token, command or
   SQL outside Details.
 - No time as minutes only (":20"). Say "within 30 minutes" or "at 10:00 UTC".
-- A card line has 70 words or fewer; a title has 20 or fewer.
+- A card line has 70 words or fewer (under Details); a title has 12 or
+  fewer.
 - A choice that only a person can make is a numbered list of options, the
   recommended one first. Never ask a person to do a step Claude can do.
 

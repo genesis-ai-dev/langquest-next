@@ -20,4 +20,6 @@ PORT="${1:-${UI_PORT:-8787}}"
 containers=()
 if [ -n "${AGENT_STACK:-}" ]; then containers=(--enable-containers=false); fi
 cd apps/web
-exec node ../../scripts/job-tick.mjs "$PORT" -- npx wrangler dev -c .wrangler.dev.jsonc --port "$PORT" --test-scheduled "${containers[@]}"
+# ${a[@]+"${a[@]}"}, not "${a[@]}": a Mac's /bin/bash 3.2 calls an empty array unbound under set -u,
+# and the UI suite never started there (2026-12-16).
+exec node ../../scripts/job-tick.mjs "$PORT" -- npx wrangler dev -c .wrangler.dev.jsonc --port "$PORT" --test-scheduled ${containers[@]+"${containers[@]}"}

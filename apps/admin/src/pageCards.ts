@@ -143,7 +143,7 @@ function lineCard(a, group) {
   const link = safeLink(a.link);
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
   // A fix of Claude's that waits on a developer: one tap merges it, as on the issue's own card (pageIssues.ts mergeButton).
-  const merge = way.pill[1] === 'you' && pr && f.state === 'open' ? mergeButton(issue, shown, notes) : '';
+  const merge = way.pill[1] === 'you' && pr && f.state === 'open' && !pr.conflict ? mergeButton(issue, shown, notes) : '';
   const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + merge + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
     (pr && f.state !== 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
     (link ? outLink(link, 'Open the page', 'button') : '') +
@@ -152,6 +152,7 @@ function lineCard(a, group) {
     (why ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
   return issueCard({
+    face: lineFace({ a, t, f, row, record, shown, pr, notes, why, merge: !!merge, asked }),
     card: lineCardId(a), cls: 'line ' + level,
     tags: '<span class="tag ' + level + '">' + esc(LEVEL[level].title) + '</span>' + backTag(a, 'tag back') +
       (issue ? (row && safeLink(row.issueUrl) ? outLink(row.issueUrl, esc(issue), 'lin') : '<b>' + esc(issue) + '</b>') + (row && row.state ? (f && f.state === 'back' ? '<span class="tag bad">Closed in Linear</span>' : '<span>' + esc(row.state) + ' in Linear</span>') : '') + claimTag(issue) : ''),
@@ -189,6 +190,35 @@ function lineCard(a, group) {
       };
     })()
   });
+}
+
+/**
+ * A line's face (pageFace.ts): with one Linear issue, its issue's face (pageIssues.ts issueFace), so the line's card
+ * and the issue's card say the same; else what the line says, and what to do with it.
+ */
+function lineFace(o) {
+  const { a, t, f, row, record, shown, pr, notes, why } = o;
+  const issue = row && row.issue;
+  if (issue) {
+    const prs = fixPrList();
+    const iway = issueWay(row, prs, notes, record);
+    const way = { ...iway, pr: pr || iway.pr };
+    const ud = userIssuesData();
+    const face = issueFace(row, way, record, shown, notes, ud && ud.steps ? ud.steps[issue] : [], o.merge);
+    const own = !!(a.issues && a.issues.length);
+    // The line shows still after its fix merged, or a nightly test's own issue that no agent fixes alone: the reader acts.
+    if (!o.asked && f && f.state === 'stuck') face.todo = esc('Tell Claude what to do, in the box below. The problem is still here after its fix merged.');
+    else if (!o.asked && own && f && (f.state === 'issue' || f.state === 'part')) face.todo = esc('Tell Claude what to do, in the box below. No agent fixes a nightly test failure on its own.');
+    return face;
+  }
+  const todo = {
+    none: 'Nothing now. Claude files this problem in Linear within 15 minutes.',
+    noise: 'Nothing. Claude looked and found nothing to fix.',
+    person: 'Do this yourself, in the list on this page.',
+    unreadable: 'Nothing. A refresh reads this part again.',
+    count: 'Open the card of each issue, below.'
+  }[why] || (f && f.state === 'merged' ? 'Nothing. The line goes when its check runs.' : f && f.state === 'open' && pr ? 'Read pull request ' + pr.number + ', then merge it.' : '');
+  return { see: '', why: firstSaid(t.next), fix: pr ? prLink(pr) + (f.state === 'merged' ? ' merged.' : '.') : '', todo: esc(todo) };
 }
 
 /** A part's lines as cards, above its picture and its numbers. */
@@ -244,6 +274,15 @@ function focusCard() {
   if (el.hidden && el.dataset.tab) {
     const b = el.closest('.issues') && el.closest('.issues').querySelector('[data-itab="' + el.dataset.tab + '"]');
     if (b) b.click();
+  }
+  // On the User issues timeline (pageIssueLine.ts) the card list is hidden: the issue's card opens in its window over
+  // the timeline, as a tap on its bar opens it (Caleb 12-16: a reply in the bell opened only the page).
+  if (typeof ilMode !== 'undefined' && ilMode === 'line' && el.closest('.icards')) {
+    markedCard = id; markedAt = Date.now(); ilMarked = markedAt;
+    remark();
+    holdFree();
+    ilOpen(id);
+    return;
   }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
   for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;

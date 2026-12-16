@@ -3679,7 +3679,10 @@
       "lowResMap": "Mga kopyang mababa ang resolusyon, para makatipid sa data. I-tap ang mapa para buksan ito sa buong laki.",
       "lowResFilm": "Mga kopyang mababa ang resolusyon, para makatipid sa data. Wala pang maliit na kopya ang video na ito.",
       "lowResMapFilm": "Mga kopyang mababa ang resolusyon, para makatipid sa data. I-tap ang mapa para buksan ito sa buong laki. Wala pang maliit na kopya ang video na ito.",
-      "openFullSizeHelp": "Binubuksan ang mapa sa buong laki, sa labas ng app."
+      "openFullSizeHelp": "Binubuksan ang mapa sa buong laki, sa labas ng app.",
+      "zoomOpen": "Buksan ang {{title}} sa buong screen",
+      "zoomOpenHelp": "Binubuksan ang larawan sa buong screen. Kurutin gamit ang dalawang daliri para mag-zoom. I-tap nang dalawang beses para mag-zoom in o out.",
+      "zoomCloseHelp": "Isinasara ang larawan."
     },
     "glossary": {
       "sub": "Talahuluganan · {{source}}",

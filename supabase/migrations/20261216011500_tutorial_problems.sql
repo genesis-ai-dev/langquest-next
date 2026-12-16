@@ -309,5 +309,8 @@ where id = 'dba30bff-2729-4af6-a2fb-8cc301386acd' and exists (select 1 from ops.
 update ops.tutorial_suggestions set fix_state = 'unneeded', fix_at = now(),
   fix_note = 'An admin said to keep the video as it is: the cut-off bottom of the G is accepted. No change.'
 where id in ('dba30bff-2729-4af6-a2fb-8cc301386acd') and fix_state = 'failed';
-update ops.tutorial_suggestions set decision = 'rejected', reason = 'Keep the video as it is (an admin''s instruction, 2026-12-15).'
+-- The suggestion stays accepted (a fix state needs an accepted suggestion: tutorial_suggestions_fix_check); its
+-- change ends as not needed.
+update ops.tutorial_suggestions set fix_state = 'unneeded', fix_at = now(),
+  fix_note = 'An admin said to keep the video as it is (2026-12-15): the cut-off bottom of the G is accepted. No change.'
 where id = 'c25cbc70-0416-4d18-96f1-40efe67dbb1f' and fix_state = 'failed';

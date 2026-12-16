@@ -1,4 +1,4 @@
-import { checkMark, cleanProofs, fixedTarget, lastTry, linearCommentFor, PER_JOB, shardsFor, toLinear, TRIES } from './merge-checks.mjs';
+import { checkMark, claudeStarted, cleanProofs, fixedTarget, lastTry, linearCommentFor, PER_JOB, roomFor, shardsFor, toLinear, TRIES } from './merge-checks.mjs';
 
 // The proof of each item a merge may have fixed
 // (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md). These tests hold what keeps a
@@ -103,5 +103,26 @@ describe('the proof jobs', () => {
     expect(shardsFor(1)).toEqual([1]);
     expect(shardsFor(PER_JOB + 1)).toEqual([1, 2]);
     expect(shardsFor(150)).toEqual([1, 2, 3]);
+  });
+
+  // 12-16: 250 rechecks in three jobs filled the plan's five hours, and the fix team could not work for three hours.
+  it('use only the room the Claude plan has, so the fix team never waits', () => {
+    const plan = (five: number, week: number) => ({ fiveHour: { used: five, resetsAt: '' }, week: { used: week, resetsAt: '' } });
+    expect(roomFor(null).room).toBe(0);
+    expect(roomFor(plan(0.05, 0.1)).room).toBe(3);
+    expect(roomFor(plan(0.2, 0.1)).room).toBe(1);
+    expect(roomFor(plan(0.45, 0.1)).room).toBe(0);
+    expect(roomFor(plan(0.05, 0.65)).room).toBe(0);
+    expect(roomFor(plan(0.45, 0.1)).why).toMatch(/45%/);
+    expect(shardsFor(150, 1)).toEqual([1]);
+    expect(shardsFor(150, 0)).toEqual([]);
+  });
+
+  it('count no try for a session that did no work', () => {
+    const refused = [{ type: 'system' }, { type: 'result', subtype: 'success', num_turns: 1 }];
+    const worked = [{ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }];
+    expect(claudeStarted(refused)).toBe(false);
+    expect(claudeStarted(null)).toBe(false);
+    expect(claudeStarted(worked)).toBe(true);
   });
 });
