@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
 type Face = Record<string, unknown>;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const logic = new Function('esc', `${ISSUE_LOGIC}; return { FACE_LIMITS, sentencesOf, firstSaid, quoteOf, issueTodo, issueSoFar, faceHtml, faceWordCount, talkParts };`)(esc) as {
-  FACE_LIMITS: Record<string, number>;
+  FACE_LIMITS: { line: number; soFar: number; face: number; title: number };
   sentencesOf: (t: string) => string[]; firstSaid: (t: string) => string; quoteOf: (t: string, n: number) => string;
   issueTodo: (o: Row) => string; issueSoFar: (o: Row) => string; faceHtml: (f: Face) => string; faceWordCount: (f: Face) => number;
   talkParts: (h: string) => { log: string; box: string };
