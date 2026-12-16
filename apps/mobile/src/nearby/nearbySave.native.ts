@@ -38,6 +38,8 @@ export interface NearbySaveState {
   lists: ReadonlyMap<string, ReadonlySet<string>>;
   /** Each teammate's library files, by the start of each key, as it last said them (`nearbyLibHeld`, 2026-12-01). */
   libLists: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Of those, the sizes each teammate's phone said, by the same start of each key, where it said (`lib-held-sizes`, 2026-12-16). */
+  libSizes: ReadonlyMap<string, ReadonlyMap<string, number>>;
   /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
   libLacking: ReadonlyMap<string, readonly string[]>;
   /** The kept passages whose guide was looked up and reference audio worked out when `libLacking` was: it is whole for these. */
@@ -52,7 +54,7 @@ export interface NearbySaveState {
 }
 
 const START: NearbySaveState = {
-  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), libWorkedOut: new Set(), heldHere: null, save: null, transfer: null, transferWhere: null
+  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), libLacking: new Map(), libWorkedOut: new Set(), heldHere: null, save: null, transfer: null, transferWhere: null
 };
 let state: NearbySaveState = START;
 let room: NearbySaveRoom | null = null;
@@ -160,6 +162,7 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
   if (state.where !== where) return;
   set({
     ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
+    libSizes: new Map(library.map((l) => [l.key, new Map(l.files.flatMap((f, i): [string, number][] => ((l.sizes?.[i] ?? 0) > 0 ? [[f, l.sizes![i]!]] : [])))])),
     heldHere: held ? new Set(held) : null
   });
 }
@@ -172,7 +175,7 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
 export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, orgId: string, languageId: string): Promise<void> {
   room = r;
   const where = `${orgId}/${languageId}`;
-  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), heldHere: null }) });
+  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), libSizes: new Map(), heldHere: null }) });
   const { save } = state;
   if (save && saveAsks(save) && save.asked !== null && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
   else askWhenDue(Date.now());
