@@ -115,9 +115,10 @@ function ilWayState(way) {
 /**
  * One issue's bar: its parts [{ s, e, st }] (times in ms), when it starts, when it ends (null while open) and how
  * (closed or canceled). steps: the issue's steps from sources/issueLine.ts; r: its row on the User issues page
- * (firstAt, closedAt, state); way: where the card says it is now.
+ * (firstAt, closedAt, state); way: where the card says it is now; notes: the instructions sent from its card
+ * (pageSends.ts notesWithSends), so that the bar changes where the card changed: at the instruction.
  */
-function ilLife(steps, r, way, now) {
+function ilLife(steps, r, way, now, notes) {
   const list = (steps || []).map((s) => ({ ...s, t: Date.parse(s.at) })).filter((s) => Number.isFinite(s.t))
     .sort((a, b) => a.t - b.t || (IL_ORDER[a.k] || 0) - (IL_ORDER[b.k] || 0));
   const segs = [];
@@ -141,7 +142,12 @@ function ilLife(steps, r, way, now) {
   }
   // Open again in Linear while the steps say closed: the card is right, and the bar goes on in its state.
   if (ended(cur) && wayNow && !ended(wayNow)) { segs.push({ s: at, e: Math.max(at, now), st: 'closed' }); cur = wayNow; at = Math.max(at, now); }
-  if (!ended(cur)) segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
+  if (!ended(cur)) {
+    // The card says Claude acts next since an instruction it has not answered: the bar keeps its state up to it.
+    const asked = (notes || []).filter((n) => n && (n.state === 'waiting' || n.state === 'working')).map((n) => Date.parse(n.at)).filter((t) => Number.isFinite(t) && t > at);
+    if (wayNow === 'claude' && cur !== 'claude' && asked.length) { const t = Math.min(...asked, now); segs.push({ s: at, e: t, st: cur }); at = t; }
+    segs.push({ s: at, e: Math.max(now, at), st: wayNow || cur });
+  }
   // Parts that touch in the same state are one part.
   const out = [];
   for (const g of segs) {
@@ -174,20 +180,23 @@ function ilSpanSaid(hours) {
 /** Uses page.ts's $, esc, api, redraw, drawBody, groupOf, drawnHtml; pageIssues.ts foldSet, issueTab and onTab. */
 export const IL_SCRIPT = String.raw`
 // ---- the User issues page's timeline (pageIssueLine.ts) ----
-/** Cards or Timeline, kept in this browser. */
-let ilMode = (() => { try { return localStorage.getItem('lq-issue-view') === 'line' ? 'line' : 'cards'; } catch { return 'cards'; } })();
+/**
+ * Cards or Timeline, kept in this browser; the Timeline first. A new name for the kept choice, so a Cards chosen
+ * while the cards were the first view does not hide the timeline.
+ */
+let ilMode = (() => { try { return localStorage.getItem('lq-issue-view2') === 'cards' ? 'cards' : 'line'; } catch { return 'line'; } })();
 /** Every step of each issue (sources/issueLine.ts), when it was read, and the issues the page drew last. */
-let ILD = null, ilReadAt = 0, ilBusy = false, ilFail = '', ilIssues = [];
+let ILD = null, ilReadAt = 0, ilBusy = false, ilFail = '', ilIssues = [], ilNotes = {};
 // The tab the page shows: issueTab is null until a tap, and the page then opens on issueTabs' first tab with issues.
 let ilTab = 'all';
 /** The link that opened a card over the timeline (pageCards.ts markedAt): it opens once. */
 let ilMarked = 0;
-/** Hours on screen (null: all), the time at the screen's middle (null: the newest), the issue whose card is open. */
-let ilHours = null, ilMid = null, ilSel = '';
+/** Hours on screen (null: all; the last week first), the time at the screen's middle (null: the newest), the issue whose card is open. */
+let ilHours = 168, ilMid = null, ilSel = '';
 let ilT0 = 0, ilT1 = 0, ilPx = 1, ilNow = Date.now();
 /** The items and rows of the last drawing, for the strip while the line scrolls. */
 let ilLast = { items: [], rows: 0 };
-const IL_ROW = 40, IL_AX = 30, IL_PRESETS = [['all', 'All'], ['336', '2 weeks'], ['72', '3 days'], ['24', '1 day']];
+const IL_ROW = 40, IL_AX = 30, IL_PRESETS = [['all', 'All'], ['336', '2 weeks'], ['168', '1 week'], ['72', '3 days'], ['24', '1 day']];
 
 /** The switch beside the tabs. */
 const ilSwitch = () => '<div class="il-seg" role="group" aria-label="Show issues as">' +
@@ -237,7 +246,7 @@ function ilItems() {
   const items = [];
   for (const x of ilIssues) {
     if (!x.r.issue || !onTab(x.way, issueTab || ilTab)) continue;
-    const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow);
+    const life = ilLife(ILD && ILD.steps ? ILD.steps[x.r.issue] : null, x.r, x.way, ilNow, ilNotes[x.r.issue]);
     if (!life.segs.length) continue;
     items.push({ id: x.r.issue, title: x.r.title || x.r.issue, ...life });
   }
@@ -424,7 +433,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-ilview]');
   if (!b) return;
   ilMode = b.dataset.ilview === 'line' ? 'line' : 'cards';
-  try { localStorage.setItem('lq-issue-view', ilMode); } catch {}
+  try { localStorage.setItem('lq-issue-view2', ilMode); } catch {}
   const g = groupOf('userissues'), el = g && $('body-' + g.id);
   if (el) { drawnHtml.delete(el); drawBody(g); }
 });

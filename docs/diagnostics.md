@@ -577,11 +577,20 @@ issue goes to the fix team first. The Worker logs keep only a day; the fix
 team reads these later (docs/agent-team.md "The logs of the moment",
 docs/decisions/2026-11-25-the-watch-keeps-the-logs-of-the-moment-a-failure-starts.md).
 
-**A merge closes what it fixes.** After each push to main, Claude checks the
-merge against every open issue in Linear, also those no commit names, and the
-issues it fixes move to Deploying or Live there
-(docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md). The watch
-reads that state like any other, below.
+**A merge closes what it proves it fixed.** After each push to main, Claude
+checks the merge against every open item of the dashboard: each open issue in
+Linear, also those no commit names, and the research items and tutorial
+suggestions with no Linear issue. Each item the merge may fix waits for a
+proof: a second Claude, in a machine of its own with the tests and production
+reads, proves it with records after the merge shipped, a test that fails
+before it, or a reproduction, or says what is missing and when it looks again
+(each hour's run takes it then, three times at most). Only a proven fix moves
+the issue to Deploying or Live there, and each card shows the line "After the
+merge" with what the check found. A developer can also start a check of every
+open item, with no merge: is it still a problem now? (`linear-sync.yml`, mode
+`recheck-all`; docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md,
+docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+The watch reads that state like any other, below.
 
 **Closed in Linear stays closed.** Every run reads the state of each issue
 the watch filed or commented on (180 days back) and sends what changed. An

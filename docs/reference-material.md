@@ -299,6 +299,25 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   where nothing of it is known it says "Size not known yet". A size worked
   out rather than listed says "About" (a Bible Brain Bible's text; Carl,
   2026-12-15). A size under 1 KB is said as 1 KB (`rowSizeWords`).
+- **The sheet's own size and button** (`KeepSheet`,
+  `apps/mobile/src/sync/offline.tsx`; Carl, 2026-12-15). The size said large
+  is the team's own files the passages need and the phone lacks
+  (`LanguageSession.offlineCost`), under "Your team's recordings for N
+  passages": a type's switch never changes it, since no library material is
+  in it. The button says the download's size, recordings and what is
+  switched on together. Where nothing would come now (no recordings to
+  fetch, and nothing switched on left to fetch or of unknown size) it says
+  "Keep for offline": the passages are kept, so their recordings come as
+  they are made, no download sheet follows, and a toast says so
+  (`keepConfirm`, `apps/mobile/src/sync/offlineModel.ts`). Download remembers
+  the sheet's choice, so with every switch off the list says the next
+  download starts that way and the person's own passages come with their
+  recordings only (`listAllOff`); the list from a teammate's phone says the
+  same. The book's own Download button, which opens the sheet, says the
+  same size as the sheet's Download, from the list worked out with the size
+  under the choice the sheet starts from, and no size until both are known
+  (`groupButtonSize`). An outline section's mark says no size, so its list
+  is still worked out at the first tap.
 - **Bible Brain's sizes.** LangQuest keeps none of FCBH's content, so a
   Bible Brain Bible's size is asked of the Worker when the list is worked
   out, one book and type at a time, for the chapters not on the phone

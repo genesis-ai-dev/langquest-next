@@ -159,6 +159,16 @@ h3.part { font-size: 15px; color: var(--ink); margin: 18px 0 4px; padding-top: 1
 [data-help] { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
 #tip { position: fixed; z-index: 10; max-width: 340px; padding: 8px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 400; line-height: 1.4; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+/*
+ * A window over the page (a modal dialog: an issue's card on the timeline, the pictures at full size) scrolls alone.
+ * The page behind it stays still under the wheel, a finger or the keys, and is where it was when the window closes
+ * (Caleb Koster, 2026-12-15). The page keeps the room of its scroll bar, so nothing behind the window moves sideways.
+ * A panel at the side and a box over the page (Start's details, Claude's replies, the Releases boxes, the roadmap's
+ * editor) do not hold the page, but a scroll at their end goes no further than them.
+ */
+dialog { overscroll-behavior: contain; }
+html:has(dialog:modal) { overflow: hidden; scrollbar-gutter: stable; }
+#detail, #mine-panel, .rl-pop, .rmedit { overscroll-behavior: contain; }
 td button { white-space: nowrap; }
 /* A phone: the header scrolls away, and each table row is a block of its own, each value under its column's name. */
 @media (max-width: 640px) {

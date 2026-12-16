@@ -51,7 +51,7 @@ function ListSheet({ ctx, list: props }: { ctx: Ctx; list: TeammateList }) {
       )}>
       <Text style={txt.body}>{t('nearby.save.listBody', { name: props.name })}</Text>
       <Text style={txt.label}>{t('contentList.title')}</Text>
-      <ContentRows testID="teammate-list" rows={list.rows} onToggle={list.toggle} teammate={props.name} />
+      <ContentRows testID="teammate-list" rows={list.rows} onToggle={list.toggle} teammate={props.name} remembers />
     </Sheet>
   );
 }

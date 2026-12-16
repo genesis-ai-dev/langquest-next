@@ -102,6 +102,16 @@ export class Checkpoints {
     return version === this.host.reducerVersion || KEPT_FORMATS_READ.some((f) => f <= (this.host.keptFormat ?? KEPT_CHECKPOINT_FORMAT) && version === keptCheckpointVersion(this.host.reducerVersion, f));
   }
 
+  /**
+   * Was a checkpoint with this tag written by a build that held the whole language in memory? Such a
+   * one carries the plain reducer version; every checkpoint a language kept on disk writes, its own
+   * and a teammate's starting copy alike, carries a kept format (`keptCheckpointVersion`), and holds
+   * besides the shared language only entries whose passage could not be found yet.
+   */
+  whole(version: number): boolean {
+    return version === this.host.reducerVersion;
+  }
+
   /** The local checkpoint's seq, or null when there is none for this reducer. */
   async checkpointSeq(): Promise<number | null> {
     const kept = await this.host.store.meta(this.snapshotSeqKey());

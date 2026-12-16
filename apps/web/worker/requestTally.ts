@@ -26,12 +26,32 @@ export type RouteClass =
 export const waitedOnBibleBrain = (route: RouteClass | null): RouteClass | null => (route === 'bible' ? 'bible_brain' : route);
 
 /**
+ * Times one request of the Worker (index.ts `fetch`) into the tally: its route, its status (500 when it threw)
+ * and its time. `serve` gets the call that says the request waited on Bible Brain (bible.ts `upstream`).
+ */
+export async function timeRequest(
+  tally: RequestTally, method: string, path: string,
+  serve: (bibleBrainCalled: () => void) => Promise<Response>, now: () => number = Date.now
+): Promise<Response> {
+  let route = routeClass(method, path);
+  const began = now();
+  try {
+    const response = await serve(() => { route = waitedOnBibleBrain(route); });
+    if (route) tally.add(route, response.status, now() - began);
+    return response;
+  } catch (e) {
+    if (route) tally.add(route, 500, now() - began);
+    throw e;
+  }
+}
+
+/**
  * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
  * issues, questions from the ops dashboard's cards, the tutorial review and the filming. The watch's read and
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {

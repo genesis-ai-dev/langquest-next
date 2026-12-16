@@ -135,6 +135,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.LanguageAdded':
       return str('languageId', 'name', 'code', 'sourceCode') ??
         (/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(p['languageId'] as string) ? null : 'languageId may use letters, digits, _ and - only') ??
+        // Kept in case the pattern above changes: today it already refuses '_org', which starts with _.
+        // Stryker disable next-line StringLiteral: unreachable while the pattern above refuses ORG_STREAM (docs/testing.md, mutation)
         (p['languageId'] === ORG_STREAM ? 'languageId is reserved' : null);
     case 'v1.LanguageRenamed':
       return str('languageId', 'name');

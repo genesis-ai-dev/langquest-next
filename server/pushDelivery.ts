@@ -46,10 +46,19 @@ export function pushRunCounts(p: PushCounts): Record<string, number> {
   return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
 }
 
-/** An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`. */
+const WORD = /^[A-Z][A-Za-z]{2,40}$/;
+
+/**
+ * An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`.
+ * When Expo says only `ExpoError`, Apple's or Google's own reason beside it wins ("BadEnvironmentKeyInToken" from
+ * `details.apns.reason`): without it, a push key that works only with Apple's test service left only "ExpoError"
+ * (LAN-380, found on a simulator on 2026-12-15).
+ */
 export function expoErrorCode(details: unknown): string {
-  const code = (details as { error?: unknown } | null | undefined)?.error;
-  return typeof code === 'string' && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : 'other';
+  const d = details as { error?: unknown; apns?: { reason?: unknown }; fcm?: { reason?: unknown } } | null | undefined;
+  const store = [d?.apns?.reason, d?.fcm?.reason].find((r): r is string => typeof r === 'string' && WORD.test(r));
+  if (store && (d?.error === 'ExpoError' || d?.error === undefined)) return store;
+  return typeof d?.error === 'string' && WORD.test(d.error) ? d.error : 'other';
 }
 
 /**

@@ -34,7 +34,7 @@ Beside them:
   thresholds for `packages/core` and `packages/sync`, which are pure and
   must stay near fully covered. The mobile screen models (`apps/mobile/src/**/model.ts`,
   `*Model.ts`) have a threshold of 88% lines (90% measured on 2026-10-15). CI fails under the threshold. On 2026-10-15 core was at 97% lines (85% branches) and sync at 97% (87%); thresholds are 95 and 95 lines, 83 and 85 branches, about two points under what is measured, so a gain is kept. Raise them when coverage rises.
-- **Mutation testing** (`npm run test:mutation`): Stryker over `packages/core`,
+- **Mutation testing** (`npm run test:mutation`): Stryker over `packages/core` and `packages/sync`,
   nightly. Coverage says a line ran; mutation says a test would notice it
   changing. Core holds the invariants, so it gets both. Baseline on 2026-10-14: 52.5%
   over all of `packages/core/src` (5,598 killed, 2,124 survived, 2,937 with no test reaching them), 7 minutes on
@@ -49,6 +49,18 @@ Beside them:
   `thresholds.break` in `stryker.config.json` (68%). On 2026-12-04 a whole run on a laptop scored 71.86%
   (13,269 of 18,540 mutants killed, 3,647 survived, 1,570 with no test reaching them) in 42 minutes;
   `reducer.ts` 78.8%, `validate.ts` 73.1%, `passage.ts` 68.5%. Raise the floor when the score rises.
+  From 2026-12-15 (2026-12-15-mutation-runs-over-sync-and-says-its-score) core's floor is 72% (nights had
+  scored 73.3% to 74.2%), and `packages/sync` runs too (`npm run test:mutation:sync`,
+  `stryker.sync.config.json`): sync's own tests, less those that need the local stack or child processes and
+  the fleet, over `packages/sync/src`. A whole run on a laptop scored 72.4% (15,429 of 22,176 mutants killed,
+  5,166 survived, 873 with no test reaching them) in 2 h 32 min; its floor is 68%, and it runs at night in
+  eight shards, `syncClient.ts` alone in one. The ops dashboard's line for the night says each package's
+  score, its change since the last night that scored it, its floor, and the files that fell 5 points or more
+  (`Detail:`). Core code tested only from sync or the apps shows as a gap here: give it a core test. A mutant
+  no test can kill (it means the same, or it cannot be reached) is marked on the line above it with
+  `// Stryker disable next-line <mutators>: <why>`, but only when a run without the mark shows every mutant
+  of those kinds on the line surviving, since the mark covers them all; one that is only slower, not wrong,
+  is not marked.
 - **Manual and device tests**: the specs in `docs/ui-test-suite` marked
   `Manual` or `Device`. A release candidate gets a run sheet
   (`docs/ui-test-suite/run-sheets/`), committed with its results.
@@ -222,7 +234,7 @@ These keep the suite fast enough to run and stable enough to trust.
 | PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
-| Nightly (CI) | the whole web suite, `@quarantine` apart; fleet `normalDay`; Stryker on core | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
+| Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
 | `npm run ship` | typecheck, then `@p0` web tests on the local stack (`SHIP_UNTESTED=1` skips, loudly) | |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
@@ -298,10 +310,10 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
 | Layer | Command |
 | --- | --- |
 | 1 and 3 | `npm test` (about 10 s); `npm run test:coverage` with the thresholds |
-| 2 | `npm run db:test`, `npm run test:integration`, `npm run fleet -- normalDay` (Docker, local stack) |
+| 2 | `npm run db:test`, `npm run test:integration` (Docker, local stack); `npm run fleet:guard` (no stack) |
 | 4 | `npm run db:start`, then `npm run test:ui:web`; one file: `npm run test:ui:web -- e2e/ui/<file>` |
 | 5 | `npm run test:ui:build -- --platform ios --device <simulator udid>` (Android: `--platform android --device <AVD name>`), then `npm run test:ui:phone` (`-- --platform android`) |
-| Beside them | `npm run lint`, `npm run test:web-smoke` (web smoke), `npm run test:mutation` |
+| Beside them | `npm run lint`, `npm run test:web-smoke` (web smoke), `npm run test:mutation`, `npm run test:mutation:sync` |
 
 Two things these leave behind can pass for current:
 
@@ -336,7 +348,9 @@ the machine, and two parts of it belong to the checkout that started them:
 ## Adding a test
 
 - Layer 1 to 3: beside the code's existing tests, titled with the spec ID
-  when it implements one.
+  when it implements one. They run in UTC on every machine
+  (`vitest.config.ts` sets `TZ`), as on CI and in cloud threads. A test of
+  a local date or time is a test of UTC's.
 - Layer 4: a `test('ID title @p0', …)` in the area's spec file, using the
   helpers in `e2e/ui/support.ts`. Run the file alone first:
   `npm run test:ui:web -- e2e/ui/<file>`.

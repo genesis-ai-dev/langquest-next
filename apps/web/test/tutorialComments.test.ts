@@ -194,6 +194,16 @@ describe('tendComments', () => {
     expect(report.fileFailed).toBe(1);
   });
 
+  it('closes the issue of a video problem that people decided against, then marks it closed', async () => {
+    const { d, marks } = deps({
+      toClose: async () => ['LAN-600'],
+      close: async (issue) => { marks.push(`close ${issue}`); },
+      closed: async (issue) => { marks.push(`closed ${issue}`); }
+    });
+    await tendComments(d, freshReport(), () => 'Spanish');
+    expect(marks.slice(-2)).toEqual(['close LAN-600', 'closed LAN-600']);
+  });
+
   it('does nothing once it is told to stop', async () => {
     const { d, marks } = deps({ stopping: () => true });
     await tendComments(d, freshReport(), () => 'Spanish');

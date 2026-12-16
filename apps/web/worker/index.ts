@@ -10,7 +10,7 @@ import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { documentsLeft, sizeLibraryRun } from '../../../server/librarySizes';
-import { RequestTally, routeClass, waitedOnBibleBrain } from './requestTally';
+import { RequestTally, timeRequest } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -31,6 +31,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { mergeChecksDeps } from './mergeChecks';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -139,18 +140,12 @@ let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
 /** The app's Worker: `/api/*` here, everything else is the built page. */
 export default {
   async fetch(request, env, ctx) {
-    let route = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
-    const began = Date.now();
     try {
-      response = await serve(request, env, ctx, () => { route = waitedOnBibleBrain(route); });
-    } catch (e) {
-      if (route) tally.add(route, 500, Date.now() - began);
+      response = await timeRequest(tally, request.method, new URL(request.url).pathname, (bibleBrainCalled) => serve(request, env, ctx, bibleBrainCalled));
+    } finally {
       flushTally(env, ctx);
-      throw e;
     }
-    if (route) tally.add(route, response.status, Date.now() - began);
-    flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
     return ownsResponse(new URL(request.url), request) ? withSecurityHeaders(response) : response;
@@ -245,7 +240,7 @@ export default {
 
 /**
  * Everything but the tally: `/api/*` here, everything else is the built page. `bibleBrainCalled` is told when
- * a Bible request waits on Bible Brain, so the tally times it apart (requestTally.ts `waitedOnBibleBrain`).
+ * a Bible request waits on Bible Brain, so the tally times it apart (requestTally.ts `timeRequest`).
  */
 async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
@@ -372,6 +367,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
+    // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
+    // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+    mergeChecks: mergeChecksDeps(env, github),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });

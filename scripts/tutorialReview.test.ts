@@ -83,7 +83,7 @@ describe('tutorial-review.mjs', () => {
       code: [{ key: 'pr-403-sync', sha: change.sha, tutorial: 'sync-nearby', pr: 403, title: 'Nearby sync', english: 'A new way to sync.', at: change.at }],
       comments: [{ id: comment, english: 'Thanks!', reply: '', replyEnglish: '' }],
       looked: [{ input: comment, outcome: 'Thanks only.' }],
-      suggestions: [{ kind: 'new', tutorial: null, title: 'Show nearby sync', detail: 'A video of the new sync.', inputs: ['pr-403-sync'] }],
+      suggestions: [{ kind: 'new', tutorial: null, title: 'Show nearby sync', detail: 'A translator who shares recordings nearby has no video of the new sync.', inputs: ['pr-403-sync'] }],
       attach: [{ suggestion: waiting, inputs: [note] }]
     };
     const problems = (review: unknown) => problemsOf(review, state, [change], sha, env);

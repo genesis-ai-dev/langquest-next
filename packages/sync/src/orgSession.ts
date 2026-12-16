@@ -3,6 +3,7 @@ import {
   type EventPayloads, type OrgEventType, type OrgState
 } from '@langquest-next/core';
 import { SyncClient, type Materializer, type SyncClientOptions, type SyncResult } from './syncClient';
+import { schedulerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
 import { waitingOrgWork } from './waitingWork';
 import type { EventStore, SyncInspection, Transport } from './types';
@@ -40,6 +41,8 @@ export interface OrgSessionOptions {
   transport: Transport;
   /** Passed to the SyncClient. */
   client?: Pick<SyncClientOptions<OrgState>, 'newId' | 'diag' | 'clock' | 'now' | 'heardAt'>;
+  /** The clock and timers its scheduler waits on: the platform's when absent, the fleet's simulated ones there. */
+  timers?: SessionTimers;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /**
@@ -86,6 +89,7 @@ export class OrgSession {
 
   private constructor(private readonly o: OrgSessionOptions, readonly client: SyncClient<OrgState>) {
     this.scheduler = new SyncScheduler({
+      ...(o.timers ? schedulerTimers(o.timers) : {}),
       run: async () => { await this.sync(); return { offline: this.online === false }; }
     });
   }

@@ -4953,9 +4953,11 @@
       "downloadButton": "Descargar",
       "downloadButtonSize": "Descargar · {{size}}",
       "keepTitle": "¿Descargar {{name}} para usar sin conexión?",
-      "keepWhat_one": "Grabaciones de {{count, number}} pasaje",
-      "keepWhat_many": "Grabaciones de {{count, number}} pasajes",
-      "keepWhat_other": "Grabaciones de {{count, number}} pasajes",
+      "keepWhat_one": "Grabaciones de tu equipo para {{count, number}} pasaje",
+      "keepWhat_many": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepWhat_other": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepButton": "Guardar para usar sin conexión",
+      "keptToast": "{{name}} queda guardado para usar sin conexión. Las grabaciones nuevas llegan a medida que se hacen.",
       "keepRoom": "Este dispositivo tiene espacio para {{room}}.",
       "keepSizeUnknown": "No se pudo calcular su tamaño ahora.",
       "keepHereAlready": "Sus grabaciones ya están en este dispositivo.",
@@ -9034,6 +9036,7 @@
       "help": "Muestra cada uno con su tamaño y su interruptor, o los agrupa bajo el total."
     },
     "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
+    "allOff": "Tu próxima descarga también empieza con todo esto desactivado, y los pasajes en los que trabajas se descargan solo con sus grabaciones.",
     "change": {
       "button": "Qué incluye",
       "help": "Abre la lista de lo que estos pasajes guardan en este dispositivo, para añadir o quitar.",
