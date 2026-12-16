@@ -73,6 +73,7 @@ export const GROUPS = [
     title: 'Data and support',
     scripts: {
       diag: 'field diagnostics: a person, a language, an error code, the server jobs',
+      'claude-usage': "each agent's Claude tokens, from the notes on its GitHub jobs: report [--since <ISO>] [--out <file>] (docs/agent-team.md)",
       'prod:read': 'one read-only SQL statement on production, through the read gate (docs/production-reads.md)',
       'fix-team': 'a Claude thread watches the fix team on an issue, or sends it a note (docs/agent-team.md)',
       'key-terms:eval': "precision and recall of each key-term matcher on a set of partner clips (eval/key-terms/README.md)",
