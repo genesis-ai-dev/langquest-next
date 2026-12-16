@@ -1,18 +1,23 @@
 // Works out a download's list (docs/offline-content-plan.md sections 2 and
 // 5): the items the passages asked for have, and what is still to fetch of
 // each. A document on this phone is counted from the document itself, less
-// the files already here; one that is not is asked of the server's size table
-// in one call (`library_sizes`), so no document is fetched to say a size.
+// the files already here and those the passages do not take; one that is not,
+// and one whose files the document gives no size, are asked of the server's
+// size table in one call (`library_sizes`), so no document is fetched to say
+// a size.
 // A Bible Brain Bible's chapters are asked of the Worker, a book at a time.
 // The rows themselves are contentListModel.ts's.
-import { documentSizeOf, isDocumentSize, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
+import { isDocumentSize, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
 import { noteExpected } from '../diagnostics/report';
 import { cachedDoc, heldDoc, loadDocs } from '../library/docStore';
 import { BibleError } from '../sources/bibleBrain';
 import {
-  askedDocs, askedItems, bibleBrainBooks, bibleBrainSizes, listParts, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
-  type ListAsk, type ListPart
+  askedItems, bibleBrainBooks, bibleBrainSizes, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
+  type ListAsk, type ListPart, type PassagePlace
 } from './contentListModel';
+
+/** What is still to fetch of a document this phone holds: loaded when a list first counts one, not with the app. */
+const loadHeldSize = () => import('./heldSizeModel');
 
 /** Rounds of reading before the items are taken as they are: an item's document, then a dictionary's index of a book. */
 const ROUNDS = 4;
@@ -65,27 +70,52 @@ export async function readAskedItems(ask: Omit<ListAsk, 'get'>, deps: Pick<ListD
   return items;
 }
 
-/** What is still to fetch of each of these documents; null for one whose size cannot be had now. */
-export async function sizesToFetch(hashes: readonly string[], deps: ListDeps): Promise<Map<string, DocumentSize | null>> {
-  const out = new Map<string, DocumentSize | null>();
-  const ask: string[] = [];
-  for (const hash of hashes) {
-    const doc = cachedDoc(hash) ?? (await heldDoc(hash).catch(() => null));
-    // Here already: its text is not to fetch, and of its files only those this phone lacks.
-    if (doc) out.set(hash, documentSizeOf(doc, 0, undefined, deps.have));
-    else { out.set(hash, null); ask.push(hash); }
+/**
+ * What is still to fetch of each of these documents; null for one whose size cannot be had now. `about`: by document,
+ * the types whose size is the server's average of a file the document on this phone gives no size (`heldDocSize`).
+ */
+export async function sizesToFetch(
+  asked: readonly AskedDoc[], deps: ListDeps
+): Promise<{ sizes: Map<string, DocumentSize | null>; about: Map<string, ReadonlySet<string>> }> {
+  // Each document once: its files count only for the passages where every ask of it says so.
+  const passages = new Map<string, PassagePlace[] | null>();
+  for (const d of asked) {
+    const was = passages.get(d.hash);
+    if (!d.passages || was === null) passages.set(d.hash, null);
+    else passages.set(d.hash, [...(was ?? []), ...d.passages]);
   }
-  if (!deps.online) return out;
+  const out = new Map<string, DocumentSize | null>();
+  const about = new Map<string, ReadonlySet<string>>();
+  const ask: string[] = [];
+  const held = new Map<string, { doc: LibraryDoc; only: Set<string> | null }>();
+  let model: Awaited<ReturnType<typeof loadHeldSize>> | undefined;
+  for (const [hash, places] of passages) {
+    const doc = cachedDoc(hash) ?? (await heldDoc(hash).catch(() => null));
+    if (!doc) { out.set(hash, null); ask.push(hash); continue; }
+    const { heldDocSize, passageFiles } = (model ??= await loadHeldSize());
+    // Here already: its text is not to fetch, and of its files only those the passages take and this phone lacks. A
+    // file it gives no size is asked of the server, which may have looked up LangQuest's copy.
+    const only = places ? passageFiles(doc, places) : null;
+    const { size } = heldDocSize(doc, deps.have, only);
+    out.set(hash, size);
+    if (size.files.some((p) => p.unsized > 0)) { held.set(hash, { doc, only }); ask.push(hash); }
+  }
+  if (!deps.online) return { sizes: out, about };
   for (let i = 0; i < ask.length; i += SIZES_PAGE) {
     try {
       const { data, error } = await deps.sizes(deps.orgId, ask.slice(i, i + SIZES_PAGE));
       if (error || !Array.isArray(data)) { if (error) noteExpected('content list: sizes', error); continue; }
       for (const row of data as { hash?: unknown; sizes?: unknown }[]) {
-        if (typeof row.hash === 'string' && isDocumentSize(row.sizes)) out.set(row.hash, row.sizes);
+        if (typeof row.hash !== 'string' || !isDocumentSize(row.sizes)) continue;
+        const here = held.get(row.hash);
+        if (!here) { out.set(row.hash, row.sizes); continue; }
+        const { size, about: types } = model!.heldDocSize(here.doc, deps.have, here.only, row.sizes);
+        out.set(row.hash, size);
+        if (types.size) about.set(row.hash, types);
       }
     } catch (e) { noteExpected('content list: sizes', e); }
   }
-  return out;
+  return { sizes: out, about };
 }
 
 /**
@@ -116,6 +146,6 @@ export async function bibleBrainSizesFor(items: readonly AskedItem[], deps: Pick
 /** The list's parts for a request: each item's share of each type, with what is still to fetch. */
 export async function requestParts(ask: Omit<ListAsk, 'get'>, deps: ListDeps): Promise<ListPart[]> {
   const items = await readAskedItems(ask, deps);
-  const [sizes, size] = await Promise.all([sizesToFetch(askedDocs(items), deps), bibleBrainSizesFor(items, deps)]);
-  return listParts(items, sizes, { kept: deps.kept, size });
+  const [{ sizes, about }, size] = await Promise.all([sizesToFetch(items.flatMap((i) => i.docs), deps), bibleBrainSizesFor(items, deps)]);
+  return listParts(items, sizes, { kept: deps.kept, size }, about);
 }
