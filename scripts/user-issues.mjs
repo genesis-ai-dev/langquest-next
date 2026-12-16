@@ -63,7 +63,7 @@ import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -927,13 +927,17 @@ A fix Claude wrote for the watch for user issues: ${run}
         // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
         const why = notMerging(notes);
         if (why) fix.answer = dropMergeClaims(fix.answer);
-        await tell({ result: 'answered', extra: why });
+        // What the manager proved goes on the card too, with the draft fix as it is (provedRecord).
+        await tell({ record: provedRecord(id, { open: pr.number }, fix, plan, input.vet, shots), result: 'answered', extra: why });
         console.log(`${id}: Claude answered and left the draft fix as it is`);
         return;
       }
       if (!pr) {
-        // Only with an instruction: a new try on a branch with no open pull request replaces it (above).
-        await tell({ result: 'answered', extra: 'The pull request of the draft fix is not open, so the draft fix did not change.' });
+        // Only with an instruction: a new try on a branch with no open pull request replaces it (above). When a
+        // person merged the draft fix, what the manager proved about it goes on the card (provedRecord).
+        const last = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${branch}&state=closed&per_page=1`);
+        const merged = Array.isArray(last?.json) && last.json[0]?.merged_at ? last.json[0].number : null;
+        await tell({ record: provedRecord(id, { merged }, fix, plan, input.vet, shots), result: 'answered', pr: merged, extra: merged ? '' : 'The pull request of the draft fix is not open, so the draft fix did not change.' });
         console.log(`${id}: ${branch} has no open pull request; nothing pushed`);
         return;
       }
