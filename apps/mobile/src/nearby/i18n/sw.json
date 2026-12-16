@@ -177,9 +177,9 @@
       "listBody": "Rekodi zake zinatoka kwenye simu ya {{name}}, pamoja na nyenzo za marejeo unazojumuisha hapa.",
       "listHelp": "Huhifadhi vifungu hivi kwenye simu hii na kuleta ulichojumuisha kutoka kwenye simu ya {{name}}, bila intaneti, simu zote mbili zikiwa karibu.",
       "keepClose": "Weka simu zote mbili karibu, LangQuest ikiwa wazi.",
-      "partialSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
+      "partialSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
       "doneBibleLaterSub": "Imehifadhiwa kutoka kwenye simu ya {{name}}. Sauti ya Biblia itakuja simu hii ikiwa mtandaoni: haiwezi kushirikiwa kati ya simu.",
-      "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",
+      "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",
       "goneSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Leta simu karibu, kisha gusa Endelea.",
       "noRoomCountSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Pata nafasi kwanza, kisha gusa Endelea."
     },
