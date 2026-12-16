@@ -37,6 +37,33 @@ export const CARD_FIELDS = ['title', 'context', 'problem', 'known', 'also', 'sol
  */
 export const CARD_FACE_WORDS = 150;
 
+/**
+ * The face of a card (docs/card-words.md "The face of a card", apps/admin/src/pageFace.ts FACE_LIMITS): the dashboard
+ * shows the title and only the FIRST sentence of `problem`, `known` and `solution` (a research item: the first and the
+ * last sentence of `why`), each as one line; the rest is under Details (Caleb Koster, 2026-12-16, on LAN-295: "max
+ * digestibility"). Readers understand more than 90% of a 14-word sentence, and 25 words is hard (GOV.UK). `first`:
+ * the most words in such a sentence; `title`: in a title; `line` and `face`: in one line and in the whole face as the
+ * page draws it, with its own So far and What to do.
+ */
+export const FACE_LIMITS = { first: 20, title: 12, line: 25, soFar: 45, face: 110 };
+/** The lines whose first sentence the face shows. */
+export const FACE_FIELDS = ['problem', 'known', 'solution'];
+
+/**
+ * What in a line whose first sentence stands on the face breaks the standard: that sentence has more than
+ * FACE_LIMITS.first words, or is too short to say the point. Empty when it keeps it.
+ */
+export function firstSentenceProblems(text, { which = 'first' } = {}) {
+  const all = sentencesOf(text);
+  const s = which === 'last' ? all.at(-1) : all[0];
+  if (!s) return [];
+  const n = wordsOf(s).length;
+  const name = which === 'last' ? 'The last sentence' : 'The first sentence';
+  if (n > FACE_LIMITS.first) return [`${name} has ${n} words, and the card's face shows only it. Use ${FACE_LIMITS.first} or fewer, and say the whole point in it; put the rest after it.`];
+  if (n < 4) return [`${name} has ${n} words, and the card's face shows only it. Say the whole point in one sentence of 4 to ${FACE_LIMITS.first} words.`];
+  return [];
+}
+
 /** The verdicts of a manager who found a cause, or no bug: its card says the cause (docs/card-words.md, "Find, prove and explain the cause"). */
 const PROVEN = ['fix', 'review', 'decision', 'not_a_bug'];
 
@@ -269,8 +296,10 @@ export function researchItemProblems(item) {
   const at = (f) => `${item.tag ?? 'item'}.${f}`;
   const out = [];
   const add = (f, list) => out.push(...list.map((p) => `${at(f)}: ${p}`));
-  add('title', [...cardWordProblems(item.title, { max: 25 }), ...titlePeopleProblems(item.title)]);
+  add('title', [...cardWordProblems(item.title, { max: FACE_LIMITS.title }), ...titlePeopleProblems(item.title)]);
   add('why', cardWordProblems(item.why, { max: 100 }));
+  // The face shows the case (the first sentence) and what the person sees or loses (the last).
+  add('why', [...firstSentenceProblems(item.why), ...(sentencesOf(item.why).length > 1 ? firstSentenceProblems(item.why, { which: 'last' }) : [])]);
   if (item.decision !== 'reject') add('why', peopleProblems(item.why, { letsSay: true }));
   const ask = item.ask && typeof item.ask === 'object' ? item.ask : null;
   if (ask) {
@@ -321,7 +350,7 @@ export function foundFixProblems(fix) {
   if (!fix || typeof fix !== 'object' || Array.isArray(fix)) return ['Is not an object with a title and a problem.'];
   const out = [];
   if (!String(fix.title ?? '').trim()) out.push('title: Missing.');
-  else out.push(...[...cardWordProblems(fix.title, { max: 20 }), ...titlePeopleProblems(fix.title)].map((p) => `title: ${p}`));
+  else out.push(...[...cardWordProblems(fix.title, { max: FACE_LIMITS.title }), ...titlePeopleProblems(fix.title)].map((p) => `title: ${p}`));
   if (!String(fix.problem ?? '').trim()) out.push('problem: Missing.');
   else out.push(...[...cardWordProblems(fix.problem), ...peopleProblems(fix.problem)].map((p) => `problem: ${p}`));
   return out;
@@ -337,7 +366,7 @@ export function cardTexts(value, fields = CARD_FIELDS, at = '') {
   if (!value || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([k, v]) => {
     const where = at ? `${at}.${k}` : k;
-    if (typeof v === 'string' && fields.includes(k)) return [{ where, text: v, max: k === 'title' ? 20 : LIMITS.line }];
+    if (typeof v === 'string' && fields.includes(k)) return [{ where, text: v, max: k === 'title' ? FACE_LIMITS.title : LIMITS.line, face: FACE_FIELDS.includes(k) }];
     return cardTexts(v, fields, where);
   });
 }
@@ -360,7 +389,7 @@ export function fileProblems(value, fields = CARD_FIELDS, { people = true } = {}
   // short enough that the card shows all of it (LAN-380's ran past the 600 characters it is kept in, and was cut).
   const decision = fix && typeof value.why === 'string' && wordsOf(value.why).length > 2
     ? cardWordProblems(value.why).map((p) => `why: ${p}`) : [];
-  const words = [...cardTexts(value, fields).flatMap(({ where, text, max }) => cardWordProblems(text, { max }).map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
+  const words = [...cardTexts(value, fields).flatMap(({ where, text, max, face }) => [...cardWordProblems(text, { max }), ...(face ? firstSentenceProblems(text) : [])].map((p) => `${where}: ${p}`)), ...decision, ...(fix ? causeProblems(value) : [])];
   if (!people) return words;
   // The fix line of a change (fixWordsProblems): what changes for the people, never how the fix gets in.
   // And how Claude knows the fix works (Caleb Koster, 2026-12-15, on LAN-378: the card said only "Claude wrote the fix").
