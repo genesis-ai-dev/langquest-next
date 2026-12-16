@@ -396,6 +396,15 @@ export class SyncClient<S = LanguageState> {
   }
 
   /**
+   * Resolves once every local write queued so far is on disk or failed (`WriteQueue.settled`). The screen shows a tap
+   * before its write lands, behind other writes that can take seconds: before the app restarts itself, it waits for
+   * this, or the tap is gone after the restart (LAN-458).
+   */
+  saved(): Promise<void> {
+    return this.writer.settled();
+  }
+
+  /**
    * Be told after every change to what a screen should show: a fold
    * revision (memory) and the number of writes still in flight (disk).
    * Listeners receive the live state; treat it as read-only.
