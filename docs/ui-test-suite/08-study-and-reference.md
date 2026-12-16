@@ -554,8 +554,10 @@ Expected:
 - Step 3 plays from verse 20 when the Bible has verse timings; otherwise the verse is selected, and the pane says it plays the whole chapter ("Plays the whole chapter: this recording has no verse timings yet.").
 - Verses with notes show "● N".
 - Step 4 opens that key term's page (STUDY-023); while recording, key words are not links.
-- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's copyright line, and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible.
+- Step 5 shows "Other Bibles" (recordings offered for the passage), the Bible's short credit line ("{abbr}: {owners} · {licence}"), and "Bible Brain terms" (accessibility label "Open the Bible Brain terms of use") for a Bible Brain Bible. The built-in BSB shows "Built-in text, a last resort until your organization recommends Bibles." and no credit line.
 - No audio shows "{Bible} · no audio for this passage", and no Bible at all shows "No Bible for this passage yet".
+
+Changed (2026-12-16, LAN-461): the credit line is the short one of LAN-2 (`docs/decisions/2026-12-15-one-licence-name-and-short-credit-per-source.md`), and the built-in BSB has none.
 
 ### STUDY-029 Choose a Bible
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

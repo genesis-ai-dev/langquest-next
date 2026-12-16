@@ -615,7 +615,9 @@ test('STUDY-028 The Bible chip in the workspace', async ({ page }) => {
   await expect(text(page, 'Alpha key word')).toBeVisible();
   await byId(page, 'header-back').click();
   await tabChip(page, 'Bible').click();
-  expect(await screenText(page)).toMatch(/BSB: /);
+  // The end of the pane: the carried BSB says it is built in. Since LAN-2's short credit
+  // (decision 2026-12-15) it has no "BSB: " line; STUDY-031 sees a library Bible's credit. LAN-461.
+  await expect(text(page, 'Built-in text, a last resort until your organization recommends Bibles.')).toBeVisible();
 });
 
 test('STUDY-029 Choose a Bible', async ({ page }) => {
@@ -704,7 +706,8 @@ test('STUDY-031 Add to My Bibles, then Remove', async ({ page }) => {
   await sawToast(page, `${OWN_BIBLE} added to My Bibles`);
   await tabChip(page, 'Bible').click();
   // It has Luke 15's text, so it now stands in for the built-in BSB: the Bible chip shows it, and "Other Bibles" leads to More Bibles.
-  await expect(text(page, `${OWN_BIBLE}: Written for the UI tests.`)).toBeVisible();
+  // Its credit is its owner in a few words, without the notice's full stop (LAN-2's short credit). LAN-462.
+  await expect(text(page, `${OWN_BIBLE}: Written for the UI tests`)).toBeVisible();
   await expect(button(page, 'Bible: BSB. Choose another')).toHaveCount(0);
   await button(page, 'Other Bibles').click();
   await expect(text(page, 'My Bible')).toBeVisible();
