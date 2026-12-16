@@ -4068,6 +4068,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} pasos",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} pasos",
+      "noStudyIn": "No hay guía de {{pattern}} en {{language}} para este pasaje",
       "connectForGuides": "Conéctate para cargar las guías de estudio.",
       "record": "Grabar",
       "yourParts": "Tus partes están grabadas, pero todavía no se publicaron.",

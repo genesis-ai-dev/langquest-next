@@ -217,3 +217,29 @@ export function chosenOnly<T extends Source>(groups: readonly T[][], get: (hash:
   if (!chosen.size) return groups.map((g) => [...g]);
   return [[...first], ...rest.map((g) => g.filter((s) => { const k = key(s); return !k || !chosen.has(k); }))];
 }
+
+/** The languages of a guide set that a passage's team chose: its method ("FIA") and its languages (["swa"]). */
+export interface ChosenGuideLanguage { pattern: string; languages: string[] }
+
+/**
+ * The guide set's languages the first group (recommended or linked to the
+ * passage) holds, or null when it holds none. `chosenOnly` leaves the set's
+ * other languages out, so a passage that none of them has a guide for gets
+ * none at all: the passage says so (LAN-383), not that it has no Study step.
+ * A team may choose several languages of one set (decision 84); each is named.
+ */
+export function chosenGuideLanguage<T extends Source>(first: readonly T[], get: (hash: string) => LibraryDoc | null): ChosenGuideLanguage | null {
+  let set: string | null = null;
+  let pattern = '';
+  const languages: string[] = [];
+  for (const s of first) {
+    const doc = get(s.hash);
+    // A collection with a method and a language is one language of a guide set (core `guideSetOf`).
+    if (doc?.format !== 'collection@1' || !doc.language) continue;
+    const key = setKeyOf(s.origin ?? '', doc);
+    if (!key || (set && key !== set)) continue;
+    if (!set) { set = key; pattern = patternOf(doc)!; }
+    if (!languages.includes(doc.language)) languages.push(doc.language);
+  }
+  return set ? { pattern, languages } : null;
+}
