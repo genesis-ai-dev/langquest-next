@@ -261,7 +261,9 @@ async function take(dir, opt) {
   writeFileSync(join(dir, 'checks.json'), JSON.stringify(checks.filter((c) => !c.closed), null, 2));
   writeFileSync(join(dir, 'taken.json'), JSON.stringify(checks.map((c) => ({ id: c.id, item: c.item, pr: c.pr, tries: c.tries, closed: c.closed, merge: c.merge })), null, 2));
   console.log(`took ${checks.length} checks: ${checks.map((c) => `${ISSUE.test(c.item) ? c.item : c.item.split(':')[0]}${c.pr ? ` PR ${c.pr}` : ''}${c.closed ? ' (closed)' : ''}`).join(', ') || 'none'}`);
-  output({ n: checks.filter((c) => !c.closed).length, taken: checks.length });
+  // The items, for the note of the session's tokens (scripts/claude-usage.mjs): ids only, as the line above.
+  const items = checks.filter((c) => !c.closed).map((c) => (ISSUE.test(c.item) ? c.item : c.item.split(':')[0])).join(' ');
+  output({ n: checks.filter((c) => !c.closed).length, taken: checks.length, items });
 }
 
 async function apply(dir, opt) {

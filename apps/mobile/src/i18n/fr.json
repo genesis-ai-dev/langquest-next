@@ -4112,6 +4112,7 @@
       "help": {
         "study": "Parcourez le guide d’étude ensemble avant d’enregistrer. Rien n’attend cette étape.",
         "record": "Enregistrez le passage dans votre langue. Autant d’essais que vous voulez.",
+        "askRecord": "Choisissez qui enregistre ce passage. Il le trouvera dans Mon travail.",
         "publish": "Quand toutes les parties sont enregistrées, touchez Terminé : l’équipe peut l’écouter, et elle passe à sa prochaine vérification.",
         "feedback": "Quelqu’un a écouté et a demandé des modifications. Écoutez ce qu’il a dit.",
         "fix": "Enregistrez une nouvelle version avec la modification, ou gardez celle-ci et dites pourquoi.",
