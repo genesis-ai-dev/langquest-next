@@ -10,7 +10,8 @@ type Step = { at: string; k: string; dec?: string | undefined; ver?: string | un
 type Way = { tab: string; pill: string };
 
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
-const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid };`)() as {
+const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound };`)() as {
+  ilFound: (typed: string, text: string) => boolean;
   IL_SAID: Record<string, string>;
   ilWayState: (way: Way | null) => string | null;
   ilLife: (steps: Step[] | null, r: { firstAt?: string; closedAt?: string | null; state?: string | null } | null, way: Way | null, now: number, notes?: { at: string; state: string }[]) => Life;
@@ -131,6 +132,30 @@ describe('the zoom', () => {
   it('says the time on screen as the Releases page does', () => {
     expect(logic.ilSpanSaid(336)).toBe('About 14 days on screen');
     expect(logic.ilSpanSaid(24)).toBe('About 24 hours on screen');
+  });
+});
+
+// Caleb 12-16: a box over the timeline finds issues.
+describe('the find box', () => {
+  const card = 'LAN-378 Two taps on Study show "That can\'t be opened from here" Waits on you The study guide opens twice';
+  it('finds an issue by its LAN number in any form', () => {
+    for (const q of ['LAN-378', 'lan-378', '378', 'lan 378', '#378', '  LAN-378  ']) expect(logic.ilFound(q, card)).toBe(true);
+    expect(logic.ilFound('LAN-379', card)).toBe(false);
+  });
+  it('finds by the title and the card\'s words, with every word typed, in any case', () => {
+    expect(logic.ilFound('study TWICE', card)).toBe(true);
+    expect(logic.ilFound('study android', card)).toBe(false);
+  });
+  it('finds every issue with no word typed', () => {
+    expect(logic.ilFound('', card)).toBe(true);
+    expect(logic.ilFound('   ', '')).toBe(true);
+  });
+  it('is drawn over the timeline, and leaves the tabs when it holds a word', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    const frame = html.slice(html.indexOf('function ilFrame('), html.indexOf('function ilAfterDraw('));
+    expect(frame.indexOf('id="il-find"')).toBeGreaterThan(-1);
+    expect(frame.indexOf('id="il-find"')).toBeLessThan(frame.indexOf('id="il-view"'));
+    expect(html).toMatch(/find \? ilFound\(find, x\.r\.issue \+ ' ' \+ \(x\.r\.title \|\| ''\) \+ ' ' \+ \(cards\.get\(x\.r\.issue\) \|\| ''\)\) : onTab\(/);
   });
 });
 
