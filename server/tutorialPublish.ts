@@ -22,6 +22,7 @@ import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
 import { failureCode, publishTutorials, type Channel, type Due, type PublishReport, type Recent, type Up } from './tutorialPublisher';
 import { bannerPath } from './youtube';
+import { countingFetcher, freshTally, tallyNumbers } from './youtubeUnits';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
@@ -51,10 +52,12 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+// The units of YouTube's day the run spends, by part, for the dashboard (server/youtubeUnits.ts).
+const tally = freshTally();
 let error: unknown;
 try {
   await publishTutorials({
-    fetcher: (input, init) => fetch(input, init),
+    fetcher: countingFetcher((input, init) => fetch(input, init), tally),
     client: { clientId, clientSecret },
     due: (limit) => rpc<Due[]>('ops_tutorials_due', { p_limit: limit }),
     up: () => rpc<Up[]>('ops_tutorials_up', {}),
@@ -85,10 +88,11 @@ const errorClass = error !== undefined ? errorClassOf(error) : report.firstError
 await record({
   job: 'tutorial_publish', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.published === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 || report.incomplete > 0 || report.brandFailed > 0 || report.outOfQuota || report.channelsFull > 0 ? 'partial' : 'ok',
-  n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull },
+  n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull, ...tallyNumbers(tally) },
   ...(errorClass ? { errorClass } : {})
 });
 console.log(`channels: ${report.branded} brought up to date, ${report.brandFailed} failed, ${report.tidied} playlist places and old versions put right, ${report.held} comments held for review`);
+console.log(`units: ${tally.units} of YouTube's day (${Object.entries(tally.parts).filter(([, u]) => u).map(([p, u]) => `${p} ${u}`).join(', ') || 'none'}), ${tally.uploads} uploads started`);
 console.log(`publish: ${report.published} of ${report.due} up (${report.replaced} replacing), ${report.failed} failed, ${report.incomplete} incomplete${report.outOfQuota ? ', out of YouTube\'s day' : ''}${report.channelsFull ? `, ${report.channelsFull} channels at their day's limit` : ''}, ${Math.round((Date.now() - started) / 1000)} s`);
 if (error !== undefined) {
   console.error(`failed: ${failureCode(error)}`);
