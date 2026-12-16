@@ -35,7 +35,7 @@
 // environment, where the workflows read it (docs/environments.md, "The App
 // Store key"). The app is eas.json's ascAppId.
 import { createPrivateKey, sign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { choiceForVersion } from './store-choice.mjs';
 
@@ -493,10 +493,26 @@ export async function run({ env = process.env, args = [], appId, fetch: fetchImp
   return { ...step, sent };
 }
 
+/**
+ * What a run did, in one word, for the EAS job's output `action`
+ * (app-store-review.yml, `--action-file`): the step's action, or `no-key`
+ * when the key is missing (that run also says `wait`, but nothing will ever
+ * send the build). The ops dashboard reads it from the newest hourly run
+ * (apps/admin/src/sources/pipeline.ts, stepHolds): a run that waited for a
+ * review or sent a build holds back the line "a build waits with nothing in
+ * review" until the next run, because Apple gives no time at which the
+ * review ahead ended.
+ */
+export const stepOutput = (step) => (step.why === NO_KEY ? 'no-key' : step.action);
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const eas = JSON.parse(readFileSync(new URL('../apps/mobile/eas.json', import.meta.url), 'utf8'));
-  run({ args: process.argv.slice(2), appId: eas.submit.production.ios.ascAppId })
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--action-file');
+  const actionFile = at >= 0 ? args[at + 1] : undefined;
+  run({ args, appId: eas.submit.production.ios.ascAppId })
     .then((step) => {
+      if (actionFile) writeFileSync(actionFile, stepOutput(step));
       if (step.action === 'stuck') process.exit(1);
     })
     .catch((err) => {

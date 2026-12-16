@@ -22,6 +22,7 @@ export interface Ctx {
   /** The organization stream: roles, memberships, languages, library. */
   org: OrgHandle;
   session: Session;
+  /** The screen's own route's, from its host (stackHosts.tsx): the shell's own copy of this has none. */
   params: Record<string, string>;
   /** Navigate along a declared edge; mode comes from the edge. */
   go: (to: ScreenId, params?: Record<string, string>) => void;
@@ -52,8 +53,6 @@ export interface Ctx {
   toast: (message: string, tone?: 'problem') => void;
   /** Details on request (ADR-013): open state per thing shown, kept across a visit and Back. */
   details: (key: string) => { open: boolean; onToggle: () => void };
-  /** Passages this person opened lately, newest first (WORK-2). */
-  recent: RecentPassage[];
   /** Open a passage's record and remember it under Recent. Follows the declared edge from the current screen. */
   openPassage: (unitId: string, languageId: string, extra?: Record<string, string>) => void;
   /** A person's display name; the signed-in person is always "You" (CORE-6). */
@@ -63,8 +62,13 @@ export interface Ctx {
    * behind "Show" on this account's phones; their work still counts.
    */
   blocks: Blocks;
-  /** Record-derived updates for the Inbox and which of them this device has shown. */
-  inbox: { updates: Update[]; unread: number; unreadStale: boolean; isRead: (id: string) => boolean; markRead: (ids: string[]) => void };
+  /**
+   * Record-derived updates for the Inbox and which of them this device has
+   * shown. `unread` is the bell's number: what is new since the Inbox was
+   * last seen, which `seeAll` marks. `waiting` counts everything that still
+   * wants something, seen or not: lists read again when it moves.
+   */
+  inbox: { updates: Update[]; unread: number; unreadStale: boolean; waiting: number; isRead: (id: string) => boolean; markRead: (ids: string[]) => void; seeAll: () => void };
 
   /**
    * Someone who came from LangQuest v2 and has not been welcomed yet: what

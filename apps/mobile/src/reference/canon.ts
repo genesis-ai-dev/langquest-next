@@ -29,7 +29,7 @@ export interface CanonBook {
 }
 
 /** The demo's canon sections. */
-export type CanonGroup = 'law' | 'history' | 'poetry' | 'prophets' | 'gospels' | 'letters';
+type CanonGroup = 'law' | 'history' | 'poetry' | 'prophets' | 'gospels' | 'letters';
 
 /** The canon sections, by the index of the first book in each. */
 const GROUPS: { from: number; id: CanonGroup }[] = [
@@ -42,7 +42,7 @@ const GROUPS: { from: number; id: CanonGroup }[] = [
 ];
 
 /** A canon section's name in the language showing. */
-export function canonGroupName(id: CanonGroup): string {
+function canonGroupName(id: CanonGroup): string {
   switch (id) {
     case 'law': return t('canon.groups.law');
     case 'history': return t('canon.groups.history');
@@ -52,14 +52,6 @@ export function canonGroupName(id: CanonGroup): string {
     case 'letters': return t('canon.groups.letters');
   }
 }
-
-/** The canon sections in order, in the language showing. */
-export function canonGroups(): string[] {
-  return GROUPS.map((g) => canonGroupName(g.id));
-}
-
-/** The same names, read each time they are iterated, so never the English of the moment the module loaded. */
-export const CANON_GROUPS: Iterable<string> = { [Symbol.iterator]: () => canonGroups()[Symbol.iterator]() };
 
 /** Another name people search for a book by, in the language showing. */
 function aliasOf(id: string): string | null {
@@ -121,30 +113,12 @@ export function bookMatches(b: CanonBook, prefix: string): boolean {
     || n.split(/\s+/).some((w) => w.startsWith(p)) || (p.length >= 2 && !/[a-z]/.test(p) && n.includes(p)));
 }
 
-/** Books a search names, in canon order. */
-export function booksMatching(query: string): CanonBook[] {
-  if (!query.trim()) return [];
-  const { book } = parseQuery(query);
-  return canonBooks().filter((b) => bookMatches(b, book));
-}
-
-/** Does a unit (its book and chapters, from core `unitPlace`) answer the search? False for an empty search. */
-export function placeMatches(place: { bookId: string | null; chapters: number[] }, query: string): boolean {
-  return query.trim() ? placeMatchesParsed(place, parseQuery(query)) : false;
-}
-
-/** `placeMatches` for a query already parsed (`parseQuery`), so a list of units parses it once, not once each. */
+/** Does a unit (its book and chapters, from core `unitPlace`) answer a search already parsed (`parseQuery`)? A list of units parses it once, not once each. */
 export function placeMatchesParsed(place: { bookId: string | null; chapters: number[] }, parsed: { book: string; chapter?: number }): boolean {
   const b = canonBook(place.bookId);
   if (!b) return false;
   if (!bookMatches(b, parsed.book)) return false;
   return parsed.chapter === undefined || place.chapters.includes(parsed.chapter);
-}
-
-/** Canon order for a unit: book, then first chapter. Units with no book sort last. */
-export function canonKey(place: { bookId: string | null; chapters: number[] }): number {
-  const b = canonBook(place.bookId);
-  return (b ? b.index : 999) * 1000 + (place.chapters[0] ?? 0);
 }
 
 // ---- what the Map counts (MAP-3, MAP-5) ---------------------------------------------

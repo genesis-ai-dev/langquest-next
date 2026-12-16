@@ -5,26 +5,27 @@ import type { Session } from '../shell/session';
 import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { referenceUnits } from '../sync/offlineModel';
+import { onContentChoice } from '../sync/contentChoice';
 import { pass, restoreReference, sourceAudioWanted } from './offline';
+import { passRunner, type PassRunner } from './passRunner';
 
 /** How long after a change a pass runs: a sync changes the record many times a second, and one pass covers them all. */
 const PASS_AFTER_MS = 4000;
 
 /**
  * Keep the offline scope's chapters of downloadable sources on the phone,
- * and say which each passage wants and has (sources/referenceCounts.ts).
+ * and say which each passage wants and has (sync/referenceCounts.ts).
  * Mounted once beside the library follower (App.tsx). When a language opens
  * it says at once what was last worked out for it, offline too. A pass runs
  * a few seconds after the record changes and stops changing (a sync changes
  * it many times a second, and seldom changes what is wanted), and a few
  * seconds after the passages kept, the library or the connection change,
  * however much else changes meanwhile, since a passage just kept waits on
- * the pass to be counted. It fetches one file at a time, and runs again
- * while files are left for it.
+ * the pass to be counted. It fetches one file at a time, runs again while
+ * files are left for it, and again a little later when a dropped
+ * connection cut it short (sources/passRunner.ts).
  */
 export function useSourceOffline(language: LanguageHandle, org: OrgHandle, session: Session): void {
-  const running = useRef(false);
-  const again = useRef(false);
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ language, org, session });
@@ -43,17 +44,10 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
     void restoreReference(orgId, languageId, latest.current.language.blobs.store).catch((e: unknown) => noteExpected('sources offline: restore', e));
   }, [orgId, languageId]);
 
-  const run = useRef(() => {
-    if (running.current) { again.current = true; return; }
-    running.current = true;
-    void (async () => {
-      do {
-        again.current = false;
-        const more = await pass(latest.current.language, latest.current.org, latest.current.session).catch((e: unknown) => { noteExpected('sources offline', e); return false; });
-        if (more) again.current = true;
-      } while (again.current);
-    })().finally(() => { running.current = false; });
-  });
+  const runner = useRef<PassRunner | null>(null);
+  runner.current ??= passRunner(() => pass(latest.current.language, latest.current.org, latest.current.session)
+    .catch((e: unknown) => { noteExpected('sources offline', e); return 'done' as const; }));
+  const run = useRef(() => runner.current!.run());
 
   // The record: once it stops changing.
   useEffect(() => {
@@ -66,6 +60,12 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
     if (soon.current) return;
     soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
   }, [libraryKey, scope, language.online]);
+
+  // What this person includes in their downloads changed (sync/contentChoice.ts): soon, so a Bible added comes and one removed goes.
+  useEffect(() => onContentChoice(() => {
+    if (soon.current) return;
+    soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
+  }), []);
 
   // A chapter this phone wants arriving in the store from a teammate's phone: soon, so it is indexed and counted.
   const store = language.blobs.store;
@@ -80,5 +80,6 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
   useEffect(() => () => {
     if (settled.current) clearTimeout(settled.current);
     if (soon.current) clearTimeout(soon.current);
+    runner.current?.stop();
   }, []);
 }

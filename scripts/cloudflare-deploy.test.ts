@@ -44,6 +44,17 @@ describe('cloudflare deploy', () => {
     }
   });
 
+  it('runs the ops dashboard beside the database, and uploads both big Workers minified', () => {
+    // Why: each of its SQL statements is four trips to the database, so from across the world a page waited on trips.
+    const admin = parseJsonc(read('apps/admin/wrangler.jsonc'));
+    expect(admin.placement).toEqual({ region: 'aws:us-east-2' });
+    for (const config of [admin, parseJsonc(read('apps/web/wrangler.jsonc'))]) {
+      expect(config.minify, config.name).toBe(true);
+      // With it on, wrangler uploads the source maps, so the logs' stacks still name our lines.
+      expect(config.observability.enabled, config.name).toBe(true);
+    }
+  });
+
   it('serves the app\'s web export, which holds no Worker code, .dev.vars or source maps', () => {
     expect(parseJsonc(read('apps/web/wrangler.jsonc')).assets.directory).toBe('../mobile/dist');
   });
@@ -97,6 +108,8 @@ describe('cloudflare deploy', () => {
     }
     // The job tick starts the jobs; preview never imports from v2.
     expect(config.triggers.crons).toContain('*/5 * * * *');
+    // The import tick (worker/index.ts IMPORT_TICK). Why: at ten minutes, imports worked about one minute in ten (2026-12-04).
+    expect(config.triggers.crons).toContain('* * * * *');
     expect(wranglerFor(config, 'production').vars?.V2_IMPORT_ENABLED).toBe('true');
     expect(wranglerFor(config, 'preview').vars?.V2_IMPORT_ENABLED).toBe('false');
     for (const env of ['production', 'preview']) expect(wranglerFor(config, env).vars?.API_URL, env).toBe(`https://${wranglerFor(config, env).routes[0].pattern}`);

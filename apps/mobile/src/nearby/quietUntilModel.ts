@@ -1,9 +1,9 @@
 /**
  * Until when this phone shares with each teammate while LangQuest is open, as far as it knows
- * (docs/nearby-sync-plan.md 15.8, Carl 2026-11-24): a line under each teammate in Sync and
- * offline's Teammates fold, so a team out of reach for weeks knows when to meet on Share nearby
- * before the mode stops taking someone. Pure; the facts come from the store
- * (`quietFactsOf`, nearbyCarry.native.ts) and the words are the fold's.
+ * (docs/nearby-sync-plan.md 15.8, Carl 2026-11-24): a line under each teammate in Share nearby's
+ * Teammates list (docs/decisions/2026-11-30-teammates-on-share-nearby.md), so a team out of reach for weeks knows when
+ * to meet on Share nearby before the mode stops taking someone. Pure; the facts come from the store
+ * (`quietFactsOf`, nearbyCarry.native.ts) and the words are `quietWords` (carryWords.ts).
  *
  * Each phone takes the other while that one's certificate was signed within the window, or while
  * it met them on Share nearby on a day that began within it (`nearbyMet`). One Hello notes the same

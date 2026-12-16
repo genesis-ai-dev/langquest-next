@@ -95,3 +95,56 @@ once. Because the code is made as the page opens, New language counts
 `admin/ready.tsx`), as Get ready's invite question already did; counting
 only invites someone used is a later change if admins find that wrong. No
 new event or migration.
+
+Amended (2026-11-30, Caleb Koster): Reference material shows each kind
+(Bibles, Study guides, Key words, Notes for translators) as one row that
+starts closed and says what is ticked ("FIA's study guides in English · 1 of
+2", "0 of 19"); Show opens its list, and a list of 8 or more has a search
+(`org/MaterialPicker.tsx`, `org/materialPickerModel.ts`). Caleb found that
+the expanded list of Bibles (19 in English from Bible Brain, amended above)
+hid the study guides and key words under it, so an admin had to scroll to
+learn they were there. He chose this from three drawings: short lists first
+with the Bibles last, one kind at a time behind chips, and one row per kind.
+The ticks, the suggestion and what is added are unchanged. Reverse if admins
+leave material unticked that they would have wanted because it is out of
+sight; then open the row of a kind whose suggestion is ticked.
+
+Amended (2026-12-03, Caleb Koster): a ready language's Reference material
+page (decision 138), and Get ready's question 2, list the same Bibles as
+step 4: after the library's and the shared ones, Bible Brain's in the team's
+languages that neither has, each off. Turning one on publishes it in the
+organization's library as Add a Bible does (`addBibleBrainSource`) and
+recommends it to the language. Caleb reported from a Swahili language that
+the page had fewer Bibles than New language had offered (LAN-2, 2026-12-03).
+
+Amended (2026-12-09, Carl Sauder): the six steps come before any of the
+later steps' library reads. On Carl's Android tablet they came 8 s after
+Add Language, where an iPhone and the web showed them at once: the page
+started every later step's reads as it opened (eight lists of what other
+organizations share, six document loaders, Bible Brain's lists), and the
+tablet does the app's own work 7 to 20 times slower than an iPhone (its
+field diagnostics that day). Those reads now start once the six steps are
+in, or once Start or a set-up kept on the phone opens a later page
+(`library/libraryWaitContext.ts`). A person who taps Start at once may wait
+a moment longer for a later page's lists, which already say when something
+is still loading.
+
+Amended (2026-12-10, Caleb Koster): on step 4 (Reference material), an
+open kind's heading stays at the top of the page while its list scrolls
+under it, so one tap on it closes the kind again from anywhere in its
+list. When a kind's rows are in two or more of the team's languages, its
+list is one part for each language, in the order the team's languages are
+listed, each closed at first with its own count ("English · 0 of 18",
+"French · 0 of 2"). One part opens at a time, and while it is open the
+kind's other languages hide, so seven languages do not push its list down;
+a tap on its heading closes it and brings them back. A search inside the
+kind shows and opens every part it finds something in. An open part's
+heading stays just under the kind's. A
+row with no language counts as English when the team reads English. Caleb
+asked for both (2026-12-10): with a long list open, the kind's heading
+scrolled away, and one Korean Bible could hide among hundreds of English
+ones. On the web the headings are CSS `position: sticky`; on a phone they
+move with the scroll view's offset on the native side, as React Native's
+own sticky headers do (`ui/useStickyHead.ts`; a Screen gives the offset
+with `sticky`). React Native's `stickyHeaderIndices` was not used: it only
+holds the scroll view's own children, and these headings sit inside cards.

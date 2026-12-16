@@ -9,7 +9,7 @@ import { button, byId, expect, field, screenText, tab, test, text, type AccountK
 import { useRunWorld } from './reviewing-helpers';
 
 import {
-  actAs, closeSheet, expand, header, id, mainButton, myWork, openTeamRow, pageFor, passageAs, pathStep, recordAs, recordOnePart,
+  actAs, closeSheet, expand, header, id, mainButton, myWork, openTeamRow, pageFor, passageAs, pathStep, recordAs, recordOn, recordOnePart,
   refreshRecord, sheet, sheetButtons, somethingElse, sparePassages, teamRow, versionsPage, type Passage
 } from './05-passage-helpers';
 
@@ -367,4 +367,69 @@ test('PASS-044 LADMIN may withdraw COORD\'s request', async ({ browser }) => {
   await withdrawRequestOnQ4(browser, 'LADMIN', true);
   expect(await myWork(await pageFor(browser, world(), 'TRANS'))).not.toContain(label('P-Q4'));
   void sheetButtons;
+});
+
+test('PASS-070 TRANS Ask for review on an older version, and the check hears it', async ({ browser }) => {
+  // Why: a translator records two versions, likes Version 1 better, and sends that one to the peer check
+  // (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+  const [p] = await sparePassages(world(), 1, 60);
+  await recordOn(world(), 'TRANS', p!, { parts: 2, publish: true });
+  await recordOn(world(), 'TRANS', p!, { parts: 3, publish: true, note: 'Second try' });
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await versionsPage(page);
+  // Every version has Ask for review, and keeps its trash.
+  const asks = page.getByRole('button', { name: 'Ask for review', exact: true }).locator('visible=true');
+  await expect(asks).toHaveCount(2);
+  await expect(button(page, 'Delete Version 1')).toBeVisible();
+  // Version 1 is the lower card: newest first.
+  await asks.nth(1).click();
+  await expect(header(page)).toHaveText('Ask for review');
+  const all = await screenText(page);
+  expect(all).toContain('Version 1');
+  expect(all).not.toContain('Version 2');
+  // Version 1's next check is picked; another may be picked instead.
+  await expect(page.getByRole('radio', { name: /^Peer check/ }).locator('visible=true').first()).toBeChecked();
+  await page.getByRole('radio', { name: /^Back translation/ }).locator('visible=true').first().click();
+  await expect(byId(page, 'primary-action')).toContainText(/Back translation/i);
+  await page.getByRole('radio', { name: /^Peer check/ }).locator('visible=true').first().click();
+  await byId(page, 'primary-action').click();
+  await toast(page, /./);
+  await expect.poll(async () => (await passageAs(world(), 'TRANS', p!)).openRequests.map((r) => [r.kindId, r.versionN])).toEqual([['peer', 1]]);
+
+  // The peer checker sees which version, and the check plays Version 1, not the latest.
+  const rev = await recordAs(browser, world(), 'TREV', p!);
+  await expect.poll(async () => (await teamRow(rev, 'Peer check').getAttribute('aria-label')) ?? '').toContain('Version 1');
+  await byId(rev, 'primary-action').click();
+  await expect(text(rev, /^Version 1 · /, false).first()).toBeVisible({ timeout: 30_000 });
+  expect(await screenText(rev)).not.toMatch(/Version 2 · recorded/);
+});
+
+test('PASS-071 TRANS A new version can go to a check that an earlier version passed', async ({ browser }) => {
+  // Why: Caleb, in a demo (2026-12-11): Version 1 passed the peer check; Version 2's Done offered only the
+  // back translation, the other check of the same step, and not the peer check again. Edits after review
+  // never force re-review, so the step the passage is at stays picked, and the peer check may be picked instead.
+  const [p] = await sparePassages(world(), 1, 70);
+  await recordOn(world(), 'TRANS', p!, { parts: 2, publish: true });
+  const v1 = (await passageAs(world(), 'TRANS', p!)).latest!.takeId;
+  await actAs(world(), 'REV', (c) => c.recordReview({ commandId: id(), takeIds: [v1], kindId: 'peer', outcome: 'looks_good', via: 'app' }), 'REV passes Version 1');
+  const page = await recordAs(browser, world(), 'TRANS', p!);
+  await versionsPage(page);
+  await button(page, 'Edit').click();
+  await expect(text(page, 'Recording Version 2')).toBeVisible();
+  await recordOnePart(page);
+  await openDone(page);
+  const radio = (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}`) }).locator('visible=true').first();
+  await expect(radio('Back translation')).toBeChecked();
+  await expect(radio('Peer check')).toBeVisible();
+  await expect(radio('Peer check')).not.toBeChecked();
+  await radio('Peer check').click();
+  await expect(radio('Peer check')).toBeChecked();
+  await button(page, /^Say what changed\. /).click();
+  await page.getByPlaceholder('Or type it').fill('Slower in verse 2');
+  await button(page, 'Done').click();
+  await expect(byId(page, 'primary-action')).toBeEnabled();
+  await byId(page, 'primary-action').click();
+  await toast(page, /./);
+  await expect.poll(async () => (await passageAs(world(), 'TRANS', p!)).openRequests.filter((r) => r.what === 'review').map((r) => r.kindId)).toEqual(['peer']);
+  expect((await passageAs(world(), 'TRANS', p!)).versions.map((v) => v.n)).toEqual([1, 2]);
 });

@@ -144,3 +144,26 @@ until the code lifts the cover before it opens or asks (`cameraOnOpen`), and
 draws the camera only while nothing covers the app (`cameraShows`), so coming
 back covered to an open scanner turns it off (security review, 2026-11-10).
 Caleb should see this, since this is his entry.
+
+Amended (2026-12-09, Carl Sauder): the usual launcher entry is no longer
+turned off while a disguise is on. From version 9, `expo-alternate-app-icons`
+moves the home screen's icon off `.MainActivity` onto an entry of its own,
+`.MainActivityDefault` (LangQuest's icon), and switches between that and the
+ten disguises' entries, leaving `.MainActivity` always on. So
+`./plugins/withAndroidAppIcons` no longer copies the app's link filters onto
+the disguises' entries: it strips every entry down to its launcher filter,
+and every link and handed file stays with `.MainActivity`. Copying them as
+before would have made a link that two of the app's entries answer, and
+Android's chooser would name LangQuest on a disguised phone. A phone
+disguised under version 8 keeps `.MainActivity` off through the update and
+would gain LangQuest's icon beside the disguise's, since the new entry is on
+from its manifest. The Android-only module `modules/disguise-launcher` puts
+that right: it turns LangQuest's entry off and `.MainActivity` back on, as
+the update lands (Android starts the app with MY_PACKAGE_REPLACED, without
+anyone opening it) and again each time the app starts. On the emulator, a
+phone disguised under version 8 came out of the update with only the
+calculator's icon and no chooser for a link. Two limits: an app that was
+force-stopped gets no such broadcast, so both icons show until the app is
+next opened; and Pixel's launcher moved a pinned LangQuest icon to the new
+entry, but other phones' launchers were not tried. Caleb should see this,
+since this is his entry.

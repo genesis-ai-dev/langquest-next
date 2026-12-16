@@ -34,6 +34,8 @@ export async function deliverQueued(o: {
   actorId: string;
   deviceId: string;
   pushBatchSize?: number;
+  /** Told after each push what it did, so a caller whose delivery fails part-way still knows what the server refused. */
+  onPushed?: (r: { accepted: number; rejected: number }) => void;
 }): Promise<Delivered> {
   let accepted = 0;
   let rejected = 0;
@@ -47,6 +49,7 @@ export async function deliverQueued(o: {
       const r = await client.push();
       accepted += r.accepted;
       rejected += r.rejected;
+      o.onPushed?.(r);
       const now = await o.store.pendingCountBy(orgId, streamId, o.actorId);
       // Done, or stuck (a clock refusal leaves events queued): stop either way.
       if (!r.more || now === before) { left += now; break; }

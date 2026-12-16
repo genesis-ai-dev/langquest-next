@@ -179,7 +179,11 @@ export const addALanguage: Tutorial = {
       part: (page) => id(page, 'primary-action'),
       say: `Tap Add ${NAME}.`,
       tap: true,
-      until: until('Time to invite people', 60_000),
+      // And the invite code made: the French film reached the last line while it still said "Making the code…" (2026-12-09).
+      until: async (page) => {
+        await until('Time to invite people', 60_000)(page);
+        await words(page, 'Making the code…').waitFor({ state: 'hidden', timeout: 60_000 });
+      },
       stay: 1
     },
     {

@@ -4,7 +4,8 @@ import { commands, type EventSpec } from '../src/commands';
 import { foldLanguage as fold } from '../src/reducer';
 import { emptyLanguageState as emptyState } from '../src/state';
 import { DEFAULT_KINDS, flowTemplate, instantiateFlow } from '../src/record';
-import { deriveFlow, usualTarget } from '../src/passage';
+import { usualTarget } from '../src/passage';
+import { deriveFlow } from '../src/passageFlow';
 import { checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, shownFrom, checkTeamFor, checkTeamId, RECORD_STEP } from '../src/checks';
 import { validateEvent } from '../src/validate';
 import { applyOrgEvent, emptyOrgState, SEED_ROLES, translatorReviewUpgrade, type OrgState } from '../src/org';
@@ -124,7 +125,7 @@ describe("a check's helps", () => {
 describe('what a step shows', () => {
   it('is everything by default, and nothing at a kind that withholds context', () => {
     const p = language();
-    const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true };
+    const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true, dictionary: true };
     expect(checkShows(p.state(), RECORD_STEP)).toEqual(all);
     expect(checkShows(p.state(), 'peer')).toEqual(all);
     expect(Object.values(checkShows(p.state(), 'bt')).every((v) => !v)).toBe(true);

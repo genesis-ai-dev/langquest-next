@@ -17,7 +17,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   }
 }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
-vi.mock('../src/server/library', () => ({ sharedItems: async () => (fake.fail ? { data: null, error: { message: 'offline' } } : { data: fake.shared, error: null }) }));
+vi.mock('../src/server/library', () => ({ allSharedItems: async () => (fake.fail ? { data: null, error: { message: 'offline' } } : { data: fake.shared, error: null }) }));
 vi.mock('../src/library/docStore', () => ({ loadDocs: async () => new Map() }));
 
 beforeEach(() => {

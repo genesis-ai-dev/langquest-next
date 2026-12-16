@@ -347,9 +347,9 @@ function layoutActs() {
     const p = onFilm({ ...full, y: COL.cy - idleH / 2, crop: [0, L.speak.idleTop] }, s, ...L.speak.mic);
     L.speak.flood = { x: p.x, y: p.y + enter(L.speak.tap, 19.06, 23.0).dy };
   }
-  // 3 Offline: the upload bar and the three parts kept on the phone.
-  const bar = box('offline', 'bar'), group = box('offline', 'group'), last = box('offline', 'last');
-  L.offline = column([[0, 0, VW, bar.y + bar.height + 4], [0, group.y - 18, VW, last.y + last.height + 4 - (group.y - 18)]]);
+  // 3 Offline: the header with the sync cloud and its number, and the three parts kept on the phone.
+  const cloud = box('offline', 'cloud'), group = box('offline', 'group'), last = box('offline', 'last');
+  L.offline = column([[0, 0, VW, cloud.y + cloud.height + 4], [0, group.y - 18, VW, last.y + last.height + 4 - (group.y - 18)]]);
   // 4 Heard: who checks it next, asked; then the passage with the team asked.
   const first = box('heard', 'first'), lastR = box('heard', 'last'), ask = box('heard', 'ask');
   L.heard = column([[0, first.y - 44, VW, lastR.y + lastR.height + 12 - (first.y - 44)], [0, ask.y - 12, VW, ask.height + 24]]);

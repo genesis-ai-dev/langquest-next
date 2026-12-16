@@ -116,7 +116,10 @@ export function localServer(): Server {
   if (!env['EXPO_PUBLIC_SUPABASE_URL'] || !env['EXPO_PUBLIC_SUPABASE_ANON_KEY'] || !env['SUPABASE_SERVICE_ROLE_KEY']) {
     let out = '';
     try {
-      out = execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      // The fix team's machine (scripts/agent-sandbox.mjs) has no Docker; the stack's status waits in a file.
+      const file = env['SUPABASE_STATUS_FILE'];
+      out = file ? readFileSync(file, 'utf8')
+        : execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     } catch {
       throw new Error('The local Supabase is not running (npm run db:start).');
     }
@@ -165,6 +168,22 @@ async function makeAccount(key: AccountKey, run: string, name = NAMES[key]): Pro
   if (error || !data.session) throw new Error(`sign in as ${key}: ${error?.message ?? 'no session'}`);
   await rpc(sb, 'save_profile', { p_display_name: name });
   return { key, id: data.user.id, email, password, name, session: data.session, sb };
+}
+
+/**
+ * One English tutorial video, up on YouTube, as the intake and the publish job record it: My Work's
+ * help mode then shows the play button and its list (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
+ * The same row each time, so a second world leaves it as it is.
+ */
+export const FIXTURE_VIDEO = { tutorial: 'use-the-help', title: 'Use the help' } as const;
+async function tutorialVideo() {
+  const s = localServer();
+  const admin = createClient(s.url, s.service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sha256 = createHash('sha256').update(`ui-fixture:${FIXTURE_VIDEO.tutorial}`).digest('hex');
+  const at = { p_tutorial: FIXTURE_VIDEO.tutorial, p_language: 'en', p_sha256: sha256 };
+  await rpc(admin, 'ops_tutorial_made', { ...at, p_title: FIXTURE_VIDEO.title, p_description: 'A test video.', p_playlist: 'Everyone',
+    p_position: 0, p_seconds: 60, p_bytes: 1000, p_choose: true });
+  await rpc(admin, 'ops_tutorial_published', { ...at, p_youtube_id: 'uiFixture00', p_failed: null });
 }
 
 /** Terms and the welcome, recorded on the server with the app's own ids (accountData.ts `recordUserEvent`). */
@@ -513,6 +532,8 @@ export async function buildWorld(opts: { welcomed?: boolean; names?: WorldNames;
     return { orgId, charlie };
   })();
 
+  const video = tutorialVideo();
+
   // ORG: All rights reserved, the seed roles and two of its own.
   const { orgId, org } = await createOrg(ADMIN, orgName, 'all-rights-reserved');
   const languageLead = `role-${randomUUID()}`;
@@ -636,6 +657,7 @@ export async function buildWorld(opts: { welcomed?: boolean; names?: WorldNames;
   await coord.done('set aside, consultant and final approval');
 
   const { orgId: org2Id, charlie } = await second;
+  await video;
   const account = (p: Person): UiAccount => ({
     id: p.id, email: p.email, password: p.password, name: p.name, session: p.session, ...(p.signInName ? { signInName: p.signInName } : {})
   });

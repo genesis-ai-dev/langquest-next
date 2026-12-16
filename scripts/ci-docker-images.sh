@@ -11,6 +11,7 @@
 #   ci-docker-images.sh load         docker load what the cache restored, if anything
 #   ci-docker-images.sh save [jobs]  docker save what this job pulled, for the cache
 #   ci-docker-images.sh warm         pull what wrangler pulls for the job container, with retries
+#   ci-docker-images.sh layers       build the job container's image as far as its own code, so wrangler's build finds that done
 #
 # Needs node_modules (the Supabase CLI's version names its images). The images
 # are Docker's own file, so a cache holds nothing of ours: no source, no key.
@@ -115,11 +116,21 @@ warm() {
   if [ -n "$egress" ]; then pull "$egress"; fi
 }
 
+# The slow half of the job container's image, its system packages: most of the 51 s that every ui-web shard
+# waited for wrangler dev to start (the median, 2026-12-10). Docker keeps a layer by what made it, not by the files beside it
+# or the image's name, so these lines of the Dockerfile built ahead are done when wrangler builds the whole of it. A
+# failure here costs only that head start: wrangler builds them itself.
+layers() {
+  sed '/^COPY /,$d' "$dockerfile" | docker build --platform linux/amd64 --provenance=false --progress=plain - \
+    || echo "::warning::could not build the job container's first layers ahead; wrangler builds them when it starts"
+}
+
 case "${1:-}" in
   key) key "${2:-}" ;;
   prefix) prefix ;;
   load) load ;;
   save) save "${2:-}" ;;
   warm) warm ;;
-  *) echo "usage: ci-docker-images.sh key|prefix|load|save|warm" >&2; exit 2 ;;
+  layers) layers ;;
+  *) echo "usage: ci-docker-images.sh key|prefix|load|save|warm|layers" >&2; exit 2 ;;
 esac

@@ -1,7 +1,7 @@
 import { foldLanguage } from '../src/reducer';
 import { emptyLanguageState } from '../src/state';
 import type { AnyEvent } from '../src/events';
-import { bookOfChapter, chapterNumber, SCOPE_VERSES, unitChapters, unitVerses } from '../src/coverage';
+import { bookOfChapter, SCOPE_VERSES, unitChapters, unitVerses } from '../src/coverage';
 
 /** Coverage counts verses of the canon, so the parse of each unit kind decides what "90% of the Gospels" means. */
 
@@ -29,7 +29,7 @@ describe('unitVerses', () => {
     expect(unitVerses(state, 'h5')).toEqual([]);
   });
   it('lists the chapters a pericope touches', () => {
-    expect(unitChapters(state, 'fia@1/gen-p1').map((c) => [bookOfChapter(c), chapterNumber(c)])).toEqual([[0, 1], [0, 2]]);
+    expect(unitChapters(state, 'fia@1/gen-p1').map((c) => [bookOfChapter(c), c % 1000])).toEqual([[0, 1], [0, 2]]);
   });
 });
 

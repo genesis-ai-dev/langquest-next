@@ -4,10 +4,9 @@ import { CircleHelp, Globe, Pause, StickyNote, TriangleAlert, type LucideIcon } 
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatClock } from '../i18n/format';
-import type { IconName } from '../ui/kit';
 import { when } from '../passage/passageView';
 import { C, TINT } from '../ui/theme';
-import type { StudyMediaKind, StudyResource } from './guides';
+import type { StudyMediaKind } from './guides';
 import type { StudyStepStatus } from './progress';
 
 /** A time in the audio as people read it ("1:14"), in the language's digits. `clock` (study/text.ts) is the stored form. */
@@ -33,10 +32,6 @@ export function mediaKindLabel(kind: StudyMediaKind): string {
     case 'illustration': return t('study.media.illustration');
     case 'video': return t('study.media.video');
   }
-}
-
-export function resourceIcon(r: StudyResource | undefined): IconName {
-  return r?.kind === 'map' ? 'map' : r?.kind === 'term' ? 'book' : 'camera';
 }
 
 /**

@@ -1,6 +1,6 @@
 # 227. Every phone takes everything, unless its person turns off "Hold teammates' recordings"
 
-Date: 2026-11-12 · By: Carl Sauder · Status: accepted
+Date: 2026-11-12 · By: Carl Sauder · Status: partly superseded by 2026-11-30-share-nearby-in-every-header
 
 Reason: Carl chose (2026-11-06) that every event the server has not
 confirmed goes to every phone, viewers too, so any one phone can carry the
@@ -31,3 +31,10 @@ confirms it. Five people recording an hour a day with the row on is 8.7 GB a
 phone a month, which is arithmetic, not a measurement.
 Reverse if: teams in the field run out of room carrying everything, or ask
 for the row to be per language or per role.
+
+Amended (2026-11-30, Carl Sauder): the row is gone. A phone holds teammates'
+recordings unless it wears a cover, as this decision's default had it, with
+nothing to press (`holdsTeammates`): the Share nearby switch is that choice,
+since a phone that shares holds its teammates' work. A choice pressed before
+(`nearbyHold`) is no longer read
+(docs/decisions/2026-11-30-share-nearby-in-every-header.md).

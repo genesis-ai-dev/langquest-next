@@ -4,7 +4,9 @@ import { nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyKeep } f
 import type { NearbyLink } from '../src/nearbyLink';
 import { channelKeysOf } from '../src/nearbyOpening';
 import { filesFingerprint } from '../src/nearbyPartners';
-import { NearbySession, type NearbyFileMoves, type NearbyRole, type NearbySessionOptions, type NearbySessionReport } from '../src/nearbySession';
+import { NearbySession } from '../src/nearbySession';
+import type { NearbySessionOptions } from '../src/nearbySessionOptions';
+import type { NearbyFileMoves, NearbyRole, NearbySessionReport } from '../src/nearbySessionTypes';
 import type { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, type MemoryFiles } from '../src/testing/memoryNearbyLink';
@@ -120,7 +122,7 @@ export type Report = NearbySessionReport;
 import { NearbyRoom, type NearbyRoomEvent, type NearbyRoomFacts, type NearbyRoomKeys, type NearbyRoomOptions } from '../src/nearbyRoom';
 import type { MemoryNearbyAir, MemoryNearbyRadio, MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { NearbyCapabilities } from '../src/nearbyLink';
-import type { NearbyGenerations } from '../src/nearbySession';
+import type { NearbyGenerations } from '../src/nearbySessionTypes';
 
 export const FIND = { rotateMinMs: 240_000, rotateMaxMs: 360_000, scanStartGapMs: 6_000, scanRestartMs: 1_500_000, connectRetries: 2, connectable: 'always' as const };
 
@@ -165,6 +167,10 @@ export function roomFor(
     caps?: Partial<NearbyCapabilities>; knobs?: MemoryRadioKnobs; keys?: NearbyRoomKeys & { direct?: boolean; certOrgSeq?: number }; room?: Partial<NearbyRoomOptions>; orgSeqHere?: number; notesMetForMs?: number;
     /** More for every session the room opens: a copy to give or to take, say. */
     session?: Partial<NearbySessionOptions>;
+    /** Sessions bring up the Wi-Fi the room's `radios` allow, as the app's do, so files move between rooms. */
+    arrange?: boolean;
+    /** While this says so, the room answers a teammate's opening `busy`, as one already in a session does. */
+    busy?: () => boolean;
   } = {}
 ): TestRoom {
   const radio = air.radio(p.who.deviceId, o.caps, o.knobs);
@@ -189,8 +195,10 @@ export function roomFor(
       };
       return sessionFor(p, args.role, args.link, time, {
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
-        older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}), ...(args.onOpened ? { onOpened: args.onOpened } : {}),
-        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}), ...o.session
+        older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
+        ...(args.onOpened ? { onOpened: o.busy ? () => !o.busy!() && args.onOpened!() : args.onOpened } : {}),
+        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
+        ...(o.arrange ? { arrange: { radio, radios: args.radios } } : {}), ...o.session
       });
     },
     ...o.room

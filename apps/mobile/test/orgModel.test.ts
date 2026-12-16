@@ -15,6 +15,13 @@ describe('the organization screens\' refusals, in words', () => {
     expect(sendFailure(403)).toBe(t('org.invite.emailUnavailable'));
     expect(sendFailure(0)).toBe(t('common.tryWhenConnected'));
     expect(sendFailure(500)).toBe(t('org.invite.emailRetry'));
+    expect(sendFailure(502)).toBe(t('org.invite.emailFailed'));
+  });
+
+  it('an address the email service refuses says so, not "try again" (LAN-353)', () => {
+    expect(sendFailure(502, 'email_refused')).toBe(t('org.invite.emailRefused'));
+    expect(t('org.invite.emailRefused')).not.toBe('org.invite.emailRefused');
+    expect(sendFailure(502, 'something_else')).toBe(t('org.invite.emailFailed'));
   });
 
   it('a sign-in code the server would not make', () => {

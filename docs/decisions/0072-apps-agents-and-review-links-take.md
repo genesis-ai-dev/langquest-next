@@ -87,3 +87,10 @@ turning links off also stops links and tokens already out (75).
 
 Amended (2026-10-13, Carl Sauder): an answered "needs changes" no longer
 counts toward `done` (96).
+
+Amended (2026-12-01, Caleb Koster): a token can also change what an admin
+changes in the app (languages, content templates, review flows, reference
+material and key words), under five `manage:` scopes, as the events the app
+already writes, and such a token ends within a year
+(`docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md`). Reviews and
+releases keep the path above.

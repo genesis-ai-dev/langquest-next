@@ -46,7 +46,10 @@ was recorded. A file is named `<passage> - v<version> part <NN> - <recorder> -
 <date> - <first 8 of its hash>.<ext>`. Voice notes (a review's comment, a
 response to suggestions, a note, a reason for setting a step aside, a request's
 note) sit in the same passage folder beside the version they belong to:
-`<passage> - v<version> review <kind> - <person> - <date> - <hash>.m4a`. A
+`<passage> - v<version> review <kind> - <person> - <date> - <hash>.m4a`. The
+part of a name before the date is cut to 60 characters; the date and the hash
+are always whole, and a name that would still match another's, ignoring case,
+gets ` (2)`, ` (3)` and so on. A
 part that several versions share is written once, in the folder of the first
 version that has it; every manifest row says where (`file`). Folder names are
 the book as the language names it, prefixed by its place in the canon so they
@@ -56,8 +59,9 @@ rather than stopping the export.
 
 ### manifest.csv and manifest.json
 
-One row per audio file, including voice notes. `manifest.json` is
-`{format, orgId, exportedAt, rows}` with the same rows.
+One row per audio file, including voice notes, with the columns below in this
+order. `manifest.json` is `{format, orgId, exportedAt, rows}` with the same
+rows, each an object whose keys are the columns, in the same order.
 
 | Column | Meaning |
 | --- | --- |
@@ -87,9 +91,12 @@ One row per audio file, including voice notes. `manifest.json` is
 - `books.csv`: per language and book, passages, recorded, done, shares.
 - `people.csv`: everyone with a role or any work: roles and their scope, the
   languages they work in, versions published, parts recorded, time recorded,
-  reviews given, first and last activity.
+  reviews given, first and last activity. A part counts once, for whoever
+  recorded it, however many versions reuse it; a cleaned part is the part it
+  was cleaned from.
 - `activity-by-month.csv`: per month, language and person: versions
-  published, parts recorded, time recorded, reviews given.
+  published, parts recorded, time recorded, reviews given, counted as
+  `people.csv` counts them.
 - `ledger-by-passage.csv`: per passage: state, versions, the current
   version's parts and length, reviews, first and last publishing, the approved
   version.
@@ -135,5 +142,10 @@ write it. Zip64 is used past 4 GB or 65,535 files, and no one file may pass
 
 `packages/sync/test/orgExport.test.ts` exports a fixture organization and checks
 the manifest against its event log: every audio hash the log names is in it and
-nothing else is. `apps/web/test/orgExports.test.ts` unzips the job's output with
-`unzip -t`, and checks who may ask and that links expire.
+nothing else is. `packages/sync/test/orgExportFull.test.ts` reads every sheet of a
+fuller organization row by row, and checks the manifest's columns against the
+ones this page lists, in its order; every other sheet's columns are those of
+format 1. A column may be added, but renaming or removing one is a new format
+version (decision 206).
+`apps/web/test/orgExports.test.ts` unzips the job's output with `unzip -t`, and
+checks who may ask and that links expire.

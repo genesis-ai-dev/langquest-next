@@ -37,9 +37,12 @@ tags:
 - tapOn: "Invite"
 - assertVisible: "Who are you inviting\\?"
 # Which language comes under the roles, below the fold on a phone.
+# Centred: with the page at its top, a row at its foot sits under the down
+# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
 - scrollUntilVisible:
     element: "${LANG_A}"
     direction: DOWN
+    centerElement: true
 - tapOn: "${LANG_A}"
 # One page (LAN-195): a role's tile shows its code on the same page; a role that checks shows its checks above it, none ticked.
 - scrollUntilVisible:
@@ -104,10 +107,7 @@ tags:
     id: "tab-manage"
 - tapOn:
     id: "tab-me"
-- tapOn: "More settings.*"
-- assertVisible: "No email yet"
-- tapOn:
-    id: "header-back"
+- assertVisible: ".*No email yet.*"
 # Steps 10-12: P-NEW from the Map; the Record step row (it leads with Study: FIA has a guide).
 - tapOn:
     id: "tab-map"
@@ -129,8 +129,6 @@ tags:
     timeout: 30000
 - tapOn:
     id: "record-button"
-# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
-- tapOn: "Done"
 - runFlow:
     when:
       visible: "(?i)Allow|While using the app"
@@ -138,10 +136,12 @@ tags:
       - tapOn: "(?i)Allow|While using the app"
 # Speak, pause, speak: two parts.
 - extendedWaitUntil:
-    visible: "Parts 1–2.*"
+    visible: "Listening for you. 2 parts so far"
     timeout: 30000
 - tapOn:
     id: "record-button"
+# Stop keeps the session open (decision 129): Done leaves it and saves its parts.
+- tapOn: "Done"
 - tapOn:
     id: "publish-button"
 - assertVisible: "(?i)Next check"

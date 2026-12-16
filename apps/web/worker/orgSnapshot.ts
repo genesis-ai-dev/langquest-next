@@ -4,10 +4,11 @@ import { languageInfo, REPORT_VERSION, type OrgReportsResponse, type ReportInput
 import { serviceClient, type Env } from './env';
 import { OrgFolder } from './orgFolder';
 import { AgentOrg, type AgentQuery, type AgentWrite, type OrgAccess } from './agent/org';
+import type { AdminCall } from './agent/admin';
 import type { Grant } from './agent/tokens';
 import type { LinkReviewInput, LinkSpec, ReviewLink } from './agent/view';
 import { WebhookDispatcher } from './agent/dispatch';
-import { receivedTimes, supabaseAgentStore, type WebhookRecord } from './agent/store';
+import { adminStore, receivedTimes, supabaseAgentStore, type WebhookRecord } from './agent/store';
 import { COALESCE_MS } from './agent/webhooks';
 import { readPath } from './blobs';
 import { SqlCache, type SqlStore } from './sqlCache';
@@ -43,6 +44,11 @@ export class OrgSnapshot extends DurableObject<Env> {
 
   async agentWrite(orgId: string, grant: Grant, w: AgentWrite, origin: string) {
     return this.agentFor(orgId, origin).write(grant, w);
+  }
+
+  /** The admin controls (agent/admin.ts): settings, the library and key words, read or changed for a token. */
+  async agentAdmin(orgId: string, grant: Grant, call: AdminCall) {
+    return this.agentFor(orgId, '').admin(grant, call);
   }
 
   async agentSpend(orgId: string, key: string): Promise<boolean> {
@@ -205,7 +211,8 @@ export class OrgSnapshot extends DurableObject<Env> {
         },
         webhooks: this.dispatcherFor(orgId),
         records: (languageId, fresh) => this.readRecords(orgId, languageId, fresh),
-        received: (languageId, keys) => receivedTimes(serviceClient(this.env), orgId, languageId, keys)
+        received: (languageId, keys) => receivedTimes(serviceClient(this.env), orgId, languageId, keys),
+        admin: adminStore(serviceClient(this.env))
       });
     }
     return this.agent;

@@ -145,3 +145,28 @@ Amended (2026-11-18, Carl Sauder): the Sync screen's packages scene is turned on
 Amended (2026-11-20, Carl Sauder): the reversal named above came: people who will be offline for a while want a whole book on their device (LAN-316). The line over a book's passages, which said how many are ready, is now the button that downloads them all, and says how much audio would come before the tap; an outline section has the same button beside its name. It keeps to this decision's rule that a line says only what the device knows (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md).
 
 Amended (2026-11-27, Caleb Koster): the packages scene is back upright on Sync and offline's status card (`TransitScene`), with the belt and both counts; the side strip is gone (docs/decisions/2026-11-27-the-packages-scene-is-back.md).
+
+Amended (2026-12-01, Carl Sauder): the bar no longer says recordings and
+changes. It counts the work people did, by passage, with the sync icon's
+number: "1 passage waiting to upload", "3 passages and 1 other change
+waiting to upload", and how many of the passages are teammates' held here.
+Sync's Uploads fold, its Waiting to upload rows and the packages scene's
+count say the same
+(docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
+
+Amended (2026-12-02, Carl Sauder): a chapter's tile keeps its download
+button, but no longer inside the tile's own button. The tile is one card with
+two buttons side by side: the number opens the chapter, and a strip under
+it, with a ground and a line of its own, is the download button from edge to
+edge, the same round disc in its middle (`ChapterTileView`). Inside the tile,
+the two looked like one, a tap just beside the disc opened the chapter, and
+VoiceOver could not reach the disc. Each part now shows its own press.
+Considered: taking the button off the tiles for a mark, with a chapter kept
+from its passage's own bar or the book's; it would undo this decision's
+button on every tile, and Carl chose to keep it.
+
+Amended (2026-12-03, Caleb Koster): the upload bar is gone. A translator's
+"All uploaded" stayed on the Record page until the screen changed, and Caleb
+said long-term upload status belongs in the header's sync cloud, which
+already shows the same number, the ring while work goes up and offline
+(docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).

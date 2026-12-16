@@ -89,7 +89,7 @@ export async function ownPicture(actorId: string): Promise<number | null> {
   return (await lockPictures(actorId)).mine;
 }
 
-/** Their own pattern, drawn in More settings to turn the lock on or off. */
+/** Their own pattern, drawn on Me to turn the lock on or off. */
 export function checkOwnPattern(actorId: string, dots: readonly number[]): Promise<Checked> {
   return checkPattern(actorId, dots);
 }

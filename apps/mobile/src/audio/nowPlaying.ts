@@ -2,8 +2,8 @@
 // it whichever button started it: its own play button, Play all on the
 // parts card, or the player above a version's parts (Caleb, 2026-10-30:
 // with Play all no one could tell which part was playing, or how far into
-// it). The players that play the parts (useClip, ClipPlayer) say it here as
-// they play; a row reads it for its own part (useNowPlaying).
+// it). The players that play the parts (useClip, and ClipPlayer drawn on it)
+// say it here as they play; a row reads it for its own part (useNowPlaying).
 
 /** Where a recording is: `at` seconds of `length` (0 while not known), and whether it is playing or paused there. */
 export interface Playing { hash: string; at: number; length: number; playing: boolean }

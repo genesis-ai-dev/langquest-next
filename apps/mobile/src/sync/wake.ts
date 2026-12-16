@@ -1,7 +1,7 @@
-import * as Network from 'expo-network';
 import { AppState, Platform } from 'react-native';
 import { stopRequestsInFlight } from '../server/sessionSafeFetch';
 import { wakeOnReconnect } from './networkWake';
+import { onOsNetwork } from './osNetwork';
 
 /**
  * True while one change's listeners run (one task): only the first of them
@@ -19,7 +19,8 @@ function stopOnce(): void {
  * Call `fn` when sync has a reason to try again at once (SyncScheduler
  * `wake`): the app is back on screen (on the web, the tab is shown again),
  * or the network is back: a browser's `online` event, or on a phone the
- * operating system's network state (expo-network, networkWake.ts); or the
+ * operating system's network state (osNetwork.ts, networkWake.ts), heard or
+ * read again when the app comes back in front; or the
  * network went, so the app can say it is offline at once. That lets
  * the offline poll back off to half an hour without a returning signal
  * waiting that long (performance-audit.md, the offline wake interval).
@@ -36,10 +37,7 @@ export function onWake(fn: () => void): () => void {
   // Losing the network wakes it too: the attempt fails at once and the app says
   // "Offline" now, not at the live channel's next timeout (SYNC-002, decision 90).
   if (web) { window.addEventListener('online', changed); window.addEventListener('offline', changed); }
-  const stopNetwork = web ? () => {} : wakeOnReconnect((onSignal) => {
-    const subscription = Network.addNetworkStateListener(onSignal);
-    return () => subscription.remove();
-  }, changed, undefined, undefined, changed);
+  const stopNetwork = web ? () => {} : wakeOnReconnect(onOsNetwork, changed, undefined, undefined, changed);
   return () => {
     app.remove();
     if (web) { window.removeEventListener('online', changed); window.removeEventListener('offline', changed); }

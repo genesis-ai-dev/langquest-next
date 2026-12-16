@@ -7,9 +7,9 @@ import {
 } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { noteChainNames, readChainNames } from '../account/chainNames';
-import { namesNotMembers, withChainNames } from '../account/chainNamesModel';
-import { appBuild } from '../diagnostics/appBuild';
+import { noteChainNames, readChainNames } from './chainNames';
+import { namesNotMembers, withChainNames } from './chainNamesModel';
+import { DEV_LAUNCH } from '../diagnostics/appBuild';
 import { noteExpected } from '../diagnostics/report';
 import type { JoinCode } from '../invites/inviteCode';
 import { joinUri } from '../invites/inviteCode';
@@ -21,16 +21,17 @@ import { savedSession } from '../session/authState';
 import type { LocalPerson } from '../session/localPersonModel';
 import { getStore, holdsUnsent } from '../storage/store';
 import { anyHandOvers } from '../sync/handOver';
-import { askingRecord, copyWholeMark, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
+import { askingRecord, copyWholeMark, joinFilesGot, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
 import { keepGrant, setWhenWhole } from './joinGrant';
-import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch } from './nearbyIdentity.native';
+import { noteJoinList } from './joinList';
+import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyLibraryOf, phoneDocs, phoneLabels } from './nearbyLibrary.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
 import { notesMetOf } from './nearbyModel';
 import { installKey } from '../server/nearbyKey';
 import { nobleSha256, phoneCryptoOf } from './nearbyCryptoModel';
 import type { PhoneRadio } from './nearbyLink.native';
-import { keepChains, nearbyGateFor, nearbyMakerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
+import { keepChains, nearbyGateFor, nearbyMakerFor, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { findKeyFor, nearbyDiagFor, nearbyPiecesFor } from './nearbyRun.native';
 import { certOrgSeqOf, NEARBY_OPEN_FRESH_MS, orgSeqHereOf } from './nearbyRunModel';
 import type { NearbyLanguage } from '../sync/useLanguage';
@@ -46,7 +47,6 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 
 const time = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }) };
 const random = (n: number) => Crypto.getRandomBytes(n);
-const where = (orgId: string, languageId: string) => `${orgId}/${languageId}`;
 
 // ---- what a starting copy reads and writes ---------------------------------------------
 
@@ -92,7 +92,7 @@ export async function phoneNotEmpty(worn = false): Promise<NotEmptyWhy | null> {
 }
 
 /** The newcomer's two clients on this phone's store, and where the copy goes; offline until the person is set. */
-export interface NewcomerClients {
+interface NewcomerClients {
   orgId: string;
   languageId: string;
   org: SyncClient<OrgState>;
@@ -108,7 +108,7 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
   const org = new SyncClient<OrgState>({ materializer: ORG_MATERIALIZER, orgId, streamId: ORG_STREAM, actorId: person.profileId, deviceId, store, transport, newId });
   await org.load('open');
   const nearby = await nearbyMakerFor(orgId, person.profileId);
-  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, build: appBuild(), nearby });
+  const client = new SyncClient({ orgId, streamId: languageId, actorId: person.profileId, deviceId, store, transport, newId, keepOnDisk: true, ...(DEV_LAUNCH ? { build: DEV_LAUNCH } : {}), nearby });
   await client.load('open');
   // The names the copy's members go by, with the person's own, and what the app reads at its first start as them. Those
   // the copy's organization does not list are people let in offline: kept as chain names too, since the server's directory,
@@ -138,19 +138,23 @@ async function newcomerClients(person: LocalPerson, orgId: string, languageId: s
   };
 }
 
-export interface NewcomerHooks {
+interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
-  /** A part of the copy came. */
-  progress(): void;
+  /**
+   * Something moved on the link once let in: `parts`, the parts of the starting copy taken (`copyTaken`), as the
+   * inviter counts those sent; `rest`, the copy is whole and the steps after it run; `files`, the files taken on it
+   * (`joinFilesGot`); `ready`, backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09).
+   */
+  progress(p: { parts: number; rest: boolean; files: number; ready: boolean }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
   onSession?(session: NearbySession | null): void;
 }
 
-export interface NewcomerOutcome {
+interface NewcomerOutcome {
   report: NearbySessionReport | null;
   /** The copy is whole and the person is set: the app starts over as them. */
   ready: boolean;
@@ -165,7 +169,8 @@ export interface NewcomerOutcome {
  * Before that, on the same link, the work newer than the copy and the files follow (2026-11-24,
  * `ownLanguage`); the record is marked as soon as the copy is whole (`copyWhole`), so a phone that
  * dies during those steps sets the person at its next start (`wholeAtStart`). The join is recorded
- * in field diagnostics, queued until the person is set and online.
+ * in field diagnostics, queued until the person is set and online; a join that let nobody in is
+ * recorded by the inviter alone (2026-12-04).
  */
 export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: string, worn: boolean, hooks: NewcomerHooks): Promise<NewcomerOutcome> {
   if (await phoneNotEmpty(worn)) return { report: null, ready: false, why: 'not-empty' };
@@ -203,7 +208,9 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress(); },
+    onProgress: (r) => {
+      if (r.join?.granted) hooks.progress({ parts: r.copyTaken.parts, rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true });
+    },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -213,16 +220,22 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
         // i18n-ignore: the error's message, for diagnostics
         if (!hooks.still() || await phoneNotEmpty(worn)) throw new OfflineError('the join was left');
         const next = await keepGrant(asked, g, {
-          keepLocalPerson, keepChains, keepFindKeys, keepOpenOrgs: keepOpenOrgsFromJoin, seed: (pairs) => AsyncStorage.multiSet(pairs),
+          keepLocalPerson, keepChains, keepFindKeys, keepOpenOrgs: keepOpenOrgsFromJoin,
+          // On, unless the phone wears a cover, whose sharing waits for a press each time (decision 231).
+          ...(worn ? {} : { switchOn: () => pressOpenSwitch(true) }), seed: (pairs) => AsyncStorage.multiSet(pairs),
           // The passages the inviter chose for this person, kept offline so the join brings their recordings (2026-11-25).
-          keepOffline: async (orgId, languageId, unitIds) => keepOfflineUnopened(await getStore(), orgId, languageId, unitIds),
+          keepOffline: async (orgId, languageId, unitIds) => {
+            await keepOfflineUnopened(await getStore(), orgId, languageId, unitIds);
+            // Their download list is still to show, on the Map (docs/offline-content-plan.md section 7).
+            await noteJoinList(orgId, languageId, unitIds);
+          },
           missed: (what) => noteExpected('join', new Error(`the ${what} was not kept`))
         });
         granted = next;
         hooks.granted();
         clients = await newcomerClients(next, g.orgId, g.languageId);
         // The inviter is met here: where this phone may share while LangQuest is open, by the grant's word, the day is noted (2026-11-24).
-        const notesMet = notesMetOf({ feature: g.features.includes('nearby_open'), switchOn: await nearbyOpenSwitch(), worn });
+        const notesMet = notesMetOf({ feature: g.features.includes('nearby'), switchOn: await nearbyOpenSwitch(), worn });
         return {
           target: clients.target, keep: nearbyKeepOf(clients.language.client, { orgId: g.orgId, streamId: g.languageId }),
           ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {})
@@ -259,9 +272,10 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     // Closed before the person is set: the app opens the language as them from here.
     (own as OwnLanguage | null)?.close();
     own = null;
-    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14).
+    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14). A newcomer never let in
+    // has no organization to file it under and no person to send it, so it writes none: the inviter's record says why (2026-12-04).
     const where = clients as NewcomerClients | null;
-    nearbyDiagFor(where?.orgId ?? '', where?.languageId ?? '')(sessionDiagOf(report, Date.now() - began, 'join'));
+    if (where && report.join?.granted) nearbyDiagFor(where.orgId, where.languageId)(sessionDiagOf(report, Date.now() - began, 'join'));
     // Whoever a checked chain named in the steps after the copy, people let in offline whose work came, by name (review item 12).
     const named = granted as LocalPerson | null;
     if (named && report.names.length > 0) await noteChainNames(named.profileId, report.names).catch((x: unknown) => noteExpected('join: chain names', x));
@@ -301,7 +315,7 @@ async function ownLanguage(person: LocalPerson, clients: NewcomerClients): Promi
   const session = await LanguageSession.open({
     orgId, languageId, actorId, deviceId, store: platform.store, files: platform.files, transport: offlineTransport(),
     upload: none, download: none, budget: platform.budget, limits: platform.limits, isDeferred: platform.isDeferred,
-    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, build: platform.build
+    client: { ...platform.client, nearby }, ...near, keepOnDisk: true, ...(platform.build ? { build: platform.build } : {})
   });
   const moves = session.nearbyMoves();
   if (!moves) {
@@ -344,7 +358,7 @@ export function finishUnfinished(person: LocalPerson, whole: boolean): Promise<b
 
 // ---- the inviter -------------------------------------------------------------------------
 
-export interface InviterHooks {
+interface InviterHooks {
   /** The code is up until `until`; `onGiveGroup` when it runs on Give the app's group, whose server also hands it to the new phone. */
   showing(uri: string, until: number, onGiveGroup: boolean): void;
   connected(): void;
@@ -356,7 +370,7 @@ export interface InviterHooks {
   still(): boolean;
 }
 
-export type InviterOutcome = { report: NearbySessionReport | null; why?: 'expired' | 'no-certificate' | 'stopped' | 'failed' };
+type InviterOutcome = { report: NearbySessionReport | null; why?: 'expired' | 'no-certificate' | 'stopped' | 'failed' };
 
 /** Whether this code runs on Give the app's group: a session serves and this build hosts there; a phone that cannot say hosts its own. */
 async function onGiveGroup(radio: PhoneRadio): Promise<boolean> {
@@ -377,7 +391,7 @@ function stopGiveApp(radio: PhoneRadio): Promise<void> {
  * one-time secret and a pin on this phone's opening, no pass or key), take the first link and only
  * it, run the session as the inviter under this person's pass, and serve the starting copy over it,
  * then, after a whole copy, the ordinary steps (2026-11-24): this phone's newer work, the work it
- * carries and the files. The join counts as a meeting and is recorded in field diagnostics.
+ * carries and the files. The join notes the day met, as a tapped share does, and is recorded in field diagnostics.
  * A code nobody used dies at `codeMs`, and at once when `stopped` settles (the person stopped or
  * left). The radio and the group come down whatever happens.
  *
@@ -420,6 +434,10 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
   const findKey = await findKeyFor(o.actorId, o.orgId, o.languageId);
   if (!got.ok || !findKey) return { report: null, why: 'no-certificate' };
   const { crypto, chain, deviceId, signer } = got.pieces;
+  // The library files of the work the new person was given, as this phone's kept passages know them (2026-12-09).
+  const keptLibrary = o.kept?.length
+    ? await import('./nearbyLibraryNeeds.native').then((m) => m.libraryKeysOf(o.kept!)).catch((e: unknown) => { noteExpected('let in: work library', e); return new Set<string>(); })
+    : new Set<string>();
   if (!hooks.still()) return { report: null, why: 'stopped' };
   const secret = random(16);
   const drawn = drawOpening(crypto);
@@ -464,7 +482,8 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     const [revoked, gate, openOrgs, switchOn] = await Promise.all([readRevoked(o.orgId), nearbyGateFor(o.orgId, o.org, orgSeqHere), nearbyOpenOrgs(o.actorId), nearbyOpenSwitch()]);
     const certOrgSeq = certOrgSeqOf(chain);
     const sharesOpen = openOrgs.has(o.orgId);
-    // Where this phone may share while LangQuest is open, the join is a meeting, as Share nearby's are (decision 230 as amended).
+    // Where this phone may share while LangQuest is open, the join notes the day met, as a share tapped for on Share nearby does
+    // (decision 230 as amended, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
     const notesMet = notesMetOf({ feature: sharesOpen, switchOn, worn: o.worn });
     const { moves } = o.language;
     const session = new NearbySession({
@@ -479,10 +498,13 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
       ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {}),
       join: {
         as: 'inviter', pass: o.pass, discovery: { key: findKey.key, gen: findKey.gen, floor: findKey.floor },
-        // What this phone last heard the server say of the organization, so the newcomer shares while open as this phone does.
-        features: sharesOpen ? ['nearby', 'nearby_join', 'nearby_open'] : ['nearby', 'nearby_join'],
-        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+        // Both are on, or this phone could not let anyone in (letInModel.ts); never `nearby_open`, which an older build would
+        // read as sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+        features: ['nearby', 'nearby_join'],
+        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md),
+        // and its guides' files and chapters, the only library files this phone offers on the join besides key words (2026-12-09).
         ...(o.kept?.length ? { kept: o.kept } : {}),
+        keptLibrary,
         // The role was chosen before the code was shown; the tap only says yes or no.
         tap: async (who) => ((await hooks.tap({ name: who.name, profileId: who.profileId, pictures: who.pictures })) ? o.roleId : null),
         // On the clock Hello checks with, as the session that signs the link does (`nearbyHelloNow`).
@@ -501,9 +523,4 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     offRefused();
     await hosted.takeDown().catch((e: unknown) => noteExpected('let in: take down', e));
   }
-}
-
-/** Has this person a chain for the organization at all? Let someone in signs with it. */
-export async function holdsChain(actorId: string, orgId: string): Promise<boolean> {
-  return !!(await readChains(actorId))[orgId];
 }

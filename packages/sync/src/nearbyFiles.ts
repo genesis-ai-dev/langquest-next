@@ -9,7 +9,7 @@ import type { LanguageSessionOptions } from './languageSession';
 import { nearbyKeepOf } from './nearbyKeep';
 import type { NearbyMarks } from './nearbyMarks';
 import { filesFingerprint } from './nearbyPartners';
-import type { NearbyFileMoves, NearbyFetchJob } from './nearbySession';
+import type { NearbyFileMoves, NearbyFetchJob } from './nearbySessionTypes';
 import type { SyncClient } from './syncClient';
 import { TransferWorker } from './transferWorker';
 import { OfflineError } from './types';
@@ -26,6 +26,16 @@ import { OfflineError } from './types';
  * backup, or with the row off. Nothing here ever lists a file with no mark, so this person's own
  * unsent work, and another person's on a shared phone, are never among them.
  */
+
+/** Of these, each one's size where `sizeOf` knows it, and is more than nothing. */
+function sizesOf(keys: readonly string[], sizeOf: (key: string) => number | null | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const k of keys) {
+    const n = sizeOf(k);
+    if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) out.set(k, n);
+  }
+  return out;
+}
 
 /** The app's half of a nearby file move (the `fetchFile` argument beside `upload` and `download`). The native write arrives with the radios. */
 export interface NearbyFetchFile {
@@ -49,16 +59,33 @@ export interface NearbyFetchFile {
 export interface NearbyStudyLinks {
   /** Of these addresses, the ones whose file is here. */
   held(urls: readonly string[]): string[];
-  /** Of these addresses, the ones whose file is not here: those a kept passage needs first. */
-  lacking(urls: readonly string[]): string[];
+  /**
+   * Of these addresses, the ones whose file is not here that a kept passage needs (2026-12-09). `join`: a newcomer's on
+   * its join, from an inviter that offered only its work's (`join-work-set`): every one not here, which `stage` then
+   * takes as a kept passage's.
+   */
+  lacking(urls: readonly string[], o?: { join?: boolean }): string[];
   /** Where to read one to serve it. */
   serve(url: string): { uri: string; size: number } | null;
+  /** The size of the file here under this address; undefined when it is not here or cannot be read. */
+  sizeOf?(url: string): number | undefined;
   /** Where one lands, or null when it would leave too little room, or overrun the room kept for files no kept passage needs. */
   stage(url: string): { stagingUri: string; maxBytes: number; minFreeBytes: number } | null;
   /** It came: take it under its address, to be fetched again once online. */
   adopt(url: string, stagingUri: string, size: number): Promise<void>;
+  /**
+   * The radio refused one as bigger than `stage`'s `maxBytes` (2026-12-02). True when that was the room left, which then
+   * takes no more until a session works it out again (`lacking`); false when it is over the most a teammate's file may be.
+   */
+  tooBig?(url: string): boolean;
   /** Whether any of these addresses a kept passage needs is not here (review P3). */
   neededLacking?(urls: readonly string[]): boolean;
+  /** The addresses kept passages need whose file is not here (2026-12-01): a teammate that said it holds one is worth a session. */
+  neededMissing?(): readonly string[];
+  /** Of these addresses, those not here whose source refused them (403 or 404), and when by this phone's clock (2026-12-01). */
+  refused?(urls: readonly string[]): readonly { url: string; at: number }[];
+  /** A teammate's phone said these addresses' source refused them: no teammate will bring them, so they stop counting as to come (2026-12-01). */
+  noteRefused?(refused: readonly { url: string; at: number }[]): void;
 }
 
 /** What the phone gives once per person and organization. */
@@ -90,6 +117,14 @@ export interface NearbyFilesPlatform {
    */
   sourceAudioWanted?(): ReadonlySet<string>;
   /**
+   * On a newcomer's join, the kinds of library file the person chose to bring (docs/offline-content-plan.md section 7):
+   * `guides` (a guide's pictures and recordings, by hash or by address), `bible-audio` (a source's chapters),
+   * `helps` (a key-word list's audio) and `videos` (a film's phone copy and still picture). A kind it says no to
+   * waits for the person's download list. Absent, the join takes every file of the work it was given, as before
+   * 2026-12-11.
+   */
+  joinIncludes?(): (type: 'guides' | 'bible-audio' | 'helps' | 'videos') => boolean;
+  /**
    * The team guide files this phone's kept passages need, by hash (the app's guide files ahead):
    * asked for before other library files, and the only ones a phone under a cover takes
    * (2026-11-24 review, item 20). Absent, none is known by passage.
@@ -102,6 +137,17 @@ export interface NearbyFilesPlatform {
    * (2026-11-24 review, item 24). Null while it cannot say, and absent, no library file is spare.
    */
   libraryFilesKept?(): ReadonlySet<string> | null;
+  /**
+   * The passages of this language the person asked to save from a teammate's phone now, on the Map (2026-11-30): their
+   * files go first in a session with any teammate, outside its limit of file bytes. Absent or empty, none.
+   */
+  asked?(orgId: string, languageId: string): ReadonlySet<string>;
+  /**
+   * The library files those passages lack, by the key a session names each by (a file's hash, an address's SHA-256):
+   * first too, and outside the limit, so a book saved from a teammate's phone brings its study files and reference audio
+   * with its recordings (docs/book-download-plan.md, 2026-12-01). Absent or empty, none.
+   */
+  askedLibrary?(orgId: string, languageId: string): ReadonlySet<string>;
 }
 
 /**
@@ -118,7 +164,7 @@ export interface NearbyFilesPort {
   readonly client: Pick<SyncClient, 'getState' | 'passageLines' | 'nearbyMeta' | 'writeNearbyMeta'>;
   readonly plan: Pick<LanguageFiles, 'plan' | 'sizeOf'>;
   /** The passages kept offline: asked of this person, worked in, or chosen. */
-  scope(): Promise<Set<string>>;
+  scope(): Promise<ReadonlySet<string>>;
   /** Level 1 for the scope now: files the server still has that no kept passage needs, largest first. */
   level1(): Promise<{ hash: string; format: string }[]>;
   closed(): boolean;
@@ -158,11 +204,21 @@ export type NearbyFilesMaker = (port: NearbyFilesPort) => NearbyFilesPart | null
 /** Confirmed events read at once when looking for what names a teammate's file. */
 const NAMED_PAGE = 500;
 
+/**
+ * How often, at most, files landing are counted again (2026-12-11). A count asks the store about every teammate's file
+ * here, so one for each of a session's thousand files made the thousandth ask about a thousand.
+ */
+const RECOUNT_MS = 1_000;
+
 /** With the row's choice not known yet, a phone asks as it would with the row off, and sheds nothing. */
 const UNKNOWN_CHOICE: HoldChoice = { hold: false, reviewWindow: 5 };
 
-/** One file at a time on a link; a dropped link ends the job, so backoff matters only across jobs. */
-const NEARBY_WORKER = { concurrency: 1, backoffMs: [5_000, 30_000], graceMs: 0, debounceMs: 0, tickMs: 60_000 } as const;
+/**
+ * Three files asked for at once (2026-12-11): the teammate sends one after another, so while one is
+ * moving the next two are already asked for, and the link has no round trip to wait out between
+ * files. A dropped link ends the job, so backoff matters only across jobs.
+ */
+const NEARBY_WORKER = { concurrency: 3, backoffMs: [5_000, 30_000], graceMs: 0, debounceMs: 0, tickMs: 60_000 } as const;
 
 export function nearbyFiles(platform: NearbyFilesPlatform): NearbyFilesMaker {
   return (port) => (port.o.fetchFile ? new LanguageNearbyFiles(platform, port, port.o.fetchFile) : null);
@@ -176,6 +232,10 @@ interface Job extends NearbyFetchJob {
   short: number;
   /** Files of the list not here when it came and not tried yet: none left finishes the job, with no walk of the list (review P10). */
   left: number;
+  /** Files asked for and not landed yet, with the room each is to take: the job ends only once none is. */
+  readonly moving: Map<string, number>;
+  /** Stopped, or out of room: no more files are asked for, and the job ends as the last one asked for lands. */
+  over: boolean;
   finish(error?: unknown): void;
 }
 
@@ -188,6 +248,11 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   /** Every file a confirmed event here names, by hash, read forward by `serverSeq` from `namedSeq`. */
   private readonly named = new Map<string, string>();
   private namedSeq = 0;
+  /** The recount `changed` asked for, while one waits or runs. */
+  private recounting: ReturnType<typeof setTimeout> | true | null = null;
+  private changedSince = false;
+  /** The last file of those taken one at a time (`oneAtATime`). */
+  private lastAlone: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly platform: NearbyFilesPlatform, private readonly port: NearbyFilesPort, private readonly fetchFile: NearbyFetchFile) {
     const { isDeferred } = port.o;
@@ -214,6 +279,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
 
   stop(): void {
     this.worker.stop();
+    if (this.recounting !== null && this.recounting !== true) clearTimeout(this.recounting);
+    this.recounting = null;
     this.job?.finish(new OfflineError('the language closed'));
   }
 
@@ -248,11 +315,23 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     return [...this.all.values()].filter((m) => m.languageId === this.languageId);
   }
 
-  /** Marks or files moved: "Holding N" and this person's own count again. */
+  /** Marks or files moved: "Holding N" and this person's own count again, soon, and once for however many moved meanwhile. */
   private changed(): void {
     if (this.port.closed()) return;
-    void this.holding().then((n) => this.port.holding(n)).catch(() => {});
+    this.changedSince = true;
+    if (this.recounting === null) this.recounting = setTimeout(() => void this.recount(), RECOUNT_MS);
+  }
+
+  private async recount(): Promise<void> {
+    this.recounting = true;
+    this.changedSince = false;
     this.port.nudge();
+    try {
+      const n = await this.holding();
+      if (!this.port.closed()) this.port.holding(n);
+    } catch { /* disk queries can fail on some devices; the next file to land counts again */ }
+    this.recounting = null;
+    if (this.changedSince) this.changed();
   }
 
   /**
@@ -455,21 +534,48 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     const job = this.job;
     if (!job) return [];
     const present = this.here();
-    const left = job.list.filter((f) => !job.tried.has(f.hash) && !present.has(f.hash));
+    const left = [...job.byHash.values()].filter((f) => !job.tried.has(f.hash) && !present.has(f.hash));
     if (left.length === 0 || !job.linkUp()) {
-      job.finish();
+      this.noMore(job);
       return [];
     }
     return left.map((f) => ({ hash: f.hash, format: f.format as BlobRef['format'], unitId: '' }));
   }
 
+  /** The job asks for no more files, and ends once those asked for have landed or failed. */
+  private noMore(job: Job): void {
+    job.over = true;
+    if (job.moving.size === 0) job.finish();
+  }
+
   private async fetchOne(ref: BlobRef): Promise<void> {
     const job = this.job;
     const file = job?.byHash.get(ref.hash);
-    if (!job || !file) return;
-    if (job.stop(file)) { job.finish(); return; }
+    if (!job || !file || job.over) return;
+    if (job.stop(file)) { this.noMore(job); return; }
     if (!job.tried.has(file.hash)) job.left -= 1;
     job.tried.add(file.hash);
+    job.moving.set(file.hash, this.port.plan.sizeOf(file.hash) ?? 0);
+    let failed: unknown;
+    try {
+      await (this.sharesRoom(file) ? this.oneAtATime(() => this.move(job, file)) : this.move(job, file));
+    } catch (err) {
+      failed = err ?? new OfflineError('the link dropped');
+    }
+    job.moving.delete(file.hash);
+    if (failed !== undefined) {
+      job.finish(failed);
+      throw failed instanceof Error ? failed : new OfflineError('the link dropped');
+    }
+    // Counted down, not the list walked again after every file: a session of thousands of files did that thousands of times.
+    // Not over while another is on its way, or waits its turn (`oneAtATime`).
+    if (job.moving.size === 0 && (job.over || job.left <= 0)) job.finish();
+  }
+
+  /** One file, from making room for it to its landing. Rejects only when the link went. */
+  private async move(job: Job, file: WantedFile): Promise<void> {
+    // The job ended while this one waited for another to land.
+    if (this.job !== job || job.over) return;
     let stage: Awaited<ReturnType<NearbyFileMoves['fetchFile']>>;
     try {
       stage = await this.stage(file);
@@ -483,17 +589,25 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     }
     if (!stage) {
       job.noRoom = true;
-      job.finish();
+      this.noMore(job);
       return;
     }
-    try {
-      await job.fetch(file, stage);
-    } catch (err) {
-      job.finish(err);
-      throw err instanceof Error ? err : new OfflineError('the link dropped');
-    }
-    // Counted down, not the list walked again after every file: a session of thousands of files did that thousands of times.
-    if (job.left <= 0) job.finish();
+    await job.fetch(file, stage);
+  }
+
+  /**
+   * Files named by address, and library files no kept passage needs, share room counted down as
+   * each lands (`librarySpareLeft`, the study folder's): two at once could each be told the same
+   * room was left, so they come one at a time.
+   */
+  private sharesRoom(file: WantedFile): boolean {
+    return file.group === 'link' || (file.group === 'reference' && !this.libraryNeeded(file.hash));
+  }
+
+  private oneAtATime(move: () => Promise<void>): Promise<void> {
+    const turn = this.lastAlone.then(move);
+    this.lastAlone = turn.catch(() => undefined);
+    return turn;
   }
 
   /**
@@ -521,7 +635,10 @@ class LanguageNearbyFiles implements NearbyFilesPart {
       if (!stagingUri) throw new Error('not a file name this store makes');
       return { stagingUri, maxBytes, minFreeBytes: limits.minFreeBytes };
     }
-    const reserve = this.port.plan.sizeOf(file.hash) ?? 0;
+    // Room for this one and for those still landing, since none of theirs may be written yet.
+    let landing = 0;
+    for (const [hash, size] of this.job?.moving ?? []) if (hash !== file.hash) landing += size;
+    const reserve = (this.port.plan.sizeOf(file.hash) ?? 0) + landing;
     // With room to spare, nothing is worked out to free (review P11): level 1 is a query over the language's files, once a file.
     const before = fetchFile.freeBytes();
     const ample = before !== null && before - reserve >= 2 * limits.minFreeBytes;
@@ -533,9 +650,16 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     return { stagingUri, maxBytes: MAX_FILE_BYTES, minFreeBytes: limits.minFreeBytes };
   }
 
-  /** Does a kept passage of this phone want this library file: its guide's, or a source chapter it lacks? */
+  /**
+   * The files of the work an inviter gave this newcomer on its join (`lacking`'s `join`), worked out once its session's
+   * step 7 begins; null in any other session.
+   */
+  private joinWork: ReadonlySet<string> | null = null;
+
+  /** Does a kept passage of this phone want this library file: its guide's, a source chapter it lacks, or its join's work's? */
   private libraryNeeded(hash: string): boolean {
-    return (this.platform.guideFilesWanted?.().has(hash) ?? false) || (this.platform.sourceAudioWanted?.().has(hash) ?? false);
+    return (this.platform.guideFilesWanted?.().has(hash) ?? false) || (this.platform.sourceAudioWanted?.().has(hash) ?? false)
+      || (this.joinWork?.has(hash) ?? false);
   }
 
   /** Library files here no kept passage needs (`libraryFilesKept`), to go before teammates' recordings; none while that cannot be said. */
@@ -554,10 +678,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private async librarySpareLeft(): Promise<number | null> {
     if (this.spareLeft === undefined) {
       if (!this.platform.libraryFilesKept?.()) this.spareLeft = null;
-      else {
-        const sizes = this.files.sizes();
-        this.spareLeft = LIBRARY_SPARE_BYTES - (await this.librarySpare()).reduce((n, f) => n + (sizes.get(f.hash) ?? 0), 0);
-      }
+      // Each by `sizeOf`: just after a phone starts, `sizes` lacks some, and this is worked out once a session.
+      else this.spareLeft = LIBRARY_SPARE_BYTES - (await this.librarySpare()).reduce((n, f) => n + (this.files.sizeOf(f.hash) ?? 0), 0);
     }
     return this.spareLeft;
   }
@@ -565,8 +687,12 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private linksOf(links: NearbyStudyLinks): NonNullable<NonNullable<NearbyFileMoves['reference']>['links']> {
     return {
       held: async (urls) => links.held(urls),
-      lacking: async (urls) => links.lacking(urls),
-      serve: async (url) => links.serve(url)
+      // On a join, a guide's files by address come only when the person chose guides (`joinIncludes`).
+      lacking: async (urls, o) => (o?.join && this.platform.joinIncludes && !this.platform.joinIncludes()('guides') ? [] : links.lacking(urls, o)),
+      serve: async (url) => links.serve(url),
+      ...(links.sizeOf ? { sizes: async (urls: readonly string[]) => sizesOf(urls, (u) => links.sizeOf!(u)) } : {}),
+      ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
+      ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
     };
   }
 
@@ -645,6 +771,16 @@ class LanguageNearbyFiles implements NearbyFilesPart {
         this.changed();
       },
       discard: (stagingUri) => fetchFile.discard(stagingUri),
+      // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask.
+      tooBig: async (file) => {
+        if (file.group === 'link') return file.url ? this.platform.studyLinks?.tooBig?.(file.url) ?? false : false;
+        if (file.group !== 'reference' || this.libraryNeeded(file.hash)) return false;
+        // Only when the room left, not the most any file may be, was what it went over.
+        const left = await this.librarySpareLeft();
+        if (left === null || left >= MAX_FILE_BYTES) return false;
+        this.spareLeft = 0;
+        return true;
+      },
       held: async () => {
         const present = [...this.here()];
         const plan = await port.plan.plan({ hashes: present });
@@ -652,6 +788,43 @@ class LanguageNearbyFiles implements NearbyFilesPart {
       },
       // What this phone holds now, for the room: a file gained since two teammates finished makes them meet again (2026-11-25).
       fingerprint: () => filesFingerprint(this.here()),
+      // The passages whose own recordings are all here, at least one, for a teammate's Map (`units-held`, 2026-11-30).
+      unitsHeld: async () => {
+        const units = Object.keys(port.client.getState().units);
+        const plan = await port.plan.plan({ units });
+        const present = this.here();
+        return units.filter((unitId) => {
+          const own = plan.idx.own.get(unitId);
+          return !!own && own.length > 0 && own.every((hash) => present.has(hash));
+        }).sort();
+      },
+      // The passages kept here whose own recordings are not all here: a teammate holding them whole is worth a session (2026-11-30).
+      keptLacking: async () => {
+        const units = await port.scope();
+        if (units.size === 0) return [];
+        const plan = await port.plan.plan({ units });
+        const present = this.here();
+        return [...units].filter((unitId) => {
+          const own = plan.idx.own.get(unitId);
+          return !!own && own.length > 0 && !own.every((hash) => present.has(hash));
+        }).sort();
+      },
+      // The library files kept passages need and lack, by hash and by address: a teammate that said it holds one is worth a session (2026-12-01).
+      libraryLacking: async () => {
+        const present = this.here();
+        const byHash = new Set([...(this.platform.guideFilesWanted?.() ?? []), ...(this.platform.sourceAudioWanted?.() ?? [])]);
+        return {
+          files: [...byHash].filter((hash) => !present.has(hash)).sort(),
+          links: [...(this.platform.studyLinks?.neededMissing?.() ?? [])].sort()
+        };
+      },
+      // The files of the passages the person asked to save now, with what they inherit, as keeping them offline wants them (2026-11-30).
+      asked: async () => {
+        const units = this.platform.asked?.(port.o.orgId, port.o.languageId);
+        const library = this.platform.askedLibrary?.(port.o.orgId, port.o.languageId) ?? new Set<string>();
+        if (!units || units.size === 0) return new Set(library);
+        return new Set([...forScope(await port.plan.plan({ units }), new Set(units)).needed, ...library]);
+      },
       holds: () => this.choice()?.hold === true,
       shed: (holdings) => this.shed(holdings),
       take: (job) => this.take(job),
@@ -662,16 +835,32 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           this.heldNow = new Set(held);
           return held;
         },
-        lacking: (wanted: readonly LibraryFile[]) => {
+        lacking: (wanted: readonly LibraryFile[], o?: { join?: boolean }) => {
           const present = this.here();
           const sources = this.platform.sourceAudioWanted?.() ?? new Set<string>();
           const guides = this.platform.guideFilesWanted?.() ?? new Set<string>();
           // A new session works out the spare room again.
           this.spareLeft = undefined;
-          // A source's chapter only when a kept passage wants it. A phone under a cover takes only its kept
-          // passages' guide files and chapters, so a search finds no more than its own work asks for.
+          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it the person
+          // chose, and the work's files as its kept passages' (no spare room), since the app has not yet worked out what
+          // they need.
+          if (o?.join) {
+            // Only the kinds the person chose to bring (2026-12-11): the rest wait for their download's list.
+            const includes = this.platform.joinIncludes?.();
+            const typeOf = (f: LibraryFile) => (f.kind === 'source' ? 'bible-audio' : f.kind === 'words' ? 'helps' : f.kind === 'film' ? 'videos' : 'guides');
+            const missing = wanted.filter((f) => !present.has(f.hash) && (!includes || includes(typeOf(f))));
+            this.joinWork = new Set(missing.filter((f) => f.kind !== 'words').map((f) => f.hash));
+            return missing;
+          }
+          this.joinWork = null;
+          // A guide's file only when a kept passage of this phone's needs it, on every phone (Carl, 2026-12-09: a phone
+          // that keeps one book is not filled with the others' guides); a source's chapter only when one wants it; a
+          // key-word list's audio within the spare room, or as a kept passage's file when its download wants it
+          // (2026-12-11), and under a cover only then, so a search finds no more than its own work asks for. A film's
+          // phone copy and still picture (2026-12-11) only when a kept passage's download wants them, as a guide's file.
           const worn = this.platform.worn?.() === true;
-          const missing = wanted.filter((f) => !present.has(f.hash) && (f.kind === 'source' ? sources.has(f.hash) : !worn || guides.has(f.hash)));
+          const takes = (f: LibraryFile) => (f.kind === 'source' ? sources.has(f.hash) : f.kind === 'words' ? !worn || guides.has(f.hash) : guides.has(f.hash));
+          const missing = wanted.filter((f) => !present.has(f.hash) && takes(f));
           // What kept passages' guides need first (2026-11-24 review, item 20).
           return [...missing.filter((f) => guides.has(f.hash)), ...missing.filter((f) => !guides.has(f.hash))];
         },
@@ -686,6 +875,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const uri = fetchFile.uriOf({ hash: file.hash, format: files.formatOf(file.hash) ?? file.format });
           return uri ? { uri, size: files.sizeOf(file.hash) ?? 0 } : null;
         },
+        // Each held file's size from the language's file index, as `serve` says it (`lib-held-sizes`, 2026-12-16).
+        sizes: async (hashes) => sizesOf(hashes, (h) => files.sizeOf(h)),
         ...(this.platform.studyLinks ? { links: this.linksOf(this.platform.studyLinks) } : {})
       }
     };
@@ -704,6 +895,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
         noRoom: false,
         short: 0,
         left: [...byHash.keys()].filter((h) => !present.has(h)).length,
+        moving: new Map(),
+        over: false,
         finish: (error) => {
           if (this.job !== job) return;
           this.job = null;

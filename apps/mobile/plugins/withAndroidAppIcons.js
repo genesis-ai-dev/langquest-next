@@ -1,5 +1,5 @@
 // The Android side of a phone's disguise (decisions.md 171, amended
-// 2026-11-03 and 2026-11-05): expo-alternate-app-icons on Android only, and
+// 2026-11-03, 2026-11-05 and 2026-12-09): expo-alternate-app-icons on Android only, and
 // what it leaves out. Apple refused iPhone builds for the calculator and
 // notepad icons (App Review Guideline 2.5.19) and asked for the feature and
 // all its code to go, so an iPhone build has none of it: not the icons, not
@@ -11,17 +11,27 @@
 //
 // It runs, in this order:
 //   1. The package's two Android steps, as its own plugin does: the adaptive
-//      icons, then one <activity-alias> per icon (".MainActivityCalculator1")
-//      with only the launcher filter and app.json's intent filters. Its iOS
-//      steps, which would put the icons in the iPhone app, are left out.
+//      icons, then the launcher entries. Since version 9 the home screen's
+//      icon is not .MainActivity's: .MainActivityDefault, on from the start,
+//      is LangQuest's own icon, and one <activity-alias> per disguise
+//      (".MainActivityCalculator1"), off until chosen, is the disguise's;
+//      choosing one turns every other entry off. .MainActivity itself is
+//      never turned off. Its iOS steps, which would put the icons in the
+//      iPhone app, are left out.
 //   2. A name under each icon: "Calculator" or "Notes" in the phone's
 //      language, from `native.calculator` and `native.notes` in
 //      src/disguise/i18n, written as string resources.
-//   3. Links. While a disguise is on, .MainActivity is turned off, so a link
-//      filter that only it holds stops opening the app: the app's own scheme
-//      (langquestnext://invite, Scan a code's paste) and the dev client's.
-//      Every VIEW filter of .MainActivity is copied onto each alias.
+//   3. Links only on .MainActivity. The package gives every entry app.json's
+//      intent filters too, but .MainActivity, which is always on, holds them
+//      (with the app's own scheme, langquestnext://invite, and the dev
+//      client's). A link two of the app's entries answer opens a chooser,
+//      which on a disguised phone names LangQuest, so each entry keeps only
+//      its launcher filter. (Version 8 turned .MainActivity off while a
+//      disguise was on, and copied its links onto each alias instead.)
 // A manifest mod added later runs earlier, so steps 2 and 3 are added first.
+// A phone disguised under version 8 keeps .MainActivity off through the
+// update, and gains LangQuest's own icon beside the disguise's:
+// modules/disguise-launcher puts that right as the update lands.
 const fs = require('fs');
 const path = require('path');
 const { AndroidConfig, withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
@@ -66,19 +76,19 @@ function withLabelStrings(config) {
   }]);
 }
 
-const isView = (filter) => (filter.action ?? []).some((a) => a.$['android:name'] === 'android.intent.action.VIEW');
+const isLauncher = (filter) =>
+  (filter.action ?? []).some((a) => a.$['android:name'] === 'android.intent.action.MAIN')
+  && (filter.category ?? []).some((c) => c.$['android:name'] === 'android.intent.category.LAUNCHER');
 
-function withAliasLabelsAndLinks(config) {
+function withAliasLabelsAndLauncherOnly(config) {
   return withAndroidManifest(config, (c) => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults);
-    const main = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults);
-    const links = (main['intent-filter'] ?? []).filter(isView);
     for (const alias of app['activity-alias'] ?? []) {
       const name = alias.$['android:name'] ?? '';
+      if (!/^\.MainActivity[A-Z]/.test(name)) continue;
+      alias['intent-filter'] = (alias['intent-filter'] ?? []).filter(isLauncher);
       const kind = /^\.MainActivityCalculator\d+$/.test(name) ? 'calculator' : /^\.MainActivityNotes\d+$/.test(name) ? 'notes' : null;
-      if (!kind) continue;
-      alias.$['android:label'] = `@string/disguise_${kind}`;
-      alias['intent-filter'] = [...(alias['intent-filter'] ?? []).filter((f) => !isView(f)), ...links];
+      if (kind) alias.$['android:label'] = `@string/disguise_${kind}`;
     }
     return c;
   });
@@ -86,7 +96,7 @@ function withAliasLabelsAndLinks(config) {
 
 /** @param {import('expo/config').ExpoConfig} config */
 module.exports = (config) => {
-  const labelled = withAliasLabelsAndLinks(withLabelStrings(config));
+  const labelled = withAliasLabelsAndLauncherOnly(withLabelStrings(config));
   return withAndroidManifestUpdate(withAdaptiveIconsGenerator(labelled, ICONS), ICONS.map((icon) => icon.name));
 };
 module.exports.ICONS = ICONS;

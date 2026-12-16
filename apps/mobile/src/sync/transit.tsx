@@ -4,19 +4,17 @@
 // wave that says something is moving; and a passage's recordings as boxes
 // that turn green as they go up. Motion is transforms and opacity on the
 // native driver, and stops under reduce motion.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { Ico } from '../ui/kit';
 import { Text } from '../ui/text';
 import { useReduceMotion } from '../ui/useReduceMotion';
-import { C, onColor, TINT } from '../ui/theme';
+import { C, onColor } from '../ui/theme';
 import { touches } from '../ui/touches';
 
 /**
- * Three chevrons lit one after another in the direction of travel: in the
- * upload bar while recordings go up, and in a download button while a
- * passage comes down.
+ * Three chevrons lit one after another in the direction of travel: in a
+ * download button while a passage comes down.
  */
 export function WaveArrow(props: { direction: 'up' | 'down'; color: string; size?: number }) {
   const size = props.size ?? 12;

@@ -73,7 +73,7 @@ export function LostFilesAlert(props: { state: LanguageState | null; whatWere: (
  * it turns off while it shows, so "I understand" is never taken for a tap
  * that explains it behind the alert.
  */
-export function LostFilesCard(props: { words: LostFilesWords; onSeen: () => void }) {
+function LostFilesCard(props: { words: LostFilesWords; onSeen: () => void }) {
   const w = props.words;
   const host = useHelpHost(true);
   return (

@@ -41,12 +41,17 @@ export interface SeenPhone {
   rssi?: number;
   /** The place in `scanKeys` of the key it matched. */
   scan: number;
+  /**
+   * Its scan response came as its name, not as a second UUID: an iPhone, which can put only service UUIDs and a name on
+   * the air (2026-11-30). An Android connects to it; it never connects to an Android first (`NearbyRoom`'s `choose`).
+   */
+  viaName?: boolean;
 }
 
 /**
- * A teammate heard by its advert alone, with no scan response: an iPhone, which cannot send one
- * (docs/nearby-sync-plan.md section 7, phase 5). Known only by its salt until Hello: no tag,
- * summary or echo.
+ * A teammate heard by its advert alone, with no scan response readable: an iPhone whose name, which
+ * carries its response (2026-11-30), did not come whole (docs/nearby-sync-plan.md section 7, phase 5).
+ * Known only by its salt until Hello: no tag, summary or echo.
  */
 export interface HeardAdvert {
   peer: string;
@@ -162,6 +167,17 @@ export interface HostedGroup {
   takeDown(): Promise<void>;
 }
 
+/**
+ * ML-KEM-768 (FIPS 203). A phone takes an encapsulation's randomness from the caller, since
+ * Hermes has none of its own. A decapsulation key stays on this phone: nothing here is logged or sent.
+ */
+export interface NearbyMlKem768 {
+  /** Encapsulation key (`public`, 1184 bytes), and the `secret` only `decapsulate` reads: on a phone the 2400-byte decapsulation key. */
+  pair(): { secret: Uint8Array; public: Uint8Array };
+  encapsulate(publicKey: Uint8Array, coins: Uint8Array): { cipherText: Uint8Array; sharedSecret: Uint8Array };
+  decapsulate(cipherText: Uint8Array, secret: Uint8Array): Uint8Array;
+}
+
 /** What sync may not import: a platform's crypto, an argument to `NearbySession` and `SyncClient` (decision 104). */
 export interface NearbyCrypto {
   /** This install's key. */
@@ -173,5 +189,7 @@ export interface NearbyCrypto {
   hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: string, length: number): Uint8Array;
   x25519Pair(): { secret: Uint8Array; public: Uint8Array };
   x25519(secret: Uint8Array, theirPublic: Uint8Array): Uint8Array;
+  /** Every opening is X25519MLKEM768 (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). */
+  mlkem768: NearbyMlKem768;
   randomBytes(size: number): Uint8Array;
 }

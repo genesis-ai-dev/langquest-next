@@ -13,7 +13,7 @@ import type { Plan, Target } from './target';
  * inaccessible".
  */
 
-export interface Closed {
+interface Closed {
   /** People taken off the language, and off the organization. */
   language: string[];
   organization: string[];

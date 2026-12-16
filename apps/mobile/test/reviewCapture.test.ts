@@ -4,8 +4,9 @@ import {
   type AnyEvent, type EventPayloads, type EventType, type SourcedQuestion
 } from '@langquest-next/core';
 import {
-  canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindLabel, listenLine,
-  clockToMs, momentIn, noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
+  canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, listenLine,
+  noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
+  namedRecording, typedWords,
   reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor
 } from '../src/reviewing/capture';
 
@@ -177,13 +178,6 @@ describe('reviewing is three short steps: Listen, Questions, Decide (REV-0, SIMP
     expect(summaryLine([false, null])).toBe('');
   });
 
-  it('kinds read in sentence case under the passage, abbreviations kept', () => {
-    expect(kindLabel('Community Check')).toBe('Community check');
-    expect(kindLabel('Peer Review')).toBe('Peer review');
-    expect(kindLabel('FIA Check')).toBe('FIA check');
-    expect(kindLabel('Retell Check by FCBH')).toBe('Retell check by FCBH');
-  });
-
   it('Decide asks the kind’s own question, and anything else asks whether it is clear', () => {
     expect(verdictQuestion('community')).toBe('Is it clear?');
     expect(verdictQuestion('consultant')).toBe('Does it carry the meaning?');
@@ -256,7 +250,25 @@ describe('one question per screen (SIMPLE-10)', () => {
 
   it('nothing said aloud adds nothing', () => {
     expect(reviewCapture({ questions: [q('a', false)], answers: { a: 'ok' }, voice: {}, moments: [], evidence: null }))
-      .toEqual({ answers: { a: 'ok' }, artifacts: [] });
+      .toEqual({ answers: { a: 'ok' }, artifacts: [], place: '' });
+  });
+
+  it('"Who is listening?" said aloud is the last recording, and where names it (LAN-374)', () => {
+    const who = { hash: 'w1', durationMs: 9000, format: 'm4a' as const };
+    const base = { questions: [q('a', false)], answers: {}, voice: { a: clip }, moments: [], evidence: { hash: 'r1', durationMs: 30_000, format: 'm4a' as const } };
+    const said = reviewCapture({ ...base, place: '  ', whoSaid: who });
+    expect(said.artifacts.map((c) => c.hash)).toEqual(['h1', 'r1', 'w1']);
+    expect(said.place).toBe('Said aloud · 0:09 · recording 3');
+    const both = reviewCapture({ ...base, place: ' Bor church ', whoSaid: who });
+    expect(both.place).toBe('Bor church (said aloud · 0:09 · recording 3)');
+    expect(reviewCapture({ ...base, place: ' Bor church ' }).place).toBe('Bor church');
+    for (const p of [said.place, both.place]) expect(namedRecording(p)).toBe(3);
+    expect(namedRecording('Bor church')).toBeUndefined();
+    expect(namedRecording(undefined)).toBeUndefined();
+    expect(typedWords(said.place)).toBe('');
+    expect(typedWords(both.place)).toBe('Bor church');
+    expect(typedWords('Bor church')).toBe('Bor church');
+    expect(typedWords(undefined)).toBe('');
   });
 });
 
@@ -280,17 +292,15 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     expect(noteAnchorText({ kind: 'version', takeId: 't' }, look)).toBe('Version 2');
   });
 
-  it('a note on a part reads back as the moment in the whole version the reviewer heard', () => {
-    const lengths = new Map([['p1', 3000], ['p2', 3000], ['p3', 3000]]);
-    expect(clockToMs('0:04')).toBe(4000);
-    expect(clockToMs('1:02:05')).toBe(3_725_000);
-    expect(clockToMs('soon')).toBeNull();
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, 'p2', '0:01')).toBe(4000);
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, 'p3', undefined)).toBe(6000);
-    expect(momentIn(['p1', 'p2'], lengths, 'p3', '0:01')).toBeNull();
-    // And back: the player's moment is the part and the time in it.
-    const at = partAt([3000, 3000, 3000], 4000);
-    expect(momentIn(['p1', 'p2', 'p3'], lengths, ['p1', 'p2', 'p3'][at.index]!, clockMs(at.atMs))).toBe(4000);
+  it('says the verse of a part and the study step a note is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)', () => {
+    const named = { ...look, verse: (k: string) => (k === '15:20' ? '20' : undefined), step: (g: string, s: string) => (g === 'g' && s === 's1' ? 'Step 1' : undefined) };
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '15:20' }, named)).toBe('Part 2 · 0:04 · Verse 20');
+    // A verse the passage does not name reads as stored; with no lookup at all, too.
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '16:1' }, named)).toBe('Part 2 · 0:04 · Verse 16:1');
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', verse: '15:20' }, look)).toBe('Part 2 · Verse 15:20');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, named)).toBe('Study · Step 1');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 'gone' }, named)).toBe('Study');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, look)).toBe('Study');
   });
 
   it('a reply is on what its note is on, answering that note', () => {

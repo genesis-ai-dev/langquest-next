@@ -15,9 +15,8 @@ import { dispatchMove, navRef, type Route } from './nav';
  *
  * `current` and `stack` mirror the navigator's state and update one render
  * after a dispatch, so callers that read them in effects settle in one extra
- * render. What must change in the same draw as a move hears it from
- * `onMove` (shell/nav.ts). Dispatches before the container is ready are
- * dropped; `ready` flips once so those effects re-run.
+ * render. Dispatches before the container is ready are dropped; `ready`
+ * flips once so those effects re-run.
  */
 export function useNav(initial: Route) {
   const [stack, setStack] = useState<Route[]>([initial]);
@@ -46,6 +45,11 @@ export function useNav(initial: Route) {
   }, []);
   const reset = useCallback((r: Route) => {
     if (navRef.isReady()) dispatchMove(CommonActions.reset({ index: 0, routes: [{ name: r.screen, params: r.params }] }));
+  }, []);
+  /** The whole stack at once, the last on top: the page kept before an update's restart (shell/reopen.ts). */
+  const restore = useCallback((routes: readonly Route[]) => {
+    if (!navRef.isReady() || routes.length === 0) return;
+    dispatchMove(CommonActions.reset({ index: routes.length - 1, routes: routes.map((r) => ({ name: r.screen, params: r.params })) }));
   }, []);
   const back = useCallback(() => {
     if (navRef.isReady() && navRef.canGoBack()) dispatchMove(CommonActions.goBack());
@@ -77,7 +81,7 @@ export function useNav(initial: Route) {
   }, []);
 
   return useMemo(
-    () => ({ current, stack, ready, initial, push, replace, reset, back, popTo, fromRoute, onReady, onStateChange }),
-    [current, stack, ready, initial, push, replace, reset, back, popTo, fromRoute, onReady, onStateChange]
+    () => ({ current, stack, ready, initial, push, replace, reset, restore, back, popTo, fromRoute, onReady, onStateChange }),
+    [current, stack, ready, initial, push, replace, reset, restore, back, popTo, fromRoute, onReady, onStateChange]
   );
 }

@@ -1,10 +1,14 @@
-import { base64urlDecode, base64urlEncode, discoveryKeyAt, type DiscoveryKey } from '@langquest-next/core/nearby';
+import { base64urlDecode, base64urlEncode, discoveryKeyAt } from '@langquest-next/core/nearby';
 import type { NearbyPeerRecord } from './nearbyKeep';
-import { addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode } from './nearbyDiag';
-import type { FindTunables, HeardAdvert, NearbyCapabilities, NearbyCrypto, NearbyLink, NearbyRadio, SeenPhone } from './nearbyLink';
+import {
+  addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyBattery, type NearbyDiagCode, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode
+} from './nearbyDiag';
+import type { HeardAdvert, NearbyCapabilities, NearbyLink, SeenPhone } from './nearbyLink';
 import { channelKeysOf, findEchoOf, findPayload, findTagOf } from './nearbyOpening';
 import { choosePartner, worthBesidesGreeting, type PartnerInRange } from './nearbyPartners';
-import type { NearbyRole, NearbySessionReport, Radios } from './nearbySession';
+import type { NearbySessionReport } from './nearbySessionTypes';
+import { NearbyCadenceClock, type NearbyCadenceState, type NearbyCadenceStep } from './nearbyCadence';
+import { NEARBY_ROOM_DEFAULTS, type NearbyRoomOptions, type NearbyRoomSession, type NearbyRoomStop, type NearbyRoomTunables } from './nearbyRoomOptions';
 
 /**
  * The room's loop over a `NearbyRadio` (docs/nearby-sync-plan.md 5.8, 5.11, 5.12): Find,
@@ -15,156 +19,29 @@ import type { NearbyRole, NearbySessionReport, Radios } from './nearbySession';
  * what it reports.
  */
 
-/** This phone's key for the open language: its newest generation and how far down it scans. */
-export interface NearbyRoomKeys extends DiscoveryKey {
-  floor: number;
+// What a room is given and reports, and its cadence's clock, have modules of their own; importers keep these names here.
+export * from './nearbyRoomOptions';
+export type { NearbyCadence, NearbyCadenceState, NearbyCadenceStep } from './nearbyCadence';
+
+/**
+ * A session cut partway with a teammate whose Hello checked (2026-11-30): the link dropped or went silent, the store failed,
+ * or the teammate stopped. Its work is not finished, and no summary says so, since files move under none.
+ */
+export function cutPartway(report: Pick<NearbySessionReport, 'peer' | 'ended'>): boolean {
+  if (!report.peer) return false;
+  const { ended } = report;
+  return ended.how === 'dropped' || ended.how === 'stalled' || ended.how === 'failed' || (ended.how === 'heard' && ended.reason === 'stopped');
 }
 
-/** What the room asks the phone about itself and its teammates. */
-export interface NearbyRoomFacts {
-  /** This phone's summary now, after `signUnsigned`. */
-  summary(): Promise<string>;
-  /**
-   * A fingerprint of every file this phone holds now (`NearbyFileMoves.fingerprint`, 2026-11-25): one that differs from a
-   * pair's record makes that teammate worth another session. Absent or null, no pair is picked for its files.
-   */
-  filesFingerprint?(): string | null;
-  peers(): Promise<readonly NearbyPeerRecord[]>;
-  /** Install keys this phone knows from its vector, holdings and chains, to put a name to a tag. */
-  knownKeys(): Promise<readonly string[]>;
-  /** From holdings. An unknown key counts as true both ways. */
-  swap(key: string | null): { hasWhatIWant: boolean; wantsWhatIHave: boolean };
-  /** On the revocation list. */
-  listed(key: string | null): boolean;
-  /**
-   * Share nearby on a phone that notes the day it meets each teammate (`nearbyMet`, 15.8): read
-   * once a turn, whether a teammate is due a Hello with nothing to swap so their day is noted
-   * again. A key not yet known counts as due. Left out, nobody is.
-   */
-  greetDue?(): Promise<(key: string | null) => boolean>;
+/** A short fingerprint of a want's passages and library files, the same for the same list: how many, the first and the last. */
+const wantPrint = (units: readonly string[]): string => `${units.length}:${units[0] ?? ''}:${units.at(-1) ?? ''}`;
+const NO_WANTS = (): readonly string[] => [];
+
+/** Whether a session moved anything either way: events committed, or a file got or served. */
+function movedAnything(report: NearbySessionReport): boolean {
+  const lib = report.libraryFiles;
+  return report.changed || report.files.got + report.files.served > 0 || (lib ? lib.got + lib.served : 0) > 0;
 }
-
-/** What the room needs to build a session; the caller adds the store, the files and the crypto. */
-export interface NearbyRoomSessionArgs {
-  role: NearbyRole;
-  link: NearbyLink;
-  salt: Uint8Array;
-  kSess: Uint8Array;
-  kFind: Uint8Array;
-  gen: number;
-  older: boolean;
-  heardTag?: string;
-  seen?: Set<string>;
-  radios: Radios;
-  onOpened?: () => boolean;
-  otherWaiting: () => boolean;
-}
-
-export interface NearbyRoomSession {
-  run(): Promise<NearbySessionReport>;
-  stop(): void;
-}
-
-export interface NearbyRoomTunables {
-  /** Generations scanned for, newest first. */
-  scanKeysMax: number;
-  /** Salts no key matched that may fill the echo slot, strongest first. */
-  formSaltsMax: number;
-  /** A phone not heard for this long has left. */
-  heardForMs: number;
-  /** After this with no echo, the screen offers a tap. */
-  tapAfterMs: number;
-  /**
-   * The same for a phone heard by its advert alone on a phone whose own advert goes alone: an
-   * iPhone hearing an iPhone, from which no echo can ever come, so only the tap would connect them
-   * (Carl, 2026-11-19, after the first real-phone test). Long enough to be sure it is there.
-   */
-  tapAfterAloneMs: number;
-  /** The higher tag waits this long for the lower to connect, then may connect itself. */
-  waitToConnectMs: number;
-  /** A failed connect backs off from this, doubling, so a replay cannot hold off "Up to date". */
-  retryMs: number;
-  retryMaxMs: number;
-  /** Two phones with nothing to swap connect anyway, once, after this long without an exchange. */
-  dueAfterMs: number;
-  /** A phone that cannot advertise has no salt to echo, so it connects as phones do today. False makes it a tap. */
-  scanOnlyConnects: boolean;
-  /**
-   * Sessions with one teammate that ended `docsAgain` a run picks the pair again after (review item 15), so a pair whose
-   * documents never settle, a teammate's broken or hostile store say, does not meet for ever.
-   */
-  docsAgainMax: number;
-  /**
-   * After a finished session with a teammate, no other with it for this long unless files wait (review P3): one review
-   * mark made a session worth having, and nothing spaced out sessions with the same partner.
-   */
-  partnerGapMs: number;
-}
-
-export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000
-};
-
-/** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */
-export type NearbyRoomStop = 'asked' | 'idle' | 'wait' | 'run' | 'level' | 'no-key' | 'rest';
-
-export type NearbyRoomEvent =
-  /** Teammates who have echoed this phone's salt. Nobody shows before that. */
-  | { t: 'teammates'; seen: readonly { tag: string; key: string | null; older: boolean }[] }
-  /**
-   * No echo came: "A teammate may be nearby", and connecting takes a tap (`NearbyRoom.tap`). A tag that
-   * starts with `ALONE_TAG` is a phone heard by its advert alone, known by its salt until Hello.
-   */
-  | { t: 'maybe'; tag: string }
-  | { t: 'session'; tag: string | null; role: NearbyRole }
-  | { t: 'ended'; tag: string | null; report: NearbySessionReport }
-  /** "Up to date". */
-  | { t: 'level' }
-  | { t: 'stopped'; why: NearbyRoomStop };
-
-export interface NearbyRoomOptions {
-  radio: NearbyRadio;
-  crypto: Pick<NearbyCrypto, 'publicKey' | 'sha256' | 'hmacSha256' | 'hkdfSha256' | 'randomBytes'>;
-  keys(): NearbyRoomKeys | null;
-  facts: NearbyRoomFacts;
-  openSession(args: NearbyRoomSessionArgs): NearbyRoomSession;
-  idleLimitMs: number;
-  waitLimitMs: number;
-  runLimitMs?: number;
-  stopWhenLevel: boolean;
-  radios(caps: NearbyCapabilities): Radios;
-  find: FindTunables;
-  tunables?: Partial<NearbyRoomTunables>;
-  report(event: NearbyRoomEvent): void;
-  /** Field diagnostics: a record when the room stops and when one of this phone's sessions ends (nearbyDiag.ts). */
-  diag?: (input: NearbyDiagInput) => void;
-  /**
-   * Offers a tap ("A teammate may be nearby") for a phone that never echoed. False while LangQuest
-   * is open (docs/nearby-sync-plan.md 15.6): nobody is looking, so such a phone is passed over
-   * for this run, and two iPhones, which meet only by a tap, wait for Share nearby.
-   */
-  taps?: boolean;
-  /**
-   * At "Up to date", scan only `onMs` of every `everyMs`, from the moment it was level, and
-   * advertise all along, since that is how a teammate who arrives finds this phone. Left out, it
-   * scans all the time, as on Share nearby.
-   */
-  levelScan?: { onMs: number; everyMs: number };
-  /**
-   * At "Up to date", the radios run `onMs` of every `everyMs` from the moment the room was level,
-   * and are off the rest, neither advertising nor scanning (docs/nearby-sync-plan.md 15.8): while
-   * LangQuest is open, so a phone whose screen never sleeps is not on the air all day, without a
-   * stop that would cut a session short. Never while there is anything to do. Left out, they
-   * never pause.
-   */
-  levelPause?: { onMs: number; everyMs: number };
-  /** Which way the room runs, for its record when it stops: on Share nearby, or quietly while LangQuest is open. */
-  mode?: NearbyRoomMode;
-}
-
-/** Share nearby's screen, or quietly while LangQuest is open (docs/nearby-sync-plan.md 15.6). */
-export type NearbyRoomMode = 'screen' | 'open';
 
 interface Generation {
   gen: number;
@@ -182,6 +59,8 @@ interface Heard {
   firstAt: number;
   lastAt: number;
   echoed: boolean;
+  /** When it last echoed this phone's current or previous salt; null before it has. `echoed` goes as this phone's salt turns, this stays. */
+  echoedAt: number | null;
   tapped: boolean;
   offered: boolean;
   /** Summaries heard from it before its last session ended. A summary only moves on, so one of these is a response made before that session's work. */
@@ -226,6 +105,13 @@ export class NearbyRoom {
   private readonly heard = new Map<string, Heard>();
   private formSalts: { salt: string; rssi: number; at: number }[] = [];
   private session: NearbyRoomSession | null = null;
+  /**
+   * The session `hold` cut for a recording (2026-12-07, LAN-388). This phone stopped it, so its report says `said`
+   * `stopped`, which `cutPartway` does not count; the teammate heard the stop and does. Both must count it, since the tags
+   * say which of the two connects again (`choosePartner`): with only the teammate counting it, a pair whose recording
+   * phone had the lower tag met again only after `waitToConnectMs`.
+   */
+  private cutForRecording: NearbyRoomSession | null = null;
   private connecting = false;
   private readonly strangers = new Set<NearbyRoomSession>();
   private readonly backoff = new Map<string, { fails: number; until: number }>();
@@ -240,6 +126,26 @@ export class NearbyRoom {
    */
   private readonly docsWanted = new Set<string>();
   private readonly docsAgainTries = new Map<string, number>();
+  /**
+   * Teammates whose last session here was cut partway (`cutPartway`, 2026-11-30): worth another session after the back-off,
+   * whatever the summaries say, and the summary heard before it is not stale for this. `cutTries` counts the cut sessions in
+   * a row that moved nothing, up to `cutAgainMax`.
+   */
+  private readonly cutWanted = new Set<string>();
+  private readonly cutTries = new Map<string, number>();
+  /**
+   * Teammates whose last session here did not end settled: short of done, refused, or done with no partner line recorded
+   * (backups cut, the session's file bytes used, documents again). Heard under an advert from before that session, only
+   * the room's own bounded ways meet them again (`docsAgain`, `cutAgain`, an ask), never this phone's own reasons
+   * (2026-11-30), so the limits those ways keep hold.
+   */
+  private readonly unsettled = new Set<string>();
+  /**
+   * Passages kept here that a teammate holds whole (`unitsWanted`) and library files they need that it holds
+   * (`libraryWanted`, 2026-12-01), as they stood when a session with it brought no file, by a short fingerprint: the same
+   * want is not met again in the run, a new one is (2026-11-30).
+   */
+  private readonly fruitless = new Map<string, string>();
   private idleMs = 0;
   private waitMs = 0;
   private lastTick: number | null = null;
@@ -264,18 +170,27 @@ export class NearbyRoom {
   private peers: readonly NearbyPeerRecord[] = [];
   private keyOfTag = new Map<string, string>();
   private shown = '[]';
+  private shownAt = -Infinity;
   private ticking = false;
   private unsubscribe: (() => void)[] = [];
   /** Releases the salt a responder's open pipe holds. */
   private saltRelease: (() => void) | null = null;
   private scanHeld = false;
+  /** The radios are finding (`radios` events): from Find's start until a pause, an audio hold or a stop. */
+  private finding = false;
   /** Off at "Up to date" with `levelPause`: Find stopped, the run going on. */
   private paused = false;
   private pauseMs = 0;
   /** Held for audio (`hold`): no finding and no new session until `release`. */
   private heldForAudio = false;
+  /** Where the cadence's timing stands (`NearbyCadenceClock`). */
+  private readonly timing: NearbyCadenceClock;
   /** While LangQuest is open, what finished sessions moved, for the room's record. */
   private synced: NearbySyncedTally = emptySyncedTally();
+  /** The teammate whose phone the person asked to save passages from (`ask`, 2026-11-30), by install key, until a session with it moved them. */
+  private askedKey: string | null = null;
+  /** The install key of the teammate this phone's session under way is with, where the room knew it as it connected. */
+  private sessionKey: string | null = null;
   /** Tags this phone began a session with this run, so only the first counts toward `maxMeetMs`. */
   private readonly connectedTags = new Set<string>();
   /** Tags the last choice found worth a session only to greet (15.8), for `greets`. */
@@ -288,12 +203,15 @@ export class NearbyRoom {
   private readonly echoedTags = new Set<string>();
   private readonly began = new Map<NearbyRoomSession, number>();
   private startWait: 'summary' | 'peers' | 'find' | null = null;
+  /** The battery as this run started (`battery`), read while the room starts, for the record its stop writes. */
+  private batteryAtStart: Promise<NearbyBattery | null> | null = null;
   /** Moves at every start and every stop, so a start whose stop came before it set `running` turns nothing on. */
   private starts = 0;
 
   constructor(options: NearbyRoomOptions) {
     this.opt = options;
     this.tune = { ...NEARBY_ROOM_DEFAULTS, ...options.tunables };
+    this.timing = new NearbyCadenceClock(options.cadence);
   }
 
   get isRunning(): boolean {
@@ -305,11 +223,27 @@ export class NearbyRoom {
     return this.startWait;
   }
 
-  async start(now: number): Promise<void> {
+  /** With `cadence`, which of its timings the room is on as of its last tick; null without one. */
+  get cadenceStep(): NearbyCadenceStep | null {
+    return this.timing.step(this.now);
+  }
+
+  /** With `cadence`, where its timing stands as of its last tick, also once stopped, for a next room to carry on from; null without one. */
+  get cadenceState(): NearbyCadenceState | null {
+    return this.timing.state();
+  }
+
+  /**
+   * Starts the radios and the run. With `cadence`, a start begins a meetup, unless `from` says where an earlier room's
+   * timing stood (2026-11-30): then it carries on from there by the clock, so LangQuest brought back to the front, or
+   * the screen unlocked, does not scan all the time again. A teammate not heard lately still begins a meetup.
+   */
+  async start(now: number, from?: NearbyCadenceState): Promise<void> {
     if (this.running) return;
     const mine = ++this.starts;
     this.now = now;
     this.startedAt = now;
+    this.batteryAtStart = this.batteryNow();
     this.lastTick = null;
     this.idleMs = 0;
     this.waitMs = 0;
@@ -327,6 +261,10 @@ export class NearbyRoom {
     this.echoedTags.clear();
     this.tappedAll = false;
     this.docsAgainTries.clear();
+    this.cutTries.clear();
+    this.fruitless.clear();
+    // Each start begins with a meetup, and sleep counts from it while nobody is heard; or it carries on from `from`.
+    this.timing.begin(now, from);
     this.caps = await this.opt.radio.capabilities();
     // Stopped while it waited, before `running`: `halt` found nothing to stop, so nothing starts (security review, 2026-11-10).
     if (mine !== this.starts) return;
@@ -346,12 +284,29 @@ export class NearbyRoom {
       ...(radio.onAdvert ? [radio.onAdvert((heard) => this.advert(heard))] : [])
     ];
     this.running = true;
-    await this.startFind();
+    try {
+      await this.startFind();
+    } catch (err) {
+      // A start that failed (Find would not start, a store fault) says so in the room's record with the module's code,
+      // rather than as the stop by asking the caller's own stop then made, with none (2026-12-04). The caller hears the error.
+      this.tally.code = nearbyCodeOf(err) ?? this.tally.code;
+      await this.halt('failed').catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /**
+   * Find failed natively after it started (the app hears it from the radio, and stops this room): the room's record says
+   * the module's code, as for a connection that would not open (2026-12-04).
+   */
+  findFailed(code: NearbyDiagCode): void {
+    this.tally.code = code;
   }
 
   /** Look again, after a stop: only this, reopening the screen, or on a disguised phone a press, starts the radios again. */
   async lookAgain(now: number): Promise<void> {
     this.heard.clear();
+    this.unsettled.clear();
     this.formSalts = [];
     this.backoff.clear();
     this.everMet = false;
@@ -384,6 +339,27 @@ export class NearbyRoom {
     this.tally.taps += 1;
   }
 
+  /**
+   * The person asked to save passages from this teammate's phone, on the Map (2026-11-30): it is worth a session at once,
+   * whatever the two last finished with, and this phone connects as soon as it is heard and has echoed. With `cadence`,
+   * a meetup begins, so a room asleep or paused at "Up to date" scans all the time again. The ask stands until a session
+   * with that teammate ends done or moves a file; null withdraws it. No back-off holds it: after a session cut partway,
+   * "Try again" on the Map asks, and must not wait out the back-off of the cut it tries again (2026-11-30).
+   */
+  ask(key: string | null): void {
+    this.askedKey = key;
+    if (key !== null) {
+      for (const [scanTag, k] of this.keyOfTag) if (k === key) this.backoff.delete(scanTag.slice(scanTag.indexOf(':') + 1));
+    }
+    if (key !== null) this.timing.asked(this.now);
+  }
+
+  /** The person stopped a save (2026-11-30): the ask goes, and so does a session under way with that teammate, where the room knows it is with them. */
+  letGo(key: string): void {
+    if (this.askedKey === key) this.askedKey = null;
+    if (this.session && this.sessionKey === key) this.session.stop();
+  }
+
   /** One turn of the loop, with the time. Refreshes the scan response whether or not anyone was heard, so no mask is reused. */
   async tick(now: number): Promise<void> {
     if (!this.running || this.ticking) return;
@@ -400,6 +376,8 @@ export class NearbyRoom {
       if (!this.paused) await this.refreshFind();
       if (!this.running) return;
       this.forget();
+      // A session is a teammate heard, though scanning stops for it, so a long one does not end in the sleep timing.
+      if (this.session) this.timing.inSession(now);
       // A running session is exempt from both clocks, and has its own stall deadline.
       if (this.session || this.connecting) return;
       const choice = await this.choose();
@@ -471,6 +449,7 @@ export class NearbyRoom {
         kFind: this.gens[0]!.kFind, scanKeys: this.gens.map((g) => g.kFind), payload: findPayload(this.myTag, this.summary, this.echoFor(r)), r: base64urlDecode(r)!, tunables: this.opt.find
       });
       if (!this.running) await this.opt.radio.stopAll();
+      else this.findingIs(true);
     } finally {
       this.startWait = null;
     }
@@ -519,16 +498,20 @@ export class NearbyRoom {
     // Its scan response came after all: the whole form says more than the advert did.
     this.heard.delete(`${ALONE_TAG}${seen.salt}`);
     const held = this.heard.get(seen.tag);
-    const h: Heard = held ?? { seen, alone: false, firstAt: this.now, lastAt: this.now, echoed: false, tapped: this.tappedAll, offered: false, heardBefore: [], stale: new Set() };
+    const h: Heard = held ?? { seen, alone: false, firstAt: this.now, lastAt: this.now, echoed: false, echoedAt: null, tapped: this.tappedAll, offered: false, heardBefore: [], stale: new Set() };
     h.seen = seen;
     if (!h.heardBefore.includes(seen.summary)) h.heardBefore = [...h.heardBefore, seen.summary].slice(-8);
     h.lastAt = this.now;
     // Under the generation it was heard on, against this phone's current or previous salt: a recording cannot answer a salt made after it.
     const kFind = this.gens[seen.scan]!.kFind;
     const echoes = [this.salts.current, this.salts.previous].some((salt) => salt !== null && findEchoOf(this.opt.crypto, kFind, salt, seen.r) === seen.echo);
-    if (echoes || this.scanOnly()) h.echoed = true;
+    if (echoes || this.scanOnly()) {
+      h.echoed = true;
+      h.echoedAt = this.now;
+    }
     this.heard.set(seen.tag, h);
     this.heardTags.add(seen.tag);
+    this.timing.heardNow(seen.tag, this.now);
     if (h.echoed) {
       this.echoedTags.add(seen.tag);
       this.everMet = true;
@@ -544,21 +527,26 @@ export class NearbyRoom {
    */
   private advert(heard: HeardAdvert): void {
     if (!this.running || !this.gens[heard.scan] || heard.salt === this.salts.current) return;
+    // A teammate in range, though with no tag that stays, so it keeps the room from sleep and begins no meetup.
+    this.timing.heardNow(null, this.now);
     if ([...this.heard.values()].some((h) => !h.alone && h.seen.salt === heard.salt)) return;
     const tag = `${ALONE_TAG}${heard.salt}`;
     const seen: SeenPhone = {
       peer: heard.peer, salt: heard.salt, r: '', tag, summary: '', echo: '', connectable: heard.connectable, ...(heard.rssi !== undefined ? { rssi: heard.rssi } : {}), scan: heard.scan
     };
-    const h: Heard = this.heard.get(tag) ?? { seen, alone: true, firstAt: this.now, lastAt: this.now, echoed: false, tapped: this.tappedAll, offered: false, heardBefore: [''], stale: new Set() };
+    const h: Heard = this.heard.get(tag) ?? { seen, alone: true, firstAt: this.now, lastAt: this.now, echoed: false, echoedAt: null, tapped: this.tappedAll, offered: false, heardBefore: [''], stale: new Set() };
     h.seen = seen;
     h.lastAt = this.now;
-    if (this.scanOnly()) h.echoed = true;
+    if (this.scanOnly()) {
+      h.echoed = true;
+      h.echoedAt = this.now;
+    }
     this.heard.set(tag, h);
     this.aloneTags.add(tag);
     this.showTeammates();
   }
 
-  /** This phone's advert goes out alone (an iPhone): others cannot see its tag, summary or echo. */
+  /** This phone sends no scan response (an iPhone): its response goes out as its name, or not at all on older code. */
   private advertAlone(): boolean {
     return this.caps?.scanResponse === false;
   }
@@ -574,15 +562,34 @@ export class NearbyRoom {
 
   private forget(): void {
     for (const [tag, h] of this.heard) if (this.now - h.lastAt >= this.tune.heardForMs) this.heard.delete(tag);
+    for (const tag of this.waitingOn.keys()) if (!this.heard.has(tag)) this.waitingOn.delete(tag);
     this.formSalts = this.formSalts.filter((f) => this.now - f.at < this.tune.heardForMs);
+    this.timing.forget(this.now);
     this.showTeammates();
   }
 
+  /** What times the radios at "Up to date" now: the cadence's step, where a meetup neither bursts nor pauses, else the room's own options. */
+  private levelTiming(): Pick<NearbyRoomOptions, 'levelScan' | 'levelPause'> {
+    const { cadence } = this.opt;
+    if (!cadence) return this.opt;
+    const step = this.timing.stepOf(cadence, this.now);
+    return step === 'meetup' ? {} : cadence[step];
+  }
+
+  /**
+   * Answers this phone: echoed now, tapped, or echoed within `tapAfterLapseMs` (2026-12-10), so a teammate whose echo lapsed as this
+   * phone's salt turned still shows until it answers the new salt. Only `echoed` or a tap connects.
+   */
+  private answers(h: Heard): boolean {
+    return h.echoed || h.tapped || (h.echoedAt !== null && this.now - h.echoedAt < this.tune.tapAfterLapseMs);
+  }
+
   private showTeammates(): void {
-    const seen = [...this.heard.values()].filter((h) => h.echoed || h.tapped).map((h) => ({ tag: h.seen.tag, key: this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`) ?? null, older: h.seen.scan > 0 }));
+    const seen = [...this.heard.values()].filter((h) => this.answers(h)).map((h) => ({ tag: h.seen.tag, key: this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`) ?? null, older: h.seen.scan > 0 }));
     const text = JSON.stringify(seen);
-    if (text === this.shown) return;
+    if (text === this.shown && (seen.length === 0 || this.now - this.shownAt < this.tune.seenAgainMs)) return;
     this.shown = text;
+    this.shownAt = this.now;
     this.opt.report({ t: 'teammates', seen });
   }
 
@@ -610,21 +617,35 @@ export class NearbyRoom {
   private async choose(): Promise<{ partner: string; connect: boolean } | null> {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
+    const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
+    const wantedOf = await this.wants();
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
     for (const h of this.heard.values()) {
       const { tag, scan, summary } = h.seen;
       if (this.passedOver.has(tag) && !h.echoed && !h.tapped) continue;
       const off = this.backoff.get(tag);
-      // A teammate that still has documents for this phone is met again though its summary is one heard before that session.
+      // A teammate that still has documents for this phone is met again though its summary is one heard before that session,
+      // and so is one the person asked to save from (2026-11-30).
       const docsAgain = this.docsWanted.has(tag);
-      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain)) continue;
+      const askedKey = this.askedKey;
+      const asked = askedKey !== null && this.keyOfTag.get(`${scan}:${tag}`) === askedKey;
+      // So is one whose last session here was cut partway, once its back-off is over (2026-11-30).
+      const cutAgain = this.cutWanted.has(tag);
+      // Under an advert from before the last session with it, only this phone's own reasons count: files gained here, a
+      // teammate's list never said, passages kept here that it holds whole. They say nothing of that advert, so they
+      // stand, once that session ended settled; one that did not is met again only the bounded ways above (2026-11-30).
+      const stale = h.stale.has(summary) && !docsAgain && !asked && !cutAgain;
+      if ((off && off.until > this.now) || (stale && this.unsettled.has(tag))) continue;
       // Heard alone on this phone's own generation, it can check this phone's echo and connects itself; only an iPhone, which it cannot echo, connects to it.
       if (h.alone && scan === 0 && !this.advertAlone()) continue;
       const echoed = h.echoed || h.tapped;
       // An iPhone hearing an iPhone: neither can see the other's echo, so waiting for one only delays the tap.
       const tapAfter = h.alone && this.advertAlone() ? this.tune.tapAfterAloneMs : this.tune.tapAfterMs;
-      if (!echoed && this.now - h.firstAt >= tapAfter) {
+      // One that echoed this run and lost it as this phone's salt turned waits from its last echo, and longer (2026-12-10):
+      // counted from when it was first heard, the tap came at once for a teammate met minutes before.
+      const waited = h.echoedAt === null ? this.now - h.firstAt >= tapAfter : this.now - h.echoedAt >= this.tune.tapAfterLapseMs;
+      if (!echoed && waited) {
         // While LangQuest is open nobody is looking to tap: passed over, and the room stays level.
         if (this.opt.taps === false) {
           this.passedOver.add(tag);
@@ -648,14 +669,21 @@ export class NearbyRoom {
       const filesChanged = record?.files !== undefined && filesNow !== null && record.files !== filesNow;
       const last = this.lastExchange.get(tag);
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
+      // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
+      const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
+      // Passages kept here that it holds whole, and library files they need that it holds: wanted, unless the same want
+      // brought no file from it this run (2026-11-30, 2026-12-01).
+      const wanted = key !== null ? wantedOf(key) : [];
+      const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
-        // Once a run, and never again to a phone the door refused.
-        greet: greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
-        // An Android cannot see an iPhone's tag, so the iPhone connects; of two iPhones, the lower salt.
-        ...(this.advertAlone() ? { connectsFirst: h.alone ? (this.salts.current ?? '') < h.seen.salt : true } : {})
+        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}), ...(wantedHeld ? { wantedHeld } : {}),
+        ...(stale ? { stale } : {}),
+        // Once a run, and never again to a phone the door refused; not on an advert from before the last session.
+        greet: !stale && greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
+        ...this.connectsFirstTo(h)
       });
     }
     const me = { tag: this.myTag, summary: this.summary };
@@ -669,12 +697,42 @@ export class NearbyRoom {
       } else {
         const since = this.waitingOn.get(partner.tag) ?? this.now;
         this.waitingOn.set(partner.tag, since);
-        if (this.now - since >= this.tune.waitToConnectMs) choice = choosePartner(me, inRange, { waited: true });
+        if (this.now - since >= this.waitFor(partner.tag)) choice = choosePartner(me, inRange, { waited: true });
       }
     }
+    // Nobody is waited on at "Up to date": a wait begins again when there is next something to meet for.
+    if (choice === null) this.waitingOn.clear();
     if (choice?.partner !== this.chosen) this.echoTurn = 0;
     this.chosen = choice?.partner ?? null;
     return choice;
+  }
+
+  /**
+   * Who opens the link (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md). An iPhone sends its
+   * scan response as its name, so phones know it by tag, summary and echo as they know an Android (`viaName`). An
+   * Android connects to an iPhone it hears so: an iPhone connecting to an Android 16 KB1004S is made to pair, and the
+   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitForAndroidMs` (an Android
+   * that could not read its name). Two iPhones heard by name, and two Androids, go by tag (`choosePartner`). An iPhone
+   * heard by its advert alone, its name not come whole, as before: an Android leaves it to connect, and of two iPhones
+   * the lower salt.
+   */
+  private connectsFirstTo(h: Heard): { connectsFirst?: boolean } {
+    if (this.advertAlone()) {
+      if (h.alone) return { connectsFirst: (this.salts.current ?? '') < h.seen.salt };
+      return h.seen.viaName ? {} : { connectsFirst: false };
+    }
+    return h.seen.viaName ? { connectsFirst: true } : {};
+  }
+
+  /**
+   * How long this phone waits for a teammate that is to connect before it connects itself: an iPhone longer for an
+   * Android that echoes it (`waitForAndroidMs`) than two phones that go by tag or by salt. An Android the person tapped
+   * for, which has not echoed this salt, has not heard it and will not come: the shorter wait, as before.
+   */
+  private waitFor(tag: string): number {
+    const h = this.heard.get(tag);
+    const android = h !== undefined && this.advertAlone() && !h.alone && !h.seen.viaName;
+    return android && h.echoed ? this.tune.waitForAndroidMs : this.tune.waitToConnectMs;
   }
 
   /** Before this session began, someone else in range had something to swap: backups may be cut. */
@@ -716,6 +774,7 @@ export class NearbyRoom {
       radios: this.opt.radios(this.caps), otherWaiting: () => waiting
     });
     this.session = session;
+    this.sessionKey = this.keyOfTag.get(`${seen.scan}:${tag}`) ?? null;
     this.began.set(session, this.now);
     this.everMet = true;
     if (!this.connectedTags.has(tag)) {
@@ -730,6 +789,12 @@ export class NearbyRoom {
   /** Someone connected. Nothing is trusted, and nothing is held, until the opening checks. */
   private piped(pipe: NearbyLink, salt: string): void {
     if (!this.running || !this.caps || this.heldForAudio) {
+      void pipe.close().catch(() => undefined);
+      return;
+    }
+    // As many unchecked as it will hold (`strangersMax`): counted with the openings that never checked.
+    if (this.strangers.size >= this.tune.strangersMax) {
+      this.tally.strangers += 1;
       void pipe.close().catch(() => undefined);
       return;
     }
@@ -770,8 +835,15 @@ export class NearbyRoom {
       if (this.session === session || report.refusedTag) return this.settle(session, report.peer?.tag ?? report.refusedTag, mine, null, report);
       this.began.delete(session);
       // Silent to its peer, but not to diagnostics (5.12): an opening that never checked, or a teammate turned away while busy.
-      if (report.ended.how === 'silent') this.tally.strangers += 1;
-      else if (report.ended.how === 'said' && report.ended.reason === 'busy') this.tally.busy += 1;
+      const { how } = report.ended;
+      if (how === 'silent') this.tally.strangers += 1;
+      else if (how === 'said' && report.ended.reason === 'busy') this.tally.busy += 1;
+      // A connection to this phone that went before its opening checked, as one this phone made that would not open (2026-12-04).
+      // Never this room's own stop, which ends a stranger's with `stopped`.
+      else if (how === 'dropped' || how === 'failed' || how === 'stalled') {
+        this.tally.pipeFails += 1;
+        this.tally.code = report.code ?? this.tally.code;
+      }
     });
   }
 
@@ -782,7 +854,15 @@ export class NearbyRoom {
 
   private async settle(session: NearbyRoomSession, tag: string | null, mine: string, theirs: string | null, report: NearbySessionReport): Promise<void> {
     const mineToSettle = this.session === session || this.connecting;
-    if (this.session === session) this.session = null;
+    const cutHere = this.cutForRecording === session;
+    if (cutHere) this.cutForRecording = null;
+    if (this.session === session) {
+      this.session = null;
+      this.sessionKey = null;
+    }
+    // A save the person asked for is answered once a session with that teammate ended done or moved a file (2026-11-30); a
+    // busy teammate or a pipe that failed leaves it standing, and the room tries again.
+    if (this.askedKey !== null && report.peer?.installKey === this.askedKey && (report.ended.how === 'done' || report.files.got > 0)) this.askedKey = null;
     if (mineToSettle) {
       this.connecting = false;
       this.saltRelease?.();
@@ -790,14 +870,20 @@ export class NearbyRoom {
     }
     const { ended } = report;
     this.tally.sessions += 1;
+    // A wait for this teammate to connect ends with any session with it, whoever connected: the next begins afresh.
+    if (tag !== null) this.waitingOn.delete(tag);
+    if (tag !== null) await this.noteSettled(tag, report);
     if (ended.how === 'done') this.tally.done += 1;
     if (ended.how === 'no-answer') this.tally.noAnswer += 1;
     const ms = Math.max(0, this.now - (this.began.get(session) ?? this.now));
     // While LangQuest is open a finished session is summed in the room's record, so weeks offline do not fill the queue;
     // one that moved a starting copy, which is rare, writes its own, so what came of the copy is not lost in the sums.
     const movedCopy = report.copy !== null || report.copyServed.parts > 0;
-    if (this.opt.mode === 'open' && ended.how === 'done' && !movedCopy) addSynced(this.synced, report, ms);
-    else this.note(sessionDiagOf(report, ms, this.opt.mode));
+    if (this.opt.mode === 'open' && ended.how === 'done' && !movedCopy) {
+      addSynced(this.synced, report, ms);
+      // Why a faster link did not come up, the last summed session's that says, as its own record would (2026-12-04).
+      if (report.upCode) this.tally.upCode = report.upCode;
+    } else this.note(sessionDiagOf(report, ms, this.opt.mode));
     this.began.delete(session);
     // Only a verified session that committed something restarts the clocks, never a connection.
     if (report.changed) {
@@ -819,16 +905,21 @@ export class NearbyRoom {
         } else {
           this.docsWanted.delete(tag);
         }
+        this.cutWanted.delete(tag);
+        this.cutTries.delete(tag);
       } else if ((ended.how === 'said' || ended.how === 'heard') && (ended.reason === 'not-member' || ended.reason === 'identity')) {
         // So a refused newcomer does not keep picking the same teammate.
         this.refused.set(tag, { mine, theirs: theirs ?? this.heard.get(tag)?.seen.summary ?? '' });
+        this.cutWanted.delete(tag);
       } else {
-        // `busy`, no answer to an opening, a drop: tried again later.
-        this.backOff(tag);
+        // `busy`, no answer to an opening, a drop, a recording here: tried again later.
+        this.endedShort(tag, report, cutHere);
       }
     }
     const heard = tag === null ? undefined : this.heard.get(tag);
     if (heard) heard.stale = new Set(heard.heardBefore);
+    // Heard until the session ended, though nothing scanned meanwhile, so hearing it again after a long one begins no meetup.
+    if (tag !== null) this.timing.sessionEnded(tag, this.now);
     this.opt.report({ t: 'ended', tag, report });
     if (!this.running) return;
     this.peers = await this.opt.facts.peers();
@@ -837,24 +928,37 @@ export class NearbyRoom {
   }
 
   /**
-   * With `levelScan`, between sessions: at "Up to date" a burst of `onMs` every `everyMs`, else
-   * all the time. Without it, nothing here holds the scan, as before.
+   * With `levelScan` (or the cadence's step's), between sessions: at "Up to date" a burst of `onMs`
+   * every `everyMs`, else all the time. Without it, nothing here holds the scan, as before; in a
+   * meetup, a burst's hold left from the step before is let go.
    */
   private async scanInBursts(): Promise<void> {
-    const burst = this.opt.levelScan;
-    if (!burst || this.session || this.connecting) return;
+    if (this.session || this.connecting) return;
+    const burst = this.levelTiming().levelScan;
+    if (!burst) {
+      if (this.opt.cadence) await this.holdScan(false);
+      return;
+    }
     const scanning = !this.level || (this.now - this.levelSince) % burst.everyMs < burst.onMs;
     await this.holdScan(!scanning);
   }
 
-  /** With `levelPause`, at "Up to date": Find stops for the rest of each cycle, and starts again after. True while off. */
+  /**
+   * With `levelPause` (or the cadence's step's), at "Up to date": Find stops for the rest of each
+   * cycle, and starts again after. True while off. A step that never pauses, a meetup say, starts
+   * radios that a step before it left off.
+   */
   private async pauseAtLevel(): Promise<boolean> {
-    const pause = this.opt.levelPause;
-    if (!pause) return false;
+    const pause = this.levelTiming().levelPause;
+    if (!pause) {
+      if (this.paused) await this.resume();
+      return this.paused;
+    }
     const off = (this.now - this.levelSince) % pause.everyMs >= pause.onMs;
     if (off && !this.paused) {
       this.paused = true;
       this.scanHeld = false;
+      this.findingIs(false);
       await this.opt.radio.stopFind();
     } else if (!off && this.paused) {
       await this.resume();
@@ -862,7 +966,9 @@ export class NearbyRoom {
     return this.paused;
   }
 
+  /** Off at "Up to date", Find again. Never while held for audio, whatever the timing now says: only `release` ends that. */
   private async resume(): Promise<void> {
+    if (this.heldForAudio) return;
     this.paused = false;
     if (this.running) await this.startFind();
   }
@@ -876,10 +982,14 @@ export class NearbyRoom {
   async hold(cut: boolean): Promise<void> {
     if (!this.running) return;
     this.heldForAudio = true;
-    if (cut) this.session?.stop();
+    if (cut && this.session) {
+      this.cutForRecording = this.session;
+      this.session.stop();
+    }
     if (!this.paused) {
       this.paused = true;
       this.scanHeld = false;
+      this.findingIs(false);
       await this.opt.radio.stopFind().catch(() => undefined);
     }
   }
@@ -895,10 +1005,81 @@ export class NearbyRoom {
     return this.heldForAudio;
   }
 
+  /** Whether the radios are finding now (`radios` events say each change). */
+  get radiosOn(): boolean {
+    return this.finding;
+  }
+
+  private findingIs(on: boolean): void {
+    if (this.finding === on) return;
+    this.finding = on;
+    this.opt.report({ t: 'radios', on });
+  }
+
   private async holdScan(held: boolean): Promise<void> {
     if (this.scanHeld === held) return;
     this.scanHeld = held;
     await this.opt.radio.holdScan(held).catch(() => undefined);
+  }
+
+  /**
+   * Whether the pair's session ended settled, as the session records a partner line (`doneStep`), and whether a want of
+   * passages the teammate holds whole brought nothing from it (`fruitless`).
+   */
+  private async noteSettled(tag: string, report: NearbySessionReport): Promise<void> {
+    const settled = report.ended.how === 'done' && !report.files.cutBackups && !report.files.capped && !report.docsAgain && report.peer?.tag !== '';
+    if (settled) this.unsettled.delete(tag);
+    else this.unsettled.add(tag);
+    const got = report.files.got + (report.libraryFiles?.got ?? 0);
+    if (got > 0) {
+      this.fruitless.delete(tag);
+      return;
+    }
+    const key = report.peer?.installKey;
+    if (!key || report.ended.how !== 'done') return;
+    const wanted = (await this.wants().catch(() => null))?.(key) ?? [];
+    if (wanted.length > 0) this.fruitless.set(tag, wantPrint(wanted));
+  }
+
+  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files it holds. */
+  private async wants(): Promise<(key: string) => readonly string[]> {
+    const [units, library] = await Promise.all([this.opt.facts.unitsWanted?.() ?? null, this.opt.facts.libraryWanted?.() ?? null]);
+    if (!library) return units ?? NO_WANTS;
+    if (!units) return library;
+    return (key) => {
+      const a = units(key);
+      const b = library(key);
+      return b.length === 0 ? a : a.length === 0 ? b : [...a, ...b];
+    };
+  }
+
+  /**
+   * A session that ended short of done, and not refused: backed off, and, cut partway with a teammate or turned away
+   * `busy` (2026-11-30), worth another session once the back-off is over. Every summary heard from it before is stale by then, and files move under
+   * none, so without this a transfer cut partway was never picked up again in the run: the Map said "Waiting for a
+   * teammate's phone" with the teammate right there. One that moved something waits only the first back-off, and starts
+   * the count of tries again; `cutAgainMax` cut sessions in a row that moved nothing, and the pair waits for its summaries.
+   */
+  private endedShort(tag: string, report: NearbySessionReport, cutHere = false): void {
+    // A teammate already in a session answers `busy` at the opening, before Hello: backed off, and met once it is free,
+    // as the plan always said (5.11), whatever its summary. It counts no try: it is there, and its link works.
+    if (report.ended.how === 'heard' && report.ended.reason === 'busy') {
+      this.backOff(tag);
+      if ((this.cutTries.get(tag) ?? 0) < this.tune.cutAgainMax) this.cutWanted.add(tag);
+      return;
+    }
+    // Cut here for a recording (`cutForRecording`) counts as the teammate counts it.
+    if (!cutPartway(report) && !(cutHere && report.peer)) {
+      this.backOff(tag);
+      return;
+    }
+    const moved = movedAnything(report);
+    if (moved) this.backoff.delete(tag);
+    this.backOff(tag);
+    const tries = moved ? 0 : (this.cutTries.get(tag) ?? 0) + 1;
+    this.cutTries.set(tag, tries);
+    if (tries < this.tune.cutAgainMax) this.cutWanted.add(tag);
+    else this.cutWanted.delete(tag);
   }
 
   private backOff(tag: string): void {
@@ -909,16 +1090,19 @@ export class NearbyRoom {
 
   /** A newer generation: Find again under it, as when a certificate answer moves the key. */
   private async restartFind(): Promise<void> {
+    this.findingIs(false);
     await this.opt.radio.stopFind();
     this.scanHeld = false;
     if (!this.running) return;
     if (!await this.gensFromKeys()) return this.halt('no-key');
     if (!this.running) return;
     this.heard.clear();
+    this.unsettled.clear();
     await this.startFind();
   }
 
-  private async halt(why: NearbyRoomStop): Promise<void> {
+  /** `failed`: its start threw, which the caller hears as the error, so only the record says it. */
+  private async halt(why: NearbyRoomStop | 'failed'): Promise<void> {
     if (!this.running) return;
     this.running = false;
     this.session?.stop();
@@ -928,9 +1112,23 @@ export class NearbyRoom {
     this.scanHeld = false;
     this.paused = false;
     this.heldForAudio = false;
+    this.findingIs(false);
     await this.opt.radio.stopAll();
-    this.note(roomDiagOf({ ...this.tally, heard: this.heardTags.size, echoed: this.echoedTags.size, alone: this.aloneTags.size }, why, Math.max(0, this.now - this.startedAt), this.caps, this.diagMode()));
-    this.opt.report({ t: 'stopped', why });
+    const ms = Math.max(0, this.now - this.startedAt);
+    const record = roomDiagOf({ ...this.tally, heard: this.heardTags.size, echoed: this.echoedTags.size, alone: this.aloneTags.size }, why, ms, this.caps, this.diagMode());
+    // With the battery as the run started and as it stops, once both are read: the stop is not held up for it.
+    const atStart = this.batteryAtStart;
+    const atEnd = this.batteryNow();
+    this.batteryAtStart = null;
+    if (atStart && atEnd) void Promise.all([atStart, atEnd]).then(([start, end]) => this.note(withBatteryOf(record, start, end, ms)));
+    else this.note(record);
+    if (why !== 'failed') this.opt.report({ t: 'stopped', why });
+  }
+
+  /** The battery now, never rejecting; null without `battery`. */
+  private batteryNow(): Promise<NearbyBattery | null> | null {
+    const read = this.opt.battery;
+    return read ? Promise.resolve().then(read).catch(() => null) : null;
   }
 
   /** The mode for a room record, with the minutes spent scanning while LangQuest was open. */

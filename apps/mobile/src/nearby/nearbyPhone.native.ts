@@ -1,4 +1,4 @@
-import { mayWriteFiles, privilegesFor, type OrgState } from '@langquest-next/core';
+import { choiceIncludes, mayWriteFiles, privilegesFor, type OrgState } from '@langquest-next/core';
 import { parseRevocationList, peopleWithChains, type ChainLink, type JoinPass, type RevocationList } from '@langquest-next/core/nearby';
 import {
   nearbyClient, nearbyFiles, SqliteNearbyMarks, type NearbyCrypto, type NearbyFetchFile, type NearbyGate, type NearbyMaker, type NearbyMarks, type NearbySigner
@@ -10,9 +10,10 @@ import { fileLedgerDriver, getStore } from '../storage/store';
 import type { BlobStore } from '../sync/blobs';
 import { currentHoldChoice, nearbyOrg } from './holdChoice';
 import { nobleSha256, nobleVerify, phoneCryptoOf } from './nearbyCryptoModel';
-import { parseCertKeys, parseChains, parsePasses, passesFor, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
+import { parseCertKeys, parseChains, parsePasses, passesFor, passLanguagesBesides, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
 import type { NearbyFilesOptions } from './nearbyPhone';
 import { wornNow } from '../shell/appCovered';
+import { askedLibraryFor, askedUnitsFor } from './nearbySave.native';
 
 /**
  * Nearby sync's pieces on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.5, 5.12): the Worker's
@@ -102,6 +103,12 @@ export async function keepPasses(profileId: string, next: readonly HeldPass[]): 
 export async function joinPassesFor(profileId: string, orgId: string, languageId: string): Promise<JoinPass[]> {
   if (!(await readChains(profileId))[orgId]) return [];
   return passesFor(await readPasses(profileId), orgId, languageId) as unknown as JoinPass[];
+}
+
+/** The organization's other languages this person can let people into from this phone (`passLanguagesBesides`); none without a chain for it. */
+export async function joinPassLanguagesBesides(profileId: string, orgId: string, languageId: string): Promise<string[]> {
+  if (!(await readChains(profileId))[orgId]) return [];
+  return passLanguagesBesides(await readPasses(profileId), orgId, languageId);
 }
 
 /** Does this phone hold this person's certificate for this organization? Only then is there anyone to claim to. */
@@ -237,9 +244,11 @@ export function nearbyFetchFileOf(store: BlobStore): NearbyFetchFile {
 
 export async function nearbyFilesFor(orgId: string, actorId: string, languageId: string, files: BlobStore): Promise<NearbyFilesOptions> {
   // The study folder's nearby part and the sources' wanted chapters, read when a language's file moves are made, not with this module.
-  const [held, crypto, { nearbyStudyLinks }, { sourceAudioWanted, sourceAudioKept }, { guideFilesWanted, guideFilesKeptAnywhere }, origins] = await Promise.all([
+  const [held, crypto, { nearbyStudyLinks }, { sourceAudioWanted, sourceAudioKept }, { guideFilesWanted, guideFilesKeptAnywhere }, origins, choices] = await Promise.all([
     nearbyMarks(), phoneCrypto(), import('../study/nearbyStudyFiles.native'), import('../sources/offline'), import('../study/guideFilesAhead'),
-    import('../library/libraryOrigins.native').then((m) => m.libraryOrigins()).catch(() => undefined)
+    import('../library/libraryOrigins.native').then((m) => m.libraryOrigins()).catch(() => undefined),
+    // Read before any session asks: what a join brings follows the person's choice (`joinIncludes`).
+    import('../sync/contentChoice').then(async (m) => { await m.readContentChoices(orgId, languageId); return m; })
   ]);
   return {
     fetchFile: nearbyFetchFileOf(files),
@@ -254,6 +263,13 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
       // FIA's study files, by address, on a teammate's word (2026-11-24).
       studyLinks: nearbyStudyLinks,
       worn: wornNow,
+      // On a join offline, the kinds of library file the person chose; until they choose on their list, every kind but
+      // Bible audio and videos, the largest, which wait for it (docs/offline-content-plan.md section 7).
+      joinIncludes: () => {
+        const made = choices.hasChosen(orgId, languageId);
+        const now = choices.contentChoices(orgId, languageId)?.choice;
+        return (type) => (made ? choiceIncludes(now, type) : type !== 'bible-audio' && type !== 'videos');
+      },
       // A source's chapter audio only for chapters this phone's kept passages want (2026-11-24).
       sourceAudioWanted,
       // Kept passages' guide files first, and spare library files bounded and first to go (2026-11-24 review, items 20 and 24).
@@ -264,7 +280,11 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
         return guides && sources ? new Set([...guides, ...sources]) : null;
       },
       // Only files known to have come from the library are passed on (security review, 2026-11-24).
-      ...(origins ? { libraryOrigins: origins } : {})
+      ...(origins ? { libraryOrigins: origins } : {}),
+      // What the person asked on the Map to save from a teammate's phone now: first, and outside the limit (2026-11-30).
+      asked: askedUnitsFor,
+      // And their study files and reference audio, as a book's download from a teammate's phone brings them (2026-12-01).
+      askedLibrary: askedLibraryFor
     }),
     holdChoice: currentHoldChoice,
     // Not known yet: as today, everything here may go up.

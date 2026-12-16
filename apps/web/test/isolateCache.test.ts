@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUTH_TTL_MS, cachedBlobAccess, cachedOrgsOf, ORGS_TTL_MS, cachedGlobalViewerOn, cachedIdentityOf, cachedProfileOf, DENIAL_TTL_MS, MAX_ENTRIES, TtlCache } from '../worker/isolateCache';
+import { AUTH_TTL_MS, cachedBlobAccess, cachedOrgsOf, ORGS_TTL_MS, cachedGlobalViewerOn, cachedIdentityOf, DENIAL_TTL_MS, MAX_ENTRIES, TtlCache } from '../worker/isolateCache';
 
 describe('TtlCache', () => {
   it('forgets an entry once its time has come', () => {
@@ -39,7 +39,12 @@ describe('TtlCache', () => {
   });
 });
 
-describe('cachedProfileOf', () => {
+describe('cachedIdentityOf, for the person', () => {
+  const cachedProfileOf = (...args: Parameters<typeof cachedIdentityOf>) => {
+    const identityOf = cachedIdentityOf(...args);
+    return async (token: string) => (await identityOf(token))?.profileId ?? null;
+  };
+
   it('verifies a token once within a minute, and again after', async () => {
     let t = 0;
     let calls = 0;

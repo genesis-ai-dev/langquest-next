@@ -4,8 +4,10 @@ import { CommandError, commands } from '../src/commands';
 import { foldLanguage as fold } from '../src/reducer';
 import { emptyLanguageState as emptyState } from '../src/state';
 import { flowTemplate, instantiateFlow } from '../src/record';
-import { derivePassage, kindOf, passageSummary, requestAddressee, requestAddresseeName, requestIsFor, updatesFor, usualTarget } from '../src/passage';
-import { highlightsFor, waitingOn } from '../src/passageLines';
+import { derivePassage, requestIsFor, usualTarget } from '../src/passage';
+import { updatesFor } from '../src/inboxUpdates';
+import { passageSummary } from '../src/passageSummary';
+import { highlightsFor, languageLines, waitingOf } from '../src/passageLines';
 import { validateEvent } from '../src/validate';
 import { privilegeFor } from '../src/org';
 
@@ -45,7 +47,6 @@ function language() {
 
 const askTeam = (p: ReturnType<typeof language>, teamId = 'peers') =>
   p.run('akol', (c) => c.ask({ commandId: 'ask', unitId: 'john3', what: 'review', kindId: 'peer', teamId }));
-const name = (id: string) => id;
 
 describe('requests to a review team', () => {
   it('ask names a team or a person in the same event, never both', () => {
@@ -87,21 +88,9 @@ describe('requests to a review team', () => {
       expect(updatesFor(s, id).map((u) => u.kind)).toEqual(['request']);
     }
     expect(highlightsFor(s, 'nyibol', { canRecord: false, canReview: true })).toEqual([]);
-    expect(waitingOn(s, 'akol').map((w) => w.request.id)).toEqual(['req:ask']);
-    const kinds = [kindOf(s, 'peer')];
-    expect(passageSummary(derivePassage(s, 'john3'), kinds, 'ayen', name)).toBe('Your turn: Peer Review');
-    expect(passageSummary(derivePassage(s, 'john3'), kinds, 'lead', name)).toBe('Waiting on Dinka peers · Peer Review');
-  });
-
-  it('names its addressee: the team, a person, or a guest', () => {
-    const p = language();
-    askTeam(p);
-    const s = p.state();
-    const req = derivePassage(s, 'john3').openRequests[0]!;
-    expect(requestAddressee(s, req)).toEqual({ kind: 'team', teamId: 'peers', name: 'Dinka peers', memberIds: ['ayen', 'deng'] });
-    expect(requestAddresseeName(s, req, name)).toBe('Dinka peers');
-    expect(requestAddresseeName(s, { profileId: 'ayen' }, (id) => id.toUpperCase())).toBe('AYEN');
-    expect(requestAddresseeName(s, { guest: { name: 'Pastor Garang', channel: 'sms', contact: 'c' } }, name)).toBe('Pastor Garang');
+    expect(waitingOf(languageLines(s), s, 'akol').map((w) => w.request.id)).toEqual(['req:ask']);
+    expect(passageSummary(derivePassage(s, 'john3'), 'ayen')).toEqual({ key: 'yourTurn', kindId: 'peer' });
+    expect(passageSummary(derivePassage(s, 'john3'), 'lead')).toEqual({ key: 'waitingOnTeam', kindId: 'peer', team: 'Dinka peers' });
   });
 
   it('a team this language never defined is open to nobody', () => {

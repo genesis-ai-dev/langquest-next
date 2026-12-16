@@ -10,9 +10,8 @@ import { Chip, ChipRow, SearchField } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidSearch } from '../org/useLanguoids';
-import { languageLabel } from '../admin/adminModel';
 import { space } from '../ui/theme';
-import { readerLanguage, sameLanguage } from './languages';
+import { readerLanguage, sameLanguage, languageLabel } from './languages';
 
 export function LanguageField(props: { label: string; value: string | null; onChange: (code: string) => void; suggestions?: readonly string[]; disabled?: boolean }) {
   const [searching, setSearching] = useState(false);

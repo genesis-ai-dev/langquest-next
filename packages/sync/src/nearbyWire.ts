@@ -1,6 +1,7 @@
 import { isHash, objectMemberNameIn, type AnyEvent } from '@langquest-next/core';
 import { isBase64url, NEARBY_BATCH_MAX_EVENTS, nearbyPayloadError, parseVector, utf8Encode, type ChainLink, type NearbyVector } from '@langquest-next/core/nearby';
 import { NEARBY_MESSAGE_MAX, type HostDetails } from './nearbyLink';
+import { isPacked, unpackMessage } from './nearbyPack';
 
 /**
  * The messages between two phones (docs/nearby-sync-plan.md 5.12). UTF-8 JSON on a
@@ -26,6 +27,21 @@ export const NEARBY_GRANT_FEATURES = ['nearby', 'nearby_join', 'nearby_open'] as
  */
 export const NEARBY_GRANT_KEPT_MAX = 1000;
 
+/**
+ * The passages one `units-held` message names at most (2026-11-30): at 256 characters an id, well inside a message.
+ * Never lowered: a part over it is malformed on a phone that reads it.
+ */
+export const NEARBY_UNITS_HELD_MESSAGE = 2000;
+/** The passages a phone says it holds whole, all parts together, at most: far above a whole Bible's. Past it the session ends. */
+export const NEARBY_UNITS_HELD_MAX = 20_000;
+/**
+ * The addresses one `lib-held` message says their source refused, at most (2026-12-01): far above what one language's
+ * guides name (Matthew's English FIA guides name 51 of 1,020), and with a full part's hashes still well inside
+ * `NEARBY_MESSAGE_MAX` (about 700 KB of 1 MB). Never lowered: a part over it is malformed on a phone that reads it. A
+ * phone with more says its newest.
+ */
+export const NEARBY_LINKS_REFUSED_MAX = 2000;
+
 export type Message =
   | { t: 'hello'; protocol: { min: number; max: number }; can: string[]; reducerVersion: number; linesVersion: number; deviceId: string; wallMs: number; chain: ChainLink[]; proof: string }
   /** The initiator, in place of its hello, under an older generation. */
@@ -40,9 +56,19 @@ export type Message =
    * `soon`, from 2026-11-24 and only between phones whose Hellos name `files-when-wanted` (review P3): this phone wants
    * the link that moves files now (it takes a starting copy). Without it from either, the link waits for `wants`.
    */
-  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean; awdl?: boolean; joinDirect?: boolean }; soon?: boolean }
-  /** After the events, between phones whose Hellos name `files-when-wanted` (review P3): whether this phone wants files; the link that moves them comes up only if either does. */
-  | { t: 'wants'; files: boolean }
+  /**
+   * From 2026-12-08, one switch (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): `run`, this phone's person
+   * tapped to share now; `hostsForRun`, under the switch this phone makes a hotspot for a partner whose `run` says so,
+   * though it makes none otherwise; `joinsInRun`, under the switch this phone would join a partner's Wi-Fi once its person
+   * taps. An older phone drops them, and a plan uses them only when both sides' say so.
+   */
+  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean; awdl?: boolean; joinDirect?: boolean; run?: boolean; hostsForRun?: boolean; joinsInRun?: boolean }; soon?: boolean }
+  /**
+   * After the events, between phones whose Hellos name `files-when-wanted` (review P3): whether this phone wants files; the
+   * link that moves them comes up only if either does. `count`, from 2026-12-08: about how many recordings this phone
+   * would take from the other and give it, for the card that asks a person to tap when no Wi-Fi link could carry them.
+   */
+  | { t: 'wants'; files: boolean; count?: number }
   | ({ t: 'host'; attempt?: number /* the place in the arranged plan; the session refuses a host without it */ } & HostDetails)
   | { t: 'ready' }
   /** `vector` and `holdings` (counters) are by install key. */
@@ -61,8 +87,19 @@ export type Message =
    * From 2026-11-24, only between phones whose Hellos both name `library-files`, at the start of step 7: the library
    * files this phone holds that its language's documents name (`libraryFilesOf`), at most
    * `NEARBY_HOLDINGS_MESSAGE_FILES` a message, the last with `more` false. The other asks only for those, with `file-ask`.
+   * `refused`, from 2026-12-01, on the first part only and only between phones whose Hellos both name `links-refused`:
+   * the addresses its documents name whose source refused them (403 or 404), by key, with when by this phone's clock, so
+   * a phone that never asked the source, a newcomer let in offline, stops waiting for files no teammate can bring.
+   * An older phone ignores it.
    */
-  | { t: 'lib-held'; files: string[]; more: boolean }
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] }
+  /**
+   * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
+   * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
+   * `more` false. The other keeps the list under this phone's install key, so its Map can offer to save those passages
+   * from this phone while the two are in range (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md).
+   */
+  | { t: 'units-held'; units: string[]; more: boolean }
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
@@ -97,8 +134,12 @@ export type Message =
    * `shared`, also from 2026-11-24 and only to a phone whose Hello names `copy-shared` (review item 9): the rows of
    * what other organizations share that the sender keeps for the Bibles this language reads (`library-shared:material`,
    * other organizations' shared sources in the team's languages), as a JSON list.
+   *
+   * `sizes`, from 2026-12-11 and only to a phone whose Hello names `doc-sizes` (docs/offline-content-plan.md section 6):
+   * for the item whose head is `hash`, each document below it that the sender holds, with its size by type and what the
+   * sender holds of its files, as a JSON list (`docSizesText`). What a download's list from a teammate's phone says.
    */
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string }
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared' | 'sizes'; stream?: string; after?: string; hash?: string; lang?: string }
   /**
    * `seq`, from 2026-11-24 and only on a `rows` part: the seq of the sender's checkpoint those rows belong to, so a
    * newcomer resumes a fill only from a teammate whose checkpoint its copy came from (review item 4). An older phone
@@ -170,8 +211,11 @@ function read(t: string, o: Raw): Message | null | undefined {
     }
     case 'you-first': case 'ready': case 'holdings-end': case 'files-done': case 'done':
       return { t };
-    case 'wants':
-      return typeof o['files'] === 'boolean' ? { t, files: o['files'] } : null;
+    case 'wants': {
+      const count = o['count'];
+      if (typeof o['files'] !== 'boolean' || !optionalIs(count, (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0)) return null;
+      return { t, files: o['files'], ...optional('count', count as number | undefined) };
+    }
     case 'discovery-key': {
       // `handedKeyHolds` judges the number and the key, and a failure there ends nothing.
       const { gen, key } = o;
@@ -180,13 +224,17 @@ function read(t: string, o: Raw): Message | null | undefined {
     case 'arrange': {
       const r = o['radios'];
       if (!isRaw(r) || !isSummary(o['summary'])) return null;
-      const { directByName, band5, hotspot, joinHotspot, awdl, joinDirect } = r;
+      const { directByName, band5, hotspot, joinHotspot, awdl, joinDirect, run, hostsForRun, joinsInRun } = r;
       if (typeof directByName !== 'boolean' || typeof band5 !== 'boolean' || typeof hotspot !== 'boolean' || typeof joinHotspot !== 'boolean') return null;
-      if (!optionalIs(awdl, (v) => typeof v === 'boolean') || !optionalIs(joinDirect, (v) => typeof v === 'boolean')) return null;
+      const flag = (v: unknown) => optionalIs(v, (x) => typeof x === 'boolean');
+      if (!flag(awdl) || !flag(joinDirect) || !flag(run) || !flag(hostsForRun) || !flag(joinsInRun)) return null;
       const soon = o['soon'];
       if (!optionalIs(soon, (v) => typeof v === 'boolean')) return null;
       return {
-        t, summary: o['summary'], radios: { directByName, band5, hotspot, joinHotspot, ...optional('awdl', awdl as boolean | undefined), ...optional('joinDirect', joinDirect as boolean | undefined) },
+        t, summary: o['summary'], radios: {
+          directByName, band5, hotspot, joinHotspot, ...optional('awdl', awdl as boolean | undefined), ...optional('joinDirect', joinDirect as boolean | undefined),
+          ...optional('run', run as boolean | undefined), ...optional('hostsForRun', hostsForRun as boolean | undefined), ...optional('joinsInRun', joinsInRun as boolean | undefined)
+        },
         ...optional('soon', soon as boolean | undefined)
       };
     }
@@ -213,9 +261,18 @@ function read(t: string, o: Raw): Message | null | undefined {
       return typeof text === 'string' && isId(kid) && isSig(sig) ? { t, text, kid, sig } : null;
     }
     case 'lib-held': {
-      const { files, more } = o;
+      const { files, more, refused, sizes } = o;
       if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_HOLDINGS_MESSAGE_FILES || !files.every((f) => isHash(f))) return null;
-      return { t, files: files as string[], more };
+      const isRefusal = (r: unknown) => Array.isArray(r) && r.length === 2 && isHash(r[0]) && isCount(r[1]);
+      if (!optionalIs(refused, (r) => Array.isArray(r) && r.length <= NEARBY_LINKS_REFUSED_MAX && r.every(isRefusal))) return null;
+      // One size a file, 0 where the sender does not know it (`lib-held-sizes`, 2026-12-16).
+      if (!optionalIs(sizes, (s) => Array.isArray(s) && s.length === files.length && s.every(isCount))) return null;
+      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined), ...optional('sizes', sizes as number[] | undefined) };
+    }
+    case 'units-held': {
+      const { units, more } = o;
+      if (typeof more !== 'boolean' || !Array.isArray(units) || units.length > NEARBY_UNITS_HELD_MESSAGE || !units.every(isId)) return null;
+      return { t, units: units as string[], more };
     }
     case 'holdings': {
       const { key, counter, files, more, hold, sig, chain } = o;
@@ -271,7 +328,7 @@ function read(t: string, o: Raw): Message | null | undefined {
     }
     case 'copy-ask': {
       const { part, stream, after, hash, lang } = o;
-      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
+      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared', 'sizes'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
       if (!optionalIs(lang, isLang)) return null;
       return {
         t, part, ...optional('stream', stream as string | undefined), ...optional('after', after as string | undefined), ...optional('hash', hash as string | undefined),
@@ -339,8 +396,11 @@ export function encodeMessage(m: Message): Uint8Array {
 }
 
 /** Never throws. Member names are refused everywhere but inside events, which the door refuses one at a time. */
-export function parseMessage(bytes: Uint8Array): ParsedMessage {
-  if (bytes.length > NEARBY_MESSAGE_MAX) return { kind: 'malformed', reason: 'too large' };
+export function parseMessage(sent: Uint8Array): ParsedMessage {
+  if (sent.length > NEARBY_MESSAGE_MAX) return { kind: 'malformed', reason: 'too large' };
+  // One a teammate packed for the Bluetooth pipe (nearbyPack.ts), which is no larger unpacked than a plain one may be.
+  const bytes = isPacked(sent) ? unpackMessage(sent) : sent;
+  if (bytes === null) return { kind: 'malformed', reason: 'badly packed' };
   const text = utf8Decode(bytes);
   if (text === null) return { kind: 'malformed', reason: 'not UTF-8' };
   let raw: unknown;

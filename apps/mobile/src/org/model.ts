@@ -10,8 +10,10 @@ export function listingFailure(e: { code?: string }): string {
   return refusalKind(e) === 'not_allowed' ? t('org.listing.notAllowed') : t('common.tryWhenConnected');
 }
 
-/** Why the invite email was not sent, by the send-invite function's status (its own words are English). */
-export function sendFailure(status: number): string {
+/** Why the invite email was not sent, by the send-invite function's status and code (its own words are English). */
+export function sendFailure(status: number, code?: string): string {
+  // The email service refuses the address itself, so sending again cannot work (LAN-353).
+  if (code === 'email_refused') return t('org.invite.emailRefused');
   switch (status) {
     case 503: return t('org.invite.emailNotSetUp');
     case 409: return t('org.invite.emailPending');

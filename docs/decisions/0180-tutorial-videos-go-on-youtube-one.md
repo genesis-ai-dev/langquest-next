@@ -71,3 +71,16 @@ each video's newest version in its playlist in the plan's order, no older
 version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
+
+Amended (2026-12-16, Caleb Koster): a video whose last version went up less
+than 7 days ago waits while other videos wait. From 2026-12-09 to 2026-12-15
+the day's units ran out after about 23 uploads, and almost every upload
+replaced an English or French version put up days before, because merges
+kept changing the screens and the films. Spanish versions waited two weeks.
+Now the versions due come in two groups: first a video with nothing up in
+its language, or whose last upload is 7 days old or more; then the rest. In
+each group the order stays English, French, then the other languages, each by
+its place in the plan (`ops_tutorials_due`). A fix to a wrong video still
+goes up the same night when units are left after the first group. Caleb chose this over
+keeping English and French first, or a 3-day wait, on the Tutorial videos
+page's tab YouTube use (2026-12-16-count-youtube-units).

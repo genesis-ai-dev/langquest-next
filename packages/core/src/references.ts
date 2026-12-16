@@ -1,6 +1,7 @@
 import type { EventEnvelope } from './events';
 import type { Hlc } from './hlc';
-import type { SourceDoc, TimingDoc } from './libraryDocs';
+import { CONTENT_TYPES, contentType, type ContentType, type ContentTypeId } from './contentTypes';
+import type { TimingDoc } from './libraryDocs';
 import type { Register } from './state';
 
 /**
@@ -47,6 +48,14 @@ export interface UsedReference {
 export interface ReferenceOrgEvents {
   /** The organization recommends (or stops recommending) one of its library items to every language. Register per item. */
   'v1.ReferenceRecommended': { itemId: string; recommended: boolean };
+  /**
+   * The organization offers a type of reference material to its languages' phones, or stops
+   * (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md):
+   * a type it does not offer is on nobody's download list, whatever a language says. `type`
+   * is a type's id (contentTypes.ts), a plain word so that a type added later needs no new
+   * event. Register per type; none written is offered.
+   */
+  'v1.OrgContentTypeOffered': { type: string; offered: boolean };
 }
 
 export interface ReferenceWorkEvents {
@@ -60,11 +69,36 @@ export interface ReferenceWorkEvents {
    * beside English, say. Register per language.
    */
   'v1.ReferenceLanguageAdded': { language: string; added: boolean };
+  /**
+   * Whether the team's phones download videos with the passages they keep
+   * (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md):
+   * always, never (no switch for anyone), or as each person chooses on their
+   * phone, on until they turn it off. Register.
+   */
+  'v1.VideoDownloadsSet': { downloads: VideoDownloads };
+  /**
+   * The language offers a type of reference material to its team's phones, or stops: it
+   * narrows what the organization offers (`v1.OrgContentTypeOffered`) and cannot widen it.
+   * Register per type; none written is the type's own start (`languageStartsOn`: every type
+   * but videos), and for videos what `v1.VideoDownloadsSet` said, which this takes the place of.
+   */
+  'v1.ContentTypeOffered': { type: string; offered: boolean };
   /** An admin places an item on one passage by hand, or hides a match there. Register per passage and item. */
   'v1.PassageReferenceLinked': { unitId: string; itemId: string; linked: boolean };
   /** What was in front of the person for a version (`takeId`) or a review (`reviewId`); exactly one of the two. Grow-only. */
   'v1.ReferencesUsed': { unitId: string; takeId?: string; reviewId?: string; items: UsedReference[] };
 }
+
+/** Whether phones download videos: always, never, or as each person chooses (`v1.VideoDownloadsSet`). */
+export type VideoDownloads = 'always' | 'never' | 'person';
+export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'person'];
+
+/**
+ * The admin's choice of whether phones download videos. Until an admin chooses, phones download none
+ * (Caleb, 2026-12-09): a team that has FIA guides or a video dictionary does not start downloading
+ * films when they come, and its admin turns them on.
+ */
+export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | null | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
 
 export interface ReferenceState {
   /** itemId -> the language's say. */
@@ -77,6 +111,10 @@ export interface ReferenceState {
   referenceLanguage?: Register<string>;
   /** language -> added (`v1.ReferenceLanguageAdded`); absent in older snapshots. */
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
+  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (no phone downloads them, `videoDownloadsOf`), and in older snapshots. */
+  videoDownloads?: Register<VideoDownloads>;
+  /** A type's id -> whether the language offers it (`v1.ContentTypeOffered`); absent until one is set, and in older snapshots. */
+  contentTypes?: Record<string, Register<boolean>>;
 }
 
 export function emptyReferenceState(): ReferenceState {
@@ -104,6 +142,16 @@ export function applyReferenceEvent(state: ReferenceState, e: EventEnvelope): vo
       const p = e.payload as ReferenceWorkEvents['v1.ReferenceLanguageAdded'];
       const added = (state.referenceLanguagesAdded ??= {});
       if (later(added[p.language], e)) added[p.language] = { value: p.added, hlc: e.hlc, eventId: e.id };
+      break;
+    }
+    case 'v1.VideoDownloadsSet': {
+      const p = e.payload as ReferenceWorkEvents['v1.VideoDownloadsSet'];
+      if (later(state.videoDownloads, e)) state.videoDownloads = { value: p.downloads, hlc: e.hlc, eventId: e.id };
+      break;
+    }
+    case 'v1.ContentTypeOffered': {
+      const p = e.payload as ReferenceWorkEvents['v1.ContentTypeOffered'];
+      applyContentTypeOffered((state.contentTypes ??= {}), p, e);
       break;
     }
     case 'v1.PassageReferenceLinked': {
@@ -135,7 +183,65 @@ export function applyOrgRecommendation(recs: Record<string, Register<boolean>>, 
   if (later(recs[p.itemId], e)) recs[p.itemId] = { value: p.recommended, hlc: e.hlc, eventId: e.id };
 }
 
+const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+
+/** One register per type. The id is an own key only: `constructor` is a word a type could be called. */
+function applyContentTypeOffered(types: Record<string, Register<boolean>>, p: { type: string; offered: boolean }, e: EventEnvelope): void {
+  const current = own(types, p.type) ? types[p.type] : undefined;
+  if (later(current, e)) types[p.type] = { value: p.offered, hlc: e.hlc, eventId: e.id };
+}
+
+/** Fold the organization's say on a type into `contentTypes` (OrgState). */
+export function applyOrgContentType(types: Record<string, Register<boolean>>, e: EventEnvelope): void {
+  applyContentTypeOffered(types, e.payload as ReferenceOrgEvents['v1.OrgContentTypeOffered'], e);
+}
+
 // ---- derivations ----------------------------------------------------------------
+
+type TypeSays = Record<string, Register<boolean>> | null | undefined;
+
+/** What was said for a type, or for the type it was split from (contentTypes.ts `from`), nearest first; undefined when nothing was. */
+function saidFor(says: TypeSays, type: ContentType): boolean | undefined {
+  let t: ContentType | null = type;
+  for (let n = 0; t && n < 8; n += 1) {
+    const r = says && own(says, t.id) ? says[t.id] : undefined;
+    if (r && typeof r.value === 'boolean') return r.value;
+    t = t.from === undefined ? null : contentType(t.from);
+  }
+  return undefined;
+}
+
+/** Where a type of reference material stands for a language: the organization's switch, the language's, and whether phones are offered it. */
+export interface ContentTypeSwitch {
+  id: ContentTypeId;
+  /** The organization offers it: on until its admin turns it off. */
+  organization: boolean;
+  /** The language's own switch, whatever the organization says. */
+  language: boolean;
+  /** On a person's download list: only when both are on. The organization limits and a language narrows. */
+  offered: boolean;
+}
+
+/**
+ * Each type's switches for one language, in the list's order
+ * (docs/offline-content-plan.md section 4). `org` is the organization's state, `language` the
+ * language's; either may be missing (a phone that has neither yet), and then says nothing.
+ * For videos, a language that has only the setting this replaces (`v1.VideoDownloadsSet`)
+ * reads `always` and `person` as on and `never` as off.
+ */
+export function contentTypeSwitches(org: { contentTypes?: TypeSays } | null | undefined, language: Pick<ReferenceState, 'contentTypes' | 'videoDownloads'> | null | undefined): ContentTypeSwitch[] {
+  return CONTENT_TYPES.map((type) => {
+    const organization = saidFor(org?.contentTypes, type) ?? true;
+    const before = type.id === 'videos' && language?.videoDownloads ? language.videoDownloads.value !== 'never' : undefined;
+    const lang = saidFor(language?.contentTypes, type) ?? before ?? type.languageStartsOn;
+    return { id: type.id, organization, language: lang, offered: organization && lang };
+  });
+}
+
+/** Is this type on a person's download list for the language? False for a type this build does not know. */
+export function contentTypeOffered(org: { contentTypes?: TypeSays } | null | undefined, language: Pick<ReferenceState, 'contentTypes' | 'videoDownloads'> | null | undefined, id: string): boolean {
+  return contentTypeSwitches(org, language).find((s) => s.id === id)?.offered ?? false;
+}
 
 export type RecommendationSource = 'organization' | 'language';
 
@@ -175,14 +281,6 @@ export function usedOn(state: ReferenceState, subject: { takeId?: string; review
     .sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name) || (a.itemId < b.itemId ? -1 : 1));
 }
 
-/** "Made with BSB (heard), ESV, FIA" for a version card: opened items first. */
-export function usedSummary(items: Pick<UsedReference, 'name' | 'opened'>[], limit = 4): string {
-  const sorted = [...items].sort((a, b) => Number(b.opened) - Number(a.opened));
-  const names = sorted.slice(0, limit).map((i) => i.name);
-  const more = sorted.length - names.length;
-  return names.join(', ') + (more > 0 ? ` and ${more} more` : '');
-}
-
 // ---- sources and timings ---------------------------------------------------------
 
 const OT_BOOKS = new Set([
@@ -194,22 +292,6 @@ const OT_BOOKS = new Set([
 /** Which testament a book is in, for picking Bible Brain filesets (many Bibles have New Testament audio only). */
 export function testamentOf(book: string): 'OT' | 'NT' {
   return OT_BOOKS.has(book) ? 'OT' : 'NT';
-}
-
-/** The Bible Brain fileset a source uses for a book, or null when it has none for that testament. */
-export function biblebrainFileset(source: SourceDoc, book: string, media: 'text' | 'audio'): string | null {
-  if (source.provider.kind !== 'biblebrain') return null;
-  return source.provider[media]?.[testamentOf(book)] ?? null;
-}
-
-/** What a source offers for a book: text, audio, and whether phones may keep it. */
-export function sourceOffers(source: SourceDoc, book: string): { text: boolean; audio: boolean; offline: boolean } {
-  const has = source.books.some((b) => b.book === book);
-  if (!has) return { text: false, audio: false, offline: false };
-  if (source.provider.kind === 'biblebrain') {
-    return { text: !!biblebrainFileset(source, book, 'text'), audio: !!biblebrainFileset(source, book, 'audio'), offline: source.offline === 'allowed' };
-  }
-  return { text: true, audio: true, offline: source.offline === 'allowed' };
 }
 
 /** A verse span in one chapter's recording. */

@@ -5,14 +5,14 @@
 // sending the review drops it. Voice clips are files already on the phone,
 // named by hash, so a draft keeps their hashes, lengths and formats only.
 //
-// Pure: screens/review.tsx builds a draft from its state and restores its
-// state from one with these.
+// Pure: the review screen's state (reviewing/useCapture.ts) builds a draft
+// with these and is restored from one.
 import type { Card, NoteAnchor } from '@langquest-next/core';
-import { isRecord } from '../drafts/draftModel';
+import { isBool, isRecord, isString, listOf, recordOf } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
 
 /** A note said at a moment of the version, while listening (before decisions.md 149: still sent from older drafts). */
-export type Moment = VoiceAnswer & { atMs: number };
+type Moment = VoiceAnswer & { atMs: number };
 
 /**
  * A note written while reviewing (decisions.md 149): said or typed, on a
@@ -42,6 +42,8 @@ export interface ReviewState {
   givenBy: string;
   place: string;
   evidence: VoiceAnswer | null;
+  /** "Who is listening?" said aloud (LAN-374). Older drafts have none. */
+  whoSaid?: VoiceAnswer | null;
   made: Card[];
   /** The version has been played on this screen: Decide says when it has not. */
   played?: boolean;
@@ -55,7 +57,7 @@ export type ReviewDraft = Omit<ReviewState, 'takeId' | 'notes'> & { takeId: stri
 /** Anything said, answered, skipped, chosen or recorded. Where you are, or a field opened, is not something said. */
 export function saysSomething(s: Omit<ReviewState, 'takeId'>): boolean {
   return s.moments.length > 0 || s.notes.length > 0 || Object.values(s.answers).some((a) => !!a.trim()) || Object.keys(s.voice).length > 0
-    || Object.keys(s.skipped).length > 0 || !!s.comment.trim() || !!s.feedback || !!s.evidence || s.people > 0 || !!s.place.trim()
+    || Object.keys(s.skipped).length > 0 || !!s.comment.trim() || !!s.feedback || !!s.evidence || !!s.whoSaid || s.people > 0 || !!s.place.trim()
     || !!s.givenBy.trim() || s.made.length > 0;
 }
 
@@ -71,7 +73,7 @@ export function reviewDraftOf(s: ReviewState, about: string | undefined, opened:
   return {
     takeId: about, stage: s.stage, qi: s.qi, answers: s.answers, voice: s.voice, typing: s.typing, skipped: s.skipped,
     comment: s.comment, feedback: s.feedback, typeFeedback: s.typeFeedback, moments: s.moments, notes: s.notes, people: s.people,
-    givenBy: s.givenBy, place: s.place, evidence: s.evidence, made: s.made,
+    givenBy: s.givenBy, place: s.place, evidence: s.evidence, ...(s.whoSaid ? { whoSaid: s.whoSaid } : {}), made: s.made,
     ...(s.played ? { played: true } : {}), ...(s.saidForChange ? { saidForChange: true } : {})
   };
 }
@@ -111,26 +113,16 @@ function isCard(x: unknown): x is Card {
     && (x['format'] === undefined || FORMATS.includes(x['format'])) && (x['atMs'] === undefined || typeof x['atMs'] === 'number');
 }
 
-function isMap<T>(x: unknown, each: (v: unknown) => v is T): x is Record<string, T> {
-  return isRecord(x) && Object.values(x).every(each);
-}
-
-function isList<T>(x: unknown, each: (v: unknown) => v is T): x is T[] {
-  return Array.isArray(x) && x.every(each);
-}
-
-const isString = (x: unknown): x is string => typeof x === 'string';
-const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
-
 /** A stored review draft this version can read; an earlier version's `also` (other passages, gone in decision 128) is left unread. */
 export function isReviewDraft(x: unknown): x is ReviewDraft {
   if (!isRecord(x)) return false;
   return typeof x['takeId'] === 'string' && STAGES.includes(x['stage'] as StageId) && isCount(x['qi'])
-    && isMap(x['answers'], isString) && isMap(x['voice'], isVoice) && isMap(x['typing'], isBool) && isMap(x['skipped'], isString)
+    && recordOf(isString)(x['answers']) && recordOf(isVoice)(x['voice']) && recordOf(isBool)(x['typing']) && recordOf(isString)(x['skipped'])
     && typeof x['comment'] === 'string' && (x['feedback'] === null || isVoice(x['feedback'])) && typeof x['typeFeedback'] === 'boolean'
-    && isList(x['moments'], isMoment) && (x['notes'] === undefined || isList(x['notes'], isReviewNote)) && isCount(x['people'])
+    && listOf(isMoment)(x['moments']) && (x['notes'] === undefined || listOf(isReviewNote)(x['notes'])) && isCount(x['people'])
     && typeof x['givenBy'] === 'string' && typeof x['place'] === 'string' && (x['evidence'] === null || isVoice(x['evidence']))
-    && isList(x['made'], isCard) && (x['played'] === undefined || isBool(x['played']))
+    && (x['whoSaid'] === undefined || x['whoSaid'] === null || isVoice(x['whoSaid']))
+    && listOf(isCard)(x['made']) && (x['played'] === undefined || isBool(x['played']))
     && (x['saidForChange'] === undefined || isBool(x['saidForChange']));
 }
 

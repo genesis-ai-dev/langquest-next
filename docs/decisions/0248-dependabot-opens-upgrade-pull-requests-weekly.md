@@ -31,3 +31,12 @@ major, so `npm audit` shows nothing high or critical. eas-cli 27 pins
 subtree. An override goes when the tool's own pin passes `npm audit`, and
 none crosses a major: the remaining moderate findings (`minimatch` 9 and
 10 under Expo's tooling) wait for their packages.
+
+Amended (2026-12-09, Carl Sauder): eas-cli 28 pins `joi` 17.13.9,
+`nanoid` 3.3.20 and `minimatch` 5.1.9 itself, so those overrides go. It
+still pins `node-forge` 1.4.3, `tar` 7.5.22 and `ws` 8.21.1, which the
+overrides lift to 1.4.4, 7.5.24 and 8.23.1 (`ws@8`, under eas-cli only,
+since the app's own `ws` is 7). Two high findings remain, and the rule above
+keeps them: `tar`'s symlink and sync-extraction advisories of late November
+are fixed only in `tar` 8, which only eas-cli uses; they wait for eas-cli to
+move to `tar` 8, or for a fix in 7.

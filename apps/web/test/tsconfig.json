@@ -1,0 +1,30 @@
+{
+  // The Worker's tests, checked as the Worker is (../worker/tsconfig.json), with Node's types for what
+  // the tests themselves read. The tests of server/ code alone are tsconfig.server.json's.
+  "extends": "../worker/tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "node", "vitest/globals"],
+    // The plain-Node scripts some tests read (scripts/env-files.mjs, the app's webHeaders.mjs): typed by what
+    // they are, not checked here.
+    "allowJs": true
+  },
+  "include": ["."],
+  "exclude": [
+    "aquiferBibles.test.ts",
+    "aquiferDict.test.ts",
+    "aquiferNotes.test.ts",
+    "aquiferUbs.test.ts",
+    "aquiferUw.test.ts",
+    "arrivals.test.ts",
+    "ebible.test.ts",
+    "fakeLanguoids.ts",
+    "fiaAquifer.test.ts",
+    "foldCanary.test.ts",
+    "languoidLink.test.ts",
+    "publisherImport.test.ts",
+    "tutorialComments.test.ts",
+    "tutorialIntake.test.ts",
+    "tutorialPublisher.test.ts",
+    "youtube.test.ts"
+  ]
+}

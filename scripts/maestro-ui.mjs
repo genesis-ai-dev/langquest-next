@@ -5,7 +5,7 @@
  *   npm run test:ui:phone -- --platform ios|android [--device <udid|serial>]
  *     [--app build|dev] [--port 8095] [--tags p0,auth] [--exclude-tags rec]
  *     [--label run] [--reuse-world] [--flow <file>]... [--shards N]
- *     [--voice | --mic] [--wrapped]
+ *     [--voice | --mic] [--wrapped] [--quarantine]
  *
  * Flows a run cannot hold are skipped, and the run says which and why
  * (scripts/maestro-plan.mjs): flows tagged `voice` need a microphone signal
@@ -13,7 +13,8 @@
  * input already carries voice, as on a device with a person speaking),
  * `android-only` flows need Android (its airplane mode, or the disguise),
  * and `wrapped` flows
- * need a step from outside mid-run (--wrapped, and their headers say which).
+ * need a step from outside mid-run (--wrapped, and their headers say which),
+ * and `quarantine` flows fail without a product cause (--quarantine runs them).
  * Flows named with --flow run as asked.
  *
  * When Maestro's driver on the phone stops, the flow it stopped at and those
@@ -128,6 +129,21 @@ if (platform === 'android') for (const dev of devices) {
   }));
 }
 
+// The on-screen keyboard shows while the run lasts, as on a phone, even on an
+// emulator with a hardware keyboard (CI's, hw.keyboard=yes), and is put back as
+// it was. Android 16 leaves it off there, and Maestro's hideKeyboard is a
+// plain Back: with no keyboard up, it closed the sheet the flow was typing in
+// (P0-coordinator-ask-override, JRN-006, PASS-068, ACCT-057 and
+// P0-signout-handover on an Android 16.1 emulator, 2026-12-09).
+if (platform === 'android') for (const dev of devices) {
+  const setting = (...a) => spawnSync('adb', ['-s', dev, 'shell', 'settings', ...a], { encoding: 'utf8' });
+  const was = setting('get', 'secure', 'show_ime_with_hard_keyboard').stdout.trim();
+  setting('put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  process.on('exit', () => {
+    if (was && was !== 'null') setting('put', 'secure', 'show_ime_with_hard_keyboard', was); else setting('delete', 'secure', 'show_ime_with_hard_keyboard');
+  });
+}
+
 // Reduce Motion on in the simulator while the run lasts, as Android's zero
 // animation scales are, and put back as it was. XCUITest reads the screen once
 // the app is idle, and a toast's bar running down kept it busy until the toast
@@ -148,28 +164,47 @@ if (platform === 'ios') for (const dev of devices) {
 // the phone's traffic to the Supabase and Worker ports (iptables, in the
 // emulator) when it is in airplane mode and lets it through when it is not.
 // Metro's port stays open.
+//
+// It checks rather than trusts: while airplane mode is on, every look makes
+// sure each rule is there (iptables -C) and puts back one that is not. As
+// airplane mode comes on, Android's netd rewrites its own rules and holds
+// iptables' lock, so a rule put in then can fail (-w waits for the lock); a
+// rule that once failed was never tried again, and the phone sent a note made
+// "offline" (P0-signout-handover, Android nightly 2026-11-30, LAN-349). A look
+// that cannot read airplane mode changes nothing, and none of it can stop the
+// watcher.
 const OFFLINE_PORTS = ['54421', '8787'];
+const offlineRule = (p) => ['OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'];
 if (platform === 'android') for (const device of devices) {
   const script = `
     const { spawnSync } = require('node:child_process');
     const dev = ${JSON.stringify(device)}, ports = ${JSON.stringify(OFFLINE_PORTS)};
+    const rules = ${JSON.stringify(Object.fromEntries(OFFLINE_PORTS.map((p) => [p, offlineRule(p)])))};
     let cut = false;
-    const adb = (...a) => spawnSync('adb', ['-s', dev, ...a], { encoding: 'utf8' });
-    const rule = (p) => ['OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'];
-    const cutOff = () => { for (const p of ports) adb('shell', 'iptables', '-I', ...rule(p)); };
-    const restore = () => { for (const p of ports) adb('shell', 'iptables', '-D', ...rule(p)); };
-    setInterval(() => {
-      const on = adb('shell', 'settings', 'get', 'global', 'airplane_mode_on').stdout.trim() === '1';
-      if (on && !cut) { cutOff(); cut = true; }
-      if (!on && cut) { restore(); cut = false; }
-    }, 400);
+    const adb = (...a) => {
+      const r = spawnSync('adb', ['-s', dev, ...a], { encoding: 'utf8', timeout: 10000 });
+      return { ok: r.status === 0, out: (r.stdout ?? '').trim() };
+    };
+    const iptables = (op, p) => adb('shell', 'iptables', '-w', op, ...rules[p]).ok;
+    const look = () => {
+      const mode = adb('shell', 'settings', 'get', 'global', 'airplane_mode_on');
+      if (!mode.ok || !['0', '1', 'null'].includes(mode.out)) return;
+      if (mode.out === '1') {
+        for (const p of ports) if (!iptables('-C', p)) iptables('-I', p);
+        cut = true;
+      } else if (cut) {
+        for (const p of ports) for (let i = 0; i < 3 && iptables('-C', p); i++) iptables('-D', p);
+        cut = false;
+      }
+    };
+    setInterval(() => { try { look(); } catch {} }, 400);
   `;
   const watcher = spawn(process.execPath, ['-e', script], { stdio: 'ignore' });
   process.on('exit', () => {
     watcher.kill();
     // Leave nothing rejected behind (a rule may be there once or not at all).
     for (const p of OFFLINE_PORTS) {
-      for (let i = 0; i < 3; i++) spawnSync('adb', ['-s', device, 'shell', 'iptables', '-D', 'OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'], { stdio: 'ignore' });
+      for (let i = 0; i < 3; i++) spawnSync('adb', ['-s', device, 'shell', 'iptables', '-w', '-D', ...offlineRule(p)], { stdio: 'ignore' });
     }
   });
 }
@@ -217,7 +252,7 @@ const flowsDir = join(root, 'apps/mobile/test/maestro');
 const flowFiles = readdirSync(join(flowsDir, 'flows')).filter((f) => f.endsWith('.yaml')).sort().map((f) => join(flowsDir, 'flows', f));
 
 // What this run cannot hold is skipped and said, not failed (scripts/maestro-plan.mjs).
-const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), flows });
+const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), quarantine: args.includes('--quarantine'), flows });
 const flowList = flowFiles.map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.yaml$/, ''), tags: flowTags(readFileSync(f, 'utf8')) }));
 for (const line of skipReport(skips, flowList)) console.log(line);
 // What was left out and why, for the nightly report (scripts/phone-tests.mjs).
@@ -314,7 +349,8 @@ function afterDriverStops(status) {
 // Sharded. Maestro orders flows only within a shard, so run the ordered ones
 // first, one after another on the first device, then split the rest.
 const config = readFileSync(join(flowsDir, 'config.yaml'), 'utf8');
-const ordered = [...(config.split('flowsOrder:')[1] ?? '').matchAll(/^\s+-\s+"([^"]+)"/gm)].map((m) => m[1]);
+// A name with quotes in it is written with \" (REV-008 Back from "What should change?" …).
+const ordered = [...(config.split('flowsOrder:')[1] ?? '').matchAll(/^\s+-\s+"((?:[^"\\]|\\.)+)"/gm)].map((m) => m[1].replace(/\\(.)/g, '$1'));
 const first = ordered.map((n) => byName.get(n)).filter(Boolean);
 const rest = files.filter((f) => !first.includes(f));
 let status = 0;

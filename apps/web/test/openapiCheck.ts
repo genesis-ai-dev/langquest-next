@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readBeside } from '../../../scripts/testFiles';
 import Ajv2020 from 'ajv/dist/2020';
 import { openApi } from '../worker/agent/openapi';
 
@@ -13,11 +13,11 @@ import { openApi } from '../worker/agent/openapi';
  */
 
 type Schema = Record<string, unknown>;
-type Operation = { requestBody?: { content?: Record<string, { schema: Schema }> }; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
+type Operation = { tags?: string[]; requestBody?: { content?: Record<string, { schema: Schema }> }; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
 
 /** Routes only LangQuest's own pages call; the document leaves them out. */
 const INTERNAL = ['/session', '/links'];
-const METHODS = ['get', 'put', 'post', 'delete'] as const;
+const METHODS = ['get', 'put', 'post', 'patch', 'delete'] as const;
 
 export const doc = openApi('https://lq.test') as { paths: Record<string, Partial<Record<(typeof METHODS)[number], Operation>>>; components: { schemas: Record<string, Schema> } };
 
@@ -85,9 +85,13 @@ export function check(method: string, path: string, status: number, body: unknow
   return null;
 }
 
-/** Operations in the document that no request has reached yet. */
-export const uncovered = () =>
-  Object.entries(doc.paths).flatMap(([t, item]) => METHODS.filter((m) => item[m]).map((m) => `${m} ${t}`)).filter((k) => !reached.has(k));
+/**
+ * Operations in the document that no request has reached yet. `mine` picks
+ * the ones a test file answers for, by their tags: the admin controls have
+ * a test file of their own (agentAdmin.test.ts).
+ */
+export const uncovered = (mine: (tags: readonly string[]) => boolean = () => true) =>
+  Object.entries(doc.paths).flatMap(([t, item]) => METHODS.filter((m) => item[m] && mine(item[m]!.tags ?? [])).map((m) => `${m} ${t}`)).filter((k) => !reached.has(k));
 
 /** Compile every schema in the document, so a malformed one fails here rather than at a partner. */
 export function compileAll(): void {
@@ -96,7 +100,7 @@ export function compileAll(): void {
 
 /** Why the document is not valid OpenAPI 3.1 (the OpenAPI Initiative's own schema, in ./oas31), or null. */
 export function openApiProblems(): string | null {
-  const read = (f: string) => readFileSync(new URL(`./oas31/${f}`, import.meta.url), 'utf8');
+  const read = (f: string) => readBeside(`./oas31/${f}`, import.meta.url);
   const meta = new Ajv2020({ strict: false, allErrors: true, validateFormats: false });
   meta.addSchema(JSON.parse(read('meta.json')) as Schema);
   meta.addSchema(JSON.parse(read('dialect.json')) as Schema);

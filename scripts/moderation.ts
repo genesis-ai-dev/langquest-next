@@ -13,6 +13,7 @@
 // Removing someone from an organization is an admin's job in the app; an
 // account can be deleted with delete_account_for_email (decisions.md 46).
 import { spawnSync } from 'node:child_process';
+import { HOSTED } from './global-viewer';
 
 const hosted = process.argv.includes('--hosted');
 const asJson = process.argv.includes('--json');
@@ -20,7 +21,7 @@ const [command = 'list', arg] = process.argv.slice(2).filter((a) => !a.startsWit
 
 /** One statement through the Supabase CLI, as JSON rows. Values are checked, then quoted. */
 function query<T>(sql: string): T[] {
-  const r = spawnSync('npx', ['supabase', 'db', 'query', hosted ? '--linked' : '--local', '-o', 'json', sql], { encoding: 'utf8' });
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '-o', 'json', sql, ...(hosted ? HOSTED : [])], { encoding: 'utf8' });
   if (r.error) throw new Error(`could not run the Supabase CLI: ${r.error.message}`);
   if (r.status !== 0) {
     const out = r.stderr.trim() || r.stdout.trim();
