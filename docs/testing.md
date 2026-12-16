@@ -348,7 +348,9 @@ the machine, and two parts of it belong to the checkout that started them:
 ## Adding a test
 
 - Layer 1 to 3: beside the code's existing tests, titled with the spec ID
-  when it implements one.
+  when it implements one. They run in UTC on every machine
+  (`vitest.config.ts` sets `TZ`), as on CI and in cloud threads. A test of
+  a local date or time is a test of UTC's.
 - Layer 4: a `test('ID title @p0', …)` in the area's spec file, using the
   helpers in `e2e/ui/support.ts`. Run the file alone first:
   `npm run test:ui:web -- e2e/ui/<file>`.
