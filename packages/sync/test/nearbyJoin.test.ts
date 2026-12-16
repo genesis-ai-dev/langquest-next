@@ -192,6 +192,10 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(rn.copy).toMatchObject({ whole: true });
     expect(ri.copyServed.parts).toBeGreaterThan(0);
     expect(ri.copyServed.stateRefused).toBeNull();
+    // The newcomer counts the parts it took as the inviter counts those it sent, so the two screens say the same
+    // (Carl, 2026-12-16: the newcomer's counted every message on the link, its own asks too).
+    expect(rn.copyTaken.parts).toBe(ri.copyServed.parts);
+    expect(ri.copyTaken.parts).toBe(0);
   });
 
   // Decision 240 as amended (Carl, 2026-11-24): every pass expires at its window's end, so a newcomer let in the day
