@@ -1,0 +1,49 @@
+name: timings
+
+on:
+  push:
+    branches: [claude/project-thread-dbgljs]
+    paths: [.github/workflows/timings.yml, scripts/timings/**]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: genesis-ai-dev
+          repositories: fia
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: genesis-ai-dev/fia
+          token: ${{ steps.token.outputs.token }}
+          path: fia
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: mms-fa-20ef12963ab4924b
+      - name: Install fia-align (CPU torch, uroman)
+        run: |
+          python3 -m venv ~/aligner
+          ~/aligner/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+          ~/aligner/bin/pip install -q "./fia[uroman]"
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          nproc; ~/aligner/bin/python -c "import torch; print(torch.__version__, torch.get_num_threads())"
+      - name: Prove the aligner against FCBH's timestamps
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+        run: ~/aligner/bin/python scripts/timings/proof.py scripts/timings/proof-untimed.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: proof
+          path: proof
