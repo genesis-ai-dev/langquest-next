@@ -46,10 +46,16 @@ export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { 
  * (StudyPrefetch.tsx), since it looks up every passage a person keeps and a
  * sync changes the language many times a second. `first`: these passages are
  * on screen, so their documents wait behind no longer read (`loadDocs`).
+ * `entries: false`: only which guide each passage has is wanted (`chosen`), so
+ * the guides' own documents are not read: a download's list asks their sizes
+ * of the server and fetches none of them (study/useContentList.ts).
+ *
+ * `chosen`: each passage's guide, by its document and the item or shared set
+ * it is from.
  */
 export function useStudyGuideSet(
-  ctx: Ctx, unitIds: readonly string[], how: { state?: LanguageState | null; first?: boolean } = {}
-): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; failed: boolean } {
+  ctx: Ctx, unitIds: readonly string[], how: { state?: LanguageState | null; first?: boolean; entries?: boolean } = {}
+): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; failed: boolean; chosen: Map<string, { hash: string; item: string }> } {
   const state = how.state === undefined ? ctx.language.state : how.state;
   const first = how.first ?? false;
   const orgId = ctx.language.orgId;
@@ -105,7 +111,7 @@ export function useStudyGuideSet(
   }, [state, unitIds, offered, get, reads]);
 
   // The chosen guides' own documents (a collection's entries) load on demand.
-  const entry = useLibraryDocs(orgId, [...choices.values()].map((c) => c.hash), { again: online, first });
+  const entry = useLibraryDocs(orgId, how.entries === false ? [] : [...choices.values()].map((c) => c.hash), { again: online, first });
   const entryGet = entry.get;
   const guides = useMemo(() => {
     const out = new Map<string, StudyGuide>();
@@ -127,5 +133,6 @@ export function useStudyGuideSet(
     chosen: new Map([...choices].map(([unitId, c]) => [unitId, c.hash]))
   }), [unitIds, guides, sel?.docHash, offeredRead, entryRead, offered, choices]);
   const failed = !!offeredDocs.error || !!entry.error;
-  return useMemo(() => ({ guides, lookedUp: known, failed }), [guides, known, failed]);
+  const chosenGuides = useMemo(() => new Map([...choices].map(([unitId, c]) => [unitId, { hash: c.hash, item: c.source.key }])), [choices]);
+  return useMemo(() => ({ guides, lookedUp: known, failed, chosen: chosenGuides }), [guides, known, failed, chosenGuides]);
 }

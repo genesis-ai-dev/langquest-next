@@ -1,5 +1,9 @@
 // Types for scripts/card-words.mjs, which is plain Node so that workflows run it before `npm ci`.
 export declare const LIMITS: { sentence: number; line: number };
+/** The limits of a card's face (docs/card-words.md "The face of a card"). */
+export declare const FACE_LIMITS: { first: number; title: number; line: number; soFar: number; face: number };
+export declare const FACE_FIELDS: string[];
+export declare function firstSentenceProblems(text: string | null | undefined, opts?: { which?: 'first' | 'last' }): string[];
 export declare const JARGON: string[];
 export declare const CARD_FIELDS: string[];
 export declare function sentencesOf(text: string | null | undefined): string[];
@@ -13,4 +17,10 @@ export declare function fixNote(why: string, plain: string | null | undefined, t
 export declare function fixNoteParts(note: string | null | undefined, app?: boolean): { why: WhyStopped; plain: string; technical: string };
 export declare function whyOfNote(note: string | null | undefined, app?: boolean): WhyStopped;
 export declare function cardTexts(value: unknown, fields?: string[], at?: string): { where: string; text: string; max: number }[];
-export declare function fileProblems(value: unknown, fields?: string[]): string[];
+export declare function fileProblems(value: unknown, fields?: string[], opts?: { people?: boolean }): string[];
+export declare const PEOPLE: string[];
+export declare const DAILY: string[];
+export declare const PEOPLE_FIELDS: Record<string, { letsSay: boolean }>;
+export declare function peopleProblems(text: string | null | undefined, opts?: { letsSay?: boolean }): string[];
+export declare function titlePeopleProblems(title: string | null | undefined): string[];
+export declare function researchItemProblems(item: unknown): string[];

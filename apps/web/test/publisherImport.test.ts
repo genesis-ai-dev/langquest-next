@@ -549,6 +549,60 @@ describe('publisher import steps: the United Bible Societies\' lexicons', () => 
     ]);
   });
 
+  // docs/offline-content-plan.md section 8: with a file store, the run keeps a copy of each picture in LangQuest's
+  // files before it builds a set, and every language's set, English too, names the copy beside the address.
+  it('copies each picture into LangQuest\'s files once, a step of their own, and names the copy in every language\'s set', async () => {
+    const db = fakeDb(null);
+    const ubs = fakeUbs({ pictures: true });
+    const MEDIA = 'https://cdn.aquifer.bible/aquifer-content/resources/Media/';
+    const pictureAsks: string[] = [];
+    const fetchAll = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (!url.startsWith(MEDIA)) return ubs.fetch(input);
+      pictureAsks.push(url);
+      // Aquifer has lost one of the three.
+      return url.endsWith('coriander.jpg') ? new Response('gone', { status: 404 }) : new Response(new TextEncoder().encode(`bytes of ${url}`), { status: 200 });
+    }) as typeof globalThis.fetch;
+    const keptFiles: { orgId: string; hash: string; format: string; bytes: number }[] = [];
+    const deps = {
+      fetch: fetchAll,
+      keepFile: async (orgId: string, hash: string, bytes: Uint8Array | { length: number }, format: string) => { keptFiles.push({ orgId, hash, format, bytes: bytes.length }); }
+    };
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['fra', 'eng'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, deps, r);
+      if (r) steps.push(r);
+    }
+    // French: the English pictures are read, then copied, then its set is built: three steps.
+    expect(steps[0]!.cursor.pictures).toMatch(/^[0-9a-f]{64}$/);
+    expect(steps[0]!.cursor.picturesCopied).toBeUndefined();
+    expect(steps[1]!.cursor.picturesCopied).toBe(true);
+    expect(steps[1]!.cursor.items).toEqual([]);
+    const fisherman = sha(`bytes of ${MEDIA}A_Fisherman_at_work.jpg`);
+    expect(steps[1]!.cursor.pictureFiles).toEqual({
+      '1204': [fisherman, 'jpg', `bytes of ${MEDIA}A_Fisherman_at_work.jpg`.length],
+      '1511': [sha(`bytes of ${MEDIA}WEB-0901_waterbuck.jpg`), 'jpg', `bytes of ${MEDIA}WEB-0901_waterbuck.jpg`.length],
+      '1600': ['', '', 0]
+    });
+    // In the books' order: Deuteronomy's waterbuck, then Matthew's fisherman.
+    expect(keptFiles.map((f) => [f.orgId, f.hash, f.format])).toEqual([['langquest', sha(`bytes of ${MEDIA}WEB-0901_waterbuck.jpg`), 'jpg'], ['langquest', fisherman, 'jpg']]);
+    expect(steps[2]!.cursor.items).toEqual([expect.objectContaining({ itemId: 'ubs-images.fra', count: 2 })]);
+    // English's pictures are built anew with the copies named, and no picture is asked for twice.
+    expect(steps.at(-1)!.cursor.items!.map((i) => i.itemId)).toEqual(['ubs-images.fra', 'ubs-fauna.eng', 'ubs-flora.eng', 'ubs-realia.eng', 'ubs-images.eng']);
+    expect(steps.at(-1)!.cursor.items!.at(-1)!.docHash).not.toBe(steps[0]!.cursor.pictures);
+    expect(pictureAsks.length).toBe(3);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    type Row = { text: string; picture: string; pictureFile?: { hash: string; format: string; bytes: number } };
+    const rowsOf = (book: string, text: string) => bodies.filter((d) => d['format'] === 'helpBook@1' && d['book'] === book).flatMap((d) => d['rows'] as Row[]).filter((x) => x.text === text);
+    expect(rowsOf('MAT', 'Pêcheur jetant un filet').map((x) => x.pictureFile?.hash)).toEqual([fisherman]);
+    // English: one book with the copy named beside the address, and the first, address-only one the run built to read from.
+    expect(rowsOf('MAT', 'Fisherman Casting a Net').map((x) => x.pictureFile?.hash).sort()).toEqual([fisherman, undefined].sort());
+    expect(rowsOf('EXO', 'Coriander Seeds').every((x) => x.pictureFile === undefined && x.picture === `${MEDIA}coriander.jpg`)).toBe(true);
+    const eng = db.bodies.get(steps.at(-1)!.cursor.items!.at(-1)!.docHash);
+    expect(JSON.parse(eng!)).toMatchObject({ format: 'helps@1', kind: 'pictures', language: 'eng', pictures: 3 });
+  });
+
   it('takes no more steps in a schedule once it has asked for its share of files', async () => {
     const db = fakeDb(run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng'] } }));
     expect(await runImports(db.sb, { fetch: fakeUbs({ pictures: true }).fetch, meter: { bytes: 0, requests: IMPORT_REQUESTS } }, 60_000)).toEqual({ steps: 0, errors: 0 });
@@ -662,7 +716,9 @@ describe('publisher import steps: open Bibles', () => {
     expect(validateDoc(rut as unknown as Record<string, unknown>)).toBeNull();
     expect(rut.chapters.map((c) => c.verses!.length)).toEqual(RUTH);
     expect(rut.chapters[0]!.verses![0]).toEqual([1, 1, 'वचन 1:1']);
-    expect(rut.chapters[0]!.audio).toEqual({ url: MP3_URL, format: 'mp3', durationMs: 90560 });
+    // The recording by its address, with the SHA-256 and size the timing pass read: a phone that keeps the chapter can pass
+    // it on, and a download says how large it is (docs/offline-content-plan.md section 8).
+    expect(rut.chapters[0]!.audio).toEqual({ url: MP3_URL, format: 'mp3', durationMs: 90560, hash: createHash('sha256').update(MP3).digest('hex'), bytes: MP3.length });
     expect(rut.chapters[1]!.audio).toBeUndefined();
     // The chapter's verse timings, named by its recording's SHA-256 and how long it plays, as Aquifer marked them by hand.
     const timed = JSON.parse(bodies.find((b) => sha(b) === rut.chapters[0]!.timing)!) as TimingDoc;
@@ -704,5 +760,7 @@ describe('publisher import steps: open Bibles', () => {
     const irv = bodies.map((b) => JSON.parse(b) as Record<string, unknown>).find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
     const rut = JSON.parse(bodies.find((b) => sha(b) === (irv['books'] as { doc: string }[])[0]!.doc)!) as SourceBookDoc;
     expect(rut.chapters.map((c) => [c.chapter, !!c.audio, !!c.timing])).toEqual([[1, true, true], [2, true, true], [3, true, false], [4, true, true]]);
+    // A recording that does not come is named by its address alone; the others by hash too, across the steps.
+    expect(rut.chapters.map((c) => !!c.audio?.hash && c.audio.bytes === MP3.length)).toEqual([true, true, false, true]);
   });
 });

@@ -288,6 +288,27 @@ draws no App icon row, `e2e/tutorials/no-disguise.test.ts` fails on a video that
 names or lights it, and the nightly look is refused when a reply or suggestion
 names it.
 
+### Before a change merges
+
+A pull request that changes the app or the films runs `film-steps.yml`.
+`e2e/tutorials/affected.ts` lists the videos the change may break:
+
+- a video whose script, or a film file it imports, changed;
+- a video that shows a screen whose own code changed (`screens.ts`);
+- a video whose script names an app line that changed, by its key or its
+  English words: in that line's language, or in every language for English;
+- every video, when the code that writes the app's words
+  (`apps/mobile/src/i18n/*.ts`) changed.
+
+Each language filmed each night (`FILM_LANGUAGES`) then walks those videos
+without voice or film (`make-videos.ts --dry`), on the local stack and the
+web export, with the night's readings from the release. A video that stops
+makes the check red: the summary names it, and the artifact
+`film-steps-<language>` has the screen where it stopped. The merge queue
+does not need this check. Code that many screens share, other than the
+words code, walks no video here; the night's films try every video
+(`docs/decisions/2026-12-14-film-agents-fix-films-alone.md`).
+
 ## On YouTube
 
 Each app language has its own YouTube channel (decision 180). A version filmed
@@ -445,7 +466,9 @@ with a line saying why none. A change to a video's script, screens or voice
 that is wrong against the app on main, with one right fix that Claude
 checked, is marked **clear**: the Worker and the database accept it at once,
 and Claude makes it with no person asked (decision 186, amended
-2026-11-16). Every other suggestion waits for a person. `check` holds the look against what the
+2026-11-16 and 2026-12-14). Each look also judges the waiting suggestions
+about a held or failed film again, and lists in `accept` the ones that are
+clear now. Every other suggestion waits for a person. `check` holds the look against what the
 Worker takes and what is open; when the Worker would refuse it, or lose part
 of it, Claude is asked once to mend it from the list of problems. `send`
 hands the look to the Worker, which checks it (`parseReview` in
@@ -532,12 +555,19 @@ watch for user issues does (`user-issues.yml`):
    film run in the suggestion's language (English unless an instruction
    names another): the picture of each of the video's steps, the end of its
    log, the screen where a failed film stopped, the frame check's findings,
-   and the video's entry in `status-<language>.json`. It changes only
-   `e2e/tutorials/<video>.ts` and `e2e/tutorials/lines/`. When the change
+   and the video's entry in `status-<language>.json`. A clear change that a
+   comment asked for changes only `e2e/tutorials/<video>.ts` and
+   `e2e/tutorials/lines/` (scope `video`). Every other change (a held or
+   failed film, a change a person accepted or wrote) may also change the
+   film code the videos share and its tests, and the app's words of one
+   language other than English (scope `film`,
+   `docs/decisions/2026-12-14-film-agents-fix-films-alone.md`). When the change
    needs the app itself, another video or a person's choice, Claude writes
    none and says why.
-3. `check` refuses a patch that changes any other file, or adds a line to a
-   video's file that reads a file, the environment or the network, runs
+3. `check` refuses a patch that changes any other file (`fixRefusal`;
+   never the filming itself, `FILM_PIPELINE`), changes a key, a `{{name}}`
+   or a tag of the app's words or more than 20 of its texts
+   (`wordsRefusal`), or adds a line to a film file that reads a file, the environment or the network, runs
    another program or code from text, or reaches into the page beyond
    Playwright's own steps (`codeRefusal` in `scripts/tutorial-review-fix.mjs`).
    It applies the patch and runs the videos' typecheck and tests, with no
@@ -550,11 +580,23 @@ watch for user issues does (`user-issues.yml`):
    pushes the patch to `tutorial-fix/<id>` with the built-in token (which
    cannot change a workflow), opens the pull request with the token of
    LangQuest's own GitHub App (`RELEASE_APP_ID`, as release-branches does),
-   so that guardrails run at once, and turns on auto-merge. The pull request
+   so that guardrails run at once, and starts `tutorials.yml` on its branch
+   with `test: true`: the video is filmed (in every language for a change
+   to code, else in the languages it changes) and frame-checked, and
+   nothing goes to YouTube, the release, LangQuest or Linear. The pull request
    says what was accepted and by whom, links what it answers (never quoting
    a commenter), gives the second check's words and the checks.
 
-The merge queue merges it when `gate` passes; no person reads it. The merge
+The next `queue` reads that test film. When it passed, `queue` turns on
+auto-merge with the App's token, and the merge queue merges it when `gate`
+passes; no person reads it. When it failed, `queue` closes the pull request
+(`why=filmHeld`); with no test film after 30 minutes, it starts the test
+again. A fix that failed for its film, its checks, slowness or a broken
+patch goes back to `fix` 20 minutes later, with the failed test film's
+pictures, up to 3 tries within 3 days (`fix_tries`,
+`ops.tutorial_fix_retries`, migration
+`20261214190000_tutorial_film_agent_tries.sql`); after that it waits on an
+admin's card. The merge
 films the video again at once (`tutorials.yml` runs on a change to
 `e2e/tutorials`), and its film's cause names the pull request (above, "Why
 a video is filmed again"). Each suggestion keeps where its fix is
@@ -661,6 +703,15 @@ Four tabs with counts; the page opens on the first when something waits:
   days, with who said yes (Claude for a clear fix, an admin, or an admin's
   instruction), its state, its pull request, and its pictures before and,
   once the fix is filmed, after. A clear fix is seen nowhere else.
+
+**One card for each problem** (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md):
+the same problem in other languages' films, or seen again on later nights,
+an admin's instruction and the change it asked for, and a held film with the
+suggestion about it are one card. The card says what the video teaches, why
+it was filmed again, what went wrong (with its pictures and where else it
+was seen), what to do, and the fix with Proven or Not proven. Each problem
+that waits on an admin has its own Linear issue, shown on the card; the
+fix's pull request closes it, and a rejected problem closes it as canceled.
 
 A held or failing film waits on Claude's next look first (Automatic); it
 waits on an admin when a look after it made nothing for it, or what it made

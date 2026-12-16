@@ -154,7 +154,7 @@ interface ActionDeps {
   /** A question from a card kept for Claude (`ops_card_ask`): its id, `full` or `many`. */
   askCard(row: { card: string; page: string; title: string; context: string; text: string }, by: string): Promise<string>;
   /** A suggestion answered (`ops_suggestion_decide`): what happened, and the suggestion's kind. */
-  decideSuggestion(id: string, decision: 'accepted' | 'rejected' | 'edited', detail: string | null, reason: string | null, by: string): Promise<{ result: string; kind?: string }>;
+  decideSuggestion(id: string, decision: 'accepted' | 'rejected' | 'edited', detail: string | null, reason: string | null, by: string): Promise<{ result: string; kind?: string; issue?: string | null }>;
   /** A comment's suggested reply marked posted, not needed, or waiting again, by this person: `ok`, or `not_found` (`ops_tutorial_reply_done`). */
   replyDone(id: string, done: 'posted' | 'none' | 'open', by: string): Promise<string>;
   /** An account's quiet installs marked not an issue or counted again, by this staff member: `marked`, `unmarked`, or `not_found` (`ops_quiet_account_mark`). */
@@ -557,7 +557,12 @@ async function answerSuggestion(deps: ActionDeps, profileId: string, action: Ext
   }
   let detail: string = decided.kind ?? decided.result;
   let result = decided.result;
-  if (decided.result === 'accepted' && decided.kind === 'code') {
+  // A problem filed in Linear already (migration 20261216011500_tutorial_problems.sql): accepted, its issue stays
+  // the one; rejected, its issue closes as canceled.
+  if (decided.result === 'accepted' && decided.kind === 'code' && decided.issue) {
+    detail = decided.issue;
+    result = `accepted:${decided.issue}`;
+  } else if (decided.result === 'accepted' && decided.kind === 'code') {
     const issue = await deps.fileSuggestion(action.id).catch((e: unknown) => {
       detail = codeOf(e);
       return null;
@@ -565,6 +570,7 @@ async function answerSuggestion(deps: ActionDeps, profileId: string, action: Ext
     if (issue) detail = issue;
     result = issue ? `accepted:${issue}` : 'accepted:waiting';
   }
+  if (decided.result === 'rejected' && decided.issue) await deps.closeIssue(decided.issue, 'canceled').catch(() => null);
   await deps.record({ profileId, action: name, target, result: 'ok', detail });
   return { ok: true, result };
 }
@@ -776,7 +782,7 @@ function actionDeps(env: Env): ActionDeps {
     decideSuggestion: async (id, decision, detail, reason, by) => {
       const { data, error } = await db().rpc('ops_suggestion_decide', { p_id: id, p_decision: decision, p_detail: detail, p_reason: reason, p_by: by });
       if (error) throw new Error(`ops_suggestion_decide: ${error.message}`);
-      return data as { result: string; kind?: string };
+      return data as { result: string; kind?: string; issue?: string | null };
     },
     fixInApp: async (id, by, askFirst) => {
       const { data, error } = await db().rpc('ops_suggestion_fix_in_app', { p_id: id, p_by: by, p_ask_first: askFirst });

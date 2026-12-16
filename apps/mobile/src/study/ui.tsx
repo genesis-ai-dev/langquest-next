@@ -16,6 +16,7 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { isStoredFormat } from '../storage/storedFormat';
 import { Field, HelpInfo, Ico, NoteCard, PrimaryBtn, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { when } from '../passage/passageView';
@@ -225,9 +226,19 @@ function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: 
     resizeMode={it.kind === 'map' || props.whole ? 'contain' : 'cover'} style={styles.image} />;
 }
 
-/** A picture known only by its web address (UBS's pictures on verses), full width and whole; a stand-in while it cannot load. */
-export function AddressPicture(props: { url: string; title: string }) {
-  return <View style={styles.imageWrap}><MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url }} whole /></View>;
+/**
+ * A picture on verses (UBS's), full width and whole; a stand-in while it cannot load. From the phone's copy when the
+ * set names LangQuest's copy of it and it is here or can be fetched (docs/offline-content-plan.md section 8), else
+ * from its web address, as every such picture was before 2026-12-11.
+ */
+export function AddressPicture(props: { url: string; title: string; file?: { hash: string; format: string } | undefined; orgId?: string | null | undefined }) {
+  const format = props.file?.format === 'jpeg' ? 'jpg' : props.file?.format;
+  const file = props.file && isStoredFormat(format) ? { hash: props.file.hash, format } : undefined;
+  return (
+    <View style={styles.imageWrap}>
+      <MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url, ...(file ? { file } : {}) }} orgId={props.orgId} whole />
+    </View>
+  );
 }
 
 /** A set of pictures or a map, full width. A map opens full size. */

@@ -6,8 +6,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AquiferArticle, AquiferMetadata } from './fiaAquifer';
-import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, VIDEO_COPIES_RELEASE, videoCopiesOf, videoEntry, videoSource, type AquiferDictionary, type VideoCopies, type VideoCopy } from './aquiferDict';
-import { catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
+import { AQUIFER_DICTIONARIES, BIBLICA_KEY_TERMS, biblicaKeyTerms, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, VIDEO_COPIES_RELEASE, videoCopiesOf, videoEntry, videoSource, type AquiferDictionary, type VideoCopies, type VideoCopy } from './aquiferDict';
+import { allArticles, catalog, folder, getJson, raw, releaseIds } from './aquiferSource';
 import { englishVersification, originalVersification, rpc, RunDocs, SourceBusy } from './importDocs';
 import { languoidOf, withLanguoid } from './languoidLink';
 import type { Cursor, ImportDeps, ImportedItem, OpenRun } from './publisherImport';
@@ -26,11 +26,19 @@ function alignmentFiles(meta: AquiferMetadata): string[] {
 export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
   const editions = await catalog(deps);
   if (!editions) throw new Error('Aquifer\'s catalog did not answer');
-  const keys = (Object.keys(AQUIFER_DICTIONARIES) as AquiferDictionary[]).filter((k) => editions.some((e) => e.resource_code === AQUIFER_DICTIONARIES[k].repo && e.language === lang));
+  const has = (repo: string) => editions.some((e) => e.resource_code === repo && e.language === lang);
+  // The dictionaries, then Biblica's key terms (a key-word list, `biblicaKeyTerms`), one a step.
+  const keys: (AquiferDictionary | 'keyTerms')[] = [...(Object.keys(AQUIFER_DICTIONARIES) as AquiferDictionary[]).filter((k) => has(AQUIFER_DICTIONARIES[k].repo)), ...(has(BIBLICA_KEY_TERMS.repo) ? ['keyTerms' as const] : [])];
   if (!keys.length) return { items: [] };
   const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
   const next = keys.find((k) => !(k in lists));
-  if (next && AQUIFER_DICTIONARIES[next].kind === 'videos') {
+  if (next === 'keyTerms') {
+    const docs = new RunDocs(sb, run.id);
+    const made = biblicaKeyTerms(lang, await englishVersification(sb, docs), await allArticles(await folder(deps, run.source, BIBLICA_KEY_TERMS.repo, lang)));
+    lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(withLanguoid(made.doc, await languoidOf(sb, lang))), count: made.doc.terms!.length, language: lang } : null;
+    await docs.flush();
+    if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
+  } else if (next && AQUIFER_DICTIONARIES[next].kind === 'videos') {
     const item = await videoDictionary(sb, deps, run, lang, next);
     if (item === undefined) return { at: { part: lang, books: {}, lists } };
     lists[next] = item;

@@ -177,3 +177,22 @@ passage is not open (`KeptLanguage.shedAround`): after a checkpoint taken
 with work unsent, and as passages are opened. `keptLanguage.test.ts` holds
 the language and its lines to memory's fold with everything a team does
 unsent.
+
+Amended (2026-12-15, Caleb Koster): a language's rows are dropped or
+replaced without a row deleted or moved in that write (LAN-385). Each
+stream's rows are under a slot (`kept_keys`, the stream's own id until a
+first clear). A clear (another reducer's checkpoint, a redaction waited
+out, a first download cut short, a starting copy dropped) gives the stream
+a new, empty slot and lists the old slot in `kept_hidden`. A switch to a
+new snapshot read aside gives the stream the slot the new rows were
+written under, and the stream they came from a new one, where the old
+store deleted the language's rows and rewrote every new row's stream id.
+No read sees a hidden slot, so the language is the same as before at once.
+The store deletes hidden rows 500 a write in the background
+(`sweepKept`), each language's open starts it, and a restart leaves them
+hidden until the next open deletes them. The slots are read before each
+commit's transaction, since the server's copy of this store runs a
+transaction's writes at its end (147). `keptLanguage.test.ts` holds
+70,000 rows hidden by an open after a reducer change, with no write
+deleting more than 500 of them, and `storeContract.test.ts` holds the
+rows' contract on such a driver too.

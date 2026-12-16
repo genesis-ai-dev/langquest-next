@@ -25,7 +25,8 @@ async function reloadKeepingPage(): Promise<void> {
   window.location.reload();
 }
 
-export function UpdateBanner() {
+/** `hidden` is the phones' (UpdateBanner.tsx): a browser has no store version, so nothing hides this line. */
+export function UpdateBanner(_props: { hidden?: boolean }) {
   const [newer, setNewer] = useState(false);
   useEffect(() => {
     if (!BUILD_ID) return;

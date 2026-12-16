@@ -66,3 +66,8 @@ language counts it. Before, Tagalog was one name in the grey paused line,
 the same as the twelve paused languages whose older videos are on YouTube,
 and Caleb could not find why its channel was empty. The page also calls
 `tl` Tagalog, the app's name, where the browser said Filipino.
+
+Amended (2026-12-15, Caleb Koster): a fifth tab, Timeline, shows each change
+asked of a video as a bar from when it was asked to the film that has it
+(docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md). The
+page still opens on Waits on you when something waits, else on All videos.

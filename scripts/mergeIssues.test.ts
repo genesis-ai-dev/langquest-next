@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { apply, cleanDecisions, cleanWhy, commentFor, FIXED_PER_PR, mark, mergesOf, openForCheck, targetFor } from './merge-issues.mjs';
+import { apply, cleanDecisions, cleanWhy, commentFor, FIXED_PER_PR, mark, mergesOf, openForCheck, otherItems, targetFor } from './merge-issues.mjs';
 
-// The check after each merge closes issues in Linear that no commit named
-// (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md). These
-// tests hold what keeps it from closing the wrong ones: only an open issue of
-// the list made before Claude, only a merge of the run, a reason each time, no
-// flood of fixes from one pull request, and never twice for the same one.
+// The check after each merge finds the open items of the dashboard it may fix
+// (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md, amended by
+// docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+// These tests hold what keeps it from naming the wrong ones: only an open item
+// of the list made before Claude, only a merge of the run, a reason each time,
+// no flood of fixes from one pull request, never twice for the same one, and
+// nothing closed on a reading: each "may fix" waits for its proof.
 
 const merge = (pr: number, files: string[] = ['apps/web/worker/x.ts']) => ({ pr, sha: `${pr}`.padEnd(40, 'a'), mergedAt: '2026-11-24T01:00:00Z', title: `Title ${pr}`, files });
 const open = (issue: string) => ({ issue, title: 't', state: 'Backlog', labels: [], createdAt: '2026-11-01T00:00:00Z', description: '', prs: [] });
@@ -38,31 +40,44 @@ describe('the open issues Claude judges', () => {
 
 describe('Claude\'s decisions', () => {
   const issues = [open('LAN-1'), open('LAN-2'), open('LAN-3')];
-  it('keep only open issues of the copy, merges of the run, a verdict and a reason', () => {
+  const RESEARCH = 'research:sqlite-wal-size';
+  const TUTORIAL = 'tutorial:0e000000-0000-4000-8000-000000000001';
+  const items = [{ item: RESEARCH, title: 'x' }, { item: TUTORIAL, title: 'y' }];
+  it('keep only open items of the copy, merges of the run, a verdict and a reason; an older "fixed" is a maybe', () => {
     const { decisions, refused } = cleanDecisions({ decisions: [
       { issue: 'LAN-1', pr: 674, verdict: 'fixed', why: WHY },
-      { issue: 'LAN-9', pr: 674, verdict: 'fixed', why: WHY },
-      { issue: 'LAN-2', pr: 600, verdict: 'fixed', why: WHY },
-      { issue: 'LAN-3', pr: 674, verdict: 'maybe', why: WHY },
-      { issue: 'lan-2', pr: 674, verdict: 'part', why: 'short' }
-    ] }, issues, [merge(674)]);
-    expect(decisions).toEqual([{ issue: 'LAN-1', pr: 674, verdict: 'fixed', why: WHY }]);
-    expect(refused).toHaveLength(4);
+      { issue: 'LAN-9', pr: 674, verdict: 'maybe', why: WHY },
+      { issue: 'LAN-2', pr: 600, verdict: 'maybe', why: WHY },
+      { issue: 'LAN-3', pr: 674, verdict: 'closed', why: WHY },
+      { issue: 'lan-2', pr: 674, verdict: 'part', why: 'short' },
+      { issue: RESEARCH, pr: 674, verdict: 'maybe', why: WHY },
+      { issue: TUTORIAL, pr: 674, verdict: 'part', why: WHY },
+      { issue: 'research:not-open', pr: 674, verdict: 'maybe', why: WHY }
+    ] }, issues, [merge(674)], items);
+    expect(decisions).toEqual([{ issue: 'LAN-1', pr: 674, verdict: 'maybe', why: WHY }, { issue: RESEARCH, pr: 674, verdict: 'maybe', why: WHY }]);
+    expect(refused).toHaveLength(6);
+    // What an item says never reaches the public log: only an issue's id.
+    expect(refused.join(' ')).not.toContain('not-open');
   });
 
-  it('keep one per issue: a fix over a part, then the newest pull request', () => {
+  it('keep one per item: a maybe over a part, then the newest pull request', () => {
     const { decisions } = cleanDecisions({ decisions: [
       { issue: 'LAN-1', pr: 675, verdict: 'part', why: WHY },
-      { issue: 'LAN-1', pr: 674, verdict: 'fixed', why: WHY },
+      { issue: 'LAN-1', pr: 674, verdict: 'maybe', why: WHY },
       { issue: 'LAN-2', pr: 674, verdict: 'part', why: WHY },
       { issue: 'LAN-2', pr: 675, verdict: 'part', why: WHY }
     ] }, issues, [merge(674), merge(675)]);
-    expect(decisions.map((d) => `${d.issue}:${d.pr}:${d.verdict}`)).toEqual(['LAN-1:674:fixed', 'LAN-2:675:part']);
+    expect(decisions.map((d) => `${d.issue}:${d.pr}:${d.verdict}`)).toEqual(['LAN-1:674:maybe', 'LAN-2:675:part']);
+  });
+
+  it('read the other open items only as research items and tutorial suggestions', () => {
+    expect(otherItems({ research: [{ item: RESEARCH }, { item: 'LAN-4' }], tutorial: [{ item: TUTORIAL }] }).map((i) => i.item)).toEqual([RESEARCH, TUTORIAL]);
+    expect(otherItems(null)).toEqual([]);
   });
 
   it('apply no fix of a pull request that claims too many', () => {
     const many = Array.from({ length: FIXED_PER_PR + 1 }, (_, n) => open(`LAN-${n + 10}`));
-    const { decisions, refused } = cleanDecisions({ decisions: many.map((i) => ({ issue: i.issue, pr: 674, verdict: 'fixed', why: WHY })) }, many, [merge(674)]);
+    const { decisions, refused } = cleanDecisions({ decisions: many.map((i) => ({ issue: i.issue, pr: 674, verdict: 'maybe', why: WHY })) }, many, [merge(674)]);
     expect(decisions).toEqual([]);
     expect(refused.at(-1)).toMatch(/claims 9 fixes/);
   });
@@ -74,7 +89,7 @@ describe('Claude\'s decisions', () => {
 });
 
 describe('what Linear hears', () => {
-  it('a fix moves like a named one: Deploying with the lanes the merge reaches, or Live; the sweep\'s are Live', () => {
+  it('a proven fix moves like a named one: Deploying with the lanes the merge reaches, or Live; the sweep\'s are Live', () => {
     const head = 'c'.repeat(40);
     expect(targetFor(['apps/mobile/src/a.ts'], head, false)).toEqual({ state: 'Deploying', line: `Deploying ccccccc · lanes: ios, android` });
     expect(targetFor(['apps/web/worker/a.ts'], head, false).state).toBe('Live');
@@ -100,33 +115,58 @@ describe('what Linear hears', () => {
     };
   };
 
-  it('moves a fixed issue, comments on a part, and never tells an issue twice about one pull request', async () => {
+  it('moves nothing on a reading: a maybe waits for its proof, a part is a comment, and no issue hears twice of one pull request', async () => {
     const api = fake([
       { id: 'LAN-1', identifier: 'LAN-1', state: 'Backlog', comments: [] },
       { id: 'LAN-2', identifier: 'LAN-2', state: 'Todo', comments: [] },
-      { id: 'LAN-3', identifier: 'LAN-3', state: 'Todo', comments: [`${mark(674)} · fixed`] }
+      { id: 'LAN-3', identifier: 'LAN-3', state: 'Todo', comments: [`${mark(674)} · part`] }
     ]);
-    const lines = await apply(api, [
-      { issue: 'LAN-1', pr: 674, verdict: 'fixed', why: WHY },
+    const { lines, checks } = await apply(api, [
+      { issue: 'LAN-1', pr: 674, verdict: 'maybe', why: WHY },
       { issue: 'LAN-2', pr: 674, verdict: 'part', why: WHY },
-      { issue: 'LAN-3', pr: 674, verdict: 'fixed', why: WHY }
-    ], [merge(674, ['apps/mobile/src/a.ts'])], { head: 'd'.repeat(40), sweep: false, repo: 'o/r' });
-    expect(lines).toEqual(['LAN-1 Backlog → Deploying (fixed by PR 674)', 'LAN-2 part of PR 674', 'LAN-3 already heard of PR 674']);
-    expect(api.calls).toEqual(['link LAN-1 https://github.com/o/r/pull/674', 'comment LAN-1', 'move LAN-1 Deploying', 'comment LAN-2']);
+      { issue: 'LAN-3', pr: 674, verdict: 'part', why: WHY },
+      { issue: 'research:sqlite-wal-size', pr: 674, verdict: 'maybe', why: WHY }
+    ], [merge(674, ['apps/mobile/src/a.ts'])], { repo: 'o/r' });
+    expect(lines).toEqual(['LAN-1 may be fixed by PR 674: waits for its proof', 'LAN-2 part of PR 674', 'LAN-3 already heard of PR 674', 'research item may be fixed by PR 674: waits for its proof']);
+    expect(api.calls).toEqual(['comment LAN-2']);
+    expect(checks).toEqual([
+      { item: 'LAN-1', pr: 674, mergedAt: '2026-11-24T01:00:00Z', why: WHY },
+      { item: 'research:sqlite-wal-size', pr: 674, mergedAt: '2026-11-24T01:00:00Z', why: WHY }
+    ]);
   });
 });
 
 describe('the workflow', () => {
   const yml = readFileSync(new URL('../.github/workflows/linear-sync.yml', import.meta.url), 'utf8');
+  const job = (name: string) => {
+    const rest = yml.slice(yml.indexOf(`\n  ${name}:\n`) + 1);
+    const next = rest.slice(1).search(/\n  [a-z-]+:\n/);
+    return next < 0 ? rest : rest.slice(0, next + 1);
+  };
   it('checks each merge with the agent team\'s token, after the named issues moved, and applies from the copy made before Claude', () => {
     expect(yml).toContain('needs: deploying');
     expect(yml).toContain('secrets.AGENT_TEAM_CLAUDE_TOKEN');
-    expect(yml.indexOf('cp scripts/merge-issues.mjs scripts/linear-sync.mjs')).toBeGreaterThan(-1);
-    expect(yml.indexOf('cp scripts/merge-issues.mjs scripts/linear-sync.mjs')).toBeLessThan(yml.indexOf('claude -p'));
+    const copy = 'cp scripts/merge-issues.mjs scripts/merge-checks-door.mjs scripts/gh.mjs scripts/linear-sync.mjs';
+    expect(yml.indexOf(copy)).toBeGreaterThan(-1);
+    expect(yml.indexOf(copy)).toBeLessThan(yml.indexOf('claude -p'));
     expect(yml).toContain('--from-copy');
     // anthropics/claude-code-action refuses a push event; Claude Code runs itself, at a pinned version.
     expect(yml).not.toContain('uses: anthropics/claude-code-action');
     expect(yml).toMatch(/npm install -g @anthropic-ai\/claude-code@\d+\.\d+\.\d+\n/);
     expect(readFileSync(new URL('../.agents/skills/merge-issues/SKILL.md', import.meta.url), 'utf8')).toContain('.merge-issues/decisions.json');
+  });
+
+  it('proves in the agent\'s own machine, takes the checks before it, and sends what it found from the copy made before Claude', () => {
+    const prove = job('prove');
+    expect(prove).toContain('agent-sandbox.mjs" setup');
+    expect(prove).toContain('agent-sandbox.mjs" wall');
+    expect(prove).toContain('agent-sandbox.mjs" run');
+    expect(prove.indexOf('merge-checks.mjs take')).toBeLessThan(prove.indexOf('agent-sandbox.mjs" setup'));
+    expect(prove.indexOf('cp .merge-checks/taken.json "$RUNNER_TEMP/check/before/"')).toBeLessThan(prove.indexOf('agent-sandbox.mjs" run'));
+    expect(prove).toContain('merge-checks.mjs" apply "$RUNNER_TEMP/proofs" --from-copy "$RUNNER_TEMP/check/before"');
+    // The checks that wait are looked at each hour; a developer can start a check of every open item.
+    expect(yml).toContain("- cron: '23 * * * *'");
+    expect(job('recheck')).toContain('merge-checks.mjs recheck .merge-checks --all');
+    expect(readFileSync(new URL('../.agents/skills/merge-issues/SKILL.md', import.meta.url), 'utf8')).toContain('.merge-checks/proofs.json');
   });
 });

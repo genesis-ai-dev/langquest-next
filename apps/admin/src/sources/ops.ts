@@ -162,7 +162,7 @@ export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION, now = Date.now(
   if (old > 0) out.push({ level: 'watch', key: 'old-reducer', text: `${plural(old, 'install')} heard from this week still run an older reducer than ${reducer}: they need a store update.` });
   const lost = f.stuck.filter((s) => num(s.lostRecordings) > 0).length;
   if (lost > 0) out.push({ level: 'urgent', key: 'stuck-lost-recordings', watchKey: 'device:lostRecordings', text: `${plural(lost, 'install')} lost recordings before sending them (Stuck phones).` });
-  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).` });
+  if (f.quiet && f.quiet.count >= 5) out.push({ level: 'watch', key: 'phones-quiet', text: `${plural(f.quiet.count, 'install')} sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).` });
   const recent = f.toMap.filter((d) => d.kind === 'open').slice(-1)[0];
   // The time is the download alone: a phone that opens a language with no connection waits, and that wait is not a slow download.
   if (recent && recent.count >= 5 && num(recent.p95Ms) > FIRST_DOWNLOAD_SLOW_MS) {
@@ -359,6 +359,8 @@ export interface UploadLanguage {
   weeks: number[];
   /** Recorded, a day each, the oldest first: 42 days ending today. */
   recorded: number[];
+  /** Arrived, a day each, the oldest first: 56 days ending today. Absent before migration 20261215233000_ops_uploads_arrived_days.sql. */
+  arrivedDays?: number[];
   /** Recorded in the last 42 days, by the hour of the day (UTC). */
   hours: number[];
 }
@@ -719,7 +721,7 @@ export interface Feedback {
   waiting: number; open: number; unfiled: number;
   last: { at: string; sha: string; runUrl: string; looked: number; suggested: number; code: number } | null;
   /** Each video's English title, for a note. */
-  videos: { tutorial: string; title: string }[];
+  videos: { tutorial: string; title: string; about?: string | null }[];
 }
 
 export function feedbackOf(row: Feedback): Feedback {
@@ -753,6 +755,10 @@ interface UserIssueRow {
   context?: string | null; problem?: string | null; solution?: string | null;
   /** What the records show and what they do not (migration 20261121231500_user_issue_known.sql), or the cause the manager found (withCards). */
   known?: string | null;
+  /** The lines are the issue manager's card, written once it knew the cause (withCards), not the watch's first guess. */
+  carded?: boolean;
+  /** The manager's line "Also found": what else stands between the person and what they expected (withCards). */
+  also?: string | null;
 }
 
 /**
@@ -773,6 +779,8 @@ interface UserIssueNote {
   /** waiting: no run took it yet; working: a run has it; answered; stopped: two runs took it and neither answered. */
   state: 'waiting' | 'working' | 'answered' | 'stopped';
   answeredAt: string | null; result: 'changed' | 'answered' | 'none' | null; answer: string | null; pr: number | null; runUrl: string | null;
+  /** A developer's Claude thread wrote it: the GitHub login that sent it (migration 20261214223000_thread_notes.sql). */
+  thread?: string | null;
 }
 
 /**
@@ -786,6 +794,15 @@ interface UserIssueNote {
  * 20261121235200_user_issue_plans.sql.
  */
 /** One issue in the order the fix team takes them (server/userIssues.ts OrderedIssue). */
+/**
+ * One check of an item after a merge, or an admin's "is it still a problem?" (migration 20261216003000_ops_merge_checks.sql):
+ * finding null while it waits for its proof.
+ */
+export interface MergeCheck {
+  pr: number | null; mergedAt: string | null; finding: 'fixed' | 'gone' | 'still' | 'wait' | 'not' | 'unproven' | 'closed' | null;
+  proof: string | null; missing: string | null; foundPr: number | null; checkAt: string | null; tries: number; firstAt: string; at: string; runUrl: string | null;
+}
+
 interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
 
 interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
@@ -822,7 +839,7 @@ interface UserIssueFix {
    * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
    * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
    */
-  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null } | null;
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null } | null;
 }
 
 /**
@@ -833,7 +850,9 @@ interface UserIssueFix {
 export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueFix>): UserIssueRow[] {
   return rows.map((r) => {
     const c = r.issue ? fixes[r.issue]?.card : null;
-    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null } : r;
+    // A card with only the fix line (migration 20261215221500, for a record from before the managers wrote cards) is
+    // not the manager's card: the watch's other lines stay, and the page does not read them as the proven cause.
+    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null, also: c.also ?? null, carded: !!c.problem } : r;
   });
 }
 
@@ -921,6 +940,8 @@ export interface UserIssues {
    * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
    */
   lessons?: AgentLesson[];
+  /** Each item's checks after a merge, the newest first (diag.ops_merge_checks). */
+  mergeChecks?: Record<string, MergeCheck[]>;
   /** diag.ops_user_issue_notes(): each issue's last instructions, the oldest first. Absent before migration 20261118073000_user_issue_notes.sql. */
   notes?: Record<string, UserIssueNote[]>;
   /** diag.ops_user_issue_fixes(): each issue's fix record. Absent before migration 20261119234117_user_issue_fix_record.sql. */
@@ -996,7 +1017,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1006,15 +1027,17 @@ async function userIssueReads(query: Query) {
     part<Record<string, UserIssuePlan>>(query, `select diag.ops_user_issue_plans() as v`),
     part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
-    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`)
+    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
+    // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
+    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons };
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}) };
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });

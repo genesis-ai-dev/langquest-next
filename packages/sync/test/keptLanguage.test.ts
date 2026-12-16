@@ -42,7 +42,7 @@ function sqlite(): EventStore {
 /** Each test runs on both stores: the memory twin, and SQLite as the phone runs it. */
 let makeStore: () => EventStore = () => new MemoryStore();
 
-function phone(server: FakeServer, deviceId: string, actorId: string, opts: { keepOnDisk?: boolean; checkpointEvery?: number; pullPageSize?: number; store?: EventStore; build?: string; materializer?: Materializer<Lang> } = {}) {
+function phone(server: FakeServer, deviceId: string, actorId: string, opts: { keepOnDisk?: boolean; checkpointEvery?: number; pullPageSize?: number; store?: EventStore; build?: string; materializer?: Materializer<Lang>; sweepPauseMs?: number } = {}) {
   const store = opts.store ?? makeStore();
   const client = new SyncClient({
     orgId: 'org1', streamId: 'p1', actorId, deviceId, store, transport: server.transportFor(),
@@ -51,7 +51,8 @@ function phone(server: FakeServer, deviceId: string, actorId: string, opts: { ke
     ...(opts.checkpointEvery ? { checkpointEvery: opts.checkpointEvery } : {}),
     ...(opts.pullPageSize ? { pullPageSize: opts.pullPageSize } : {}),
     ...(opts.build ? { build: opts.build } : {}),
-    ...(opts.materializer ? { materializer: opts.materializer } : {})
+    ...(opts.materializer ? { materializer: opts.materializer } : {}),
+    ...(opts.sweepPauseMs !== undefined ? { sweepPauseMs: opts.sweepPauseMs } : {})
   });
   return { client, store };
 }
@@ -1061,4 +1062,130 @@ describe('file planning for a language kept on disk', () => {
     expect((await after.evictable(new Set(['h3', 'h3c']), new Set(['u3']))).map((r) => r.hash)).toEqual(['h3']);
   });
 });
+});
+
+describe('a big language opened after an update that changed the reducer (LAN-385)', () => {
+  /**
+   * node:sqlite that counts the kept rows each write deletes. Why: a phone's open of a language whose
+   * checkpoint an older reducer wrote deleted its 66,000 kept rows and more in one write, and that write
+   * held the open, and every other save on the phone, for up to 8 seconds.
+   */
+  function countingSqlite() {
+    const db = new DatabaseSync(':memory:');
+    const deleted: number[] = [];
+    let open: number | null = null;
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => {
+        const changes = Number(db.prepare(sql).run(...(params as never[])).changes);
+        if (!/^\s*delete from kept_rows\b/i.test(sql)) return;
+        if (open === null) deleted.push(changes);
+        else open += changes;
+      },
+      all: async <T,>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as T[],
+      transaction: async (fn) => {
+        db.exec('begin');
+        open = 0;
+        try { await fn(driver); db.exec('commit'); deleted.push(open); } catch (e) { db.exec('rollback'); throw e; } finally { open = null; }
+      }
+    };
+    const count = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
+    return { store: SqliteStore.open(driver), deleted, rows: () => count('select count(*) as n from kept_rows'), hidden: () => count('select count(*) as n from kept_hidden') };
+  }
+
+  /** `n` more kept rows for the language's passages, written as a checkpoint writes them. */
+  async function bigRows(store: EventStore, n: number) {
+    for (let i = 0; i < n; i += 1000) {
+      const upsert = Array.from({ length: Math.min(1000, n - i) }, (_, j) => ({ kind: 'recording', id: `big${i + j}`, unitId: `u${(i + j) % 20}`, ref: 'r1', json: '{}' }));
+      await store.commit({ kept: { orgId: 'org1', streamId: 'p1', upsert } });
+    }
+  }
+
+  const bumped = { ...LANGUAGE_MATERIALIZER, version: LANGUAGE_MATERIALIZER.version + 1 } as Materializer<Lang>;
+
+  it('hides 70,000 kept rows at once and deletes them after the open, never more than 500 in one write', async () => {
+    const server = new FakeServer();
+    await language(server, 20);
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const before = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 5, sweepPauseMs: 0 });
+    await before.client.load();
+    await before.client.pull();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(20);
+    await bigRows(store, 70_000);
+    const all = sql.rows();
+    expect(all).toBeGreaterThan(70_000);
+
+    // The update: the same store, a reducer that cannot read the checkpoint, and no server snapshot for it yet.
+    const from = sql.deleted.length;
+    const after = phone(server, 'dB', 'r1', { store, keepOnDisk: true, materializer: bumped, sweepPauseMs: 0 });
+    await after.client.load();
+    // The open hides the old rows at once: no read finds them, and they are still on disk.
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(0);
+    expect(await store.keptById('org1', 'p1', 'recording', ['r3', 'big7'])).toEqual([]);
+    expect(await store.keptIdsAnywhere('recording', ['r3', 'big7'])).toEqual(new Set());
+    expect(sql.rows()).toBeGreaterThanOrEqual(all - 500);
+
+    // The background deletes them all, 500 rows a write at most, and forgets the hidden rows once none are left.
+    expect(await after.client.keptSwept()).toBe(all);
+    const writes = sql.deleted.slice(from);
+    expect(Math.max(...writes)).toBeLessThanOrEqual(500);
+    expect(writes.filter((n) => n > 0).length).toBeGreaterThanOrEqual(Math.ceil(all / 500));
+    expect(sql.hidden()).toBe(0);
+    expect(sql.rows()).toBe(await store.keptCount('org1', 'p1', 'line'));
+
+    // The phone takes the language from the server again, whole.
+    await after.client.pull();
+    expect(comparable(await whole(after.client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('goes on deleting hidden rows at the next open, after a restart cut the sweep short', async () => {
+    const server = new FakeServer();
+    await language(server, 20);
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const first = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 5, sweepPauseMs: 0 });
+    await first.client.load();
+    await first.client.pull();
+    await first.client.keptSwept();
+    await bigRows(store, 3_000);
+    // Hidden, and the phone stops before any sweep runs.
+    await store.commit({ kept: { orgId: 'org1', streamId: 'p1', clear: true } });
+    const hidden = sql.rows();
+    expect(hidden).toBeGreaterThan(3_000);
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(0);
+
+    const again = phone(server, 'dB', 'r1', { store, keepOnDisk: true, sweepPauseMs: 0 });
+    await again.client.load();
+    expect(await again.client.keptSwept()).toBe(hidden);
+    expect(sql.rows()).toBe(0);
+    expect(sql.hidden()).toBe(0);
+  });
+
+  it('switches to a new snapshot of a language it has without moving or deleting a row in that write', async () => {
+    const server = new FakeServer();
+    const lead = await language(server, 20);
+    server.makeSnapshot('org1', 'p1');
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const { client } = phone(server, 'dB', 'r1', { store, keepOnDisk: true, sweepPauseMs: 0 });
+    await client.load();
+    await client.pull();
+    await client.keptSwept();
+    await bigRows(store, 2_000);
+
+    // A redaction makes the phone take the server's new snapshot aside and switch to it.
+    const target = server.log.find((e) => e.type === 'v1.RecordingAdded' && e.payload.recordingId === 'r2')!;
+    await lead.client.append('v1.Redacted', { eventId: target.id });
+    await lead.client.sync();
+    server.makeSnapshot('org1', 'p1');
+    const from = sql.deleted.length;
+    await client.pull();
+    await client.pull();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(19);
+    expect(await store.keptById('org1', 'p1', 'recording', ['r2', 'big5'])).toEqual([]);
+    await client.keptSwept();
+    expect(Math.max(0, ...sql.deleted.slice(from))).toBeLessThanOrEqual(500);
+    expect(sql.hidden()).toBe(0);
+    expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
 });

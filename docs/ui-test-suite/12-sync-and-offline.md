@@ -446,6 +446,45 @@ Expected:
   it has the file, then "Install file got"; while files come down it says
   those instead, still in amber.
 
+### SYNC-036 What your passages take along: the person's own choice, for offline
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Under Ready for offline, the types of reference material the person's own
+passages (asked of them, or worked on) download for offline with, and a
+sheet to change them. The choice is kept on the device, and the next book's
+download list starts from it (`docs/offline-content-plan.md` section 2,
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+Only the types the admins offer are listed (SETUP-089). The web test is in
+`e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- As MAP-037: Alpha recommends a Bible kept in the organization's library.
+- Alpha's switches as they start: Videos off in the language, every other
+  type on.
+
+Steps:
+1. VIEW: Me → Sync and offline. Open "Ready for offline" and read "What your
+   passages take along".
+2. Tap "Change what comes" and read the sheet.
+3. Turn "Bible text" and "Notes and dictionaries" off. Close the sheet.
+4. Reload the page (a phone: close the app and open it). Open Ready for
+   offline again.
+5. On Alpha's map, open Luke and tap "Download".
+
+Expected:
+- Step 1: "Passages you work on download for offline with: Bible text, Bible
+  audio, Study guides and Notes and dictionaries."
+- Step 2: the sheet says what downloads by itself and ends "Online, all of
+  it still opens."; a switch for each of the four types, all on, and none for
+  Videos; no sizes. Under them: "A book you already downloaded keeps its own
+  list. Change it on the book."
+- Step 3: "Passages you work on download for offline with: Bible audio and
+  Study guides."
+- Step 4: the same words.
+- Step 5: "Bible text" in the sheet's list starts off.
+
+---
+
 ### SYNC-018 Work refused after removal is kept and shown
 Roles: TRANS, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto (web; phones by hand)
 
@@ -846,6 +885,34 @@ Expected:
   it is connected. The app asks the server itself after 20 seconds with no
   answer and waits 8 seconds (decision 166).
 - Step 2: "Offline" goes within half a minute, and sync carries on.
+
+### SYNC-037 A sync that spans a frozen hidden tab is not read as slow
+Roles: TRANS · Priority: P2 · Platforms: Web · Run: Auto
+
+Preconditions:
+- The device has caught up: its next sync has nothing to move.
+- The web test holds the language's next pull, and holds the app's first
+  diagnostics delivery until the end, so the records written meanwhile go
+  in the deliveries after it (the app delivers at most every 10 minutes).
+
+Steps:
+1. A sync starts, and its pull is out. Leave the tab for another; the
+   browser freezes the hidden tab (the test says the tab is hidden and stops
+   the page's JavaScript with the debugger, as headless Chromium neither
+   hides nor freezes a tab).
+2. About 12 seconds later the pull is answered, the tab runs again, and
+   the translator comes back to it.
+3. Another device adds a note to P-SUBMITTED, and this one pulls it.
+
+Expected:
+- No `sync` record of the language from step 1 on says the sync took
+  10 seconds or more of its own: `ms`, `applyMs` and `pullNetMs` are each
+  under 10 s (docs/diagnostics.md). The frozen time was nobody's wait.
+- The frozen sync moved nothing, so it has a record only when its own time
+  was 2 s or more; then it gives the time the tab was hidden as `awayMs`,
+  10 s or more.
+- Step 3's sync has its record (it pulled the note), which shows the
+  deliveries held every record written before it.
 
 ### SYNC-035 The day to update by, and the days before the minimum version stops downloads
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Manual

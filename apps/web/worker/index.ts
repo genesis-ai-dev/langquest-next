@@ -9,6 +9,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
+import { documentsLeft, sizeLibraryRun } from '../../../server/librarySizes';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
@@ -30,6 +31,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { mergeChecksDeps } from './mergeChecks';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -72,8 +74,8 @@ const IMPORT_TICK = '* * * * *';
  * that are ready are published. A turn with nothing to do leaves no job run,
  * so the record holds a row a minute only while an import is building.
  */
-/** The media type of a file an import keeps (a DBL recording, a film's copy or its still picture), by its format. */
-const IMPORT_FILE_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', jpg: 'image/jpeg' };
+/** The media type of a file an import keeps (a DBL recording, a film's copy or its still picture, a picture on verses), by its format. */
+const IMPORT_FILE_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
 async function importTurn(env: Env): Promise<JobRun | null> {
   const startedAt = Date.now();
@@ -179,9 +181,9 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { documentsSized: 0, sizeLookups: 0, sizeFound: 0, documentsLeft: 0, sizesFailed: 0, timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed', 'sizesFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -217,11 +219,23 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    const run = Promise.all([timings, checks, cleanup, catchUp, stores]).then((): JobRun => {
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
+    // batches of those with no size yet, each file they name without a size looked up in the file store, and how
+    // many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
+    const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then(async (r) => {
+      n.documentsSized = r.sized;
+      n.sizeLookups = r.lookups;
+      n.sizeFound = r.found;
+      n.documentsLeft = r.sized === 0 && r.left === 0 ? 0 : await documentsLeft(serviceClient(env)).catch((e: unknown) => {
+        console.error('library sizes left', e);
+        return -1;
+      });
+    }).catch(failed('sizesFailed', 'library sizes'));
+    const run = Promise.all([timings, checks, cleanup, catchUp, stores, sizes]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
-        outcome: errors.length === 0 ? 'ok' : errors.length < 5 ? 'partial' : 'error',
+        outcome: errors.length === 0 ? 'ok' : errors.length < PARTS.length ? 'partial' : 'error',
         ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
       };
     });
@@ -356,6 +370,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
+    // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
+    // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+    mergeChecks: mergeChecksDeps(env, github),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });
