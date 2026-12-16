@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { commandErrorText } from '../i18n/coreText';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { countAudio, type AudioLanguage } from '../audio/audioTally';
-import { expectedRecorderCode, faultCounter, recorderFaultCode, type RecorderFailure, type RecorderStage } from './recorderFaultModel';
+import { expectedRecorderCode, faultCounter, recorderFaultCode, type RecorderFailure, type RecorderStage } from '../diagnostics/recorderFaultModel';
 
 /**
  * Whose voice detector is on: its parts belong to it alone. The microphone

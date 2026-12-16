@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixedElsewhereOf, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
+import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FILM_PIPELINE, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixScope, fixedElsewhereOf, TEST_WAIT_MINUTES, testLanguages, testVerdict, wordsRefusal, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
 import { FIXES_PATH, FIXES_PER_RUN, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
 import { FIXABLE_KINDS, parseReview, PICTURE_MAX } from '../server/tutorialFeedback';
 
@@ -21,7 +21,7 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
     expect(yml).toContain('cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
@@ -83,7 +83,7 @@ describe('tutorial-review.mjs', () => {
       code: [{ key: 'pr-403-sync', sha: change.sha, tutorial: 'sync-nearby', pr: 403, title: 'Nearby sync', english: 'A new way to sync.', at: change.at }],
       comments: [{ id: comment, english: 'Thanks!', reply: '', replyEnglish: '' }],
       looked: [{ input: comment, outcome: 'Thanks only.' }],
-      suggestions: [{ kind: 'new', tutorial: null, title: 'Show nearby sync', detail: 'A video of the new sync.', inputs: ['pr-403-sync'] }],
+      suggestions: [{ kind: 'new', tutorial: null, title: 'Show nearby sync', detail: 'A translator who shares recordings nearby has no video of the new sync.', inputs: ['pr-403-sync'] }],
       attach: [{ suggestion: waiting, inputs: [note] }]
     };
     const problems = (review: unknown) => problemsOf(review, state, [change], sha, env);
@@ -266,7 +266,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.check).toContain('package-manager-cache: false');
       expect(jobs.open).not.toMatch(/npm (ci|install)|npx /);
       expect(jobs.open).toContain('node scripts/tutorial-review.mjs fix-open .tutorial-fix');
-      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/fix/"');
+      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/fix/"');
     });
 
     it('has a second Claude read only the change, with no key but its own, before the App opens a pull request that merges itself', () => {
@@ -275,7 +275,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.vet).not.toMatch(/id-token|contents: write|pull-requests|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
       expect(jobs.vet).toContain('persist-credentials: false');
       expect(jobs.vet).not.toMatch(/suggestion\.json|tutorial-fix-input|npm (ci|install)|npx /);
-      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
+      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/gh.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
       expect(jobs.vet).toContain('node "$RUNNER_TEMP/vet/tutorial-review.mjs" vet-out .tutorial-vet');
       // The opener: after the second Claude, with LangQuest's GitHub App, whose pull requests start the checks.
       expect(jobs.open).toContain('needs: [queue, fix, check, vet]');
@@ -327,9 +327,14 @@ describe('tutorial-review.mjs', () => {
         ["      say: 'See https://example.com for more.',", 'a web address'],
         ["      first: () => new Function('return 1')(),", 'runs code from text']
       ] as const) expect(codeRefusal(patch(bad), 'work-without-internet'), bad).toMatch(why);
-      // Only what the patch adds to the video's own file is read; the lines files are words.
+      // What the patch adds to any film code is read (decisions.md 186, amended 2026-12-14); the lines files are words.
       expect(addedLines(patch('a', 'b'), 'e2e/tutorials/work-without-internet.ts')).toEqual(['a', 'b']);
-      expect(codeRefusal(patch("first: () => fetch('x'),"), 'record-a-passage')).toBeNull();
+      expect(codeRefusal(patch("first: () => fetch('x'),"), 'record-a-passage')).toMatch('reaches the network');
+      const shared = (line: string) => ['diff --git a/e2e/tutorials/ui.ts b/e2e/tutorials/ui.ts', '--- a/e2e/tutorials/ui.ts', '+++ b/e2e/tutorials/ui.ts', '@@ -1,1 +1,1 @@', `+${line}`].join('\n');
+      expect(codeRefusal(shared("const lowerFirst = (s: string) => s.charAt(0).toLocaleLowerCase(FILM_LANGUAGE) + s.slice(1);"), 'record-a-passage')).toBeNull();
+      expect(codeRefusal(shared("const key = process.env.GEMINI_API_KEY;"), 'record-a-passage')).toMatch('the process or the environment');
+      expect(codeRefusal(shared("import { readFileSync } from 'node:fs';"), 'record-a-passage')).toMatch('an import');
+      expect(codeRefusal('diff --git a/apps/mobile/src/i18n/fr.json b/apps/mobile/src/i18n/fr.json\n+    "done": "fetch(1)",', 'record-a-passage')).toBeNull();
     });
 
     it('lets only a verdict that says yes, with why, open a fix', () => {
@@ -359,6 +364,68 @@ describe('tutorial-review.mjs', () => {
       ] as const) expect(fixRefusal([...paths], 10, 'record-a-passage')).toMatch(new RegExp(`^${why.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
       expect(fixRefusal(['e2e/tutorials/x.ts'], 10, '../x')).toBe('it names no video');
       expect(fixRefusal(['e2e/tutorials/record-a-passage.ts'], FIX_LIMITS.bytes + 1, 'record-a-passage')).toMatch(/KB, more than/);
+    });
+
+    it('lets a fix no comment shaped change the film code the videos share and one language\'s app words, never the pipeline (2026-12-14)', () => {
+      const comment = { kind: 'comment' };
+      // A clear fix a stranger's comment shaped stays in the video; a person's yes, a film or a change widens it.
+      expect(fixScope({ clear: true, inputs: [comment] })).toBe('video');
+      expect(fixScope({ clear: false, inputs: [comment] })).toBe('film');
+      expect(fixScope({ clear: true, inputs: [{ kind: 'code' }] })).toBe('film');
+      expect(fixScope({ clear: true, inputs: [] })).toBe('film');
+      expect(fixScope({ kind: 'instruction', clear: false })).toBe('film');
+      for (const paths of [
+        ['e2e/tutorials/ui.ts', 'e2e/tutorials/ui.test.ts'],
+        ['e2e/tutorials/film.ts', 'e2e/tutorials/key-words.ts', 'e2e/tutorials/lines/es.json'],
+        ['apps/mobile/src/i18n/es.json', 'e2e/tutorials/share-templates-and-flows.ts'],
+        ['apps/mobile/src/i18n/zh-Hans.json']
+      ]) expect(fixRefusal(paths, 10, 'record-a-passage', 'film'), paths.join()).toBeNull();
+      for (const [paths, why] of [
+        [['e2e/tutorials/frame-check.ts'], 'frame-check.ts'],
+        [['e2e/tutorials/nightly.ts'], 'nightly.ts'],
+        [['e2e/tutorials/all.ts'], 'all.ts'],
+        [['e2e/tutorials/voices.ts'], 'voices.ts'],
+        [['e2e/tutorials/films-in.mjs'], 'films-in.mjs'],
+        [['apps/mobile/src/i18n/en.json'], 'en.json'],
+        [['apps/mobile/src/i18n/fr.json', 'apps/mobile/src/i18n/es.json'], 'more than one language'],
+        [['apps/mobile/src/screens/Record.tsx'], 'Record.tsx'],
+        [['.github/workflows/tutorials.yml'], 'tutorials.yml']
+      ] as const) expect(fixRefusal([...paths], 10, 'record-a-passage', 'film')).toContain(why);
+      for (const name of FILM_PIPELINE) expect(fixRefusal([`e2e/tutorials/${name}.ts`], 10, 'record-a-passage', 'film')).not.toBeNull();
+      expect(fixRefusal(['e2e/tutorials/ui.ts'], 10, 'record-a-passage')).toMatch(/^it changes e2e\/tutorials\/ui\.ts/);
+    });
+
+    it('lets a fix mend only the text of app words that are there, keeping what the app fills in', () => {
+      const words = (o: object) => JSON.stringify(o, null, 2);
+      const before = words({ common: { done: 'Terminé', count: '{{count}} passage', link: '<0>Aide</0>' }, flow: { none: 'Sin revisiones' } });
+      expect(wordsRefusal(before, words({ common: { done: 'Terminé', count: '{{count}} passages', link: '<0>Aide</0>' }, flow: { none: 'Sin verificaciones' } }))).toBeNull();
+      expect(wordsRefusal(before, words({ common: { done: 'Terminé', count: '{{n}} passage', link: '<0>Aide</0>' }, flow: { none: 'Sin revisiones' } }))).toMatch('fills in for common.count');
+      expect(wordsRefusal(before, words({ common: { done: 'Terminé', count: '{{count}} passage', link: 'Aide' }, flow: { none: 'Sin revisiones' } }))).toMatch('fills in for common.link');
+      expect(wordsRefusal(before, words({ common: { done: 'Terminé', count: '{{count}} passage', link: '<0>Aide</0>', extra: 'x' }, flow: { none: 'Sin revisiones' } }))).toMatch('adds the key common.extra');
+      expect(wordsRefusal(before, words({ common: { done: 'Terminé', count: '{{count}} passage', link: '<0>Aide</0>' }, flow: {} }))).toMatch('takes out the key flow.none');
+      expect(wordsRefusal(before, words({ common: { done: 'Voir https://example.com', count: '{{count}} passage', link: '<0>Aide</0>' }, flow: { none: 'Sin revisiones' } }))).toMatch('web address');
+      expect(wordsRefusal(before, '{ not json')).toMatch('not JSON');
+    });
+
+    it('films a fix as a test before it may merge, and says when that film passed or failed', () => {
+      expect(testLanguages(['e2e/tutorials/record-a-passage.ts', 'e2e/tutorials/lines/fr.json'])).toBe('');
+      expect(testLanguages(['e2e/tutorials/lines/fr.json', 'apps/mobile/src/i18n/es.json'])).toBe('es,fr');
+      expect(testLanguages(['apps/mobile/src/i18n/zh-Hans.json'])).toBe('zh-Hans');
+      const run = (o: object) => ({ status: 'completed', conclusion: 'success', created_at: '2026-12-14T19:00:00Z', html_url: 'https://github.com/x/actions/runs/1', ...o });
+      expect(testVerdict([])).toBeNull();
+      expect(testVerdict([run({ status: 'in_progress', conclusion: null })])).toBeNull();
+      expect(testVerdict([run({})])).toEqual({ passed: true, url: 'https://github.com/x/actions/runs/1' });
+      expect(testVerdict([run({ conclusion: 'failure' })])).toEqual({ passed: false, url: 'https://github.com/x/actions/runs/1', conclusion: 'failure' });
+      // The newest run counts: a film asked for again after one that failed to start.
+      expect(testVerdict([run({ conclusion: 'cancelled', created_at: '2026-12-14T18:00:00Z' }), run({ created_at: '2026-12-14T19:30:00Z' })])?.passed).toBe(true);
+      expect(TEST_WAIT_MINUTES).toBe(30);
+      const yml = read('.github/workflows/tutorials.yml');
+      // A test film puts nothing in the release, nothing to LangQuest or Linear, and does not wait for the night.
+      expect(yml).toContain("group: ${{ inputs.test && format('tutorials-test-{0}', github.ref) || 'tutorials' }}");
+      expect(yml).toContain("if: ${{ !cancelled() && !inputs.test }}");
+      expect(yml).toContain("if: ${{ !cancelled() && !inputs.test && github.ref == 'refs/heads/main'");
+      expect(yml).toContain("if: ${{ always() && !inputs.test }}");
+      expect(yml).toContain('if [ "$TEST" != true ] && [ -f e2e/results/tutorials/gemini-usage.jsonl ]');
     });
 
     it('takes Claude\'s summary or why there is none, and only the check\'s fixed words', () => {
@@ -435,7 +502,7 @@ describe('tutorial-review.mjs', () => {
       expect(body).toContain('typecheck passed; the videos\' tests **failed**');
       expect(body).toContain('from a suggestion a person accepted on the ops dashboard');
       expect(body).toContain('**The second check** (a Claude that read only this change, never what was asked): Only step 2 changes.');
-      expect(body).toContain('This pull request merges itself when its checks pass');
+      expect(body).toContain('First the video is filmed from this branch, as a test that puts nothing on YouTube. When that film passes the frame check, this pull request merges itself once its checks pass');
       expect(fixPull({ ...suggestion, clear: true }, { summary: 's', noFix: '' }, { typecheck: 'passed', tests: 'passed' }, 'https://x', { ok: true, why: 'w' }).body)
         .toContain("from a clear fix Claude found in its nightly look and accepted itself, with no person's yes");
       expect(body).not.toContain('the G is cut off');

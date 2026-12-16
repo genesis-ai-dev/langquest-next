@@ -149,6 +149,14 @@ dashboard, and the repository file is put right first (`infrastructure-as-code`)
 The first push turns on authenticator codes (`[auth.mfa.totp]`), which
 Global Viewers need (docs/global-viewers.md).
 
+The first push with Supabase CLI 3 (from 2026-12-09) may also show phone
+confirmations (`[auth.sms] enable_confirmations`) turning off: CLI 2 pushed
+that setting the wrong way round. Sign-in by SMS is off (`[auth.sms]
+enabled = false`), so that change touches nobody. CLI 3 also lets a shell
+variable named for a setting (`SUPABASE_AUTH_SITE_URL` and the like) win
+over `config.toml`, and pushes it: check `env | grep ^SUPABASE_` shows
+nothing but `SUPABASE_ACCESS_TOKEN` before you push.
+
 `npm run secrets` compares Supabase values by digest. Worker secrets cannot be
 read back, so it only checks that they exist, and sets them again on every
 apply.
@@ -446,7 +454,11 @@ npx eas-cli workflow:run .eas/workflows/refresh-carried.yml --git-branch main --
 ```
 
 This uploads the checkout, so `git status` must be clean and `git rev-parse
-HEAD` must be `origin/main`. Not these:
+HEAD` must be `origin/main`. The upload holds the tracked source, about 70 MB:
+`.easignore` leaves out everything a `.gitignore` keeps out of git
+(`scripts/easUpload.test.ts`). Before 2026-12-16 it did not, and a working
+checkout's local Worker state and UI test results made it over EAS's 2 GB.
+Not these:
 
 - `--ref main`: eas-cli turns it into a commit with `git rev-parse` on the
   laptop, so a local `main` that is behind builds old code, and EAS lists
@@ -481,10 +493,10 @@ GitHub.
    guardrails `checks` passing):
    `git push origin main:develop && gh repo edit --default-branch develop`.
 2. **Supabase.** Create the persistent branch:
-   `npx supabase branches create develop --persistent --git-branch develop --project-ref xymxnebdwtbkfxlbylch`
+   `npx supabase branches create develop --persistent --git-branch develop --remote=xymxnebdwtbkfxlbylch`
    (its compute is billed). It starts with the migrations and no data.
 3. **Public settings,** with the branch's ref and anon key
-   (`npx supabase projects api-keys --project-ref <ref>`):
+   (`npx supabase projects api-keys --remote=<ref>`):
    - `[remotes.preview]` with `project_id = "<ref>"` in `supabase/config.toml`
    - `"vars": { "SUPABASE_URL": "https://<ref>.supabase.co" }` in `env.preview`
      of `apps/web/wrangler.jsonc`

@@ -65,9 +65,11 @@ const guide = (urls: { step?: string; photo?: string; film?: string; term?: stri
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('study files kept for offline (decisions.md 61)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
     net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    // Their Bible text is worked out, and they have none: these are about their study files.
+    (await import('../src/sync/bibleTextCounts')).publishBibleText({ known: new Set(['mat13', 'luke1', 'luke2']) });
   });
 
   // Matthew 13 stayed amber at "Only 19 of 23 files": its guide named files FIA's file store answers 403 for (Carl, 2026-11-20).
@@ -79,10 +81,10 @@ describe('study files kept for offline (decisions.md 61)', () => {
     const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3', 'https://x/missing.jpg']]]);
     f.setStudyWanted(want, true, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(f.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 2 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 1, total: 1, refused: 2 });
     // Its recordings are here and the one file that can come has: the passage is ready, and the two are named.
     const { withStudy } = await import('../src/sync/offlineText');
-    (await import('../src/sources/referenceCounts')).publishReference({ known: new Set(['mat13']) });
+    (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['mat13']) });
     const audio = { reason: 'chosen' as const, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     expect(withStudy(audio, 'mat13')).toMatchObject({ ready: true, studyHere: 1, studyTotal: 1, studyRefused: 2 });
     // Not asked again in minutes, as a failed one is.
@@ -97,7 +99,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     f.setStudyWanted(new Map(want), true, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
     expect(net.fetched.sort()).toEqual(['https://x/gone.mp3', 'https://x/missing.jpg']);
-    expect(f.studyCounts('mat13')).toEqual({ here: 3, total: 3, refused: 0 });
+    expect(f.studyCounts('mat13')).toMatchObject({ here: 3, total: 3, refused: 0 });
   });
 
   // 2026-12-01: refusals were known only while the app was open, so a phone restarted offline counted them as files to
@@ -109,13 +111,13 @@ describe('study files kept for offline (decisions.md 61)', () => {
     const first = await import('../src/study/studyFiles');
     first.setStudyWanted(want, true, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(first.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    expect(first.studyCounts('mat13')).toMatchObject({ here: 1, total: 1, refused: 1 });
     // The app starts again, offline.
     vi.resetModules();
     const again = await import('../src/study/studyFiles');
     again.setStudyWanted(new Map(want), false, null, ['mat13']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(again.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    expect(again.studyCounts('mat13')).toMatchObject({ here: 1, total: 1, refused: 1 });
     // And online within the day it is not asked again at the start.
     vi.resetModules();
     net.fetched = [];
@@ -132,7 +134,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     net.down.add('https://x/offline.jpg');
     f.setStudyWanted(new Map([['mat16', ['https://x/busy.jpg', 'https://x/slow.jpg', 'https://x/limit.jpg', 'https://x/offline.jpg']]]), true, null, ['mat16']);
     await vi.advanceTimersByTimeAsync(10);
-    expect(f.studyCounts('mat16')).toEqual({ here: 0, total: 4, refused: 0 });
+    expect(f.studyCounts('mat16')).toMatchObject({ here: 0, total: 4, refused: 0 });
     // Android and iPhones word it a little apart.
     expect(f.refusedBy(new Error('Unable to download a file: response has status 403'))).toBe(true);
     expect(f.refusedBy(new Error('Unable to download a file: response has status: 500'))).toBe(false);
@@ -161,18 +163,18 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.studyUri(urls[0])).toBe(urls[0]);
     f.setStudyWanted(new Map([['luke1', urls]]), true);
     await settle();
-    expect(f.studyCounts('luke1')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(f.studyCounts('luke1')).toMatchObject({ here: 2, total: 2, refused: 0 });
     expect(f.studyUri(urls[0])).toMatch(/^file:\/\/\/documents\/study\/.+\.mp3$/);
-    expect(f.studyCounts('other')).toEqual({ here: 0, total: 0, refused: 0 });
+    expect(f.studyCounts('other')).toMatchObject({ here: 0, total: 0, refused: 0 });
   });
 
   // The 2026-11-24 review (item 20): a team's own guide names its files by hash; they count too, so the passage is not ready without them.
   it('counts the files a team\'s guide names by hash with the rest, as the download ahead tells them', async () => {
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false);
-    f.countStoredStudyFiles((unitId) => (unitId === 'luke1' ? { here: 1, total: 3 } : { here: 0, total: 0 }));
-    expect(f.studyCounts('luke1')).toEqual({ here: 1, total: 4, refused: 0 });
-    expect(f.studyCounts('other')).toEqual({ here: 0, total: 0, refused: 0 });
+    f.countStoredStudyFiles((unitId) => ({ ...f.noStudyCounts(), ...(unitId === 'luke1' ? { guides: { here: 1, total: 3 } } : {}) }));
+    expect(f.studyCounts('luke1')).toMatchObject({ here: 1, total: 4, refused: 0 });
+    expect(f.studyCounts('other')).toMatchObject({ here: 0, total: 0, refused: 0 });
   });
 
   it('offline, it counts what is missing and fetches nothing', async () => {
@@ -180,7 +182,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false);
     await settle();
     expect(net.fetched).toEqual([]);
-    expect(f.studyCounts('luke1')).toEqual({ here: 0, total: 1, refused: 0 });
+    expect(f.studyCounts('luke1')).toMatchObject({ here: 0, total: 1, refused: 0 });
   });
 
   it('a dead link is not retried on every pass', async () => {
@@ -207,7 +209,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     release();
     await new Promise((r) => setTimeout(r, 10));
     expect(net.fetched.sort()).toEqual(['https://x/a.mp3', 'https://x/m.jpg', 'https://x/p.jpg']);
-    expect(f.studyCounts('luke1')).toEqual({ here: 3, total: 3, refused: 0 });
+    expect(f.studyCounts('luke1')).toMatchObject({ here: 3, total: 3, refused: 0 });
   });
 
   it('a failed file is tried again later without anyone asking', async () => {
@@ -236,7 +238,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.studyComing('mat1')).toBe(false);
     net.down.clear();
     await vi.advanceTimersByTimeAsync(30_000 + 1010);
-    expect(f.studyCounts('mat1')).toEqual({ here: 20, total: 20, refused: 0 });
+    expect(f.studyCounts('mat1')).toMatchObject({ here: 20, total: 20, refused: 0 });
   });
 
   it('while the connection stays away it waits longer each time, and a file that comes starts the waits over', async () => {
@@ -259,7 +261,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(tries()).toBe(3);
     net.down.clear();
     await vi.advanceTimersByTimeAsync(60_000 + 1010);
-    expect(f.studyCounts('mat1')).toEqual({ here: 2, total: 2, refused: 0 });
+    expect(f.studyCounts('mat1')).toMatchObject({ here: 2, total: 2, refused: 0 });
   });
 
   it('an address that failed so is asked for after the rest, so one host out of reach never holds them back', async () => {
@@ -271,7 +273,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     f.setStudyWanted(new Map([['mat1', [...dead, ...ok]]]), true, null, ['mat1']);
     await vi.advanceTimersByTimeAsync(10);
     await vi.advanceTimersByTimeAsync(30_000 + 1010);
-    expect(f.studyCounts('mat1')).toEqual({ here: 4, total: 6, refused: 0 });
+    expect(f.studyCounts('mat1')).toMatchObject({ here: 4, total: 6, refused: 0 });
   });
 
   it('a download that never answers is given up, so the others still come', async () => {
@@ -375,7 +377,7 @@ describe('study files kept for offline (decisions.md 61)', () => {
     const f = await import('../src/study/studyFiles');
     const { withStudy, offlineWords } = await import('../src/sync/offlineText');
     // Its reference audio is worked out, and it has none: this is about its study guide.
-    (await import('../src/sources/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
+    (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['luke1', 'luke2']) });
     const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
     // Its guide has not been looked up: its recordings are here, and it is not called ready. Nothing is coming down, so its row says checking.
     expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, studyUnknown: true, studyTotal: 0 });
@@ -396,11 +398,14 @@ describe('study files kept for offline (decisions.md 61)', () => {
 
 // Reference audio is counted with the rest of a passage's reference material (decision amended 2026-11-23).
 describe("a kept passage's reference audio", () => {
-  beforeEach(() => { disk.clear(); vi.resetModules(); vi.useRealTimers(); });
+  beforeEach(async () => {
+    disk.clear(); vi.resetModules(); vi.useRealTimers();
+    (await import('../src/sync/bibleTextCounts')).publishBibleText({ known: new Set(['luke1', 'luke2']) });
+  });
   const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
 
   it('keeps a passage from being ready until it is worked out and here', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const { withStudy, offlineWords } = await import('../src/sync/offlineText');
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map(), false, null, ['luke1']);
@@ -417,7 +422,7 @@ describe("a kept passage's reference audio", () => {
   });
 
   it('a chapter that cannot come does not keep the passage from being ready, and is named', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     const { withStudy } = await import('../src/sync/offlineText');
     (await import('../src/study/studyFiles')).setStudyWanted(new Map(), false, null, ['luke1']);
     r.publishReference({
@@ -429,7 +434,7 @@ describe("a kept passage's reference audio", () => {
   });
 
   it('says a passage is coming down only while a chapter of it is', async () => {
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     r.publishReference({ wanted: new Map([['luke1', ['a', 'b']], ['luke2', ['c']]]), known: new Set(['luke1', 'luke2']), coming: new Set(['b']) });
     expect(r.referenceComing('luke1')).toBe(true);
     expect(r.referenceComing('luke2')).toBe(false);
@@ -439,9 +444,26 @@ describe("a kept passage's reference audio", () => {
     expect(r.referenceKnown('luke1')).toBe(false);
   });
 
+  it('a passage\'s standing changes with its own files alone, so a file of another redraws no button but that one\'s', async () => {
+    const r = await import('../src/sync/referenceCounts');
+    const f = await import('../src/study/studyFiles');
+    const { referenceStanding } = await import('../src/sync/offlineText');
+    r.publishReference({ wanted: new Map([['luke1', ['a', 'b']], ['luke2', ['c']]]), known: new Set(['luke1', 'luke2']) });
+    const was = referenceStanding('luke1');
+    r.referenceArrived('c');
+    expect(referenceStanding('luke1')).toBe(was);
+    r.referenceArrived('a');
+    const one = referenceStanding('luke1');
+    expect(one).not.toBe(was);
+    f.setStudyWanted(new Map([['luke2', ['https://x/a.mp3']]]), false, null, ['luke2']);
+    expect(referenceStanding('luke1')).toBe(one);
+    f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3']]]), false, null, ['luke1']);
+    expect(referenceStanding('luke1')).not.toBe(one);
+  });
+
   it('tells screens at once after a quiet spell, then at most twice a second', async () => {
     vi.useFakeTimers();
-    const r = await import('../src/sources/referenceCounts');
+    const r = await import('../src/sync/referenceCounts');
     let told = 0;
     r.onReferenceFiles(() => { told += 1; });
     r.publishReference({ known: new Set(['luke1']) });
@@ -454,6 +476,52 @@ describe("a kept passage's reference audio", () => {
 });
 
 // Study files were never cleared: a book let go kept its pictures and step audio for good (Carl, 2026-11-23).
+// The sheet that follows a download counts by the types the sheet that asked showed, and Bible text with them
+// (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md).
+describe("a kept passage's files by type, and its Bible text", () => {
+  beforeEach(() => { disk.clear(); vi.resetModules(); vi.useRealTimers(); });
+  const audio = { reason: 'chosen' as const, audio: 1, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: true };
+
+  it("counts its files named by address as its guide's, and those named by hash as the type each comes with", async () => {
+    const f = await import('../src/study/studyFiles');
+    f.countStoredStudyFiles(() => ({ guides: { here: 1, total: 1 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }));
+    f.setStudyWanted(new Map([['luke1', ['https://x/a.mp3', 'https://x/b.jpg']]]), false, null, ['luke1']);
+    expect(f.studyCounts('luke1')).toEqual({
+      here: 3, total: 8, refused: 0, by: { guides: { here: 1, total: 3 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 2 } }
+    });
+    const { withStudy } = await import('../src/sync/offlineText');
+    expect(withStudy(audio, 'luke1')).toMatchObject({ studyHere: 3, studyTotal: 8, studyBy: { helps: { here: 2, total: 3 } } });
+  });
+
+  it('keeps a passage from being ready until its Bible text is worked out and here, and names what cannot come', async () => {
+    const text = await import('../src/sync/bibleTextCounts');
+    const { withStudy } = await import('../src/sync/offlineText');
+    (await import('../src/study/studyFiles')).setStudyWanted(new Map(), false, null, ['luke1']);
+    (await import('../src/sync/referenceCounts')).publishReference({ known: new Set(['luke1']) });
+    // Not worked out yet: not ready.
+    expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, textUnknown: true });
+    // A library book's document and two chapters from Bible Brain: one here.
+    text.publishBibleText({ wanted: new Map([['luke1', ['text:doc:B', 'text:bb:F/LUK/1', 'text:bb:F/LUK/2']]]), known: new Set(['luke1']), here: new Set(['text:doc:B']) });
+    expect(withStudy(audio, 'luke1')).toMatchObject({ ready: false, textUnknown: false, textHere: 1, textTotal: 3 });
+    // Offline, Bible Brain's cannot come: named, and the passage is ready on the rest.
+    text.publishBibleText({ unavailable: new Set(['text:bb:F/LUK/1', 'text:bb:F/LUK/2']) });
+    expect(withStudy(audio, 'luke1')).toMatchObject({ ready: true, textHere: 1, textTotal: 1, textUnavailable: 2 });
+    // Online again one arrives, and one Bible Brain would not send is named still.
+    text.publishBibleText({ unavailable: new Set() });
+    text.bibleTextFailed('text:bb:F/LUK/2');
+    text.bibleTextArrived(['text:bb:F/LUK/1']);
+    expect(text.bibleTextCounts('luke1')).toEqual({ here: 2, total: 2, unavailable: 1 });
+    expect(withStudy(audio, 'luke1')).toMatchObject({ ready: true, textUnavailable: 1 });
+    // It came after all.
+    text.bibleTextArrived(['text:bb:F/LUK/2']);
+    expect(text.bibleTextCounts('luke1')).toEqual({ here: 3, total: 3, unavailable: 0 });
+    // Not kept: none of it is counted. Another language opens: nothing is known.
+    expect(withStudy({ ...audio, reason: null, ready: false }, 'luke1')).toMatchObject({ textHere: 0, textTotal: 0, textUnknown: false });
+    text.forgetBibleText();
+    expect(text.bibleTextKnown('luke1')).toBe(false);
+  });
+});
+
 describe('study files a phone clears (decision 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md)', () => {
   const MB = 1024 * 1024;
   const A = 'https://x/a.jpg';

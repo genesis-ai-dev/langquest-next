@@ -2,7 +2,7 @@
 // something is being kept, then a check. A save that takes no time still
 // shows the spinner for a moment, so the check reads as "kept", not as a
 // mark that was always there.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MIN_SPIN_MS, type SaveStatus } from './savedModel';
 
 /**
@@ -27,29 +27,4 @@ export function useSaveStatus(busy: boolean, kept: boolean, failed = false): Sav
     return () => clearTimeout(timer);
   }, [busy, kept, failed]);
   return status;
-}
-
-/**
- * For a value that is saved by writing it (a name, a setting): `run` shows
- * the spinner while the write is on its way and the check once it landed.
- */
-export function useSaver(): { status: SaveStatus; run: <T>(write: () => Promise<T>) => Promise<T | undefined> } {
-  const [busy, setBusy] = useState(false);
-  const [kept, setKept] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const run = useCallback(async <T,>(write: () => Promise<T>): Promise<T | undefined> => {
-    setBusy(true);
-    setFailed(false);
-    try {
-      const out = await write();
-      setKept(true);
-      return out;
-    } catch {
-      setFailed(true);
-      return undefined;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-  return { status: useSaveStatus(busy, kept, failed), run };
 }

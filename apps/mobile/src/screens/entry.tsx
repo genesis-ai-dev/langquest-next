@@ -8,7 +8,7 @@
 // (creating an org is celebrated), ADR-028 (the invite says who it is for;
 // here only what the phone knows, since a link's claims are unchecked).
 import { OrgLine, OrgSeal } from '../verified/VerifiedSeal';
-import { CommandError, DEFAULT_LICENSE, isLicense, LICENSE_INFO, type License } from '@langquest-next/core';
+import { DEFAULT_LICENSE, isLicense, LICENSE_INFO, type License } from '@langquest-next/core';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -17,7 +17,9 @@ import {
   cachedListedOrganizations, cachedPublicLanguages, listedOrganizations, publicLanguages, queueAccountAction, TERMS_VERSION,
   type ListedOrganization
 } from '../account/accountData';
-import { firstName, outboxErrorText, VISION_STEPS } from '../account/accountText';
+import { outboxErrorText } from '../account/accountText';
+import { VISION_STEPS } from '../auth/authText';
+import { firstName } from '../ui/people';
 import { isSignInName, signInName } from '../auth/accounts';
 import { globalViewerLine } from '../account/globalViewerText';
 import { useGlobalViewer } from '../account/useGlobalViewer';
@@ -34,7 +36,7 @@ import { useHoldsPasses } from '../nearby/useHoldsPasses';
 import type { Ctx } from '../shell/ctx';
 import { askResetLink, createAccountWithEmail, resetPassword, signInWithEmail, signInWithKey, waitText } from '../auth/signInFlow';
 import { queueJoinRequest } from '../auth/joinRequest';
-import { useAuthStep } from '../auth/useSignIn';
+import { useAuthStep, useNow } from '../auth/useSignIn';
 import { createAccountReady, MIN_PASSWORD } from '../auth/model';
 import { refusalWords } from '../session/firstContactWords';
 import { nameNeedsFix, signInReady } from '../auth/signIn';
@@ -58,7 +60,6 @@ import { noteExpected, reportError, failureMessage } from '../diagnostics/report
 import { createOrganization } from '../org/createOrg';
 import { navRef } from '../shell/nav';
 import { contractsFor } from '../shell/screenContracts';
-import { FORGETS_ON_SIGN_OUT, forgetThisBrowser } from '../web/forgetBrowser';
 import { lift } from '../ui/shadow';
 import { C, TINT, radius, space, tile, type as T, withAlpha } from '../ui/theme';
 import { useAccountActions, useDisplayNames } from '../account/useAccount';
@@ -228,22 +229,6 @@ function PatternSignIn(props: { people: { actorId: string; picture: number }[]; 
       )}
     </Card>
   );
-}
-
-/** The time now, ticking each second until `until`, then still. */
-function useNow(until: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (until <= Date.now()) return;
-    setNow(Date.now());
-    const tick = setInterval(() => {
-      const at = Date.now();
-      setNow(at);
-      if (at >= until) clearInterval(tick);
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [until]);
-  return now;
 }
 
 // ---- Forgot password (docs/invites-and-accounts.md flow G, decision 200) ---------------------
@@ -1131,8 +1116,6 @@ export function CreateOrg(ctx: Ctx) {
 
 // ---- Request Access (AUTH-5) -----------------------------------------------------------------------------
 
-const FIND_FROM = 8;
-
 /**
  * Ask an organization to let you in. The request is saved on this phone and
  * sent when there is a connection; until an admin accepts, you see nothing
@@ -1284,7 +1267,6 @@ const styles = StyleSheet.create({
   viewfinder: { height: 280, borderRadius: radius.sheet, backgroundColor: C.dark, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   corner: { position: 'absolute', width: 32, height: 32 },
   viewfinderHint: { position: 'absolute', bottom: 18, left: 0, right: 0, textAlign: 'center', fontSize: T.xs, fontWeight: '600', color: withAlpha(C.white, 0.75) },
-  waiting: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: 1.5, borderColor: C.primary, padding: space.lg, gap: space.sm },
   hero: { alignItems: 'center', gap: space.md, paddingVertical: space.md },
   heroCircle: { width: 96, height: 96, borderRadius: 48, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   heroTile: { width: 64, height: 64, borderRadius: 24 }

@@ -50,14 +50,14 @@ export function splitParts(value: string, size = PART_SIZE): string[] {
 }
 
 /** What the secure store offers (expo-secure-store's async calls). */
-export interface SecureBackend {
+interface SecureBackend {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
 /** The storage supabase-js takes (`auth.storage`), and what the old AsyncStorage offers. */
-export interface KeyValueStore {
+interface KeyValueStore {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;

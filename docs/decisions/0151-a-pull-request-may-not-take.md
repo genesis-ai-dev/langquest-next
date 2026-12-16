@@ -69,3 +69,11 @@ because the release branch's server, from 2026-10-28, did not have the
 password-reset Edge Function or the /api/source-audio route that main's
 OTA updates use. Each copy takes this check from main (decision 155's
 `MACHINERY`).
+
+Amended (2026-12-10, Carl Sauder): the minimum app version rises by itself
+in the database, per platform, not by the release pipeline on both stores
+(docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md). This
+check reads each platform's floor from production's Worker and each build's
+version from EAS, and a build below its floor no longer counts as
+supported. The numbers in `apps/mobile/store-builds.json` still apply, and
+are all there is when EAS or the floor cannot be read.

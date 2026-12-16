@@ -4,7 +4,7 @@
 // team has made its own, and what a search finds among the team's words and
 // every list. Pure: no React, so it is tested (test/keyWordListsModel.test.ts).
 import {
-  orgVerses, parseRef, recommendedFor, versesInChapter,
+  parseRef, recommendedFor, versesInChapter, versesMeet,
   type KeyTermView, type KeyWordDoc, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type OrgState, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { markTerms } from '../recording/workspaceModel';
@@ -27,7 +27,7 @@ export interface KeyWordList {
 }
 
 /** Is this document a key-word list? */
-export function isKeyWordList(doc: LibraryDoc | null | undefined): doc is MaterialDoc {
+function isKeyWordList(doc: LibraryDoc | null | undefined): doc is MaterialDoc {
   return doc?.format === 'material@1' && doc.kind === 'key_terms';
 }
 
@@ -104,7 +104,7 @@ export function wordForms(word: Pick<KeyWordDoc, 'term' | 'match'>, language: st
 }
 
 /** A Bible the team reads, with the passage's verses in it. */
-export interface PassageBible { language: string; rows: readonly { key: string; text: string }[] }
+interface PassageBible { language: string; rows: readonly { key: string; text: string }[] }
 
 /** A list's word on a passage: the verses it is found in, and whether its list links it to these verses. */
 export interface WordHere {
@@ -117,34 +117,20 @@ export interface WordHere {
   linked: boolean;
 }
 
-/** Books whose verses a numbering may move into each other (as coverage.ts). */
-const ACROSS = new Set(['DAN|DAG', 'EST|ESG', 'DAG|S3Y', 'DAG|SUS', 'DAG|BEL']);
-const sameBook = (a: string, b: string) => a === b || ACROSS.has(`${a}|${b}`) || ACROSS.has(`${b}|${a}`);
-const before = (a: { chapter: number; verse: number }, b: { chapter: number; verse: number }) => a.chapter < b.chapter || (a.chapter === b.chapter && a.verse <= b.verse);
-
 /**
  * Whether a list links a word to a passage's verses: each side read in its
- * own numbering, as guides are matched; plain overlap when neither names
- * one. Made once per passage, so its verses are worked out once.
+ * own numbering, as guides are matched (core `versesMeet`); plain overlap
+ * when neither names one.
  */
 export function linksMeeting(range: VerseRange | null, numbering: VersificationDoc | null, versificationOf: (hash: string) => VersificationDoc | null):
   (list: Pick<KeyWordList, 'versification'>, word: Pick<KeyWordDoc, 'links'>) => boolean {
-  let passageVerses: Set<string> | null = null;
   return (list, word) => {
     if (!range || !word.links?.length) return false;
     const lv = list.versification ? versificationOf(list.versification) : null;
     for (const l of word.links) {
       if (!('ref' in l)) continue;
       const r = parseRef(l.ref, lv ? (b, ch) => versesInChapter(lv, b, ch) : undefined);
-      if (!r || !sameBook(r.book, range.book)) continue;
-      const pv = numbering ?? lv;
-      const tv = lv ?? numbering;
-      if (!pv || !tv) {
-        if (r.book === range.book && before(range.start, r.end) && before(r.start, range.end)) return true;
-        continue;
-      }
-      passageVerses ??= orgVerses(pv, range);
-      for (const k of orgVerses(tv, r)) if (passageVerses.has(k)) return true;
+      if (r && versesMeet({ range, versification: numbering }, { range: r, versification: lv }).meets) return true;
     }
     return false;
   };

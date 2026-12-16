@@ -134,14 +134,29 @@ export class SupabaseTransport implements Transport {
    * server lets only someone who may read the stream hear it
    * (20261016090000_private_pokes.sql), since even a bare poke says when a
    * language is working. The events themselves come through the RPC.
+   *
+   * The join carries whatever sign-in the realtime client holds at the moment
+   * of `subscribe`, and supabase-js reads the saved sign-in from storage
+   * afterwards. A stream opened as the app starts joined as no one and was
+   * refused (LAN-324). So read the sign-in into the realtime client first
+   * (`realtime.setAuth()` asks the auth client for the session), then join.
    */
   watch(orgId: string, streamId: string, handlers: WatchHandlers): () => void {
-    const channel = this.supabase
-      .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
-      .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
-      .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+    let channel: ReturnType<SupabaseClient['channel']> | null = null;
+    let stopped = false;
+    void Promise.resolve()
+      .then(() => this.supabase.realtime.setAuth())
+      .catch(() => { /* the join goes with what the client holds, as before */ })
+      .then(() => {
+        if (stopped) return;
+        channel = this.supabase
+          .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
+          .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
+          .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+      });
     return () => {
-      void this.supabase.removeChannel(channel);
+      stopped = true;
+      if (channel) void this.supabase.removeChannel(channel);
     };
   }
 

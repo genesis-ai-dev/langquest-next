@@ -1,6 +1,6 @@
 // What comes down to this device now, for Sync and offline and the sync icon (syncStanding.ts `downloadsNow`).
 import { useSyncExternalStore } from 'react';
-import { onReferenceFiles, referenceComingCount } from '../sources/referenceCounts';
+import { onReferenceFiles, referenceComingCount } from './referenceCounts';
 import { onStudyFiles, studyComingCount } from '../study/studyFiles';
 import { downloadsNow } from './syncStanding';
 import type { SyncStatus } from './syncStatusStore';

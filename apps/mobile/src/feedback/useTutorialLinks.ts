@@ -22,7 +22,7 @@ const asked = new Map<string, Promise<TutorialList | null>>();
 const ORIGIN = Platform.OS === 'web' ? APP_URL : APP_URL ?? (process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || null);
 
 /** One video for the screen: its title and its download and watch links. */
-export interface ScreenVideo { tutorial: string; title: string; download: string; watch: string | null }
+interface ScreenVideo { tutorial: string; title: string; download: string; watch: string | null }
 
 /**
  * The videos for `screen` in the app's language and this build, best first,

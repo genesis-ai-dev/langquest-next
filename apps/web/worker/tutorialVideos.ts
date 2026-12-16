@@ -1,4 +1,5 @@
 import { BadDigest, fromService, resolveRange, type BlobBucket } from './blobs';
+import { serviceClient, type Env } from './env';
 import { TtlCache } from './isolateCache';
 import { CHANNELS, videosPath, type ChannelLanguage } from '../../../server/youtube';
 
@@ -20,13 +21,13 @@ const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
 const TUTORIAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const FILE = /^([0-9a-f]{64})\.mp4$/;
 /** Cloudflare takes a request body of up to 100 MB on the plan we use; a film is about 10 MB. */
-export const TUTORIAL_MAX_BYTES = 100 * 1024 * 1024;
+const TUTORIAL_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Where a version is kept in the bucket. */
-export const tutorialKey = (language: string, tutorial: string, sha256: string) => `tutorials/${language}/${tutorial}/${sha256}.mp4`;
+const tutorialKey = (language: string, tutorial: string, sha256: string) => `tutorials/${language}/${tutorial}/${sha256}.mp4`;
 
 /** A downloaded video's file name: plain letters only, from the checked path, so it reads the same on every phone. */
-export const downloadName = (language: string, tutorial: string) => `langquest-${tutorial}-${language}.mp4`;
+const downloadName = (language: string, tutorial: string) => `langquest-${tutorial}-${language}.mp4`;
 
 /** A version's address, as a file to keep (`?download`) or to play. */
 export const tutorialFile = (language: string, tutorial: string, sha256: string, download = false) =>
@@ -144,4 +145,35 @@ export async function handleDownload(request: Request, chosen: (tutorial: string
     if (sha !== undefined) downloads.set(key, to, Date.now() + WATCH_MS);
   }
   return new Response(null, { status: 302, headers: { location: to, 'cache-control': `public, max-age=${WATCH_MS / 1000}` } });
+}
+
+/**
+ * What the tutorial pages read, with the service role (index.ts): the videos page and the help page's
+ * links (`list`), and the newest version a `/v/` link reaches (`download`, `watch`). Rendering is
+ * videosPage.ts's, and the routes' own above.
+ */
+export function tutorialVideoReads(env: Env) {
+  return {
+    /** `ops_tutorial_list`: the language's approved videos, for videosPage.ts `pageVideos`; logs and throws when the database cannot say. */
+    list: async (language: string): Promise<unknown> => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_list', { p_language: language });
+      if (error) {
+        console.error(`ops_tutorial_list ${language}:`, error.message);
+        throw new Error(error.message);
+      }
+      return data;
+    },
+    /** `ops_tutorial_download`, for `handleDownload`. */
+    download: async (tutorial: string, language: string): Promise<string | null> => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_download', { p_tutorial: tutorial, p_language: language });
+      if (error) throw new Error(error.message);
+      return typeof data === 'string' ? data : null;
+    },
+    /** `ops_tutorial_watch`, for `handleWatch`. */
+    watch: async (tutorial: string, language: string): Promise<string | null> => {
+      const { data, error } = await serviceClient(env).rpc('ops_tutorial_watch', { p_tutorial: tutorial, p_language: language });
+      if (error) throw new Error(error.message);
+      return typeof data === 'string' ? data : null;
+    }
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languageLines, recordTimeline } from '@langquest-next/core';
+import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type AnyEvent, type LanguageState } from '@langquest-next/core';
 import { pathSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
@@ -15,16 +15,16 @@ import { ID, passageWorld, unitOf, type WorldPassage, type WorldRole } from './p
 const w = passageWorld();
 
 /** The record as `who` has it on `k`: the pieces the moves read. */
-function record(who: WorldRole, k: WorldPassage) {
-  const v = passageView(w.state, unitOf(k), w.languageId, 'Alpha');
+function record(who: WorldRole, k: WorldPassage, state: LanguageState = w.state, askKindId?: string) {
+  const v = passageView(state, unitOf(k), w.languageId, 'Alpha');
   const { p, kinds } = v;
   const s = w.session(who);
   const me = s.actorId;
   const can = recordCan(s);
   const isAuthor = !!p.latest && p.latest.by === me;
   const steps = pathSteps(recordPathInput({ p, kinds, me, name: w.nameFor(who), teamName: teamNameIn(w.state) }));
-  const model = recordModel({ p, kinds, kind: v.kind, me, can, steps, mine: requestIsMine(w.state, me), asker: isAuthor, isAuthor });
-  const targets = usualTargets(w.state, w.org, { p, languageId: w.languageId, me, asker: isAuthor, lines: languageLines(w.state) });
+  const model = recordModel({ p, kinds, kind: v.kind, me, can, steps, mine: requestIsMine(state, me), asker: isAuthor, isAuthor, ...(askKindId ? { askKindId } : {}) });
+  const targets = usualTargets(state, w.org, { p, languageId: w.languageId, me, asker: isAuthor, lines: languageLines(w.state) });
   return { v, p, kinds, can, me, steps, model, isAuthor, targets, s };
 }
 
@@ -296,6 +296,7 @@ describe('Done asks for the check that comes next (decision 127, recordModel.ts 
   const kindsOf = (k: WorldPassage, o: Parameters<typeof nextAfterDone>[1]) => nextAfterDone(record('TRANS', k).p, o)?.kinds.map((x) => x.kindId);
   it('offers the first step for a first version, before anything is published', () => {
     expect(kindsOf('P-DRAFT', { publishing: true })).toEqual(['peer', 'bt']);
+    expect(nextAfterDone(record('TRANS', 'P-DRAFT').p, { publishing: true })?.pick).toBe('peer');
   });
   it('leaves out a check already asked for', () => {
     expect(kindsOf('P-SUBMITTED', { publishing: true })).toEqual(['bt']);
@@ -308,7 +309,43 @@ describe('Done asks for the check that comes next (decision 127, recordModel.ts 
   it('moves past a check that makes content once it is made', () => {
     expect(kindsOf('P-BT', { recordedKindId: 'bt' })).toEqual(['community']);
   });
-  it('has nothing to offer when every check is done', () => {
-    expect(nextAfterDone(record('TRANS', 'P-DONE').p, { publishing: true })).toBeUndefined();
+  it('offers again the checks an earlier version passed, and picks the step the passage is at', () => {
+    // Caleb's demo (2026-12-11): Version 1 passed the peer check; Version 2 could go only to the back translation.
+    const done = (k: WorldPassage) => nextAfterDone(record('TRANS', k).p, { publishing: true });
+    expect(done('P-CHECK')).toMatchObject({ pick: 'consultant' });
+    expect(done('P-CHECK')?.kinds.map((x) => x.kindId)).toEqual(['peer', 'bt', 'community', 'consultant']);
+    // P-BT: the peer check passed and the back translation is asked for: the peer check again, nothing picked.
+    expect(done('P-BT')).toEqual({ kinds: [expect.objectContaining({ kindId: 'peer' })] });
+  });
+  it('offers every check again when every check is done, and picks none', () => {
+    expect(nextAfterDone(record('TRANS', 'P-DONE').p, { publishing: true })).toEqual({
+      kinds: ['peer', 'bt', 'community', 'consultant', 'final'].map((kindId) => expect.objectContaining({ kindId }))
+    });
+  });
+  it('offers nothing again after a back translation: only what comes next', () => {
+    expect(nextAfterDone(record('TRANS', 'P-DONE').p, { recordedKindId: 'bt' })).toBeUndefined();
+  });
+});
+
+/** The world after TRANS publishes Version 2 of `k`, asking nobody; folded onto a copy, as the fold changes the state it is given. */
+function withVersion2(k: WorldPassage): LanguageState {
+  const clock = new HlcClock(ID.TRANS, () => 1_900_000_000_000);
+  const specs = commands(w.state).publishVersion({ commandId: 'v2', unitId: unitOf(k), cardHashes: ['v2-card'], actorId: ID.TRANS, note: 'Slower' });
+  return foldLanguage(specs.map((spec, i) => ({ id: `v2-${i}`, type: spec.type, orgId: 'org-ui', streamId: w.languageId, actorId: ID.TRANS, deviceId: ID.TRANS, hlc: clock.next(), payload: spec.payload }) as AnyEvent), structuredClone(w.state));
+}
+
+describe('the record asks for a check only an earlier version passed (recordModel.ts nextKinds)', () => {
+  it('Version 1, peer check passed: the back translation only, as before', () => {
+    expect(record('TRANS', 'P-BT').model.nextKinds.map((k) => k.kindId)).toEqual([]);
+    expect(record('TRANS', 'P-CHECK').model.nextKinds.map((k) => k.kindId)).toEqual(['consultant']);
+  });
+  it('Version 2: every check Version 1 passed is offered again, and the step the passage is at stays picked', () => {
+    const r = record('TRANS', 'P-CHECK', withVersion2('P-CHECK'));
+    expect(r.p.versions.map((v) => v.n)).toEqual([1, 2]);
+    expect(r.model.nextKinds.map((k) => k.kindId)).toEqual(['peer', 'bt', 'community', 'consultant']);
+    expect(r.model.nextKind?.kindId).toBe('consultant');
+    expect(r.model.main).toMatchObject({ id: 'ask', kindId: 'consultant' });
+    // Picking the peer check on the ask page asks for it.
+    expect(record('TRANS', 'P-CHECK', withVersion2('P-CHECK'), 'peer').model.nextKind?.kindId).toBe('peer');
   });
 });

@@ -45,7 +45,7 @@ const rlIssueKind = (m) => (!m.is ? 'none' : m.is.some((s) => s.r === 'f') ? 'fi
 /** The answer, its merges oldest first (and by number), the failure kinds, and each Linear issue's title, report time and state. */
 let RLD = null, RLM = [], RLK = [], RLI = {}, RLBYN = new Map(), rlDevs = [];
 let rlNow = 0, rlT0 = 0, rlT1 = 0, rlSelN = null, rlPx = 0, rlErrOn = true;
-let rlErrSel = new Set(), rlErrSeen = new Set(), rlErrMap = new Map(), rlErrMax = 1, rlKindFirst = new Map();
+let rlErrSel = new Set(), rlErrSeen = new Set(), rlErrMap = new Map(), rlErrMax = 1, rlErrBars = null, rlKindFirst = new Map();
 let rlVis = [], rlLanes = new Map(), rlLaneCount = 1, rlReadAt = 0, rlBusy = false, rlShown = false;
 const rlAsked = new Set();
 const RLF = { q: '', areas: new Set(), subs: new Set(), who: new Set(), where: new Set(), how: new Set(), issue: new Set(), db: false };
@@ -365,19 +365,13 @@ function rlRender() {
     }
     d = next;
   }
-  // Failures, behind the lines.
+  // Failures, behind the lines: their bars by zoom here, drawn to the part on screen (rlDrawErr).
+  rlErrBars = null;
   if (rlErrOn && rlErrMap.size) {
     const bucket = rlPx >= 10 ? 1 : rlPx >= 3 ? 3 : 6, bm = new Map();
     for (const [t, v] of rlErrMap) { const b = rlT0 + Math.floor((t - rlT0) / (bucket * RL_H)) * bucket * RL_H; bm.set(b, (bm.get(b) || 0) + v); }
-    const max = Math.max(1, ...bm.values()), base = g.h - 10, sc = (base - (g.laneTop - 6)) / max;
-    let p = '', hits = '';
-    for (const b of [...bm.keys()].sort((x, y) => x - y)) {
-      const x1 = rlX(b).toFixed(1), x2 = rlX(b + bucket * RL_H).toFixed(1), y = (base - bm.get(b) * sc).toFixed(1);
-      p += 'M' + x1 + ',' + base + 'L' + x1 + ',' + y + 'L' + x2 + ',' + y + 'L' + x2 + ',' + base + 'Z';
-      // Each bar's own mark over it: a pointer over it shows the failures it holds, a tap opens their records (pageReleaseLineErr.ts).
-      hits += '<rect class="rl-ehit" data-rl-eb="' + b + '" data-rl-ew="' + bucket + '" x="' + x1 + '" y="' + y + '" width="' + (x2 - x1).toFixed(1) + '" height="' + (base - y).toFixed(1) + '"/>';
-    }
-    s += '<path class="rl-err" d="' + p + '"/>' + hits;
+    rlErrBars = { bm, bucket };
+    s += '<g id="rl-ebars"></g>';
   }
   // The center line and now.
   const nx = rlX(rlNow).toFixed(1);
@@ -449,6 +443,23 @@ function rlRender() {
   c.innerHTML = '<svg width="' + W + '" height="' + g.h + '" aria-hidden="true">' + leads + s + dots + '<g id="rl-tks"></g></svg><div class="rl-lay">' + html + '<div class="rl-day rl-stick" id="rl-stick" hidden></div></div>';
   rlBoxes(c);
   rlDrawTicks();
+}
+/** The failure bars near the screen, as tall as the tallest bar on screen lets them; again at each scroll and zoom. */
+function rlDrawErr() {
+  const el = $('rl-ebars');
+  if (!el || !rlErrBars || !rlPx) return;
+  const g = rlG(), v = $('rl-view'), { bm, bucket } = rlErrBars, w = bucket * RL_H;
+  const a = rlTX(v.scrollLeft), b = rlTX(v.scrollLeft + v.clientWidth), near = b - a;
+  const top = rlErrTop(bm, w, a, b), base = g.h - 10, sc = (base - (g.laneTop - 6)) / top;
+  let p = '', hits = '';
+  for (const t of [...bm.keys()].sort((x, y) => x - y)) {
+    if (t + w < a - near || t > b + near) continue;
+    const x1 = rlX(t).toFixed(1), x2 = rlX(t + w).toFixed(1), y = (base - Math.min(bm.get(t), top) * sc).toFixed(1);
+    p += 'M' + x1 + ',' + base + 'L' + x1 + ',' + y + 'L' + x2 + ',' + y + 'L' + x2 + ',' + base + 'Z';
+    // Each bar's own mark over it: a pointer over it shows the failures it holds, a tap opens their records (pageReleaseLineErr.ts).
+    hits += '<rect class="rl-ehit" data-rl-eb="' + t + '" data-rl-ew="' + bucket + '" x="' + x1 + '" y="' + y + '" width="' + (x2 - x1).toFixed(1) + '" height="' + (base - y).toFixed(1) + '"/>';
+  }
+  el.innerHTML = '<path class="rl-err" d="' + p + '"/>' + hits;
 }
 function rlCard(m, g, left, y) {
   const head = '<span class="rl-h"><span class="rl-ars">' + rlIcon(m.a0, true) + '<span class="rl-an">' + esc(RL_AN[m.a0]) + '</span>' + m.ar.slice(1, g.cw < 300 ? 2 : 3).map((x) => rlIcon(x[0], true)).join('') +
@@ -566,9 +577,10 @@ function rlDrawDetail() {
   redraw($('rl-detail'), m ? rlDetailHtml(m) : '');
 }
 
-// ---- time marks on the center line, only for what is on screen -----------------------------------------
+// ---- time marks on the center line and the failure bars' height, only for what is on screen ---------------
 const RL_STEPS = [1, 2, 5, 10, 15, 30, 60, 180, 360].map((m) => m * 60000);
 function rlDrawTicks() {
+  rlDrawErr();
   const tk = $('rl-tks'), stick = $('rl-stick');
   if (!tk || !rlPx) return;
   const g = rlG(), v = $('rl-view'), step = RL_STEPS.find((st) => (st / RL_H) * rlPx >= 96);

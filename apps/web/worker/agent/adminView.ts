@@ -50,7 +50,7 @@ export const materialOut = (m: MaterialView) => ({
   fields: m.fields.map((f) => ({ fieldId: f.fieldId, text: f.text ?? '', audio: !!f.blobHash }))
 });
 
-export const fieldOut = (f: KeyTermField) => ({
+const fieldOut = (f: KeyTermField) => ({
   fieldId: f.fieldId, name: f.name, kind: f.kind, source: f.source, shown: f.shown, shownBy: f.shownBy, options: f.options.map((o) => ({ optionId: o.optionId, label: o.label }))
 });
 
@@ -62,7 +62,7 @@ const noteOut = (n: KeyTermLinkNote & { noteId: string }) => ({ noteId: n.noteId
 /** The older words a way is said instead of (docs/decisions/2026-12-02-key-word-change-flags.md). */
 const insteadOf = (state: LanguageState, termId: string, wayId: string) => replacementsOf(state, termId).filter((r) => r.wordId === wayId).map((r) => r.replacedWordId);
 
-export function keyWordOut(state: LanguageState, v: KeyTermView) {
+function keyWordOut(state: LanguageState, v: KeyTermView) {
   return {
     termId: v.termId, term: v.term, meaning: keyTermDefinition(v), unitIds: [...v.unitScope],
     ways: v.renderings.map((r) => ({ wayId: r.renderingId, way: r.rendering, context: r.context, insteadOf: insteadOf(state, v.termId, r.renderingId) })),
@@ -89,7 +89,7 @@ export function keyWordsPage(state: LanguageState, after: number, limit: number)
   return { keyWords: page.map((v) => keyWordOut(state, v)), nextAfter: after + page.length < all.length ? String(after + page.length) : null };
 }
 
-export function sharedKeyWordOut(org: OrgState, t: SharedKeyTerm) {
+function sharedKeyWordOut(org: OrgState, t: SharedKeyTerm) {
   return {
     termId: t.termId, language: t.language, term: t.term, meaning: t.gloss, archived: t.archived,
     // The word said aloud: the organization's file <org>/_org/<hash>.<format> (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).

@@ -29,4 +29,5 @@ out of git until the partner agrees to share them (`.gitignore` skips every
 set folder), so put them in the set's folder locally.
 
 Run it: `npm run key-terms:eval -- eval/key-terms/<set>`. See
-`scripts/key-term-eval.ts` for the options.
+`scripts/key-term-eval.ts` for the options; the measures themselves
+(precision, recall, the baselines) are `scripts/keyTermEval.ts`.

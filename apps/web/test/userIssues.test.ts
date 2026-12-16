@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { handleUserIssues, USER_ISSUES_RULE, type UserIssuesDeps } from '../worker/userIssues';
+import { FIX_NOTE_RULE, handleUserIssues, USER_ISSUES_RULE, type UserIssuesDeps } from '../worker/userIssues';
 import { handleApi, type ApiDeps } from '../worker/api';
-import { evidenceAsked, KEY, LOOKED_MAX, LookedError, maskLogLine, parseLooked, parseSavedLogs, SAVED_LOGS_MAX, type Looked, type Media, type Phone, type SavedLogs, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, groupOf, KEY, LOOKED_MAX, LookedError, maskLogLine, parseLooked, parseSavedLogs, parseStrategy, SAVED_LOGS_MAX, type StrategySent, type Looked, type Media, type Phone, type NoteSteps, type SavedLogs, type Watch } from '../../../server/userIssues';
 import type { JobRun } from '../../../server/jobRuns';
 
 /** The watch for user issues (decisions.md 202): who gets in, and what it may send back. */
@@ -35,7 +35,7 @@ describe('what the workflow sends back', () => {
   it("takes the agent team's record of a fix, with the two pictures of a display fix or neither", () => {
     const jpeg = '/9j/' + 'A'.repeat(200);
     const fix = { issue: 'LAN-9', decision: 'waits', reason: 'mode', why: 'Mode ask.', pr: 7, verdict: 'fix', model: 'sonnet', effort: 'medium', summary: 'S.', cause: 'C.', proof: 'P.' };
-    const one = (over: Record<string, unknown>) => parseLooked({ sha: SHA, runUrl: RUN, fixes: [{ ...fix, ...over }] }).fixes[0];
+    const one = (over: Record<string, unknown>) => parseLooked({ sha: SHA, runUrl: RUN, fixes: [{ ...fix, ...over }] }).fixes[0]!;
     expect(one({})).toMatchObject({ issue: 'LAN-9', decision: 'waits', reason: 'mode', pr: 7, before: null, after: null, review: null });
     expect(one({ before: jpeg, after: jpeg })).toMatchObject({ before: jpeg, after: jpeg });
     expect(one({ before: jpeg })).toMatchObject({ before: jpeg, after: null });
@@ -52,6 +52,8 @@ describe('what the workflow sends back', () => {
     expect(() => one({ card: { ...card, problem: 'x'.repeat(301) } })).toThrow(/at most 300/);
     expect(() => one({ card: { ...card, context: 'Ask a@b.org' } })).toThrow(/no address/);
     expect(() => one({ card: 'a card' })).toThrow(/an object/);
+    // How Claude knows the fix works (2026-12-15, LAN-378): kept as sent.
+    expect(one({ card: { ...card, proven: 'A new test taps Start twice.' } }).card).toEqual({ ...card, proven: 'A new test taps Start twice.' });
   });
 
   it('takes new issues, known ones, noise and grown kinds', () => {
@@ -100,12 +102,16 @@ describe('what the workflow sends back', () => {
     const OTHER = '0d000000-0000-4000-8000-0000000000a2';
     const notes = [{ id: NOTE, taken: true }, { id: OTHER, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }];
     expect(parseLooked({ sha: SHA, runUrl: RUN, notes }).notes).toEqual([
-      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512, lesson: null }
+      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512, lesson: null, offer: null }
     ]);
-    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null, lesson: null }]);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null, lesson: null, offer: null }]);
     // The rule the manager learned from the admin's words (ops.agent_lessons).
     const lesson = 'A Bible list shows every language of the team, not only the language open now.';
     expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'Yes.', lesson }] }).notes[0]).toMatchObject({ lesson });
+    // A change the answer found and did not make: the card offers "Make this change".
+    const offer = 'Hide the old rows at once when the language opens.';
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'No.', offer }] }).notes[0]).toMatchObject({ offer });
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'No.', offer: 'x'.repeat(301) }] })).toThrow('notes[0].offer: at most 300 characters, no address');
     const wrong: [unknown[], string][] = [
       [[{ id: 'LAN-9', taken: true }], "notes[0].id: an instruction's id, once"],
       [[{ id: NOTE, taken: true }, { id: NOTE, taken: true }], "notes[1].id: an instruction's id, once"],
@@ -176,6 +182,9 @@ describe('/api/user-issues', () => {
     const runs: JobRun[] = [];
     const sent: Looked[] = [];
     const kept: SavedLogs[] = [];
+    const stepsKept: NoteSteps[] = [];
+    const threadNotes: { runUrl: string; issue: string; text: string; login: string }[] = [];
+    const strategies: StrategySent[] = [];
     const d: UserIssuesDeps = {
       verify: async (t, rule) => (t === 'good' && rule === USER_ISSUES_RULE ? { repository: 'genesis-ai-dev/langquest-next', workflowRef: USER_ISSUES_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule' } : null),
       watch: async () => watch,
@@ -186,14 +195,42 @@ describe('/api/user-issues', () => {
       looked: async (l) => { sent.push(l); return { looked: l.looked.length, grew: l.grew.length }; },
       logs: async (issue) => (issue === 'LAN-12' ? [{ key: 'ops:v2-failed', why: 'back', at: '2026-11-22T10:00:00Z', runUrl: RUN, logs: [] }] : []),
       logsSaved: async (saved) => { kept.push(saved); return saved.logs.length; },
+      noteSteps: async (steps) => { stepsKept.push(steps); return 1; },
+      strategy: async (sent) => { strategies.push(sent); return true; },
+      threadNote: async (note, login) => { threadNotes.push({ ...note, login }); return note.issue === 'LAN-9' ? 'not_found' : '0d000000-0000-4000-8000-000000000009'; },
       record: async (run) => { runs.push(run); },
       now: () => NOW,
       ...over
     };
-    return { d, runs, sent, kept };
+    return { d, runs, sent, kept, stepsKept, threadNotes, strategies };
   }
   const req = (method: string, auth: string | null, body?: unknown) =>
     new Request('https://next.langquest.org/api/user-issues', { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
+
+  it('gives an issue its group of a plan younger than 36 hours, and none when it is alone', () => {
+    const now = Date.parse('2026-12-16T12:00:00Z');
+    const plan = { at: '2026-12-16T01:00:00Z', groups: [{ issues: ['LAN-1', 'LAN-2'], lead: 'LAN-2', area: 'uploads', cause: 'One cause.' }, { issues: ['LAN-3'], lead: 'LAN-3' }] };
+    expect(groupOf(plan, 'LAN-1', now)).toEqual({ lead: 'LAN-2', others: ['LAN-2'], area: 'uploads', cause: 'One cause.', at: '2026-12-16T01:00:00Z' });
+    expect(groupOf(plan, 'LAN-3', now)).toBeNull();
+    expect(groupOf(plan, 'LAN-9', now)).toBeNull();
+    expect(groupOf({ ...plan, at: '2026-12-14T00:00:00Z' }, 'LAN-1', now)).toBeNull();
+    expect(groupOf(null, 'LAN-1', now)).toBeNull();
+  });
+
+  it('keeps the strategist\'s plan of this run, and refuses one that puts an issue in two groups', async () => {
+    const { d, strategies } = deps();
+    const post = (body: unknown) => handleUserIssues(new Request('https://next.langquest.org/api/user-issues?strategy=1', { method: 'POST', headers: { authorization: 'Bearer good' }, body: JSON.stringify(body) }), d);
+    const plan = { headline: 'One upload fix closes two issues.', groups: [{ issues: ['LAN-994', 'LAN-993'], lead: 'LAN-994', area: 'uploads', cause: 'Uploads repeat after a retry.', why: 'One fix closes two issues.' }], count: 2, model: 'claude-sonnet-5-5' };
+    const ok = await post({ runUrl: RUN, plan });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ kept: true });
+    expect(strategies[0]!.plan.groups[0]).toEqual(plan.groups[0]);
+    expect((await post({ runUrl: RUN, plan: { groups: [{ issues: ['LAN-1'], lead: 'LAN-1' }, { issues: ['LAN-1'], lead: 'LAN-1' }] } })).status).toBe(400);
+    expect((await post({ runUrl: RUN, plan: { groups: [{ issues: ['LAN-1'], lead: 'LAN-2' }] } })).status).toBe(400);
+    expect((await post({ runUrl: RUN, plan: { groups: [{ issues: ['LAN-1'], lead: 'LAN-1', cause: 'Write to a@b.org' }] } })).status).toBe(400);
+    expect(parseStrategy({ runUrl: RUN, plan }).plan.headline).toBe(plan.headline);
+    expect(strategies).toHaveLength(1);
+  });
 
   it('is for user-issues.yml run from main, and nothing else', () => {
     expect(USER_ISSUES_RULE).toEqual({
@@ -216,6 +253,54 @@ describe('/api/user-issues', () => {
     expect(runs).toEqual([]);
     const got = await handleUserIssues(new Request('https://next.langquest.org/api/user-issues?logs=LAN-12', { headers: { authorization: 'Bearer good' } }), d);
     expect((await got.json() as unknown[]).length).toBe(1);
+  });
+
+  it('keeps the steps Claude chose for an admin\'s message, only from the run that has it', async () => {
+    const { d, stepsKept, runs } = deps();
+    const post = (body: unknown, auth = 'good') => handleUserIssues(new Request('https://next.langquest.org/api/user-issues?steps=1', { method: 'POST', headers: { authorization: `Bearer ${auth}` }, body: JSON.stringify(body) }), d);
+    const steps = { runUrl: RUN, issue: 'LAN-385', kind: 'a question', steps: [{ words: 'Read the code', state: 'done' }, { words: 'Answer the question', state: 'running' }] };
+    expect((await post(steps, 'stolen')).status).toBe(401);
+    expect((await post({ ...steps, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/9' })).status).toBe(400);
+    const bad = await post({ ...steps, steps: [{ words: 'Read', state: 'maybe' }] });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: 'steps[0].state: one of waiting, running, done, skipped' });
+    expect((await post({ ...steps, steps: [] })).status).toBe(400);
+    expect((await post({ ...steps, kind: 'ask someone@example.com' })).status).toBe(400);
+    const res = await post(steps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ kept: 1 });
+    expect(stepsKept).toEqual([steps]);
+    expect(runs).toEqual([]);
+  });
+
+  it('keeps a Claude thread\'s note only from fix-team-note.yml started by hand, as a note of who started it', async () => {
+    expect(FIX_NOTE_RULE).toEqual({
+      audience: 'https://next.langquest.org/api/user-issues',
+      workflowRef: 'genesis-ai-dev/langquest-next/.github/workflows/fix-team-note.yml@refs/heads/main'
+    });
+    const base = { repository: 'genesis-ai-dev/langquest-next', workflowRef: FIX_NOTE_RULE.workflowRef, runId: '123456', runAttempt: '1' };
+    const { d, threadNotes, runs } = deps({
+      verify: async (t, rule) => (rule !== FIX_NOTE_RULE ? (t === 'good' ? { ...base, workflowRef: USER_ISSUES_RULE.workflowRef, eventName: 'schedule' } : null)
+        : t === 'note' ? { ...base, eventName: 'workflow_dispatch', actor: 'CalJosKos' }
+        : t === 'scheduled' ? { ...base, eventName: 'schedule', actor: 'github-actions' }
+        : null)
+    });
+    const post = (body: unknown, auth: string) => handleUserIssues(new Request('https://next.langquest.org/api/user-issues?note=1', { method: 'POST', headers: { authorization: `Bearer ${auth}` }, body: JSON.stringify(body) }), d);
+    const note = { runUrl: RUN, issue: 'LAN-385', text: '  Hide the old rows in the same write.  ' };
+    // The watch's own token may not send a note: only fix-team-note.yml's.
+    expect((await post(note, 'good')).status).toBe(401);
+    expect((await post(note, 'scheduled')).status).toBe(403);
+    expect((await post({ ...note, runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/9' }, 'note')).status).toBe(400);
+    expect((await post({ ...note, text: ' ' }, 'note')).status).toBe(400);
+    expect((await post({ ...note, text: 'x'.repeat(2001) }, 'note')).status).toBe(400);
+    expect((await post({ ...note, issue: 'LAN-9' }, 'note')).status).toBe(404);
+    const res = await post(note, 'note');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: '0d000000-0000-4000-8000-000000000009' });
+    expect(threadNotes.at(-1)).toEqual({ runUrl: RUN, issue: 'LAN-385', text: 'Hide the old rows in the same write.', login: 'CalJosKos' });
+    // fix-team-note.yml's token reads nothing.
+    expect((await handleUserIssues(req('GET', 'note'), d)).status).toBe(401);
+    expect(runs).toEqual([]);
   });
 
   it('lets in only the watch workflow\'s token', async () => {

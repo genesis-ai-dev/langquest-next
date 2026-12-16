@@ -4,7 +4,7 @@ import type { Scenario } from './types';
 /**
  * New phones on a very slow link join a language that is busy. If
  * downloading the snapshot takes longer than the gap between two
- * snapshots, the download is thrown away (`stale`) and the phone falls
+ * snapshots, the download is thrown away (`moved`) and the phone falls
  * back to pulling the log (audit item 5). Read whether each joiner caught
  * up, how long it took, and what it downloaded. The defaults are the
  * server's snapshot rule (decisions.md 88); the rule before it is

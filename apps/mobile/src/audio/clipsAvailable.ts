@@ -1,4 +1,4 @@
-// Whether a passage's cards can play now (audio/clipPlayer.tsx): each is on this
+// Whether a passage's cards can play now (audio/useClip.ts): each is on this
 // device, or every one is stored on the server and the language is online.
 // Every player asks here, so a play button and the screen around it agree.
 import { isStored } from '@langquest-next/core';
@@ -7,7 +7,7 @@ import { audioFormat } from './audioFormat';
 import { clipReach, type ClipReach } from './clipReachModel';
 
 /** Every card is a file on this device. */
-export function clipsHere(language: LanguageHandle, hashes: readonly string[]): boolean {
+function clipsHere(language: LanguageHandle, hashes: readonly string[]): boolean {
   const state = language.state;
   return !!state && hashes.length > 0 && hashes.every((hash) => !!language.blobs.uriFor({ hash, format: audioFormat(state, hash) }));
 }

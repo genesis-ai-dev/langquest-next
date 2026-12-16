@@ -2,9 +2,11 @@ import { canonicalJson, dictionaryBookFor, entriesOnPassage, findWords, parseRef
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { alignedRows, dictEntry, dictionaryDocs, inParts, lexiconEntry, lexiconVerses, shortId, videoCopiesOf, videoEntry, videoSource } from '../../../server/aquiferDict';
+import { alignedRows, BIBLICA_KEY_TERMS_LEAST, biblicaKeyTerms, dictEntry, dictionaryDocs, inParts, lexiconEntry, lexiconVerses, shortId, videoCopiesOf, videoEntry, videoSource } from '../../../server/aquiferDict';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
-import { AQUIFER_CATALOG, importStep, jsonArrayItems, VIDEOS_PER_STEP, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
+import { VIDEOS_PER_STEP } from '../../../server/aquiferDictImport';
+import { AQUIFER_CATALOG, jsonArrayItems } from '../../../server/aquiferSource';
+import { importStep, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -108,6 +110,67 @@ describe('Aquifer dictionaries: the import', () => {
     expect(dict.books.map((b) => b.book)).toEqual(['LUK', 'MAT']);
     // Every document the dictionary names went to the server first.
     for (const h of dict.deps) if (h !== dict.versification) expect(bodies.has(h)).toBe(true);
+  });
+});
+
+// Biblica's key terms, as Aquifer writes them: a title and a paragraph, no verses.
+const keyTerm = (n: number, title: string, text: string): AquiferArticle => ({ ...article(String(132000 + n), title, `<p>${text}</p>`), reference_id: 108000 + n });
+const keyTerms = (count: number) => Array.from({ length: count }, (_, n) => keyTerm(n, n === 0 ? '40 days' : `Word ${String(n).padStart(3, '0')}`,
+  n === 0 ? 'A way that writers of the Bible described when something spiritually important happened. It may or may not have lasted 40 days.' : `Meaning ${n}.`));
+
+describe('Biblica Key Terms', () => {
+  it('makes a key-word list of a language\'s terms: first sentence the short meaning, Biblica\'s ids, its credit', () => {
+    const made = biblicaKeyTerms('eng', 'a'.repeat(64), keyTerms(BIBLICA_KEY_TERMS_LEAST))!;
+    expect(made.itemId).toBe('bkt.eng');
+    expect(made.name).toBe('Biblica Key Terms (English)');
+    expect(validateDoc(made.doc)).toBeNull();
+    expect(made.doc).toMatchObject({ kind: 'key_terms', pattern: 'Biblica', language: 'eng' });
+    expect(made.doc.source).toContain('© 2023 Biblica, Inc., CC BY-SA 4.0');
+    const forty = made.doc.terms!.find((t) => t.term === '40 days')!;
+    expect(forty).toEqual({ id: '108000', term: '40 days', gloss: 'A way that writers of the Bible described when something spiritually important happened.',
+      body: 'A way that writers of the Bible described when something spiritually important happened. It may or may not have lasted 40 days.' });
+  });
+
+  it('offers no list for a language Aquifer has only begun', () => {
+    expect(biblicaKeyTerms('tpi', 'a'.repeat(64), keyTerms(2))).toBeNull();
+  });
+
+  it('comes in with the dictionaries, a step of its own', async () => {
+    const files: Record<string, unknown> = {
+      'BibleAquifer/AquiferOpenBibleDictionary/main/fra/metadata.json': { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+      'BibleAquifer/AquiferOpenBibleDictionary/main/fra/json/001.content.json': [synagogue],
+      'BibleAquifer/BiblicaStudyNotesKeyTerms/main/fra/metadata.json': { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+      'BibleAquifer/BiblicaStudyNotesKeyTerms/main/fra/json/001.content.json': keyTerms(60)
+    };
+    const edition = (code: string, count: number) => ({ resource_code: code, language: 'fra', release_tag: 'v2026-11-02', article_count: count });
+    const catalog = { editions: [edition('AquiferOpenBibleDictionary', 1), edition('BiblicaStudyNotesKeyTerms', 60)] };
+    const fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === AQUIFER_CATALOG) return new Response(JSON.stringify(catalog));
+      const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+      return body ? new Response(JSON.stringify(body)) : new Response('404', { status: 404 });
+    }) as typeof globalThis.fetch;
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    const bodies = new Map<string, string>();
+    const sb = {
+      from: languoidTable().from,
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args });
+        if (fn === 'library_docs_for_publisher') return { data: [{ hash: sha(canonicalJson(V11N)), body: canonicalJson(V11N), is_current: true }], error: null };
+        if (fn === 'import_run_put_documents') return { data: (args['p_bodies'] as string[]).map((b) => { bodies.set(sha(b), b); return sha(b); }), error: null };
+        return { data: true, error: null };
+      }
+    } as unknown as SupabaseClient;
+    let r: OpenRun | null = { id: 'run-k', orgId: 'langquest', importer: 'aquifer-dict', source: 'BibleAquifer', options: { languages: ['fra'] }, cursor: {}, done: 0, total: null };
+    const steps: OpenRun[] = [];
+    while (r) { r = await importStep(sb, { fetch }, r); if (r) steps.push(r); }
+    expect(Object.keys(steps[0]!.cursor.at!.lists!)).toEqual(['aobd']);
+    expect(steps[1]!.cursor.items!.map((i) => [i.itemId, i.count])).toEqual([['aobd.fra', 1], ['bkt.fra', 60]]);
+    expect(calls.find((c) => c.fn === 'import_run_put_part')!.args['p_ids']).toEqual(['AquiferOpenBibleDictionary@v2026-11-02#1', 'BiblicaStudyNotesKeyTerms@v2026-11-02#60']);
+    const manifest = calls.filter((c) => c.fn === 'import_run_finish').at(-1)!.args['p_manifest'] as ImportedItem[];
+    const list = JSON.parse(bodies.get(manifest.find((i) => i.itemId === 'bkt.fra')!.docHash)!) as { format: string; kind: string; languoid?: unknown };
+    expect(list).toMatchObject({ format: 'material@1', kind: 'key_terms' });
+    expect(list.languoid).toEqual({ id: LANGUOIDS.find((l) => l.code === 'fra')?.id, code: 'fra' });
   });
 });
 

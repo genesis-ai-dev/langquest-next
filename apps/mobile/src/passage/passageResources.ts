@@ -29,7 +29,3 @@ export function getReferenceSlides(state: LanguageState, unitId: string): AudioI
   }
   return items.sort((a, b) => a.id.localeCompare(b.id));
 }
-
-export function referenceRunSignature(items: AudioItem[]): string {
-  return JSON.stringify(items.slice().sort((a, b) => a.id.localeCompare(b.id)).map((item) => [item.id, item.hash]));
-}

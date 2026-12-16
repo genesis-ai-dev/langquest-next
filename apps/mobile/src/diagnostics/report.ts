@@ -72,6 +72,29 @@ export function noteExpected(where: string, error: unknown, code?: string): void
   diagnostics.expected(tagOf(where), /^[A-Za-z0-9_.]{1,80}$/.test(name) ? name : 'unknown', code ?? errorCode(error));
 }
 
+/**
+ * `noteExpected` for a read tried again until it answers, such as the Inbox
+ * badge's counts, every 15 seconds while one fails. A failure that never
+ * reached the server (`offline`, `unrenewed`) is counted once until a read
+ * answers or the server refuses one, so one phone without a connection does
+ * not fill the tally with its tries (2026-12-10: 870 of a day's counts were
+ * one to three phones' retries). A failure the server gave is counted each
+ * time, as a fault is.
+ */
+export function retriedRead(where: string): { failed: (error: unknown) => void; answered: () => void } {
+  let unreached = false;
+  return {
+    failed(error) {
+      const code = errorCode(error);
+      const offline = code === 'offline' || code === 'unrenewed';
+      if (offline && unreached) return;
+      unreached = offline;
+      noteExpected(where, error, code);
+    },
+    answered() { unreached = false; }
+  };
+}
+
 let installed = false;
 
 /** Hermes's own tracker of rejected promises (`HermesInternal`), as React Native turns it on in development. */

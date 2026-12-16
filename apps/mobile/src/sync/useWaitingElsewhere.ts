@@ -7,7 +7,7 @@ import { elsewhereStreams, workCount } from './uploadsModel';
 import { useSyncStatus } from './useSyncStatus';
 
 /** Work of one of the organization's other languages saved on this device and not yet uploaded. */
-export interface WaitingElsewhere {
+interface WaitingElsewhere {
   languageId: string;
   name: string;
   /** As people count their work (waitingWork.ts), as that language's session last counted it before it closed. */

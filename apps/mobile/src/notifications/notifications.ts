@@ -63,7 +63,7 @@ export interface RemoteNotification {
  * learns a row went away from that inactive row, so a copy not refreshed
  * for 25 days starts over from the active rows instead.
  */
-export const INBOX_COPY_MAX_AGE_MS = 25 * 24 * 60 * 60 * 1000;
+const INBOX_COPY_MAX_AGE_MS = 25 * 24 * 60 * 60 * 1000;
 
 /** Persist each cursor with its rows, so a restart cannot skip a page. */
 export async function refreshInbox(actorId: string): Promise<RemoteNotification[]> {

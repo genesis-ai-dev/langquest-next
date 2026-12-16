@@ -29,14 +29,14 @@ export class CutGoneError extends Error {
 export type FillRows = (orgId: string, streamId: string, reducerVersion: number, minSeq: number, unitIds: readonly string[], after: SnapshotRowsPage['next'], limit: number) => Promise<SnapshotRowsPage>;
 
 /** Rows asked for at once: about the size of a snapshot piece (decision 18) at Koro's 250 bytes a row. */
-export const ROWS_PER_PAGE = 1_000;
+const ROWS_PER_PAGE = 1_000;
 
 /**
  * What a fill knows, kept beside the checkpoint (`fill:<org>/<stream>`) and
  * written with it: which passages the server has rows for, and how far
  * the lines it gave hold.
  */
-export interface FillMeta {
+interface FillMeta {
   /** The snapshot the shared part came from: rows come from it or a later one, never an earlier. */
   base: number;
   /** The stream's seq the server's lines hold at: a pulled event past it on a passage not filled in fills that passage first. */

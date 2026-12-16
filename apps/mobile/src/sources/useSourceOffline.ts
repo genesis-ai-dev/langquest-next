@@ -5,6 +5,7 @@ import type { Session } from '../shell/session';
 import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { referenceUnits } from '../sync/offlineModel';
+import { onContentChoice } from '../sync/contentChoice';
 import { pass, restoreReference, sourceAudioWanted } from './offline';
 import { passRunner, type PassRunner } from './passRunner';
 
@@ -13,7 +14,7 @@ const PASS_AFTER_MS = 4000;
 
 /**
  * Keep the offline scope's chapters of downloadable sources on the phone,
- * and say which each passage wants and has (sources/referenceCounts.ts).
+ * and say which each passage wants and has (sync/referenceCounts.ts).
  * Mounted once beside the library follower (App.tsx). When a language opens
  * it says at once what was last worked out for it, offline too. A pass runs
  * a few seconds after the record changes and stops changing (a sync changes
@@ -59,6 +60,12 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
     if (soon.current) return;
     soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
   }, [libraryKey, scope, language.online]);
+
+  // What this person includes in their downloads changed (sync/contentChoice.ts): soon, so a Bible added comes and one removed goes.
+  useEffect(() => onContentChoice(() => {
+    if (soon.current) return;
+    soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
+  }), []);
 
   // A chapter this phone wants arriving in the store from a teammate's phone: soon, so it is indexed and counted.
   const store = language.blobs.store;

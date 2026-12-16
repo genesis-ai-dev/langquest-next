@@ -3,7 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
-import { noteChainNames } from '../account/chainNames';
+import { noteChainNames } from './chainNames';
 import { showsLock } from '../appLock/appLockModel';
 import { useAppLock } from '../appLock/useAppLock';
 import { anythingPlaying, subscribeNowPlaying } from '../audio/nowPlaying';
@@ -101,7 +101,7 @@ function onRunningNow(hear: () => void): () => void {
 }
 
 /** The quiet room runs now. */
-export function useWhileOpenNow(): boolean {
+function useWhileOpenNow(): boolean {
   return useSyncExternalStore(onRunningNow, () => runningNow);
 }
 
@@ -183,7 +183,13 @@ function useAppActive(): boolean {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') { setActive(true); return; }
       if (state === 'inactive') return;
-      if (askingForNearby() || askingLocalNetwork() || nearbyRadio()?.joiningHotspot()) return;
+      if (askingForNearby() || askingLocalNetwork()) return;
+      const radio = nearbyRadio();
+      if (radio?.joiningHotspot()) {
+        // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.
+        void radio.whenJoinsEnd().then(() => { if (AppState.currentState === 'background') setActive(false); });
+        return;
+      }
       setActive(false);
     });
     return () => sub.remove();

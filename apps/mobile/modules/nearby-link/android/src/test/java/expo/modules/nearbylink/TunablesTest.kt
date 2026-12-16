@@ -38,4 +38,31 @@ class TunablesTest {
     assertEquals(1_000L, t.byeDrainMs)
     assertEquals(10_000L, FindTunables.links(mapOf("byeDrainMs" to 60_000.0)).byeDrainMs)
   }
+
+  /** Why: a build that hears nothing of them writes as every build before it did, acknowledged and at the phone's own pace. */
+  @Test fun aPipeGoesFasterOnlyWhenToldTo() {
+    val silent = FindTunables.links(emptyMap())
+    assertEquals(0, silent.pipeAckBytes)
+    assertEquals(false, silent.pipeLowLatency)
+    val told = FindTunables.links(mapOf("pipeAckBytes" to 16384.0, "pipeLowLatency" to true))
+    assertEquals(16384, told.pipeAckBytes)
+    assertEquals(true, told.pipeLowLatency)
+    // Never so far ahead that it could pass the room a server keeps.
+    assertEquals(LinkTunables().pipeBytes / 4, FindTunables.links(mapOf("pipeAckBytes" to 1e9)).pipeAckBytes)
+    assertEquals(16 * 1024, FindTunables.links(mapOf("pipeAckBytes" to 1e9, "pipeBytes" to 1.0)).pipeAckBytes)
+    assertEquals(0, FindTunables.links(mapOf("pipeAckBytes" to -5.0)).pipeAckBytes)
+  }
+
+  /** Why: a build that hears neither keeps the system's own times on a link and asks the disk at every write, as every build before it. */
+  @Test fun aLinkDropsADeadPhoneSoonerAndAsksTheDiskLessOnlyWhenToldTo() {
+    val silent = FindTunables.links(emptyMap())
+    assertEquals(0L, silent.deadAfterMs)
+    assertEquals(0L, silent.freeCheckBytes)
+    val told = FindTunables.links(mapOf("deadAfterMs" to 30_000.0, "freeCheckBytes" to 4_194_304.0))
+    assertEquals(30_000L, told.deadAfterMs)
+    assertEquals(4L * 1024 * 1024, told.freeCheckBytes)
+    assertEquals(600_000L, FindTunables.links(mapOf("deadAfterMs" to 1e12)).deadAfterMs)
+    assertEquals(64L * 1024 * 1024, FindTunables.links(mapOf("freeCheckBytes" to 1e12)).freeCheckBytes)
+    assertEquals(0L, FindTunables.links(mapOf("deadAfterMs" to -1.0)).deadAfterMs)
+  }
 }

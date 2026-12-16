@@ -1,6 +1,6 @@
-import type { LanguageState, OrgState } from '@langquest-next/core';
+import { contentTypeOffered, includedAnywhere, type LanguageState, type OrgState } from '@langquest-next/core';
 import { NEARBY_HEAD_VERSION, nearbyDocHeadOf } from '@langquest-next/core/nearby';
-import type { NearbyDocs, NearbyLabels, NearbyLibrary } from '@langquest-next/sync/nearby';
+import type { ContentIncludes, NearbyDocs, NearbyLabels, NearbyLibrary } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { appBuild } from '../diagnostics/appBuild';
 import { noteExpected } from '../diagnostics/report';
@@ -8,7 +8,9 @@ import { docText, hashOf, heldDocHead, keepFetchedDoc } from '../library/docStor
 import { keepTeammateLabels, keptLabels, labelsFromServer } from '../library/labelsTeammate.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
 import { wornNow } from '../shell/appCovered';
+import { readContentChoices } from '../sync/contentChoice';
 import type { NearbyLanguage } from '../sync/useLanguage';
+import { phoneSizesFor } from './nearbySizes.native';
 import { UNREADABLE_DOCS_KEY, unreadableOf, withUnreadable } from './unreadableDocsModel';
 
 /**
@@ -54,6 +56,17 @@ export const phoneLabels: NearbyLabels = {
   failed: (err) => noteExpected('nearby: labels', err)
 };
 
+/**
+ * What this phone's person includes in a download, as a session asks it (docs/offline-content-plan.md section 6): a
+ * type for an item counts when the admins offer the type and either the choice this phone remembers for the language
+ * or the choice kept with any passage it downloaded includes it. So a teammate is not asked for the text of what
+ * nobody here chose, and a book downloaded with its guides still gets them.
+ */
+export async function phoneIncludes(orgId: string, languageId: string, org: () => OrgState | null, state: () => LanguageState): Promise<ContentIncludes> {
+  const { choice, kept } = await readContentChoices(orgId, languageId);
+  return (type, itemId) => contentTypeOffered(org(), state(), type) && includedAnywhere(choice, kept, type, itemId);
+}
+
 /** This person's library for a room: the organization and language as they stand on this phone when a session asks. */
 export function nearbyLibraryOf(o: { language: NearbyLanguage['client']; org: () => OrgState | null }): NearbyLibrary {
   return {
@@ -65,6 +78,9 @@ export function nearbyLibraryOf(o: { language: NearbyLanguage['client']; org: ()
     worn: wornNow,
     labels: phoneLabels,
     // The Bibles other organizations share that the team reads (review item 9).
-    shared: phoneSharedFor({ orgId: o.language.orgId, languageId: o.language.streamId, org: o.org, state: () => o.language.getState() as LanguageState })
+    shared: phoneSharedFor({ orgId: o.language.orgId, languageId: o.language.streamId, org: o.org, state: () => o.language.getState() as LanguageState }),
+    // What the person left out of their downloads is not asked of a teammate, and its sizes are (docs/offline-content-plan.md section 6).
+    includes: () => phoneIncludes(o.language.orgId, o.language.streamId, o.org, () => o.language.getState() as LanguageState),
+    sizes: phoneSizesFor(o.language.orgId, o.language.streamId)
   };
 }

@@ -6,22 +6,22 @@ import { offlineCount } from '../account/meModel';
 import { syncSummary } from '../account/model';
 import type { InstallItem } from '../nearby/carriedApkModel';
 import type { SyncStanding } from './syncStanding';
-import type { WaitingWork } from '@langquest-next/sync';
+import type { RejectCode, WaitingWork } from '@langquest-next/sync';
 import { workCount } from './uploadsModel';
 
 /** Where the line between phone and server stands, as the strip draws it (transit.tsx). */
 export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
 
 /** A fold's summary that needs attention: amber for something to do, red for something refused. */
-export type FoldTone = 'amber' | 'red' | null;
+type FoldTone = 'amber' | 'red' | null;
 
-/** The folds a person can open; Downloads has nothing more to show and never opens. */
-export type SyncFold = 'refused' | 'uploads' | 'ready' | 'details';
+/** The folds a person can open. */
+export type SyncFold = 'refused' | 'uploads' | 'ready';
 
 /**
  * The strip's link for the screen's standing: a solid line while live, dashed while the live
  * channel is down, broken while offline or while a sign-in waits to be renewed (nothing reaches
- * the server either way), and an alert on the server where it refuses this account or its work.
+ * the server either way), and an alert on the server where it refuses this account.
  * Too old to receive still sends its own work, so its line is the dashed one.
  */
 export function stripLink(s: SyncStanding): StripLink {
@@ -34,38 +34,51 @@ export function joined(a: string, b: string | null): string {
 }
 
 /**
- * Downloads' line. Offline, what is new on the server cannot be known: never "Up to date" then,
- * only the files this device already knows it must fetch (decisions.md 166). The speed shows
- * while something comes down. Only recordings: "recordings to receive"; with study files or
- * reference audio among them, "files to receive", the word a book's download counter uses.
+ * What is still coming down, or null when this device knows of nothing: online it has it all, and
+ * offline what is new on the server cannot be known, so nothing is said of it (decisions.md 166).
+ * The speed shows while something comes down. Only recordings: "recordings to receive"; with study
+ * files or reference audio among them, "files to receive", the word a book's download counter uses.
  */
-export function downloadsLine(o: { online: boolean | null; down: { recordings: number; files: number }; rate: string | null }): string {
-  const { recordings, files } = o.down;
-  if (files > 0) {
-    const count = files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files });
-    return joined(count, o.online === false ? null : o.rate);
-  }
-  return o.online === false ? t('account.sync.down.offline') : t('account.more.syncUpToDate');
-}
-
-/** Uploads' line: everything uploaded and when it last went, or what waits and whether it is going up (uploadsSummary). */
-export function uploadsLine(summary: { waiting: boolean; title: string; sub: string | null }, offline: boolean): { line: string; tone: FoldTone } {
-  return { line: joined(summary.title, summary.sub), tone: summary.waiting && offline ? 'amber' : null };
+export function comingLine(down: { recordings: number; files: number }, rate: string | null): string | null {
+  const { recordings, files } = down;
+  if (files === 0) return null;
+  return joined(files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files }), rate);
 }
 
 /**
- * Ready for offline's line: how many kept passages are on this device and, for someone who can
- * let a new person in, whether the install file is in hand (installFileItem), or, `newer`, that a
- * newer one is ready (keptBehind, which the caller passes only while online). Amber while any of
- * them still needs doing, so a person packing for a trip sees it before leaving: a newer file
- * counts, since its app may hold fixes the newcomer needs offline (Carl, 2026-11-19).
+ * Uploads' line: everything uploaded and when it last went, or what waits and whether it is going
+ * up (uploadsSummary), then how fast, while it goes (`rate`).
  */
-export function readyLine(s: { kept: number; ready: number } | null, install: InstallItem | null, newer = false): { line: string; tone: FoldTone } {
-  const passages = offlineCount(s);
-  const passagesShort = !!s && s.kept > 0 && s.ready < s.kept;
-  const fresh = newer && install === 'ready';
+export function uploadsLine(summary: { waiting: boolean; title: string; sub: string | null }, offline: boolean, rate: string | null = null): { line: string; tone: FoldTone } {
+  return { line: joined(joined(summary.title, summary.sub), summary.waiting ? rate : null), tone: summary.waiting && offline ? 'amber' : null };
+}
+
+/**
+ * Ready for offline's line: how many kept passages are on this device, then one thing more. While
+ * files come down, how many and how fast (`coming`, comingLine). Else, for someone who can let a
+ * new person in, whether the install file is in hand (installFileItem), or, `newer`, that a newer
+ * one is ready (keptBehind, which the caller passes only while online). During a language's first
+ * download (`fill`) it counts the passages that have arrived: until that ends a passage may not be
+ * here at all (decisions.md 147). Amber while any of them still needs doing, so a person packing
+ * for a trip sees it before leaving: a newer file counts, since its app may hold fixes the
+ * newcomer needs offline (Carl, 2026-11-19).
+ */
+export function readyLine(s: { kept: number; ready: number } | null, install: InstallItem | null,
+  o: { newer?: boolean; coming?: string | null; fill?: Fill | null } = {}): { line: string; tone: FoldTone } {
+  const filling = isFilling(o.fill) ? { kept: o.fill.total, ready: o.fill.filled } : null;
+  const passages = filling ?? s;
+  const passagesShort = !!passages && passages.kept > 0 && passages.ready < passages.kept;
+  const fresh = !!o.newer && install === 'ready';
   const file = install === null ? null : t(fresh ? 'nearby.installFile.newerShort' : INSTALL_LINE[install]);
-  return { line: joined(passages, file), tone: passagesShort || (install !== null && install !== 'ready') || fresh ? 'amber' : null };
+  return { line: joined(offlineCount(passages), o.coming ?? file), tone: passagesShort || (install !== null && install !== 'ready') || fresh ? 'amber' : null };
+}
+
+/** A language's first download: how many of its passages have reached this device (decisions.md 147). */
+export interface Fill { filled: number; total: number }
+
+/** Is that download still under way? */
+export function isFilling(fill: Fill | null | undefined): fill is Fill {
+  return !!fill && fill.total > 0 && fill.filled < fill.total;
 }
 
 const INSTALL_LINE = {
@@ -95,9 +108,32 @@ export function installBlock(install: InstallItem, keeps: boolean, offline: bool
   return { good: false, body: t(install === 'older' ? 'nearby.installFile.old' : 'nearby.installFile.lineHelp'), way: offline ? 'offline' : 'get' };
 }
 
-/** Refused's line: how many changes the server would not take. */
-export function refusedLine(count: number): string {
-  return t('account.sync.fold.refusedCount', { count });
+/** Refused's line: how many changes the server would not take, then whose work it would not take from this phone. */
+export function refusedLine(count: number, teammates: string | null = null): string {
+  return count > 0 ? joined(t('account.sync.fold.refusedCount', { count }), teammates) : teammates ?? '';
+}
+
+/** Why the server would not take a change, in the reader's words: its own reason is English, for the log. */
+export function refusedWhy(code: RejectCode): string {
+  return code === 'NOT_MEMBER' || code === 'NOT_ALLOWED' ? t('account.sync.refusedWhy.role') : t('account.sync.refusedWhy.other');
+}
+
+/** One line of what the server refused: a passage, or (null) what is about none, with how many changes and why. */
+export interface RefusedRow { unitId: string | null; count: number; why: string }
+
+/** What the server refused, by passage and by why, in the order it was made; what is about no passage comes last. */
+export function refusedRows(rejected: readonly { eventId: string; code: RejectCode }[], passageOf: (eventId: string) => string | null): RefusedRow[] {
+  const rows = new Map<string, RefusedRow>();
+  for (const l of rejected) {
+    const unitId = passageOf(l.eventId);
+    const why = refusedWhy(l.code);
+    const key = JSON.stringify([unitId, why]);
+    const row = rows.get(key);
+    if (row) row.count += 1;
+    else rows.set(key, { unitId, count: 1, why });
+  }
+  const all = [...rows.values()];
+  return [...all.filter((r) => r.unitId !== null), ...all.filter((r) => r.unitId === null)];
 }
 
 /**
@@ -107,7 +143,7 @@ export function refusedLine(count: number): string {
  */
 export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
   const open = new Set<SyncFold>(['refused']);
-  if (asked === 'uploads' || asked === 'ready' || asked === 'details') open.add(asked);
+  if (asked === 'uploads' || asked === 'ready') open.add(asked);
   return open;
 }
 

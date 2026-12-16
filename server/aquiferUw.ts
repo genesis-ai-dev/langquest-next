@@ -26,7 +26,7 @@ import { htmlToMarkdown, parseHtml, type AquiferArticle } from './fiaAquifer';
 export const UW_REPOS = { notes: 'UWTranslationNotes', words: 'UWTranslationWords', questions: 'UWTranslationQuestions' } as const;
 
 /** The work, the same in every language: its notes, its words and its questions are each one set chosen with a language (decision 84). */
-export const UW_PATTERN = 'UW';
+const UW_PATTERN = 'UW';
 
 /**
  * The languages Aquifer publishes the notes, the words or the questions in
@@ -40,7 +40,7 @@ export const UW_LANGUAGES: Readonly<Record<string, string>> = {
 };
 
 /** A book part's size at most, in bytes of JSON: English Psalms is 8,212 notes, about 4 MB, so it comes in parts a phone fetches as a passage needs them. */
-export const PART_BYTES = 600_000;
+const PART_BYTES = 600_000;
 
 const languageNameOf = (lang: string) => UW_LANGUAGES[lang] ?? lang;
 

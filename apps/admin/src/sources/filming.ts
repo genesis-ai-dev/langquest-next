@@ -10,15 +10,15 @@ import { githubApi, OWN_EVENTS, type GitHubEnv } from './github';
  * already said under The web app and automatic jobs, so this part raises no alerts.
  */
 
-export const FILMING_WORKFLOW = 'tutorials.yml';
+const FILMING_WORKFLOW = 'tutorials.yml';
 
 interface WorkflowRuns { workflow_runs: { id: number; status: string | null; conclusion: string | null; head_sha: string; created_at: string; html_url: string; event: string; run_number: number }[] }
 interface Step { name: string; status: string; conclusion: string | null; started_at?: string | null }
 interface RunJobs { jobs: { name: string; status: string; conclusion: string | null; started_at: string | null; completed_at: string | null; html_url: string | null; steps?: Step[] }[] }
 
-export type FilmState = 'waiting' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped';
+type FilmState = 'waiting' | 'running' | 'done' | 'failed' | 'cancelled' | 'skipped';
 
-export interface FilmJob {
+interface FilmJob {
   /** The job's name on GitHub: `film (fr)`, `grace`, `languages`. */
   job: string;
   /** The app language a `film (<language>)` job films; null for the jobs before them. */

@@ -34,7 +34,7 @@ import { ebibleCovered, type EbibleRun } from '../server/ebibleImport';
 import { checkImports, publishStaffImports, runImports, type ImportDeps } from '../server/publisherImport';
 import { workerBlobs } from '@langquest-next/sync/server';
 import { ORG_STREAM } from '@langquest-next/core';
-import { quoted, rowsOf } from './global-viewer';
+import { HOSTED, quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 
 export interface Args {
@@ -89,7 +89,7 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
   },
   'aquifer-dict': {
     source: 'BibleAquifer',
-    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes, the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) and the Video Bible Dictionary (FIA\'s films, with LangQuest\'s small copies for phones) from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon, VideoBibleDictionary), each a dictionary a language',
+    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes, the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) the Video Bible Dictionary (FIA\'s films, with LangQuest\'s small copies for phones) and Biblica\'s Key Terms from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon, VideoBibleDictionary, BiblicaStudyNotesKeyTerms), each a dictionary a language (Biblica\'s Key Terms a key-word list)',
     languages: Object.keys(DICT_LANGUAGES),
     langquestOnly: true
   },
@@ -141,8 +141,8 @@ export function importerOf(value: string | undefined): string {
 }
 
 function query<T>(sql: string, args: Args): T[] {
-  const where = args.hosted ? ['--linked'] : ['--local', ...(args.workdir ? ['--workdir', args.workdir] : [])];
-  const r = spawnSync('npx', ['supabase', 'db', 'query', ...where, '-o', 'json', sql], { encoding: 'utf8' });
+  const where = args.hosted ? HOSTED : args.workdir ? ['--workdir', args.workdir] : [];
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '-o', 'json', sql, ...where], { encoding: 'utf8' });
   if (r.error) throw new Error(`could not run the Supabase CLI: ${r.error.message}`);
   if (r.status !== 0) {
     const out = r.stderr.trim() || r.stdout.trim();

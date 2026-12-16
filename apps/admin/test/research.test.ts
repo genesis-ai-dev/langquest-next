@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { RESEARCH_LOGIC, RESEARCH_SCRIPT } from '../src/pageResearch';
 import { RESEARCH_TEAM } from '../src/researchTeam';
 import { researchAlerts, researchWaiting, type Research } from '../src/sources/ops';
@@ -17,7 +18,7 @@ const logic = new Function(`${RESEARCH_LOGIC}; return { researchWay, researchTab
   researchDays: (reports: Row[]) => string[];
   researchSays: (item: Row) => string;
   choiceText: (c: Row) => string;
-  weekOf: (team: readonly Row[]) => { day: string; beats: Row[] }[];
+  weekOf: (team: readonly object[]) => { day: string; beats: Row[] }[];
 };
 
 /** The drawing code with the page's helpers as plain stand-ins, as in issues.test.ts. */
@@ -31,12 +32,16 @@ const draw = new Function(`
   const cardLink = (x) => '<a href="' + x.link + '">Open</a>', vicon = (k) => '<i>' + k + '</i>';
   const FIX_STATE = { open: 'It merges itself.', working: 'Claude writes it.' }, ADMIN_LEVEL = { fails: 'bad' }, SUGGESTION_KINDS = { voice: 'Voice' };
   const document = { addEventListener() {}, getElementById() { return null; } };
+  // The timeline (pageLineResearch.ts) is off here: the page shows its cards.
+  const lnSwitch = () => '', lnOn = () => false, researchLine = () => '';
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${RESEARCH_LOGIC}
@@ -101,12 +106,13 @@ describe('the report of a day and the week', () => {
     expect(logic.researchDays(reports)).toEqual(['2026-11-21', '2026-11-20']);
   });
 
-  it('puts each weekly subject on its day and both Saturday ones on Saturday', () => {
+  it('puts each weekly topic on its day, and the every-two-weeks ones on theirs', () => {
     const week = logic.weekOf(RESEARCH_TEAM);
     expect(week.map((d) => d.day)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
-    expect(week.find((d) => d.day === 'mon')?.beats.map((b) => b.id)).toEqual(['packages']);
-    expect(week.find((d) => d.day === 'sat')?.beats.map((b) => b.id)).toEqual(['alternatives', 'supply-chain']);
-    expect(week.find((d) => d.day === 'sun')?.beats).toEqual([]);
+    expect(week.find((d) => d.day === 'mon')?.beats.map((b) => b.id)).toEqual(['packages', 'supply-chain', 'react']);
+    expect(week.find((d) => d.day === 'thu')?.beats.map((b) => b.id)).toEqual(['speed', 'cleanup']);
+    expect(week.find((d) => d.day === 'sat')?.beats.map((b) => b.id)).toEqual(['alternatives', 'privacy', 'plain-words']);
+    expect(week.find((d) => d.day === 'sun')?.beats.map((b) => b.id)).toEqual(['pen-auth', 'data-safety']);
   });
 });
 
@@ -116,7 +122,9 @@ describe('the Research page', () => {
     expect(html).toContain('<h3>One hole needs an upgrade.</h3>');
     expect(html).toContain('1200 packages · 3 known holes · 22 with a new version');
     expect(html).toContain('<b>Each day:</b> Security holes, New versions, Same mistake in other places');
-    expect(html).toContain('What each scout looked at');
+    expect(html).toContain('What each topic team looked at');
+    expect(html).toContain('3 · Topic teams, side by side');
+    expect(html).toContain('even weeks');
     expect(html).toContain('Upgrade hono from 4.6.1 to 4.6.5.');
     expect(html).toContain('data-rchoice="LAN-80" data-text="I choose: Upgrade hono now. The fix team changes only hono."');
     expect(html).toContain('github.com/advisories');

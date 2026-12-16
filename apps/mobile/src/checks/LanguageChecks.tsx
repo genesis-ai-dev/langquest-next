@@ -13,14 +13,14 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
 import { indexesFor } from '../sync/indexes';
-import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet } from '../ui/kit';
+import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet, ChoiceCard, DashedRow, LockToggle, RadioRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { C, space, TINT } from '../ui/theme';
-import { ChoiceCard, DashedRow, LockToggle, RadioRow } from '../admin/admin';
-import { checkName, checksLine, languageLabel } from '../admin/adminModel';
+import { checkName, checksLine } from '../flows/kindsModel';
+import { newKindId } from '../reference/model';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
-import { teamLanguages } from '../reference/languages';
+import { teamLanguages, languageLabel } from '../reference/languages';
 import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
 import { outputLanguage, reviewLabel } from './stepNames';
 import { firstFreeLanguage, referenceChoice, stepLanguageOf } from './stepLanguageModel';
@@ -29,11 +29,10 @@ import { useDraftAware } from './useDraftAware';
 import { useChecksUndo } from './useChecksUndo';
 import { UndoRedo } from '../ui/undoRedo';
 import { PeopleLine } from './parts';
-import { newKindId } from '../config/model';
 import { saveRows } from './checkActions';
 import { styles } from './checkStyles';
 import { anyFrom, shownLine } from './showsModel';
-import { DragScrollContext, useDragRows, type DragScroll } from '../recording/useDragRows';
+import { DragScrollContext, useDragRows, type DragScroll } from '../ui/useDragRows';
 import { ScrollHoldContext } from '../ui/scrollHoldContext';
 
 /** The grip's press while help is on: it explains itself; dragging waits until help is off. */
@@ -381,7 +380,8 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
           const hears = checkedBy(known, k);
           return hears.length ? hears.map((x) => ({ name: checkName(x.id, known), language: outputLanguage(known, x.id, language) })) : undefined;
         }}
-        intoOf={(k) => kindOf(state, k).produces?.into ?? undefined}
+        // As the language showing names it ("Anglais"), as the lines under the cards do: core's kindOf named it in English.
+        intoOf={(k) => known.find((x) => x.id === k)?.produces?.into ?? kindOf(state, k).produces?.into ?? undefined}
         onChange={save} onOpen={(i) => ctx.go('check_editor', { languageId, kindId: rows[i]!.kindId })}
         onOpenRecord={() => ctx.go('check_editor', { languageId, kindId: RECORD_STEP })} />
       {canManage ? <DashedRow icon="plus" label={t('checks.addCheck')} detail={t('checks.addCheckHelp')} centred onPress={() => setAdding(true)} /> : null}

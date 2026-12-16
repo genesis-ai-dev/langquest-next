@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from '../src/pageReleaseLine';
 import { RLINE_SCRIPT } from '../src/pageReleaseLineDraw';
-import { RLERR_CSS, RLERR_SCRIPT } from '../src/pageReleaseLineErr';
+import { RLERR_SCRIPT } from '../src/pageReleaseLineErr';
 import { START_SCRIPT } from '../src/pageStart';
 import { ASK_SCRIPT } from '../src/pageAsk';
 import { page } from '../src/page';
@@ -12,7 +12,7 @@ type Merge = Record<string, unknown> & { n: number; t: string; ti: string; s: st
 interface Filters { q: string; areas: Set<string>; subs: Set<string>; who: Set<string>; where: Set<string>; how: Set<string>; issue: Set<string>; db: boolean }
 
 /** The line's pure parts, as the page runs them (pageReleaseLine.ts RLINE_LOGIC). */
-const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPack, rlMaxZoom, rlPlace, rlErrHours, rlErrKindsIn, rlErrAsk, rlDur, rlMatches };`)() as {
+const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPack, rlMaxZoom, rlPlace, rlErrHours, rlErrKindsIn, rlErrTop, rlErrAsk, rlDur, rlMatches };`)() as {
   RL_H: number;
   rlWhere: (m: Record<string, unknown>) => string;
   rlLife: (m: Record<string, unknown>, issues: Record<string, { createdAt: string }>, now: number) => Life;
@@ -21,6 +21,7 @@ const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPa
   rlPlace: <T>(list: T[], xs: Map<T, number>, rows: number, cardWidth: number, score: (m: T) => number) => { placed: Map<T, { r: number; left: number }>; hidden: T[] };
   rlErrHours: (kinds: { id: string; s: [number, number, number][] }[], chosen: Set<string>, h0: number) => Map<number, number>;
   rlErrKindsIn: (kinds: { id: string; label: string; group: string; s: [number, number, number][] }[], chosen: Set<string>, h0: number, a: number, b: number) => { id: string; label: string; group: string; v: number }[];
+  rlErrTop: (bars: Map<number, number>, w: number, a: number, b: number) => number;
   rlErrAsk: (id: string) => { part: string; metric: string; key: string } | null;
   rlDur: (ms: number) => string;
   rlMatches: (m: Merge, f: Filters, whoKey: (w: { kind: string; name: string }) => string) => boolean;
@@ -125,6 +126,18 @@ describe('failures by hour', () => {
     expect(map.get(h0 + 23 * H)).toBe(2);
     expect(map.get(h0 + 30 * H)).toBe(7);
     expect([...map.values()].reduce((x, y) => x + y, 0)).toBe(55);
+  });
+
+  it('takes the bars’ height from the tallest bar on screen, so an old spike off screen does not flatten today’s bars', () => {
+    const h0 = Date.parse('2026-11-01T00:00:00Z');
+    const bars = new Map([[h0, 8800], [h0 + 3 * H, 40], [h0 + 30 * H, 100], [h0 + 33 * H, 60]]);
+    expect(logic.rlErrTop(bars, 3 * H, h0 + 29 * H, h0 + 40 * H)).toBe(100);
+    // A bar that only begins or ends on screen counts; one that ends at the screen's left edge does not.
+    expect(logic.rlErrTop(bars, 3 * H, h0 + 2 * H, h0 + 20 * H)).toBe(8800);
+    expect(logic.rlErrTop(bars, 3 * H, h0 + 3 * H, h0 + 20 * H)).toBe(40);
+    // With no bar on screen the height stays 1, never 0.
+    expect(logic.rlErrTop(bars, 3 * H, h0 + 50 * H, h0 + 60 * H)).toBe(1);
+    expect(logic.rlErrTop(new Map(), H, h0, h0 + H)).toBe(1);
   });
 
   it('says which chosen kinds a bar holds, most first, and they add up to the bar', () => {

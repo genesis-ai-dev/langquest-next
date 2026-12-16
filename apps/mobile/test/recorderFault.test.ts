@@ -3,7 +3,7 @@
 // microphone module's texts. A text that stops matching turns every fault of
 // its kind into `other`, and support can no longer tell a full phone from a
 // refused microphone.
-import { expectedRecorderCode, faultCounter, recorderFaultCode } from '../src/recording/recorderFaultModel';
+import { expectedRecorderCode, faultCounter, recorderFaultCode } from '../src/diagnostics/recorderFaultModel';
 
 /** An error as expo-modules hands a rejection to JS: a message, and on Android the reject code. */
 const native = (message: string, code?: string) => Object.assign(new Error(message), code ? { code } : {});

@@ -571,6 +571,26 @@ function litBox(): { box: Box; rows: [number, number][] } {
   return { box: { x: r.left, y: r.top, width: r.width, height: r.height }, rows };
 }
 
+/**
+ * What is lit, by the app's own words for it (a button's name, the words in it), '' when it has none; null when a
+ * viewer sees no light: none drawn, off the screen, or a part under something else (a sheet's dark backdrop). The
+ * frame check is told it. What is typed in a field is left out.
+ */
+function litWords(): string | null {
+  const box = document.getElementById('tutorial-light');
+  const parts = ((window as unknown as { __lit?: Node[] }).__lit ?? []).filter((e): e is Element => e.isConnected && e instanceof Element);
+  if (!box || box.style.opacity !== '1' || !parts.length) return null;
+  const r = box.getBoundingClientRect();
+  if (Math.min(r.right, innerWidth) - Math.max(r.left, 0) < 8 || Math.min(r.bottom, innerHeight) - Math.max(r.top, 0) < 8) return null;
+  const all = parts.every((e) => {
+    const p = e.getBoundingClientRect();
+    const hit = document.elementFromPoint((p.left + p.right) / 2, (p.top + p.bottom) / 2);
+    return !!hit && (e.contains(hit) || hit.contains(e));
+  });
+  if (!all) return null;
+  return parts.map((e) => (e.getAttribute('aria-label') || e.getAttribute('placeholder') || (e as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).join(', ');
+}
+
 /** The part of an element that shows: its box cut by the screen and by each box around it that hides what overflows. */
 function shownBox(element: Element): Box {
   const r = element.getBoundingClientRect();
@@ -748,7 +768,8 @@ while (!t0) await sleep(50);
 await page.evaluate(light, null);
 await sleep(800);
 
-const said: { t: number; file: string; seconds: number; words: string }[] = [];
+/** Each line as it is said, and the part lit all the while, where one was (litWords). */
+const said: { t: number; file: string; seconds: number; words: string; lit?: string }[] = [];
 const spoken: { t: number; file: string }[] = [];
 // What each step lit, when: the camera moves in on it (camera.ts); null, a step that lights nothing, shows the whole screen.
 const focus: Focus[] = [];
@@ -799,8 +820,12 @@ async function play(step: Step, index: number): Promise<void> {
   }
   if (step.say) {
     const line = lines.get(step.say)!;
-    said.push({ t: now(), ...line, words: inLanguage(step.say) });
+    const saying: (typeof said)[number] = { t: now(), ...line, words: inLanguage(step.say) };
+    said.push(saying);
+    const words = await page.evaluate(litWords);
     await sleep(line.seconds * 1000 + 250);
+    // Lit from the line's start to its end, so in the middle too, where the frame check looks.
+    if (words !== null && (await page.evaluate(litWords)) !== null) saying.lit = words;
   }
   const acts = !!(step.tap || step.press || step.drag || step.type || step.paste);
   if (acts && target) {

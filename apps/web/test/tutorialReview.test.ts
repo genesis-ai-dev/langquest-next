@@ -15,8 +15,8 @@ const OPEN = '0d000000-0000-4000-8000-000000000002';
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const part = (o: unknown) => b64(new TextEncoder().encode(JSON.stringify(o)));
 const params = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' } as const;
-const github = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
-const stranger = await crypto.subtle.generateKey(params, true, ['sign', 'verify']);
+const github = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
+const stranger = (await crypto.subtle.generateKey(params, true, ['sign', 'verify'])) as CryptoKeyPair;
 const jwk = { ...(await crypto.subtle.exportKey('jwk', github.publicKey)), kid: 'k1' };
 
 const goodClaims = {
@@ -45,8 +45,10 @@ describe('githubOidc', () => {
   it('lets in the review workflow run from main, and says which run it is', async () => {
     const verify = githubOidc(jwks().fetcher, () => NOW);
     expect(await verify(await token(), REVIEW_RULE)).toEqual({
-      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule'
+      repository: 'genesis-ai-dev/langquest-next', workflowRef: REVIEW_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule', actor: ''
     });
+    // Who started a run by hand (a Claude thread's note, fix-team-note.yml).
+    expect((await verify(await token({ event_name: 'workflow_dispatch', actor: 'CalJosKos' }), REVIEW_RULE))?.actor).toBe('CalJosKos');
   });
 
   it('refuses a branch, another workflow, another repository, another audience, an old token and one GitHub did not sign', async () => {
@@ -103,7 +105,7 @@ describe('parseReview', () => {
     expect(r.code[0]).toMatchObject({ key: 'pr-272', pr: 272 });
     expect(r.suggestions[1]).toMatchObject({ kind: 'new', tutorial: null });
     expect(parseReview(review({ code: undefined, comments: undefined, looked: undefined, suggestions: undefined, attach: undefined })))
-      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [] });
+      .toEqual({ sha: 'a'.repeat(40), runUrl: RUN, code: [], comments: [], looked: [], suggestions: [], attach: [], pictures: [], accept: [] });
     expect(parseReview(review({ looked: [{ input: INPUT, outcome: '' }] })).looked[0]!.outcome).toBeNull();
   });
 
@@ -117,6 +119,14 @@ describe('parseReview', () => {
     picture: `${'c'.repeat(64)}.jpg`, language: 'fr', tutorial: 'study-a-passage', kind: 'still', n: 14, at: 81.31,
     caption: 'The end of the French video. The dark band starts in the middle of the words.', ring: [0.61, 0.38, 0.25, 0.35], ...over
   });
+  it('takes the open suggestion a new one repeats, as `same`, and refuses anything else there (2026-12-16)', () => {
+    const id = '0f0e0d0c-0b0a-4909-8807-060504030201';
+    expect(parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', language: 'es', same: id, title: 't', detail: 'd', inputs: [] }] })).suggestions[0]).toMatchObject({ same: id });
+    expect(parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', title: 't', detail: 'd', inputs: [] }] })).suggestions[0]).toMatchObject({ same: null });
+    expect(() => parseReview(review({ suggestions: [{ kind: 'screen', tutorial: 'answer-feedback', same: 'LAN-5', title: 't', detail: 'd', inputs: [] }] }))).toThrow('suggestions[0].same');
+    expect(() => parseReview(review({ suggestions: [{ kind: 'new', tutorial: null, same: id, title: 't', detail: 'd', inputs: [] }] }))).toThrow('suggestions[0].same');
+  });
+
   const pictured = (pictures: unknown[]) => ({ suggestions: [{ kind: 'screen', tutorial: 'study-a-passage', language: 'fr', title: 't', detail: 'd', inputs: [], pictures }] });
 
   it('takes the pictures a suggestion is about, and pictures for suggestions made before (decisions.md 186, amended 2026-11-17)', () => {
@@ -126,6 +136,10 @@ describe('parseReview', () => {
     expect(r.pictures).toEqual([{ suggestion: OPEN, when: 'now', pictures: [picture()] }, { suggestion: OPEN, when: 'after', pictures: [picture({ ring: [0.123, 0, 0.5, 0.5] })] }]);
     expect(parseReview(review()).suggestions.every((s) => s.pictures.length === 0)).toBe(true);
     // A waiting suggestion's words said again in plain words, with its pictures or alone.
+    // A waiting suggestion the look now finds clear (decisions.md 186, amended 2026-12-14); the database checks the rest.
+    expect(parseReview(review({ accept: [{ suggestion: OPEN }] })).accept).toEqual([{ suggestion: OPEN }]);
+    expect(() => parseReview(review({ accept: [{ suggestion: 'not-an-id' }] }))).toThrow(/accept\[0\]\.suggestion/);
+    expect(() => parseReview(review({ accept: 'all' }))).toThrow(ReviewError);
     expect(parseReview(review({ pictures: [{ suggestion: OPEN, pictures: [picture()], title: ' At the end, the screen is half dark ' }, { suggestion: OPEN, detail: 'Picture 1 shows it.' }] })).pictures)
       .toEqual([{ suggestion: OPEN, when: 'now', pictures: [picture()], title: 'At the end, the screen is half dark' }, { suggestion: OPEN, when: 'now', pictures: [], detail: 'Picture 1 shows it.' }]);
   });

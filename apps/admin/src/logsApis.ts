@@ -1,8 +1,9 @@
 import type { JobStatusRpc } from './sources/container';
 import { jsonSecret } from './jwt';
 import { appStoreKey as parseAppStoreKey, appStoreToken, type AppStoreKey } from './sources/appstore';
+import { githubHeaders, githubRepoUrl } from './sources/githubApi';
 import { googleToken, hourParams } from './sources/googleplay';
-import { getJson, head, maskPersonal, need, num, Refused, str, type LogAnswer } from './logsShared';
+import { getJson, head, maskPersonal, need, num, Refused, str, upstreamStatus, type LogAnswer } from './logsShared';
 
 /**
  * The provider APIs behind the log gate (logs.ts, docs/production-reads.md,
@@ -53,7 +54,7 @@ export const API_SOURCES: Record<ApiSource, string> = {
 };
 
 /** Fields that name or reach a person: their value is replaced wherever it sits in an answer. */
-export const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
+const PERSONAL_KEYS = /^(author_?name|reviewer_?nickname|nickname|first_?name|last_?name|full_?name|display_?name|e_?mail|email_?address|user_?name|login_?name|phone(_?number)?|ip_?address|client_?ip|avatar(_?url)?|actor_?name)$/i;
 
 /** People in App Store Connect: never read. */
 const PEOPLE_PATHS = /(^|\/)(users|userInvitations|betaTesters|betaTesterInvitations|actors)(\/|\?|$)/i;
@@ -85,7 +86,7 @@ async function getAny(d: ApisDeps, url: string, headers: Record<string, string>,
   const type = res.headers.get('content-type') ?? '';
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the key is refused or lacks a permission)' : '';
-    throw new Refused(`${what}: HTTP ${res.status}${hint}: ${maskPersonal((await res.text().catch(() => '')).slice(0, 500))}`, 502);
+    throw new Refused(`${what}: HTTP ${res.status}${hint}: ${maskPersonal((await res.text().catch(() => '')).slice(0, 500))}`, upstreamStatus(res.status));
   }
   if (/json/.test(type)) return jsonLines(await res.json());
   if (/^text\/|javascript|xml|^$/.test(type)) return head((await res.text()).split('\n').map(maskPersonal));
@@ -124,9 +125,7 @@ async function cloudflareApi(d: ApisDeps, body: Record<string, unknown>): Promis
 
 async function githubApi(d: ApisDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const path = pathOf(body.path);
-  return getAny(d, `https://api.github.com/repos/${d.env.GITHUB_REPO}/${path}`, {
-    accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-admin', ...(d.env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${d.env.ADMIN_GITHUB_TOKEN}` } : {})
-  }, 'GitHub');
+  return getAny(d, `${githubRepoUrl(d.env)}/${path}`, githubHeaders(d.env), 'GitHub');
 }
 
 // ---- EAS ----
@@ -295,7 +294,7 @@ async function bibleBrain(d: ApisDeps, body: Record<string, unknown>): Promise<L
   const answer = await jobs.bible({ path, raw, query });
   if (answer.status !== 200) {
     const error = (answer.body as { error?: unknown } | null)?.error;
-    throw new Refused(`Bible Brain: ${typeof error === 'string' ? error : `HTTP ${answer.status}`}`, answer.status === 400 ? 400 : 502);
+    throw new Refused(`Bible Brain: ${typeof error === 'string' ? error : `HTTP ${answer.status}`}`, upstreamStatus(answer.status));
   }
   return jsonLines(answer.body, raw ? 'Bible Brain\'s own answer, before our filters.' : 'Our route\'s answer, as a phone gets it.');
 }

@@ -9,7 +9,7 @@ import type { BibleLanguage, BibleSummary } from '../sources/bibleBrain';
 import type { SharedItem } from '../library/model';
 import { recState, type Level, type RefKind } from './model';
 import { namesOf, type OfferedLanguage } from './offeredLanguagesModel';
-import { languageLabel } from '../admin/adminModel';
+import { knownLanguageLabel, languageLabel } from './languages';
 import { sameLanguage } from './languageCodesModel';
 
 /** A list of short things ("GEN, EXO"), with the language's separator. */
@@ -38,9 +38,17 @@ export function splitBibles<R extends SourceRow>(
   };
 }
 
+/** The Bible Brain edition a document is, as a list of none or one id. */
+const bibleBrainIdOf = (d: LibraryDoc | null): string[] => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : []);
+
 /** The Bible Brain ids among these rows, sorted and comma-joined: a stable key for asking each one's detail once. */
 export function bibleBrainIds(rows: { doc: LibraryDoc | null }[]): string {
-  return rows.flatMap((r) => (r.doc?.format === 'source@1' && r.doc.provider.kind === 'biblebrain' ? [r.doc.provider.bibleId] : [])).sort().join(',');
+  return rows.flatMap((r) => bibleBrainIdOf(r.doc)).sort().join(',');
+}
+
+/** The Bible Brain editions these documents are, by id (Get ready's help items, a new language's offers). */
+export function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
+  return new Set(docs.flatMap(bibleBrainIdOf));
 }
 
 /**
@@ -77,7 +85,7 @@ export function findReady(ready: SharedItem[], docs: { get(hash: string): Librar
  */
 export function offeredBibleLanguages(languages: readonly BibleLanguage[]): OfferedLanguage[] {
   return languages.map((l) => {
-    const label = languageLabel(l.code);
+    const label = knownLanguageLabel(l.code);
     return { code: l.code, names: namesOf(label.toLowerCase() === l.code ? null : label, l.name, l.autonym) };
   });
 }

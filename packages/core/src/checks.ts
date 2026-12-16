@@ -19,12 +19,13 @@ export function checkTeamId(kindId: string): string {
   return `check:${kindId}`;
 }
 
-function members(state: LanguageState, teamId: string): string[] {
+/** A review team's members, sorted; none when the team is unknown. */
+export function teamMembers(state: LanguageState, teamId: string): string[] {
   return Object.entries(state.teams[teamId]?.members ?? {}).filter(([, r]) => r.value).map(([id]) => id).sort();
 }
 
 /** Teams whose people are on a check: its own, then older teams set to the kind, then older teams set to any kind. */
-export function checkTeams(state: LanguageState, kindId: string): string[] {
+function checkTeams(state: LanguageState, kindId: string): string[] {
   const own = checkTeamId(kindId);
   const ids = Object.keys(state.teams).filter((id) => id !== own).sort();
   const kindOf = (id: string) => state.teams[id]?.kindId?.value ?? null;
@@ -52,7 +53,7 @@ export function checkTeamSpecs(state: LanguageState, c: { commandId: string; kin
 
 /** Everyone on a check, by profile id, sorted. */
 export function checkPeople(state: LanguageState, kindId: string): string[] {
-  return [...new Set(checkTeams(state, kindId).flatMap((id) => members(state, id)))].sort();
+  return [...new Set(checkTeams(state, kindId).flatMap((id) => teamMembers(state, id)))].sort();
 }
 
 /**
@@ -60,7 +61,7 @@ export function checkPeople(state: LanguageState, kindId: string): string[] {
  * someone `eligible` other than `me`. Undefined when nobody is on the check.
  */
 export function checkTeamFor(state: LanguageState, kindId: string, me: string, eligible: (profileId: string) => boolean = () => true): string | undefined {
-  return checkTeams(state, kindId).find((id) => members(state, id).some((p) => p !== me && eligible(p)));
+  return checkTeams(state, kindId).find((id) => teamMembers(state, id).some((p) => p !== me && eligible(p)));
 }
 
 /** A check's helps, in the order their keys sort: library items and the language's own material. */
@@ -151,23 +152,23 @@ export function checkPeopleSpecs(
 
   const kindOf = (id: string) => state.teams[id]?.kindId?.value ?? null;
   const older = Object.keys(state.teams).filter((id) => !id.startsWith('check:')).sort();
-  const anyKind = older.filter((id) => kindOf(id) === null && members(state, id).length > 0);
+  const anyKind = older.filter((id) => kindOf(id) === null && teamMembers(state, id).length > 0);
   // An older team for any kind: its people go on every other check, then it empties.
   if (anyKind.length) {
-    const theirs = [...new Set(anyKind.flatMap((id) => members(state, id)))].sort();
+    const theirs = [...new Set(anyKind.flatMap((id) => teamMembers(state, id)))].sort();
     for (const k of [...new Set(c.kinds)].filter((k) => k !== c.kindId).sort()) {
       const teamId = ensure(k);
       for (const p of theirs) if (!was(teamId, p)) put(teamId, p, true);
     }
-    for (const id of anyKind) for (const p of members(state, id)) put(id, p, false);
+    for (const id of anyKind) for (const p of teamMembers(state, id)) put(id, p, false);
   }
   // Older teams for this kind give their people up.
-  for (const id of older.filter((id) => kindOf(id) === c.kindId)) for (const p of members(state, id)) put(id, p, false);
+  for (const id of older.filter((id) => kindOf(id) === c.kindId)) for (const p of teamMembers(state, id)) put(id, p, false);
   // The check's own team: exactly `people`.
   const own = ensure(c.kindId);
   const chosen = new Set(c.people);
   for (const p of [...chosen].sort()) if (!was(own, p)) put(own, p, true);
-  for (const p of members(state, own)) if (!chosen.has(p)) put(own, p, false);
+  for (const p of teamMembers(state, own)) if (!chosen.has(p)) put(own, p, false);
 
   const changes: { teamId: string; profileId: string; member: boolean; before: boolean }[] = [];
   for (const [teamId, m] of [...want.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {

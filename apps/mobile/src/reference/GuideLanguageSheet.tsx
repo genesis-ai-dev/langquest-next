@@ -13,14 +13,12 @@ import { useState } from 'react';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { GhostBtn, PrimaryBtn, Sheet } from '../ui/kit';
+import { GhostBtn, PrimaryBtn, Sheet, RadioRow } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { RadioRow } from '../admin/admin';
-import { guideShortName, languageLabel } from '../admin/adminModel';
 import { formatBytes } from '../i18n/format';
 import { space } from '../ui/theme';
-import { setKindOf, suggestedMember, type GuideSet, type SetKind, type SetMember } from './guideSets';
-import { languagesLine, readerLanguage, sameLanguage } from './languages';
+import { setKindOf, suggestedMember, type GuideSet, type SetKind, type SetMember, guideShortName } from './guideSets';
+import { languagesLine, readerLanguage, sameLanguage, languageLabel } from './languages';
 
 export function GuideLanguageSheet(props: {
   set: GuideSet;

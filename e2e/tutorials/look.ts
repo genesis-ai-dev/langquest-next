@@ -64,7 +64,7 @@ function statusWords(language: string): { unsteady: RegExp; kept: RegExp; saving
   const known = statuses.get(language);
   if (known) return known;
   const any = (keys: string[]) => catalogWords(language, keys).filter(Boolean).sort((a, b) => b.length - a.length).map(pattern).join('|') || '(?!)';
-  const uploads = any(['uploads.allUploaded', 'uploads.uploading', 'uploads.barPassages_', 'uploads.barChanges_', 'uploads.barBoth_', 'uploads.forTeammates_', 'uploads.allForTeammates', 'account.sync.waitingUpload', 'reports.freshness']);
+  const uploads = any(['uploads.allUploaded', 'uploads.uploading', 'uploads.barPassages_', 'uploads.barChanges_', 'uploads.barBoth_', 'uploads.forTeammates_', 'uploads.allForTeammates', 'reports.freshness']);
   const saved = any(['saved.saved', 'saved.saving']);
   const found = {
     unsteady: new RegExp(`${uploads}|^\\s*- img "(${saved})"`, 'u'),

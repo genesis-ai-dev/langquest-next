@@ -7,40 +7,12 @@
 import type { SharedKeyTerm } from '@langquest-next/core';
 import { sameLanguage } from '../reference/languageCodesModel';
 
-/** The shared words in one language, for a section of the list. */
-export interface SharedSection {
-  language: string;
-  words: SharedKeyTerm[];
-}
-
 const fold = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Does a shared word match what was typed, in its word or its meaning? */
-export function sharedMatches(word: Pick<SharedKeyTerm, 'term' | 'gloss'>, query: string): boolean {
+function sharedMatches(word: Pick<SharedKeyTerm, 'term' | 'gloss'>, query: string): boolean {
   const q = fold(query.trim());
   return !q || fold(word.term).includes(q) || fold(word.gloss).includes(q);
-}
-
-/**
- * The shared words that are not put away, one section per language, the
- * languages in `first` order first (the organization's main list), then by
- * code; each section's words by `compare` (the reader's alphabet).
- */
-export function sharedSections(words: readonly SharedKeyTerm[], query: string, first: readonly string[], compare: (a: string, b: string) => number): SharedSection[] {
-  const by = new Map<string, SharedKeyTerm[]>();
-  for (const w of words) {
-    if (w.archived || !sharedMatches(w, query)) continue;
-    const list = by.get(w.language) ?? [];
-    list.push(w);
-    by.set(w.language, list);
-  }
-  const rank = (code: string) => {
-    const i = first.findIndex((f) => sameLanguage(f, code));
-    return i < 0 ? first.length : i;
-  };
-  return [...by.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : 1))
-    .map(([language, list]) => ({ language, words: list.sort((x, y) => compare(x.term, y.term)) }));
 }
 
 /**

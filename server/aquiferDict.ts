@@ -18,8 +18,8 @@
  * alignments of the Greek and Hebrew texts to them (`lexiconVerses`). Pure:
  * JSON in, documents out.
  */
-import { bookIndexes, canonicalJson, searchForm, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryEntry, type DictionaryPartDoc } from '@langquest-next/core';
-import { linkOf } from './aquiferNotes';
+import { bookIndexes, canonicalJson, searchForm, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryEntry, type DictionaryPartDoc, type MaterialDoc } from '@langquest-next/core';
+import { keyWordTerms, linkOf } from './aquiferNotes';
 import { BOOKS, htmlToMarkdown, type AquiferArticle } from './fiaAquifer';
 
 const encoder = new TextEncoder();
@@ -74,7 +74,41 @@ export const AQUIFER_DICTIONARIES = {
   }
 } as const;
 export type AquiferDictionary = keyof typeof AQUIFER_DICTIONARIES;
-export const DICT_REPOS: readonly string[] = Object.values(AQUIFER_DICTIONARIES).map((d) => d.repo);
+/**
+ * Biblica's key terms: 551 short meanings of the Bible's words, names and
+ * places in 14 languages. A small list, so it is a key-word list (`material@1`
+ * of kind `key_terms`, decision 172), not a dictionary: a passage shows a word
+ * when a Bible the team reads says it (Biblica links no verses).
+ */
+export const BIBLICA_KEY_TERMS = {
+  repo: 'BiblicaStudyNotesKeyTerms', pattern: 'Biblica', prefix: 'bkt', title: 'Biblica Key Terms',
+  credit: 'Biblica Study Notes (Key Terms) © 2023 Biblica, Inc., CC BY-SA 4.0, adapted in other languages by Mission Mutual',
+  about: 'Short meanings of the words, names and places of the Bible'
+} as const;
+/** The fewest words a language's Biblica Key Terms list is offered with. */
+export const BIBLICA_KEY_TERMS_LEAST = 50;
+export const DICT_REPOS: readonly string[] = [...Object.values(AQUIFER_DICTIONARIES).map((d) => d.repo), BIBLICA_KEY_TERMS.repo];
+
+/**
+ * One language's Biblica Key Terms as a key-word list ("Biblica Key Terms
+ * (English)"): each article a word, its first sentence the short meaning and
+ * the article its meaning, by Biblica's id (`reference_id`). Null when the
+ * language has none.
+ */
+export function biblicaKeyTerms(lang: string, versification: string, articles: readonly AquiferArticle[]) {
+  const k = BIBLICA_KEY_TERMS;
+  const languageName = languageNameOf(lang);
+  const terms = keyWordTerms(articles, (a) => String(a.reference_id ?? a.content_id));
+  // Tok Pisin has 2 words and Simplified Chinese 1 (Aquifer's catalog, 2026-12-14): a list only once a language has begun in earnest.
+  if (terms.length < BIBLICA_KEY_TERMS_LEAST) return null;
+  const name = `${k.title} (${languageName})`;
+  const description = `${k.about}, in ${languageName}. ${k.credit}.`;
+  const doc = withDeps<MaterialDoc>({
+    format: 'material@1', kind: 'key_terms', title: name, language: lang, pattern: k.pattern,
+    source: `${k.title} · ${languageName} · ${k.credit}`, versification, terms, deps: []
+  });
+  return { itemId: `${k.prefix}.${lang}`, name, description, doc };
+}
 
 /** The languages Aquifer has a dictionary in (its catalog, 2026-12-07), by Aquifer's codes, with their names in English. */
 export const DICT_LANGUAGES: Readonly<Record<string, string>> = {
@@ -85,7 +119,7 @@ export const DICT_LANGUAGES: Readonly<Record<string, string>> = {
 const languageNameOf = (lang: string) => DICT_LANGUAGES[lang] ?? lang;
 
 /** About this many bytes of articles a part: a phone fetches the part an article is in, so parts stay small. */
-export const PART_BYTES = 300_000;
+const PART_BYTES = 300_000;
 
 /**
  * One article as a dictionary keeps it; null for one with no words. Its
@@ -110,7 +144,7 @@ export function dictEntry(key: AquiferDictionary, a: AquiferArticle): Dictionary
 }
 
 /** A film an article of the video dictionary shows: its address, how long it is, and its still picture's address. */
-export interface VideoSource { url: string; seconds?: number; still?: string }
+interface VideoSource { url: string; seconds?: number; still?: string }
 
 /**
  * The film of a video dictionary's article: the first link to an MP4 in it
@@ -268,7 +302,7 @@ export function alignedRows(json: unknown): Map<string, { ref: string; ids: stri
 }
 
 /** A lexicon's verse index, kept a book at a time: its books, their size, and in how many verses each article's word is. */
-export interface LexiconVerses { books: DictionaryDoc['books']; bytes: number; counts: Map<string, number> }
+interface LexiconVerses { books: DictionaryDoc['books']; bytes: number; counts: Map<string, number> }
 
 /**
  * A lexicon's verse index from its alignment files, each made into its
@@ -293,7 +327,7 @@ export async function lexiconVerses(files: AsyncIterable<unknown>, keep: (doc: D
 const bytesOf = (e: DictionaryEntry) => new TextEncoder().encode(JSON.stringify(e)).length;
 
 /** Articles in the order of their headwords, then their ids: the order of the dictionary's words and parts. */
-export function inOrder(entries: readonly DictionaryEntry[], lang: string): DictionaryEntry[] {
+function inOrder(entries: readonly DictionaryEntry[], lang: string): DictionaryEntry[] {
   const collator = new Intl.Collator(lang === 'eng' ? 'en' : undefined, { sensitivity: 'base', numeric: true });
   return [...entries].sort((x, y) => collator.compare(x.headword, y.headword) || x.id.localeCompare(y.id));
 }

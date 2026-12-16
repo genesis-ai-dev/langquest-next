@@ -22,7 +22,7 @@ import type { ReadyToCarry } from './readyToCarryModel';
  * "Up to date" this long with nobody new stops the radios (5.8; a starting guess), on a phone that wears a cover. A
  * phone with no cover keeps the switch's timing on Share nearby instead (`roomLimitsFor`, 2026-12-04).
  */
-export const NEARBY_IDLE_LIMIT_MS = 5 * 60_000;
+const NEARBY_IDLE_LIMIT_MS = 5 * 60_000;
 /** Waiting on a busy teammate with something to swap: a longer backstop (a starting guess). */
 export const NEARBY_WAIT_LIMIT_MS = 30 * 60_000;
 /** On a phone that wears a cover, ten minutes from the press, even during a session (Carl's answer 15). */
@@ -64,11 +64,11 @@ export const NEARBY_OPEN_SCAN = { onMs: 6_000, everyMs: 60_000 } as const;
  * heard, the room scans all the time and never pauses, so phones at a meetup find each other in
  * seconds.
  */
-export const NEARBY_MEETUP_MS = 10 * 60_000;
+const NEARBY_MEETUP_MS = 10 * 60_000;
 /** No teammate heard this long: the sleep timing, which scans less still (a starting guess). */
-export const NEARBY_SLEEP_AFTER_MS = 30 * 60_000;
+const NEARBY_SLEEP_AFTER_MS = 30 * 60_000;
 /** Asleep, at "Up to date": scan this much of every three minutes, advertising all along (a starting guess). */
-export const NEARBY_SLEEP_SCAN = { onMs: 6_000, everyMs: 3 * 60_000 } as const;
+const NEARBY_SLEEP_SCAN = { onMs: 6_000, everyMs: 3 * 60_000 } as const;
 /**
  * While LangQuest is open, after this phone turned away a phone whose chain did not check
  * (`turnedAwayUnwelcome`), after the room stopped by itself (waiting too long, no key) or after a
@@ -111,7 +111,7 @@ export function recordUnless<T>(record: (input: T) => void, silent: (() => boole
  */
 export type RoomMode = 'screen' | 'open' | 'run';
 
-export interface RoomLimits {
+interface RoomLimits {
   idleLimitMs: number;
   waitLimitMs: number;
   runLimitMs?: number;
@@ -128,7 +128,7 @@ export interface RoomLimits {
 }
 
 /** sync's `NearbyCadence`, by shape. */
-export interface CadenceLike {
+interface CadenceLike {
   meetupMs: number;
   sleepAfterMs: number;
   steady: { levelScan: { onMs: number; everyMs: number }; levelPause?: { onMs: number; everyMs: number } };
@@ -173,10 +173,10 @@ export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLim
  */
 export const NEARBY_OPEN_AWAKE_MS = 10 * 60_000;
 /** Below this much battery, and off the charger, the switch keeps the screen on for nothing (2026-12-08; a starting guess). */
-export const NEARBY_AWAKE_MIN_BATTERY = 0.2;
+const NEARBY_AWAKE_MIN_BATTERY = 0.2;
 
 /** The phone's battery as the app reads it (sync's `NearbyBattery`), or null where it cannot say. */
-export interface BatteryLike {
+interface BatteryLike {
   level: number;
   plugged: boolean;
 }
@@ -193,7 +193,7 @@ export interface AwakeFacts {
 }
 
 /** Whether the battery is too low for the switch to keep the screen on: below `NEARBY_AWAKE_MIN_BATTERY` and off the charger. */
-export function batteryLow(battery: BatteryLike | null): boolean {
+function batteryLow(battery: BatteryLike | null): boolean {
   return battery !== null && !battery.plugged && battery.level < NEARBY_AWAKE_MIN_BATTERY;
 }
 
@@ -220,14 +220,14 @@ export function sharingKeptAwake(mode: SharingMode, f: AwakeFacts): boolean {
 }
 
 /** At or above this much battery, or on the charger, a session under the switch asks for files with no limit (2026-12-08; a starting guess). */
-export const NEARBY_FILES_FULL_BATTERY = 0.5;
+const NEARBY_FILES_FULL_BATTERY = 0.5;
 /** Below this much battery a session under the switch asks only for recordings, up to `NEARBY_LOW_FILE_BYTES` (2026-12-08; a starting guess). */
-export const NEARBY_FILES_LOW_BATTERY = 0.2;
+const NEARBY_FILES_LOW_BATTERY = 0.2;
 /** The most file bytes a session under the switch asks for below `NEARBY_FILES_LOW_BATTERY`: about 25 minutes of recordings. */
 export const NEARBY_LOW_FILE_BYTES = 25 * 1024 * 1024;
 
 /** What one of the switch's sessions asks for: its limit of file bytes and its tier, for the record, and whether recordings alone. */
-export interface OpenFiles {
+interface OpenFiles {
   fileBytes?: number;
   limit?: 'mid' | 'low';
   /** Guide pictures and audio wait: the session moves recordings alone. */
@@ -248,7 +248,7 @@ export function openFilesOf(limit: number, battery: { level: number | null; plug
   return { fileBytes: limit, limit: 'mid', recordingsOnly: false };
 }
 
-export interface RadiosLike {
+interface RadiosLike {
   directByName: boolean;
   band5: boolean;
   hotspot: boolean;
@@ -266,7 +266,7 @@ export interface RadiosLike {
 }
 
 /** What `arrange` may offer beyond what the phone can do, set from JavaScript so the real-phone test can turn it off. */
-export interface RadioTunables {
+interface RadioTunables {
   /**
    * An iPhone says `joinDirect`, so it tries an Android's Wi-Fi Direct group, which is faster than
    * the hotspot, first. The real-phone test says whether it holds (section 7's phase 5); false
@@ -278,7 +278,7 @@ export interface RadioTunables {
 export const NEARBY_RADIO_TUNABLES: RadioTunables = { joinDirect: true };
 
 /** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone's Local Network question was answered yes. */
-export interface QuietRadios {
+interface QuietRadios {
   /** Local Network was allowed when the switch was turned on, or an Apple direct Wi-Fi link came up here before (`nearbyAwdl`). */
   awdlAnswered: boolean;
 }
@@ -435,10 +435,10 @@ export function turnedAwayUnwelcome(report: Pick<SessionReportLike, 'ended'>): b
 }
 
 /** Why the room stopped: sync's `NearbyRoomStop`. `asked` is this phone's own stop (a blur, the background); `rest`, the quiet mode's. */
-export type RoomStop = 'asked' | 'idle' | 'wait' | 'run' | 'level' | 'no-key' | 'rest';
+type RoomStop = 'asked' | 'idle' | 'wait' | 'run' | 'level' | 'no-key' | 'rest';
 
 /** sync's `NearbyRoomEvent`. */
-export type RoomReport =
+type RoomReport =
   | { t: 'teammates'; seen: readonly { tag: string; key: string | null; older: boolean }[] }
   | { t: 'maybe'; tag: string }
   | { t: 'session'; tag: string | null; role: 'i' | 'r' }
@@ -517,7 +517,7 @@ export interface NearbySessionLine {
 }
 
 /** The session under way, as its progress reports come. */
-export interface NearbyProgress {
+interface NearbyProgress {
   tag: string | null;
   role: 'i' | 'r';
   eventsIn: number;
@@ -808,7 +808,7 @@ export interface NearbyHandle {
   actions: NearbyActions;
 }
 
-export interface NearbyViewFacts {
+interface NearbyViewFacts {
   offered: boolean;
   iphone: boolean;
   tapCoversAll: boolean;

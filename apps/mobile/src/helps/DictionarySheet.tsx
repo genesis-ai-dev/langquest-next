@@ -5,9 +5,10 @@
 // of and who it is from and its licence at the end, as the licence asks. A
 // link in the text opens that article. "Add to our key words" makes the word
 // one of the team's, keeping its link to the article.
+import { sourceLineCredit } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { readableRef } from '../admin/adminModel';
+import { readableRef } from '../templates/contentTemplatesModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { useLibraryDocs } from '../library/useLibrary';
@@ -18,6 +19,7 @@ import { GhostBtn, Group, PrimaryBtn, Row, SearchField, SectionLabel, Sheet } fr
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
+import { LicenceLine } from '../sources/LicenceSheet';
 
 /** An article to open: its dictionary's item and the article's id. */
 export interface ArticleAt { itemId: string; id: string }
@@ -81,7 +83,7 @@ export function DictionarySheet(props: {
               </Text>
             </View>
           ) : null}
-          <Text style={txt.xs}>{dict?.dict.source}</Text>
+          <LicenceLine credit={sourceLineCredit(dict?.dict.source)} {...(dict?.dict.source ? { fallback: dict.dict.source } : {})} />
         </View>
       )}
     </Sheet>

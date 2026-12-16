@@ -400,14 +400,28 @@ export async function summaryOf(summaryText: string, sha256: Sha256): Promise<st
 
 // ---- the opening -----------------------------------------------------------------
 
-/** Exactly this many raw bytes each way: nonce, masked key, tag. Frozen for the life of the app, because a phone that cannot open it never reaches Hello. */
-export const NEARBY_OPENING_BYTES = 80;
+/** ML-KEM-768 encapsulation key and ciphertext, FIPS 203 Table 3. The X25519 half of a share is 32 bytes. */
+export const MLKEM768_EK_BYTES = 1184;
+export const MLKEM768_CT_BYTES = 1088;
+
+/**
+ * The opening is X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem), on every link, a QR link's too: raw bytes with no
+ * type or version, a nonce (32), a masked share and a 16-byte tag. `i`'s share is an ML-KEM-768 encapsulation key
+ * and an X25519 public key (1216), `r`'s a ciphertext and an X25519 public key (1120). Frozen for the life of the
+ * app, because a phone that cannot open it never reaches Hello
+ * (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md).
+ */
+export const NEARBY_OPENING_I_BYTES = 32 + MLKEM768_EK_BYTES + 32 + 16;
+export const NEARBY_OPENING_R_BYTES = 32 + MLKEM768_CT_BYTES + 32 + 16;
 
 const label = (text: string) => utf8Encode(text);
 
-/** What the HMAC under `kOpen` masks a role's ephemeral key with. `nonces` is `nonce_i`, and for `r` then `nonce_r`. */
-export function openingMaskInput(role: 'i' | 'r', salt: Uint8Array, ...nonces: Uint8Array[]): Uint8Array {
-  return concatBytes(label(`eph-${role}`), salt, ...nonces);
+/**
+ * The HKDF info of the mask on a role's share, under `kOpen` with no salt and the share's length. `nonces` is
+ * `nonce_i`, and for `r` then `nonce_r`. It names no secret.
+ */
+export function openingMaskInfo(role: 'i' | 'r', salt: Uint8Array, ...nonces: Uint8Array[]): string {
+  return `lq-nearby-eph-${role}-x25519mlkem768-v1\n${bytesToHex(salt)}\n${nonces.map((n) => bytesToHex(n)).join('\n')}`;
 }
 
 /** What the tag on `i`'s opening covers. */
@@ -420,7 +434,7 @@ export function openingTagInputR(salt: Uint8Array, openingI: Uint8Array, nonceR:
   return concatBytes(label('r'), salt, openingI, nonceR, maskedR);
 }
 
-/** What `th` is the SHA-256 of. */
-export function transcriptInput(ephI: Uint8Array, ephR: Uint8Array, nonceI: Uint8Array, nonceR: Uint8Array): Uint8Array {
-  return concatBytes(label('lq-nearby-th-v1\n'), ephI, ephR, nonceI, nonceR);
+/** What `th` is the SHA-256 of: both shares (key or ciphertext, then X25519 public key) and both nonces. */
+export function transcriptInput(shareI: Uint8Array, shareR: Uint8Array, nonceI: Uint8Array, nonceR: Uint8Array): Uint8Array {
+  return concatBytes(label('lq-nearby-th-x25519mlkem768-v1\n'), shareI, shareR, nonceI, nonceR);
 }

@@ -6,7 +6,7 @@
 import type { Page } from 'playwright';
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
-import { button } from './workspace';
+import { button, reviewOfMade } from './workspace';
 
 const words = (page: Page, s: string | RegExp) => page.getByText(s, { exact: true }).locator('visible=true').first();
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).locator('visible=true').first();
@@ -196,7 +196,7 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Peer check/), button(page, /^Review .+ back translation/)],
+      part: (page) => [button(page, /^Peer check/), reviewOfMade(page)],
       say: 'Then the team checks it, one check after another. Reviewers give feedback, and the translator answers.'
     },
     {

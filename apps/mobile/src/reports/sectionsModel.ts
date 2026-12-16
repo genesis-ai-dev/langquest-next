@@ -52,7 +52,7 @@ export function sectionHelp(id: SectionId): string {
 
 // ---- Field report ----------------------------------------------------------------------
 
-export type Report = ReturnType<typeof fieldReport>;
+type Report = ReturnType<typeof fieldReport>;
 
 /** The report's title ("This week in the field"), by its window. */
 export function fieldTitle(fr: Report): string {

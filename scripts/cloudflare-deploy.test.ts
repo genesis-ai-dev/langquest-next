@@ -44,6 +44,17 @@ describe('cloudflare deploy', () => {
     }
   });
 
+  it('runs the ops dashboard beside the database, and uploads both big Workers minified', () => {
+    // Why: each of its SQL statements is four trips to the database, so from across the world a page waited on trips.
+    const admin = parseJsonc(read('apps/admin/wrangler.jsonc'));
+    expect(admin.placement).toEqual({ region: 'aws:us-east-2' });
+    for (const config of [admin, parseJsonc(read('apps/web/wrangler.jsonc'))]) {
+      expect(config.minify, config.name).toBe(true);
+      // With it on, wrangler uploads the source maps, so the logs' stacks still name our lines.
+      expect(config.observability.enabled, config.name).toBe(true);
+    }
+  });
+
   it('serves the app\'s web export, which holds no Worker code, .dev.vars or source maps', () => {
     expect(parseJsonc(read('apps/web/wrangler.jsonc')).assets.directory).toBe('../mobile/dist');
   });

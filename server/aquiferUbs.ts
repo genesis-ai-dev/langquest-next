@@ -171,6 +171,9 @@ export const UBS_PICTURES = {
   credit: 'UBS Images © United Bible Societies, Public Domain CC0 or CC BY-SA 4.0, adapted by Mission Mutual, CC BY-SA 4.0'
 } as const;
 
+/** UBS's repositories, in the order a language builds them: the lexicons, then the pictures. */
+export const UBS_REPOS: readonly string[] = [...(Object.keys(UBS_LEXICONS) as UbsLexicon[]).map((k) => UBS_LEXICONS[k].repo), UBS_PICTURES.repo];
+
 /** One picture: Aquifer's number for it, the same in every language (`reference_id`); its address; its English title; the verses it shows. */
 export interface UbsPicture { id: string; url: string; title: string; links: { ref: string }[] }
 
@@ -185,6 +188,45 @@ export function ubsPicture(a: AquiferArticle): UbsPicture | null {
   const links = joinedLinks((a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l));
   if (a.media_type !== 'Image' || !url || !title || !links.length) return null;
   return { id: String(a.reference_id ?? a.content_id), url, title, links };
+}
+
+/**
+ * UBS's own list of its pictures, each with its credit and licence (LAN-2,
+ * 2026-12-15): Aquifer gives one credit for the whole set, but UBS gathered
+ * many of the pictures from the web, each under its own licence ("© H. Zell,
+ * CC BY-SA 3.0, via Wikimedia Commons"), and each must keep it.
+ */
+export const UBS_PICTURE_CREDITS = 'https://raw.githubusercontent.com/ubsicap/ubs-open-license/main/images/ubs-release.xml';
+
+const XML_ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unXml = (s: string) => s.replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, (m, name: string, dec?: string, hex?: string) =>
+  dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : XML_ENTITY[name.toLowerCase()] ?? m);
+
+/** A picture's file name without its folder, its kind or its case ("WEB-0064_bear"): how UBS's list and Aquifer's addresses name the same picture. */
+export const pictureFileKey = (urlOrName: string): string => (urlOrName.split(/[?#]/)[0]!.split('/').filter(Boolean).pop() ?? urlOrName).replace(/\.[a-z0-9]{2,5}$/i, '').toLowerCase();
+
+/** Each picture's credit in UBS's list (`ubs-release.xml`), by `pictureFileKey`; a picture whose credit is empty is left out. */
+export function ubsPictureCredits(xml: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of xml.matchAll(/<BibleImage\b[\s\S]*?<\/BibleImage>/g)) {
+    const file = /<FileName>([^<]+)<\/FileName>/.exec(m[0])?.[1]?.trim();
+    const credit = /<Copyright>([^<]*)<\/Copyright>/.exec(m[0])?.[1];
+    const text = credit ? unXml(credit).replace(/\s+/g, ' ').trim() : '';
+    if (file && text) out.set(pictureFileKey(file), text);
+  }
+  return out;
+}
+
+/** The books with each picture's own credit on its rows, where UBS's list has one. */
+export function withPictureCredits(books: readonly HelpBookDoc[], credits: ReadonlyMap<string, string>): HelpBookDoc[] {
+  if (!credits.size) return [...books];
+  return books.map((b) => ({
+    ...b,
+    rows: b.rows.map((r) => {
+      const credit = r.picture ? credits.get(pictureFileKey(r.picture)) : undefined;
+      return credit ? { ...r, pictureCredit: credit } : r;
+    })
+  }));
 }
 
 /** A row's picture, from its id: `"<picture>@<place>"`. */
@@ -225,6 +267,39 @@ export function ubsPictureBooksIn(english: readonly HelpBookDoc[], titles: Reado
   });
 }
 
+/** A picture's copy in LangQuest's files, as a run's cursor keeps it: its hash, its format and its size; `['', '', 0]` for one that could not be copied. */
+export type KeptPicture = [hash: string, format: string, bytes: number];
+
+/** The format a picture is kept under, from its address ("…/baboon.JPEG" is `jpg`); null for one the file store does not keep. */
+export function pictureFormat(url: string): string | null {
+  let path: string;
+  try { path = new URL(url).pathname; } catch { return null; }
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(path)?.[1]?.toLowerCase().replace(/^jpeg$/, 'jpg');
+  return ext && ['jpg', 'png', 'webp', 'gif'].includes(ext) ? ext : null;
+}
+
+/** Each picture of the books with its address, once: what a run copies into LangQuest's files. */
+export function picturesOfBooks(books: readonly HelpBookDoc[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const b of books) for (const r of b.rows) if (r.picture && !out.has(pictureOfRow(r))) out.set(pictureOfRow(r), r.picture);
+  return out;
+}
+
+/**
+ * The books with LangQuest's copy named on each row whose picture has one (`pictureFile`, by picture,
+ * docs/offline-content-plan.md section 8): a phone keeps the copy with the passages the picture is on and passes
+ * it to a teammate's phone. A picture that could not be copied keeps its address alone.
+ */
+export function withPictureFiles(books: readonly HelpBookDoc[], files: Readonly<Record<string, KeptPicture>>): HelpBookDoc[] {
+  return books.map((b) => ({
+    ...b,
+    rows: b.rows.map((r) => {
+      const f = r.picture ? files[pictureOfRow(r)] : undefined;
+      return f && f[0] ? { ...r, pictureFile: { hash: f[0], format: f[1], ...(f[2] > 0 ? { bytes: f[2] } : {}) } } : r;
+    })
+  }));
+}
+
 /**
  * Each picture's title in one language, by picture, from the English
  * folder's `metadata.json` (its `article_metadata`, each English article with
@@ -253,6 +328,3 @@ export function ubsPicturesSet(lang: string, versification: string, books: reado
   });
   return { itemId: `${UBS_PICTURES.prefix}.${lang}`, name, description, doc };
 }
-
-/** How many pictures books show: their rows' pictures, each once. */
-export const picturesIn = (books: readonly HelpBookDoc[]): number => new Set(books.flatMap((b) => b.rows.map(pictureOfRow))).size;

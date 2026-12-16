@@ -11,18 +11,24 @@ import { githubApi, type GitHubEnv } from './githubApi';
  * Claude token. A reading that could not be made says why; nothing is ever
  * shown as zero.
  */
-export const PLAN_WORKFLOW = 'claude-plan.yml';
-export const PLAN_JOB = 'read';
+const PLAN_WORKFLOW = 'claude-plan.yml';
+const PLAN_JOB = 'read';
 const TITLE = 'Claude plan';
 
-export interface PlanWindow { used: number; resetsAt: string }
-export interface PlanReading { week: PlanWindow | null; fiveHour: PlanWindow | null; readAt: string | null; said: string | null }
-export interface ClaudePlan extends PlanReading {
+interface PlanWindow { used: number; resetsAt: string }
+interface PlanReading { week: PlanWindow | null; fiveHour: PlanWindow | null; readAt: string | null; said: string | null }
+interface ClaudePlan extends PlanReading {
   repo: string;
   run: { url: string; at: string; conclusion: string | null } | null;
 }
 
-interface Runs { workflow_runs: { id: number; created_at: string; html_url: string; conclusion: string | null }[] }
+interface Runs { workflow_runs: { id: number; created_at: string; html_url: string; status: string; conclusion: string | null }[] }
+/**
+ * How many of the newest runs to read for the latest finished one. GitHub's
+ * `status=completed` filter can leave out a finished run for a day or more
+ * (LAN-402), so the page asks without it and skips the runs still going.
+ */
+const NEWEST = 5;
 interface Jobs { jobs: { id: number; name: string }[] }
 interface Annotation { title: string | null; message: string }
 
@@ -51,7 +57,8 @@ export async function claudePlanSection(env: GitHubEnv, fetcher: typeof fetch = 
   const gh = githubApi(env, fetcher);
   let latest: Runs['workflow_runs'][number] | undefined;
   try {
-    latest = (await gh<Runs>(`/actions/workflows/${PLAN_WORKFLOW}/runs?branch=main&status=completed&per_page=1`, 'GitHub plan runs')).workflow_runs[0];
+    latest = (await gh<Runs>(`/actions/workflows/${PLAN_WORKFLOW}/runs?branch=main&per_page=${NEWEST}`, 'GitHub plan runs')).workflow_runs
+      .find((r) => r.status === 'completed');
   } catch (e) {
     // Before the workflow is on main, GitHub does not know it.
     if (!/HTTP 404/.test((e as Error).message)) throw e;

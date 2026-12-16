@@ -36,8 +36,9 @@ tags:
     commands:
       - tapOn: "(?i)Allow|While using the app|OK"
 - extendedWaitUntil:
-    visible: "Recording…"
-    timeout: 10000
+    visible: "Recording…|Recording what you say"
+    # Maestro counts this from the last tap, not from here.
+    timeout: 60000
 - pressKey: Home
 # Ten seconds in the background: nothing is recorded meanwhile.
 - extendedWaitUntil:
@@ -54,13 +55,18 @@ tags:
 - assertVisible:
     id: "record-button"
     text: "Record"
-- assertVisible: "Stopped"
+- assertVisible: "Stopped|\\d+ parts? so far"
 - tapOn: "Done"
 - runFlow: ../rec/expand-parts.yaml
 - extendedWaitUntil:
     visible: "Parts 1–3, 3 parts · .*"
     timeout: 15000
 - assertNotVisible: "Parts 1–4.*"
-- tapOn: "Play Part 3"
+# A part is about three seconds: a tap that waits for the screen to settle outlasts it.
+- tapOn:
+    text: "Play Part 3"
+    waitToSettleTimeoutMs: 0
 - assertVisible: "Pause Part 3"
-- tapOn: "Pause Part 3"
+- extendedWaitUntil:
+    visible: "Play Part 3"
+    timeout: 20000

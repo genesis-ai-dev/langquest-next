@@ -91,3 +91,44 @@ holding the page. The `audio` tally now keeps its longest wait in parts
 `maxWaitStreamed`) and counts streamed plays (`streamWaits`,
 `streamWaitMs`), measured by `apps/mobile/src/audio/playWait.ts`. Numbers
 only, as before.
+
+Amended (2026-12-10, Carl Sauder): every player plays through one engine,
+`apps/mobile/src/audio/useClip.ts`, so a change to how a play waits, stops,
+is counted or tells the listen loop is made once, not player by player as
+the 2026-11-04 amendment had to (Carl's choice in the code cleanup of
+2026-12-10). Its core, `usePlayback`, holds the run counter, the wanted
+flag, the tap's wait for sound, the halt each player registers (one sound
+at a time) and the `audio` tally's plays and failures. `useClip` plays the
+recordings people make and reference recordings on it; ClipPlayer,
+AudioClip, the reference recordings' player and the review chip only draw
+it. A source's passage player and a study's audio build their own flows on
+the core. Where the players played differently, each way stays an option
+of `useClip` rather than being made the same: the session kept active after
+every part (ClipPlayer, reference recordings), reference material played as
+published through expo-audio's own player with the other players stopped
+once the microphone has paused, no word to the parts' rows (AudioClip, the
+review chip, reference recordings, as 197 says), a pause that lets the
+recording go so Play starts it over and a file played only from this device
+(the review chip), each player's words for a missing file, and the labels
+its failures are noted under (docs/diagnostics.md). Where one player's way
+was a fault the others had fixed, it now plays as they do: the reference
+recordings' player no longer keeps showing Pause after a pause, Play and
+the end, and tells the listen loop it stopped; a player whose recording
+changes while it plays tells the listen loop; and a study's audio no longer
+starts after a pause pressed while its file was being got ready.
+
+Amended (2026-12-15, Caleb Koster): on an iPhone a part on the server and
+not on the phone is fetched whole, in one request, before it plays
+(`wholeFileUri` in `apps/mobile/src/server/blobTransport.ts`), not played
+from a link. Two streamed plays on iPhones waited 5.0 and 6.9 s for sound
+(LAN-323), where plays on Android waited 0.6 and 1.4 s. The Worker's and
+R2's records of those seconds show why: given a link, the iPhone's player
+read one WAV in four requests one after another (two bytes, a read it held
+2.8 s and dropped, 8 KB, the rest), and each spent 0.3 to 0.6 s in the
+Worker; the same phone fetched files at about 1 MB a second that day, so a
+whole 0.5 MB part takes about half a second. The whole file goes in the
+phone's cache (`heard`, 50 MB, oldest first), not in what the phone keeps
+offline, and plays at even loudness, as a file on the phone does; the next
+part of a run starts coming while one plays. Reference material still
+streams: it is published and can be long. The web and Android still stream.
+JavaScript only, so it ships in an OTA update.

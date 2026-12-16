@@ -9,33 +9,9 @@ import { parseRef, type KeyTermView, type KeyWordDoc } from '@langquest-next/cor
 import { inlineParts } from '../study/text';
 import { sameWord, shortName, wordOfTermId, type KeyWordList } from './listsModel';
 
-/** The words a search finds, best first: by the word or its forms, then by the short meaning, then by the full meaning. */
-export interface WordFound {
-  list: KeyWordList;
-  word: KeyWordDoc;
-  by: 'word' | 'gloss' | 'meaning';
-}
-
 /** The full meaning without its markdown: "[mercy](#t91)" reads "mercy", and "## Definition:" "Definition:". */
 export function plainMeaning(body: string | undefined): string {
   return (body ?? '').replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]{1,2}([^*_]+)[*_]{1,2}/g, '$1');
-}
-
-/** What a search finds in the lists alone (`keyWordResults` searches the team's words with them). */
-export function searchLists(lists: readonly KeyWordList[], query: string): WordFound[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const out: WordFound[] = [];
-  for (const list of lists) {
-    for (const word of list.words) {
-      const by = [word.term, ...(word.match ?? [])].some((w) => w.toLowerCase().includes(q)) ? 'word'
-        : word.gloss.toLowerCase().includes(q) ? 'gloss'
-        : plainMeaning(word.body).toLowerCase().includes(q) ? 'meaning' : null;
-      if (by) out.push({ list, word, by });
-    }
-  }
-  const rank = { word: 0, gloss: 1, meaning: 2 } as const;
-  return out.sort((a, b) => rank[a.by] - rank[b.by] || byWord(q)(a.word.term, b.word.term));
 }
 
 /** Words that start with what was typed first, then by the word. */
@@ -64,7 +40,7 @@ export function linkedPassages(word: Pick<KeyWordDoc, 'links'>): { count: number
 }
 
 /** A piece of a full meaning: text, bold, or another word of the same list (`[mercy](#t91)`, by its id). */
-export type MeaningPart = { type: 'text'; text: string } | { type: 'bold'; text: string } | { type: 'word'; text: string; id: string };
+type MeaningPart = { type: 'text'; text: string } | { type: 'bold'; text: string } | { type: 'word'; text: string; id: string };
 
 /** A full meaning as paragraphs; a link to anything but a word of the list (`ids`) reads as plain text. */
 export function meaningParagraphs(body: string | undefined, ids: ReadonlySet<string>): MeaningPart[][] {

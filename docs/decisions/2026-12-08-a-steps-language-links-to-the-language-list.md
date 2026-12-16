@@ -45,3 +45,9 @@ linking the production languages that have a known code but no link.
 Reverse if: steps need a language that is not one languoid (a mix of two
 dialects), or partners pick the wrong language more often from the
 organization's list than from the reference languages.
+
+Amended (2026-12-09, Caleb Koster): sending a language the list lacks is
+built, and the Language sheet's search offers it like every search of the
+list ("Not found? Ask to add", decision
+2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request). A step may
+link to the pending language it adds.

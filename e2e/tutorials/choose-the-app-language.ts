@@ -28,12 +28,12 @@ export const chooseTheAppLanguage: Tutorial = {
       part: (page) => tab(page, 'Me'),
       say: "Here's how to choose the language LangQuest speaks to you in. Tap Me.",
       tap: true,
-      until: (page) => button(page, /^Language/).waitFor({ timeout: 30_000 }),
+      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 30_000 }),
       stay: 0.6
     },
     {
       screen: 'settings_home',
-      part: (page) => button(page, /^Language/),
+      part: (page) => button(page, /^Language(?!s)/),
       say: 'Tap Language.',
       tap: true,
       until: (page) => radio(page, own).waitFor({ timeout: 10_000 }),
@@ -72,7 +72,7 @@ export const chooseTheAppLanguage: Tutorial = {
       part: (page) => radio(page, own),
       say: 'and choose.',
       tap: true,
-      until: (page) => button(page, /^Language/).waitFor({ timeout: 120_000 }),
+      until: (page) => button(page, /^Language(?!s)/).waitFor({ timeout: 120_000 }),
       stay: 2
     }
   ]

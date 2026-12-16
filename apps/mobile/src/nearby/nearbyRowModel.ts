@@ -3,7 +3,7 @@
 // it. Tested in test/shareNearbyModel.test.ts.
 
 /** What the row lacks, where it shows disabled: the server's limit on new keys, or the certificate itself. */
-export type NearbyRowMissing = 'limited' | 'no-certificate';
+type NearbyRowMissing = 'limited' | 'no-certificate';
 
 /**
  * The Share nearby row on Sync:

@@ -1,0 +1,47 @@
+# A developer's Claude thread tells the fix team what to do with an issue, as an admin does from its card on the
+# ops dashboard (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md, docs/agent-team.md "A Claude
+# thread watches and steers a fix").
+#
+# A thread cannot sign in to the ops dashboard, so it runs `npm run fix-team -- note <issue> "<words>"`, which
+# dispatches this workflow. It sends the words to the app's Worker with GitHub's OIDC token, and the Worker keeps
+# them as a note of the GitHub login that dispatched the run (apps/web/worker/userIssues.ts FIX_NOTE_RULE: this
+# workflow, run by hand from main, may only send a note). The next run of user-issues.yml takes the note as it takes
+# an admin's. A workflow of its own: a note never waits behind a long fix run of user-issues.yml, and no scheduled
+# watch cancels it in that workflow's concurrency group.
+#
+# It holds no key. The words are public in this public repository's run, as a pull request is: never personal data.
+name: fix-team-note
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: The issue (LAN-12)
+        type: string
+        required: true
+      text:
+        description: 'The note''s words, as an admin writes them on the card (public: no personal data)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: The note, to the Worker
+        env:
+          NOTE_ISSUE: ${{ inputs.issue }}
+          NOTE_TEXT: ${{ inputs.text }}
+        run: node scripts/user-issues.mjs thread-note .user-issues

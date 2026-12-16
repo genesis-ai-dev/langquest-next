@@ -9,7 +9,7 @@ import { txt } from '../ui/textStyles';
 import { chipLabel } from '../sources/sourceText';
 import { useChipMarks } from '../sources/useSources';
 import { C, radius, space, target } from '../ui/theme';
-import { languageLabel } from '../admin/adminModel';
+import { languageLabel } from '../reference/languages';
 import { styles as ps } from '../recording/blockStyles';
 import { a11yState } from '../ui/a11yModel';
 import type { useBible } from './useBible';

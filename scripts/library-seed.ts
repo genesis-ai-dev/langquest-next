@@ -69,14 +69,14 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 import {
-  bookOrder, canonicalJson, convertWay, DEFAULT_KINDS, encodeHlc, FIA_PERICOPES, FLOWS, kindOfDoc, missingMappings, numberingOf, ORG_STREAM, paratextMappings, parseRef,
+  bookOrder, canonicalJson, convertWay, DEFAULT_KINDS, encodeHlc, FIA_PERICOPES, FLOWS, kindOfDoc, missingMappings, numberingOf, ORG_STREAM, paratextMappings, parseRef, publishToLibrary, setLibrarySharing,
   USFM_BOOKS, usfmOf, validateDoc, withDeps,
   type AnyEvent, type CollectionDoc, type FlowDoc, type LabelsDoc, type LibraryDoc, type LibraryKind, type NamesDoc, type StudyDoc, type StudyDoc2,
   type TemplateBook, type TemplateDocV1, type TemplateDocV2, type VersificationDoc
 } from '@langquest-next/core';
 import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc, withFiaFiles } from './fia-adapter';
 import { fetchFiaFiles, fiaFileOf, FILES_ORG, uploadFiaFiles, type FiaFile, type FiaFileOf } from './fia-files';
-import { copiesNamed, copiesRelease, fiaFilmOf, filmId, guideFilms, readVideoCopies, type FiaFilmOf } from './fia-films';
+import { filmsWithoutCopies, guideFilms, keepCopies, type FiaFilmOf } from './fia-films';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compareCollections, compareReport, liveGuidesToRead, type CollectionChange, type CompareReport } from './seed-compare';
@@ -242,7 +242,7 @@ function versificationDoc(code: string, name: string): VersificationDoc {
 }
 
 /** Every `pericope_*.json` in the directories, by pericope id; a later directory's copy wins. */
-function fiaFiles(dirs: string[]): Map<string, unknown> {
+export function fiaFiles(dirs: string[]): Map<string, unknown> {
   const out = new Map<string, unknown>();
   for (const dir of dirs) {
     if (!existsSync(dir)) throw new Error(`no FIA directory at ${dir}`);
@@ -609,17 +609,23 @@ const short = (value: unknown) => createHash('sha256').update(canonicalJson(valu
  */
 export function seedEvents(build: SeedBuild, now: number): AnyEvent[] {
   let counter = 0;
-  const envelope = (id: string, type: string, payload: Record<string, unknown>) => ({
+  const envelope = (id: string, type: string, payload: unknown) => ({
     id, type, orgId: SEED_ORG.id, streamId: ORG_STREAM, actorId: 'service', deviceId: 'library-seed',
     hlc: encodeHlc(now, counter++, 'library-seed'), payload
   }) as unknown as AnyEvent;
   const out: AnyEvent[] = [envelope(`seed:${SEED_ORG.id}:created`, 'v1.OrgCreated', { name: SEED_ORG.name })];
   for (const it of build.items) {
-    const defined = { itemId: it.itemId, kind: it.kind, name: it.name, description: it.description };
-    const sharing = { itemId: it.itemId, kind: it.kind, shared: true, subscribable: true };
-    out.push(envelope(`seed:${it.itemId}:defined:${short(defined)}`, 'v1.LibraryItemDefined', defined));
-    out.push(envelope(`seed:${it.itemId}:${it.docHash}`, 'v1.LibraryVersionPublished', { itemId: it.itemId, kind: it.kind, docHash: it.docHash }));
-    out.push(envelope(`seed:${it.itemId}:sharing:${short(sharing)}`, 'v1.LibrarySharingSet', sharing));
+    // Core's library commands build them (orgCommands.ts), as the app and the admin API do; from no fold, so every one is there.
+    const item = { itemId: it.itemId, kind: it.kind };
+    const specs = [
+      ...publishToLibrary(null, { ...item, name: it.name, description: it.description, docHash: it.docHash }),
+      ...setLibrarySharing(null, { ...item, shared: true, subscribable: true })
+    ];
+    for (const s of specs) {
+      const id = s.type === 'v1.LibraryVersionPublished' ? `seed:${it.itemId}:${it.docHash}`
+        : `seed:${it.itemId}:${s.type === 'v1.LibraryItemDefined' ? 'defined' : 'sharing'}:${short(s.payload)}`;
+      out.push(envelope(id, s.type, s.payload));
+    }
   }
   return out;
 }
@@ -640,7 +646,7 @@ export async function publishedDoc(db: SupabaseClient, itemId: string): Promise<
 }
 
 /** Published documents by hash, fifty to a request. */
-async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
+export async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
   const out = new Map<string, LibraryDoc>();
   for (let i = 0; i < hashes.length; i += 50) {
     const { data, error } = await db.from('library_documents').select('hash, body').in('hash', hashes.slice(i, i + 50));
@@ -813,24 +819,12 @@ async function main(argv: string[]) {
   let films: FiaFilmOf | undefined;
   const copyFiles: FiaFile[] = [];
   if (kept) {
-    const release = copiesRelease();
     const shown = guideFilms((only.length ? onlyItems(probe, only) : probe).documents);
-    const known = fiaFilmOf(await readVideoCopies(release));
-    const named = copiesNamed(shown, known, release);
-    const got = await fetchFiaFiles([...named.keys()], kept.dir, { log: (l) => console.log(l) });
-    // A copy that did not come, or came with other bytes than the manifest says, is left out: its film plays from FIA's address.
-    const whole = new Set([...named].filter(([u, hash]) => got.index.get(u)?.sha256 === hash).map(([u]) => u));
-    for (const u of whole) copyFiles.push(got.index.get(u)!);
-    films = (url) => {
-      const c = known(url);
-      return c && whole.has(`${release.replace(/\/$/, '')}/${c.mp4.hash}.mp4`) ? c : undefined;
-    };
-    const without = [...shown].filter((u) => !films!(u));
-    console.log(`fia films: ${shown.size} in the guides, ${shown.size - without.length} with a phone copy`);
-    if (without.length) {
-      const ids = [...new Set(without.map((u) => filmId(u) ?? u))].sort();
-      console.warn(`${without.length} films have no phone copy yet and play only online: ${ids.join(', ')}. To make their copies, run:\n  gh workflow run video-copies.yml -R genesis-ai-dev/langquest-next -f films=${ids.join(',')}\nthen seed again.`);
-    }
+    const got = await keepCopies(shown, kept.dir, { log: (l) => console.log(l) });
+    films = got.films;
+    copyFiles.push(...got.copyFiles);
+    console.log(`fia films: ${shown.size} in the guides, ${shown.size - got.without.length} with a phone copy`);
+    if (got.without.length) console.warn(filmsWithoutCopies(got.without));
   }
   const all = buildLibrary({ ...options, keep, ...(kept ? { fiaFiles: fiaFileOf(kept.index), ...(films ? { films } : {}) } : {}) });
   if (argv.includes('--sources')) {
