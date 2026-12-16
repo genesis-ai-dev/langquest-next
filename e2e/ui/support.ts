@@ -77,8 +77,22 @@ function watchPage(page: Page): void {
   const note = (line: string) => { if (lines.length < 40) lines.push(line.slice(0, 500)); };
   page.on('console', (m) => { if (m.type() === 'error') note(`console.error: ${m.text()}`); });
   page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => note(`requestfailed: ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ''}`));
+  page.on('requestfailed', (r) => {
+    const why = r.failure()?.errorText ?? '';
+    note(`requestfailed: ${r.method()} ${r.url()} ${why}`);
+    if (why === NETWORK_CHANGED && r.url().includes('/_expo/static/js/')) droppedCode.set(page, dropped(page) + 1);
+  });
 }
+
+/**
+ * Chrome gives up every request in flight when the machine's network changes, as a CI runner's does when Docker adds
+ * a container's interface.
+ */
+const NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED';
+/** How many files of the app's own code each page has lost that way. */
+const droppedCode = new WeakMap<Page, number>();
+const dropped = (page: Page): number => droppedCode.get(page) ?? 0;
+
 function recordProblems(context: BrowserContext): void {
   for (const page of context.pages()) watchPage(page);
   if (watchedContexts.has(context)) return;
@@ -108,6 +122,28 @@ export async function waitForApp(page: Page): Promise<void> {
 }
 
 /**
+ * Load the app at `path`, again when the runner's network changed under the
+ * load (NETWORK_CHANGED): the page itself did not come (SETUP-072 on the
+ * nightly of 2026-12-03), or it came without a file of the app's code, and
+ * would stay blank until the test timed out (runs 48443660674, 48507797755
+ * and 48631458070, 2026-12-10). Any other failure is the app's or the
+ * server's: it throws at once, or fails the test as it always did.
+ */
+async function loadApp(page: Page, path: string): Promise<void> {
+  watchPage(page);
+  for (let tries = 1; ; tries++) {
+    const before = dropped(page);
+    try {
+      await page.goto(path);
+      if (tries === 3 || dropped(page) === before) return;
+    } catch (error) {
+      if (tries === 3 || !String(error).includes(NETWORK_CHANGED)) throw error;
+    }
+    console.warn(`The runner's network changed while ${path} loaded (try ${tries} of 3); loading it again.`);
+  }
+}
+
+/**
  * Open the app signed in as `who`, in a language (default Alpha), at `path`.
  * The session goes in before the first load, the way the app keeps it.
  */
@@ -118,7 +154,7 @@ export async function openAs(page: Page, world: UiWorld, who: AccountKey, opts: 
   await page.addInitScript((entries) => {
     for (const [k, v] of Object.entries(entries)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   }, browserStateFor(world, who, opts.language ?? 'A'));
-  await page.goto(opts.path ?? '/');
+  await loadApp(page, opts.path ?? '/');
   await waitForApp(page);
 }
 
@@ -133,7 +169,7 @@ export async function deviceFor(browser: Browser, world: UiWorld, who: AccountKe
 /** Open the app signed out, on Sign In. */
 export async function openSignedOut(page: Page): Promise<void> {
   await noHotReload(page.context());
-  await page.goto('/');
+  await loadApp(page, '/');
   await expect(page.getByText('Create Account', { exact: true }).first()).toBeVisible({ timeout: 120_000 });
 }
 
@@ -204,8 +240,15 @@ export async function syncNow(page: Page): Promise<void> {
 /** What the app says it is doing: the test probe in App.tsx (test builds only). */
 export interface TestState {
   syncing: boolean; pending: number; rejected: number; lastSyncAt: number | null; lastPullMore: boolean; orgId: string | null; languageId: string | null;
+  /** The open language's first download still brings passages' rows (decisions.md 147). */
+  filling: boolean;
   /** The organization, and the open language, read up to date from the server since this page loaded, and drawn (useTestProbes.ts). */
   orgPulled: boolean; languagePulled: boolean;
+  /**
+   * Writes of the organization and the open language that the screen already shows and the
+   * device's log does not hold yet: `pending` and the log's rows count them only once they land.
+   */
+  saving: number;
 }
 
 export async function testState(page: Page): Promise<TestState> {
@@ -220,7 +263,7 @@ export async function testState(page: Page): Promise<TestState> {
 export async function expectSyncIdle(page: Page, timeoutMs = 30_000): Promise<void> {
   await expect.poll(async () => {
     const t = await testState(page).catch(() => null);
-    return t !== null && !t.syncing && t.pending === 0;
+    return t !== null && !t.syncing && t.pending === 0 && !t.saving;
   }, { timeout: timeoutMs, message: 'waiting for sync to go idle' }).toBe(true);
 }
 
@@ -245,7 +288,31 @@ export async function languageArrived(page: Page, timeoutMs = 30_000): Promise<v
   }, { timeout: timeoutMs, message: 'waiting for the language to arrive' }).toBe(true);
 }
 
-const upToDate = (s: TestState): boolean => s.orgPulled && s.languagePulled && !s.syncing && s.pending === 0 && !s.lastPullMore;
+const upToDate = (s: TestState): boolean => s.orgPulled && s.languagePulled && !s.syncing && s.pending === 0 && !s.saving && !s.lastPullMore;
+
+/**
+ * Writes the screen already shows that are not in the device's log yet. A tap redraws at once
+ * and its write lands later, after any write before it: a "nothing pending" read of the log
+ * alone passed before the write was there, and the test closed the page and lost it (LAN-434:
+ * SETUP-044's last lock change never reached the server, and SETUP-075 and SETUP-070 after it
+ * found the lock still on). Zero before a probe is installed (not signed in yet).
+ */
+export async function savingNow(page: Page): Promise<number> {
+  return (await testState(page).catch(() => null))?.saving ?? 0;
+}
+
+/**
+ * Before a test takes the connection away: the language has arrived and its first download has brought every
+ * passage's rows (decisions.md 147). My Work shows before that download ends, and offline a passage it has not
+ * reached opens as "Not on this device yet", with the passage's title and no record (STUDY-009, nightly runs of
+ * 2026-12-14 and 15, LAN-446).
+ */
+export async function languageOnDevice(page: Page, timeoutMs = 60_000): Promise<void> {
+  await expect.poll(async () => {
+    const s = await testState(page).catch(() => null);
+    return !!s && upToDate(s) && !s.filling;
+  }, { timeout: timeoutMs, message: 'waiting for the language\'s first download' }).toBe(true);
+}
 
 /** Device log rows for a stream: status and type, oldest first. */
 export async function deviceEvents(page: Page, orgId: string, streamId: string): Promise<{ status: string; type: string; rejectReason: string | null }[]> {
@@ -263,9 +330,9 @@ export async function expectNothingRefused(page: Page, world: UiWorld, language:
   expect(rows.filter((r) => r.status === 'rejected'), 'refused by the server').toEqual([]);
 }
 
-/** Wait until this device has nothing waiting to send (G10.3). */
+/** Wait until this device has nothing waiting to send (G10.3): nothing still being written, then no pending row. */
 export async function expectSent(page: Page, world: UiWorld, language: 'A' | 'B' | 'C' = 'A', timeoutMs = 30_000): Promise<void> {
-  await expect.poll(async () => (await deviceEvents(page, world.languages[language].orgId, world.languages[language].languageId)).filter((r) => r.status === 'pending').length,
+  await expect.poll(async () => (await savingNow(page)) || (await deviceEvents(page, world.languages[language].orgId, world.languages[language].languageId)).filter((r) => r.status === 'pending').length,
     { timeout: timeoutMs, message: 'waiting to upload' }).toBe(0);
 }
 

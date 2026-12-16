@@ -10,7 +10,9 @@
  * script, like pageStart.ts; everything shown is escaped.
  */
 
-/** The cards' look, inside page.ts's style element. */
+import { FACE_CSS, FACE_LOGIC } from './pageFace';
+
+/** The cards' look, inside page.ts's style element; the face's look (pageFace.ts) after it. */
 export const ISSUE_CSS = String.raw`
 .itabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 12px 0; background: var(--soft); border-radius: 12px; width: fit-content; max-width: 100%; }
 .itabs button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ink2); font-weight: 500; font-size: 13.5px; display: inline-flex; gap: 8px; align-items: center; }
@@ -44,6 +46,33 @@ ul.lsn li p { margin: 0; font-size: 14px; } ul.lsn li small { grid-column: 1; } 
 .ifixpics figure { margin: 0; min-width: 0; } .ifixpics figcaption { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 0 0 4px; }
 .ifixpics img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-height: 60px; }
 .ibody { min-width: 0; }
+/* A card's picture at its left, as the prayer-robin console shows one: before and after the fix, or the diagram (fixPictures). */
+.ishort { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+.ishort > .ipic { min-width: 0; max-width: 340px; }
+.ishort > div { min-width: 0; }
+.shots { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.shots .arrow { color: var(--muted); font-size: 18px; }
+.shotbox { position: relative; display: grid; place-items: center; height: 188px; min-width: 92px; max-width: 150px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; cursor: zoom-in; }
+.shotbox img { display: block; height: 188px; width: auto; max-width: 100%; object-fit: contain; }
+.shotbox img:not([src]) { width: 92px; }
+.shotbox .cap { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 600; line-height: 1; padding: 4px 6px; border-radius: 6px; background: rgb(0 0 0 / .62); color: #fff; }
+.shotbox:hover, .shotbox:focus-visible { border-color: var(--primary); }
+.shotbox.none { width: 96px; border-style: dashed; background: transparent; padding: 30px 8px 8px; text-align: center; cursor: default; }
+.shotbox.none .cap { background: var(--soft); color: var(--muted); }
+.shotbox.none small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.shotbox.none.big { width: auto; height: 240px; padding: 16px; }
+.ishort > .ipic .idiagram { grid-auto-flow: row; gap: 22px; width: 260px; }
+.ishort > .ipic .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
+#shotsdlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 0; border-radius: 16px; padding: 16px 20px 20px; background: var(--raised); color: var(--ink); }
+#shotsdlg::backdrop { background: rgb(0 0 0 / .5); }
+#shotsdlg .bigtop { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; }
+#shotsdlg .bigtop button { min-height: 40px; min-width: 40px; font-size: 20px; border: 0; background: none; color: var(--ink); }
+.bigshots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.bigshots.one { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.bigshot { margin: 0; display: grid; gap: 6px; }
+.bigshot img { display: block; width: 100%; max-height: 72vh; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.bigshot figcaption { font-size: 13.5px; color: var(--ink2); }
+@media (max-width: 640px) { .bigshots { grid-template-columns: 1fr; } }
 dl.three { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 15px; line-height: 1.45; }
 dl.three dt { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
 dl.three dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } dl.three dd p { margin: 0; } dl.three dd small { display: block; font-size: 12.5px; margin-top: 2px; }
@@ -93,6 +122,8 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .said pre code { background: none; border: 0; padding: 0; }
 .said pre .copy { position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
 .talk small { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; } .talk small.you { justify-self: end; }
+.ioffer { justify-self: start; max-width: min(560px, 88%); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; margin: 2px 0 4px; padding: 10px 12px 10px 14px; border: 1px dashed var(--primary); border-radius: 12px; font-size: 13.5px; line-height: 1.4; }
+.ioffer p { margin: 0; color: var(--ink); } .ioffer button { min-height: 48px; padding: 0 16px; border-radius: 10px; }
 .tell { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t b" "s s"; gap: 6px 10px; align-items: end; }
 .tell textarea { grid-area: t; min-height: 52px; background: var(--card); font-size: 14px; border-radius: 12px; resize: vertical; }
 .tell small { grid-area: s; font-size: 12px; color: var(--muted); } .tell button { grid-area: b; min-height: 52px; padding: 0 18px; border-radius: 12px; }
@@ -125,21 +156,23 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 }
 @container (max-width: 760px) {
   .igrid { grid-template-columns: minmax(0, 1fr); }
+  .ishort { grid-template-columns: minmax(0, 1fr); }
   .idiagram { grid-auto-flow: row; gap: 22px; }
   .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
   .tell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "b"; } .tell button { justify-self: start; }
   .ihead { flex-direction: column; }
 }
+${FACE_CSS}
 `;
 
 /** Pure: apps/admin/test/issues.test.ts runs these with new Function. */
-export const ISSUE_LOGIC = String.raw`
+export const ISSUE_LOGIC = String.raw`${FACE_LOGIC}
 /**
- * Where the watch found a user issue, from the family of its first key (scripts/user-issues.mjs FAMILIES).
+ * Where the watch found a user issue, from the family of its first key (scripts/watch-model.mjs FAMILIES).
  * A person who sent it wins over every other key: a report the watch added to an issue it filed for a
  * phone's records keeps "A person sent it", though its key does not come first.
  */
-const ISSUE_SOURCES = { job: 'Server jobs', worker: 'Web traffic', feedback: 'A person sent it', ops: 'The ops dashboard' };
+const ISSUE_SOURCES = { job: 'Server jobs', worker: 'Web traffic', feedback: 'A person sent it', ops: 'The ops dashboard', nightly: 'The nightly tests', found: 'Claude found it' };
 const PHONE_FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot'];
 function issueSource(keys) {
   if ((keys || []).some((k) => String(k).startsWith('feedback:'))) return ISSUE_SOURCES.feedback;
@@ -189,11 +222,23 @@ function issueWay(r, prs, notes, fix) {
   }
   const part = merged || null;
   if (!prs) return next({ tab: 'open', pill: 'Open', level: '', at: 3, pr: null, part });
+  // Open in Linear, no fix waits, and the page does not show the problem now (pageFixes.ts goneIssues): a person
+  // closes it or tells Claude what to do (docs/decisions/2026-12-14-an-issue-card-says-when-its-problem-is-gone.md).
+  if (r.gone) return next({ tab: 'you', pill: 'Gone from the page', level: 'you', at: 3, pr: null, part, gone: true });
   // The cause is not proven yet, and Claude carries out its plan to prove it: Claude acts next, not a developer.
   if (fixFor(fix, null) && fix.decision === 'none' && planGoing(fix)) return next({ tab: 'nofix', pill: 'Claude proves the cause', level: 'claude', at: 3, pr: null, part });
   // The team looked and changed nothing: a developer decides what happens next.
   if (fixFor(fix, null) && fix.decision === 'none') return next({ tab: 'you', pill: 'Waits on you', level: 'you', at: 3, pr: null, part });
   return next({ tab: 'nofix', pill: 'No fix yet', level: '', at: 3, pr: null, part });
+}
+/**
+ * What a card says when the page does not show its problem now (pageFixes.ts goneIssues): that, then what still
+ * waits. A person or a merge closes the issue; the card never says it is fixed.
+ */
+function goneSaid(r, pr) {
+  const id = r.issue || 'This issue';
+  if (pr && pr.number) return 'The problem is not on this page now. Pull request ' + pr.number + ' still waits, to stop it coming back.';
+  return 'The problem is not on this page now, and no pull request fixed it. Close ' + id + ' if it is done, or tell Claude what to do.';
 }
 /** The Linear states of a fix that merged and waits on its deploy (scripts/merge-issues.mjs MERGED_STATES). */
 const MERGED_STATES = /^(deploying|verifying)$/i;
@@ -208,6 +253,67 @@ const LINEAR_READ_MS = 30 * 60000;
 function fixFor(fix, pr) {
   if (!fix) return null;
   return (fix.pr ? !!pr && Number(pr.number) === Number(fix.pr) : !pr) ? fix : null;
+}
+/**
+ * The manager's own proof of the cause (fix.json card.causeProof): what it read or ran that shows the cause, in numbers.
+ * '' when it wrote none: then nothing on the card says the cause is proven.
+ * docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md.
+ */
+function causeProofOf(record) {
+  const p = record && record.verdict !== 'unconfirmed' && record.card && record.card.causeProof;
+  return typeof p === 'string' ? p.trim() : '';
+}
+/**
+ * Whether the cause of an issue is proven, and the card's Cause line (docs/card-words.md, "Find, prove and explain the
+ * cause"). Caleb Koster, 2026-12-14, on LAN-380: "There's no indication that the issue was confirmed or that the root
+ * cause was found, or what the root cause was found to be." A card says which it is.
+ * - proven: the manager wrote how it proved the cause (causeProofOf). Its card's line is the cause, then the proof.
+ *   Never from the verdict alone: on 2026-12-15 the LAN-322 card said "Cause · proven" from the verdict review
+ *   while the manager's own plan was still to prove it, and Claude, asked on the card, answered that it was not
+ *   proven (Caleb Koster: "The cards need to tell the truth").
+ * - none: the manager found no bug.
+ * - open: nobody proved it yet. The manager's cause, when it wrote one, is what it found so far; else the watch's
+ *   line is what the records show.
+ */
+function causeOf(r, record) {
+  const verdict = record && (record.verdict || (record.reason === 'unconfirmed' ? 'unconfirmed' : null));
+  if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
+  const proof = causeProofOf(record);
+  if (!proof) {
+    const found = record && verdict && verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
+    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
+      html: found ? '<p><small class="muted">What Claude found so far:</small> ' + esc(found) + '</p>'
+        : r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
+  }
+  const known = record.card && record.card.known ? record.card.known : r.carded && r.known ? r.known : record.cause || '';
+  return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
+    html: (known ? '<p>' + esc(known) + '</p>' : '') + '<p><small class="muted">The proof:</small> ' + esc(proof) + '</p>' };
+}
+/**
+ * Whether Claude proved that its fix works, and how, as the card's Fix line (Caleb Koster, 2026-12-15, on LAN-378: the
+ * card said only "Claude wrote the fix", and nowhere that Claude proved the cause and the fix). Claude's own words
+ * (fix.json card.proven) first; else what the record holds: the pictures before and after a display fix, or the test
+ * that fails without the fix and passes with it (the manager's proof, the user-issues skill). Null with no pull request.
+ * A fix of a cause that is not proven is not proven either: its test shows what the change does, not that the change
+ * ends the problem (LAN-322, 2026-12-15).
+ * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+ */
+function fixProof(fix) {
+  if (!fix || !fix.pr) return null;
+  const words = fix.card && fix.card.proven;
+  const reviewer = fix.reason === 'reviewer' ? '<small class="muted">A second Claude read the change and asks a developer to look. Its words are under Details.</small>' : '';
+  const not = (said) => ({ state: 'not', label: 'Fix · not proven', words: 'Fix not proven', html: '<p>' + esc(said) + '</p>' + reviewer });
+  if (fix.reason === 'checks') return not('A test or a check fails with the fix. ' + (words || ''));
+  if (fix.reason === 'cause') return not(words || 'No test in the change shows that the fix works. Read the change before you merge it.');
+  // Claude's own words for what its test does not prove (fix.json card.notProven): a test of one rule, not of what the
+  // person did (Caleb Koster, 2026-12-15, on LAN-378: "problems need to be reproduced or proven").
+  const short = fix.card && fix.card.notProven;
+  if (!causeProofOf(fix)) return not('The cause is not proven, so nothing shows yet that the change ends the problem.' + (short ? ' ' + short : words ? ' What the test shows: ' + words : ''));
+  if (short) return not(short);
+  const said = words || (fix.beforeAfter ? 'The pictures show the screen before the fix and with it.'
+    : fix.proof ? 'A test in the change fails without the fix and passes with it.' : '');
+  return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
+    : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
 /** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 const PLAN_TRIES = 10;
@@ -261,6 +367,8 @@ const FIX_REASON = {
 function fixSaid(fix, merged) {
   const decision = fix.decision === 'merge'
     ? [merged ? 'Claude merged this fix without a person.' : 'This fix merges without a person when its checks pass.', '']
+    // An instruction's fix: one sentence, not "It follows your instruction. It follows an instruction from the ops dashboard."
+    : fix.reason === 'instruction' ? ['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']
     : [(FIX_REASON[fix.reason] || 'It waits for a developer') + '.', fix.why || ''];
   const reasons = [['Change', fix.summary], ['Cause', fix.cause], [fix.beforeAfter ? 'Pictures' : 'Test', fix.proof], ['Reviewer', fix.review], ['Same mistake in other places', fix.twins]].filter((x) => x[1]);
   return { decision, reasons, manager: fix.model ? fix.model + (fix.effort ? ', ' + fix.effort + ' effort' : '') : '' };
@@ -406,9 +514,9 @@ function stepsHtml(steps, at) {
 }
 
 /** A card's headings in plain words, by the name its maker gives each line. */
-const KV_SAID = { About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found', Why: 'Why it matters', Where: 'Where in the code', Watch: 'Watch the video' };
+const KV_SAID = { Video: 'What the video teaches', Refilmed: 'Why it was filmed again', Problem: 'What went wrong', Fix: 'The fix', About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
 /** The lines that go in the panel at the right, with the buttons: what is done about it. */
-const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
+const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Fix', 'Claude', 'Where'];
 /**
  * One card: at the top its tags, title, who acts next and its steps as a
  * progress bar; then at the left what happened (the pictures, then the lines),
@@ -420,6 +528,7 @@ const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
  * link to it (pageCards.ts); c.record the card's record of who did what (pageSends.ts recordHtml).
  */
 function issueCard(c) {
+  if (c.face) return faceCard(c);
   if (c.short) return shortCard(c);
   const lines = (c.lines || []).filter((l) => l[1]);
   const kv = (ls) => ls.length ? '<dl class="kv">' + ls.map((l) => '<div><dt>' + esc(KV_SAID[l[0]] || l[0]) + '</dt><dd>' + l[1] + '</dd></div>').join('') + '</dl>' : '';
@@ -445,9 +554,36 @@ function shortCard(c) {
   const more = c.short.more || '';
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
-  const body = (lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '') +
+  const three = lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '';
+  // The picture leads at the left of the lines, as on a prayer-robin card (fixPictures).
+  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + three + '</div></div>' : three) +
     (c.short.bar || more ? '<div class="ibar">' + (c.short.bar || '') + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (c.talk ? '<div class="italk"><h5>Talk with Claude</h5>' + c.talk + '</div>' : '') + (c.record || '');
+  if (c.fold) return foldCard(c, attrs, pill, body);
+  return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
+    '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
+    pill + '</header>' + body + '</article>';
+}
+/**
+ * A card with a face (pageFace.ts; docs/card-words.md "The face of a card"): its tags, title and who acts next; then
+ * the face's five short lines (What you see, Why, Fix, So far, What to do) beside its picture; then its buttons; then
+ * one Details tap, closed, that holds all the rest: the card's long lines, the steps, the past talk with Claude and
+ * the card's record; then the box to send Claude a message. c.face is the face; c.short.lines or c.lines are the long
+ * lines ([label, HTML]); c.short.bar or c.side the buttons; c.short.more more for Details.
+ */
+function faceCard(c) {
+  const kv = (l) => '<div><h5 class="imh">' + esc(l[0]) + '</h5>' + l[1] + '</div>';
+  // A long card's lines in their plain headings (KV_SAID); a short card's lines as they are named.
+  const long = (c.short && c.short.lines ? c.short.lines : (c.lines || []).map((l) => [KV_SAID[l[0]] || l[0], l[1]])).filter((l) => l[0] && l[1]).map(kv).join('');
+  const talk = talkParts(c.talk);
+  const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
+  const bar = (c.short && c.short.bar) || c.side || '';
+  const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
+  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
+  const face = faceHtml(c.face);
+  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+    (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
+    (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
   return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
     '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
@@ -497,7 +633,7 @@ function fixLine(fix, way) {
   const f = fixSaid(fix, way.tab === 'merged' || way.tab === 'closed');
   // The decision leads; Claude's reasons wait behind one tap.
   return '<div class="ifix"><p><b>' + esc(f.decision[0]) + '</b>' + (f.decision[1] && f.decision[1] !== f.decision[0] ? ' ' + esc(f.decision[1]) : '') + '</p>' + planLine(fix.plan) +
-    (f.reasons.length ? '<details><summary>Claude\'s reasons</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
+    (f.reasons.length ? '<details><summary>Details for a developer: the code</summary>' + f.reasons.map((x) => '<p><b>' + esc(x[0]) + '.</b> ' + esc(x[1]) + '</p>').join('') + '</details>' : '') +
     '<small class="muted">' + [f.manager ? 'Issue manager: ' + esc(f.manager) : '', when(fix.at), safeLink(fix.runUrl) ? outLink(fix.runUrl, 'The run') : ''].filter(Boolean).join(' · ') + '</small></div>';
 }
 /** An issue's diagram: one box for each step, in order, the step that goes wrong in red. Drawn as text. */
@@ -508,55 +644,149 @@ function diagramHtml(steps) {
     steps.map((s) => '<li' + (s.wrong ? ' class="wrong"' : '') + '>' + (s.where ? '<b>' + esc(s.where) + '</b>' : '') + esc(s.text) + '</li>').join('') + '</ol>';
 }
 /**
- * The image of an issue at the left of its card: the screen where the problem shows, as the picture job made
- * it (with the screen after the fix, for a display fix), or else the issue's diagram. Under it, a button for
- * each screenshot and picture that came with the problem from help mode, which loads it for a signed-in admin.
+ * The picture of an issue at the left of its card, as the prayer-robin console shows one (its issuePicture): the
+ * screen before and after the fix, side by side with an arrow, each with its word on it, and a tap shows both full
+ * size. Before is the screen as the picture job made it in the test world, or else the screenshot or picture a
+ * person sent with the problem from help mode (own: the report's own first). After is the screen with the fix,
+ * for a display fix. A side with no picture is a dashed box that says why. With no picture at all, the issue's
+ * diagram. The pictures load by themselves for the signed-in admin (wirePictures).
+ * The pictures of a fix are only under the pull request they are of (shown).
  */
-function fixPictures(fix, issue, shown, steps) {
-  // The pictures are only under the pull request they are of.
-  const pair = shown && fix && fix.beforeAfter ? '<div class="ifixpics">' + [['before', 'Before the fix'], ['after', 'After the fix']].map((w) =>
-    '<figure><figcaption>' + w[1] + '</figcaption><img alt="The screen ' + w[0] + ' the fix" data-fixpic="' + esc(issue) + '" data-what="' + w[0] + '"></figure>').join('') + '</div>'
-    : shown && fix && fix.before ? '<figure><figcaption>The problem on the screen</figcaption><img alt="The screen where the problem shows" data-fixpic="' + esc(issue) + '" data-what="before"></figure>'
-    : diagramHtml(steps);
-  return pair + ((fix && fix.pictures) || []).map((p) =>
-    (p.screenshot ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="screenshot">Show screenshot</button></p>' : '') +
-    (p.picture ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="picture">Show picture</button></p>' : '')).join('');
+function fixPictures(fix, issue, shown, steps, own) {
+  const sent = (own || []).concat((fix && fix.pictures) || []).map((p) => p.screenshot ? { feed: p.id, what: 'screenshot' } : p.picture ? { feed: p.id, what: 'picture' } : null).filter(Boolean);
+  // A pair from the picture job wins; else what a person sent, which shows the problem as they saw it; else the job's one picture.
+  const before = shown && fix && fix.beforeAfter ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
+  const after = shown && fix && fix.beforeAfter ? { fix: issue, what: 'after' } : null;
+  if (!before && !after) return diagramHtml(steps);
+  const key = 'shots:' + (issue || '') + ':' + (before && before.feed ? before.feed : 'fix');
+  const img = (x) => x.fix ? '<img alt="" loading="lazy" data-fixpic="' + esc(x.fix) + '" data-what="' + x.what + '">' : '<img alt="" loading="lazy" data-feedpic="' + esc(x.feed) + '" data-what="' + x.what + '">';
+  const box = (x, word, none) => x
+    ? '<button type="button" class="shotbox" data-shots="' + esc(key) + '" aria-label="' + esc(word + ': show the pictures full size') + '">' + img(x) + '<span class="cap">' + word + '</span></button>'
+    : '<div class="shotbox none"><span class="cap">' + word + '</span><small>' + esc(none) + '</small></div>';
+  const said = { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  // A report with no issue (an idea, noise, one the watch did not file yet): only what the person sent.
+  if (!issue) return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '">' + box(before, 'Sent', '') + '</div>';
+  return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '" data-after="' + esc(said.after) + '">' +
+    box(before, 'Before', 'No picture of the problem.') + '<span class="arrow" aria-hidden="true">→</span>' +
+    box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.') + '</div>';
+}
+/** Both pictures of a card at full size, side by side, in a dialog: the ones its small boxes show. */
+function showShots(key) {
+  const set = [...document.querySelectorAll('[data-shotset]')].find((x) => x.dataset.shotset === key);
+  if (!set) return;
+  let d = $('shotsdlg');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'shotsdlg';
+    d.setAttribute('aria-label', 'The pictures, full size');
+    d.addEventListener('click', (e) => { if (e.target === d || (e.target.closest && e.target.closest('[data-close-shots]'))) d.close(); });
+    document.body.appendChild(d);
+  }
+  const fig = (box, word, what) => {
+    const src = box && box.querySelector('img') && box.querySelector('img').src;
+    return '<figure class="bigshot">' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="' + esc(word + ': ' + what) + '"></a>' : '<div class="shotbox none big"><small>' + esc(box ? box.textContent.replace(word, '').trim() : 'No picture.') + '</small></div>') +
+      '<figcaption><b>' + esc(word) + '</b>' + (what ? ': ' + esc(what) : '') + '</figcaption></figure>';
+  };
+  const boxes = set.querySelectorAll('.shotbox');
+  d.innerHTML = '<div class="bigtop"><b>The pictures</b><button type="button" data-close-shots aria-label="Close">×</button></div>' +
+    (boxes.length < 2 ? '<div class="bigshots one">' + fig(boxes[0], 'Sent', set.dataset.before) : '<div class="bigshots">' + fig(boxes[0], 'Before', set.dataset.before) + fig(boxes[1], 'After', set.dataset.after)) + '</div>';
+  d.showModal();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-shots]');
+  if (b) showShots(b.dataset.shots);
+});
+/**
+ * What the fix changes for the people, in plain words, on the card of an issue with a fix of Claude's: the line the
+ * issue manager wrote as "The fix" on its card (fix.json card.solution; the user-issues skill, "The card"). Caleb
+ * Koster, 2026-12-15, on LAN-295: the card said only that pull request 1152 waits, and he had to ask Claude in the
+ * card what the change was for. Only under the pull request the record is of (fixFor), and empty when the manager
+ * wrote no words for it.
+ */
+function fixWords(fix) {
+  const words = fix && fix.pr && fix.card && fix.card.solution;
+  return words ? '<p class="ifixwords"><b>What the fix changes:</b> ' + esc(words) + '</p>' : '';
 }
 /**
- * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer and came with the screen
- * before and after it: the developer looks at the two pictures and approves with one tap, which sends "merge it"
- * (Caleb Koster, 2026-12-04: a screen change waits on a developer; the card shows the pictures and awaits the yes).
+ * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer: one tap sends "merge it", and
+ * the team makes the pull request ready and turns on auto-merge, so it merges when its checks pass
+ * (scripts/user-issues.mjs, "Merge it"). Caleb Koster, 2026-12-15: every fix that waits on a developer has the
+ * button, not only a screen change with its two pictures (2026-12-04). None while a check fails (the gate holds such
+ * a fix whatever the word) or while a message to Claude on the issue waits for its answer.
+ * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
  */
-function mergeButton(issue, way, fix) {
-  return issue && way.tab === 'you' && fix && fix.pr && fix.decision === 'waits' && fix.beforeAfter
-    ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge</button>' : '';
+function mergeButton(issue, fix, notes) {
+  const asked = (notes || []).some((n) => n.state === 'waiting' || n.state === 'working' || (n.local && n.state === 'sending'));
+  return issue && fix && fix.pr && fix.decision === 'waits' && fix.reason !== 'checks' && !asked
+    ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge pull request ' + esc(fix.pr) + '</button>' : '';
+}
+/**
+ * A user issue's face (pageFace.ts): what the person sees, why (proven or not), the fix (its pull request, what it
+ * changes, proven or not), so far, and what to do now. The first sentence of each line Claude wrote; the page's own
+ * words for So far and What to do. Also the face of a line's card and of a report's card on an issue (pageCards.ts,
+ * pageReports.ts). r is the issue's row; record the team's record; shown the record when it is about the card's pull
+ * request (fixFor); canMerge whether the card shows Merge pull request N (mergeButton).
+ */
+function issueFace(r, way, record, shown, notes, steps, canMerge) {
+  const pr = way.pr && way.pr.number ? way.pr : null;
+  const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
+  const found = record && record.verdict && record.verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
+  const why = !cause ? firstSaid(r.known) : cause.state === 'none' ? ['No bug found. ', firstSaid(r.known), 'good']
+    : cause.state === 'proven' ? ['Proven. ', firstSaid((record.card && record.card.known) || record.cause || r.known), 'good']
+    : ['Not proven yet. ', firstSaid(found || r.known) || 'Claude did not read the code and the records yet.', 'bad'];
+  const proof = pr && pr.state === 'open' ? fixProof(shown) : null;
+  const change = firstSaid(shown && shown.card && shown.card.solution) || (pr && pr.title ? pr.title : '');
+  const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
+    : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
+    : record && record.plan && record.plan.next ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+  return {
+    see: firstSaid(r.problem) || r.title || '',
+    why,
+    fix,
+    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes }),
+    todo: esc(issueTodo({ way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined }))
+  };
 }
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
   const pr = way.pr;
+  const shown = fixFor(record, pr);
+  const words = fixWords(shown);
   // A merged pull request that names the issue while Linear still has it open: a part of the work, not the fix.
   const partSaid = () => way.part ? prLink(way.part) + ' merged as a part of the work. ' + esc(r.issue) + ' is still ' + esc(r.state || 'open') + ' in Linear.' : '';
   const solution = {
-    you: () => pr ? prLink(pr) + ' waits on its merge.' + (pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
-    claude: () => prLink(pr) + ' merges without a person when its checks pass.' + (pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
-    merged: () => (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' Linear says ' + esc(r.state || 'open') + '.',
+    // The plain words of the fix lead; the pull request's own title, written for a developer, only when Claude wrote none.
+    you: () => pr ? words + prLink(pr) + ' waits on a developer\'s merge.' + (!words && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : '') + (record && record.plan && planGoing(record) ? '<br><small class="muted">After the merge: ' + esc(record.plan.next) + '</small>' : '') : noFixSaid(record),
+    claude: () => words + prLink(pr) + ' merges without a person when its checks pass.' + (!words && pr && pr.title ? '<br><small class="muted">' + esc(pr.title) + '</small>' : ''),
+    merged: () => words + (pr ? 'Fixed in ' + prLink(pr) + (pr.mergedAt ? ', merged ' + when(pr.mergedAt) : '') + '.' : 'The fix merged.') + ' Linear says ' + esc(r.state || 'open') + '.',
     nofix: () => planGoing(record) ? 'Claude proves the cause first, then writes the fix. ' + esc(planSaid(record.plan).when) + '.' : way.part ? '' : 'No pull request names ' + esc(r.issue) + '. <small class="muted">The page reads open ones, and ones merged in the last 14 days.</small>',
     open: () => fixData && fixData.state === 'error' ? '<span class="bad">Could not read the pull requests: ' + esc(fixData.error) + '</span>' : '<span class="muted">Reading the pull requests…</span>',
     closed: () => !r.issue ? (pr && pr.number ? prLink(pr) + ' fixed it before the watch saw it' + (r.fixedAt ? ', ' + when(r.fixedAt) : '') + '.' : 'A change on main fixed it before the watch saw it.')
       : (pr && pr.number ? 'Fixed in ' + prLink(pr) + '. ' : 'No pull request named. ') + 'Closed ' + when(r.closedAt) + '.'
   }[way.tab]();
   const keys = (r.keys || []).slice(0, 3).map((k) => '<code>' + esc(k) + '</code>').join('<br>') + ((r.keys || []).length > 3 ? '<br><small class="muted">and ' + num(r.keys.length - 3) + ' more</small>' : '');
-  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
+  const proof = r.issue && !r.closedAt ? fixProof(shown) : null;
+  const seen = [r.people ? num(r.people) + (Number(r.people) === 1 ? ' person' : ' people') : '', 'First seen ' + when(r.firstAt), cause ? cause.words : '', proof ? proof.words : '', esc(stepWords(ISSUE_STEPS, way.at))].filter(Boolean).join(' · ');
+  // The watch's first idea of a fix, written before anyone read the code, stands under Claude's own words only when
+  // Claude wrote the card (LAN-380 showed a stale "Find why the phone's push registration fails" under a proven cause).
+  const fixIdea = r.solution && (r.carded || !record) ? '<small class="muted">' + esc(r.solution) + '</small>' : '';
   // Next: the pull request when there is one, else what Claude says fixes it, else what the page knows.
   // With no pull request and a plan to prove the cause: what Claude does next, and when.
-  const next = pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '')
-    : way.tab === 'you' ? solution + (r.solution ? '<small class="muted">' + esc(r.solution) + '</small>' : '') : r.solution ? esc(r.solution) : solution);
-  const pics = fixPictures(record, r.issue, !!fixFor(record, way.pr), r.issue && diagrams ? diagrams[r.issue] : null);
-  const fix = fixLine(fixFor(record, way.pr), way);
+  // The problem is not on the page now (pageFixes.ts goneIssues): said first, so old words under it read as history.
+  const gone = r.gone ? '<p class="inext"><b>' + esc(goneSaid(r, pr)) + '</b></p>' : '';
+  const next = gone + (pr && pr.number ? solution : (way.part ? '<p class="inext">' + partSaid() + '</p>' : '') + (planGoing(record) ? planLine(record.plan) + fixIdea
+    : way.gone ? '' : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
+  const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
+  const fix = fixLine(shown, way);
+  // A pull request with a conflict cannot merge: no Merge button then, only Review (LAN-295, 2026-12-16).
+  const merge = way.tab === 'you' && !(pr && pr.conflict) ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
   const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
+  const ud = userIssuesData();
   return issueCard({
+    face: issueFace(r, way, record, shown, notes && r.issue ? notes[r.issue] || [] : [], ud && ud.steps && r.issue ? ud.steps[r.issue] : [], !!merge),
     card, tab: way.tab, claude: way.claude, mine: way.mine, hidden: !onTab(way, tab),
     // Folded to its line until the admin opens it: the number, title, the line under the title, the product area and who acts next.
     // The claim stays in the card's tags; Open in Linear is a button in the card.
@@ -568,19 +798,25 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     short: {
       lines: [
         ['Wrong', r.problem ? '<p>' + esc(r.problem) + '</p>' : keys],
-        ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
-        ['Next', next]
+        cause ? [cause.label, cause.html] : ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
+        ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
+        // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
+        proof ? [proof.label, proof.html] : ['Fix', ''],
+        ['Next', next],
+        // What the after-merge check found: fixed and proven, maybe, or still a problem (pageMergeChecks.ts).
+        ...(r.issue && mergeCheckLine(r.issue) ? [mergeCheckLine(r.issue)] : [])
       ],
-      // A change of Claude's that waits on a developer, with the screen before and after it: one tap approves it (mergeButton).
-      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + mergeButton(r.issue, way, fixFor(record, pr)) +
-        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (mergeButton(r.issue, way, fixFor(record, pr)) ? '' : ' dark')) : '') +
+      // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
+      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
+        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
         (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : ''),
-      more: (pics ? '<div class="ipics">' + pics + '</div>' : '') + '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
+      more: '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
         kv('What happened', r.context ? '<p>' + esc(r.context) + '</p>' : '') +
         kv('Records', (r.issue && r.state ? '<p>' + esc(r.state) + ' in Linear</p>' : '') + '<p>' + keys + '</p>') +
         kv('What Claude did', fix)
     },
+    pics,
     talk: issueTalk(r, notes),
     record: issueRecord(r.issue, r.firstAt ? { at: r.firstAt, who: 'The watch', said: 'found the problem' } : null, [way.pill, way.level])
   });
@@ -597,28 +833,50 @@ function issueRecord(issue, found, turn) {
  * while the issue is open, the box to send one. Nothing before the database keeps instructions.
  * at names the box's place, so the same issue's box on a line's card (pageCards.ts) has its own id.
  */
+/**
+ * Who wrote a note: the admin the page's records name, or a developer's Claude thread with the GitHub login that sent
+ * it (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md).
+ */
+const noteBy = (n, records) => (n.thread ? 'Claude thread of ' + n.thread : saidBy(records, 'user_issue_note', n.text));
 function issueTalk(r, notes, at) {
   if (!r.issue || !notes) return '';
   const list = notes[r.issue] || [];
   // A message sent from this page that the server does not hold yet (pageSends.ts notesWithSends): sending, or refused.
-  const talk = list.map((n) => {
+  const talk = list.map((n, i) => {
     if (n.local && n.state === 'sending') return '<p class="said you sending">' + esc(n.text) + '</p><small class="you sending">Sending…</small>';
     if (n.local && n.state === 'refused') return '<p class="said you refused">' + esc(n.text) + '</p><small class="you">Not sent</small>' +
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + n.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
+    // Claude owes an answer: under the words, that Claude got them, and its run's stages live (pageLive.ts), in the place of the answer.
+    if (liveWanted(n)) {
+      const by = n.local ? 'You' : noteBy(n, userIssuesData() && userIssuesData().records);
+      return '<p class="said you wait">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + liveHtml(r.issue, n, startedFor('issue:' + r.issue, n)) + '<small></small>';
+    }
     const where = n.pr ? ' · ' + outLink(PR_URL + n.pr, 'PR ' + esc(n.pr)) : n.state !== 'answered' && n.state !== 'waiting' && safeLink(n.runUrl) ? ' · ' + outLink(n.runUrl, 'The run') : '';
     const said = n.state === 'waiting' ? (n.local ? 'Sent. ' : '') + (startedFor('issue:' + r.issue, n) ? STARTS_SAID : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') : noteSaid(n);
-    const ud = userIssuesData(), by = n.local ? 'You' : saidBy(ud && ud.records, 'user_issue_note', n.text);
+    const ud = userIssuesData(), by = n.local ? 'You' : noteBy(n, ud && ud.records);
     // The steps Claude took on it (pageSteps.ts), from the instruction to the answer.
     const steps = n.local ? [] : stepsBetween(ud && ud.steps ? ud.steps[r.issue] : [], r.issue, n.at, n.answeredAt);
     return '<p class="said you">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + (steps.length ? tlineHtml(steps) : '') +
-      '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>';
+      '<div class="said claude">' + saidHtml(said) + '</div><small>Claude' + (n.answeredAt ? ' · ' + when(n.answeredAt) : '') + where + '</small>' +
+      (offerShown(list, i) ? offerHtml(r.issue, n.offer) : '');
   }).join('');
   const id = esc(r.issue), busy = list.some((n) => n.local && n.state === 'sending');
   // The box is on every card, also when Linear closed the issue: an instruction opens it again in Linear
   // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
   return (talk ? '<div class="talk">' + talk + '</div>' : '') +
-    '<div class="tell"><textarea id="uin-' + (at ? esc(at) + '-' : '') + id + '" maxlength="2000" rows="3" aria-label="What Claude must do"' + (busy ? ' readonly' : '') + ' placeholder="' + (list.length ? 'Send another instruction…' : 'Tell Claude what to do…') + '"></textarea>' +
+    '<div class="tell"><textarea id="uin-' + (at ? esc(at) + '-' : '') + id + '" maxlength="2000" rows="3" aria-label="Your words to Claude"' + (busy ? ' readonly' : '') + ' placeholder="' + (list.length ? 'Send another message…' : 'Ask Claude, or tell it what to do…') + '"></textarea>' +
       '<small>' + (r.closedAt ? 'Sending it opens ' + id + ' again in Linear. ' : '') + (startsNow() ? 'Claude starts on it when you send it.' : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') + '</small><button type="button" class="primary" data-uinote="' + id + '"' + (busy ? ' disabled aria-busy="true">Sending…' : '>Send to Claude') + '</button></div>';
+}
+/**
+ * A change Claude's answer found and did not make (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md):
+ * under the newest answer only, while no message after it waits. The tap sends it back to Claude as a message.
+ */
+function offerShown(list, i) {
+  const n = list[i];
+  return !!(n && n.state === 'answered' && n.offer && i === list.length - 1);
+}
+function offerHtml(issue, offer) {
+  return '<div class="ioffer"><p>' + esc(offer) + '</p><button type="button" class="primary" data-uioffer="' + esc(issue) + '">Make this change</button></div>';
 }
 /** A place in the code as a link to that file on main, at its line. */
 function placeLink(place) {
@@ -632,17 +890,24 @@ function userIssuesHtml(raw) {
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
   const rows = (d.issues || []).map((r) => ({ r, way: claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims) }));
-  const t = issueTabs(rows.map((x) => x.way), issueTab);
+  let t = issueTabs(rows.map((x) => x.way), issueTab);
+  // A card a link opened stays in view when the tab it opened in empties: before the pull requests are read, Open holds
+  // every issue, and their answer moves each one to its own tab (pageCards.ts markedCard).
+  const marked = issueTab && !t.count[issueTab] && typeof markedCard !== 'undefined' && markedCard && Date.now() - markedAt < MARK_MS ? rows.find((x) => (x.r.issue || 'keys:' + ((x.r.keys || [])[0] || '')) === markedCard) : null;
+  if (marked) { issueTab = marked.way.tab; t = issueTabs(rows.map((x) => x.way), issueTab); }
   const stats = '<div class="stats">' + stat(num(d.open), 'open in Linear', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed in Linear', '', '90 days') +
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
-  return stats + '<div class="issues"><div class="itabs" role="group" aria-label="Issues by state">' +
+  // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
+  ilIssues = rows; ilTab = t.tab; ilNotes = d.notes || {};
+  if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
+  return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
-      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
+      '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' + ilSwitch() + '</div>' + ilFrame() +
     // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
     (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
-    '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();
+    '<div class="icards"' + (ilMode === 'line' ? ' hidden' : '') + '>' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();
 }
 /**
  * The rules Claude learned from the admins' answers (sources/ops.ts AgentLesson): every run of the issue manager
@@ -692,6 +957,16 @@ document.addEventListener('click', (e) => {
   const text = String((box || {}).value || '').trim();
   if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'user-issue-note', issue: b.dataset.uinote, text: text.slice(0, 2000) }, b, { talk: { key: 'issue:' + b.dataset.uinote, text: text.slice(0, 2000), box: box && box.id } });
+});
+
+// "Make this change" under Claude's answer: the change it named, sent back to it as a message, from the card's box.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-uioffer]');
+  if (!b) return;
+  const said = b.parentElement && b.parentElement.querySelector('p');
+  const text = ('Make this change: ' + String(said ? said.textContent : '').trim()).slice(0, 2000);
+  const box = (b.closest('.icard') || document).querySelector('.tell textarea');
+  perform({ kind: 'user-issue-note', issue: b.dataset.uioffer, text }, b, { talk: { key: 'issue:' + b.dataset.uioffer, text, box: box && box.id } });
 });
 
 // ---- a question about a tutorial video (sources/videos.ts AdminItem), in the same card ----
@@ -815,8 +1090,60 @@ function watchHtml(w) {
   }).join('');
   return rows ? '<ul class="vwatch">' + rows + '</ul>' : '';
 }
+/** A video problem's Linear issue as a tag that opens it, or a grey tag when it has none yet. */
+function problemIssueTag(p) {
+  if (!p.issue) return '<span class="tag">No Linear issue yet</span>';
+  const url = safeLink(p.issueUrl) ? p.issueUrl : 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(p.issue);
+  return outLink(url, esc(p.issue), 'tag lan');
+}
+/**
+ * A video problem's card, in the order a person reads it (sources/videos.ts ProblemFacts,
+ * docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): what the video teaches, why it was
+ * filmed again, what went wrong (in each film it was seen in, with its pictures, and why Claude stopped), where to
+ * watch it; then at the right what you can do and the fix, proven or not, and how. Technical words are folded.
+ */
+function problemLines(a, stop) {
+  const p = a.problem;
+  const [said, technical] = detailParts(p.said);
+  // The folded cards in a line each: what it was, in which language, and when; its own words when it is put over it.
+  const also = p.also.length ? '<p class="vsame">The same problem, also seen:</p><ul class="vsame">' + p.also.map((x) =>
+    '<li title="' + esc(x.title) + '">' + esc((ADMIN_KIND[x.kind] || x.kind) + (x.language ? ' in ' + languageName(x.language) : '')) + (x.at ? ', ' + when(x.at) : '') + '</li>').join('') + '</ul>' : '';
+  const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
+  const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
+    ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
+  const pics = pictureStrip(a.pictures);
+  const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
+  const fix = p.fix ? '<p>' + outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + ' · <b>' + (p.fix.proven ? 'Proven' : 'Not proven') + '</b></p><p class="setup">' + esc(p.fix.how) + '</p>'
+    : '<p class="setup">No fix yet.</p>';
+  return [
+    ['Video', '<p class="setup">' + esc(p.teaches || a.about || '') + '</p>' + squareChip(a)],
+    ['Refilmed', p.refilmed ? '<p class="setup">' + esc(p.refilmed) + '</p>' : ''],
+    ['Problem', '<p class="setup">' + esc(said) + '</p>' + gone + asked + (stop ? stoppedHtml(stop, a.link) : '') + (pics ? '<div class="ipics">' + pics + '</div>' : '') + also + tech],
+    ['Watch', watchHtml(a.watch)],
+    [a.instructed ? '' : 'YouCan', a.instructed ? '' : '<p><b>' + esc(a.next) + '</b></p>'],
+    ['Fix', fix]
+  ];
+}
 /** Whose turn it is on a video's card: the admin's, Claude's, or nobody's (a change that failed, which a pull request of its own fixed). */
 const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'done' ? ['Done', 'done'] : ['Claude acts next', 'claude'];
+/**
+ * A tutorial video card's face (pageFace.ts): what is wrong with the video, or what a viewer wrote; why Claude stopped,
+ * when it did; the fix; so far; and what to do. The first sentence of each; the rest under Details.
+ */
+function videoFace(a, stop, plain) {
+  const p = a.problem, ins = a.instructed;
+  const told = ins ? dayOf(ins.at) + ', an admin wrote "' + quoteOf(ins.text, 8) + '".' + (ins.fix ? ' Claude: ' + (FIX_STATE[ins.fix.state] || ins.fix.state) : ' No answer yet.') : '';
+  const seen = p && p.also && p.also.length ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
+  const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
+  const todo = esc(ins && !(ins.fix && ins.fix.state === 'failed') ? 'Nothing. Claude works on your message.' : firstSaid(a.next) || '');
+  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
+  if (p) {
+    const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
+    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.filmedAfter ? ['Maybe gone. ', 'The film was made again after this problem was found, and the frame check passed it.', 'good'] : '', fix, soFar, todo };
+  }
+  if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
+  return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
+}
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
 function adminCard(a) {
   const ins = a.instructed, id = esc(cardId(a));
@@ -835,15 +1162,19 @@ function adminCard(a) {
     : act === 'tell' ? tell.replace('<button type="button" data-instruct', '<button type="button" class="primary" data-instruct') + retryButton(a, false) + fixAppButton(a)
     : act === 'app' ? fixAppButton(a, true) + retryButton(a, false) + (tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : '')
     : retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
+  const p = a.problem;
   return issueCard({
-    pics: pictureStrip(a.pictures),
-    tags: '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
-      (a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
+    face: videoFace(a, stop, plain),
+    // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
+    talk: a.reply ? '' : talkHtml(ins, a.send),
+    pics: p ? '' : pictureStrip(a.pictures),
+    tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
+      (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
     title: a.title,
-    cls: a.reply ? 'reply' : '',
+    cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.
     // Every other card starts from high up (What this is about), then zooms in (docs/card-words.md).
-    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : stop ? [
+    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : p ? problemLines(a, stop) : stop ? [
       ['About', about],
       ['Asked', '<p class="setup">' + esc(plain) + '</p>'],
       ['Stopped', stoppedHtml(stop, a.link)],
@@ -854,13 +1185,15 @@ function adminCard(a) {
       ['Context', from + inputs],
       ['Issue', (plain ? '<p class="setup">' + esc(plain) + '</p>' : '') + (technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '')],
       ['Watch', watchHtml(a.watch)],
-      [ins ? '' : 'Solution', ins ? '' : esc(a.next)]
+      [ins ? '' : 'Solution', ins ? '' : esc(a.next)],
+      // What the after-merge check found for a suggestion, or for its Linear issue (pageMergeChecks.ts).
+      ...(a.suggestion ? [mergeCheckLine(a.suggestion.issue) || mergeCheckLine('tutorial:' + a.suggestion.id)].filter(Boolean) : [])
     ],
     pill: cardPill(a),
     steps: a.app ? appSteps(a) : [VIDEO_STEPS, videoWay(a).at],
     record: a.tutorial && a.language ? recordHtml(cardRecord(VIDEOS && VIDEOS.records, a.tutorial + '/' + a.language, SENDS, 'video:' + cardId(a),
       a.at && ADMIN_FOUND[a.kind] ? { at: a.at, who: ADMIN_FROM[a.kind], said: ADMIN_FOUND[a.kind] } : null), cardPill(a)) : '',
-    side: a.reply ? replyBox(a) : a.app ? appSide(a) : (a.suggestion ? suggestionSide(a.suggestion, a.fixApp) : '') + (a.filming ? filmingSwitch(a.filming.language, a.filming.on, a.filming.videos) : '') + talkHtml(ins, a.send) + (a.link && !stop ? cardLink(a).replace('<a ', '<a class="button" ') : '') +
+    side: a.reply ? replyBox(a) : a.app ? appSide(a) : (a.suggestion ? suggestionSide(a.suggestion, a.fixApp) : '') + (a.filming ? filmingSwitch(a.filming.language, a.filming.on, a.filming.videos) : '') + (a.link && !stop ? cardLink(a).replace('<a ', '<a class="button" ') : '') +
       buttons
   });
 }

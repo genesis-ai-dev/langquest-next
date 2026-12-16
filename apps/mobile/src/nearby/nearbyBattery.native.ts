@@ -8,21 +8,24 @@ import type { NearbyBattery } from '@langquest-next/sync/nearby';
  * loads on first use: a phone whose build lacks its native half (a development client made before
  * it) records no battery rather than failing to share.
  *
- * Whether the phone is on power is also kept as last heard (`nearbyPluggedNow`), from each reading
- * and from the phone's own word when it changes, so the switch's room can lift its limit of file
- * bytes on power as each session opens (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+ * Whether the phone is on power, and its level, are also kept as last heard (`nearbyBatteryLastHeard`), from each
+ * reading and from the phone's own word when either changes, so the switch's room can set its limit of file bytes by the
+ * battery's tier as each session opens and keep the screen on only above a low battery
+ * (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
  */
 
 type BatteryModule = typeof import('expo-battery');
 
 let module: Promise<BatteryModule | null> | null = null;
 let plugged = false;
+let level: number | null = null;
 
 function loaded(): Promise<BatteryModule | null> {
   module ??= import('expo-battery').then((battery) => {
     // Told when it is plugged in or out, for the rest of the run.
     try {
       battery.addBatteryStateListener(({ batteryState }) => { plugged = pluggedOf(battery, batteryState); });
+      battery.addBatteryLevelListener(({ batteryLevel }) => { level = batteryLevel >= 0 && batteryLevel <= 1 ? batteryLevel : null; });
     } catch {
       // A build whose native half has no events: each reading still says it.
     }
@@ -41,11 +44,15 @@ export async function nearbyBatteryNow(): Promise<NearbyBattery | null> {
   if (!battery || !(await battery.isAvailableAsync())) return null;
   const { batteryLevel, batteryState } = await battery.getPowerStateAsync();
   plugged = pluggedOf(battery, batteryState);
-  if (!(batteryLevel >= 0 && batteryLevel <= 1) || batteryState === battery.BatteryState.UNKNOWN) return null;
+  level = batteryLevel >= 0 && batteryLevel <= 1 ? batteryLevel : null;
+  if (level === null || batteryState === battery.BatteryState.UNKNOWN) return null;
   return { level: batteryLevel, plugged };
 }
 
-/** Whether the phone was on power as last heard: false until a room has read the battery, or where it cannot say. */
-export function nearbyPluggedNow(): boolean {
-  return plugged;
+/**
+ * The battery as last heard: on power or not (false until a room has read the battery, or where it cannot say), and its
+ * level, null until read or where it cannot say.
+ */
+export function nearbyBatteryLastHeard(): { level: number | null; plugged: boolean } {
+  return { level, plugged };
 }

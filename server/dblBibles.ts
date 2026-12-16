@@ -14,7 +14,7 @@
  * are. Pure: text in, documents out.
  */
 import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
-import type { LastVerses } from '../scripts/bibleSurvey';
+import type { LastVerses } from './bibleNumberings';
 import { BOOKS } from './fiaAquifer';
 import { NUMBERINGS, type Numbering } from './aquiferBibles';
 import type { DblDetails, DblFile } from './dblApi';
@@ -22,7 +22,7 @@ import type { DblDetails, DblFile } from './dblApi';
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: ' ' };
 
 /** XML text with its entities read. */
-export function xmlText(s: string): string {
+function xmlText(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] === '#') {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
@@ -45,12 +45,12 @@ function attrsOf(tag: string): Record<string, string> {
  * A Psalm's title (`d`) is text only where a verse is open in it: a Bible
  * numbered as the Hebrew is puts verse 1 in the title.
  */
-const TEXT_PARA = /^(p|m|mi|nb|pc|pi\d?|po|pr|pmo|pm|pmc|pmr|ph\d?|q\d?|qc|qr|qm\d?|qd|d|li\d?|lim\d?|lf|cls|b|tr|tc\d?|th\d?)$/;
+export const TEXT_PARA = /^(p|m|mi|nb|pc|pi\d?|po|pr|pmo|pm|pmc|pmr|ph\d?|q\d?|qc|qr|qm\d?|qd|d|li\d?|lim\d?|lf|cls|b|tr|tc\d?|th\d?)$/;
 /** Words inside a paragraph that are not the text: alternate and published numbers, figures' captions. */
-const SKIP_CHAR = /^(va|vp|ca|cp|fig|rq)$/;
+export const SKIP_CHAR = /^(va|vp|ca|cp|fig|rq)$/;
 
 /** "1-3" -> [1, 3]; "4a" -> [4, 4]; "5,7" -> [5, 7]; null for a number that is none. */
-function verseRange(number: string): [number, number] | null {
+export function verseRange(number: string): [number, number] | null {
   const nums = [...number.matchAll(/\d+/g)].map((m) => Number(m[0]));
   if (!nums.length || nums[0]! < 1) return null;
   const end = Math.max(...nums);
@@ -225,17 +225,17 @@ export function textFiles(publications: Record<string, DblFile[]>): { publicatio
 }
 
 /** HTML in DBL's copyright statement ("<p>© 2012, Wycliffe…</p>") as plain words. */
-export const plainStatement = (html: string | undefined): string =>
+const plainStatement = (html: string | undefined): string =>
   xmlText((html ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<\/p>\s*<p[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 /** The library item of one DBL Bible: `dbl.<language>.<uid>`, in lower case as item ids are (`import_run_finish`). */
-export const dblItemId = (language: string, uid: string): string => `dbl.${language.toLowerCase()}.${uid.toLowerCase()}`;
+const dblItemId = (language: string, uid: string): string => `dbl.${language.toLowerCase()}.${uid.toLowerCase()}`;
 
 /** A DBL language code as the library keeps it: the ISO 639-3 code, without a script or region ("swh", not "swh-Latn"). */
 export const dblLanguage = (iso: string | undefined): string => (iso ?? '').toLowerCase().split(/[-_]/)[0]!.replace(/[^a-z]/g, '').slice(0, 3);
 
 /** A short name for lists: the Bible's own abbreviation when it is short, else the capitals of its name. */
-export function dblAbbreviation(d: DblDetails): string {
+function dblAbbreviation(d: DblDetails): string {
   for (const own of [d.nameAbbreviation, d.nameAbbreviationLocal]) if (own && own.trim().length <= 12) return own.trim();
   const caps = (d.name ?? '').replace(/[^A-Z0-9]/g, '');
   return (caps || 'DBL').slice(0, 8);

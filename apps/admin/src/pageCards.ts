@@ -22,6 +22,7 @@ export const CARD_CSS = String.raw`
 .icard.line .itags .tag.watch { color: var(--amber); background: var(--amberbg); }
 .icard .nobox { margin: 0; font-size: 12.5px; color: var(--muted); }
 .icard .inext { margin: 0; font-weight: 600; color: var(--ink); }
+.icard .ifixwords { margin: 0 0 4px; color: var(--ink); }
 .icard .eachissue { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .icard .eachissue a { color: var(--primary); font-weight: 600; }
 .icard.hit, .pc.hit { box-shadow: 0 0 0 3px var(--primary); animation: cardhit 2.6s ease-out 1; }
@@ -123,7 +124,7 @@ function lineCard(a, group) {
   const level = a.level in LEVEL ? a.level : 'watch';
   const t = splitAlert(tidy(a.text));
   const ud0 = userIssuesData(), ud = ud0 && { ...ud0, notes: notesWithSends(ud0.notes, SENDS) };
-  const unread = a.key === 'unreadable';
+  const unread = unreadLine(a);
   // "User issues open" counts Linear issues itself: its own cards are the issues on this page.
   const f = unread || a.key === 'user-issues-open' || a.key === 'user-issues-waiting' ? null : fixOf(a);
   const issue = f && f.issues.length === 1 ? f.issues[0] : null;
@@ -141,7 +142,9 @@ function lineCard(a, group) {
   const where = 'Found in ' + esc(PART_TITLE[a.part] || titleOf(group)) + (row && row.firstAt ? ' · first seen ' + when(row.firstAt) : '') + (row && row.people ? ' · ' + num(row.people) + (Number(row.people) === 1 ? ' person' : ' people') : '');
   const link = safeLink(a.link);
   const why = f && f.issues.length > 1 ? 'count' : !issue ? (unread ? 'unreadable' : f ? f.state : 'person') : '';
-  const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button dark') : '') +
+  // A fix of Claude's that waits on a developer: one tap merges it, as on the issue's own card (pageIssues.ts mergeButton).
+  const merge = way.pill[1] === 'you' && pr && f.state === 'open' && !pr.conflict ? mergeButton(issue, shown, notes) : '';
+  const side = claimButton(issue, !!(row && row.closedAt)) + closeButton(issue, !!(row && row.closedAt)) + merge + (way.pill[1] === 'you' && pr && f.state === 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (merge ? '' : ' dark')) : '') +
     (pr && f.state !== 'open' ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
     (link ? outLink(link, 'Open the page', 'button') : '') +
     (issue && row && safeLink(row.issueUrl) ? outLink(row.issueUrl, 'Open ' + esc(issue) + ' in Linear', 'button') : '') +
@@ -149,19 +152,21 @@ function lineCard(a, group) {
     (why ? '<p class="nobox">' + esc(noBoxSaid(why, unread || !!ud)) + '</p>' : '') +
     (unread ? '' : resolveButton([a], a.part, 'button'));
   return issueCard({
+    face: lineFace({ a, t, f, row, record, shown, pr, notes, why, merge: !!merge, asked }),
     card: lineCardId(a), cls: 'line ' + level,
     tags: '<span class="tag ' + level + '">' + esc(LEVEL[level].title) + '</span>' + backTag(a, 'tag back') +
       (issue ? (row && safeLink(row.issueUrl) ? outLink(row.issueUrl, esc(issue), 'lin') : '<b>' + esc(issue) + '</b>') + (row && row.state ? (f && f.state === 'back' ? '<span class="tag bad">Closed in Linear</span>' : '<span>' + esc(row.state) + ' in Linear</span>') : '') + claimTag(issue) : ''),
     title: t.title, meta: where,
     // A line with one Linear issue: the box to tell Claude what to do with it. Any other line: the box to ask Claude about it (pageAsk.ts).
-    talk: issue ? issueTalk({ issue, closedAt: row ? row.closedAt : null }, (ud && ud.notes) || {}, 'ln-' + lineCardId(a)) : askTalk(lineCardId(a), group, t.title),
+    talk: issue ? issueTalk({ issue, closedAt: row ? row.closedAt : null }, notesWithSends(ud && ud.notes, SENDS) || {}, 'ln-' + lineCardId(a)) : askTalk(lineCardId(a), group, t.title),
+    // The picture at the left of the card, as on a prayer-robin card: before and after the fix, or the diagram (pageIssues.ts fixPictures).
+    pics: issue ? fixPictures(record, issue, !!shown, ud && ud.diagrams ? ud.diagrams[issue] : null) : '',
     record: issue ? issueRecord(issue, row && row.firstAt ? { at: row.firstAt, who: 'The watch', said: 'found the problem' } : null, way.pill) : '',
     // Short, as a user issue's card (pageIssues.ts shortCard): Wrong, Known and Next, the rest behind Details.
     pill: way.pill,
     short: (() => {
       const n = issue && f ? nextSaid(f.state, !!(a.issues && a.issues.length), asked, issue) : '';
       const fixed = f && !why ? fixHtml(a) : f && why === 'count' ? fixHtml(a) : !f && t.next ? esc(t.next) : '';
-      const pics = issue ? fixPictures(record, issue, !!shown, ud && ud.diagrams ? ud.diagrams[issue] : null) : '';
       const claude = shown ? fixLine(shown, { tab: f.state === 'merged' || f.state === 'stuck' ? 'merged' : '' }) : '';
       const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
       return {
@@ -170,16 +175,50 @@ function lineCard(a, group) {
           ['Came back', a.backWhy ? '<p>' + esc(a.backWhy) + '</p>' : ''],
           ['Wrong', row && row.problem ? '<p>' + esc(row.problem) + '</p>' : ''],
           ['Known', row && row.known ? '<p>' + esc(row.known) + '</p>' : ''],
+          // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
+          shown && fixProof(shown) ? [fixProof(shown).label, fixProof(shown).html] : ['Fix', ''],
           // The cause is not proven yet: what Claude does next, and when, leads (pageIssues.ts planLine).
-          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
+          // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
+          // What the after-merge check found for the line's issue (pageMergeChecks.ts).
+          ...(issue && mergeCheckLine(issue) ? [mergeCheckLine(issue)] : []),
+          ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
         ],
         bar: side,
-        more: (pics ? '<div class="ipics">' + pics + '</div>' : '') + (way.at ? '<div class="iprog">' + stepsHtml(way.steps, way.at) + '</div>' : '') +
+        more: (way.at ? '<div class="iprog">' + stepsHtml(way.steps, way.at) + '</div>' : '') +
           kv('What happened', row && row.context ? '<p>' + esc(row.context) + '</p>' : '') +
           kv('The fix', row && row.solution && fixed ? '<p>' + esc(row.solution) + '</p>' : '') + kv('What Claude did', claude)
       };
     })()
   });
+}
+
+/**
+ * A line's face (pageFace.ts): with one Linear issue, its issue's face (pageIssues.ts issueFace), so the line's card
+ * and the issue's card say the same; else what the line says, and what to do with it.
+ */
+function lineFace(o) {
+  const { a, t, f, row, record, shown, pr, notes, why } = o;
+  const issue = row && row.issue;
+  if (issue) {
+    const prs = fixPrList();
+    const iway = issueWay(row, prs, notes, record);
+    const way = { ...iway, pr: pr || iway.pr };
+    const ud = userIssuesData();
+    const face = issueFace(row, way, record, shown, notes, ud && ud.steps ? ud.steps[issue] : [], o.merge);
+    const own = !!(a.issues && a.issues.length);
+    // The line shows still after its fix merged, or a nightly test's own issue that no agent fixes alone: the reader acts.
+    if (!o.asked && f && f.state === 'stuck') face.todo = esc('Tell Claude what to do, in the box below. The problem is still here after its fix merged.');
+    else if (!o.asked && own && f && (f.state === 'issue' || f.state === 'part')) face.todo = esc('Tell Claude what to do, in the box below. No agent fixes a nightly test failure on its own.');
+    return face;
+  }
+  const todo = {
+    none: 'Nothing now. Claude files this problem in Linear within 15 minutes.',
+    noise: 'Nothing. Claude looked and found nothing to fix.',
+    person: 'Do this yourself, in the list on this page.',
+    unreadable: 'Nothing. A refresh reads this part again.',
+    count: 'Open the card of each issue, below.'
+  }[why] || (f && f.state === 'merged' ? 'Nothing. The line goes when its check runs.' : f && f.state === 'open' && pr ? 'Read pull request ' + pr.number + ', then merge it.' : '');
+  return { see: '', why: firstSaid(t.next), fix: pr ? prLink(pr) + (f.state === 'merged' ? ' merged.' : '.') : '', todo: esc(todo) };
 }
 
 /** A part's lines as cards, above its picture and its numbers. */
@@ -235,6 +274,15 @@ function focusCard() {
   if (el.hidden && el.dataset.tab) {
     const b = el.closest('.issues') && el.closest('.issues').querySelector('[data-itab="' + el.dataset.tab + '"]');
     if (b) b.click();
+  }
+  // On the User issues timeline (pageIssueLine.ts) the card list is hidden: the issue's card opens in its window over
+  // the timeline, as a tap on its bar opens it (Caleb 12-16: a reply in the bell opened only the page).
+  if (typeof ilMode !== 'undefined' && ilMode === 'line' && el.closest('.icards')) {
+    markedCard = id; markedAt = Date.now(); ilMarked = markedAt;
+    remark();
+    holdFree();
+    ilOpen(id);
+    return;
   }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
   for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;

@@ -187,16 +187,28 @@ describe('the progress screen', () => {
   it('goes from the name through the ask and the copy to whole', () => {
     const begun: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }];
     expect(run(...begun)).toEqual({ t: 'asked', pictures: [3, 9] });
-    expect(run(...begun, { t: 'granted' }, { t: 'part', rest: false, files: 0 }, { t: 'part', rest: false, files: 0 })).toEqual({ t: 'copying', parts: 2, rest: false, files: 0 });
+    expect(run(...begun, { t: 'granted' }, { t: 'part', parts: 1, rest: false, files: 0 }, { t: 'part', parts: 2, rest: false, files: 0 })).toEqual({ t: 'copying', parts: 2, rest: false, files: 0 });
     expect(run(...begun, { t: 'granted' }, { t: 'copied', whole: true })).toEqual({ t: 'whole' });
+  });
+
+  // Carl, 2026-12-16: the inviter's screen said one number of parts sent and this one about twice it, since this one
+  // counted every message on the link, its own asks too. Now it counts the parts taken, as the inviter counts them.
+  it('counts the parts taken, as the inviter counts those sent: never back, and nothing else moves it', () => {
+    const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }, { t: 'granted' }];
+    const part = (parts: number): JoinAction => ({ t: 'part', parts, rest: false, files: 0 });
+    const three = run(...granted, part(1), part(1), part(3));
+    expect(three).toEqual({ t: 'copying', parts: 3, rest: false, files: 0 });
+    // A message that took no part, or a report from before the last, leaves the screen as it was.
+    expect(joinReducer(three, part(3))).toBe(three);
+    expect(joinReducer(three, part(2))).toBe(three);
   });
 
   // Carl, 2026-12-03: after the copy the inviter's bar counts the files sent, and this screen counts the same files as received.
   it('counts the files taken once the copy is whole, as the inviter counts those sent, and stops counting parts', () => {
     const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }, { t: 'granted' }];
-    const part = (rest: boolean, files: number): JoinAction => ({ t: 'part', rest, files });
-    expect(run(...granted, part(false, 0), part(false, 0), part(true, 0))).toEqual({ t: 'copying', parts: 2, rest: true, files: 0 });
-    expect(run(...granted, part(false, 0), part(true, 0), part(true, 1), part(true, 3))).toEqual({ t: 'copying', parts: 1, rest: true, files: 3 });
+    const part = (rest: boolean, files: number, parts = 0): JoinAction => ({ t: 'part', parts, rest, files });
+    expect(run(...granted, part(false, 0, 1), part(false, 0, 2), part(true, 0, 2))).toEqual({ t: 'copying', parts: 2, rest: true, files: 0 });
+    expect(run(...granted, part(false, 0, 1), part(true, 0, 1), part(true, 1, 1), part(true, 3, 1))).toEqual({ t: 'copying', parts: 1, rest: true, files: 3 });
     // Never back, and the steps after the copy never go back to counting parts.
     expect(run(...granted, part(true, 3), part(true, 2))).toMatchObject({ rest: true, files: 3 });
     expect(run(...granted, part(true, 3), part(false, 3))).toMatchObject({ parts: 0, rest: true, files: 3 });
@@ -234,8 +246,8 @@ describe('the progress screen', () => {
   it('says nothing of guide pictures and audio while the copy comes, nor once the link brought some', () => {
     const begun: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }];
     expect(joinGuideFilesLine(run(...begun, { t: 'granted' }))).toBe(false);
-    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', rest: false, files: 0 }))).toBe(false);
-    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', rest: true, files: 2 }))).toBe(false);
+    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', parts: 1, rest: false, files: 0 }))).toBe(false);
+    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', parts: 1, rest: true, files: 2 }))).toBe(false);
     const came = run(...begun, { t: 'granted' }, { t: 'copied', whole: true, guideFilesCame: true });
     expect(came).toEqual({ t: 'whole', guideFilesCame: true });
     expect(joinGuideFilesLine(came)).toBe(false);
@@ -258,6 +270,20 @@ describe('the progress screen', () => {
     expect(joinGuideFilesCame({ ended: { how: 'dropped' }, libraryFiles: { got: 2 } })).toBe(false);
     expect(joinGuideFilesCame({ ended: { how: 'said' }, libraryFiles: { got: 2 } })).toBe(false);
     expect(joinGuideFilesCame(null)).toBe(false);
+    // Start now stopped it once backups were next (2026-12-09): the guide files, which come before them, came.
+    expect(joinGuideFilesCame({ ended: { how: 'said' }, files: { backupsBegan: true }, libraryFiles: { got: 2 } })).toBe(true);
+    expect(joinGuideFilesCame({ ended: { how: 'said' }, files: { backupsBegan: true }, libraryFiles: { got: 0 } })).toBe(false);
+  });
+
+  // Carl, 2026-12-09: the join brings backups too, after what the person needs, and the person may start without them.
+  it('says the person may start once backups are next, and keeps saying so', () => {
+    const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }, { t: 'granted' }];
+    const part = (files: number, ready?: boolean): JoinAction => ({ t: 'part', parts: 1, rest: true, files, ...(ready === undefined ? {} : { ready }) });
+    expect(run(...granted, part(4))).toEqual({ t: 'copying', parts: 0, rest: true, files: 4 });
+    expect(run(...granted, part(4), part(4, true))).toEqual({ t: 'copying', parts: 0, rest: true, files: 4, ready: true });
+    expect(run(...granted, part(4, true), part(6, false))).toEqual({ t: 'copying', parts: 0, rest: true, files: 6, ready: true });
+    const ready = run(...granted, part(4, true));
+    expect(joinReducer(ready, part(4, true))).toBe(ready);
   });
 
   it('says why a phone that holds someone\'s work cannot join, and asks for a code when none was scanned', () => {

@@ -26,7 +26,7 @@ First filled in: 2026-09-30, Caleb Koster, with Claude.
 | Default language | English (United States), en-US |
 | App or game | App |
 | Free or paid | Free (cannot become paid later) |
-| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from an X25519 exchange, HKDF and HMAC with SHA-256, Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
+| Declarations | Developer Program Policies; US export laws: the app complies. Besides HTTPS it has its own encryption, all standard algorithms: on Android, Share nearby's protocol between phones (AES-256-GCM under keys from X25519MLKEM768, ML-KEM-768 and X25519 with HKDF over both; HKDF and HMAC with SHA-256; Ed25519 signatures; `docs/nearby-sync-plan.md` 5.12), and on any phone the sign-out lock (decisions.md 168). See "Encryption" below |
 | Developer account | The organization account (D-U-N-S) that publishes LangQuest v2; not subject to the 12-tester rule for new personal accounts |
 | Track | Production: every new build that a merge to `main` makes goes to production review and is public once approved, with no staged rollout (decisions.md 157, which replaced decision 45's internal testing only). Carried builds (decisions.md 246) go to the alpha track as drafts, are never released there or sent to review, and their Play-signed universal APK is offered at `https://next.langquest.org/apk/<name>` for phones with no Play Store or no internet (Distribution, below) |
 | Managed publishing | Off |
@@ -45,7 +45,7 @@ These stay at `next.langquest.org` after the web app moved to
 `app.langquest.org`: the host is an alias of the same Worker, so what they
 serve is the same, and no Play Console answer changes (decisions.md 210).
 Before `next.` ever redirects, change them here, in `apps/mobile/src/auth/legal.ts`
-and in Play Console.
+(the privacy policy's, which the app links to) and in Play Console.
 
 | Field | Answer |
 | --- | --- |
@@ -74,13 +74,15 @@ the instructions add: "Share nearby passes the team's work between two
 Android phones with no internet. Sign in as the test account on two Android
 10 or later phones and open the same language on both. Turn the internet off
 on both (airplane mode, then Bluetooth and Wi-Fi back on), tap the Share
-nearby button at the top of the screen on both and turn on Meeting; Android
+nearby button at the top of the screen on both and turn on Share nearby; Android
 asks for Nearby devices (or, on Android 10 to 12, location) first. It shares
 only while a phone has no internet." (Since 2026-11-30 the switch is a button in
 every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md; until
 2026-12-04 the instructions said "turn it on", when the button opened a sheet
-with one switch. It now opens Share nearby, with Automatically and Meeting,
-docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md.) Without the flag the reviewer cannot
+with one switch, and until 2026-12-08 "turn on Meeting", when Share nearby had two
+switches, Automatically and Meeting,
+docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md. It has one switch
+again, docs/decisions/2026-12-08-share-nearby-is-one-switch.md.) Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
 as before; it adds no permission. It has its own grant again since
@@ -124,13 +126,13 @@ Expected rating: about Teen / 12+ with "Users Interact".
 | Question | Answer |
 | --- | --- |
 | Collects or shares required data types | Yes |
-| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from an X25519 exchange that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
+| Encrypted in transit | Yes: Supabase, the app's Cloudflare Worker (reports, decisions.md 44; recordings and guide media, kept in Cloudflare R2, decisions.md 69), Bible text and audio (Bible Brain's CDN, OpenBible) over HTTPS; no cleartext allowed. Phone to phone (Share nearby, Android), every message and file is encrypted with the app's own protocol, AES-256-GCM under keys from X25519MLKEM768 (ML-KEM-768 and X25519, HKDF over both), on every link a teammate or a QR-started join opens, that only phones holding the language's discovery key can open, over Bluetooth LE, Wi-Fi Direct or a local-only hotspot; nothing readable goes out before the other phone proves it holds that key |
 | Account creation | Username, password and other authentication: an email and password (someone with a LangQuest v2 account signs in with that account's email and password, which our server checks with LangQuest v2, our own app, once; decisions.md 94); or, for someone joining by invite with no email, the invite itself (a one-time QR code) makes the account, and they get back in with a one-time code from someone who can invite them, or with their sign-in name and a password if they set one (docs/invites-and-accounts.md, decisions.md 59), until they add an email of their own on Edit Profile, which they then sign in with (LAN-304); or, on Android in an organization with joining offline on, for someone a teammate let in with no internet, an account made the first time their phone reaches our server, from the teammate's signed invitation, with an id that follows from a key their phone made, and signed in once by proof of that key, after which they get back in as other looked-after accounts do (decisions.md 243, 244); no OAuth. LangQuest's own Global Viewer accounts (support staff, decisions.md 158) also enter a code from an authenticator app; no user of the app is asked for one, and nothing new is collected from users |
 | Account deletion URL | https://next.langquest.org/delete-account |
 | Delete some data without deleting the account | No. Account data is deleted with the account; an organization's work belongs to it, and requests about it go to its admins |
 
 Data types. **Shared: No for every type.** Our processors (Supabase,
-Expo, Cloudflare, and Anthropic and Linear for the watch for user issues,
+Expo, Cloudflare, Google for push alerts to Android phones (Firebase Cloud Messaging), and Anthropic and Linear for the watch for user issues,
 which read diagnostics and feedback, with its screenshots and pictures, to
 find, track and suggest fixes for problems for us; decisions.md 202) are service providers, not sharing in Play's terms.
 Work an organization chooses to list publicly or release under an open
@@ -166,7 +168,7 @@ changes how much it keeps, not who may read it, so it changes no answer. **Proce
 | Personal info | Phone number (a guest reviewer's contact, typed in by a user) | Yes | No | Optional | App functionality |
 | Messages | Other in-app messages (review comments, join request messages, feedback sent from help mode) | Yes | No | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | No | Required | App functionality |
-| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review) | Yes | No | Required | App functionality |
+| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04) | Yes | No | Required | App functionality |
 | Photos and videos | Photos (pictures and maps an admin adds to a study guide; a screenshot of the app, or a picture of their own, someone chooses to add to feedback) | Yes | No | Optional | App functionality |
 | Photos and videos | Videos (films an admin adds to a study guide) | Yes | No | Optional | App functionality |
 | Audio | Other audio files (step and glossary audio an admin uploads to a study guide) | Yes | No | Optional | App functionality |
@@ -192,13 +194,23 @@ already in the app's merged manifest (from `expo-updates`) and is a normal
 permission the person is never asked for, so no Play Console answer
 changes.
 
+`expo-video` (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md)
+plays the Video Bible Dictionary's films on the phone, from the copy kept on
+the phone or streamed from LangQuest's file store, as recordings stream
+already. It adds no permission (its config plugin is not used, so no
+background playback or picture in picture), collects nothing and sends
+nothing, so no data type and no Play Console answer changes.
+
 `expo-keep-awake` (decisions.md 106) keeps the screen on while the
 microphone is recording, so a hands-free session is not ended by the
 screen timeout. Share nearby uses it too: its page while it looks for
 teammates and shares, and the switch while it shares with a teammate, ten
 minutes at most (`docs/nearby-sync-plan.md` 15.22); since 2026-12-04, on a
 phone with no cover, a meeting for as long as it lasts, which ends ten minutes
-after the last transfer, and the switch as before (15.23). It sets a flag on the
+after the last transfer, and the switch as before (15.23); since 2026-12-08 a
+share a person tapped for on a card, which ends itself within 30 minutes, and
+the switch while it shares or a card waits, ten minutes at most and never below
+a fifth of the battery off the charger (15.24). It sets a flag on the
 app's window; it needs no Android permission and collects or sends nothing,
 so no Play Console answer changes.
 
@@ -330,6 +342,15 @@ own window, needs no permission, reads no other app or file and sends nothing
 itself. On the web `html-to-image` draws the page instead, loaded only when
 feedback is sent. No Play Console answer changes.
 
+The number on the app icon
+(docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md): an
+iPhone keeps the bell's number (how many Inbox items are new) beside its push
+token on our server, so the next alert can show it. It is a count from the
+Inbox the server already holds for the account, kept with the push token that
+the Device or other IDs answer already covers, and used only to show that
+number. No new data type, purpose or permission: iOS asks for the icon's
+number with the alerts. No Play Console or App Store Connect answer changes.
+
 Telling people to update (decisions.md 154): `expo-application` reads the
 app's own version on the phone, so the app can compare it with the newest
 version in the store and the lowest version that may still sync, which it
@@ -337,21 +358,30 @@ reads from our server (`app_versions()`). The version is compared on the
 phone and is not sent anywhere. `expo-application` was already in every
 build (`expo-notifications` depends on it), so no native code changes. The
 Update button opens the App Store or Google Play page as a link. The server
-learns which version is live from Apple's public lookup and Google Play's
-public app page, which send no user data. Nothing is collected or sent, and no Play Console answer
-changes.
+learns which version is live, and the oldest iOS or Android it runs on, from
+Apple's public lookup and Google Play's public app page, which send no user
+data. The lowest version that may still sync rises by itself 21 days after a
+version goes live, and the app says the day to update by from the same
+answer (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md);
+the Worker's `/api/version-floor` gives the same store versions to anyone.
+Nothing is collected or sent, and no Play Console answer changes.
 
 A phone's disguise (decisions.md 171): under Me → App icon,
 someone may give the app one of ten icons, five calculators and five
 notepads, and a code of 4 to 12 digits. From then on the app opens on a
 working calculator or notepad, and the code typed there opens LangQuest.
 `expo-alternate-app-icons` changes the icon: on Android it turns one of ten
-`<activity-alias>` launcher entries on and the usual one off (made by
+`<activity-alias>` launcher entries on and LangQuest's own entry off (made by
 `./plugins/withAndroidAppIcons`, which runs only the package's Android steps,
-labels each "Calculator" or "Notes" in the phone's language and copies the
-app's link filters onto each; since 2026-11-05 it holds the icon list itself,
-so the iPhone build's embedded settings carry none, and Android's manifest is
-the same as before). It needs no permission,
+labels each "Calculator" or "Notes" in the phone's language and leaves
+every link with the app's own activity, which stays on; since 2026-11-05 it
+holds the icon list itself, so the iPhone build's embedded settings carry
+none). Since 2026-12-09 a small Android module (`modules/disguise-launcher`)
+puts right, as an update lands, the entries an older build left on a
+disguised phone, so LangQuest's icon does not show beside the disguise's
+(on an app that was force-stopped, until it is next opened; decisions.md
+171, amended 2026-12-09); it listens only for the system's
+own "this app was updated" broadcast. It needs no permission,
 and only the person changes it, from inside the app, and can change it back
 there (Deceptive Behavior: changes to the home screen with the user's
 knowledge and consent, easily reversed). The code is kept on the phone as a
@@ -430,7 +460,8 @@ team's unsent work between the two phones, with no internet.
   the sheet the header's Share nearby button opens, where the switch's card says it is used only
   while LangQuest is open, above Give permission, which brings the prompt. Since 2026-12-04 the
   button opens Share nearby itself, which asks only once Automatically or Meeting is on, with the
-  switch's words, before Android's prompt (15.23). The
+  switch's words, before Android's prompt (15.23); since 2026-12-08 once its one switch is on
+  (15.24). The
   quiet room itself asks for nothing, runs only once these were granted, and stops when the
   screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
@@ -463,7 +494,7 @@ team's unsent work between the two phones, with no internet.
   read that language. From 2026-11-24 also the library documents that language uses which the
   other phone lacks (templates, flows, key-word lists, study guides, sources), and which of
   them this phone holds, and over Wi-Fi the files a team's guides and key-word lists and FIA's
-  guides name (pictures, maps and audio, never a film) and a library source's chapter audio for
+  guides name (pictures, maps and audio; from 2026-12-11 also a film's small copy and still picture, a picture on verses, and the recordings of the organization's shared key words) and a library source's chapter audio for
   passages the phone keeps (never Bible Brain's), with which of them this phone holds, FIA's by
   a hash of their web address: reference material the organization chose, which every member already reads in the app and which the
   app already declares (guide media). Never a recording as such a file. From 2026-11-24 also
@@ -583,7 +614,14 @@ again no answer changes. Since 2026-12-04 (15.23) the switch is named Automatica
 second switch on Share nearby, Meeting, runs what Share nearby's page ran while open (the
 screen kept on, Connect, the hotspot, no limit on files) until ten minutes after the last
 transfer, in front and offline only; the page runs nothing by being opened. The same data
-between the same members, and a meeting is kept in memory alone, so no answer changes.
+between the same members, and a meeting is kept in memory alone, so no answer changes. Since
+2026-12-08 (15.24, docs/decisions/2026-12-08-share-nearby-is-one-switch.md) there is one switch
+again, Share nearby, and no Meeting: a card on Share nearby starts a share at full speed for a
+while, which ends by itself, and under the switch an Android phone makes a local-only hotspot
+for a teammate whose person tapped such a card, for 15 minutes at most, with the permissions
+it already had. The same data between the same members, a tapped share is kept in memory
+alone, and the privacy policy says so, so no Data safety, permission, content or audience
+answer changes; the App access instructions above change.
 
 Share nearby's diagnostics (`docs/diagnostics.md`, the `nearby` kind in the facts block):
 on Android, a record when a room stops, when a session ends, when Find fails and when the
@@ -596,7 +634,7 @@ from hearing a teammate to meeting them, a stop to rest, and, when the phone tur
 away, a reason from a fixed list (past the two weeks, revoked, another organization, expired,
 other); and how many library documents a session took from a teammate, refused, could not get
 or left for a cap, and how many library files it held, could use of the teammate's, got and
-served, summed in the room's record while LangQuest was open; and, from 2026-11-24 too, a join on Let someone in records a session on both phones, whether the grant went, whether the newest work followed the copy on the same link and, when it did not, which of three fixed reasons (an older app, the phone's own language not opening, the person leaving), and any session that moved a starting copy says whether it came whole, how many passages it filled, how many of its documents were kept, not given or refused, how many parts the giver sent or refused, and a fixed word for why a teammate gave no more (from 2026-11-24 also `moved`, its checkpoint moved meanwhile), whether the link went during the documents after a whole copy, and how many documents came whole but in a format this build cannot read, which a member's documents and a quiet room's sums count too; the newcomer's record waits on the phone until it is someone's and online; and, from 2026-11-25, a record when sharing while LangQuest is open waited a minute or more with the app in front: how long, how long each of its fixed conditions held it, how many rests began for each of five fixed causes, and a fixed word when the phone's own certificate or key was missing; and how often a session while LangQuest is open stopped at its limit of file bytes; and, from 2026-11-30, a room's record says the battery's whole percent as the run started and stopped, whether the phone was on power at either, and, on battery at both, the percent it used and the seconds it ran (`expo-battery`, which reads the level and the charging state and asks no permission). They name no
+served, summed in the room's record while LangQuest was open; and, from 2026-11-24 too, a join on Let someone in records a session on both phones, whether the grant went, whether the newest work followed the copy on the same link and, when it did not, which of three fixed reasons (an older app, the phone's own language not opening, the person leaving), and any session that moved a starting copy says whether it came whole, how many passages it filled, how many of its documents were kept, not given or refused, how many parts the giver sent or refused, and a fixed word for why a teammate gave no more (from 2026-11-24 also `moved`, its checkpoint moved meanwhile), whether the link went during the documents after a whole copy, and how many documents came whole but in a format this build cannot read, which a member's documents and a quiet room's sums count too; the newcomer's record waits on the phone until it is someone's and online; and, from 2026-11-25, a record when sharing while LangQuest is open waited a minute or more with the app in front: how long, how long each of its fixed conditions held it, how many rests began for each of five fixed causes, and a fixed word when the phone's own certificate or key was missing; and how often a session while LangQuest is open stopped at its limit of file bytes; and, from 2026-11-30, a room's record says the battery's whole percent as the run started and stopped, whether the phone was on power at either, and, on battery at both, the percent it used and the seconds it ran (`expo-battery`, which reads the level and the charging state and asks no permission); and, from 2026-12-08, whether a room was the switch's or a share a person tapped for, which card began it and whether for one teammate or all, how many cards it showed of four fixed kinds and the minutes it kept the screen on for one, an iPhone's Local Network answer, and for a session about how many recordings no Wi-Fi link could carry each way, a fixed word for whose tap would bring one up, the battery tier of its file limit, and whether this phone made a hotspot for a teammate who tapped. They name no
 teammate's phone (no tag, salt, key, install key, profile or device id), say nothing of a
 disguise, carry no content, and go only to our own database with the person's other
 diagnostics, under the same Settings switch and 90 days. That is more of "App info and
@@ -620,12 +658,13 @@ web browsing, app interactions beyond diagnostics, other personal info.
 Play Console's "US export laws" is a declaration that the app complies, not a
 questionnaire, so its wording does not change; what it covers does. From
 phase 3 the Android app has its own encrypted protocol between phones,
-besides HTTPS: X25519 key agreement, HKDF and HMAC with SHA-256 and Ed25519
-signatures (`@noble/curves`, `@noble/hashes`, code inside the app), and
-AES-256-GCM for every frame and file (the module, on Android's own
+besides HTTPS: X25519MLKEM768 key agreement (ML-KEM-768 and X25519 together,
+on every link between phones, a QR-started join's too, from 2026-12-10;
+X25519 alone before that), HKDF and HMAC with SHA-256 and Ed25519 signatures
+(`@noble/curves`, `@noble/hashes` and `@noble/post-quantum`, code inside the
+app), and AES-256-GCM for every frame and file (the module, on Android's own
 `javax.crypto`), all published standard algorithms, used to protect the
-team's own data. That
-is mass-market encryption of the kind the US Export Administration
+team's own data. That is mass-market encryption of the kind the US Export Administration
 Regulations treat under 5D992.c; the developer must confirm that
 classification, and whether a self-classification report is due, before the
 build with it goes to review. From phase 5 iPhones carry the same protocol;
@@ -674,16 +713,16 @@ this block.
     "expo-audio {\"enableBackgroundPlayback\":false,\"microphonePermission\":\"LangQuest records your voice to translate passages.\"}",
     "expo-camera {\"cameraPermission\":\"LangQuest uses the camera to scan invite QR codes.\"}",
     "expo-localization {\"supportedLocales\":[\"en\",\"es\",\"pt-BR\",\"fr\",\"ar\",\"sw\",\"ha\",\"am\",\"hi\",\"bn\",\"ne\",\"id\",\"zh-Hans\",\"th\",\"my\",\"fil\"]}",
-    "expo-notifications",
+    "expo-notifications {\"color\":\"#6B48C8\",\"icon\":\"./assets/notification-icon.png\"}",
     "expo-secure-store {\"configureAndroidBackup\":true,\"faceIDPermission\":false}",
     "expo-sqlite"
   ],
   "mobileDependencies": [
-    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes",
+    "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes", "@noble/post-quantum",
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
     "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
-    "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates",
+    "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates", "expo-video",
     "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "onnxruntime-web", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
     "react-native-safe-area-context", "react-native-screens", "react-native-svg",
     "react-native-url-polyfill", "react-native-view-shot", "react-native-web", "topojson-client", "world-atlas"
@@ -692,18 +731,18 @@ this block.
     "context": ["appVersion", "channel", "embedded", "installId", "model", "os", "osVersion", "protocolVersion", "reducerVersion", "runtimeVersion", "updateId"],
     "kinds": {
       "audio": ["encodeFail", "interrupted", "maxWaitBusyMs", "maxWaitCopyMs", "maxWaitLinkMs", "maxWaitLoadMs", "maxWaitMs", "maxWaitStreamed", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "streamWaitMs", "streamWaits", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
-      "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
+      "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "eventsRefused", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
       "checkpoint": ["kb", "ms", "path", "pruned", "seq"],
       "device": ["blobCacheMb", "blobsWanted", "dbMb", "diagDropped", "diagQueued", "freeDiskMb", "journalFailed", "journalPending", "localEvents", "lostFiles", "lostRecordings", "oldestUnsentMin", "streams", "totalDiskMb", "uploadsWaiting", "wantedStuckMin"],
       "error": ["code", "errorId", "fatal", "name", "where"],
       "expected": ["code", "count", "name", "where"],
       "fill": ["event", "headKb", "ms", "msToMap", "passages", "reason", "rows", "why"],
-      "nearby": ["adv", "alone", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "link", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "taps", "viaDirect", "waitMs", "why"],
+      "nearby": ["adv", "aim", "alone", "awakeWorkMin", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "card", "cardsConnect", "cardsKeep", "cardsRecordings", "cardsSettings", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hostedForRun", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "limit", "link", "localNet", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "tap", "taps", "upCode", "viaDirect", "waitMs", "waitingMine", "waitingTheirs", "why"],
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
-      "open": ["cold", "loadMs", "ms", "pulled", "snapshotMs", "syncs"],
-      "snapshot": ["bytes", "chunks", "ms", "outcome", "resumedChunks", "seq", "why"],
-      "sync": ["applyMs", "code", "error", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "requeued"],
-      "transfer": ["bytes", "count", "dir", "failAuth", "failBadDigest", "failDisk", "failGone", "failHash", "failHttp4xx", "failHttp5xx", "failNotFound", "failOffline", "failOther", "failTooLarge", "fetchMs", "maxMs", "ms", "signMs", "src", "verifyMs"]
+      "open": ["cold", "loadMs", "ms", "pulled", "sessions", "snapshotMs", "syncs"],
+      "snapshot": ["bytes", "chunks", "ms", "outcome", "repeats", "resumedChunks", "savedChunks", "seq", "why", "writeMs"],
+      "sync": ["applyMs", "code", "error", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "repeats", "requeued"],
+      "transfer": ["bytes", "count", "dir", "failAuth", "failBadDigest", "failDisk", "failGone", "failHash", "failHttp4xx", "failHttp5xx", "failNotFound", "failOffline", "failOther", "failTooLarge", "failUnrenewed", "fetchMs", "maxMs", "ms", "signMs", "src", "verifyMs"]
     }
   }
 }

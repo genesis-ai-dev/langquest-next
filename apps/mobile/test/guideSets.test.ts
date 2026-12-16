@@ -7,10 +7,10 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chosenGuideLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chooseSetLanguages, chosenGuideLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
-import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
-import { helpsSummary, languageLabel } from '../src/admin/adminModel';
+import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage, languageLabel } from '../src/reference/languages';
+import { helpsSummary } from '../src/admin/adminModel';
 
 const H = (c: string) => c.repeat(64);
 let seq = 0;
@@ -202,6 +202,18 @@ describe('a guide set in several languages', () => {
     expect(hideSet(set, done)).toEqual({ says: [{ itemId: fra, state: 'hidden' }], undo: [{ itemId: fra, state: 'recommended' }] });
   });
 
+  it('chooses several languages of a dictionary for a team: recommends each, hides the rest (Caleb, 2026-12-07)', () => {
+    const { set } = setOf();
+    const [eng, fra] = [set.members[0]!.itemId!, set.members[1]!.itemId!];
+    expect(chooseSetLanguages(set, [eng, fra], null).says).toEqual([{ itemId: eng, state: 'recommended' }, { itemId: fra, state: 'recommended' }]);
+    const both = foldLanguage([
+      languageEnvelope('v1.ReferenceSet', { itemId: eng, state: 'recommended' }),
+      languageEnvelope('v1.ReferenceSet', { itemId: fra, state: 'recommended' })
+    ]);
+    // Taking one away hides it; the other stays.
+    expect(chooseSetLanguages(set, [fra], both).says).toEqual([{ itemId: eng, state: 'hidden' }]);
+  });
+
   it('leaves a set’s unchosen languages out of a passage’s guides, and anything else as it was', () => {
     const { docs, eng, fra } = library();
     const get = (h: string) => docs[h] ?? null;
@@ -214,13 +226,15 @@ describe('a guide set in several languages', () => {
     expect(chosenOnly([[src(fra)], [theirs]], get)).toEqual([[src(fra)], [theirs]]);
   });
 
-  it('names the guide set language a passage’s team chose, so a passage it has no guide for can say so (LAN-383)', () => {
+  it('names the guide set languages a passage’s team chose, so a passage none of them has a guide for can say so (LAN-383)', () => {
     const { docs, eng, fra } = library();
     const get = (h: string) => docs[h] ?? null;
     const src = (it: LibraryItemView) => ({ key: it.itemId, hash: it.current!, origin: 'langquest' });
     const note = { key: 'note', hash: H('3'), origin: '' };
-    expect(chosenGuideLanguage([note, src(fra)], get)).toEqual({ pattern: 'FIA', language: 'fra' });
-    expect(chosenGuideLanguage([src(eng)], get)).toEqual({ pattern: 'FIA', language: 'eng' });
+    expect(chosenGuideLanguage([note, src(fra)], get)).toEqual({ pattern: 'FIA', languages: ['fra'] });
+    expect(chosenGuideLanguage([src(eng)], get)).toEqual({ pattern: 'FIA', languages: ['eng'] });
+    // A team may choose several languages of one set (decision 84): each is named, once.
+    expect(chosenGuideLanguage([src(fra), note, src(eng), src(fra)], get)).toEqual({ pattern: 'FIA', languages: ['fra', 'eng'] });
     // Nothing chosen, or only material that is no guide set: nothing to say.
     expect(chosenGuideLanguage([], get)).toBeNull();
     expect(chosenGuideLanguage([note], get)).toBeNull();

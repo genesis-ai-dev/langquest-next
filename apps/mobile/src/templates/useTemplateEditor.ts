@@ -69,10 +69,7 @@ export function useTemplateEditor(ctx: Ctx, lib: Lib, item: LibraryItemView | nu
     void run('save template', async () => { // i18n-ignore: log label
       const name = f.name.trim();
       // A versification another organization shares is followed (or copied) first, so this organization may name it.
-      if (bible && v11nChoice?.source === 'shared') {
-        if (v11nChoice.shared.subscribable) await lib.subscribe(v11nChoice.shared, true);
-        else await lib.copy(v11nChoice.shared);
-      }
+      if (bible && v11nChoice?.source === 'shared') await lib.adopt(v11nChoice.shared);
       const { docHash } = await lib.publish({
         kind: 'template', ...(item ? { itemId: item.itemId } : {}), name, description: f.description.trim(), doc: docFromForm(f)
       });

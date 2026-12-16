@@ -5,18 +5,21 @@
 // of and who it is from and its licence at the end, as the licence asks. A
 // link in the text opens that article. "Add to our key words" makes the word
 // one of the team's, keeping its link to the article.
+import { sourceLineCredit } from '@langquest-next/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { readableRef } from '../admin/adminModel';
+import { readableRef } from '../templates/contentTemplatesModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { useLibraryDocs } from '../library/useLibrary';
 import { articleIn, articleRefs, partFor, searchAll, type DictionaryHere } from '../reference/dictionaryModel';
 import { StepPreview } from '../study/ui';
+import { VideoPlayer } from '../study/lazyVideoPlayer';
 import { GhostBtn, Group, PrimaryBtn, Row, SearchField, SectionLabel, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
+import { LicenceLine } from '../sources/LicenceSheet';
 
 /** An article to open: its dictionary's item and the article's id. */
 export interface ArticleAt { itemId: string; id: string }
@@ -62,7 +65,7 @@ export function DictionarySheet(props: {
           <Group>
             {found.map((f, i) => (
               <HelpRow key={`${f.itemId}:${f.word.id}`} of="reference.dictionary.found">
-                <Row icon="search" label={f.word.w} sub={f.name} last={i === found.length - 1} help={t('reference.dictionary.openHelp')}
+                <Row icon="search" label={f.word.w} sub={f.word.g ? `${f.word.g} · ${f.name}` : f.name} last={i === found.length - 1} help={t('reference.dictionary.openHelp')}
                   onPress={() => open({ itemId: f.itemId, id: f.word.id })} />
               </HelpRow>
             ))}
@@ -70,7 +73,8 @@ export function DictionarySheet(props: {
         )
       ) : !article ? <Text style={txt.smMuted}>{parts.error || t('common.loading')}</Text> : (
         <View style={{ gap: space.md }}>
-          <StepPreview text={article.body} onOpenRef={(ref) => { if (dict?.dict.words.some((w) => w.id === ref)) open({ itemId: dict.itemId, id: ref }); }} />
+          {article.video ? <VideoPlayer orgId={props.orgId} film={article.video} title={article.headword} /> : null}
+          {article.body ? <StepPreview text={article.body} onOpenRef={(ref) => { if (dict?.dict.words.some((w) => w.id === ref)) open({ itemId: dict.itemId, id: ref }); }} /> : null}
           {refs.length ? (
             <View style={{ gap: space.xs }}>
               <SectionLabel label={t('reference.dictionary.verses')} />
@@ -79,7 +83,7 @@ export function DictionarySheet(props: {
               </Text>
             </View>
           ) : null}
-          <Text style={txt.xs}>{dict?.dict.source}</Text>
+          <LicenceLine credit={sourceLineCredit(dict?.dict.source)} {...(dict?.dict.source ? { fallback: dict.dict.source } : {})} />
         </View>
       )}
     </Sheet>

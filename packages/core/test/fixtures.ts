@@ -230,6 +230,13 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('api-tok1', 't1', 'v1.ExternalValueSet', { key: 'org.everylanguage.listening/playlist/7', data: { title: 'Luke for children', order: ['luke1'] } });
   emit('api-tok1', 't1', 'v1.ExternalValueSet', { key: 'org.everylanguage.listening/playlist/7', data: null });
   emit('dF', 'bt1', 'v1.ReviewRecorded', { reviewId: 'rv1', takeId: 'take2', kindId: 'bt', outcome: 'recorded', via: 'app', artifacts: [{ hash: 'b1', durationMs: 4000, format: 'wav' }], comment: 'Verse 3 was hard to say back.' });
+  // Back translation in stages (docs/decisions/2026-12-04-back-translation-in-stages.md): an English one made
+  // from the first, feedback a check sends to whoever made it, and two admins who set what a step is made from, offline.
+  emit('dA', 'lead', 'v1.ReviewKindDefined', { kindId: 'bt-en', name: 'Back translation into English', produces: { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'bt-en-check', from: 'bt' } });
+  emit('dE', 'lead2', 'v1.ReviewKindDefined', { kindId: 'bt-en', name: 'Back translation into English', produces: { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'bt-en-check' } });
+  emit('dA', 'lead', 'v1.ReviewKindDefined', { kindId: 'bt-en-check', name: 'English check' });
+  emit('dF', 'bt2', 'v1.ReviewRecorded', { reviewId: 'rv-en', takeId: 'take2', kindId: 'bt-en', outcome: 'recorded', via: 'app', artifacts: [{ hash: 'b2', durationMs: 3000, atMs: 0 }], of: 'rv1' });
+  emit('dB', 't1', 'v1.ReviewRecorded', { reviewId: 'rv-en-check', takeId: 'take2', kindId: 'bt-en-check', outcome: 'needs_changes', via: 'app', comment: 'Verse 3 is missing.', of: 'rv-en' });
   emit('dB', 't1', 'v1.ReviewRecorded', { reviewId: 'rv2', takeId: 'take2', kindId: 'community', outcome: 'needs_changes', via: 'logged', comment: 'They heard shepherd as a hired herder.', people: 11, place: "Women's fellowship", answers: { x1: 'No' } });
   emit('dB', 't1', 'v1.DepartureRecorded', { departureId: 'd2', unitId: 'luke1', type: 'keep', reviewId: 'rv2', reason: 'The cattle-camp word is used for the owner already.' });
   emit('dA', 'lead', 'v1.DepartureRecorded', { departureId: 'd3', unitId: 'luke1', type: 'override', stepId: 'standard_bible/s3', reason: 'Consultant visit moved to next year.' });
@@ -264,6 +271,12 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'grc', added: true });
   emit('dE', 'lead2', 'v1.ReferenceLanguageAdded', { language: 'grc', added: false });
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'hbo', added: true });
+  emit('dA', 'lead', 'v1.VideoDownloadsSet', { downloads: 'never' });
+  emit('dA', 'lead', 'v1.ContentTypeOffered', { type: 'bible-audio', offered: false });
+  emit('dE', 'lead2', 'v1.ContentTypeOffered', { type: 'bible-audio', offered: true });
+  emit('dA', 'lead', 'v1.ContentTypeOffered', { type: 'videos', offered: true });
+  emit('dE', 'lead2', 'v1.ContentTypeOffered', { type: 'maps', offered: false });
+  emit('dE', 'lead2', 'v1.VideoDownloadsSet', { downloads: 'always' });
   emit('dA', 'lead', 'v1.ReferenceSet', { itemId: 'langquest.source.esv', state: 'inherit' });
   emit('dA', 'lead', 'v1.ReferenceLanguageSet', { language: 'fra' });
   emit('dE', 'lead2', 'v1.ReferenceLanguageSet', { language: 'swa' });
@@ -388,6 +401,9 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('lib-e', 'dB', '001800000950000:000000:dB', 'v1.LibrarySharingSet', { itemId: 'health', kind: 'template', shared: false, subscribable: true });
   raw('lib-f', 'dB', '001800000960000:000000:dB', 'v1.LibraryPinned', { itemId: 'orphan', kind: 'material', docHash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
   emit('v1.ReferenceRecommended', { itemId: 'langquest.source.bsb', recommended: true });
+  emit('v1.OrgContentTypeOffered', { type: 'videos', offered: false });
+  raw('ct-a', 'dB', '001800000960600:000000:dB', 'v1.OrgContentTypeOffered', { type: 'bible-audio', offered: false });
+  raw('ct-b', 'dC', '001800000960600:000000:dB', 'v1.OrgContentTypeOffered', { type: 'bible-audio', offered: true });
   raw('rec-a', 'dB', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: true });
   raw('rec-b', 'dC', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: false });
   // The organization's key-word fields: one of its own with choices, and its say on two (keyTermFields.ts).

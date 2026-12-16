@@ -1236,6 +1236,18 @@ describe('webhooks and the change feed (decisions.md 101)', () => {
     expect((await call('POST', `/api/v1/webhooks/${webhookId}/ping`, t)).body.code).toBe('disabled');
   });
 
+  it('records a scan that failed as a run of its own, by class and code, and passes the error on for the alarm', async () => {
+    // Why: no batch follows a scan that failed, so nothing else would say webhooks stopped going out.
+    const { store, dispatcher, runs } = setup();
+    const failure = Object.assign(new Error('list webhooks: canceling statement due to statement timeout'), { name: 'DbError', op: 'agent_webhooks', code: '57014' });
+    vi.spyOn(store, 'liveWebhooks').mockRejectedValueOnce(failure);
+    await expect(dispatcher.scan()).rejects.toBe(failure);
+    expect(runs).toEqual([{ job: 'webhook_dispatch', startedAt: expect.any(Number), ms: 0, outcome: 'error', n: { scanFailed: 1 }, errorClass: 'agent_webhooks:57014', orgId: ORG }]);
+    // The next scan goes on as before.
+    await dispatcher.scan();
+    expect(runs).toHaveLength(1);
+  });
+
   it('tells an app its token was revoked, as its webhook\'s last delivery', async () => {
     const { log, call, token, tick, received, dispatcher, store } = setup();
     const t = await token('rev', { scopes: ['read'] });

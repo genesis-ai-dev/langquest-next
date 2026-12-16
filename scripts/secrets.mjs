@@ -354,11 +354,12 @@ function withTempFile(name, content, fn) {
 /** Rows from `db query` JSON: a plain array, or `{ rows }` when the CLI thinks an agent is running it. */
 export const queryRows = (output) => (Array.isArray(output) ? output : output?.rows ?? []);
 
-// `db query` reaches a hosted project only as the linked one; main() checks
-// the link is the target before anything runs. `--agent no` keeps its output
-// the same whoever runs it.
+// main() checks the linked project is the target before anything runs.
+// `--yes`: the Supabase CLI asks before any change to a hosted project, and
+// cannot ask here, where its output is read; the person answered this
+// script's own question. `--agent no` keeps its output the same whoever runs it.
 const query = (ref, sql) => withTempFile('q.sql', sql, (file) => queryRows(JSON.parse(
-  run('supabase', ['db', 'query', '--linked', '--project-ref', ref, '--output-format', 'json', '--agent', 'no', '-f', file]))));
+  run('supabase', ['db', 'query', '--output-format', 'json', '--agent', 'no', '-f', file, `--remote=${ref}`, '--yes']))));
 
 /**
  * What a failed `wrangler secret list` means: 'absent' when it says the Worker
@@ -444,7 +445,7 @@ function setEasSecret(environment, name, value) {
 }
 
 function hostedState(environment, ref, wanted) {
-  const listed = JSON.parse(run('supabase', ['secrets', 'list', '--project-ref', ref, '-o', 'json']));
+  const listed = JSON.parse(run('supabase', ['secrets', 'list', `--remote=${ref}`, '-o', 'json']));
   const functionDigests = Object.fromEntries(listed.map((s) => [s.name, s.value ?? s.digest]));
   const vaultDigests = Object.fromEntries(
     query(ref, vaultDigestSql(Object.keys(wanted.vault))).map((r) => [r.name, r.digest]));
@@ -642,7 +643,7 @@ async function main() {
     console.error(`x the linked Supabase project is ${linked ?? 'none'}, not ${environment}'s ${ref}. Run: npx supabase link --project-ref ${ref}`);
     process.exit(1);
   }
-  const keys = JSON.parse(run('supabase', ['projects', 'api-keys', '--project-ref', ref, '-o', 'json']));
+  const keys = JSON.parse(run('supabase', ['projects', 'api-keys', `--remote=${ref}`, '-o', 'json']));
   const serviceRoleKey = keys.find((k) => k.name === 'service_role')?.api_key;
   if (!serviceRoleKey) {
     console.error(`x project ${ref} reported no service_role key`);
@@ -672,9 +673,9 @@ async function main() {
   for (const [name, value] of Object.entries(wanted.github)) setGithubSecret(name, value);
   for (const [name, value] of Object.entries(wanted.eas)) setEasSecret(environment, name, value);
   withTempFile('functions.env', Object.entries(wanted.functions).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join('\n') + '\n',
-    (f) => run('supabase', ['secrets', 'set', '--project-ref', ref, '--env-file', f]));
+    (f) => run('supabase', ['secrets', 'set', '--yes', `--remote=${ref}`, '--env-file', f]));
   // --yes: the CLI asks before unsetting, and with no answer it unsets nothing yet exits 0 (2026-10-20).
-  if (hosted.retired.length) run('supabase', ['secrets', 'unset', '--yes', '--project-ref', ref, ...hosted.retired]);
+  if (hosted.retired.length) run('supabase', ['secrets', 'unset', '--yes', `--remote=${ref}`, ...hosted.retired]);
   query(ref, vaultSql(wanted.vault));
   // The migration ran before Vault had these on a new project, so it
   // scheduled nothing; it unschedules by name first, so running it again is safe.

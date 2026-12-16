@@ -31,7 +31,7 @@ import {
 import { clientAs, send } from './fixture';
 import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
-import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
+import { caughtUp, keepOnDevice } from './sync-helpers';
 import { en, say as words } from './account-helpers';
 import { closeSheet, openTeamRow, sheet } from './05-passage-helpers';
 
@@ -625,9 +625,8 @@ test('REV-023 A review the server refuses is not lost silently', async ({ page, 
     await toTabs(page);
     await tab(page, 'me').click();
     await button(page, /^Sync and offline/).first().click();
-    await openSyncDetails(page);
-    // The screen polls the log once a second.
-    await expect.poll(() => screenText(page), { timeout: 15_000 }).toMatch(/Refused · [1-9]|[1-9]\d* refused by the server/);
+    // The screen reads the log every few seconds.
+    await expect(button(page, /^Refused by the server\. [1-9]\d* changes?$/)).toBeVisible({ timeout: 15_000 });
   } finally {
     await org.appendMany([{ id: randomUUID(), type: 'v1.MemberAdded', payload: { profileId: w.accounts.REV.id, roleId: 'reviewer', scope } }] as never);
     await send(org as never, 'COORD gives REV back the Reviewer role');
@@ -964,7 +963,7 @@ async function btInProgress(page: Page, said: number): Promise<void> {
   await openRecord(page, world(), 'P-Q3');
   // The peer check and the back translation are one step (same time): either may lead.
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Back translation · make it, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
   await bt.last().click();
   for (let n = 1; n <= said; n++) await sayPart(page, n);
 }
@@ -1062,7 +1061,7 @@ test('REV-056 A part that cannot be heard on this device is not said back from i
   await openLabel(page, label);
   await context.setOffline(true);
   const bt = page.getByRole('button', { name: 'Back-translate it', exact: true }).locator('visible=true');
-  if (!(await bt.count())) await page.getByRole('button', { name: /^Back translation · make it, / }).locator('visible=true').first().click();
+  if (!(await bt.count())) await page.getByRole('button', { name: /^Record Alpha to English back translation, / }).locator('visible=true').first().click();
   await bt.last().click();
   await expect(text(page, 'Alpha · Version 1 · part 1')).toBeVisible();
   // Offline: Record and the player's Note wait, and the footer says why and what ends it.

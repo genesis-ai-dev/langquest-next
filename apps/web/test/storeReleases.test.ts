@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { APPLE_REQUEST, checkStores, liveFromAppStorePage, liveFromLookup, liveFromPlayPage, PLAY_REQUEST, storeCheckDue } from '../worker/storeReleases';
+import { APPLE_REQUEST, checkStores, liveFromAppStorePage, liveFromLookup, liveFromPlayPage, PLAY_REQUEST, storeCheckDue, versionFloors } from '../worker/storeReleases';
 
 // The store check (storeReleases.ts, decisions.md 154): only a version that
-// is live in the App Store is recorded.
+// is live in the App Store is recorded, with the oldest OS it runs on when the
+// store says (migration *_version_floor.sql).
 
 describe('the store check', () => {
-  it('reads the live version from Apple\'s lookup', () => {
-    expect(liveFromLookup({ resultCount: 1, results: [{ version: '2026.1022.1830', currentVersionReleaseDate: '2026-10-23T08:00:00Z' }] }))
-      .toEqual({ platform: 'ios', version: '2026.1022.1830', liveSince: '2026-10-23T08:00:00Z' });
+  it('reads the live version from Apple\'s lookup, and the oldest iOS it runs on', () => {
+    expect(liveFromLookup({ resultCount: 1, results: [{ version: '2026.1022.1830', currentVersionReleaseDate: '2026-10-23T08:00:00Z', minimumOsVersion: '16.4' }] }))
+      .toEqual({ platform: 'ios', version: '2026.1022.1830', liveSince: '2026-10-23T08:00:00Z', minOs: '16.4' });
+    expect(liveFromLookup({ results: [{ version: '2026.1022.1830', minimumOsVersion: 'any' }] })).toMatchObject({ minOs: null });
   });
 
   it('records nothing while the app is not live', () => {
@@ -20,13 +22,14 @@ describe('the store check', () => {
     expect(storeCheckDue(Date.UTC(2026, 9, 22, 18, 10))).toBe(false);
   });
 
-  it('reads the live Android version from Google Play\'s app page', () => {
+  it('reads the live Android version from Google Play\'s app page, and the oldest Android it runs on', () => {
     const page = '<script>AF_initDataCallback({data:[null,[[["2026.1022.1830"]],[[[35]],[[[24,"7.0"]]]]]]});</script>';
-    expect(liveFromPlayPage(page)).toEqual({ platform: 'android', version: '2026.1022.1830', liveSince: null });
+    expect(liveFromPlayPage(page)).toEqual({ platform: 'android', version: '2026.1022.1830', liveSince: null, minOs: '7.0' });
+    expect(liveFromPlayPage('<x>[[["2026.1022.1830"]]</x>')).toEqual({ platform: 'android', version: '2026.1022.1830', liveSince: null, minOs: null });
     expect(liveFromPlayPage('<html>no app here</html>')).toBeNull();
   });
 
-  const apple = JSON.stringify({ results: [{ version: '2026.1022.1830', currentVersionReleaseDate: '2026-10-23T08:00:00Z' }] });
+  const apple = JSON.stringify({ results: [{ version: '2026.1022.1830', currentVersionReleaseDate: '2026-10-23T08:00:00Z', minimumOsVersion: '16.4' }] });
   const response = (body: string, status = 200, url = '') => Object.defineProperty(new Response(body, { status }), 'url', { value: url });
   const store = (play: Response) =>
     (async (url: string) => (String(url).includes('itunes') ? response(apple, 200, String(url)) : play)) as unknown as typeof fetch;
@@ -43,8 +46,8 @@ describe('the store check', () => {
     expect(problems).toEqual([]);
     expect(counts).toEqual({ appleStatus: 200, applePageStatus: 0, appleFound: 1, appleSource: 1, playStatus: 200, playRedirected: 0, playFound: 1 });
     expect(calls).toEqual([
-      ['record_app_release', { p_platform: 'ios', p_version: '2026.1022.1830', p_live_since: '2026-10-23T08:00:00Z' }],
-      ['record_app_release', { p_platform: 'android', p_version: '2026.1021.900', p_live_since: null }],
+      ['record_app_release', { p_platform: 'ios', p_version: '2026.1022.1830', p_live_since: '2026-10-23T08:00:00Z', p_min_os: '16.4' }],
+      ['record_app_release', { p_platform: 'android', p_version: '2026.1021.900', p_live_since: null, p_min_os: null }],
     ]);
   });
 
@@ -87,10 +90,10 @@ describe('the store check', () => {
 
   it('reads the App Store page when Apple\'s lookup refuses, and says which source answered', async () => {
     const { calls, db } = recorder();
-    const { counts, problems } = await checkStores(db, appleRefused(response('<h4>Version 2026.1101.900</h4>', 200, 'https://apps.apple.com/us/app/id6812492008')));
+    const { counts, problems } = await checkStores(db, appleRefused(response('<h4>Version 2026.1101.900</h4><p>Requires iOS 16.4 or later.</p>', 200, 'https://apps.apple.com/us/app/id6812492008')));
     expect(problems).toEqual([]);
     expect(counts).toMatchObject({ appleStatus: 403, applePageStatus: 200, appleSource: 2, appleFound: 1 });
-    expect(calls[0]).toEqual(['record_app_release', { p_platform: 'ios', p_version: '2026.1101.900', p_live_since: null }]);
+    expect(calls[0]).toEqual(['record_app_release', { p_platform: 'ios', p_version: '2026.1101.900', p_live_since: null, p_min_os: '16.4' }]);
   });
 
   it('counts a 404 App Store page as not live yet, not as a failure', async () => {
@@ -108,8 +111,23 @@ describe('the store check', () => {
   });
 
   it('reads the version on a live App Store page, and asks Apple as a browser', () => {
-    expect(liveFromAppStorePage('<p>Version 26.41.75</p>')).toEqual({ platform: 'ios', version: '26.41.75', liveSince: null });
+    expect(liveFromAppStorePage('<p>Version 26.41.75</p>')).toEqual({ platform: 'ios', version: '26.41.75', liveSince: null, minOs: null });
     expect(liveFromAppStorePage('<p>nothing</p>')).toBeNull();
     expect((APPLE_REQUEST.headers as Record<string, string>)['user-agent']).toMatch(/Chrome/);
+  });
+
+  it('answers each platform\'s lowest version that may still sync, or nothing when the database cannot say', async () => {
+    const rows: Record<string, unknown> = {
+      ios: [{ min_version: '2026.1101.900', next_min_version: '2026.1120.900', next_min_at: '2026-12-11T09:00:00+00:00', held_by: null }],
+      android: [{ min_version: '0', next_min_version: null, next_min_at: null, held_by: null }]
+    };
+    const db = (answer: (platform: string) => { data: unknown; error: unknown }) =>
+      ({ rpc: async (name: string, args: { p_platform: string }) => (name === 'version_floor' ? answer(args.p_platform) : { data: null, error: 'no' }) }) as never;
+    expect(await versionFloors(db((p) => ({ data: rows[p], error: null })))).toEqual([
+      { platform: 'ios', minVersion: '2026.1101.900', nextMinVersion: '2026.1120.900', nextMinAt: '2026-12-11T09:00:00+00:00' },
+      { platform: 'android', minVersion: '0', nextMinVersion: null, nextMinAt: null }
+    ]);
+    expect(await versionFloors(db((p) => (p === 'android' ? { data: null, error: { message: 'down' } } : { data: rows[p], error: null })))).toBeNull();
+    expect(await versionFloors(db(() => ({ data: [], error: null })))).toBeNull();
   });
 });

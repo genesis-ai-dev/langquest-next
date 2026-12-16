@@ -73,6 +73,8 @@ export interface Env {
    * address unless set. The local stack points it at a stand-in that answers
    * as DBL's documentation says (e2e/fixtures/fakeDbl.ts).
    */
+  /** Where LangQuest's small copies of films are, when not the repository's `video-copies` release: the local stack's (e2e). */
+  VIDEO_COPIES_URL?: string;
   DBL_API_URL?: string;
   /**
    * What the database's poke sends (migration 20261013120000_api_webhooks.sql,

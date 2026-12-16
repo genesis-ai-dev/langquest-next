@@ -19,7 +19,11 @@ below was earned in production there.
    fold: card hashes referenced by `RecordingAdded` events that the server has
    not confirmed, intersected with files present on this device. Recording a
    card *is* the enqueue. Only disposable in-memory retry state exists, and
-   losing it costs one idempotent attempt.
+   losing it costs one idempotent attempt. The plan the lists are read from
+   (core `FilePlan`) is kept in memory between changes and patched from the
+   fold's change log, so a list after a change does not walk the language;
+   it always equals a plan derived from nothing (`keptFilePlan.test.ts`,
+   `docs/decisions/2026-12-16-the-file-plan-is-patched-from-the-change-log.md`).
 2. **The server confirms, never the client, and the bytes are checked.** A
    blob is uploaded when the server says so. The confirmation carries the
    stored size; a device whose file differs in size uploads again. Every
@@ -51,8 +55,10 @@ below was earned in production there.
    4 and 25 with whole files in memory, which is the peak-memory risk on a
    weak phone. Tune upward only from measurements on a representative
    device. Debounce 2 s up, 0.5 s down. A 60 s periodic tick as the
-   catch-all. Re-entrancy via a draining/dirty flag so a signal mid-pass
-   schedules exactly one more pass. Transfers also pause while the
+   catch-all, while online (rule 8). Re-entrancy via a draining/dirty flag so a signal mid-pass
+   schedules exactly one more pass; a pass that tried no file works its list
+   out once, at its start
+   (`docs/decisions/2026-12-16-a-phone-does-no-file-work-it-cannot-use.md`). Transfers also pause while the
    microphone is open or a recording is being saved (`isDeferred`).
 7. **Stop while pulling.** No transfers while a pull is in progress, and the
    check repeats before each file inside a batch: a batch of thousands of
@@ -60,8 +66,16 @@ below was earned in production there.
    metered link. This was the "runaway train" incident.
 8. **Offline is honest and quiet.** Report the pending count, attempt
    nothing, leave backoff untouched. Online means HTTPS reachability, not the
-   sync channel being connected.
+   sync channel being connected. The minute tick does not pass offline: a
+   change to the work asks for its own pass (a file's news, a sync attempt, a
+   passage kept), which counts it, and the way back online calls `trigger`.
+   A download that cannot fit in the space the device has free
+   (`LocalFiles.freeBytes`) is not fetched either: it fails at once
+   (`NoRoomError`) and waits on rule 5's ladder, since on a phone its bytes
+   came before the write failed, at every try.
 9. **Local file index.** One directory listing at startup, additive after.
+   A phone lists names alone, so a launch does not wait on thousands of
+   files; their sizes are read just after, and nothing is freed until then.
    The on-disk path is a pure function of the hash; no table maps names to
    paths. A missing local file is simply absent from the upload list and
    surfaces as a visible pending count, never an error state.
@@ -77,13 +91,13 @@ below was earned in production there.
     (`docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md`).
     A book's download button keeps each of its passages, in one write
     (`docs/decisions/2026-11-20-a-book-has-its-own-download-button.md`), as
-    a passage's own button keeps one: with its reference material (study
-    guide files, reference audio), which follows every kept passage
-    (`referenceUnits`). A passage is "on this device" only once its
+    a passage's own button keeps one: with the reference material its choice
+    includes (`docs/reference-material.md`, What a download includes),
+    which follows every kept passage (`referenceUnits`). A passage is "on this device" only once its
     recordings, study guide files and reference audio are here; reference
     audio is worked out per passage from what the device holds, offline too
-    (`sources/referenceCounts.ts`), and a chapter that cannot come (no room
-    left in the 1 GB kept for reference audio, or not downloadable now) is
+    (`sync/referenceCounts.ts`), and a chapter that cannot come (no room
+    left above what recording keeps, or not downloadable now) is
     named on the passage's line instead of keeping it amber, as a study file
     its source refuses is. A chapter whose connection dropped (its link got
     no answer in time, or its download stopped coming) is still to come:
@@ -91,7 +105,8 @@ below was earned in production there.
     later (`sources/passRunner.ts`); after three drops in a session it
     cannot come until the app restarts. It says first how much its recordings are
     (`offlineCost`, on its button and in the sheet that asks before it runs;
-    reference material's size is not known before it comes), and does not
+    the sheet lists the reference material by type, each with its size and
+    a switch), and does not
     run when that would not fit in what is free above the 500 MB kept for
     recording (`BlobStore.roomBytes`) and what the device would free by
     itself (`freeable`), since kept files are never
@@ -104,7 +119,7 @@ below was earned in production there.
     works across rewrites.
 
 Cache eviction (closing a v2 gap): the device keeps 500 MB free for
-recording and caps the blob cache at 2 GB. Only files core `evictableBlobs`
+recording and caps the blob cache at 2 GB. Only files core `evictableOf`
 names may go: referenced by this language, confirmed intact on the server,
 outside the offline scope, and not upload work. Unsynced recordings, kept
 units, and other languages' files are never touched. Downloads land in a
@@ -120,13 +135,26 @@ device is short of the 500 MB kept for recording or when such files come to
 more than 256 MB, oldest first. Each language saves the list of files its
 kept passages need once that list is whole (`wishListWhole`), and a file any
 list names stays; a file from before the phone first saved such lists is
-never cleared. Reference audio has its own 1 GB share (`SOURCE_CACHE_BYTES`,
-`sources/offline.ts`).
+never cleared. Reference audio has no share of its own (it had 1 GB until 2026-12-11): a
+chapter a kept passage's choice includes comes while the device has room
+above what recording keeps (`BlobStore.roomBytes`), stays while any kept
+passage on the phone wants it, and is freed when the person takes it out of
+what they keep (`askToFree`, `sources/offline.ts`).
+
+A kept passage's guide files in the blob store (a team's guide's, and LangQuest's copies of
+FIA's) are the list `guideFilesAhead` keeps by passage. Since 2026-12-11
+(`docs/offline-content-plan.md` section 8) that list also holds, where the passage's download
+includes them: its films' phone copies and still pictures, the recordings of the key words
+linked to its chapters, LangQuest's copies of the pictures on its chapters, and, under a name
+of their own, the recordings of the organization's shared key words the language links to
+(`docs/reference-material.md`, What comes with a kept passage that no guide names). All are
+fetched from the organization's files (`<org>/_org/<hash>.<ext>`, LangQuest's copy where the
+organization has none), and Share nearby keeps and passes them as files a kept passage needs.
 
 Files from a teammate's phone (since 2026-11-07): files that came from a
 teammate's phone over a nearby link (`docs/nearby-sync-plan.md` 5.6) are
 marked in the file ledger, and when space runs short they go in three
-levels: first the files `evictableBlobs` names, as above; then, only once
+levels: first the files `evictableOf` names, as above; then, only once
 those cannot free enough, marked files outside the offline scope (a marked
 file no reference names first, then backups, then files open for review,
 the most known copies first); never this person's own unsynced recordings,

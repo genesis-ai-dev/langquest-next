@@ -74,3 +74,12 @@ files, the 14-day window renewed) is a meeting, turned on with its own switch
 and off ten minutes after the last transfer. What is "still different, on
 purpose" is now the difference between Automatically and a meeting
 (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): what was still different on purpose is a
+tapped share's now, not a meeting's: the hotspot and an iPhone joining an
+Android's Wi-Fi for a teammate a person tapped for, and the 14-day window
+renewed by that tap; the switch offers taps. The switch keeps the screen on
+while it shares or a card waits, never below a fifth of the battery, and its
+limit on files is set by the battery, not only by the charger; Local Network
+is asked when the switch is turned on
+(docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

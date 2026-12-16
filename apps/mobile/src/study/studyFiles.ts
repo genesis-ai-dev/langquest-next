@@ -260,19 +260,27 @@ export function keepUntilMoved(addresses: () => Iterable<string>): void {
   movingSoon = addresses;
 }
 
-/** The files a kept passage's guide names by hash, counted with its study files (guideFilesAhead.ts tells them). */
-let storedCounts: ((unitId: string) => { here: number; total: number }) | null = null;
-export function countStoredStudyFiles(counts: (unitId: string) => { here: number; total: number }): void {
+/**
+ * The types of the download's list a kept passage's study files belong to (docs/offline-content-plan.md section 3): a
+ * guide's pictures and step recordings, the key words' recordings and pictures on verses, and films.
+ */
+export type StudyType = 'guides' | 'helps' | 'videos';
+export type StudyTypeCounts = Record<StudyType, { here: number; total: number }>;
+export const noStudyCounts = (): StudyTypeCounts => ({ guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } });
+
+/** The files a kept passage's guide names by hash, counted with its study files by type (guideFilesAhead.ts tells them). */
+let storedCounts: ((unitId: string) => StudyTypeCounts) | null = null;
+export function countStoredStudyFiles(counts: (unitId: string) => StudyTypeCounts): void {
   storedCounts = counts;
   changed();
 }
 
 /**
  * How many of a passage's study files are here: those named by address, and those a team's own
- * guide names by hash (2026-11-24 review, item 20). `total` 0 when it has no guide or its guide is
- * not known yet.
+ * guide names by hash (2026-11-24 review, item 20), in all and by type (`by`): those named by address are
+ * its guide's. `total` 0 when it has no guide or its guide is not known yet.
  */
-export function studyCounts(unitId: string): { here: number; total: number; refused: number } {
+export function studyCounts(unitId: string): { here: number; total: number; refused: number; by: StudyTypeCounts } {
   const urls = wanted.get(unitId) ?? [];
   let here = 0;
   let refused = 0;
@@ -280,9 +288,11 @@ export function studyCounts(unitId: string): { here: number; total: number; refu
     if (hasStudyFile(url)) here++;
     else if (refusedAt.has(url)) refused++;
   }
-  const stored = storedCounts?.(unitId) ?? { here: 0, total: 0 };
+  const by = storedCounts?.(unitId) ?? noStudyCounts();
   // A file its source refused is not counted as one to come: no wait will bring it (`refused` says how many).
-  return { here: here + stored.here, total: urls.length - refused + stored.total, refused };
+  by.guides = { here: by.guides.here + here, total: by.guides.total + urls.length - refused };
+  const all = Object.values(by).reduce((n, c) => ({ here: n.here + c.here, total: n.total + c.total }), { here: 0, total: 0 });
+  return { ...all, refused, by };
 }
 
 /**
@@ -296,10 +306,6 @@ export function studyCounts(unitId: string): { here: number; total: number; refu
 export function refusedBy(e: unknown): boolean {
   const status = Number(/response has status:? (\d{3})/.exec(e instanceof Error ? e.message : String(e))?.[1]);
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
-}
-
-export function studyWanted(): ReadonlyMap<string, string[]> {
-  return wanted;
 }
 
 /**
@@ -540,7 +546,9 @@ export const studyFolder = {
   /** Addresses their source refused, and when; and those that failed otherwise. For a teammate's word (nearbyStudyFiles.native.ts). */
   refused: refusedAt, failed: failedAt, saveRefused,
   /** Does the wish list name every file this language's kept passages need (`setStudyWanted`'s `complete`)? */
-  whole: () => whole
+  whole: () => whole,
+  /** The language whose transfers a fetch is tallied under (`timedTransfer`), when one is open. */
+  tallyAs: () => tallyAs
 };
 
 /** Bumped on every change, for `useSyncExternalStore`. */

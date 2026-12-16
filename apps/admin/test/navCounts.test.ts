@@ -18,7 +18,7 @@ const H = 3_600_000;
 
 describe("each page's count of lines, as the watch keeps it", () => {
   it('shows a resolved line again exactly when the page does', () => {
-    const cases: [string, object][] = [
+    const cases: [string, Parameters<typeof resolveShows>[1]][] = [
       ['watch', { line: 'x', level: 'watch', at: new Date(NOW - H).toISOString() }],
       ['problem', { line: 'x', level: 'watch', at: new Date(NOW - H).toISOString() }],
       ['watch', { line: 'x', level: 'problem', at: new Date(NOW - H).toISOString() }],

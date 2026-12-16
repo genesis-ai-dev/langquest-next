@@ -14,7 +14,7 @@ import { txt } from '../ui/textStyles';
 import { stepLine } from '../study/studyText';
 import type { StudyStepStatus } from '../study/progress';
 import { NotesUnder } from './notesOn';
-import { firstName } from './notesModel';
+import { firstName } from '../ui/people';
 import { C, radius, space } from '../ui/theme';
 
 /** A key word as the translator left it: their word, their note on it for this version, their recording of it. */

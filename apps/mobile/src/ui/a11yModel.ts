@@ -1,8 +1,8 @@
 /** React Native's accessibilityState, written out so this stays pure (no platform import). */
-export interface AccessibilityState { disabled?: boolean; selected?: boolean; checked?: boolean | 'mixed'; busy?: boolean; expanded?: boolean }
+interface AccessibilityState { disabled?: boolean; selected?: boolean; checked?: boolean | 'mixed'; busy?: boolean; expanded?: boolean }
 
 /** What a control's state adds: React Native's own, and the aria-* words the web reads. */
-export interface A11yStateProps {
+interface A11yStateProps {
   accessibilityState?: AccessibilityState;
   'aria-checked'?: boolean | 'mixed';
   'aria-expanded'?: boolean;

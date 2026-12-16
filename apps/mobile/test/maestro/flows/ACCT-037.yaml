@@ -24,8 +24,14 @@ tags:
     visible:
       id: "me-account"
     timeout: 20000
+# The build line under Sign out in view: Sign out is then above the page's
+# foot, clear of the down arrow, which takes a tap at the foot and scrolls
+# instead (MoreBelow.tsx). Not centred: Sign out is the page's last row and
+# can never reach the middle, and a centring scroll gave up with it in plain
+# view (iPhone, run of 2026-12-10).
 - scrollUntilVisible:
-    element: "Sign out"
+    element:
+      id: "running-build"
     direction: DOWN
     timeout: 20000
 - tapOn: "Sign out"
@@ -49,7 +55,8 @@ tags:
       id: "tab-me"
     timeout: 20000
 - scrollUntilVisible:
-    element: "Sign out"
+    element:
+      id: "running-build"
     direction: DOWN
     timeout: 20000
 - tapOn: "Sign out"

@@ -42,14 +42,15 @@ below is the contract they satisfy; a Workers front end can wrap them later.
 
 - Every call ends, since 2026-11-26
   (`docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md`).
-  On a phone, a request that has no full answer, body included, after 2
-  minutes fails as offline and is stopped
-  (`apps/mobile/src/server/sessionSafeFetch.ts`, `answerWithin`); a file the
-  web sends whole gets 2 minutes and 1 second per 4 KB. When the network
+  On a phone, a request fails as offline and is stopped once nothing has come
+  for 2 minutes (`apps/mobile/src/server/sessionSafeFetch.ts`,
+  `answerWithin`): no answer, or no more of one, which may take up to 19
+  minutes to come whole. What a request sends adds 1 second per 4 KB, and a
+  push sends at most 64 KB of events at once (`PUSH_BATCH_BYTES`). When the network
   goes or comes back, every request still out is stopped at once and sync
   is woken (`apps/mobile/src/sync/wake.ts`), but a sign-in renewal, which
   keeps only its limit. As a backup, a sync stops waiting for a call after
-  150 seconds (`packages/sync/src/requestLimit.ts`) and counts it on the
+  150 seconds with nothing from the server (`packages/sync/src/requestLimit.ts`) and counts it on the
   `expected` tally (`sync request`, the call, `no_answer`); the app counts
   its own 2-minute stops there too (`request stopped`, `TypeError`,
   `no_answer`), but not a stop whose limit fired over a minute late: the

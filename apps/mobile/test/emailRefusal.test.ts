@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RECIPIENT_REFUSALS, refusesRecipient } from '../../../supabase/functions/_shared/emailRefusal';
-import { resetErrorText } from '../src/account/accountText';
+import { resetErrorText } from '../src/auth/authText';
 import { t } from '../src/i18n';
 
 // The email service refuses an address that bounced or complained before, on

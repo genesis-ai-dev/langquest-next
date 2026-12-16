@@ -36,15 +36,22 @@ export function passageId(n: number): string {
   return `b${Math.floor(n / PASSAGES_PER_BOOK)}/p${n}`;
 }
 
+/** True on this share of turns; draws nothing when the share is 0, so a run without it draws what it always did. */
+function now(share: number | undefined, random: Random | undefined): boolean {
+  return (share ?? 0) > 0 && !!random?.chance(share!);
+}
+
 /**
  * Sets the language up: the flow and every passage, the way a template
  * does, in one batch. As a moderator (`redactShare` above 0) it then takes
  * notes out of the record as it goes, one on that share of its turns, the
- * way acting on a report does (decision 48).
+ * way acting on a report does (decision 48). With `churn` it hides a
+ * passage on that share of its turns, and shows it again on a later one.
  */
-export function coordinator(passages: number, o: { redactShare?: number; random?: Random } = {}): Persona {
+export function coordinator(passages: number, o: { redactShare?: number; churn?: number; random?: Random } = {}): Persona {
   let done = false;
   const notes: string[] = [];
+  const hidden: string[] = [];
   return {
     role: 'coordinator',
     observe: (e) => {
@@ -52,9 +59,13 @@ export function coordinator(passages: number, o: { redactShare?: number; random?
     },
     next: () => {
       if (done) {
-        const share = o.redactShare ?? 0;
-        if (share <= 0 || notes.length === 0 || !o.random?.chance(share)) return null;
-        return [{ type: 'v1.Redacted', payload: { eventId: notes.shift()!, reason: 'reported' } }];
+        if (notes.length > 0 && now(o.redactShare, o.random)) return [{ type: 'v1.Redacted', payload: { eventId: notes.shift()!, reason: 'reported' } }];
+        if (!now(o.churn, o.random)) return null;
+        // Shown again, or another one hidden.
+        if (hidden.length > 0 && o.random!.chance(0.5)) return [{ type: 'v1.UnitHidden', payload: { unitId: hidden.shift()!, hidden: false } }];
+        const unitId = passageId(o.random!.int(0, passages - 1));
+        if (!hidden.includes(unitId)) hidden.push(unitId);
+        return [{ type: 'v1.UnitHidden', payload: { unitId, hidden: true } }];
       }
       done = true;
       const action: Action = [{ type: 'v1.FlowSelected', payload: { flowId: FLOW_ID, name: 'Standard Bible Flow' } }];
@@ -73,13 +84,16 @@ export function coordinator(passages: number, o: { redactShare?: number; random?
 /**
  * Records the passages assigned to them (every `of`-th, from `index`) once
  * they are on the phone, and records again when the latest version is sent
- * back. Each version is a few cards, composed and submitted.
+ * back. Each version is a few cards, composed and submitted. With `churn`,
+ * on that share of its turns it archives a version it replaced.
  */
-export function translator(o: { actorId: string; index: number; of: number; random: Random }): Persona {
+export function translator(o: { actorId: string; index: number; of: number; random: Random; churn?: number }): Persona {
   const todo: string[] = [];
   const revise = new Set<string>();
   const latest = new Map<string, string>();
   const unitOf = new Map<string, string>();
+  /** Versions this person replaced with a newer one and has not archived. */
+  const replaced: string[] = [];
   let takes = 0;
   return {
     role: 'translator',
@@ -93,12 +107,14 @@ export function translator(o: { actorId: string; index: number; of: number; rand
       }
     },
     next() {
+      if (replaced.length > 0 && now(o.churn, o.random)) return [{ type: 'v1.TakeArchived', payload: { takeId: replaced.shift()! } }];
       const unit = revise.values().next().value ?? todo.shift();
       if (!unit) return null;
       revise.delete(unit);
       const takeId = newCommandId(o.actorId, `take${++takes}-${o.random.int(0, 1e9)}`);
       const cards = Array.from({ length: o.random.int(2, 4) }, () => ({ hash: o.random.hash(), durationMs: o.random.int(3_000, 12_000) }));
       const parentTakeId = latest.get(unit) ?? null;
+      if (parentTakeId && (o.churn ?? 0) > 0) replaced.push(parentTakeId);
       latest.set(unit, takeId);
       unitOf.set(takeId, unit);
       return [
@@ -112,13 +128,18 @@ export function translator(o: { actorId: string; index: number; of: number; rand
 
 /**
  * Reviews submitted versions for one review kind as they reach the phone,
- * sending some back, and sometimes leaves a note on the version.
+ * sending some back, and sometimes leaves a note on the version. With
+ * `churn`, on that share of its turns it takes back its last review (and
+ * reviews that version again later) or its last note.
  */
-export function reviewer(o: { actorId: string; kindId: string; random: Random; sendBackRate?: number; noteRate?: number }): Persona {
+export function reviewer(o: { actorId: string; kindId: string; random: Random; sendBackRate?: number; noteRate?: number; churn?: number }): Persona {
   const queue: string[] = [];
   const queued = new Set<string>();
   const unitOf = new Map<string, string>();
   const cardsOf = new Map<string, string[]>();
+  /** This person's reviews and notes that still stand, newest last. */
+  const given: { reviewId: string; takeId: string }[] = [];
+  const notes: string[] = [];
   let reviews = 0;
   return {
     role: 'reviewer',
@@ -134,6 +155,12 @@ export function reviewer(o: { actorId: string; kindId: string; random: Random; s
     // A version waiting for review is one to keep on the phone.
     wants: () => queue.map((takeId) => unitOf.get(takeId)).filter((u): u is string => !!u),
     next(phone) {
+      if ((given.length > 0 || notes.length > 0) && now(o.churn, o.random)) {
+        if (notes.length > 0 && (given.length === 0 || o.random.chance(0.5))) return [{ type: 'v1.NoteWithdrawn', payload: { noteId: notes.pop()! } }];
+        const back = given.pop()!;
+        queue.push(back.takeId);
+        return [{ type: 'v1.ReviewWithdrawn', payload: { reviewId: back.reviewId } }];
+      }
       // Nobody reviews what they cannot hear: the first waiting version whose audio is here.
       const i = queue.findIndex((takeId) => !phone || phone.hasAudio(cardsOf.get(takeId) ?? []));
       if (i < 0) return null;
@@ -141,9 +168,11 @@ export function reviewer(o: { actorId: string; kindId: string; random: Random; s
       const id = newCommandId(o.actorId, `review${++reviews}`);
       const outcome = o.random.chance(o.sendBackRate ?? 0.3) ? 'needs_changes' : 'looks_good';
       const action: Action = [{ type: 'v1.ReviewRecorded', payload: { reviewId: id, takeId, kindId: o.kindId, outcome, via: 'app' } }];
+      if ((o.churn ?? 0) > 0) given.push({ reviewId: id, takeId });
       const unitId = unitOf.get(takeId);
       if (unitId && o.random.chance(o.noteRate ?? 0.3)) {
         action.push({ type: 'v1.NoteAdded', payload: { noteId: `${id}-note`, unitId, anchor: { kind: 'version', takeId }, text: 'A note on this version.' } });
+        if ((o.churn ?? 0) > 0) notes.push(`${id}-note`);
       }
       return action;
     }

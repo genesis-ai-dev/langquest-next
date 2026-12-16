@@ -4,13 +4,14 @@ import { secureStorage } from './secureStorage';
 import { signingOutByChoice } from '../session/signOutCause';
 import { tokenSubject } from '../session/tokenModel';
 import { readLocalPerson } from './localPerson';
+import { holdsPhone } from '../session/identityModel';
 
 /** Where the session is kept on this device (sessionKey.ts), and why this build cannot reach a server, if it cannot. */
 export { SESSION_KEY, signOutHere, supabaseConfigError as serverConfigError };
 
 /**
- * Someone let in offline holds this phone (docs/nearby-sync-plan.md 14.1, 5): from the grant on,
- * no other account may sign in here, or the local person's unsent work would wait under another
+ * Someone let in offline holds this phone (docs/nearby-sync-plan.md 14.1, 5): from the grant until
+ * first contact is over, no other account may sign in here, or the local person's unsent work would wait under another
  * account's session and their copy would be read as someone else's. Only a session for their own
  * id goes on (first contact, or a helper's code made for them). Thrown before anything is asked.
  */
@@ -22,10 +23,13 @@ export class LocalPersonHere extends Error {
   }
 }
 
-/** The local person granted on this phone, if any: a leftover `asking` record holds nothing. */
+/**
+ * The local person who holds this phone, if any (`holdsPhone`): a leftover `asking` record holds
+ * nothing, nor a `done` one, whose person signs in as anyone does.
+ */
 export async function localPersonHere(): Promise<{ profileId: string; name: string } | null> {
   const p = await readLocalPerson();
-  return p && p.stage !== 'asking' ? { profileId: p.profileId, name: p.name } : null;
+  return holdsPhone(p) ? { profileId: p.profileId, name: p.name } : null;
 }
 
 async function refuseUnlessLocal(subject: string | null): Promise<void> {
@@ -109,12 +113,4 @@ export function signOutLocally(): Promise<void> {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
   });
-}
-
-/** Hold the session still (no renewal) while it is moved, and let it renew again. */
-export function pauseRenewal(): Promise<void> {
-  return supabase.auth.stopAutoRefresh();
-}
-export function resumeRenewal(): Promise<void> {
-  return supabase.auth.startAutoRefresh();
 }

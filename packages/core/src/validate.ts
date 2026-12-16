@@ -1,3 +1,4 @@
+import { contentTypeIdReads } from './contentTypes';
 import { SHOWN, type AnyEvent } from './events';
 import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
@@ -134,6 +135,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.LanguageAdded':
       return str('languageId', 'name', 'code', 'sourceCode') ??
         (/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(p['languageId'] as string) ? null : 'languageId may use letters, digits, _ and - only') ??
+        // Kept in case the pattern above changes: today it already refuses '_org', which starts with _.
+        // Stryker disable next-line StringLiteral: unreachable while the pattern above refuses ORG_STREAM (docs/testing.md, mutation)
         (p['languageId'] === ORG_STREAM ? 'languageId is reserved' : null);
     case 'v1.LanguageRenamed':
       return str('languageId', 'name');
@@ -156,6 +159,10 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('languageId') ?? bool('removed');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
+    case 'v1.OrgContentTypeOffered':
+    case 'v1.ContentTypeOffered':
+      // A plain word, of this build's types or a later one's (contentTypes.ts `contentTypeIdReads`).
+      return (contentTypeIdReads(p['type']) ? null : 'type must be a type of reference material: a short lowercase word') ?? bool('offered');
     case 'v1.OrgKeyTermFieldDefined':
       return addedField();
     case 'v1.OrgKeyTermFieldOptionSet':
@@ -232,7 +239,9 @@ export function validateEvent(e: AnyEvent): string | null {
       return (
         str('kindId', 'name') ?? optStr('description', 'usualReviewer') ??
         optBool('withholdsContext') ??
-        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy')
+        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy') ??
+        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null) ??
+        (isObject(p['produces']) && p['produces']['languoid'] !== undefined && !languoidRef(p['produces']['languoid']) ? 'produces.languoid needs a languoid id and its code' : null)
       );
     case 'v1.ReviewTeamDefined':
       return str('teamId', 'name');
@@ -280,6 +289,7 @@ export function validateEvent(e: AnyEvent): string | null {
         oneOf('outcome', ['looks_good', 'needs_changes', 'recorded']) ??
         oneOf('via', ['app', 'link', 'logged']) ??
         optStr('comment', 'commentBlobHash', 'place', 'givenBy', 'requestId') ??
+        (p['of'] === undefined || nonEmpty(p['of']) ? null : 'of must be a non-empty string') ??
         optStrRecord('answers') ?? optStrRecord('skipped') ??
         (p['people'] === undefined || (typeof p['people'] === 'number' && p['people'] >= 0) ? null : 'people must be a number') ??
         (p['artifacts'] === undefined ? null : cards('artifacts')) ??
@@ -373,6 +383,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.ReferenceLanguageAdded':
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code') ?? bool('added');
+    case 'v1.VideoDownloadsSet':
+      return oneOf('downloads', ['always', 'never', 'person']);
     case 'v1.PassageReferenceLinked':
       return str('unitId', 'itemId') ?? bool('linked');
     case 'v1.ReferencesUsed':
@@ -416,6 +428,11 @@ const nonEmpty = (v: unknown) => typeof v === 'string' && v !== '';
 
 function produces(v: unknown): boolean {
   return isObject(v) && ['what', 'into', 'action', 'checkedBy'].every((k) => nonEmpty(v[k]));
+}
+
+/** A languoid and its code (`LanguoidRef`): the code as a language linked to it goes by, ISO 639-3 or a glottocode. */
+function languoidRef(v: unknown): boolean {
+  return isObject(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
 }
 
 function guest(v: unknown): boolean {
@@ -511,7 +528,7 @@ export function idAuthor(id: string): string | null {
 const VERSE_REF = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/;
 
 /** "15:4" -> 15004, for ordering; null when it is not chapter:verse. */
-export function verseRefOrder(ref: unknown): number | null {
+function verseRefOrder(ref: unknown): number | null {
   if (typeof ref !== 'string' || !VERSE_REF.test(ref)) return null;
   const [c, v] = ref.split(':').map(Number) as [number, number];
   return c * 1000 + v;

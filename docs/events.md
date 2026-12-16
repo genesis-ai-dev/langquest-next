@@ -35,6 +35,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.ClusterNamed` | clusterId, name | register per cluster: making one and renaming it; a cluster is a name on some languages, not a level (decision 108) |
 | `v1.LanguageClusterSet` | languageId, clusterId, inCluster | register per (language, cluster): a tag, so a language may be in several clusters or none; a cluster none is in is gone (decision 108) |
 | `v1.ReferenceRecommended` | itemId, recommended | register per item; recommended to every language (decision 62) |
+| `v1.OrgContentTypeOffered` | type (a type of reference material's id: a short lowercase word), offered | register per type; the organization offers the type to its languages' phones for download, or stops; none written is offered, and a type it stops is on no language's list (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md) |
 | `v1.OrgKeyTermFieldDefined` / `v1.OrgKeyTermFieldOptionSet` / `v1.OrgKeyTermFieldShown` | fieldId, name, kind (text, choice, choices, words) / fieldId, optionId, label, removed / fieldId, shown | kind earliest wins, name a register / register per (field, choice) / register per field; a key-word field every language has, its choices, and whether it shows in every language (decision 2026-11-30-key-word-fields) |
 | `v1.OrgKeyTermDefined` / `v1.OrgKeyTermArchived` | termId, language (a code: eng, npi), term, gloss / termId, archived | language earliest wins, term and gloss registers / register per word; a key word the organization shares, which each language links its own words to (decision 2026-11-30-shared-key-words); term empty for a word that is only said, shown once it has a recording (decision 2026-12-03-shared-key-words-are-recorded) |
 | `v1.OrgKeyTermLinked` / `v1.OrgKeyTermLinkNoted` | termId, otherTermId, linked / noteId, termId, otherTermId, text | register per pair of words, either order / grow-only by note id, earliest wins; a link between two shared words in two languages, and a written note on it |
@@ -58,14 +59,14 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.BookNamesSelected` | itemId, docHash, language, names | register; the library book names (one set per language) this language uses, every name carried in; a book's own `BookNameSet` stays on top (decision 193) |
 | `v1.FlowSelected` | flowId, itemId, docHash, name | register; the selector emits kinds and `FlowStepSet` under `<flowId>/` |
 | `v1.FlowStepSet` / `v1.FlowStepRemoved` | stepId, order, kindIds[], checkpoint / stepId | register per step; removal is add-wins; kinds in one step run in parallel, a checkpoint is the only gate |
-| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? | register per kind; overrides the shipped kind of the same id |
+| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? {what, into, languoid?, action, checkedBy, from?}; `from` is the step whose newest content it is made from (none: the version; docs/decisions/2026-12-04-back-translation-in-stages.md); `languoid` {id, code} links `into` to the language list (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md) | register per kind; overrides the shipped kind of the same id |
 | `v1.ReviewTeamDefined` / `v1.ReviewTeamMemberSet` / `v1.ReviewTeamKindSet` | teamId, name / teamId, profileId, member / teamId, kindId (null = any) | register per team, per (team, profile), per team |
 | `v1.RecordingAdded` | recordingId, unitId, cards[{hash, durationMs}], kind | grow-only set; one event per id, earliest wins (decisions.md 75) |
 | `v1.TakeComposed` / `v1.TakeArchived` | takeId, unitId, cardHashes[], parentTakeId / takeId | grow-only set, one event per id, earliest wins (decisions.md 75) / flag, add-wins |
 | `v1.TakeSelected` | unitId, takeId | register per unit |
 | `v1.TakeSubmitted` | takeId, questionSetIds? | grow-only; the first submission counts |
 | `v1.ResponseRecorded` | takeId, respondsToTakeId, note?, blobHash? | grow-only (first wins) |
-| `v1.ReviewRecorded` | reviewId, takeId, kindId, outcome (looks_good, needs_changes, recorded), via (app, link, logged), comment?, commentBlobHash?, answers?, skipped?, people?, place?, givenBy?, requestId?, artifactHashes? | grow-only (earliest wins) |
+| `v1.ReviewRecorded` | reviewId, takeId, kindId, outcome (looks_good, needs_changes, recorded), via (app, link, logged), comment?, commentBlobHash?, answers?, skipped?, people?, place?, givenBy?, requestId?, artifactHashes?, of? (the content it is about, by review id: on a back translation, the one it was made from; on feedback, the back translation to fix; docs/decisions/2026-12-04-back-translation-in-stages.md) | grow-only (earliest wins) |
 | `v1.FlowStepLinksSet` | stepId, allowed | register per step; may the step be reviewed by a shared link that counts (default: any step but a checkpoint; decision 70) |
 | `v1.CheckHelpSet` | kindId, itemId or materialId, linked | register per (kind, help); a note, guide or Bible linked to a check, which its reviewers see first (decision 91) |
 | `v1.CheckShowsSet` | kindId (a check, or `record`), what (bibleAudio, bibleText, guideAudio, guideText, terms, notes, earlier, dictionary), shown, from? (a step, for notes and earlier) | register per (kind, what); what a step puts on the screen of whoever does it, everything by default, nothing at a kind that withholds context (decision 130) |
@@ -87,6 +88,8 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.ReferenceSet` | itemId, state (recommended, hidden, inherit) | register per item; the language's say on a library item (decision 62) |
 | `v1.ReferenceLanguageSet` | language | register; the language the team's reference material is in, before which `sourceCode` stands (decision 84) |
 | `v1.ReferenceLanguageAdded` | language, added | register per language; another language the team's reference material may be in, beside the main one (decision 130) |
+| `v1.VideoDownloadsSet` | downloads (always, never, person) | register; whether the team's phones download videos with the passages they keep. The app no longer writes it: `v1.ContentTypeOffered` for `videos` takes its place, and until a language writes that, `always` and `person` read as videos offered and `never` or none as not (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended 2026-12-11) |
+| `v1.ContentTypeOffered` | type (a type of reference material's id: a short lowercase word), offered | register per type; the language offers the type to its team's phones for download, or stops: it narrows what the organization offers (`v1.OrgContentTypeOffered`) and cannot widen it; none written is offered, except videos (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md) |
 | `v1.PassageReferenceLinked` | unitId, itemId, linked | register per (unit, item) |
 | `v1.ReferencesUsed` | unitId, takeId? or reviewId?, items[] | grow-only |
 | `v1.BlobStored` / `v1.BlobInvalidated` | hash, size / hash, reason | register per hash (LWW by clock); server-only. On the organization stream, the organization's own files (`OrgState.files`). |
@@ -98,7 +101,11 @@ when the databases were reset (decision 63); nothing older survives.
 
 **Person stream** (org `_person`, `streamId` the profile id; written only by
 `record_user_event`): `v1.TermsAccepted`, `v1.VisionSeen`,
-`v1.WalkthroughDone`.
+`v1.WalkthroughDone`, and `v1.LanguagesKnownSet` with `languages` (at most
+20 codes, ISO 639 or glottocodes): register, the latest `server_seq` wins;
+the languages the person knows, which `get_user_state` gives back as
+`languagesKnown`
+(docs/decisions/2026-12-04-each-person-sees-their-languages-first.md).
 
 Smells to catch in review:
 
@@ -119,8 +126,24 @@ shape already in the catalog needs no decision; a new merge shape does
 A new event type needs, in the same change:
 
 - a type in `events.ts` (or `record.ts`) and its row in the catalog above;
-- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in the
-  SQL `validate_payload` and `event_privilege` (a new migration);
+- a case in `reducer.ts`, a case in `validate.ts`, and the same rule in SQL,
+  in a new migration that restates only the event's family:
+  `_validate_payload_<family>` and `_event_privilege_<family>` (org,
+  languages, key_terms, library, passages, flow, recordings, reviews,
+  reference, files and log, first written in
+  `20261210091800_validation_by_event_family.sql`), each copied from the
+  newest migration that defines it. If the event belongs on the
+  organization stream, creates an entity (core `entityKeyOf`) or names a
+  file (core `filesNamedBy`), the same goes for its family's
+  `_org_event_types_<family>`, `_entity_key_<family>` or
+  `_event_files_<family>` (first written in
+  `20261210143100_event_lists_by_family.sql`; a family that has none yet
+  gets one). `validate_payload`, `event_privilege`, `_org_event_types`,
+  `_entity_key` and `_event_files` hand each event to its family and name
+  no event type, so a migration never restates them for an event; a new
+  family is a new function and one line in each that needs it
+  (`scripts/sqlValidation.test.ts`,
+  `docs/decisions/2026-12-10-sql-validation-is-one-function-per-event-family.md`).
   `scripts/record-parity-sql.ts` checks the SQL against core;
 - coverage in the order-independence and idempotence tests. They generate
   permutations, so adding the event to the fixture list is enough;

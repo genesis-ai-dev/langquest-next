@@ -12,7 +12,7 @@ import { t } from '../i18n';
 import { Field, GhostBtn, Ico, IconBtn, PrimaryBtn, Sheet, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { a11yState } from '../ui/a11yModel';
-import { VoiceNote } from '../audio/voiceNote';
+import { VoiceNote } from '../recording/voiceNote';
 import type { ReviewNote } from './reviewDraft';
 import { feedbackGroups, itemLabel, type FeedbackGroup } from './feedbackModel';
 import { summaryLine, type AnchorLook } from './capture';

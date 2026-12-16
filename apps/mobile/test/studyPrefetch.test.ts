@@ -1,4 +1,4 @@
-import { lookedUp, wishListWhole } from '../src/study/prefetchModel';
+import { guideWait, lookedUp, wishListWhole } from '../src/study/prefetchModel';
 
 // A kept passage showed "On this device" before its guide had loaded, then turned amber (Carl, 2026-11-20):
 // its study files are counted as here only once its guide has been looked up, found or not (decisions.md 166).
@@ -48,6 +48,17 @@ describe('which kept passages have had their study guide looked up', () => {
   it('a language with no template needs none read, and a passage offered nothing known is not looked up', () => {
     expect([...lookedUp({ ...base, template: null, read: read('fia') })]).toEqual(['luke1', 'luke3']);
     expect([...lookedUp({ ...base, unitIds: ['luke9'], read: read('template', 'fia', 'own') })]).toEqual([]);
+  });
+});
+
+// On a slow tablet a passage showed Record alone while its guide loaded, as a passage with no guide does (Carl, 2026-12-10).
+describe('what an open passage says of a guide that is not there', () => {
+  it('that it is looking until looked up, that it needs a connection once a read failed, and nothing once it knows', () => {
+    expect(guideWait({ lookedUp: false, failed: false })).toBe('coming');
+    expect(guideWait({ lookedUp: false, failed: true })).toBe('connection');
+    expect(guideWait({ lookedUp: true, failed: false })).toBeNull();
+    // Found on this device, though something else could not be read.
+    expect(guideWait({ lookedUp: true, failed: true })).toBeNull();
   });
 });
 

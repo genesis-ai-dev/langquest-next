@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { useLibraryDocs } from '../library/useLibrary';
-import { articlesHere, dictionaryBooks } from '../reference/dictionaryModel';
+import { articlesHere, dictionaryBooks, wordLabel } from '../reference/dictionaryModel';
 import type { ArticleAt } from './DictionarySheet';
 import type { Ctx } from '../shell/ctx';
 import { Text } from '../ui/text';
@@ -52,7 +52,7 @@ export function DictionaryPane(props: { ctx: Ctx; unitId: string }) {
                 <View style={styles.words}>
                   {shown.map((a) => (
                     <HelpRow key={a.id} of="reference.dictionary.article">
-                      <WordChip label={a.w} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: d.itemId, id: a.id } })} />
+                      <WordChip label={wordLabel(a, d.dict.kind)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: d.itemId, id: a.id } })} />
                     </HelpRow>
                   ))}
                   {all !== d.itemId && articles.length > SHOWN

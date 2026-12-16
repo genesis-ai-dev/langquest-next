@@ -24,14 +24,14 @@ import { plainTitle } from './prs';
  */
 
 /** busy: on its way; wait: waits for something; bad: needs a person; live: what people get. */
-export type Tone = 'busy' | 'wait' | 'bad' | 'live';
+type Tone = 'busy' | 'wait' | 'bad' | 'live';
 
 /**
  * An over-the-air update a build takes: one published on the production
  * branch for the build's platform and runtime after the build was made. One
  * update reaches every build with that runtime, so it can show under several.
  */
-export interface UpdateCard {
+interface UpdateCard {
   id: string;
   /** The pull request whose merge published it, from the merge commit's message or GitHub; for a copy, the one on main whose change it carries. */
   pr: number | null;
@@ -59,7 +59,7 @@ export interface UpdateCard {
 }
 
 /** One build, in the stage it is in now. */
-export interface Card {
+interface Card {
   /** "build 51". */
   title: string;
   /** The store build number, when known. */
@@ -75,7 +75,7 @@ export interface Card {
   updates: UpdateCard[];
 }
 
-export interface Stage {
+interface Stage {
   id: string; title: string; cards: Card[];
   /** Why this stage cannot be seen now (its store is not connected): shown in place of "none", which would claim it is empty. */
   unseen?: string;
@@ -95,17 +95,17 @@ export interface StoreLane {
  */
 export interface StepRun { at: string; ok: boolean; action: string | null }
 
-export interface Pipeline { lanes: StoreLane[]; activeDays: number; repo: string }
+interface Pipeline { lanes: StoreLane[]; activeDays: number; repo: string }
 
 // ---- what each source answers, as the pipeline uses it ------------------------------
 
-export interface EasBuild { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; version: string | null; build: string | null; runtime: string | null }
-export interface EasSubmission { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; track: string | null; version: string | null; build: string | null }
-export interface EasUpdate { id: string; platform: 'ios' | 'android'; at: string; runtime: string | null; commit: string | null; message: string | null; rollBack: boolean }
-export interface AppleVersion { version: string; state: string; at: string | null; build: string | null }
-export interface AppleBuild { version: string | null; build: string | null; state: string; uploadedAt: string | null }
-export interface PlayRelease { name: string | null; status: string; versionCodes: string[] }
-export interface PlayTracks { internal: PlayRelease[]; production: PlayRelease[] }
+interface EasBuild { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; version: string | null; build: string | null; runtime: string | null }
+interface EasSubmission { platform: 'ios' | 'android'; status: string; at: string; doneAt: string | null; track: string | null; version: string | null; build: string | null }
+interface EasUpdate { id: string; platform: 'ios' | 'android'; at: string; runtime: string | null; commit: string | null; message: string | null; rollBack: boolean }
+interface AppleVersion { version: string; state: string; at: string | null; build: string | null }
+interface AppleBuild { version: string | null; build: string | null; state: string; uploadedAt: string | null }
+interface PlayRelease { name: string | null; status: string; versionCodes: string[] }
+interface PlayTracks { internal: PlayRelease[]; production: PlayRelease[] }
 
 export interface PipelineInputs {
   builds: EasBuild[];
@@ -308,7 +308,7 @@ export function androidLane(i: PipelineInputs): StoreLane {
 }
 
 /** What an update's message says it carries. */
-export type Named = Pick<UpdateCard, 'title' | 'copy' | 'also' | 'more'> & { pr: number };
+type Named = Pick<UpdateCard, 'title' | 'copy' | 'also' | 'more'> & { pr: number };
 
 /** A merge's line, "Merge pull request #332 from …" (a squash's list starts it with "* "), and the title on the line after. */
 const MERGE_LINE = /^(?:\* )?Merge pull request #(\d+) from \S+[^\n]*(?=(?:\r?\n\s*([^\n]+))?)/gm;
@@ -337,13 +337,13 @@ export function prFromMessage(message: string | null): Named | null {
 }
 
 /** An open pull request onto a release branch, as GitHub lists it; `failed` when its guardrails gate failed. */
-export interface OpenCopy { number: number; title: string; body: string | null; created_at: string; labels?: { name: string }[]; head?: { sha: string }; failed?: boolean }
+interface OpenCopy { number: number; title: string; body: string | null; created_at: string; labels?: { name: string }[]; head?: { sha: string }; failed?: boolean }
 
 /** What a copy waits for when the copy workflow did not let Claude run the tests (scripts/release-branches.mjs, BLOCKED_LABEL). */
-export const BLOCKED_WAIT = 'is stuck: the copy workflow refused Claude\'s commands, so Claude could not test it';
+const BLOCKED_WAIT = 'is stuck: the copy workflow refused Claude\'s commands, so Claude could not test it';
 
 /** How long a copy may stay open before it needs a person: Claude's step has an hour, the checks under one. */
-export const COPY_HOURS = 3;
+const COPY_HOURS = 3;
 
 /**
  * What a copy waits for, from its labels (scripts/release-branches.mjs):
@@ -399,7 +399,7 @@ export function pendingCopies(lane: StoreLane, open: OpenCopy[], now = Date.now(
 }
 
 /** How many updates a card lists; older ones are on EAS. */
-export const UPDATES_PER_BUILD = 3;
+const UPDATES_PER_BUILD = 3;
 
 /**
  * Each built card's updates: those published on the production branch for
@@ -435,10 +435,10 @@ export function attachUpdates(i: PipelineInputs, lanes: StoreLane[]): void {
 }
 
 /** How long a build may wait with nothing ahead of it before it is worth a look. */
-export const STUCK_HOURS = 3;
+const STUCK_HOURS = 3;
 
 /** How long the hourly step's last run counts: it runs at 7 past each hour, so an older one means the schedule missed a run. */
-export const STEP_FRESH_MIN = 90;
+const STEP_FRESH_MIN = 90;
 
 /** What a run of the step did when the review ahead was still on its way, or when it sent a build itself. */
 const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace']);
@@ -452,7 +452,7 @@ const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace']);
  * run that failed, said there was nothing to send, waits for a person, has
  * no key, gave no word, or is too old does not hold the line back.
  */
-export function stepHolds(step: StepRun | undefined, now = Date.now()): boolean {
+function stepHolds(step: StepRun | undefined, now = Date.now()): boolean {
   if (!step?.ok || !step.action || !STEP_ON_ITS_WAY.has(step.action)) return false;
   const hours = hoursAgo(step.at, now);
   return hours !== null && hours * 60 <= STEP_FRESH_MIN;
@@ -502,7 +502,7 @@ const changeName = (pr: number | null, title: string | null) => (title ? `"${pla
  * have yet, what a copy is (the same change, sent to the public build as an
  * update), why it waits, and what to do.
  */
-export function copyLine(platform: 'ios' | 'android', build: string, u: Pick<UpdateCard, 'pr' | 'title' | 'also' | 'more' | 'copy' | 'waiting'>): string {
+function copyLine(platform: 'ios' | 'android', build: string, u: Pick<UpdateCard, 'pr' | 'title' | 'also' | 'more' | 'copy' | 'waiting'>): string {
   const store = platform === 'ios' ? 'App Store' : 'Google Play';
   const phone = platform === 'ios' ? 'iPhone' : 'Android';
   const others = u.also.length + u.more;
@@ -519,7 +519,7 @@ export function pipelineFrom(i: PipelineInputs, repo = 'genesis-ai-dev/langquest
 }
 
 /** The commits of shown updates whose message did not name their pull request and title. */
-export const unnamed = (p: Pipeline, commitOf: Map<string, string>): string[] =>
+const unnamed = (p: Pipeline, commitOf: Map<string, string>): string[] =>
   [...new Set(p.lanes.flatMap((l) => l.stages.flatMap((s) => s.cards.flatMap((c) => c.updates)))
     .filter((u) => (u.pr === null || u.title === null) && u.copy === null && !u.also.length).map((u) => commitOf.get(u.id)).filter((c): c is string => !!c))];
 
@@ -595,7 +595,7 @@ export const STEP_QUERY = `query ($id: String!) {
   } }
 }`;
 
-export interface StepAnswer {
+interface StepAnswer {
   data?: { app?: { byId?: { workflows?: {
     fileName?: string | null;
     runsPaginated?: { edges?: { node?: { createdAt: string; jobs?: { key?: string | null; status: string; outputs?: Record<string, unknown> | null; updatedAt?: string | null }[] | null } | null }[] | null } | null;
@@ -616,7 +616,7 @@ export function stepRunFrom(answer: StepAnswer, file = 'app-store-review.yml', j
 
 interface Resource<A> { id: string; type?: string; attributes?: A; relationships?: Record<string, { data?: { id: string; type: string } | null }> }
 
-export function appleInputs(
+function appleInputs(
   versions: { data: Resource<{ versionString?: string; appVersionState?: string; appStoreState?: string; createdDate?: string }>[]; included?: Resource<{ version?: string }>[] },
   builds: { data: Resource<{ version?: string; uploadedDate?: string; processingState?: string }>[]; included?: Resource<{ version?: string }>[] }
 ): { versions: AppleVersion[]; builds: AppleBuild[] } {
@@ -642,7 +642,7 @@ export function appleInputs(
 const PLAY_API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 
 /** Play's internal and production tracks (never alpha, which holds carried builds), read in an edit that is then deleted, so nothing changes. */
-export async function playTracks(key: string, pkg: string, fetcher: typeof fetch, now = Date.now()): Promise<PlayTracks> {
+async function playTracks(key: string, pkg: string, fetcher: typeof fetch, now = Date.now()): Promise<PlayTracks> {
   const account = jsonSecret<{ client_email: string; private_key: string }>(key, 'ADMIN_GOOGLE_PLAY_KEY', ['client_email', 'private_key']);
   const headers = { authorization: `Bearer ${await googleToken(account, fetcher, now)}` };
   const base = `${PLAY_API}/${encodeURIComponent(pkg)}/edits`;
@@ -673,7 +673,7 @@ const PLAY_PAGE_REQUEST: RequestInit = {
 };
 
 /** The version people can download from Google Play, from its public page; null when the page shows none. */
-export async function playLiveVersion(pkg: string, fetcher: typeof fetch): Promise<string | null> {
+async function playLiveVersion(pkg: string, fetcher: typeof fetch): Promise<string | null> {
   const res = await fetcher(`https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=US`, { ...PLAY_PAGE_REQUEST, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Google Play's page answered ${res.status}`);
   // The page carries its data as JSON; the current version is the only string in a [[["…"]] of its own.

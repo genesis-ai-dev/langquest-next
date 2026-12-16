@@ -18,7 +18,8 @@
 import { getHeapStatistics } from 'node:v8';
 import { createClient } from '@supabase/supabase-js';
 import { runProjections, type ProjectionCounts } from './projectionWorker';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
@@ -27,7 +28,9 @@ if (!key) {
   process.exit(1);
 }
 // The job runner names the job it starts (jobsModel.ts jobEnv).
-const record = process.env['LANGQUEST_JOB'] === 'projection' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'projection' ? recordCrashes('projection', url, key, started) : noJobRuns;
 
 /** The process's peak resident size so far, in MB (Node reports it in KB). It only grows. */
 const peakRssMb = () => Math.round(process.resourceUsage().maxRSS / 1024);
@@ -41,7 +44,6 @@ let peak: { mb: number; orgId: string | null; streamId: string | null } = { mb: 
 // Named max…: diag.totals keeps the window's largest of a max field and sums every other one.
 const memory = () => ({ maxPeakRssMb: peakRssMb(), maxStartRssMb: startRssMb, maxHeapUsedMb: mb(process.memoryUsage().heapUsed), maxHeapLimitMb: mb(getHeapStatistics().heap_size_limit) });
 
-const started = Date.now();
 const counts: ProjectionCounts = { orgs: 0, projected: 0 };
 /** Every this many languages a progress line goes to the log (the container's logs in Cloudflare), ids and counts only. */
 const PROGRESS_EVERY = 25;

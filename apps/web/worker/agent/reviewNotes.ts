@@ -12,7 +12,7 @@ import {
 import { parseVoiceNote, type VoiceNote } from './voice';
 
 /** What a note is on, as a caller says it. */
-export type NoteOnInput =
+type NoteOnInput =
   /** A moment (`atMs`, from the start of the version, as a voice note's) or a part (`part`, from 1), with one of its verses ("15:20") or not. */
   | { kind: 'part'; part?: number; atMs?: number; verse?: string }
   | { kind: 'keyWord'; termId: string }
@@ -64,7 +64,7 @@ export function parseNotes(v: unknown): NoteInput[] | string | undefined {
 }
 
 /** The anchor a note goes on in the version heard, or what is wrong with it. */
-export function noteAnchorOf(state: LanguageState, version: Pick<Version, 'takeId' | 'cardHashes'>, on: NoteOnInput): NoteAnchor | string {
+function noteAnchorOf(state: LanguageState, version: Pick<Version, 'takeId' | 'cardHashes'>, on: NoteOnInput): NoteAnchor | string {
   switch (on.kind) {
     case 'part': {
       const lengths = version.cardHashes.map((h) => recordedCard(state, h)?.durationMs ?? 0);
@@ -136,7 +136,7 @@ export type NoteOnOut =
   | { kind: 'bibleVerse'; verse: string; translation?: string }
   | { kind: 'passage' };
 
-export interface NoteOut {
+interface NoteOut {
   noteId: string;
   on: NoteOnOut;
   /** The note it answers, when it is a reply. */
@@ -146,7 +146,7 @@ export interface NoteOut {
   voiceNote?: { hash: string; format: string };
 }
 
-export function noteOnOut(state: LanguageState, p: Pick<PassageState, 'versions'>, anchor: NoteAnchor): NoteOnOut {
+function noteOnOut(state: LanguageState, p: Pick<PassageState, 'versions'>, anchor: NoteAnchor): NoteOnOut {
   const part = notePart(anchor);
   if (part) {
     const at = p.versions.find((v) => v.takeId === part.takeId)?.cardHashes.indexOf(part.part) ?? -1;

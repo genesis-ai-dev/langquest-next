@@ -17,21 +17,21 @@ import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { deriveKinds } from '../i18n/coreText';
-import { Chip, ChipWrap, Ico, PrimaryBtn, QuietLinks, Screen, SectionLabel, type IconName } from '../ui/kit';
+import { Chip, ChipWrap, Ico, PrimaryBtn, QuietLinks, Screen, SectionLabel, type IconName, DashedRow, Pills, Question, QuietLink } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
-import { DashedRow, InviteCode, Pills, Question, QuietLink } from '../admin/admin';
-import { checkName, ROLE_SWITCHES, switchState } from '../admin/adminModel';
+import { InviteCode } from './InviteScanCode';
+import { checkName } from '../flows/kindsModel';
+import { ROLE_SWITCHES, switchState, plainRoleHelp } from '../roles/model';
 import { useGroupInvite } from '../admin/useGroupInvite';
 import { usePlainRoles } from '../admin/useReadySummary';
 import { shareInvite } from './shareInvite';
-import { plainRoleHelp } from '../admin/readyText';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { rowsOf } from '../checks/model';
 import { a11yState } from '../ui/a11yModel';
 
-export interface InviteScope {
+interface InviteScope {
   key: string;
   label: string;
   scope: Scope;

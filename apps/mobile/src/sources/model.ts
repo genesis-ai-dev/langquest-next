@@ -1,8 +1,8 @@
-// Sources beside the recorder, the study and the review (docs/reference-material.md):
-// which ones a passage gets, which verses it shows, what plays, and what the
-// record says was used. Pure: documents and answers in, decisions out. The
-// hooks (useSources.ts), the player (player.ts) and the reader
-// (SourceReader.tsx) do the I/O.
+// A passage's Bibles (docs/reference-material.md): which ones a passage
+// gets, which verses it shows, what plays, and what the record says was
+// used. Pure: documents and answers in, decisions out. The hooks
+// (useSources.ts), the player (player.ts), the Bible card (helps/) and the
+// explore screen's reader (SourceReader.tsx) do the I/O.
 import {
   BIBLE_BOOKS, bookIdOf, FIA_PERICOPES, libraryUnitRange, mapRange, parseRef, segmentAt, segmentsFromStarts, testamentOf, usfmOf, verseSpan,
   type RecommendationSource, type SourceDoc, type SourceBookDoc, type TimingDoc, type UsedReference, type VerseRange, type VersificationDoc
@@ -138,7 +138,7 @@ export function bookOffers(book: SourceBookDoc, chapters: number[]): { text: boo
 }
 
 /** Which testaments a Bible has text and audio for, as Bible Brain lists it or the library's facts say. */
-export interface BibleMedia {
+interface BibleMedia {
   text: { OT?: unknown; NT?: unknown };
   audio: { OT?: unknown; NT?: unknown };
 }

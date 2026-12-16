@@ -1,10 +1,10 @@
 // Each recording's bars on this phone (barsModel.ts), by the hash of its
 // audio: kept when a part is recorded, or worked out once from its file
 // (barsOfFile.ts), so a list of parts draws them without reading audio.
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
 import { packBars, unpackBars } from './barsModel';
 import { barsOfFile } from './barsOfFile';
+import { keepSound, keptSound } from './soundKept';
 
 const KEY = (hash: string) => `bars:v1:${hash}`;
 const known = new Map<string, number[] | null>();
@@ -32,7 +32,7 @@ function settle(hash: string, bars: number[] | null) {
 /** Keep `bars` for the recording `hash` (a part just recorded). */
 export function rememberBars(hash: string, bars: number[]): void {
   settle(hash, bars);
-  void AsyncStorage.setItem(KEY(hash), packBars(bars)).catch((e: unknown) => noteExpected('bars: keep', e, 'write'));
+  void keepSound(KEY(hash), packBars(bars)).catch((e: unknown) => noteExpected('bars: keep', e, 'write'));
 }
 
 /**
@@ -46,13 +46,13 @@ export function loadBars(hash: string, file: { uri: string; format: 'wav' | 'm4a
   const busy = working.get(hash);
   if (busy) return busy;
   const job = (async () => {
-    const kept = unpackBars(await AsyncStorage.getItem(KEY(hash)).catch(() => null));
+    const kept = unpackBars(await keptSound(KEY(hash)).catch(() => null));
     if (kept) return kept;
     if (!file) return null;
     const turn = reading.then(() => barsOfFile(file.uri, file.format));
     reading = turn.catch(() => undefined);
     const read = await turn.catch((e: unknown) => { noteExpected('bars: read', e, 'read'); return null; });
-    if (read) void AsyncStorage.setItem(KEY(hash), packBars(read)).catch((e: unknown) => noteExpected('bars: keep', e, 'write'));
+    if (read) void keepSound(KEY(hash), packBars(read)).catch((e: unknown) => noteExpected('bars: keep', e, 'write'));
     return read;
   })().then((bars) => {
     working.delete(hash);

@@ -8,7 +8,7 @@ import { Suspense, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import { target } from '../ui/theme';
 import { languageRemoval, orgRemoval, removedLanguages } from '@langquest-next/core';
-import { readModule, registerLoader } from '../shell/lazyModules';
+import { readModule, registerLoader } from '../ui/lazyModules';
 import type * as Banner from './OrgRemovedBanner';
 import type * as Removed from '../account/RemovedOrgs';
 import type * as Card from '../account/RemoveOrgCard';

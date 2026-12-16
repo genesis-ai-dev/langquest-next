@@ -6,8 +6,9 @@ import { savedSession } from '../session/authState';
 import { afterMiss, isPattern, isPicture, lockFor, parseLocks, parseMisses, patternSecret, takenPictures, waitLeft, type Lock, type Wrap } from '../session/lockModel';
 import { addressHash, newDataKey, openWrap, seal, unseal, withWrap, type Random } from '../session/sealModel';
 import { signingOutByChoice } from '../session/signOutCause';
-import { noteExpected } from '../diagnostics/report';
+import { reportError } from '../diagnostics/report';
 import { localPersonIs, LOCAL_PERSON_KEY, parseLocalPerson } from '../session/localPersonModel';
+import { holdsPhone } from '../session/identityModel';
 import { findKeysKey } from './nearbySecrets';
 import { secureStorage } from './secureStorage';
 import { SESSION_KEY, supabase } from './supabase';
@@ -113,7 +114,7 @@ export function rememberPassword(actorId: string, address: string, password: str
       if (before) await secureStorage.setItem(keyFor(actorId), before);
     }
     await addWrap(actorId, 'password', password, address);
-  }).catch((e: unknown) => noteExpected('remember password', e));
+  }).catch((e: unknown) => { reportError('lock: remember password', e); });
 }
 
 /**
@@ -129,7 +130,7 @@ export function rememberAddress(actorId: string, address: string): Promise<void>
     if (!lock) return;
     const hashed = addressHash(await phoneSalt(), address);
     await writeLocks(list.map((l) => (l === lock ? { ...l, address: hashed } : l)));
-  }).catch((e: unknown) => noteExpected('lock: new address', e));
+  }).catch((e: unknown) => { reportError('lock: new address', e); });
 }
 
 /**
@@ -143,7 +144,7 @@ export function signedInHere(actorId: string): Promise<void> {
     if (await secureStorage.getItem(sessionFor(actorId)) !== null) await secureStorage.removeItem(sessionFor(actorId));
     // Sealed discovery keys go with it; this sign-in reached the server, and its next certificate answer brings them back.
     if (await secureStorage.getItem(findKeysSealedFor(actorId)) !== null) await secureStorage.removeItem(findKeysSealedFor(actorId));
-  }).catch((e: unknown) => noteExpected('lock: signed in', e));
+  }).catch((e: unknown) => { reportError('lock: signed in', e); });
 }
 
 /** What this person can sign back in with on this phone; empty when they must choose a pattern first. */
@@ -288,7 +289,7 @@ export function keepLockedAfterHandOver(actorId: string, raw: string | null): Pr
     await sealUnderKey(actorId, raw);
     await secureStorage.removeItem(keyFor(actorId));
     return true;
-  }).catch((e: unknown) => { noteExpected('lock: hand-over done', e); return false; });
+  }).catch((e: unknown) => { reportError('lock: hand-over done', e); return false; });
 }
 
 /** The server ended the session a hand-over kept: no lock can bring it back, so the lock's copy goes with it. */
@@ -298,7 +299,7 @@ export function dropLockedSession(actorId: string): Promise<void> {
     await secureStorage.removeItem(sessionFor(actorId));
     await secureStorage.removeItem(findKeysSealedFor(actorId));
     await secureStorage.removeItem(keyFor(actorId));
-  }).catch((e: unknown) => noteExpected('lock: session gone', e));
+  }).catch((e: unknown) => { reportError('lock: session gone', e); });
 }
 
 export type Opened = { kind: 'ok'; actorId: string; key: string } | { kind: 'none' } | { kind: 'wrong' } | { kind: 'wait'; ms: number };
@@ -370,9 +371,9 @@ export function onUnlocked(listener: (session: Session) => void): () => void {
 export async function restoreSession(actorId: string, key: string, kept: string | null): Promise<boolean> {
   const session = await serial(async () => {
     if (await secureStorage.getItem(SESSION_KEY) !== null) throw new Error('Someone is signed in on this phone.');
-    // Someone let in offline holds this phone: nobody else comes back here until their record goes (docs/nearby-sync-plan.md 14.1, 5).
+    // Someone let in offline holds this phone: nobody else comes back here until their first contact is over (docs/nearby-sync-plan.md 14.1, 5).
     const local = parseLocalPerson(await secureStorage.getItem(LOCAL_PERSON_KEY));
-    if (local && local.stage !== 'asking' && local.profileId !== actorId) throw new Error('Someone let in offline works on this phone.');
+    if (holdsPhone(local) && local.profileId !== actorId) throw new Error('Someone let in offline works on this phone.');
     const raw = savedSession(kept) ? kept : unseal(key, await secureStorage.getItem(sessionFor(actorId)));
     const back = savedSession(raw);
     if (!raw || !back) return null;

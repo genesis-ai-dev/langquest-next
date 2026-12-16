@@ -1,5 +1,5 @@
 import type { Ctx } from '../shell/ctx';
-import { useBookDownloadWatch } from './useBookDownload';
+import { useBookDownloadsToWatch, useBookDownloadWatch } from './useBookDownload';
 
 /**
  * Book downloads, followed whatever screen is open (docs/book-download-plan.md): a download from the server moves on as
@@ -7,6 +7,10 @@ import { useBookDownloadWatch } from './useBookDownload';
  * finished. Draws nothing.
  */
 export function BookDownloadWatch(props: { ctx: Ctx }) {
+  return useBookDownloadsToWatch(props.ctx) ? <Watch ctx={props.ctx} /> : null;
+}
+
+function Watch(props: { ctx: Ctx }) {
   useBookDownloadWatch(props.ctx);
   return null;
 }

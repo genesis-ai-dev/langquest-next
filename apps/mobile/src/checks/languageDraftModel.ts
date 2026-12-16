@@ -40,7 +40,7 @@ export function draftChanged(d: LanguageDraft): boolean {
  * first (the language is added with them, so they are not the draft's to
  * send), then its own events, each later than the one before.
  */
-export function draftEvents(d: LanguageDraft): AnyEvent[] {
+function draftEvents(d: LanguageDraft): AnyEvent[] {
   const reads: EventSpec[] = d.reads.map((language, i) => (i === 0
     ? { id: `${DRAFT_LANGUAGE}:reads`, type: 'v1.ReferenceLanguageSet', payload: { language } }
     : { id: `${DRAFT_LANGUAGE}:reads:${i}`, type: 'v1.ReferenceLanguageAdded', payload: { language, added: true } }) as EventSpec);

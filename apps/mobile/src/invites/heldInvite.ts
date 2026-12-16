@@ -101,7 +101,7 @@ export function nextStep(held: HeldInvite | null, actorId: string | null, now: n
   }
 }
 
-export type DeadReason = 'expired' | 'used' | 'not_found' | 'retired';
+type DeadReason = 'expired' | 'used' | 'not_found' | 'retired';
 
 type Outcome =
   | { kind: 'joined'; orgId: string }
@@ -151,6 +151,8 @@ export interface InvitePreview {
   invitedBy?: string | null;
   group?: boolean;
   expiresAt?: string;
+  /** The organization's blue check, null for none; an older server leaves it out (decisions.md 173, amended 2026-12-10). */
+  verified?: { domain: string; grantedAt: string } | null;
 }
 
 /** Why a key cannot be used, in the words the person sees. */

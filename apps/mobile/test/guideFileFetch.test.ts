@@ -28,11 +28,12 @@ describe('when a guide file is asked for again', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('holds back a file that failed for a reason of its own for a minute', async () => {
-    const { fetchGuideFile, guideFileWaiting } = await import('../src/study/guideFileFetch');
+    const { fetchGuideFile, guideFileWaiting, GuideFileHeld } = await import('../src/study/guideFileFetch');
     fail = new Error('Download failed (404)');
     await expect(fetchGuideFile('org1', ref, store)).rejects.toThrow('404');
     expect(guideFileWaiting(ref.hash)).toBe(true);
-    await expect(fetchGuideFile('org1', ref, store)).rejects.toThrow('Not available yet');
+    // Its own class, so a screen asking meanwhile does not note the failure again (useStudyFileUri.ts).
+    await expect(fetchGuideFile('org1', ref, store)).rejects.toBeInstanceOf(GuideFileHeld);
     expect(downloads).toBe(1);
     vi.advanceTimersByTime(60_001);
     expect(guideFileWaiting(ref.hash)).toBe(false);

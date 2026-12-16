@@ -70,3 +70,69 @@ no dictionary. Caleb chose this over a dictionary only as a check's help
 more value, not a new shape. Every event already written stays valid and
 means what it did; a phone older than this keeps such an event out of its
 fold as it does any event it cannot read, and it has no pill to hide.
+
+Amended (2026-12-07, Caleb Koster): a team may have a dictionary in more
+than one language. The members of one team can know different languages
+(Caleb asked on 2026-12-07 how a single language fits "Languages I know",
+where each person sees the languages they know first), and a team
+that had only Chinese left a reviewer who knows only English with no
+dictionary. Caleb chose tick boxes over one language: the language sheet
+(`GuideLanguageSheet`) ticks a dictionary's languages, each with its
+articles and what a phone downloads (`dictionary@1` `bytes`, which the
+importer counts: its parts, its indexes and itself), and the button says the
+total; each ticked language is recommended to the team and the others hidden
+(`chooseSetLanguages`). Phones download every language ticked. The pill and
+the check's section list them, the team's reference language first. Guides,
+key words and notes keep one language a team (decisions 84 and 172).
+
+Amended (2026-12-08, Caleb Koster): the lexicons of the original words come
+in as dictionaries of kind `lexicon`, as Caleb accepted on 2026-12-07
+("lexicons are dictionaries found by original word in each verse"): UBS's
+Greek New Testament and Biblical Hebrew dictionaries (CC BY-SA 4.0, in 5 and
+6 languages), Abbott-Smith's Greek lexicon and Brown-Driver-Briggs' Hebrew
+and Aramaic lexicons (CC0, English), through the importer `aquifer-dict`.
+Each is a set of its own (its pattern). A lexicon's articles name no verses
+of their own: a passage finds its words by Aquifer's alignments of the Greek
+and Hebrew texts to the lexicon, so its index is numbered as those texts are
+(LangQuest's `org` versification, mapped to the passage's as any other).
+Every word of a verse is there, so a passage lists a lexicon's rarest words
+first (each word's count of verses, `n`), each with its first meaning (`g`,
+"ξαίνω · to comb wool"); a word is found by its meaning too, as a whole
+word. The word-by-word place in the verse is not kept: the list is a
+passage's, as an article dictionary's is.
+
+Amended (2026-12-08, Caleb Koster): the dictionary of videos comes in as a
+dictionary of kind `videos`, as Caleb asked on 2026-12-07 ("video is a
+general feature"): Bible Aquifer's Video Bible Dictionary (FIA's films, Word
+Collective, CC BY-SA 4.0; 99 films, titled in 18 languages), through the
+importer `aquifer-dict`. An article is its film (`video`: FIA's address, its
+length, and its still picture) with no words of its own. A phone does not
+keep FIA's films (26 MB a minute at 720p) but LangQuest's copies of them:
+360 lines, about 3 MB a minute, with a still picture each. A Worker cannot
+run ffmpeg, so a GitHub job (`video-copies`, `scripts/video-copies.ts`)
+makes each copy once and keeps it in the repository's public
+`video-copies` release, named by its SHA-256, with `manifest.json` naming
+the copies by the film's address; the importer copies them from there into
+LangQuest's files (`langquest/_org/<hash>.<ext>`, as for FIA's guide files)
+before it builds a language's dictionary, a dozen films a step, and the
+article names the copy (`lowHash`, `lowBytes`) and the picture (`poster`) by
+hash. Phones read them as they read a guide's files: a dictionary part is
+read for the files it names (migration 20261208190000). A film with no copy
+yet plays from FIA's address. The phone plays a film with expo-video (a
+native module, so a new store build); the browser with its own player;
+guide films now play on phones too. Whether phones keep the films is the
+admin's choice (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
+Considered: phones keeping FIA's 480p files (12 MB a minute, four times
+ours); copies made on the developer's Mac (a step a person must remember);
+Cloudflare's media transformations (a setting outside the repository, paid
+past a free amount).
+
+Amended (2026-12-14, Caleb Koster): Biblica's Key Terms (Biblica Study Notes
+Key Terms, Biblica, CC BY-SA 4.0; 551 short meanings in 12 languages, 335 in
+Dutch) come in through `aquifer-dict` but as a key-word list (`material@1` of
+kind `key_terms`, `bkt.<language>`, decision 172), not a dictionary, as this
+decision said a small list should: each term is a word, its first sentence
+the short meaning and the article its meaning, by Biblica's id. Biblica
+links no verses, so a passage shows a term when a Bible the team reads says
+it. A language with fewer than 50 terms (Tok Pisin 2, Simplified Chinese 1,
+Aquifer's catalog on 2026-12-14) gets no list until Aquifer adds more.

@@ -46,3 +46,18 @@ the rest) and then asked for it to be built and merged. The choices:
 Reverse if: GitHub's search limit or the Worker's time stops the line from
 answering in 25 seconds, or admins use the Releases page for something the
 line pushes out of view.
+
+Amended (2026-12-08, Caleb Koster): choice 4 now covers the changes only.
+Caleb asked to see which errors a red failure bar holds by hovering over it,
+and to open a more detailed view of them by clicking it. A pointer over a
+bar shows its time and each chosen kind of failure with its count, in the
+box every chart of the page uses (`pageHover.ts`, through `hvOn`); a tap on
+a bar opens the page's detail panel with each kind and its records
+(`apps/admin/src/pageReleaseLineErr.ts`). Cards, dots and each change's own
+line still show nothing on hover.
+
+Amended (2026-12-14, Caleb Koster): the failure bars behind the line take
+their height from the tallest bar on screen, not from every day read. Caleb
+saw that one old hour of over 8,800 failures kept today's 100 failures an hour
+almost flat. The heights change as the line scrolls or zooms. The overview
+above the line still shows every day read, so it keeps the tallest bar of all.

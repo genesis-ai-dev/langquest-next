@@ -2,7 +2,8 @@ import { NEARBY_RUN_START, nearbyRunReducer, type NearbyRunAction, type NearbyRu
 
 /**
  * What the one sharing room sees (useNearbyWhileOpen.native.ts), for everything that shows it: Share nearby's page, the
- * header's Share nearby button and Sync's row (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+ * header's Share nearby button and Sync's row (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md,
+ * docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
  * On a phone with no cover Share nearby runs no room of its own: its page shows this, and its Connect reaches the room
  * here (`sharingTap`). Who is in range and the session under way go as the room stops; what came across stays until
  * another language or person (`forgetSharingRun`), so the page does not empty each time the screen goes off. Also a
@@ -63,7 +64,7 @@ export function sharingTapper(tap: ((tag: string) => void) | null): void {
 
 /**
  * Connect on "A teammate may be nearby", from Share nearby's page: the room connects to this one, or (`all`, an iPhone)
- * to every one it cannot get an echo from (Carl's answer 26). Only a meeting's room offers it.
+ * to every one it cannot get an echo from (Carl's answer 26). Its card, Connect, is on Share nearby while the switch is on.
  */
 export function sharingTap(tag: string, all: boolean): void {
   tapper?.(tag);

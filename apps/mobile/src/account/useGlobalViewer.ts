@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { failureMessage, noteExpected } from '../diagnostics/report';
+import { errorCode, failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import { heardUserState } from '../nearby/nearbyFlag';
 import { userState } from '../server/account';
@@ -57,6 +57,17 @@ export function useGlobalViewer(actorId: string, signedIn: boolean): { access: G
 const NO_NAMES: Record<string, string> = {};
 
 /**
+ * What to say when a Global Viewer call failed: with no connection, to try
+ * again connected, counted as expected; anything else a reported fault with
+ * its code (`failureMessage`). One record either way.
+ */
+function shownFailure(where: string, e: unknown): string {
+  if (errorCode(e) !== 'offline') return failureMessage(where, e);
+  noteExpected(where, e);
+  return t('common.tryWhenConnected');
+}
+
+/**
  * The names of the members of an organization a Global Viewer is viewing:
  * their own directory (my_directory) holds only organizations they belong
  * to. Read once per organization opened.
@@ -93,13 +104,16 @@ export function useVerifyCode(refresh: () => Promise<void>): {
       if (!id) { setError(t('globalViewer.noAuthenticator')); return; }
       const { error: refused } = await verifyAuthenticator(id, code);
       if (refused) {
-        noteExpected('global viewer code', refused);
-        setError(codeIsWrong(refused) ? t('globalViewer.codeWrong') : failureMessage('global viewer code', refused));
+        // A wrong code is the person's to fix, not a fault: counted, never reported.
+        if (codeIsWrong(refused)) { noteExpected('global viewer code', refused); setError(t('globalViewer.codeWrong')); return; }
+        // i18n-ignore: a diagnostics label (shownFailure), never shown
+        setError(shownFailure('global viewer code', refused));
         return;
       }
       await refresh();
     } catch (e) {
-      setError(failureMessage('global viewer code', e));
+      // i18n-ignore: a diagnostics label (shownFailure), never shown
+      setError(shownFailure('global viewer code', e));
     } finally {
       setBusy(false);
     }
@@ -126,7 +140,8 @@ export function useAuthenticatorSetup(): {
       // i18n-ignore: the factor's name, kept on the server
       setStarted(await enrollAuthenticator('LangQuest'));
     } catch (e) {
-      setError(failureMessage('global viewer setup', e));
+      // i18n-ignore: a diagnostics label (shownFailure), never shown
+      setError(shownFailure('global viewer setup', e));
     } finally {
       setBusy(false);
     }
@@ -155,7 +170,8 @@ export function useViewableOrganizations(query: string): {
     const { data, error: refused } = await globalViewerOrganizations(q, ORGANIZATIONS_PAGE, after ? { name: after.name, orgId: after.org_id } : undefined);
     if (mine !== asked.current) return;
     setBusy(false);
-    if (refused) { setError(failureMessage('global viewer organizations', refused)); return; }
+    // i18n-ignore: a diagnostics label (shownFailure), never shown
+    if (refused) { setError(shownFailure('global viewer organizations', refused)); return; }
     setError('');
     const page = data ?? [];
     setRows((before) => (after ? [...(before ?? []), ...page] : page));

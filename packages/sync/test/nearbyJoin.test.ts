@@ -1,5 +1,5 @@
 import { canonicalJson, docHeadOf, HlcClock, keptVerdict, ORG_STREAM, PART_OF_KIND, putEntry, validateDoc, withOwnParts, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { nearbyDocHeadOf } from '@langquest-next/core/nearby';
+import { NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyDocHeadOf } from '@langquest-next/core/nearby';
 import {
   base64urlEncode, bytesToHex, checkChain, joinPassBody, linkText, NEARBY_NEWCOMER_MS, nearbyBytes, newcomerProfileId, revocationText, utf8Encode,
   type ChainLink, type InviteLink, type JoinPass, type RevocationList, type WorkerLink
@@ -7,7 +7,8 @@ import {
 import { FILE, PART_KINDS } from '../src/keptLanguage';
 import { admitDoc, StartingCopySender, type NearbyCopySource, type NearbyDocs, type NearbyLabel, type NearbyLabels, type StartingCopyTarget } from '../src/nearbyCopy';
 import { refusalOf, sessionDiagOf } from '../src/nearbyDiag';
-import { joinOnlyKeep, joinOnlyPort, JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbyJoinInviter, type NearbyJoinNewcomer, type NearbySessionReport } from '../src/nearbySession';
+import { joinOnlyKeep, joinOnlyPort, type NearbyJoinInviter, type NearbyJoinNewcomer } from '../src/nearbyJoinPorts';
+import { JOIN_EXCHANGE_ABILITY, NEARBY_PASS_USED_UP, type NearbyFileMoves, type NearbySessionReport } from '../src/nearbySessionTypes';
 import { LanguageSession, type LocalFiles } from '../src/languageSession';
 import { nearbyClient } from '../src/nearbyClient';
 import { nearbyFiles, type NearbyFetchFile } from '../src/nearbyFiles';
@@ -20,7 +21,7 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 import { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyPair, type MemoryFiles, type MemoryNearbyPair } from '../src/testing/memoryNearbyLink';
-import { OfflineError, type EventStore, type Transport } from '../src/types';
+import { OfflineError, type Transport } from '../src/types';
 import { LANG, NOW, ORG, signerFor, STORES, teammate, worker, type Teammate } from './nearbyFixtures';
 import { certified, newTime, record, sessionFor, settled, testPhone, type TestPhone } from './nearbyKit';
 
@@ -191,6 +192,10 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(rn.copy).toMatchObject({ whole: true });
     expect(ri.copyServed.parts).toBeGreaterThan(0);
     expect(ri.copyServed.stateRefused).toBeNull();
+    // The newcomer counts the parts it took as the inviter counts those it sent, so the two screens say the same
+    // (Carl, 2026-12-16: the newcomer's counted every message on the link, its own asks too).
+    expect(rn.copyTaken.parts).toBe(ri.copyServed.parts);
+    expect(ri.copyTaken.parts).toBe(0);
   });
 
   // Decision 240 as amended (Carl, 2026-11-24): every pass expires at its window's end, so a newcomer let in the day
@@ -287,6 +292,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const [rn, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
     expect(ri.ended).toEqual({ how: 'said', reason: 'stopped', detail: 'not let in' });
     expect(rn.join?.granted).toBe(false);
+    // The inviter's record says the No, which `stopped` alone did not (2026-12-04).
+    expect(sessionDiagOf(ri, 1, 'join')).toMatchObject({ t: { bye: 'stopped', refusal: 'said-no' }, n: { granted: 0 } });
     expect(s.granted).toEqual([]);
     expect(await s.n.p.client.holdsCopy()).toBe(false);
     expect(await s.n.org.holdsCopy()).toBe(false);
@@ -363,7 +370,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(await s.n.p.client.holdsCopy()).toBe(true);
   });
 
-  it('a QR link opens only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
+  it('a QR link opens with X25519MLKEM768, and only on the opening its pin names: another opening under the same secret gets silence and no ask', async () => {
     const qr = fakeSigner('qr');
     const secret = qr.randomBytes(16);
     const kSess = qrSessionKeyOf(qr, secret);
@@ -379,6 +386,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
       if (pinned) {
         expect(rn.join?.granted).toBe(true);
         expect(ri.ended).toEqual({ how: 'done' });
+        // The join is where a recording is worth most later: it carries the discovery key (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md).
+        expect([s.pair.sent.a.opening, s.pair.sent.b.opening]).toEqual([NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES]);
       } else {
         expect(rn.ended).toEqual({ how: 'silent' });
         expect(s.granted).toEqual([]);
@@ -445,6 +454,35 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
   });
 
   // The newcomer was left looking, beside a teammate who could never finish the copy, and was not told why.
+  // 2026-12-04: a join between two apps on other versions recorded only `bye` `protocol`, and one whose newcomer never asked
+  // in time only `stopped`.
+  it('a join between apps on other versions says so in its record, and lets nobody in', async () => {
+    const s = await setUp();
+    const send = s.pair.b.send.bind(s.pair.b);
+    s.pair.b.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, reducerVersion: p.message.reducerVersion + 1 }) : bytes);
+    };
+    const [rn] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(rn.ended).toEqual({ how: 'said', reason: 'protocol', detail: 'versions' });
+    expect(sessionDiagOf(rn, 1, 'join')).toMatchObject({ t: { mode: 'join', bye: 'protocol', copyNo: 'versions' }, n: { granted: 0 } });
+    expect(s.granted).toEqual([]);
+  });
+
+  it('an inviter whose newcomer never asks in time says no tap came', async () => {
+    const s = await setUp();
+    const send = s.pair.a.send.bind(s.pair.a);
+    s.pair.a.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      if (p.kind === 'message' && p.message.t === 'join-ask') return;
+      return send(bytes);
+    };
+    const [, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(ri.ended).toEqual({ how: 'said', reason: 'stopped', detail: 'no tap in time' });
+    expect(sessionDiagOf(ri, 1, 'join')).toMatchObject({ t: { bye: 'stopped', refusal: 'no-tap' }, n: { granted: 0 } });
+    expect(s.tapped).toEqual([]);
+  });
+
   it('a teammate on another version gives no copy, and the newcomer\'s report says that is why', async () => {
     const s = await setUp();
     let parts = 0;
@@ -525,6 +563,9 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     // The files of the work it carried and of its own unsent recording, over the same link.
     expect(s.n.p.files.here.has(unsent)).toBe(true);
     expect(s.n.p.files.here.has(carried)).toBe(true);
+    // They are backups, which come last: the newcomer said when they began, so the new phone could offer to start (2026-12-09).
+    expect(rn.files.backupsBegan).toBe(true);
+    expect(ri.files.backupsBegan).toBeUndefined();
     // The join in field diagnostics, on both phones (item 14): granted, the steps after the copy, and what the copy was.
     expect(sessionDiagOf(rn, 1, 'join')).toMatchObject({ t: { event: 'session', mode: 'join', role: 'i', end: 'done' }, n: { granted: 1, exchanged: 1, copyWhole: 1 } });
     const inviterRecord = sessionDiagOf(ri, 1, 'join');
@@ -535,15 +576,19 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
   // The review of 2026-11-24, T1 (joinParity): a phone that joined offline does what its inviter's does. After the join, the
   // newcomer holds the documents the language uses and the files they name that the inviter's phone holds, and knows each
   // came from the library, so it passes them on in turn.
-  it('after the join the newcomer holds the inviter\'s documents and the guide and key-word files they name, as library files', async () => {
+  // Carl, 2026-12-09: of the guides' files, only those of the work the inviter gave them (`keptLibrary`), and key words.
+  it('after the join the newcomer holds the inviter\'s documents, and the guide files of its work and the key-word files they name, as library files', async () => {
     server.attester = worker.attestRows;
     const s = await setUp({ inviter: { kept: true }, newcomer: { kept: true }, exchange: true });
     const fileOf = (name: string) => bytesToHex(fakeSha256(new TextEncoder().encode(`file ${name}`)));
-    const [audio, picture, word] = ['step audio', 'map', 'word audio'].map(fileOf) as [string, string, string];
+    const [audio, picture, word, other] = ['step audio', 'map', 'word audio', 'another book\'s map'].map(fileOf) as [string, string, string, string];
     const guide = {
       format: 'study@2', title: 'Clean water', links: [], deps: [],
       steps: [{ id: 's1', title: 'Listen', text: 'Water at dawn.', audio: { hash: audio, format: 'm4a' } }],
-      resources: [{ ref: 'MRK 1:1', kind: 'media', title: 'Map', media: [{ id: 'm', kind: 'map', title: 'Map', caption: '', file: { hash: picture, format: 'jpg' } }] }],
+      resources: [
+        { ref: 'MRK 1:1', kind: 'media', title: 'Map', media: [{ id: 'm', kind: 'map', title: 'Map', caption: '', file: { hash: picture, format: 'jpg' } }] },
+        { ref: 'LUK 1:1', kind: 'media', title: 'Map', media: [{ id: 'o', kind: 'map', title: 'Map', caption: '', file: { hash: other, format: 'jpg' } }] }
+      ],
       terms: []
     };
     const words = { format: 'material@1', kind: 'key_terms', title: 'Words', source: 'team', pattern: 'FIA', deps: [], terms: [{ id: 'w', term: 'water', gloss: '', audio: { hash: word, format: 'm4a' } }] };
@@ -566,7 +611,9 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     };
     const inviterDocs = shelfDocs([guide, words]);
     const newcomerDocs = shelfDocs([]);
-    const origins = { inviter: new Set([audio, picture, word]), newcomer: new Set<string>() };
+    const origins = { inviter: new Set([audio, picture, word, other]), newcomer: new Set<string>() };
+    // Whether the newcomer took what the inviter offered as its work's (`join-work-set`), each time it asked.
+    const newcomerAsked: boolean[] = [];
     const withLibraryFiles = (p: TestPhone, mine: Set<string>) => {
       const at = (x: string) => `${p.who.deviceId}/${x}`;
       // As the language's file moves do: a file no recording of this language names is not served as one.
@@ -575,14 +622,14 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
       p.files.serveFile = async (f) => (named(f.hash) ? serveFile(f) : { no: 'not-referenced' });
       p.files.reference = {
         held: async (hashes) => hashes.filter((x) => p.files.here.has(x) && s.shelf.has(at(x)) && mine.has(x)),
-        lacking: (files) => files.filter((f) => !p.files.here.has(f.hash)),
+        lacking: (files, o) => { if (p === s.n.p) newcomerAsked.push(o?.join === true); return files.filter((f) => !p.files.here.has(f.hash)); },
         serve: async (f) => (p.files.here.has(f.hash) && mine.has(f.hash) ? { uri: at(f.hash), size: s.shelf.get(at(f.hash))!.length } : null)
       };
       // A library file that lands is one this phone knows came from the library.
       const landed = p.files.landed.bind(p.files);
       p.files.landed = async (file, uri, size) => { await landed(file, uri, size); if (file.group === 'reference') mine.add(file.hash); };
     };
-    for (const [x, name] of [[audio, 'step audio'], [picture, 'map'], [word, 'word audio']] as const) {
+    for (const [x, name] of [[audio, 'step audio'], [picture, 'map'], [word, 'word audio'], [other, 'another book\'s map']] as const) {
       s.shelf.set(`${s.a.who.deviceId}/${x}`, new TextEncoder().encode(`file ${name}`));
       s.a.p.files.here.add(x);
     }
@@ -591,7 +638,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const inviterLibrary = { org: () => s.a.org.getState(), language: () => s.a.p.client.getState() as LanguageState, docs: inviterDocs };
     const target = { ...s.n.target, docs: newcomerDocs };
     const join = {
-      i: s.join.i,
+      i: { ...s.join.i, keptLibrary: new Set([audio, picture]) },
       n: {
         ...s.join.n, target,
         exchange: {
@@ -617,8 +664,15 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     // The files they name, over the same link, each kept as a library file it may pass on.
     for (const x of [audio, picture, word]) expect(s.n.p.files.here.has(x)).toBe(true);
     expect(origins.newcomer).toEqual(new Set([audio, picture, word]));
-    expect(rn.libraryFiles).toMatchObject({ got: 3 });
-    expect(ri.libraryFiles).toMatchObject({ served: 3 });
+    // Not another book's: the inviter did not offer it.
+    expect(s.n.p.files.here.has(other)).toBe(false);
+    expect(newcomerAsked).toEqual([true]);
+    expect(rn.libraryFiles).toMatchObject({ got: 3, theirs: 3 });
+    expect(ri.libraryFiles).toMatchObject({ served: 3, held: 3 });
+    // Carl, 2026-12-16: the inviter's list named only the newcomer's work, so the newcomer keeps no record of what that
+    // phone holds; kept, a download's list from it said "Not on" its phone for every other book's guides.
+    expect(await s.n.p.keep.libraryHeld!()).toEqual([]);
+    expect((await s.a.p.keep.libraryHeld!()).map((l) => l.key)).toEqual([s.n.who.key]);
   });
 
   // How the app runs it (nearbyJoin.android.ts `ownLanguage`): after the copy the newcomer opens its language as the app does,
@@ -899,6 +953,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(ro.join?.granted).toBe(false);
     expect(rio.join?.refused).toBe(NEARBY_PASS_USED_UP);
     expect(rio.ended).toMatchObject({ how: 'said', reason: 'stopped' });
+    expect(sessionDiagOf(rio, 1, 'join').t).toMatchObject({ bye: 'stopped', refusal: 'used-up' });
     expect(ro.ended).toMatchObject({ how: 'heard', reason: 'stopped' });
     expect(s.tapped.length).toBe(tapsBefore);
     expect(typesOf(third.sent.b.frames)).not.toContain('join-grant');

@@ -12,7 +12,7 @@ const id = (code: string) => LANGUOIDS.find((l) => l.code === code)!.id;
 
 describe('the languoid of an imported item', () => {
   it('files a source code under the code the world list uses', () => {
-    expect(['zht', 'zhs', 'nep', 'swa', 'ZHO', 'eng', 'hin'].map(languoidCode)).toEqual(['cmn', 'cmn', 'npi', 'swh', 'cmn', 'eng', 'hin']);
+    expect(['zht', 'zhs', 'nep', 'swa', 'ZHO', 'cug', 'eng', 'hin'].map(languoidCode)).toEqual(['cmn', 'cmn', 'npi', 'swh', 'cmn', 'cnq', 'eng', 'hin']);
   });
 
   it('finds every code in one read, by the code as given', async () => {

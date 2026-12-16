@@ -112,9 +112,9 @@ export interface LedgerEntry {
 }
 
 /** What the import has said about another fact, as of this point in the pass. */
-export type Look = (key: string) => LedgerEntry | undefined;
+type Look = (key: string) => LedgerEntry | undefined;
 
-export interface Reconciled {
+interface Reconciled {
   events: AnyEvent[];
   /** The ledger entries to save once their events are accepted, by key. */
   entries: Map<string, LedgerEntry>;
@@ -250,7 +250,7 @@ export function reconcile(facts: readonly Fact[], ledger: ReadonlyMap<string, Le
 }
 
 /** A stable digest of what a fact says: its events' types and payloads, keys sorted. */
-export function digestOf(said: readonly Said[]): string {
+function digestOf(said: readonly Said[]): string {
   return hash53(canonical(comparedOf(said)));
 }
 
@@ -259,7 +259,7 @@ export function comparedOf(said: readonly Said[]): unknown {
   return said.map((s) => [s.type, s.actorId ?? null, s.payload]);
 }
 
-export function canonical(value: unknown): string {
+function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   const o = value as Record<string, unknown>;

@@ -32,3 +32,13 @@ describe('a control says its state on the web too (UI audit, finding 21)', () =>
     expect(bare).toEqual([]);
   });
 });
+
+describe('a download button sits beside its row, never inside it (LAN-158, LAN-423)', () => {
+  // A Row's `right` is drawn inside the row's own button: a button there is a button in a button,
+  // which a screen reader reads as one and axe fails (nested-interactive). `action` puts it beside the row.
+  it('no Row gets a download button as its right', () => {
+    const inside = files(SRC).flatMap((f) => readFileSync(f, 'utf8').split('\n')
+      .flatMap((line, i) => (/\bright(=\{|:\s*)\(?\s*<(DownloadButton|PassageSaveButton|SectionDownload)\b/.test(line) ? [`${relative(SRC, f)}:${i + 1}`] : [])));
+    expect(inside).toEqual([]);
+  });
+});

@@ -383,19 +383,19 @@ const WINDOW = (() => {
 const WNORM = 1 / ((N * N) / (2 * H));
 
 /** Called every so many frames, so a phone's screen keeps drawing while a long part is worked through. */
-export type Pause = () => Promise<void>;
+type Pause = () => Promise<void>;
 const PAUSE_EVERY = 100;
 
 // ---- the model, a stretch at a time ----------------------------------------------------
 
 /** Frames the model hears at once at most, the frames it hears before a stretch to settle, and the frames two stretches cross over. */
-export const MODEL_RUN = { frames: 1000, settle: 300, cross: 100 } as const;
+const MODEL_RUN = { frames: 1000, settle: 300, cross: 100 } as const;
 
 /**
  * One run of the model: frames `from` to `to` go in; frames from `keep` on
  * are used, the first `cross` of them faded in over the run before.
  */
-export interface ModelRun { from: number; to: number; keep: number; cross: number }
+interface ModelRun { from: number; to: number; keep: number; cross: number }
 
 /** How a part is cut into runs: MODEL_RUN, or another cut in the tests. */
 export interface RunCut { frames: number; settle: number; cross: number }
@@ -412,7 +412,7 @@ export function modelRuns(frames: number, cut: RunCut = MODEL_RUN): ModelRun[] {
 }
 
 /** What the model says for `n` frames: a gain per band, [1, 1, n, 32], and the filter, [1, 5, n, 96, 2]. */
-export interface ModelAnswer { mask: Float32Array; coefs: Float32Array }
+interface ModelAnswer { mask: Float32Array; coefs: Float32Array }
 
 /** The network itself, run where the platform can: a run's features in ([1, 1, n, 32] and [1, 2, n, 96], real parts then imaginary), its answer out. */
 export type DeepFilterNet = (erb: Float32Array, spec: Float32Array, frames: number) => Promise<ModelAnswer>;
@@ -587,7 +587,7 @@ export function mix(x: Float32Array, y: Float32Array, gain: number): Float32Arra
  * the sums of x*x, x*y and y*y, x the part as recorded and y the cleaned
  * sound. A mix's square is a sum of these three.
  */
-export interface SliceSums { n: number[]; xx: number[]; xy: number[]; yy: number[] }
+interface SliceSums { n: number[]; xx: number[]; xy: number[]; yy: number[] }
 
 export function emptySums(count: number): SliceSums {
   const n = new Array<number>(count).fill(0);

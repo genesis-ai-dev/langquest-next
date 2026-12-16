@@ -17,20 +17,26 @@ let asked = '';
 /**
  * Read the names in `language`: what this phone kept, then the server's.
  * English is what items are published in, so it reads nothing. Offline the
- * kept names stay, and the next start asks again.
+ * kept names stay, and the next start asks again. Without a server session
+ * (a new phone before sign-in, or after sign-out) only the kept names are
+ * read: the server refuses anyone not signed in (`sign in required`), and
+ * the call comes again once the session does (2026-12-16: every
+ * `library labels` fault was that refusal).
  */
-export async function loadLabels(orgId: string, language: string): Promise<void> {
+export async function loadLabels(orgId: string, language: string, signedIn = true): Promise<void> {
   if (language === 'eng' || asked === `${orgId}:${language}`) return;
-  asked = `${orgId}:${language}`;
+  if (signedIn) asked = `${orgId}:${language}`;
   try {
     const kept = await readKeptLabels(language);
     if (kept && labelsLanguage() !== language) setLabels(language, kept);
   } catch (e) {
     noteExpected('library labels kept', e);
   }
+  if (!signedIn) return;
   try {
-    const { data, error } = await server.sharedItems('labels');
-    if (error) throw new Error(error.message);
+    const { data, error } = await server.allSharedItems('labels');
+    // The server's code goes with it, so the record says why (`42501`, not a bare `Error`).
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     const rows = ((data ?? []) as SharedItem[]).filter((r) => r.latest_hash);
     const docs = await loadDocs(orgId, rows.map((r) => r.latest_hash), { deps: false });
     const labels = labelsIn(rows.map((r) => ({ orgId: r.org_id, doc: docs.get(r.latest_hash) })), language);

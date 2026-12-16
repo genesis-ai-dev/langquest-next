@@ -39,6 +39,15 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
+/**
+ * A person's first name, for "Let Deng in" or "Reply to Tom": the first word
+ * of their name, split at any space; empty for a name of only spaces (a
+ * caller that wants the whole name then says `firstName(name) || name`).
+ */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? '';
+}
+
 /** First two letters (code points, so non-Latin scripts are not split). */
 export function initials(name: string): string {
   const letters = Array.from(name.trim()).filter((c) => c.trim() !== '');

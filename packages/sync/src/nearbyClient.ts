@@ -1,4 +1,4 @@
-import { clockCloseEnough, decodeHlc, entityKeyOf, validateEvent, type AnyEvent, type LanguageState } from '@langquest-next/core';
+import { clockCloseEnough, decodeHlc, entityKeyOf, UNDO_TARGETS, UNDO_TYPES, undoTargetOf, validateEvent, type AnyEvent, type LanguageState, type UndoType } from '@langquest-next/core';
 import {
   applyFloor, checkChain, countBatch, doorFactsOf, doorKeptReads, isCounted, NEARBY_VECTOR_MAX_RANGES, nearbyCopy, nearbyDoor, nearbyLookUpRefusal, parseAttestation, parseBatchManifest,
   parseVector, revokedLater, type BatchManifest, type DoorFacts, type InviteLink, type NearbyPeople, type NearbyVector, type NearbyVia, type PageFacts, type RevocationList
@@ -157,23 +157,18 @@ const hasOwn = (map: object, key: string) => Object.prototype.hasOwnProperty.cal
 const NOBODY: NearbyPeople = { privilegesIn: () => new Set(), languageListed: () => false };
 
 /** The undo types by the target each names, as the door's step 10 reads them. */
-type UndoTargets = Map<'v1.ReviewWithdrawn' | 'v1.NoteWithdrawn' | 'v1.DepartureUndone', Set<string>>;
-
-function undoTargetOf(e: AnyEvent): string | null {
-  if (e.type === 'v1.ReviewWithdrawn') return e.payload.reviewId;
-  if (e.type === 'v1.NoteWithdrawn') return e.payload.noteId;
-  if (e.type === 'v1.DepartureUndone') return e.payload.departureId;
-  return null;
-}
+type UndoTargets = Map<UndoType, Set<string>>;
 
 /** Targets among these events whose undo slot the fold already holds: an undo that landed first holds it. */
 function heldSlotsOf(events: readonly AnyEvent[], lang: LanguageState): UndoTargets {
   const out: UndoTargets = new Map();
-  const add = (type: 'v1.ReviewWithdrawn' | 'v1.NoteWithdrawn' | 'v1.DepartureUndone', id: string) => out.set(type, (out.get(type) ?? new Set()).add(id));
   for (const e of events) {
-    if (e.type === 'v1.ReviewRecorded' && hasOwn(lang.withdrawnReviews, e.payload.reviewId)) add('v1.ReviewWithdrawn', e.payload.reviewId);
-    if (e.type === 'v1.NoteAdded' && hasOwn(lang.withdrawnNotes, e.payload.noteId)) add('v1.NoteWithdrawn', e.payload.noteId);
-    if (e.type === 'v1.DepartureRecorded' && hasOwn(lang.undoneDepartures, e.payload.departureId)) add('v1.DepartureUndone', e.payload.departureId);
+    for (const type of UNDO_TYPES) {
+      const undo = UNDO_TARGETS[type];
+      if (e.type !== undo.recordedBy) continue;
+      const id = (e.payload as Record<string, unknown>)[undo.field];
+      if (typeof id === 'string' && hasOwn(lang[undo.held], id)) out.set(type, (out.get(type) ?? new Set()).add(id));
+    }
   }
   return out;
 }
@@ -530,7 +525,7 @@ class NearbyClient implements NearbyPart {
     for (const l of await store.nearbyUndoing(orgId, streamId, ids)) {
       const e = l.event;
       const target = undoTargetOf(e);
-      if (skip.has(e.id) || (l.via && 'claim' in l.via) || target === null || !targets.get(e.type as 'v1.ReviewWithdrawn')?.has(target)) continue;
+      if (skip.has(e.id) || (l.via && 'claim' in l.via) || target === null || !targets.get(e.type as UndoType)?.has(target)) continue;
       const refused = nearbyLookUpRefusal(e, { orgId, languageId: streamId, people: await peopleOf(l.via), facts });
       if (refused && (gate || !refused.retry)) rejected.push({ event: e, status: 'rejected', rejectReason: refused.reason, ...(l.via ? { via: l.via } : {}) });
     }
@@ -771,11 +766,9 @@ class NearbyClient implements NearbyPart {
     const lang = this.port.lang();
     const targets: UndoTargets = new Map();
     const values = new Map<string, unknown>();
-    const slot = { review: ['v1.ReviewWithdrawn', lang.withdrawnReviews], note: ['v1.NoteWithdrawn', lang.withdrawnNotes], departure: ['v1.DepartureUndone', lang.undoneDepartures] } as const;
     for (const r of rows) {
-      if (!hasOwn(slot, r.kind)) continue;
-      const [type, held] = slot[r.kind as keyof typeof slot];
-      if (!hasOwn(held, r.id)) continue;
+      const type = UNDO_TYPES.find((t) => UNDO_TARGETS[t].kind === r.kind);
+      if (type === undefined || !hasOwn(lang[UNDO_TARGETS[type].held], r.id)) continue;
       targets.set(type, (targets.get(type) ?? new Set()).add(r.id));
       values.set(`${r.kind}\u0000${r.id}`, JSON.parse(r.json));
     }

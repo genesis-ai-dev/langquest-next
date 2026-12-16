@@ -84,7 +84,8 @@ export class Log implements Source {
   }
 
   reviews(streamId: string) {
-    return (this.streams.get(streamId) ?? []).filter((e) => e.type === 'v1.ReviewRecorded').map((e) => ({ actorId: e.actorId, ...(e.payload as Record<string, unknown>) }));
+    return (this.streams.get(streamId) ?? []).filter((e) => e.type === 'v1.ReviewRecorded')
+      .map((e): Record<string, unknown> => ({ actorId: e.actorId, ...(e.payload as Record<string, unknown>) }));
   }
 }
 

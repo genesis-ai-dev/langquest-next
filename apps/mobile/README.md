@@ -25,12 +25,17 @@ Expo 58 app, run as a development build (the native recorder module does not loa
    - `entry.tsx`: sign in, create account, terms, vision, intent chooser,
      create org, explore, request access, scan QR. `onboarding.tsx`: welcome.
    - `work.tsx`: My Work. `map.tsx`: all languages, passage map, book chapters.
-   - `passage.tsx`: passage record, version, review, ask someone.
+   - `passage.tsx`: passage record, version, review, ask someone (the record's
+     other pages, sheets and grid, and one review's page, in `src/passage/`).
    - `translate.tsx`: the recording workspace and back translation
      (`src/recording/`). `review.tsx`: review it, already happened, review by link.
    - `study.tsx`: study guide and step (`src/study/`, `src/passage/scripture.ts`).
-   - `org.tsx`: org and language homes; members; invites; teams.
-   - `config.tsx`: roles, reference, key terms, review flows.
+   - `org.tsx`: org and language homes; members; invites; teams (parts in
+     `src/org/`, a cluster's page in `src/clusters/`, the invite form, Invite by
+     QR and sign-in help in `src/invites/`).
+   - `config.tsx`: roles, reference, key terms, review flows (each screen's
+     body in its feature folder: `src/flows/`, `src/library/`, `src/reference/`,
+     `src/keyTerms/`).
      `content.tsx`: content templates and dividing a book.
    - `account.tsx`: inbox, Me and settings, org switcher, sign out.
      `profileEdit.tsx`: Edit Account (name, email and password, and Delete account).
@@ -40,8 +45,8 @@ Expo 58 app, run as a development build (the native recorder module does not loa
      Bibles), `guideEditor.tsx` (write a guide), `reports.tsx` (Reports),
      `globalViewer.tsx` (Global Viewers) and `nearby.tsx` (Share nearby, on
      Android phones and iPhones, never the web).
-   Shared: `src/ui/kit.tsx` (the demo's UI primitives), `src/ui/theme.ts`,
-   `src/passage/passageView.ts`, `src/audio/voiceNote.tsx`; `docs/ux/demo-parity.md`.
+   Shared: `src/ui/kit.tsx` (the demo's UI primitives, each part in a `src/ui/kit*.tsx` file it re-exports), `src/ui/theme.ts`,
+   `src/passage/passageView.ts`, `src/recording/voiceNote.tsx`; `docs/ux/demo-parity.md`.
    Navigation is `src/shell/nav.ts` (stack) driven by `ctx.go`, which only follows
    edges declared in `src/shell/flow.ts`; undeclared transitions log `[flow] BLOCKED`,
    and so do gated edges the session's role cannot take (`edgeAllowed`).
@@ -64,10 +69,11 @@ Expo 58 app, run as a development build (the native recorder module does not loa
 
 No sync logic lives here. Screens read `state` through core derivations
 (`derivePassage`, `highlightsFor`, `languageProgress` and the rest in
-`packages/core/src/passage.ts`) and write through core `commands()`. A few
-screen models build organization-stream events core has no commands for
-(`src/org/orgAdmin.ts`, `src/config/model.ts`, `src/templates/contentTemplatesModel.ts`);
-they are listed in `docs/ux/demo-parity.md`.
+`packages/core/src/passage.ts`) and write through core `commands()`, and
+the organization's stream through core's `orgCommands.ts`, which the admin
+API and the library seed use too. The few organization events the app still
+builds itself (founding an organization, roles, membership with its Undo,
+shared words' recordings and rows) are listed in `docs/ux/demo-parity.md`.
 
 Run: the app's env files are committed and plain (they hold only public
 `EXPO_PUBLIC_*` settings, `docs/environments.md`), so there is nothing to copy

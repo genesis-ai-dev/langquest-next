@@ -12,6 +12,12 @@ import {
 import type { SharedItem } from '../library/model';
 import { sameLanguage } from './languages';
 
+/** "FIA study guides (English)" -> "FIA": the short name of a set of guides. */
+export function guideShortName(name: string): string {
+  const short = name.replace(/\(.*?\)/g, '').replace(/study guides?/i, '').replace(/guides?/i, '').trim();
+  return short || name;
+}
+
 /** Where a library item comes from: the organization it follows or was copied from; '' for one made here. */
 export function originOf(it: Pick<LibraryItemView, 'subscription' | 'copiedFrom'>): string {
   return it.subscription?.sourceOrgId ?? it.copiedFrom?.orgId ?? '';
@@ -49,6 +55,8 @@ export function setKindOf(set: Pick<GuideSet, 'key'>): SetKind {
 export const isWordSet = (set: Pick<GuideSet, 'key'>): boolean => setKindOf(set) === 'words';
 
 /** How much a member holds: a collection's passages, a list's words, or a set's notes, questions or pictures. */
+/** A member's download size, when its document says. */
+const bytesOf = (d: SetDoc): { bytes?: number } => (d.format === 'dictionary@1' && d.bytes !== undefined ? { bytes: d.bytes } : {});
 const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.format === 'helps@1' ? helpsSize(d) : d.format === 'dictionary@1' ? d.words.length : d.terms?.length ?? 0);
 
 export interface SetMember {
@@ -63,6 +71,8 @@ export interface SetMember {
   languoid?: string;
   /** How many passages it has a guide for; for a key-word list, how many words; for a set of notes, how many notes. */
   passages: number;
+  /** What a phone downloads to keep it whole, when its document says (a dictionary's `bytes`). */
+  bytes?: number;
 }
 
 export interface GuideSet {
@@ -104,12 +114,12 @@ export function guideSets(
   for (const { it, doc } of own) {
     const key = setKeyOf(originOf(it), doc);
     const d = setDoc(doc);
-    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d) });
+    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d), ...bytesOf(d) });
   }
   for (const { s, doc } of shared) {
     const key = setKeyOf(s.org_id, doc);
     const d = setDoc(doc);
-    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d) });
+    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d), ...bytesOf(d) });
   }
   return [...sets.values()]
     .filter((set) => set.members.length > 1)
@@ -155,6 +165,15 @@ export interface ReferenceSay { itemId: string; state: LanguageRecommendation }
  * is the language's, or null for a language not yet made.
  */
 export function chooseSetLanguage(set: GuideSet, itemId: string, state: LanguageState | null): { says: ReferenceSay[]; undo: ReferenceSay[] } {
+  return chooseSetLanguages(set, [itemId], state);
+}
+
+/**
+ * The writes that make `itemIds` the set's languages for a language's team,
+ * as `chooseSetLanguage` does for one: a dictionary may come in several, so
+ * each person can read it in a language they know (Caleb, 2026-12-07).
+ */
+export function chooseSetLanguages(set: GuideSet, itemIds: readonly string[], state: LanguageState | null): { says: ReferenceSay[]; undo: ReferenceSay[] } {
   const says: ReferenceSay[] = [];
   const undo: ReferenceSay[] = [];
   const now = (id: string) => state?.languageReferences[id]?.value ?? 'inherit';
@@ -163,8 +182,8 @@ export function chooseSetLanguage(set: GuideSet, itemId: string, state: Language
     says.push({ itemId: id, state: to });
     undo.push({ itemId: id, state: now(id) });
   };
-  set1(itemId, 'recommended');
-  for (const m of set.members) if (m.itemId && m.itemId !== itemId) set1(m.itemId, 'hidden');
+  for (const itemId of itemIds) set1(itemId, 'recommended');
+  for (const m of set.members) if (m.itemId && !itemIds.includes(m.itemId)) set1(m.itemId, 'hidden');
   return { says, undo };
 }
 
@@ -199,21 +218,28 @@ export function chosenOnly<T extends Source>(groups: readonly T[][], get: (hash:
   return [[...first], ...rest.map((g) => g.filter((s) => { const k = key(s); return !k || !chosen.has(k); }))];
 }
 
-/** A guide set's language that a passage's team chose: its method ("FIA") and its language ("swa"). */
-export interface ChosenGuideLanguage { pattern: string; language: string }
+/** The languages of a guide set that a passage's team chose: its method ("FIA") and its languages (["swa"]). */
+export interface ChosenGuideLanguage { pattern: string; languages: string[] }
 
 /**
- * The guide set's language the first group (recommended or linked to the
+ * The guide set's languages the first group (recommended or linked to the
  * passage) holds, or null when it holds none. `chosenOnly` leaves the set's
- * other languages out, so a passage that language has no guide for gets
+ * other languages out, so a passage that none of them has a guide for gets
  * none at all: the passage says so (LAN-383), not that it has no Study step.
+ * A team may choose several languages of one set (decision 84); each is named.
  */
 export function chosenGuideLanguage<T extends Source>(first: readonly T[], get: (hash: string) => LibraryDoc | null): ChosenGuideLanguage | null {
+  let set: string | null = null;
+  let pattern = '';
+  const languages: string[] = [];
   for (const s of first) {
     const doc = get(s.hash);
     // A collection with a method and a language is one language of a guide set (core `guideSetOf`).
-    if (doc?.format !== 'collection@1' || !doc.language || !setKeyOf(s.origin ?? '', doc)) continue;
-    return { pattern: patternOf(doc)!, language: doc.language };
+    if (doc?.format !== 'collection@1' || !doc.language) continue;
+    const key = setKeyOf(s.origin ?? '', doc);
+    if (!key || (set && key !== set)) continue;
+    if (!set) { set = key; pattern = patternOf(doc)!; }
+    if (!languages.includes(doc.language)) languages.push(doc.language);
   }
-  return null;
+  return set ? { pattern, languages } : null;
 }
