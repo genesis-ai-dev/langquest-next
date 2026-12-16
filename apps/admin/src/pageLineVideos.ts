@@ -24,8 +24,26 @@ export const VL_CSS = String.raw`
 export const VL_LOGIC = String.raw`
 const VL_STATES = { you: 'Waits on you', claude: 'Claude writes the change', test: 'Test film and checks, then it merges itself', film: 'Merged: waits for the next film', app: 'Claude fixes the app' };
 const VL_ENDS = { filmed: ['✓', 'Filmed again'], unneeded: ['✓', 'No change needed'], rejected: ['×', 'Rejected', true], closed: ['×', 'Closed with no merge', true], linear: ['L', 'Sent to Linear as an app issue', true] };
-/** A change's bar (pageLine.ts lnParts) from its moments (sources/videoLine.ts). */
-const vlLife = (c, now) => lnParts((c.moments || []).map((m) => ({ t: Date.parse(m.at), st: m.st })), Object.keys(VL_ENDS), now);
+/**
+ * A change's bar (pageLine.ts lnParts) from its moments (sources/videoLine.ts). sent: when a message to Claude went
+ * from one of its cards, sent and not yet in the server's moments (pageSends.ts SENDS): a bar that waits on the
+ * admin since before then goes on as Claude's from then, as the card does at once (pageSends.ts cardWithSend).
+ */
+function vlLife(c, now, sent) {
+  const m = (c.moments || []).map((x) => ({ t: Date.parse(x.at), st: x.st }));
+  const last = m[m.length - 1];
+  if (Number.isFinite(sent) && last && last.st === 'you' && sent >= last.t) m.push({ t: sent, st: (c.moments || []).some((x) => x.st === 'app') ? 'app' : 'claude' });
+  return lnParts(m, Object.keys(VL_ENDS), now);
+}
+/**
+ * When the newest message to Claude from a change's cards was sent, or null: sends, the page's messages
+ * (pageSends.ts SENDS); keys, the cards' keys there ('video:' and the card's id, and 'issue:' and its Linear issue).
+ */
+function vlSent(sends, keys) {
+  let at = null;
+  for (const k of keys) { const s = sends.get(k); if (s && s.state === 'sent' && (at === null || s.at > at)) at = s.at; }
+  return at;
+}
 `;
 
 /** Uses pageOpsVideos.ts VIDEOS and cardId, pageVideos.ts withSends, pageIssues.ts adminCard, and page.ts's esc, when and languageName. */
@@ -37,12 +55,13 @@ function vlCard(id) {
   const d = withSends(VIDEOS);
   const c = (d.line || []).find((x) => x.id === id);
   if (!c) return null;
-  const cards = d.admin.filter((a) => a.sid === id).map(adminCard).join('');
+  const ids = [c.id, ...(c.also || [])];
+  const cards = d.admin.filter((a) => ids.includes(a.sid)).map(adminCard).join('');
   const said = (st) => VL_STATES[st] || (VL_ENDS[st] || [0, st])[1];
   return (cards ? '<div class="icards vq">' + cards + '</div>' : '') +
     '<article class="icard"><header class="ihead"><div class="ihl"><p class="itags"><span class="tag">' + esc(languageName(c.language)) + '</span></p>' +
     '<h4>' + esc(c.video) + '</h4><p class="imeta">' + esc(c.change) + '</p></div></header>' +
-    '<ul class="vl-what">' + (c.moments || []).map((m, i) => '<li><small>' + when(m.at) + '</small><span>' + (i === 0 ? 'Asked. ' : '') + esc(said(m.st)) + '</span></li>').join('') + '</ul></article>';
+    '<ul class="vl-what">' + (c.moments || []).map((m, i) => '<li><small>' + when(m.at) + '</small><span>' + (i === 0 ? 'Asked. ' : m.ins ? 'An instruction to Claude. ' : '') + esc(said(m.st)) + '</span></li>').join('') + '</ul></article>';
 }
 lnSpec({
   key: 'videos', cls: 'ln-vid', list: 'Timeline', aria: 'Tutorial videos',
@@ -52,8 +71,13 @@ lnSpec({
   items() {
     if (!VIDEOS) return 'Reading the videos…';
     if (!VIDEOS.line) return 'The server has not sent the changes yet. They come with the next update of the dashboard.';
-    const now = Date.now();
-    return VIDEOS.line.map((c) => ({ id: c.id, tag: languageName(c.language), title: c.video + ': ' + String(c.change).split('\n')[0], ...vlLife(c, now) }));
+    const now = Date.now(), d = withSends(VIDEOS);
+    return VIDEOS.line.map((c) => {
+      // A message sent from one of its cards shows on its bar at once, as on the card.
+      const ids = [c.id, ...(c.also || [])];
+      const keys = d.admin.filter((a) => ids.includes(a.sid)).map((a) => 'video:' + cardId(a)).concat(c.issue ? ['issue:' + c.issue] : []);
+      return { id: c.id, tag: languageName(c.language), title: c.video + ': ' + String(c.change).split('\n')[0], ...vlLife(c, now, vlSent(SENDS, keys)) };
+    });
   },
   open: vlCard, again: vlCard,
   redraw() {}

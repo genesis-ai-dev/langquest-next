@@ -817,7 +817,7 @@ function userIssuesHtml(raw) {
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
-  ilIssues = rows; ilTab = t.tab;
+  ilIssues = rows; ilTab = t.tab; ilNotes = d.notes || {};
   if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
   return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
