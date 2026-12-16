@@ -12,6 +12,7 @@ runs:
         key: mms-fa-20ef12963ab4924b
     - shell: bash
       run: |
+        sudo apt-get update -qq > /dev/null
         sudo apt-get install -y -qq ffmpeg > /dev/null
         # Python 3.12, the newest with a torch 2.8 wheel (tools/fia-align/pyproject.toml pins 2.8).
         python3.12 -m venv ~/aligner
