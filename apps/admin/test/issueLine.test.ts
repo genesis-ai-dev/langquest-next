@@ -139,4 +139,12 @@ describe('the page', () => {
     for (const f of ['function ilFrame(', 'function ilOpen(', 'function ilCardAgain(', "'/ops/api/issueline'", 'ilAfterDraw();', 'ilLoad(fresh)']) expect(html).toContain(f);
     expect(html).not.toMatch(/ style="/);
   });
+
+  // Caleb 12-16: after a merge from the card, the state now showed only in a thin part at the bar's end.
+  it('starts each issue\'s name with its state now, and colours the open bar\'s arrow by it', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain("ilEl('span', 'il-now il-n-' + x.now, IL_SAID[x.now])");
+    expect(html).toContain("'il-go il-n-' + x.now");
+    for (const st of ['nofix', 'claude', 'proves', 'you', 'gone', 'merging', 'merged', 'closed', 'canceled']) expect(html).toContain('.il-n-' + st);
+  });
 });

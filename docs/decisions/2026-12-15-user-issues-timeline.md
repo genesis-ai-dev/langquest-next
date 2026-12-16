@@ -55,3 +55,11 @@ and the newest time at the right; "1 week" joins the zoom buttons between
 "2 weeks" and "3 days". The browser still keeps the admin's choice of Cards
 or Timeline, under a new name (`lq-issue-view2`), so a Cards chosen while
 the cards were the first view does not hide the timeline once.
+
+Amended (2026-12-16, Caleb Koster): after Caleb merged a fix from an issue's
+card, the timeline showed the new state only in a thin part at the bar's end,
+so he had to zoom in to see that the issue no longer waited on him. Each
+issue's name on the timeline now starts with a pill of its state now, in the
+card pill's words and the bar's colour, and the arrow at an open bar's end
+has that colour. The name stays at the left of the screen while its bar goes
+on there, so the state shows at every zoom. The bars are as they were.
