@@ -3816,6 +3816,7 @@
       "study": "Studi",
       "studyDone": "{{name}} · selesai",
       "studySteps_other": "{{name}} · {{done}} dari {{count, number}} langkah",
+      "noStudyIn": "Tidak ada panduan {{pattern}} dalam bahasa {{language}} untuk perikop ini",
       "connectForGuides": "Sambungkan untuk memuat panduan studi.",
       "record": "Rekam",
       "yourParts": "Bagian-bagian Anda sudah direkam, belum diterbitkan.",

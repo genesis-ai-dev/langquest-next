@@ -3942,6 +3942,7 @@
       "studyDone": "{{name}} · ተከናውኗል",
       "studySteps_one": "{{name}} · {{done}} ከ{{count, number}} ደረጃ",
       "studySteps_other": "{{name}} · {{done}} ከ{{count, number}} ደረጃዎች",
+      "noStudyIn": "ለዚህ ክፍል በ{{language}} የ{{pattern}} መመሪያ የለም",
       "connectForGuides": "የጥናት መመሪያዎቹን ለመጫን ከኢንተርኔት ጋር ይገናኙ።",
       "record": "ይቅረጹ",
       "yourParts": "ቁራጮችዎ ተቀርጸዋል፣ ገና አልታተሙም።",
