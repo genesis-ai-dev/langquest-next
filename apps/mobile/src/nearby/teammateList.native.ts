@@ -34,6 +34,8 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
   const held = nearbySaveState().libLists.get(o.key);
   const need = new Map<string, DocumentSize | null>();
   const there = new Map<string, DocumentSize | null>();
+  // Every file the passages take, here or not: a type whose files have all come keeps its row (`listParts`).
+  const named = new Map<string, DocumentSize>();
   for (const [hash, places] of docPassages(items.flatMap((i) => i.docs))) {
     const doc = cachedDoc(hash) ?? (await heldDoc(hash).catch(() => null));
     if (!doc) {
@@ -46,6 +48,7 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
     const only = places ? passageFiles(doc, places) : null;
     const skip = (file: ContentFile) => holdsContentFile(file) || (only !== null && !(file.hash !== undefined && only.has(file.hash)));
     need.set(hash, documentSizeOf(doc, 0, undefined, skip));
+    named.set(hash, documentSizeOf(doc, 0, undefined, (file) => only !== null && !(file.hash !== undefined && only.has(file.hash))));
     if (!held) { there.set(hash, null); continue; }
     // The keys the teammate's list names this document's missing files by, worked out before the sizes are summed.
     const keys = new Map<string, string>();
@@ -56,5 +59,5 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
     const theirs = (file: ContentFile) => (!!file.hash && held.has(nearbyLibraryKeyOf(file.hash))) || (!!file.url && held.has(keys.get(file.url) ?? ''));
     there.set(hash, documentSizeOf(doc, 0, undefined, (file) => skip(file) || !theirs(file)));
   }
-  return fromTeammate(listParts(items, need), listParts(items, there));
+  return fromTeammate(listParts(items, need, {}, new Map(), named), listParts(items, there));
 }

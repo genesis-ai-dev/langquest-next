@@ -275,7 +275,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   documents first (four rounds at most). `listParts` sums the sizes by item
   and type, from the server's table for documents the phone lacks and with
   `documentSizeOf` for those it holds, leaving out the files already here.
-  `listRows` makes the rows: a type with one item is one row, a type with
+  A type an item has files of for the passages keeps its row once all of
+  them are here, and says "On this device": before 2026-12-16 a kept book's
+  "What it includes" dropped Bible audio and Videos once they had come, so
+  it listed less than its download had and neither could be turned off
+  (Carl, 2026-12-16). `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
   the admins offer. A type's own row says what its items switched on come
   to, and with none on, what turning it on adds. A type with several items

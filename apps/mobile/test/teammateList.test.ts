@@ -84,6 +84,15 @@ describe("the list from a teammate's phone, for a book that phone downloaded who
     expect(said.helps).toBe('On this device');
   });
 
+  // Carl, 2026-12-16: a type whose files have all come keeps its row, as on this device, as the online list does.
+  it('keeps a row for the guide\'s film once it is on this phone', async () => {
+    docs.set(H('g'), { ...guide, resources: [{ media: [{ kind: 'video', file: { lowHash: H('9'), lowBytes: 9_000_000 } }] }] } as unknown as LibraryDoc);
+    here.add(H('9'));
+    carlHolds('a', 'c', 'd', '9');
+    const { words: said } = await rows();
+    expect(said.videos).toBe('On this device');
+  });
+
   it('keeps every switch where this phone keeps no list of what that phone holds (none met since the join)', async () => {
     const { out, words: said } = await rows();
     expect(said).toEqual({ guides: 'Size not known yet', helps: 'Size not known yet' });
