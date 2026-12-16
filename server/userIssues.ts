@@ -287,6 +287,14 @@ export interface IssueCard {
    * LAN-378: the card said only "Claude wrote the fix"). docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
    */
   proven?: string | null;
+  /**
+   * How Claude proved the cause, in plain words with numbers: what it read or ran that shows the cause, and how many of
+   * the reported cases it explains. Absent when the cause is not proven: the card then never says it is (Caleb Koster,
+   * 2026-12-15, on LAN-322). docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md.
+   */
+  causeProof?: string | null;
+  /** What the fix's test does not prove, when it does not do what the person did (LAN-378): the card then says "Fix · not proven". */
+  notProven?: string | null;
 }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
@@ -563,7 +571,7 @@ export const CARD_MAX = 2000;
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -575,9 +583,13 @@ function cardOf(v: unknown, where: string): IssueCard | null {
   if (absent(v)) return null;
   if (!isObj(v)) throw new LookedError(`${where}: an object`);
   const base = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
-  // The database keeps a card of at most CARD_MAX characters: "Also found", then how the fix is proven, go first when all lines are long.
-  const proven = lineOf(v, 'proven', where);
-  const withProof = proven && JSON.stringify({ ...base, proven }).length <= CARD_MAX ? { ...base, proven } : base;
+  // The database keeps a card of at most CARD_MAX characters: "Also found", then how the fix is proven, then how the cause
+  // is proven, go first when all lines are long. A proof that does not fit leaves the cause not proven on the card.
+  const causeProof = lineOf(v, 'causeProof', where);
+  const withCause = causeProof && JSON.stringify({ ...base, causeProof }).length <= CARD_MAX ? { ...base, causeProof } : base;
+  const proven = lineOf(v, 'proven', where), notProven = lineOf(v, 'notProven', where);
+  const fixSaid = { ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}) };
+  const withProof = JSON.stringify({ ...withCause, ...fixSaid }).length <= CARD_MAX ? { ...withCause, ...fixSaid } : withCause;
   const also = lineOf(v, 'also', where);
   const card = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);

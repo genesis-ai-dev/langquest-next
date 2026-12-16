@@ -830,7 +830,7 @@ interface UserIssueFix {
    * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
    * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
    */
-  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null } | null;
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null; also?: string | null; proven?: string | null; causeProof?: string | null; notProven?: string | null } | null;
 }
 
 /**

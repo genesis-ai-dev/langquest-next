@@ -67,7 +67,13 @@ Beside the cause, the card says whether Claude proved that the fix works,
 and how: "Fix · proven" or "Fix · not proven", with the manager's `proven`
 line ("A new test taps Start the study twice, as the translator did. The
 test fails without the fix and passes with it."). Never only "Claude wrote
-the fix" (Caleb Koster, 2026-12-15, on LAN-378).
+the fix" (Caleb Koster, 2026-12-15, on LAN-378). A fix of a cause that is not
+proven is "Fix · not proven": its test shows what the change does, not that
+the change ends the problem (LAN-322). A test that does less than the person
+did (one rule, apart from the screen the person used) is "Fix · not proven",
+with the manager's `notProven` words: what it proves and what it does not
+(Caleb Koster, 2026-12-15, on LAN-378: "problems need to be reproduced or
+proven").
 
 ## Find, prove and explain the cause
 
@@ -90,12 +96,17 @@ The rules that card keeps, for every issue card of every agent team:
 
 1. **Diagnose: say the state of the cause.** Every card says on its top
    line and on its Cause line one of: the cause is proven, the cause is not
-   proven yet, or there is no bug. The dashboard writes the state from the
-   manager's verdict (`causeOf` in `apps/admin/src/pageIssues.ts`).
+   proven yet, or there is no bug. The dashboard says "proven" only when
+   the manager wrote how it proved the cause (`card.causeProof`), never from
+   its verdict (`causeOf` in `apps/admin/src/pageIssues.ts`; Caleb Koster,
+   2026-12-15, on LAN-322: the card said proven, and Claude on the same
+   card said not). The Steps say "proved the cause" by the same rule.
 2. **Prove it with numbers.** A proven cause comes with its proof in one
-   sentence: what the records or a test show, how many, on which phones or
-   versions, since when. `card-words.mjs` refuses a manager's cause with no
-   number in it.
+   sentence: what the records or a test show, how many of the reported
+   cases it explains, on which phones or versions, since when. One example,
+   or a cause that explains only some of the cases, is not a proof.
+   `card-words.mjs` refuses a manager's cause or proof with no number in
+   it, the verdict `fix` with no proof, and a proof with `unconfirmed`.
 3. **Not proven yet: say what is missing.** Say what Claude checked, what
    the records do not show, and what Claude does next and when (the plan);
    or, when only a person can give Claude what it needs (a setting, a
@@ -215,5 +226,14 @@ could not follow.
   `node scripts/card-words.mjs .user-issues/decisions.json` and mends each
   line it prints before it finishes. The issue manager does the same on
   `.user-issues/fix.json`, whose `card` replaces the watch's card.
+- Ask Claude (the box on each card) runs
+  `node scripts/card-words.mjs .questions/answers.json` on its answers.
+  An answer may be long, so `answerProblems` checks only its first
+  paragraph as card words, the people and their daily work in the first two
+  paragraphs, and each sentence's length; code, tables and steps stay. The
+  workflow's step `words` checks the answers again, and a Claude that only
+  mends words mends what still breaks the standard. A problem the answer
+  sends to the fix team (`fix`) is filed only when its title and problem
+  keep the standard (`foundFixProblems`).
 - On a card, Claude's plain words that break the standard go under Details;
   the fixed words of the reason stay in view.

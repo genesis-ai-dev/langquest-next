@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
+import { answerProblems, CARD_FACE_WORDS, causeProblems, cardWordProblems, CLAUDE_WHY, fileProblems, fixNote, foundFixProblems, isAnswersFile, fixWordsProblems, fixNoteParts, peopleProblems, researchItemProblems, titlePeopleProblems, WHY_STOPPED, whyOfNote } from './card-words.mjs';
 import { wordProblems } from './tutorial-review.mjs';
 
 // The one word standard for every ops dashboard card (docs/card-words.md). The card that started it, word for word
@@ -111,6 +111,23 @@ describe('the checks that make Claude mend its words', () => {
     expect(causeProblems({ verdict: 'decision', card: { ...card, also: 'word '.repeat(CARD_FACE_WORDS) } })[0]).toMatch(/^card: The card shows \d+ words/);
   });
 
+  it('lets a card say the cause is proven only with its proof, never from the verdict (LAN-322, 2026-12-15)', () => {
+    const card = { problem: 'A translator leaves the web app behind another tab.', known: 'A hidden tab stands still. 26 of 263 slow syncs waited longer than the app lets a request wait.', solution: 'A developer sees the real time of a sync.' };
+    // The verdict fix says the cause is proven: it needs the proof.
+    expect(causeProblems({ verdict: 'fix', card })).toEqual(['card.causeProof: Missing. The verdict fix needs a proven cause: say what proves it, in numbers, or give the verdict review with a plan in next.']);
+    expect(causeProblems({ verdict: 'fix', card: { ...card, causeProof: 'All 263 slow syncs had the tab hidden.' } })).toEqual([]);
+    // Review and decision may go with a cause that is not proven yet: no proof, no claim.
+    expect(causeProblems({ verdict: 'review', card })).toEqual([]);
+    // A proof gives numbers, and a manager that says it did not prove the cause gives none.
+    expect(causeProblems({ verdict: 'review', card: { ...card, causeProof: 'The records show it.' } })[0]).toMatch(/^card\.causeProof: Gives no numbers/);
+    expect(causeProblems({ verdict: 'unconfirmed', card: { ...card, causeProof: 'All 263 slow syncs.' } })[0]).toMatch(/^card\.causeProof: Your verdict says that you did not prove the cause/);
+    // A test that does less than the person did (LAN-378): never the verdict fix, and the card says proven or not proven, once.
+    expect(causeProblems({ verdict: 'fix', card: { ...card, causeProof: 'All 2 records.', notProven: 'No test taps twice in the app.' } })[0]).toMatch(/^card\.notProven: The verdict fix needs a test/);
+    const change = { ...card, solution: 'A translator who taps Start the study twice sees the study guide.' };
+    expect(fileProblems({ verdict: 'review', card: { ...change, notProven: 'A test checks the rule for a second tap. No test taps twice in the app.' } }).filter((x) => /^card\.(proven|notProven)/.test(x))).toEqual([]);
+    expect(fileProblems({ verdict: 'review', card: { ...change, proven: 'A test taps twice and fails without the fix.', notProven: 'No test runs on a phone.' } })).toContain('card.notProven: Write proven or notProven, not both. The card shows one of them.');
+  });
+
   it('holds the fix line of a change to what changes for the people, never how it gets in (LAN-295, 2026-12-15)', () => {
     const card = { problem: 'An admin of the team sees a warning on the ops dashboard every day.', known: 'Since Dec 1, 121 upload runs stopped only at a YouTube limit.' };
     // LAN-295's line, as the issue manager wrote it: no person, and the line of LAN-385 says how it gets in.
@@ -123,7 +140,7 @@ describe('the checks that make Claude mend its words', () => {
     expect(fileProblems({ verdict: 'review', card: { ...card, proven, solution: 'An admin sees the upload warning only when a video upload fails.' } }).filter((x) => x.startsWith('card.'))).toEqual([]);
     // How Claude knows the fix works is on every card with a change (LAN-378, 2026-12-15).
     expect(fileProblems({ verdict: 'fix', card: { ...card, solution: 'An admin sees the upload warning only when a video upload fails.' } })).toContain(
-      'card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show.');
+      'card.proven: Missing. Say how you know the fix works, in plain words: what your test does as the person did, and that it fails without the fix and passes with it, or what the two pictures show. When your test does less than the person did, write notProven in its place: what it proves and what it does not.');
     // A choice is not a change: its line names the choice.
     expect(fileProblems({ verdict: 'decision', why: 'An admin chooses: a larger plan, or fewer videos.', card: { ...card, solution: 'Choose a larger plan.' } }).filter((x) => x.startsWith('card.solution'))).toEqual([]);
   });
@@ -179,5 +196,35 @@ describe('every card starts from the people and their data', () => {
 
   it('checks only the words of a rejected item: its why says why it does not touch us', () => {
     expect(researchItemProblems({ tag: 'x', decision: 'reject', title: 'Translators never reach this code', why: 'The app never runs this code on a phone.' })).toEqual([]);
+  });
+});
+
+describe('a long answer to an admin\'s question (Ask Claude)', () => {
+  const good = [
+    'Each upload of a recording costs 2 class A operations, so 1,000 uploads cost less than 1 cent.',
+    'A translator who records 200 verses a day adds 400 operations. Admins of a large organization see the same rate.',
+    '```\nnpm run prod:read -- "select count(*) from a_table_with_a_very_long_name where something is true and other things"\n```',
+    '| Month | Operations |\n|---|---|\n| November | 1,200,000 |'
+  ].join('\n\n');
+
+  it('lets a long answer with code, a table and steps through when its prose keeps the standard', () => {
+    expect(answerProblems(good)).toEqual([]);
+    expect(fileProblems([{ id: 'a', answer: good, web: null }])).toEqual([]);
+    expect(isAnswersFile([{ id: 'a', answer: good }])).toBe(true);
+    expect(isAnswersFile({ verdict: 'fix', answer: 'x' })).toBe(false);
+  });
+
+  it('asks for the result in card words, the people and their work, and short sentences', () => {
+    const p = answerProblems('It costs little.\n\nThe number of operations grows.\n\n' + Array(30).fill('word').join(' ') + '.');
+    expect(p.some((x) => /^The first paragraph: Starts with "It"/.test(x))).toBe(true);
+    expect(p.some((x) => /Names no person in its first two paragraphs/.test(x))).toBe(true);
+    expect(p.some((x) => /Names no daily work/.test(x))).toBe(true);
+    expect(p.some((x) => /A sentence has 30 words/.test(x))).toBe(true);
+  });
+
+  it('checks the problem an answer sends to the fix team', () => {
+    expect(foundFixProblems({ title: 'Translators wait twice as long for uploads', problem: 'A translator uploads recordings on a slow network. Each upload repeats once.' })).toEqual([]);
+    expect(foundFixProblems({ title: 'Fix uploadBlob()', problem: 'The code sends twice.' }).length).toBeGreaterThan(1);
+    expect(fileProblems([{ id: 'a', answer: good, fix: { title: '', problem: '' } }])).toEqual(['[0].fix.title: Missing.', '[0].fix.problem: Missing.']);
   });
 });
