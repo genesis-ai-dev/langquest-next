@@ -16,8 +16,7 @@ import { termsInText } from '../recording/workspaceModel';
 import { bestGuide } from '../study/guideMatch';
 import type { IconName } from '../ui/kit';
 import { coverage, type Reach, type ReachWhy } from './coverage';
-import { chosenGuideLanguage, chosenOnly } from './guideSets';
-import { noStudyLine } from '../passage/recordModel';
+import { chosenGuideLanguage, chosenOnly, noGuideInLine } from './guideSets';
 import { docLanguage, languagesLine } from './languages';
 import { refKindLabel, sourceFacts, sourceSummary, type RefKind } from './model';
 import { offeredGuideSources } from './offered';
@@ -154,7 +153,7 @@ export function ownGuideItem(c: { org: OrgState | null; state: LanguageState; he
 export function noGuideLine(c: { org: OrgState | null; state: LanguageState; helps: Helps; ownGuide: string | null; unitId: string; get: Get }): string | null {
   if (c.ownGuide || c.helps.here.some((r) => r.kind === 'guide')) return null;
   const o = offeredGuideSources(c.org?.library ?? {}, c.org?.recommendations, c.state, c.unitId);
-  return noStudyLine(null, chosenGuideLanguage(o.recommended, (h) => c.get(h)));
+  return noGuideInLine(chosenGuideLanguage(o.recommended, (h) => c.get(h)));
 }
 
 /** Each guide's study for this passage (a collection's entry), by item id, to show its first step. */
