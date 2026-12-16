@@ -721,7 +721,7 @@ export interface Feedback {
   waiting: number; open: number; unfiled: number;
   last: { at: string; sha: string; runUrl: string; looked: number; suggested: number; code: number } | null;
   /** Each video's English title, for a note. */
-  videos: { tutorial: string; title: string }[];
+  videos: { tutorial: string; title: string; about?: string | null }[];
 }
 
 export function feedbackOf(row: Feedback): Feedback {

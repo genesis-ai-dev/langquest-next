@@ -511,9 +511,9 @@ function stepsHtml(steps, at) {
 }
 
 /** A card's headings in plain words, by the name its maker gives each line. */
-const KV_SAID = { About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
+const KV_SAID = { Video: 'What the video teaches', Refilmed: 'Why it was filmed again', Problem: 'What went wrong', Fix: 'The fix', About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
 /** The lines that go in the panel at the right, with the buttons: what is done about it. */
-const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
+const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Fix', 'Claude', 'Where'];
 /**
  * One card: at the top its tags, title, who acts next and its steps as a
  * progress bar; then at the left what happened (the pictures, then the lines),
@@ -1029,6 +1029,40 @@ function watchHtml(w) {
   }).join('');
   return rows ? '<ul class="vwatch">' + rows + '</ul>' : '';
 }
+/** A video problem's Linear issue as a tag that opens it, or a grey tag when it has none yet. */
+function problemIssueTag(p) {
+  if (!p.issue) return '<span class="tag">No Linear issue yet</span>';
+  const url = safeLink(p.issueUrl) ? p.issueUrl : 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(p.issue);
+  return outLink(url, esc(p.issue), 'tag lan');
+}
+/**
+ * A video problem's card, in the order a person reads it (sources/videos.ts ProblemFacts,
+ * docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): what the video teaches, why it was
+ * filmed again, what went wrong (in each film it was seen in, with its pictures, and why Claude stopped), where to
+ * watch it; then at the right what you can do and the fix, proven or not, and how. Technical words are folded.
+ */
+function problemLines(a, stop) {
+  const p = a.problem;
+  const [said, technical] = detailParts(p.said);
+  // The folded cards in a line each: what it was, in which language, and when; its own words when it is put over it.
+  const also = p.also.length ? '<p class="vsame">The same problem, also seen:</p><ul class="vsame">' + p.also.map((x) =>
+    '<li title="' + esc(x.title) + '">' + esc((ADMIN_KIND[x.kind] || x.kind) + (x.language ? ' in ' + languageName(x.language) : '')) + (x.at ? ', ' + when(x.at) : '') + '</li>').join('') + '</ul>' : '';
+  const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
+  const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
+    ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
+  const pics = pictureStrip(a.pictures);
+  const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
+  const fix = p.fix ? '<p>' + outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + ' · <b>' + (p.fix.proven ? 'Proven' : 'Not proven') + '</b></p><p class="setup">' + esc(p.fix.how) + '</p>'
+    : '<p class="setup">No fix yet.</p>';
+  return [
+    ['Video', '<p class="setup">' + esc(p.teaches || a.about || '') + '</p>' + squareChip(a)],
+    ['Refilmed', p.refilmed ? '<p class="setup">' + esc(p.refilmed) + '</p>' : ''],
+    ['Problem', '<p class="setup">' + esc(said) + '</p>' + gone + asked + (stop ? stoppedHtml(stop, a.link) : '') + (pics ? '<div class="ipics">' + pics + '</div>' : '') + also + tech],
+    ['Watch', watchHtml(a.watch)],
+    [a.instructed ? '' : 'YouCan', a.instructed ? '' : '<p><b>' + esc(a.next) + '</b></p>'],
+    ['Fix', fix]
+  ];
+}
 /** Whose turn it is on a video's card: the admin's, Claude's, or nobody's (a change that failed, which a pull request of its own fixed). */
 const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'done' ? ['Done', 'done'] : ['Claude acts next', 'claude'];
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
@@ -1049,15 +1083,16 @@ function adminCard(a) {
     : act === 'tell' ? tell.replace('<button type="button" data-instruct', '<button type="button" class="primary" data-instruct') + retryButton(a, false) + fixAppButton(a)
     : act === 'app' ? fixAppButton(a, true) + retryButton(a, false) + (tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : '')
     : retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
+  const p = a.problem;
   return issueCard({
-    pics: pictureStrip(a.pictures),
-    tags: '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
-      (a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
+    pics: p ? '' : pictureStrip(a.pictures),
+    tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
+      (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
     title: a.title,
-    cls: a.reply ? 'reply' : '',
+    cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.
     // Every other card starts from high up (What this is about), then zooms in (docs/card-words.md).
-    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : stop ? [
+    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : p ? problemLines(a, stop) : stop ? [
       ['About', about],
       ['Asked', '<p class="setup">' + esc(plain) + '</p>'],
       ['Stopped', stoppedHtml(stop, a.link)],

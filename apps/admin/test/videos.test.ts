@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { causeOf, filmCauses, LANGUAGE_NAMES, nightlyLanguages, screenName, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
+import { causeOf, filmCauses, LANGUAGE_NAMES, nightlyLanguages, refilmSaid, screenName, teachesOf, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
 
 const NOW = Date.parse('2026-11-14T12:00:00Z');
 const at = (hoursAgo: number) => new Date(NOW - hoursAgo * 3_600_000).toISOString();
@@ -446,5 +446,77 @@ describe('the app languages\' names on a card', () => {
   it('are core\'s English names, but for the three the cards have always said their own way', () => {
     expect(LANGUAGE_NAMES).toEqual({ en: 'English', es: 'Spanish', pt: 'Portuguese', fr: 'French', ar: 'Arabic', sw: 'Swahili', ha: 'Hausa', am: 'Amharic',
       hi: 'Hindi', bn: 'Bangla', ne: 'Nepali', id: 'Indonesian', th: 'Thai', my: 'Burmese', 'zh-Hans': 'Simplified Chinese', tl: 'Tagalog' });
+  });
+});
+
+describe('one card for each problem of a video (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md)', () => {
+  const fr = (videos: Partial<V>[]) => status(videos, { language: 'fr' });
+  const two = (o: Partial<VideosInput> = {}) => input({ nightly: ['en', 'fr'], films: [film(), film({ language: 'fr' })], status: { en: status([{}]), fr: fr([{}]) }, ...o });
+
+  it('folds a suggestion that repeats a problem into the card of the one it repeats, with its issue and its languages', () => {
+    const lead = suggestion({ id: 's1', kind: 'screen', language: 'en', title: 'The arrow covers the card', issue: 'LAN-500', issueUrl: 'https://linear.app/x/issue/LAN-500' });
+    const again = suggestion({ id: 's2', kind: 'screen', language: 'fr', title: 'The arrow covers the card (French)', madeAt: at(2), problem: 's1', issue: 'LAN-500' });
+    const other = suggestion({ id: 's3', kind: 'script', language: 'en', title: 'Say Done', madeAt: at(3) });
+    const b = videoBoard(two({ feedback: feedback({ suggestions: [lead, again, other], videos: [{ tutorial: 'record-a-passage', title: 'Record a passage', about: "Here's how to record a passage." }] }) }), NOW);
+    const cards = b.admin.filter((a) => a.kind === 'approve');
+    expect(cards.map((a) => a.sid).sort()).toEqual(['s1', 's3']);
+    const card = cards.find((a) => a.sid === 's1')!;
+    expect(card.problem).toMatchObject({ key: 's1', issue: 'LAN-500', languages: ['en', 'fr'], teaches: 'How to record a passage.', fix: null,
+      also: [{ kind: 'approve', language: 'fr', title: 'Record a passage: The arrow covers the card (French)' }] });
+    // The French row counts it too.
+    expect(b.languages.find((l) => l.language === 'fr')).toMatchObject({ issues: 1 });
+  });
+
+  it('folds a held film into the card of a suggestion that covers its language', () => {
+    const sg = suggestion({ id: 's1', kind: 'screen', language: 'fr', title: 'The French film is held at the arrow' });
+    const b = videoBoard(two({ status: { en: status([{}]), fr: fr([{ tonight: 'held', held: ['0:34: the arrow covers the card'] }]) }, feedback: feedback({ suggestions: [sg] }) }), NOW);
+    expect(b.admin.filter((a) => a.tutorial).map((a) => a.kind)).toEqual(['approve']);
+    expect(b.admin[0]!.problem!.also).toMatchObject([{ kind: 'held', language: 'fr' }]);
+  });
+
+  it('ends the problem when the admin said to keep the video as it is: no card waits', () => {
+    const failed = suggestion({ id: 's1', kind: 'screen', decision: 'accepted', decidedAt: at(30), fix: { state: 'failed', pr: null, at: at(29), run: null, note: 'A person must look at the frames.' } });
+    const kept = suggestion({ id: 's2', kind: 'instruction', language: 'en', title: 'Claude could not make the change', detail: 'Keep as is.', madeAt: at(2), decision: 'accepted', decidedAt: at(2), problem: 's1',
+      fix: { state: 'unneeded', pr: null, at: at(1), run: null, note: 'An admin said to keep the video as it is.' } });
+    expect(videoBoard(input({ feedback: feedback({ suggestions: [failed] }) }), NOW).admin.map((a) => a.kind)).toContain('fixFailed');
+    expect(videoBoard(input({ feedback: feedback({ suggestions: [failed, kept] }) }), NOW).admin.filter((a) => a.tutorial)).toEqual([]);
+  });
+
+  it('names a change not made by the problem it answers, and says what the admin told Claude', () => {
+    const failed = suggestion({ id: 's1', kind: 'screen', title: 'The G is cut off', detail: 'The G in Language is cut off.', decision: 'accepted', decidedAt: at(30),
+      fix: { state: 'failed', pr: null, at: at(29), run: null, note: 'why=needsChoice\nChoose: 1. Crop. 2. Keep.' } });
+    const told = suggestion({ id: 's2', kind: 'instruction', language: 'en', title: 'Claude could not make the change "The G is cut off"', detail: 'Make the frame taller.', madeAt: at(2), decision: 'accepted', decidedAt: at(2),
+      fix: { state: 'failed', pr: null, at: at(1), run: null, note: 'why=needsApp\nThe app draws the heading.' } });
+    const cards = videoBoard(input({ feedback: feedback({ suggestions: [failed, told] }) }), NOW).admin.filter((a) => a.tutorial);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kind: 'fixFailed', sid: 's2', title: 'Record a passage: The G is cut off' });
+    expect(cards[0]!.problem).toMatchObject({ key: 's1', said: 'The G in Language is cut off.', asked: 'Make the frame taller.' });
+  });
+
+  it('says a problem from a held film may be gone when a newer film passed, and not while a language is still held', () => {
+    const sg = (language: string, id: string) => suggestion({ id, kind: 'screen', language, title: `The ${language} film was held at step 9`, madeAt: at(30), problem: id === 's1' ? null : 's1' });
+    const passed = fr([{ tonight: 'same', film: { sha256: sha('b'), filmedAt: at(5), commit: null, why: [] } }]);
+    const one = videoBoard(two({ status: { en: status([{}]), fr: passed }, feedback: feedback({ suggestions: [sg('fr', 's1')] }) }), NOW).admin[0]!;
+    expect(one.problem!.filmedAfter).toEqual({ language: 'fr', at: at(5) });
+    const es = status([{ tonight: 'held' }], { language: 'es' });
+    const both = videoBoard(two({ nightly: ['en', 'fr', 'es'], status: { en: status([{}]), fr: passed, es }, feedback: feedback({ suggestions: [sg('fr', 's1'), sg('es', 's2')] }) }), NOW)
+      .admin.find((a) => a.sid === 's1')!;
+    expect(both.problem!.filmedAfter).toBeNull();
+  });
+
+  it('says the fix, proven only when its test film passed before the merge', () => {
+    const merged = (when: string) => suggestion({ id: 's1', kind: 'screen', decision: null, fix: { state: 'merged', pr: 77, at: when, run: null, note: null } });
+    const card = (when: string) => videoBoard(input({ feedback: feedback({ suggestions: [merged(when)] }) }), NOW).admin.find((a) => a.sid === 's1')!;
+    expect(card('2026-12-15T00:00:00Z').problem!.fix).toMatchObject({ pr: 77, proven: true });
+    expect(card('2026-12-01T00:00:00Z').problem!.fix).toMatchObject({ pr: 77, proven: false });
+  });
+
+  it('says why a film was made, and what a video teaches, in plain words', () => {
+    const ref = (pr: number) => ({ sha: 'a'.repeat(40), pr, subject: '' });
+    expect(refilmSaid([{ kind: 'script', changes: [ref(1), ref(2), ref(3), ref(4)] }, { kind: 'screen', steps: [1], screens: ['my_work', 'settings_home'], changes: [ref(5)] }]))
+      .toBe('Its script changed (PR 1, PR 2, PR 3 and 1 more). A change to the app changed the words on the My work and Settings screens (PR 5).');
+    expect(refilmSaid([])).toBeNull();
+    expect(teachesOf("Here's how to choose the language LangQuest speaks to you in.")).toBe('How to choose the language LangQuest speaks to you in.');
+    expect(teachesOf(null)).toBeNull();
   });
 });
