@@ -135,7 +135,7 @@ export interface Watch {
    * 20261125171500_user_issue_logs.sql.
    */
   back?: BackKind[];
-  /** The strategist's newest plan (`ops_user_issue_strategy`), or null. Absent before migration 20261216013000_issue_strategy.sql. */
+  /** The strategist's newest plan (`ops_user_issue_strategy`), or null. Absent before migration 20261216020500_issue_strategy.sql. */
   strategy?: Strategy | null;
 }
 
@@ -243,7 +243,7 @@ export interface OrderedIssue {
   times: number;
   firstAt: string | null;
   /**
-   * The strategist's plan (migration 20261216013000_issue_strategy.sql): the place of its group in the order of
+   * The strategist's plan (migration 20261216020500_issue_strategy.sql): the place of its group in the order of
    * work (0 first), whether it is its group's lead, the part of the app its fix changes, and the group's other
    * issues. Null for an issue the plan does not have; absent before the migration.
    */
@@ -297,7 +297,7 @@ export interface IssueNotes {
    * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
    */
   choices?: AgentChoices;
-  /** The issue's group in the strategist's plan (groupOf), or absent. Absent before migration 20261216013000. */
+  /** The issue's group in the strategist's plan (groupOf), or absent. Absent before migration 20261216020500. */
   group?: IssueGroup;
 }
 

@@ -1082,7 +1082,7 @@ reset role;
 rollback to savepoint nightly;
 
 
--- Migration 20261216013000_issue_strategy.sql: the strategist's plan puts a group's lead first in the order,
+-- Migration 20261216020500_issue_strategy.sql: the strategist's plan puts a group's lead first in the order,
 -- with the others of its group, and refuses an issue in two groups.
 savepoint strategy;
 set local role service_role;
