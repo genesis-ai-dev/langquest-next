@@ -623,9 +623,14 @@ and presents what it finds on the ops dashboard.
    from the places the twin finder found and did not fix (`twins`), and
    gives each scout (at most 6) one pattern and one part of the code. The
    scouts search side by side. The lead opens each place a scout names and
-   keeps only what it can show with `file:line`. No session has a shell or
-   the web, and the script removes their folder before the topic teams
-   start.
+   keeps only what it can show with `file:line`. No session has the web.
+   Since 2026-12-15 each session's shell runs two reads only, as the fix
+   team's: production as agent_reader (`/srv/research/tools/prod-read.mjs`,
+   through the relay) and Linear, queries only (`/srv/research/tools/linear.mjs`,
+   `scripts/agent-linear.mjs` as root). So the lead proves that a place
+   touches people with counts before it keeps it. The job stops both reads,
+   and the script removes their folder, before the topic teams, which read
+   the web, start.
 3. It gives each thing found a decision: `recommend` (with the action `fix`
    or `ask`), `watch` (not proven) or `reject` (looked at, nothing to do;
    kept so that it is not found again).

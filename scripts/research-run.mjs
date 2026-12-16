@@ -170,12 +170,16 @@ export function withRules(system, work) {
  */
 function claudeSession({ env, model, effort, system, prompt, minutes, label, tools = TOOLS }) {
   const { token, bin, user, work, out } = env;
+  // `--tools` takes the tools' names; a shell rule (`Bash(node ...:*)`) allows only those commands of the shell.
+  const names = [...new Set(tools.map((t) => t.replace(/\(.*$/, '')))];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
-    '--tools', tools.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--tools', names.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
     '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', withRules(system, work)];
-  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
+  // The read relay's address, only for a session whose shell may read production (the twins team's).
+  const relay = tools.some((t) => t.includes('prod-read.mjs')) && process.env.PROD_READ_RELAY ? { PROD_READ_RELAY: process.env.PROD_READ_RELAY } : {};
+  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8', ...relay };
   const [cmd, cmdArgs, opts] = user
-    ? ['sudo', ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN,DISABLE_AUTOUPDATER,CI,LANG', '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
+    ? ['sudo', [`--preserve-env=${Object.keys(vars).join(',')}`, '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
     : [bin, args, { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...vars } }];
   const started = Date.now();
   return new Promise((done) => {
