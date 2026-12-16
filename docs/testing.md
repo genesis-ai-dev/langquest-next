@@ -224,7 +224,13 @@ These keep the suite fast enough to run and stable enough to trust.
   fixed wait, with its reason on the line, as decision 102 asks. The iPhone
   reaches its test server through a public tunnel, where a request can drop, so
   `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
-  says it is not connected.
+  says it is not connected. On the iPhone, Maestro types without checking
+  that the field took the cursor, so a lost tap leaves a field empty with no
+  error: Sign In then stays off, and `common/sign-in-retype.yaml` types again,
+  twice at most, before the flow presses it (LAN-494). A tap on a field that
+  holds text puts the cursor where it lands, and `eraseText` takes only what
+  is before the cursor, so the name is typed again only when its field does
+  not show it.
 
 ## What runs where
 
