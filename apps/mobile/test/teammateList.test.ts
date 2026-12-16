@@ -13,11 +13,12 @@ const H = (c: string) => c.repeat(64);
 const docs = new Map<string, LibraryDoc>();
 const here = new Set<string>();
 const lists = new Map<string, ReadonlySet<string>>();
+const sizes = new Map<string, ReadonlyMap<string, number>>();
 let items: AskedItem[] = [];
 
 vi.mock('../src/library/docStore', () => ({ cachedDoc: (h: string) => docs.get(h) ?? null, heldDoc: async (h: string) => docs.get(h) ?? null }));
 vi.mock('../src/study/contentList', () => ({ readAskedItems: async () => items }));
-vi.mock('../src/nearby/nearbySave.native', () => ({ nearbySaveState: () => ({ libLists: lists }) }));
+vi.mock('../src/nearby/nearbySave.native', () => ({ nearbySaveState: () => ({ libLists: lists, libSizes: sizes }) }));
 vi.mock('../src/nearby/nearbySizes.native', () => ({
   holdsContentFile: (f: ContentFile) => here.has(f.hash ?? f.url ?? ''),
   teammateOffers: async () => new Map()
@@ -48,7 +49,7 @@ async function rows() {
 
 describe("the list from a teammate's phone, for a book that phone downloaded whole", () => {
   beforeEach(() => {
-    docs.clear(); here.clear(); lists.clear();
+    docs.clear(); here.clear(); lists.clear(); sizes.clear();
     docs.set(H('w'), words);
     docs.set(H('g'), guide);
     items = [
@@ -68,6 +69,24 @@ describe("the list from a teammate's phone, for a book that phone downloaded who
     expect(out.every((r) => r.on)).toBe(true);
     // What comes is of no known size: the total says it is at least what is known.
     expect(listTotal(out)).toEqual({ bytes: 0, atLeast: true });
+  });
+
+  // Carl, 2026-12-16: after a join and a session with the phone that let them in, a newcomer's list still had no size for
+  // Study guides or Notes and dictionaries. FIA names their files without one, and a newcomer let in offline never
+  // asked the server. That phone now says each file's size beside it.
+  it('sizes what that phone holds by the sizes it said, and what nobody could size stays unknown', async () => {
+    carlHolds('a', 'c', 'd');
+    sizes.set(CARL, new Map([[nearbyLibraryKeyOf(H('a')), 2_000_000], [nearbyLibraryKeyOf(H('d')), 300_000]]));
+    const { out, words: said } = await rows();
+    // That phone holds all of each: the row says the size alone.
+    expect(said).toEqual({ guides: '1.9 MB', helps: '293 KB' });
+    expect(out.map((r) => r.there)).toEqual([2_000_000, 300_000]);
+    expect(listTotal(out)).toEqual({ bytes: 2_300_000, atLeast: false });
+    // A recording that phone holds and said no size of: its row's size is not known, and the total is at least the rest.
+    sizes.set(CARL, new Map([[nearbyLibraryKeyOf(H('a')), 2_000_000]]));
+    const after = await rows();
+    expect(after.words).toEqual({ guides: '1.9 MB', helps: 'Size not known yet' });
+    expect(listTotal(after.out)).toEqual({ bytes: 2_000_000, atLeast: true });
   });
 
   it('says what that phone has none of, as before', async () => {
