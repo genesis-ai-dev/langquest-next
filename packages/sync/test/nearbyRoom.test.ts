@@ -792,6 +792,69 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
     });
 
+    /** An Android and an iPhone heard by name that have met once and are up to date. */
+    const metOnce = async () => {
+      const [android, iphone] = await rooms(2, [{}, NAMED]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      await until([android!, iphone!], () => air.pipes.length > 0, 20);
+      for (let i = 0; i < 40; i++) await turn(air, time, [android!, iphone!]);
+      expect(air.pipes.length).toBe(1);
+      return { android: android!, iphone: iphone! };
+    };
+
+    // 2026-12-16: asked to save from an Android, an iPhone connected to it at once, and the Android 16 KB1004S's pairing
+    // request came, as decision 2026-11-30 found. The Android, up to date, had nothing new to connect for.
+    it('asked to save from an Android, an iPhone calls it with its name, and the Android connects at once', async () => {
+      const { android, iphone } = await metOnce();
+      iphone.room.ask(android.phone.who.key);
+      const from = time.now();
+      await until([android, iphone], () => air.pipes.length > 1, 40);
+      expect(air.pipes[1]?.from).toBe(android.radio.name);
+      expect(time.now() - from).toBeLessThan(30_000);
+      // The session answered the ask: the name calls no more, and nobody connects again.
+      for (let i = 0; i < 40; i++) await turn(air, time, [android, iphone]);
+      expect(air.pipes.length).toBe(2);
+    });
+
+    it('asked to save from an Android that cannot read its name, an iPhone connects itself after its wait for an Android', async () => {
+      const knobs: MemoryRadioKnobs = {};
+      const [android, iphone] = await rooms(2, [{ knobs }, NAMED]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      await until([android!, iphone!], () => air.pipes.length > 0, 20);
+      for (let i = 0; i < 40; i++) await turn(air, time, [android!, iphone!]);
+      knobs.noNameRead = true;
+      iphone!.room.ask(android!.phone.who.key);
+      const from = time.now();
+      await until([android!, iphone!], () => air.pipes.length > 1, 80);
+      expect(air.pipes[1]?.from).toBe(iphone!.radio.name);
+      expect(time.now() - from).toBeGreaterThanOrEqual(90_000);
+    });
+
+    // 2026-12-16: an iPhone's tap on Share recordings waited for an Android that had nothing new, then connected itself.
+    it('an iPhone sharing at full speed for an Android calls it with its name, and the Android connects at once, once', async () => {
+      const { android, iphone } = await metOnce();
+      await iphone.room.stop();
+      const run = roomFor(iphone.phone, air, time, { ...NAMED, room: { mode: 'run', callFor: (key) => key === android.phone.who.key } });
+      await run.room.start(time.now());
+      const from = time.now();
+      await until([android, run], () => air.pipes.length > 1, 40);
+      expect(air.pipes[1]?.from).toBe(android.radio.name);
+      expect(time.now() - from).toBeLessThan(30_000);
+      for (let i = 0; i < 40; i++) await turn(air, time, [android, run]);
+      expect(air.pipes.length).toBe(2);
+    });
+
+    it('an iPhone sharing at full speed calls no Android it is not for', async () => {
+      const { android, iphone } = await metOnce();
+      await iphone.room.stop();
+      const run = roomFor(iphone.phone, air, time, { ...NAMED, room: { mode: 'run', callFor: () => false } });
+      await run.room.start(time.now());
+      for (let i = 0; i < 40; i++) await turn(air, time, [android, run]);
+      expect(air.pipes.length).toBe(1);
+    });
+
     it('two iPhones going by tag still wait only the shorter time', async () => {
       const LONG = { ...NAMED, room: { tunables: { waitForAndroidMs: 60 * 60_000 } } };
       const [x, y] = await rooms(2, [LONG, LONG]);

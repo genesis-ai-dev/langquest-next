@@ -109,6 +109,14 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...same, asked: true, listed: true }])).toBeNull();
   });
 
+  // 2026-12-16: an iPhone asked to save from an Android connected to it at once, and the Android 16 KB1004S's pairing
+  // request came, as decision 2026-11-30 found. An iPhone calls such a teammate with its name, and waits for it.
+  it('asked, a phone that calls the teammate to it goes first but waits for it to connect, unless it has waited', () => {
+    const same = peer('000000000001', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary }, recent: true, connectsFirst: false });
+    expect(choosePartner(me, [peer('000000000002'), { ...same, asked: true, called: true }])).toEqual({ partner: '000000000001', connect: false });
+    expect(choosePartner(me, [{ ...same, asked: true, called: true }], { waited: true })).toEqual({ partner: '000000000001', connect: true });
+  });
+
   it('a teammate whose passages held whole were never said here is worth a session, but not a moment after the last', () => {
     const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
     expect(choosePartner(me, [{ ...same, unitsUnknown: true }])?.partner).toBe('000000000009');
