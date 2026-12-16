@@ -35,6 +35,7 @@
     "test:ui:phone": "node scripts/maestro-ui.mjs",
     "test:ui:build": "node scripts/maestro-build.mjs",
     "test:mutation": "stryker run",
+    "test:mutation:sync": "stryker run stryker.sync.config.json",
     "server-calls": "node scripts/server-calls.mjs",
     "ship": "npm run ship -w mobile --",
     "db:check": "scripts/db-check.sh",

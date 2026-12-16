@@ -35,6 +35,8 @@ interface SuiteNight {
   failed: boolean;
   /** Why the suite broke as a whole, or null. */
   broke: string | null;
+  /** What the suite says beyond passed or failed (the mutation scores and the files that fell), when it says more. */
+  detail?: string;
   issues: { id: string; url: string | null }[];
 }
 
@@ -70,15 +72,17 @@ export function parseLine(title: string | null, message: string): SuiteNight | n
     const m = /^([A-Z][A-Z0-9]*-\d+)(?:\s+(\S+))?$/.exec(l);
     return m ? [{ id: m[1]!, url: m[2] && LINEAR_URL.test(m[2]) ? m[2] : null }] : [];
   });
+  const said = rest.map((l) => /^Detail:\s*(.+)$/.exec(l)?.[1]).find((d) => d !== undefined);
+  const detail = said ? { detail: said } : {};
   const broke = /^Broke:\s*(.*)$/.exec(head);
-  if (broke) return { suite, ran: null, passed: null, failed: true, broke: broke[1] || 'it broke', issues };
+  if (broke) return { suite, ran: null, passed: null, failed: true, broke: broke[1] || 'it broke', ...detail, issues };
   const counts = /^(\d+) of (\d+) passed$/.exec(head);
   if (counts) {
     const passed = Number(counts[1]);
     const ran = Number(counts[2]);
-    return { suite, ran, passed, failed: passed < ran, broke: null, issues };
+    return { suite, ran, passed, failed: passed < ran, broke: null, ...detail, issues };
   }
-  if (head === 'Passed' || head === 'Failed') return { suite, ran: null, passed: null, failed: head === 'Failed', broke: null, issues };
+  if (head === 'Passed' || head === 'Failed') return { suite, ran: null, passed: null, failed: head === 'Failed', broke: null, ...detail, issues };
   return null;
 }
 

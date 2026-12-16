@@ -90,6 +90,10 @@ describe('a push_delivery run that did not do all its work says why (diag.jobs)'
     expect(expoErrorCode({ error: 'InvalidCredentials' })).toBe('InvalidCredentials');
     expect(expoErrorCode({ error: 'the key of team X is wrong' })).toBe('other');
     expect(expoErrorCode(undefined)).toBe('other');
+    // Apple's reason beside Expo's general code: the receipt a simulator got on 2026-12-15 (LAN-380).
+    expect(expoErrorCode({ apns: { reason: 'BadEnvironmentKeyInToken', statusCode: 403 }, error: 'ExpoError', errorCodeEnum: 0 })).toBe('BadEnvironmentKeyInToken');
+    expect(expoErrorCode({ apns: { reason: 'BadDeviceToken' }, error: 'DeviceNotRegistered' })).toBe('DeviceNotRegistered');
+    expect(expoErrorCode({ apns: { reason: 'not a word!' }, error: 'ExpoError' })).toBe('ExpoError');
     expect(pushRunCounts({ ...none, receiptErrors: 2, errors: { InvalidCredentials: 2 } })).toEqual({ ...pushRunCounts(none), receiptErrors: 2, expoInvalidCredentials: 2 });
     expect(pushRunCounts(none)).not.toHaveProperty('errors');
   });

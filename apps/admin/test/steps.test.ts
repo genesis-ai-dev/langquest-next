@@ -45,7 +45,7 @@ const alone = [
   step('handed', '2026-11-20T10:05:00Z'),
   step('plan', '2026-11-20T10:30:00Z', { next: 'Read the downloads of the 3 phones that hit it.', reads: { diag: 2, db: 0, logs: ['worker-logs'] } }),
   step('handed', '2026-11-20T12:30:00Z', { reads: { diag: 2, db: 0, logs: ['worker-logs'] } }),
-  step('fix', '2026-11-20T13:00:00Z', { decision: 'merge', verdict: 'fix', model: 'opus', effort: 'high', cause: 'The retry dropped the language id.', reviewed: true }, 700),
+  step('fix', '2026-11-20T13:00:00Z', { decision: 'merge', verdict: 'fix', model: 'opus', effort: 'high', cause: 'The retry dropped the language id.', causeProof: 'All 12 failed retries sent no language id.', reviewed: true }, 700),
   step('merged', '2026-11-20T14:00:00Z', {}, 700),
   step('closed', '2026-11-21T09:00:00Z', { state: 'Done' })
 ];
@@ -72,22 +72,37 @@ describe('the steps on a user issue (docs/decisions/2026-11-24-each-issue-card-s
     ]);
     expect(t[2]!.sub).toBe('The next try reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
     expect(t[3]!.sub).toBe('Before it starts, it reads the field diagnostics (2 queries) and the Cloudflare Worker logs.');
-    expect(t[4]!.sub).toBe('Cause: The retry dropped the language id. Issue manager: Opus, high effort.');
+    expect(t[4]!.sub).toBe('Cause, proven: The retry dropped the language id. The proof: All 12 failed retries sent no language id. Issue manager: Opus, high effort.');
     expect(t[4]!.look).toBe('done');
     expect(t.every((e) => e.run === RUN || e.who === '')).toBe(true);
   });
 
   it('says whether Claude proved that the fix works, and how (LAN-378, 2026-12-15)', () => {
-    const fix = (detail: Row) => logic.issueTimeline([step('fix', '2026-12-04T09:07:00Z', { decision: 'waits', reason: 'review', verdict: 'fix', cause: 'The second tap asks for the screen that is already open.', ...detail }, 918)], [], 'LAN-378')[0]!;
+    const proof = 'All 9 second taps opened the screen again.';
+    const fix = (detail: Row) => logic.issueTimeline([step('fix', '2026-12-04T09:07:00Z', { decision: 'waits', reason: 'review', verdict: 'fix', cause: 'The second tap asks for the screen that is already open.', causeProof: proof, ...detail }, 918)], [], 'LAN-378')[0]!;
     expect(fix({}).said).toBe('proved the cause and wrote the fix. A developer must read it first');
-    // A step from before the step held the proof says nothing of it.
-    expect(fix({}).sub).toBe('Cause: The second tap asks for the screen that is already open.');
-    expect(fix({ proved: true }).sub).toBe('Cause: The second tap asks for the screen that is already open. Fix proven: a test fails without the fix and passes with it.');
+    // A step from before the step held the proof of the fix says nothing of it.
+    expect(fix({}).sub).toBe('Cause, proven: The second tap asks for the screen that is already open. The proof: ' + proof);
+    expect(fix({ proved: true }).sub).toBe('Cause, proven: The second tap asks for the screen that is already open. The proof: ' + proof + ' Fix proven: a test fails without the fix and passes with it.');
     expect(fix({ proved: true, proven: 'A new test taps Start the study twice.' }).sub).toContain('Fix proven: A new test taps Start the study twice.');
     expect(fix({ proved: false, pictures: true }).sub).toContain('Fix proven: the pictures show the screen before the fix and with it.');
     expect(fix({ proved: false }).sub).toContain('Fix not proven: no test shows that it works.');
     expect(fix({ proved: true, reason: 'checks' }).sub).toContain('Fix not proven: no test shows that it works.');
     expect(fix({ cause: null, proved: true }).said).toBe('wrote the fix. A developer must read it first');
+    expect(fix({ proved: true, notProven: 'No test taps twice in the app.' }).sub).toContain('Fix not proven: No test taps twice in the app.');
+  });
+
+  it('never says that Claude proved a cause it wrote no proof for (LAN-322, 2026-12-15)', () => {
+    const fix = (detail: Row) => logic.issueTimeline([step('fix', '2026-12-13T01:19:08Z', { decision: 'waits', reason: 'review', verdict: 'review', cause: 'Not proven yet. The sync time holds the time a hidden tab stood still.', ...detail }, 722)], [], 'LAN-322')[0]!;
+    // A step from before the steps held the proof of the cause, and a new one with none: the cause is not proven.
+    for (const d of [{}, { proved: true }, { proved: true, causeProof: null }, { proved: true, causeProof: '' }]) {
+      expect(fix(d).said).toBe('wrote the fix. A developer must read it first');
+      expect(fix(d).said).not.toMatch(/proved/);
+      expect(fix(d).sub).toMatch(/^Cause, not proven: Not proven yet\./);
+    }
+    // Its test shows what the change does, not that the change ends the problem.
+    expect(fix({ proved: true, proven: 'A test leaves 20 minutes off the screen out of a sync.' }).sub)
+      .toContain('Fix not proven: the cause is not proven, so nothing shows yet that the change ends the problem.');
   });
 
   it('keeps the watch\'s find when no step says it filed the issue, and an admin\'s tap as a person\'s step', () => {

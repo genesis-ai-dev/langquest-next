@@ -77,6 +77,12 @@ export interface ManifestRow {
   file: string;
 }
 
+/** The manifest's columns, in the order docs/org-export.md lists them: the CSV's header, and each JSON row's keys. */
+export const MANIFEST_COLUMNS: readonly (keyof ManifestRow)[] = [
+  'kind', 'language', 'languageCode', 'languageId', 'book', 'chapter', 'passage', 'unitId', 'version', 'part', 'takeId', 'verseFrom', 'verseTo', 'verseMark',
+  'by', 'byId', 'at', 'durationMs', 'hash', 'format', 'size', 'stored', 'current', 'approved', 'reviewsPassed', 'outcome', 'text', 'file'
+];
+
 export interface TextEntry { path: string; content: string }
 
 export interface OrgExportPlan {
@@ -103,6 +109,12 @@ export function safeName(name: string, fallback = 'unnamed'): string {
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * An audio file's name: what it is and who made it, cleaned and cut as any name is, then its date and
+ * the first 8 of its hash, always whole, which keep it apart from the files beside it (docs/org-export.md).
+ */
+const audioName = (what: string, date: string, hash: string): string => `${safeName(what)} - ${date} - ${hash.slice(0, 8)}`;
 
 /** Per-language reading of who recorded each part, from the first recording that holds it. */
 function recorders(state: LanguageState): Map<string, { by: string; hlc: string }> {
@@ -185,6 +197,8 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
     for (const b of report.books) bookSheet.push([info.name, b.label, b.total, b.recorded, b.done, pct(b.recorded, b.total), pct(b.done, b.total)]);
 
     const firstPath = new Map<string, string>();
+    // A part counts once for its recorder, however many versions reuse it; a cleaned part is the part it was cleaned from.
+    const counted = new Set<string>();
     const units = languagePassages(state, idx);
     const seenFile = (hash: string) => firstPath.get(hash);
     const addAudio = (path: string, hash: string, ext: 'wav' | 'm4a'): string => {
@@ -219,7 +233,7 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
         const format = voiceFormat(state, hash);
         const date = isoOf(hlc).slice(0, 10);
         const known = seenFile(hash);
-        const file = known ?? addAudio(`${dir}/${safeName(`${label} - ${nameOf(byId)} - ${date} - ${hash.slice(0, 8)}`)}.${format}`, hash, format);
+        const file = known ?? addAudio(`${dir}/${audioName(`${label} - ${nameOf(byId)}`, date, hash)}.${format}`, hash, format);
         manifest.push(row({ kind, hash, by: nameOf(byId), byId, at: isoOf(hlc), format, file, ...blobOf(hash), ...r }));
       };
 
@@ -236,8 +250,11 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
           const format = card?.format ?? 'wav';
           const mark = marks[origin]?.value ?? marks[hash]?.value;
           const known = seenFile(hash);
-          const file = known ?? addAudio(`${dir}/${safeName(`${passage} - v${v.n} part ${pad2(i + 1)} - ${nameOf(rec.by)} - ${isoOf(rec.hlc).slice(0, 10)} - ${hash.slice(0, 8)}`)}.${format}`, hash, format);
-          bump(languageId, rec.by, rec.hlc, { parts: 1, ms: card?.durationMs ?? 0 });
+          const file = known ?? addAudio(`${dir}/${audioName(`${passage} - v${v.n} part ${pad2(i + 1)} - ${nameOf(rec.by)}`, isoOf(rec.hlc).slice(0, 10), hash)}.${format}`, hash, format);
+          if (!counted.has(origin)) {
+            counted.add(origin);
+            bump(languageId, rec.by, rec.hlc, { parts: 1, ms: card?.durationMs ?? 0 });
+          }
           manifest.push(row({
             kind: 'recording', version: v.n, part: i + 1, takeId: v.takeId, hash, by: nameOf(rec.by), byId: rec.by, at: isoOf(rec.hlc),
             verseMark: mark?.mark ?? 'none', verseFrom: mark?.mark === 'set' ? mark.from ?? '' : '', verseTo: mark?.mark === 'set' ? mark.to ?? '' : '',
@@ -263,9 +280,10 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
       for (const q of ps.requests) if (q.noteBlobHash) extra('request_note', q.noteBlobHash, q.by, q.hlc, `${passage} - request`, { text: q.note ?? '' });
       for (const n of ps.notes) {
         const a = n.anchor;
-        const version = a.kind === 'version' ? ps.versions.find((v) => v.takeId === a.takeId)?.n ?? 0 : 0;
+        const on = a.kind === 'version' ? ps.versions.find((v) => v.takeId === a.takeId) : undefined;
+        const version = on?.n ?? 0;
         noteSheet.push([info.name, passage, a.kind, version || null, n.text ?? '', nameOf(n.by), isoOf(n.hlc), n.blobHash ?? '']);
-        if (n.blobHash) extra('note', n.blobHash, n.by, n.hlc, `${passage} - note`, { version, text: n.text ?? '' });
+        if (n.blobHash) extra('note', n.blobHash, n.by, n.hlc, `${passage} - note`, { version, takeId: on?.takeId ?? '', text: n.text ?? '' });
       }
 
       const state_ = passageWork(ps);
@@ -290,7 +308,7 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
       ]);
       for (const a of adj) if (a.blobHash) {
         const format = voiceFormat(state, a.blobHash);
-        const file = seenFile(a.blobHash) ?? addAudio(`${langDir}/Key terms/${safeName(`${t.term} - ${nameOf(a.actorId)} - ${isoOf(a.hlc).slice(0, 10)} - ${a.blobHash.slice(0, 8)}`)}.${format}`, a.blobHash, format);
+        const file = seenFile(a.blobHash) ?? addAudio(`${langDir}/Key terms/${audioName(`${t.term} - ${nameOf(a.actorId)}`, isoOf(a.hlc).slice(0, 10), a.blobHash)}.${format}`, a.blobHash, format);
         manifest.push({
           kind: 'term_note', language: info.name, languageCode: info.code, languageId, book: '', chapter: '', passage: t.term, unitId: '', version: 0, part: null,
           takeId: '', verseFrom: '', verseTo: '', verseMark: '', by: nameOf(a.actorId), byId: a.actorId, at: isoOf(a.hlc), durationMs: null,
@@ -302,13 +320,11 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
   }
 
   // People: everyone with a role, the languages they work in, and what they did.
-  const names = new Map<string, string>();
   const peopleSheet: (string | number | null)[][] = [[
     'person', 'person_id', 'roles', 'languages', 'versions_published', 'parts_recorded', 'recorded_ms', 'reviews_given', 'first_activity', 'last_activity'
   ]];
   const ids = new Set<string>([...Object.keys(org.members), ...personTally.keys()]);
   for (const id of [...ids].sort((a, b) => nameOf(a).localeCompare(nameOf(b)) || a.localeCompare(b))) {
-    names.set(id, nameOf(id));
     const roles = membershipsOf(org, id).map((m) => `${org.roles[m.roleId.value]?.name.value ?? m.roleId.value} (${m.scope.level === 'org' ? 'organization' : languageInfo(org, m.scope.languageId)?.name ?? m.scope.languageId})`);
     const langs = languages.filter((l) => languagePeople(org, l.languageId).has(id)).map((l) => languageInfo(org, l.languageId)?.name ?? l.languageId);
     const t = personTally.get(id);
@@ -322,22 +338,20 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
     monthSheet.push([m, languageName(l), nameOf(p), p, t.versions, t.parts, t.ms, t.reviews]);
   }
 
-  const columns = Object.keys(manifest[0] ?? {}) as (keyof ManifestRow)[];
-  const manifestHeader: (keyof ManifestRow)[] = columns.length ? columns : [
-    'kind', 'language', 'languageCode', 'languageId', 'book', 'chapter', 'passage', 'unitId', 'version', 'part', 'takeId', 'verseFrom', 'verseTo', 'verseMark',
-    'by', 'byId', 'at', 'durationMs', 'hash', 'format', 'size', 'stored', 'current', 'approved', 'reviewsPassed', 'outcome', 'text', 'file'
-  ];
-  manifest.sort((a, b) => a.languageId.localeCompare(b.languageId) || a.unitId.localeCompare(b.unitId) || a.version - b.version || (a.part ?? 0) - (b.part ?? 0) || a.kind.localeCompare(b.kind) || a.hash.localeCompare(b.hash));
+  // Every row's keys in the documented order, whichever kind of row it is, as the CSV's columns are.
+  const rows = manifest
+    .sort((a, b) => a.languageId.localeCompare(b.languageId) || a.unitId.localeCompare(b.unitId) || a.version - b.version || (a.part ?? 0) - (b.part ?? 0) || a.kind.localeCompare(b.kind) || a.hash.localeCompare(b.hash))
+    .map((r) => Object.fromEntries(MANIFEST_COLUMNS.map((c) => [c, r[c]])) as unknown as ManifestRow);
   const manifestCsv = toCsv([
-    manifestHeader as string[],
-    ...manifest.map((r) => manifestHeader.map((c) => { const v = r[c]; return typeof v === 'boolean' ? (v ? 'yes' : 'no') : (v as string | number | null); }))
+    [...MANIFEST_COLUMNS],
+    ...rows.map((r) => MANIFEST_COLUMNS.map((c) => { const v = r[c]; return typeof v === 'boolean' ? (v ? 'yes' : 'no') : (v as string | number | null); }))
   ]);
 
   const orgTitle = orgName(org) ?? input.orgId;
   const texts: TextEntry[] = [
-    { path: 'README.txt', content: readme(orgTitle, input, manifest.length, audio.length) },
+    { path: 'README.txt', content: readme(orgTitle, input, rows.length, audio.length) },
     { path: 'manifest.csv', content: '﻿' + manifestCsv },
-    { path: 'manifest.json', content: JSON.stringify({ format: EXPORT_FORMAT_VERSION, orgId: input.orgId, exportedAt: iso(input.now), rows: manifest }, null, 2) },
+    { path: 'manifest.json', content: JSON.stringify({ format: EXPORT_FORMAT_VERSION, orgId: input.orgId, exportedAt: iso(input.now), rows }, null, 2) },
     { path: 'spreadsheets/languages.csv', content: '﻿' + toCsv(languageSheet) },
     { path: 'spreadsheets/books.csv', content: '﻿' + toCsv(bookSheet) },
     { path: 'spreadsheets/people.csv', content: '﻿' + toCsv(peopleSheet) },
@@ -348,7 +362,7 @@ export function planOrgExport(input: OrgExportInput): OrgExportPlan {
     { path: 'metadata/notes.csv', content: '﻿' + toCsv(noteSheet) },
     { path: 'metadata/key-terms.csv', content: '﻿' + toCsv(termSheet) }
   ];
-  return { texts, audio, manifest, counts: { languages: languages.length, passages: passageCount, rows: manifest.length, files: audio.length } };
+  return { texts, audio, manifest: rows, counts: { languages: languages.length, passages: passageCount, rows: rows.length, files: audio.length } };
 }
 
 function readme(org: string, input: OrgExportInput, rows: number, files: number): string {
