@@ -542,9 +542,11 @@ Expected:
   buttons on it, no other words: "Download",
   dimmed until the device has counted (a tap says "Checking this device…"),
   then "Download · {size}" once the size of the recordings Luke's server has
-  and this device lacks is worked out, or "Download" when there are none to
-  fetch (nobody has recorded any, or a book let go keeps them here until room
-  is needed). Reference material comes with it, as help mode says. No link
+  and this device lacks, and the list of reference material under the choice
+  the sheet starts from, are both worked out: the size the sheet's Download
+  says. It reads "Download" when nothing is to fetch (nobody has recorded
+  any, or a book let go keeps them here until room is needed, and nothing
+  switched on has a size). Reference material comes with it, as help mode says. No link
   over the list explains the marks: the key is under Filter, for a book of
   chapter tiles and of passage rows, and names every mark a download button
   shows, each drawn as the buttons draw it: "Download for offline",
