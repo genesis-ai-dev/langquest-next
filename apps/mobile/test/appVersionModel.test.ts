@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  afterAnswer, compareVersions, dayOf, daysBelow, GRACE_DAYS, offerFor, parseBelowDays, storeUrl, updateBy, versionParts
+  afterAnswer, compareVersions, dayOf, daysBelow, GRACE_DAYS, offerFor, parseBelowDays, showsUpdateLine, storeUrl, updateBy, versionParts
 } from '../src/appVersion/appVersionModel';
 
 // Telling people to update (appVersionModel.ts, decisions.md 154).
@@ -24,24 +24,23 @@ describe('versions', () => {
 });
 
 describe('what a phone shows', () => {
-  it('says a new version is available on an older version, until it is dismissed', () => {
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: null, now, daysBelow: 0 })).toBe('available');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: '2026.1101.900', now, daysBelow: 0 })).toBe('none');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900'), dismissed: '2026.1101.900', now, daysBelow: 0 })).toBe('available');
+  it('says a new version is available on an older version, with no way to close it', () => {
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), now, daysBelow: 0 })).toBe('available');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900'), now, daysBelow: 0 })).toBe('available');
   });
 
   it('says nothing on the newest version or when nothing is known', () => {
-    expect(offerFor({ running: '2026.1101.900', versions: ios('2026.1101.900'), dismissed: null, now, daysBelow: 0 })).toBe('none');
-    expect(offerFor({ running: '2026.1101.900', versions: ios(null), dismissed: null, now, daysBelow: 0 })).toBe('none');
-    expect(offerFor({ running: '2026.1101.900', versions: null, dismissed: null, now, daysBelow: 0 })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: ios('2026.1101.900'), now, daysBelow: 0 })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: ios(null), now, daysBelow: 0 })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: null, now, daysBelow: 0 })).toBe('none');
   });
 
-  it('below the minimum, says to update now until the third day with a connection, then requires it, dismissed or not', () => {
+  it('below the minimum, says to update now until the third day with a connection, then requires it', () => {
     const below = ios('2026.1101.900', '2026.1022.1830');
-    expect(offerFor({ running: '1.0.0', versions: below, dismissed: '2026.1101.900', now, daysBelow: 0 })).toBe('grace');
-    expect(offerFor({ running: '1.0.0', versions: below, dismissed: '2026.1101.900', now, daysBelow: GRACE_DAYS - 1 })).toBe('grace');
-    expect(offerFor({ running: '1.0.0', versions: below, dismissed: '2026.1101.900', now, daysBelow: GRACE_DAYS })).toBe('required');
-    expect(offerFor({ running: '2026.1022.1830', versions: below, dismissed: null, now, daysBelow: 5 })).toBe('available');
+    expect(offerFor({ running: '1.0.0', versions: below, now, daysBelow: 0 })).toBe('grace');
+    expect(offerFor({ running: '1.0.0', versions: below, now, daysBelow: GRACE_DAYS - 1 })).toBe('grace');
+    expect(offerFor({ running: '1.0.0', versions: below, now, daysBelow: GRACE_DAYS })).toBe('required');
+    expect(offerFor({ running: '2026.1022.1830', versions: below, now, daysBelow: 5 })).toBe('available');
   });
 
   it('counts each day the server says the version is below the minimum once, and starts again after an update', () => {
@@ -64,11 +63,11 @@ describe('what a phone shows', () => {
     expect(parseBelowDays('nope')).toBeNull();
   });
 
-  it('says to update by the day the minimum rises past it, in the last week, dismissed or not', () => {
+  it('says to update by the day the minimum rises past it, in the last week', () => {
     const soon = ios('2026.1201.900', '0', '2026.1101.900', now + 3 * 86_400_000);
-    expect(offerFor({ running: '2026.1022.1830', versions: soon, dismissed: '2026.1201.900', now, daysBelow: 0 })).toBe('due');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900', '0', '2026.1101.900', now + 8 * 86_400_000), dismissed: null, now, daysBelow: 0 })).toBe('available');
-    expect(offerFor({ running: '2026.1101.900', versions: soon, dismissed: null, now, daysBelow: 0 })).toBe('available');
+    expect(offerFor({ running: '2026.1022.1830', versions: soon, now, daysBelow: 0 })).toBe('due');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900', '0', '2026.1101.900', now + 8 * 86_400_000), now, daysBelow: 0 })).toBe('available');
+    expect(offerFor({ running: '2026.1101.900', versions: soon, now, daysBelow: 0 })).toBe('available');
   });
 
   it('knows the day to update by from the first time it hears of the next minimum', () => {
@@ -79,7 +78,15 @@ describe('what a phone shows', () => {
   });
 
   it('never stops a version that it cannot read', () => {
-    expect(offerFor({ running: null, versions: ios('2026.1101.900', '9999'), dismissed: null, now, daysBelow: 0 })).toBe('none');
+    expect(offerFor({ running: null, versions: ios('2026.1101.900', '9999'), now, daysBelow: 0 })).toBe('none');
+  });
+});
+
+// One bar about updates at a time (2026-12-15-one-update-bar-at-a-time).
+describe('the small update line beside the store bar', () => {
+  it('shows only while no store bar shows', () => {
+    expect(showsUpdateLine('none')).toBe(true);
+    for (const offer of ['available', 'due', 'grace', 'required'] as const) expect(showsUpdateLine(offer), offer).toBe(false);
   });
 });
 

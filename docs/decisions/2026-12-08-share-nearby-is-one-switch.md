@@ -75,3 +75,12 @@ Carl's test with two Android tablets. Now a teammate that echoed this phone in
 the run still shows, and is offered the tap only after `tapAfterLapseMs` (five
 minutes, a starting guess) with no echo; one that never echoed waits a minute
 as before. Only an echo or a tap connects, as before.
+
+Amended (2026-12-11, Carl Sauder): the Local Network check that turning the
+switch on runs, and that each room runs as it starts, looks over Apple's direct
+Wi-Fi as well as the Wi-Fi network the phone is on, under a name made as a
+link's is. The audit of that day found that a phone on no Wi-Fi network had
+nowhere to see its own service, so the answer stayed not known and two iPhones
+kept off direct Wi-Fi under the switch
+(docs/decisions/2026-12-11-nearby-links-end-sooner-and-ask-less.md). Not yet
+seen on a phone.

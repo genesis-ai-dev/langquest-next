@@ -6,6 +6,11 @@ import { WeightedSequencer } from './scripts/unit-shards';
 // thresholds would fail; they are checked once, on the shards' merged report (the `coverage` job).
 const shard = process.env['VITEST_COVERAGE_SHARD'] === '1';
 
+// Unit tests run in UTC everywhere, as on CI and in cloud threads, where most of them are written. A fixture at
+// midnight UTC is the day before west of Greenwich, so the dashboard's local dates failed on a Mac in Eastern time
+// and nowhere else (2026-12-16). Set here, before the workers start, so each one inherits it.
+process.env['TZ'] = 'UTC';
+
 export default defineConfig({
   resolve: {
     // The nearby entry first: an alias also matches what starts with it and a slash.

@@ -164,6 +164,25 @@ describe('EAS and GitHub', () => {
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
   });
+
+  it('answers a read of a run, job or build that is not there with the provider\'s 4xx, not a server error (LAN-327)', async () => {
+    const asked = async (code: number, body: unknown) => {
+      const d = await deps(() => ({}));
+      d.fetcher = (async () => new Response('{"message":"Not Found"}', { status: code })) as typeof fetch;
+      const res = await handleLogs(post(body, AGENT_JWT), d);
+      return { status: res.status, error: (await res.json<Answer>()).error };
+    };
+    expect(await asked(404, { source: 'github-api', path: 'actions/runs/1/jobs' })).toEqual({ status: 404, error: expect.stringContaining('HTTP 404') });
+    expect((await asked(404, { source: 'github-job-log', job: '1' })).status).toBe(404);
+    expect((await asked(410, { source: 'github-job-log', job: '1' })).status).toBe(410);
+    expect((await asked(422, { source: 'github-api', path: 'actions/runs?status=nonsense' })).status).toBe(422);
+    expect((await asked(404, { source: 'worker-build-log', build: BUILD })).status).toBe(404);
+    // A refused key, a rate limit or a failure of the provider is the gate's trouble, and stays a server error.
+    for (const code of [401, 403, 429, 500, 503]) {
+      expect((await asked(code, { source: 'github-api', path: 'actions/runs' })).status, String(code)).toBe(502);
+      expect((await asked(code, { source: 'github-job-log', job: '1' })).status, String(code)).toBe(502);
+    }
+  });
 });
 
 describe('redact and tail', () => {

@@ -21,6 +21,7 @@ import { maySwitchPersona } from '../session/dev';
 import type { FirstContactView } from '../session/firstContactModel';
 import { ReadOnlyContext } from '../session/useReadOnly';
 import { useSourceOffline } from '../sources/useSourceOffline';
+import { useHelpsAhead } from '../helps/useHelpsAhead';
 import { StudyPrefetch } from '../study/StudyPrefetch';
 import { BookDownloadWatch } from '../sync/BookDownloadWatch';
 import { LostFilesAlert } from '../sync/lostFiles';
@@ -132,6 +133,8 @@ export function OrgWork(props: Who & {
   useTranslatorReview(org, session);
   // Sources phones may keep follow the offline scope (docs/reference-material.md).
   useSourceOffline(language, org, session);
+  // Their notes, dictionaries and Bible Brain text too (helps/useHelpsAhead.ts, docs/offline-content-plan.md section 8).
+  useHelpsAhead(language, org, session);
 
   const { recent, remember } = useRecentPassages(props.actorId, props.orgId);
   const details = useDetails();

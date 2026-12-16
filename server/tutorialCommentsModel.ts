@@ -40,6 +40,13 @@ export interface CommentsDeps {
   /** Linear, when the job has its key; without it accepted code changes wait, counted on the dashboard. */
   file: ((title: string, description: string) => Promise<{ identifier: string; url: string }>) | null;
   filed(id: string, identifier: string, url: string): Promise<void>;
+  /**
+   * The issues of video problems that ended with no change (rejected, or kept as they are), to close as canceled
+   * in Linear, and the call that says one is closed (migration 20261216011500_tutorial_problems.sql). Absent: none.
+   */
+  toClose?(): Promise<string[]>;
+  close?: ((issue: string) => Promise<unknown>) | null;
+  closed?(issue: string): Promise<void>;
   stopping(): boolean;
 }
 
@@ -106,6 +113,18 @@ export async function tendComments(deps: CommentsDeps, report: CommentsReport, l
       fail(e);
       if (linearRefused(e)) break;
     }
+  }
+
+  // 3. Problems of a video that ended with no change: their issues close as canceled.
+  if (deps.stopping() || !deps.toClose || !deps.close || !deps.closed) return report;
+  try {
+    for (const issue of await deps.toClose()) {
+      if (deps.stopping()) break;
+      await deps.close(issue);
+      await deps.closed(issue);
+    }
+  } catch (e) {
+    fail(e);
   }
   return report;
 }

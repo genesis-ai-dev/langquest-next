@@ -102,6 +102,17 @@ do $$ declare v jsonb; h text[]; v11n text; begin
   update smoke_run set v11n_hash = h[1], study = h[2], coll = h[3];
   perform public.import_run_put_part((select id from smoke_run), 'eng', array['pi-jhn-p1-v1', 'pi-jhn-p2-v1']);
   if not public.import_run_save((select id from smoke_run), '{"languages":["eng"]}', 1, 2) then raise exception 'saving'; end if;
+  -- A cursor that keeps a copy of each of the 1,054 UBS pictures (about 100 KB) fits; one past 256 KB does not.
+  if not public.import_run_save((select id from smoke_run),
+      jsonb_build_object('languages', jsonb_build_array('eng'), 'pictureFiles',
+        (select jsonb_object_agg(i::text, jsonb_build_array(repeat('a', 64), 'jpg', 123456)) from generate_series(1000, 2199) i)), 1, 2)
+  then raise exception 'saving the pictures'' copies'; end if;
+  begin
+    perform public.import_run_save((select id from smoke_run), jsonb_build_object('big', repeat('x', 262144)), 1, 2);
+    raise exception 'a cursor past 256 KB was kept';
+  exception when check_violation then null;
+  end;
+  if not public.import_run_save((select id from smoke_run), '{"languages":["eng"]}', 1, 2) then raise exception 'saving'; end if;
   if (select org_id from public.library_document_access where hash = h[2]) is distinct from '_import.' || (select id from smoke_run) then
     raise exception 'the run keeps its documents under its own key';
   end if;

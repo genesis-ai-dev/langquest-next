@@ -114,6 +114,20 @@ export class SqliteStore implements EventStore {
     // Rows of a kind by id in any organization and stream (`keptIdsAnywhere`): without it every library file served scanned
     // every kept row (2026-11-24 review, P7).
     await db.run(`create index if not exists kept_rows_kind_id on kept_rows (kind, id)`);
+    // Each stream's rows are under a slot: the stream's own id until a `clear` or `replaceFrom` gives it a new one,
+    // and the old slot goes to `kept_hidden`, which no read sees and `sweepKept` empties a few hundred rows a write.
+    // So no write deletes or rewrites a language's rows at once (LAN-385: 66,000 rows held an open for seconds).
+    await db.run(`create table if not exists kept_keys (
+      org_id text not null,
+      stream_id text not null,
+      slot text not null,
+      primary key (org_id, stream_id)
+    )`);
+    await db.run(`create table if not exists kept_hidden (
+      org_id text not null,
+      slot text not null,
+      primary key (org_id, slot)
+    )`);
     await db.run(`create table if not exists nearby_batches (
       org_id text not null,
       stream_id text not null,
@@ -149,18 +163,20 @@ export class SqliteStore implements EventStore {
   }
 
   async commit(batch: WriteBatch): Promise<void> {
-    const write = async (tx: SqlDriver) => {
+    const write = async (tx: SqlDriver, kept: KeptSlots | null) => {
       await this.putOn(tx, batch.events ?? []);
       await this.receiveOn(tx, batch.receive ?? []);
       if (batch.dropNearby) await this.dropNearbyOn(tx, batch.dropNearby);
       if (batch.cursor) await this.setCursorOn(tx, batch.cursor.orgId, batch.cursor.streamId, batch.cursor.seq);
       for (const [k, v] of Object.entries(batch.meta ?? {})) await this.setMetaOn(tx, k, v);
       if (batch.prune) await this.pruneOn(tx, batch.prune.orgId, batch.prune.streamId, batch.prune.uptoSeq, batch.prune.claimable);
-      if (batch.kept) {
-        const { orgId, streamId } = batch.kept;
-        if (batch.kept.clear || batch.kept.replaceFrom !== undefined) await tx.run(`delete from kept_rows where org_id = ? and stream_id = ?`, [orgId, streamId]);
-        if (batch.kept.replaceFrom !== undefined) {
-          await tx.run(`update kept_rows set stream_id = ? where org_id = ? and stream_id = ?`, [streamId, orgId, batch.kept.replaceFrom]);
+      if (batch.kept && kept) {
+        const { orgId } = batch.kept;
+        // The old rows are hidden, and the stream (and the stream its rows came from) points at its slot: three small
+        // writes, whatever the number of rows.
+        if (kept.hide !== null) await tx.run(`insert into kept_hidden (org_id, slot) values (?, ?) on conflict do nothing`, [orgId, kept.hide]);
+        for (const [streamId, slot] of kept.point) {
+          await tx.run(`insert into kept_keys (org_id, stream_id, slot) values (?, ?, ?) on conflict(org_id, stream_id) do update set slot = excluded.slot`, [orgId, streamId, slot]);
         }
         // A thousand rows a statement, handed over as one JSON array: a first
         // download writes 160,000 rows for a language like Koro Miyan, and a
@@ -172,13 +188,69 @@ export class SqliteStore implements EventStore {
             `insert into kept_rows (org_id, stream_id, kind, id, unit_id, ref, json)
              select ?, ?, value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4 from json_each(?) where true
              on conflict(org_id, stream_id, kind, id) do update set unit_id = excluded.unit_id, ref = excluded.ref, json = excluded.json`,
-            [orgId, streamId, JSON.stringify(rows)]
+            [orgId, kept.slot, JSON.stringify(rows)]
           );
         }
       }
       await this.nearbyTablesOn(tx, batch);
     };
-    await this.writer.run(() => inTransaction(this.db, write));
+    // The slots are read before the transaction, never inside it after a write: the Worker's driver runs a
+    // transaction's writes at its end (`objectSqlDriver`), so a read there would not see them. The writer's turn keeps
+    // any other write of this store out between the read and the commit.
+    await this.writer.run(async () => {
+      const kept = batch.kept ? await this.keptSlots(batch.kept) : null;
+      await inTransaction(this.db, (tx) => write(tx, kept));
+    });
+  }
+
+  /** The slot a stream's rows are under now: its own id until a `clear` or `replaceFrom` moved it. */
+  private async slotOf(orgId: string, streamId: string): Promise<string> {
+    const [row] = await this.db.all<{ slot: string }>(`select slot from kept_keys where org_id = ? and stream_id = ?`, [orgId, streamId]);
+    return row?.slot ?? streamId;
+  }
+
+  /**
+   * Where a commit's kept rows go, and what it hides: `clear` moves the stream to a new, empty slot and hides
+   * the old one; `replaceFrom` gives the stream the slot the new rows were written under, hides the old one, and
+   * moves the stream they came from to a new, empty slot. No row is deleted or rewritten (LAN-385).
+   */
+  private async keptSlots(kept: NonNullable<WriteBatch['kept']>): Promise<KeptSlots> {
+    const { orgId, streamId } = kept;
+    const now = await this.slotOf(orgId, streamId);
+    if (kept.replaceFrom !== undefined) {
+      const from = await this.slotOf(orgId, kept.replaceFrom);
+      return { slot: from, hide: now, point: [[streamId, from], [kept.replaceFrom, freshSlot(kept.replaceFrom)]] };
+    }
+    if (!kept.clear) return { slot: now, hide: null, point: [] };
+    // Nothing to hide (a language opened with no rows): the slot stays, so an open does not write for nothing.
+    const [any] = await this.db.all(`select 1 as one from kept_rows where org_id = ? and stream_id = ? limit 1`, [orgId, now]);
+    if (!any) return { slot: now, hide: null, point: [] };
+    const fresh = freshSlot(streamId);
+    return { slot: fresh, hide: now, point: [[streamId, fresh]] };
+  }
+
+  /**
+   * Delete at most `maxRows` hidden rows (`kept_hidden`) in one write, and forget each hidden slot once it is
+   * empty. The rows are read first and deleted by row id, since the Worker's driver runs a transaction's writes at
+   * its end and a write's count cannot be read there.
+   */
+  async sweepKept(maxRows: number): Promise<number> {
+    return this.writer.run(async () => {
+      const hidden = await this.db.all<{ org_id: string; slot: string }>(`select org_id, slot from kept_hidden`);
+      if (hidden.length === 0) return 0;
+      const rows = await this.db.all<{ r: number }>(
+        `select k.rowid as r from kept_hidden h join kept_rows k on k.org_id = h.org_id and k.stream_id = h.slot limit ?`,
+        [maxRows]
+      );
+      await inTransaction(this.db, async (tx) => {
+        if (rows.length > 0) await tx.run(`delete from kept_rows where rowid in (select value from json_each(?))`, [JSON.stringify(rows.map((r) => r.r))]);
+        // Fewer than asked for: these were the last hidden rows, so every hidden slot is empty now.
+        if (rows.length < maxRows) {
+          for (const h of hidden) await tx.run(`delete from kept_hidden where org_id = ? and slot = ?`, [h.org_id, h.slot]);
+        }
+      });
+      return rows.length;
+    });
   }
 
   async put(local: LocalEvent): Promise<void> {
@@ -575,7 +647,8 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     const all = [...new Set(ids)];
     for (let i = 0; i < all.length; i += KEPT_SLICE) {
       const rows = await this.db.all<{ id: string }>(
-        `select distinct id from kept_rows where kind = ? and id in (select value from json_each(?))`,
+        `select distinct id from kept_rows where kind = ? and id in (select value from json_each(?))
+           and not exists (select 1 from kept_hidden h where h.org_id = kept_rows.org_id and h.slot = kept_rows.stream_id)`,
         [kind, JSON.stringify(all.slice(i, i + KEPT_SLICE))]
       );
       for (const r of rows) out.add(r.id);
@@ -593,9 +666,9 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     if (kinds.length === 0) return out;
     for (let i = 0; i < unitIds.length; i += KEPT_SLICE) {
       const rows = await this.db.all<{ unit_id: string }>(
-        `select distinct unit_id from kept_rows where org_id = ? and stream_id = ?
+        `select distinct unit_id from kept_rows where ${IN_SLOT}
            and kind in (select value from json_each(?)) and unit_id in (select value from json_each(?))`,
-        [orgId, streamId, JSON.stringify(kinds), JSON.stringify(unitIds.slice(i, i + KEPT_SLICE))]
+        [...slotArgs(orgId, streamId), JSON.stringify(kinds), JSON.stringify(unitIds.slice(i, i + KEPT_SLICE))]
       );
       for (const r of rows) out.push(r.unit_id);
     }
@@ -608,9 +681,9 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
     for (let i = 0; i < values.length; i += KEPT_SLICE) {
       const slice = values.slice(i, i + KEPT_SLICE);
       const rows = await this.db.all<KeptRow>(
-        `select kind, id, unit_id, ref, json from kept_rows where org_id = ? and stream_id = ?
+        `select kind, id, unit_id, ref, json from kept_rows where ${IN_SLOT}
            and kind in (select value from json_each(?)) and ${column} in (select value from json_each(?))`,
-        [orgId, streamId, JSON.stringify(kinds), JSON.stringify(slice)]
+        [...slotArgs(orgId, streamId), JSON.stringify(kinds), JSON.stringify(slice)]
       );
       for (const r of rows) out.push(keptRecord(r));
     }
@@ -619,8 +692,8 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
 
   async keptAll(orgId: string, streamId: string, kind: KeptKind): Promise<KeptRecord[]> {
     const rows = await this.db.all<KeptRow>(
-      `select kind, id, unit_id, ref, json from kept_rows where org_id = ? and stream_id = ? and kind = ?`,
-      [orgId, streamId, kind]
+      `select kind, id, unit_id, ref, json from kept_rows where ${IN_SLOT} and kind = ?`,
+      [...slotArgs(orgId, streamId), kind]
     );
     return rows.map(keptRecord);
   }
@@ -628,16 +701,16 @@ where e.org_id=? and e.stream_id=? and e.status='nearby' group by 1`,
   async keptUnits(orgId: string, streamId: string, kinds: readonly KeptKind[], ref?: string): Promise<string[]> {
     if (kinds.length === 0) return [];
     const rows = await this.db.all<{ unit_id: string }>(
-      `select distinct unit_id from kept_rows where org_id = ? and stream_id = ? and kind in (select value from json_each(?))${ref === undefined ? '' : ' and ref = ?'}`,
-      [orgId, streamId, JSON.stringify(kinds), ...(ref === undefined ? [] : [ref])]
+      `select distinct unit_id from kept_rows where ${IN_SLOT} and kind in (select value from json_each(?))${ref === undefined ? '' : ' and ref = ?'}`,
+      [...slotArgs(orgId, streamId), JSON.stringify(kinds), ...(ref === undefined ? [] : [ref])]
     );
     return rows.map((r) => r.unit_id);
   }
 
   async keptCount(orgId: string, streamId: string, kind: KeptKind): Promise<number> {
     const rows = await this.db.all<{ n: number }>(
-      `select count(*) as n from kept_rows where org_id = ? and stream_id = ? and kind = ?`,
-      [orgId, streamId, kind]
+      `select count(*) as n from kept_rows where ${IN_SLOT} and kind = ?`,
+      [...slotArgs(orgId, streamId), kind]
     );
     return Number(rows[0]?.n ?? 0);
   }
@@ -734,6 +807,21 @@ function toLocal(row: Row): LocalEvent {
 }
 
 interface KeptRow { kind: KeptKind; id: string; unit_id: string; ref: string; json: string }
+
+/** A commit's kept rows: the slot they go under, the slot it hides, and the streams it points at a slot. */
+interface KeptSlots { slot: string; hide: string | null; point: [streamId: string, slot: string][] }
+
+/**
+ * A stream's rows are under its slot (`kept_keys`): a read finds the stream's own id when it has none. Parameters:
+ * `slotArgs`. The slot is one value for the whole statement, so the table's index on the stream still serves it.
+ */
+const IN_SLOT = `org_id = ? and stream_id = coalesce((select k.slot from kept_keys k where k.org_id = ? and k.stream_id = ?), ?)`;
+const slotArgs = (orgId: string, streamId: string) => [orgId, orgId, streamId, streamId];
+
+/** A new slot for a stream's rows. `~` is in no stream id, so it never names another stream's rows. */
+function freshSlot(streamId: string): string {
+  return `${streamId}~${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
 interface BatchRow { org_id: string; stream_id: string; signer_key: string; n: number; device_id: string; actor_id: string; first_hlc: string | null; manifest: string; sig: string; chain: string }
 interface AttestRow { org_id: string; stream_id: string; last_seq: number; text: string; kid: string; sig: string }
 

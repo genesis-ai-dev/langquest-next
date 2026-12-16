@@ -927,7 +927,7 @@ describe('the lists that wrap a transport', () => {
     now: () => 0, sleep: async () => undefined, random: () => 0.5
   });
   const observed = () => {
-    const device = new SimDevice('d', 'a', null as never, null as never, null as never, { time: { now: () => 0 } } as never, null as never);
+    const device = new SimDevice('d', 'a', null as never, null as never, null as never, { time: { now: () => 0 }, storage: () => null } as never, null as never);
     return (device as unknown as { observed(t: Transport): Transport }).observed(inner);
   };
 
