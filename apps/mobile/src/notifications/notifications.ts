@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { pushPermission, requestPushToken } from './push';
+import { pushPermission, requestPushToken, setAppBadge } from './push';
 import * as server from '../server/notifications';
 import { RpcError } from '../session/authOutcome';
 
@@ -28,6 +28,7 @@ export async function tryUnregisterNotifications(): Promise<boolean> {
   const { error } = await server.unregisterPushToken(token);
   if (error) return false;
   await AsyncStorage.removeItem('push-token');
+  await setAppBadge(0);
   return true;
 }
 /**
@@ -41,8 +42,22 @@ export async function handOverPushToken(): Promise<string | undefined> {
   if (!token) return undefined;
   const { error } = await server.unregisterPushToken(token);
   await AsyncStorage.removeItem('push-token');
+  await setAppBadge(0);
   return error ? token : undefined;
 }
+/**
+ * The bell's number on the app icon, and on the server for the next alert to
+ * this phone (docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md).
+ * With notifications off here the icon has no number. True once the server
+ * has it, so the same number is not sent again.
+ */
+export async function showBellOnIcon(count: number): Promise<boolean> {
+  const token = await AsyncStorage.getItem('push-token');
+  await setAppBadge(token ? count : 0);
+  if (!token) return true;
+  return !(await server.setPushBadge(token, count)).error;
+}
+
 /**
  * Back in from the lock before the courier disconnected this phone's
  * notifications (decisions.md 168): they still come here, so the phone

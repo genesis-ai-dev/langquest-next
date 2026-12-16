@@ -126,6 +126,16 @@ async function phonesThatHave(service: SupabaseClient, notificationId: string): 
   return new Set(((found.data ?? []) as { token: string }[]).map((r) => r.token));
 }
 
+/**
+ * The number on the phone's app icon with this alert: the phone's bell when the app was last open, plus one for each
+ * alert since (supabase/migrations/20261216170000_push_badge.sql). Undefined when the database has no number yet (the
+ * migration lands after this code), so the alert goes as before, without one.
+ */
+async function nextBadge(service: SupabaseClient, token: string): Promise<number | undefined> {
+  const next = await service.rpc('next_push_badge', { p_token: token });
+  return !next.error && typeof next.data === 'number' ? next.data : undefined;
+}
+
 /** A receipt is read once Expo has had a quarter of an hour to reach the phone, and not after the day Expo keeps it. */
 const RECEIPT_AFTER_MS = 15 * 60_000;
 const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
@@ -168,13 +178,14 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         if (had?.has(token)) continue;
         // One phone that does not answer is that row's failure, not the pass's.
         let response: Response;
+        const badge = await nextBadge(service, token);
         try {
           response = await fetcher('https://exp.host/--/api/v2/push/send', {
             signal: AbortSignal.timeout(15_000),
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ to: token, title: 'LangQuest',
               body: 'You have an update in your inbox.',
-              data: { notificationId: row.id }, channelId: 'work' })
+              data: { notificationId: row.id }, channelId: 'work', ...(badge === undefined ? {} : { badge }) })
           });
         } catch (e) {
           error = isTimeout(e) ? 'timeout' : 'unreachable';
