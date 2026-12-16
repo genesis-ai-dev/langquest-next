@@ -87,7 +87,11 @@ vi.mock('../src/sources/bibleBrain', () => ({
     constructor(message: string, readonly kind = 'failed') { super(message); }
   }
 }));
-vi.mock('../src/sources/store', () => ({ get bibleBrain() { return fake.bibleBrain; } }));
+vi.mock('../src/sources/store', () => ({
+  get bibleBrain() { return fake.bibleBrain; },
+  // Bible Brain's text kept on the phone, which the pass counts as each passage's Bible text: none here.
+  listeners: new Set(), loadKeptIndex: async () => {}, textKept: () => false
+}));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: '', token: async () => 'tok' } }));
 
 interface FakeStore {
@@ -313,6 +317,12 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
     expect(r.referenceComing(BOTH)).toBe(false);
     expect(Object.keys(index()).sort()).toEqual(['url:https://x/gen1.mp3', 'url:https://x/gen2.mp3']);
+    // Its Bible text too, counted beside its audio: the book's document, which is the text, read by this pass
+    // (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md).
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
+    expect(text.bibleTextState().wanted.get(ONE)).toEqual([`text:doc:${H('b')}`]);
   });
 
   // Each kept passage takes along the Bibles its own choice includes (docs/offline-content-plan.md section 2).
@@ -520,11 +530,15 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
+    // Its text from Bible Brain cannot come either, and is named as its audio is.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 0, unavailable: 2 });
     // Online, or before the phone knows, it is a file to come again.
     fake.away = false;
     const r2 = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
     expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 2, unavailable: 0 });
   });
 
   // 2026-12-02: the Wi-Fi blinked during a book's download. A chapter whose download stopped coming is not a link
@@ -626,8 +640,13 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.restoreReference('org1', 'gen', store as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    // Its Bible text too: the book's document the phone holds.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
     // Another language: nothing known of it.
     await o.restoreReference('org1', 'exo', store as never);
     expect(r.referenceKnown(BOTH)).toBe(false);
+    expect(text.bibleTextKnown(BOTH)).toBe(false);
   });
 });

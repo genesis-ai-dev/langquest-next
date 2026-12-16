@@ -559,9 +559,6 @@
       "continueHelp": "Sigue con los archivos que aún faltan.",
       "doneHelp": "Cierra esto. Lo que llegó se queda en este teléfono.",
       "parts": {
-        "recordings": "Grabaciones",
-        "study": "Imágenes y audio de estudio",
-        "reference": "Audio de referencia",
         "count": "{{here, number}} de {{total, number}}"
       },
       "cannot_one": "{{count, number}} archivo no puede llegar a este teléfono ahora",

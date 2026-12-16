@@ -63,7 +63,8 @@ describe('who in range holds what this phone lacks', () => {
 });
 
 const kept = (over: Partial<KeptOffline>): KeptOffline => ({
-  reason: 'chosen', audio: 4, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 3, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false, refHere: 1, refTotal: 2, refUnknown: false, ...over
+  reason: 'chosen', audio: 4, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 3, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false, refHere: 1, refTotal: 2, refUnknown: false,
+  textHere: 0, textTotal: 0, textUnknown: false, studyBy: { guides: { here: 0, total: 0 }, helps: { here: 0, total: 0 }, videos: { here: 0, total: 0 } }, ...over
 });
 
 describe('how much of a save is here', () => {
@@ -71,6 +72,12 @@ describe('how much of a save is here', () => {
     const counted = new Map([['MAT.1', kept({})], ['MAT.2', kept({ audio: 2, here: 2, refHere: 0, refTotal: 0 })]]);
     expect(saveProgressOf(['MAT.1', 'MAT.2'], counted)).toEqual({ here: 4, total: 8 });
     expect(saveComplete(saveProgressOf(['MAT.2'], counted))).toBe(true);
+  });
+
+  it("counts a passage's Bible text too, and checks while it is not worked out", () => {
+    const counted = new Map([['MAT.1', kept({ textHere: 1, textTotal: 2 })], ['MAT.2', kept({ textUnknown: true })]]);
+    expect(saveProgressOf(['MAT.1'], counted)).toEqual({ here: 3, total: 8 });
+    expect(saveProgressOf(['MAT.2'], counted)).toBe('checking');
   });
 
   it('is still checking while a passage just kept is not counted', () => {

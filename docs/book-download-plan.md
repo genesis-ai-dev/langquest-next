@@ -52,8 +52,10 @@ line shows where it stands, and a tap on the line opens the screen again.
 
 - **Title:** "Downloading Matthew", or "Getting Matthew from Sam's phone".
 - **Count and bar:** "340 of 672 files", with a bar, as the book's progress already counts
-  (`groupProgress`: recordings, study files and reference audio). Under it, what is coming
-  now: "Recordings", "Study pictures and audio", "Reference audio".
+  (`groupProgress`: recordings, study files, reference audio and Bible text). Under it, what is
+  coming now, by the rows the sheet that asked showed: the team's recordings and each type of
+  the list (since 2026-12-16; before, three parts of its own: "Recordings", "Study pictures and
+  audio", "Reference audio").
 - **What to do:**
   - From a teammate: "Keep both phones close, with LangQuest open." The screen stays awake
     while it is open.
@@ -147,7 +149,10 @@ ends with the same results as a book's (section 3), in the same words.
   (`getWhenPossible`).
 - **One model** (`sync/bookDownloadModel.ts`): a server download's phases (`serverDownloadNow`: moving, dropped, done),
   what each phase offers (`downloadStateOf`: Hide and Stop under way; Done; Continue where the person can help), and
-  the parts (`downloadPartsOf`: recordings, study pictures and audio, reference audio, and what cannot come now). A save
+  the parts (`downloadPartsOf`: the team's recordings, each type of the list, and what cannot come now,
+  docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md). Each passage's study files say the type
+  each comes with (`StudyPrefetch.tsx` tags them; `studyCounts`, `guideFileCounts`), and its Bible text is counted apart
+  (`sync/bibleTextCounts.ts`: a library book's document, Bible Brain's chapters), which a passage waits for. A save
   from a teammate keeps its own phases (`nearbySaveModel.ts`) and its words (`SAVE_DOWNLOAD_WORDS`).
 - **The store** (`sync/bookDownload.native.ts`): the one server download, which book a teammate's save is saving (one at a
   time: a second download is said in a toast and waits), whether the sheet is open, and the books kept "Get when
