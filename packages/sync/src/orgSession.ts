@@ -55,6 +55,16 @@ export interface OrgSessionOptions {
 }
 
 /**
+ * How long the organization stream waits between polls while its realtime
+ * channel is up: half an hour, not the language's five minutes. A poke brings
+ * every change at once, the channel coming back up and the app waking each
+ * sync, so the poll only catches a poke lost on a channel that stayed up. A
+ * stream with a few events a week was pulled almost as often as the
+ * language (docs/decisions/2026-12-16-the-organization-stream-polls-every-half-hour.md).
+ */
+export const ORG_LIVE_POLL_MS = 30 * 60_000;
+
+/**
  * The organization stream on this device (decisions.md 63, 104): the same
  * sync client as a language, a different fold, small enough to pull whole,
  * with its scheduler and realtime watch. `open` loads it, `start` begins
@@ -90,6 +100,7 @@ export class OrgSession {
   private constructor(private readonly o: OrgSessionOptions, readonly client: SyncClient<OrgState>) {
     this.scheduler = new SyncScheduler({
       ...(o.timers ? schedulerTimers(o.timers) : {}),
+      livePollMs: ORG_LIVE_POLL_MS,
       run: async () => { await this.sync(); return { offline: this.online === false }; }
     });
   }
