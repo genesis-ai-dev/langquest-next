@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
 import { formatNumber } from '../i18n/format';
+import type { GuideWait } from '../study/prefetchModel';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { canGo, type Session } from '../shell/session';
 import { checkName, stepTitle } from '../flows/kindsModel';
@@ -442,12 +443,16 @@ export function noStudyLine(study: StudyProgress | null, missing: { pattern: str
 }
 
 /**
- * What the Study screen says when the passage has no guide: the path's line
- * when the guide languages the team chose have none here, so it does not
- * blame the organization's material; else that there is none, and where
- * guides come from.
+ * What the Study screen says when the passage has no guide on screen. Until
+ * its guides are looked up (`wait`), that one is coming, or needs a
+ * connection after a read failed, as the passage's path says: a guide that
+ * had not loaded yet read as none. Then the path's line when the guide
+ * languages the team chose have none here, so it does not blame the
+ * organization's material; else that there is none, and where guides come from.
  */
-export function noGuideWords(missing: { pattern: string; languages: readonly string[] } | null): { title: string; sub?: string } {
+export function noGuideWords(missing: { pattern: string; languages: readonly string[] } | null, wait: GuideWait = null): { title: string; sub?: string; busy?: true } {
+  if (wait === 'coming') return { title: t('getReady.helps.lookingForGuides'), busy: true };
+  if (wait === 'connection') return { title: t('passage.path.connectForGuides') };
   const line = noGuideInLine(missing);
   return line ? { title: line } : { title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') };
 }

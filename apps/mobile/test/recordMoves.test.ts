@@ -298,6 +298,18 @@ describe('the ask page and its words', () => {
     expect(noGuideWords({ pattern: 'FIA', languages: [] })).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
   });
 
+  it('says on the Study screen that a guide is coming until its guides are looked up, not that there is none', () => {
+    // Until the lookup ends, a guide may still come: the screen says it is looking, as the passage's path does.
+    const looking = { title: t('getReady.helps.lookingForGuides'), busy: true };
+    expect(noGuideWords(null, 'coming')).toEqual(looking);
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, 'coming')).toEqual(looking);
+    // A read that failed needs a connection, so it never says it is looking for good.
+    expect(noGuideWords(null, 'connection')).toEqual({ title: t('passage.path.connectForGuides') });
+    // Looked up: there is none, or none in the language the team chose.
+    expect(noGuideWords(null, null)).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, null)).toEqual({ title: 'No FIA guide in Swahili for this passage' });
+  });
+
   it('builds step sheets whose rows feed rowBar (sanity with the matrix fixtures)', () => {
     const r = record('TRANS', 'P-SUBMITTED');
     const step = r.p.steps.find((st) => st.kinds.some((k) => k.kindId === 'peer'))!;

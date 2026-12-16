@@ -46,6 +46,7 @@ import type { StudyGuide as Guide } from '../study/guides';
 import { usePassageGuide } from '../study/useStudyGuides';
 import { studyProgress, type StudyProgress } from '../study/progress';
 import type { ChosenGuideLanguage } from '../reference/guideSets';
+import type { GuideWait } from '../study/prefetchModel';
 import { noGuideWords } from '../passage/recordModel';
 import { stepLine } from '../study/studyText';
 import { space, TINT } from '../ui/theme';
@@ -55,25 +56,25 @@ import { useMoreBelow } from '../ui/useMoreBelow';
 
 /**
  * The passage, its guide and the team's progress, derived from the record;
- * and, with no guide, the guide set's languages the team chose that have none
- * for it (`missing`, LAN-383).
+ * and, with no guide, what it still waits for (`wait`) and the guide set's
+ * languages the team chose that have none for it (`missing`, LAN-383).
  */
-function useStudy(ctx: Ctx): ({ v: PassageView; guide: Guide; sp: StudyProgress } | { v: PassageView | null; guide: null; sp: null }) & { missing: ChosenGuideLanguage | null } {
+function useStudy(ctx: Ctx): ({ v: PassageView; guide: Guide; sp: StudyProgress } | { v: PassageView | null; guide: null; sp: null }) & { wait: GuideWait; missing: ChosenGuideLanguage | null } {
   const v = usePassage(ctx);
   const state = ctx.language.state;
-  const { guide, missing } = usePassageGuide(ctx, v?.unitId);
+  const { guide, wait, missing } = usePassageGuide(ctx, v?.unitId);
   const vp = v?.p;
   const sp = useMemo(() => (state && vp && guide ? studyProgress(state, vp, guide) : null), [state, vp, guide]);
-  if (!v || !guide || !sp) return { v, guide: null, sp: null, missing };
-  return { v, guide, sp, missing };
+  if (!v || !guide || !sp) return { v, guide: null, sp: null, wait, missing };
+  return { v, guide, sp, wait, missing };
 }
 
-function Missing(props: { ctx: Ctx; title: string; v: PassageView | null; missing: ChosenGuideLanguage | null }) {
-  // The guide language the team chose has none here: it says so, as the passage's path does (LAN-383).
-  const words = props.v ? noGuideWords(props.missing) : { title: t('study.screen.notInLanguage') };
+function Missing(props: { ctx: Ctx; title: string; v: PassageView | null; wait: GuideWait; missing: ChosenGuideLanguage | null }) {
+  // A guide still coming says so, and the guide language the team chose with none here says that, as the passage's path does (LAN-383).
+  const words = props.v ? noGuideWords(props.missing, props.wait) : { title: t('study.screen.notInLanguage') };
   return (
     <Screen header={<Header title={props.v?.title ?? props.title} sub={t('study.screen.study')} onBack={props.ctx.back} close />}>
-      <EmptyState icon="star" title={words.title} {...(words.sub ? { sub: words.sub } : {})} />
+      <EmptyState icon="star" title={words.title} {...(words.sub ? { sub: words.sub } : {})} {...(words.busy ? { busy: true } : {})} />
     </Screen>
   );
 }
@@ -91,7 +92,7 @@ export function StudyStep(ctx: Ctx) {
 
 function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
   const { ctx } = props;
-  const { v, guide, sp, missing } = useStudy(ctx);
+  const { v, guide, sp, wait, missing } = useStudy(ctx);
   // The study is the drafting team's: it shows what the recorder shows (decisions.md 130).
   const state0 = ctx.language.state;
   const shows = useMemo(() => (state0 ? checkShows(state0, RECORD_STEP) : null), [state0]);
@@ -124,7 +125,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
   const notes = useMemo<PassageNote[]>(() => (vNotes ? vNotes.filter((n) => n.anchor.kind !== 'study') : []), [vNotes]);
   const page = useRef<ScrollViewInstance>(null);
   const more = useMoreBelow(page);
-  if (!v || !guide || !sp) return <Missing ctx={ctx} title={props.title} v={v} missing={missing} />;
+  if (!v || !guide || !sp) return <Missing ctx={ctx} title={props.title} v={v} wait={wait} missing={missing} />;
 
   const scope = { unitId: v.unitId, languageId: v.languageId };
   const canStudy = ctx.session.can('translate');
