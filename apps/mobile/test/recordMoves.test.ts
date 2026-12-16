@@ -3,7 +3,7 @@ import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type A
 import { pathSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
-  nextAfterDone, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
+  nextAfterDone, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
   usualTargets, type RecordMain
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
@@ -280,6 +280,13 @@ describe('the ask page and its words', () => {
     expect(studyPathInfo(null)).toBeNull();
     expect(studyPathInfo({ guide, steps: [], doneCount: 0, noteCount: 0 } as never)).toBeNull();
     expect(studyPathInfo({ guide, steps: step(4), doneCount: 1, noteCount: 0 } as never)).toEqual({ name: t('passage.page.studyGuideName', { pattern: 'Gospels' }), total: 4, done: 1 });
+    // No guide, and the team chose a guide set's language: one line says that language has none here (LAN-383).
+    expect(noStudyLine(null, { pattern: 'FIA', languages: ['swa'] })).toBe('No FIA guide in Swahili for this passage');
+    // Several languages chosen (decision 84), none with a guide here: each is named.
+    expect(noStudyLine(null, { pattern: 'FIA', languages: ['swa', 'fra'] })).toBe('No FIA guide in Swahili and French for this passage');
+    expect(noStudyLine(null, null)).toBeNull();
+    expect(noStudyLine(null, { pattern: 'FIA', languages: [] })).toBeNull();
+    expect(noStudyLine({ guide, steps: step(4), doneCount: 0, noteCount: 0 } as never, { pattern: 'FIA', languages: ['swa'] })).toBeNull();
     expect(studyLine({ guide, steps: step(4), doneCount: 0, noteCount: 0 } as never)).toBe(t('passage.page.studyNotStarted'));
     expect(studyLine({ guide, steps: step(4), doneCount: 2, noteCount: 0 } as never)).not.toBe(t('passage.page.studyNotStarted'));
   });

@@ -86,7 +86,7 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const name = holderName(ctx, save);
   const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
   // Its Bible audio never comes from a phone: said once the save ends, so the downloads that follow online are expected.
-  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)));
+  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)), save.tap);
   const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
   const done = () => { downloadSheetOpen(false); props.onDismiss(); };
   const again = () => {

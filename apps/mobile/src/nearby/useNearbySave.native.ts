@@ -7,6 +7,7 @@ import { downloadSheetOpen, mayStartDownload } from '../sync/bookDownload';
 import { contentChoices, keepChoiceFor } from '../sync/contentChoice';
 import { fits, noRoomWords } from '../sync/offlineModel';
 import { useKeptOffline } from '../sync/useKeptOffline';
+import { nearbyRadio } from './nearbyLink.native';
 import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
 import {
   inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
@@ -62,6 +63,8 @@ export function useNearbySaveStart(ctx: Ctx): (holder: NearbyHolder, what: strin
     // Before they are kept, so what fetches for them reads the choice they came with.
     if (languageId) keepChoiceFor(orgId, languageId, choice ? unitIds : added, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
     await keepOffline(unitIds, true);
+    // The person's tap, as a card's on Share nearby: an iPhone that said no to joining a teammate's Wi-Fi is asked again.
+    nearbyRadio()?.forgetDeclined();
     nearbySaveStart({ orgId, languageId, holder, what, unitIds, added });
     // A book's save opens its sheet; a chapter's stays one tap, its button and the book's line saying how it goes.
     if (sheet) downloadSheetOpen(true);
