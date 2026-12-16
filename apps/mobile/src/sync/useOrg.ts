@@ -3,6 +3,7 @@ import { emptyOrgState, type EventPayloads, type OrgEventType, type OrgState } f
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
+import { keepSaves } from '../storage/savesBeforeRestart';
 import { trackSync } from './syncActivity';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
@@ -76,6 +77,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     let cancelled = false;
     let opened: OrgSession | null = null;
     let stop = () => {};
+    let stopSaves = () => {};
     watchLocalStore();
     (async () => {
       const store = await getStore();
@@ -91,6 +93,8 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
       if (cancelled) { session.close(); return; }
       opened = session;
       sessionRef.current = session;
+      // The app's own restarts wait for the organization's writes too (LAN-458).
+      stopSaves = keepSaves(session.client);
       // A new object on every change to the fold; its fields are the fold's own (OrgHandle.state).
       stop = session.subscribe((what) => {
         if (what === 'state') setState({ ...session.state });
@@ -108,6 +112,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     return () => {
       cancelled = true;
       stop();
+      stopSaves();
       opened?.close();
       sessionRef.current = null;
     };
