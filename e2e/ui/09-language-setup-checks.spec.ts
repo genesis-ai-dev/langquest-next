@@ -5,7 +5,7 @@
 // questions and helps. Tests share this file's world and put Alpha's checks
 // back the way the fixture left them (the Checks screen's Undo, or the same
 // change reversed; no toast offers Undo, decision 134).
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectStill, expectToast, field, languageArrived, openAs, primary, screenText, tab, test, text,
   useWorld, type AccountKey, type UiWorld
@@ -68,6 +68,26 @@ async function onCheck(page: Page): Promise<string> {
 
 /** A switch in a Row (the kit's Toggle): its checkbox carries the state; clicked through, since its track lies over it. */
 const toggle = (page: Page, name: string) => page.locator('input[role="switch"]').and(page.getByRole('switch', { name, exact: true })).last();
+
+/*
+ * A change to Alpha's checks shows on screen before this device has written it (syncClient `applyLocal`), and
+ * expectSent counts only what is written. A test that ends on such a change can close the browser with the change
+ * still queued, so it is never sent: SETUP-044 left Community check locked, and SETUP-075 and SETUP-070 failed
+ * after it (LAN-434 and LAN-435; LAN-214 and LAN-215 before). Each test that puts Alpha back waits for the sign that its last change is written.
+ */
+
+/** Tap, then wait for the toast that comes once the save is written (ctx.act); an earlier toast is let go first. */
+async function tapSaved(page: Page, target: Locator, force = false): Promise<void> {
+  await expect(byId(page, 'toast').locator('visible=true')).toHaveCount(0);
+  await target.click(force ? { force: true } : {});
+  await expectToast(page, 'Alpha\'s checks saved');
+}
+
+/** The Checks list's Undo, then its Redo naming it: the list adds that step only once the undo is written (useChecksUndo). */
+async function undoWritten(page: Page, what: string): Promise<void> {
+  await byId(page, 'undo').click();
+  await expect(byId(page, 'redo')).toHaveAttribute('aria-label', `Redo: ${what}`);
+}
 
 for (const who of ['ADMIN', 'COORD'] as const) {
   test(`SETUP-043 ${who} Review flows home`, async ({ page, browser }) => {
@@ -144,7 +164,7 @@ test('SETUP-044 Use a ready-made flow for a language @p0', async ({ page, browse
   // Put back with the same lock.
   await back(page).click();
   await text(page, 'Edit').click();
-  await lock('must pass before the next steps').click();
+  await tapSaved(page, lock('must pass before the next steps'));
   await expect(lock('can be set aside')).toBeVisible();
   await back(page).click();
   await expectOnScreen(page, ORDER);
@@ -226,7 +246,7 @@ for (const who of ['ADMIN', 'COORD'] as const) {
     expect(await listed(page)).toEqual(['Peer check', 'Back translation, English', 'Consultant check', 'Final approval']);
     // No toast offers Undo: the Checks list's own Undo in its header puts it back.
     await expect(byId(page, 'undo')).toHaveAccessibleName('Undo: Community check removed');
-    await byId(page, 'undo').click();
+    await undoWritten(page, 'Community check removed');
     await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
     await expectSent(page, w);
     await expectNothingRefused(page, w);
@@ -392,7 +412,7 @@ test('SETUP-070 Must pass, and checks at the same time', async ({ page }) => {
   await expectOnScreen(page, 'Check 3 · Alpha');
   await text(page, 'Move up').click();
   await expectOnScreen(page, 'Check 2 · Alpha');
-  if (await toggle(page, 'Must pass').isChecked()) await toggle(page, 'Must pass').click({ force: true });
+  if (await toggle(page, 'Must pass').isChecked()) await tapSaved(page, toggle(page, 'Must pass'), true);
   await back(page).click();
   await goBack(page);
   await expectOnScreen(page, ORDER);
@@ -470,7 +490,7 @@ test('SETUP-073 Move a check to another place in the order', async ({ page }) =>
   await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Final approval', 'Consultant check']);
   // No toast offers Undo (decision 134): the Undo arrow in the header moves it back.
   await expect(byId(page, 'undo')).toHaveAttribute('aria-label', 'Undo: Alpha\'s checks saved');
-  await byId(page, 'undo').click();
+  await undoWritten(page, 'Alpha\'s checks saved');
   await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
