@@ -442,6 +442,17 @@ export function noStudyLine(study: StudyProgress | null, missing: { pattern: str
   return t('passage.path.noStudyIn', { pattern: missing.pattern, language: andList(missing.languages.map(languageLabel)) });
 }
 
+/**
+ * What the Study screen says when the passage has no guide: the path's line
+ * when the guide languages the team chose have none here, so it does not
+ * blame the organization's material; else that there is none, and where
+ * guides come from.
+ */
+export function noGuideWords(missing: { pattern: string; languages: readonly string[] } | null): { title: string; sub?: string } {
+  const line = noStudyLine(null, missing);
+  return line ? { title: line } : { title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') };
+}
+
 /** The line over the study details: how far along, or that it has not started. */
 export function studyLine(study: StudyProgress): string {
   return study.doneCount || study.noteCount ? studySummary(study) : t('passage.page.studyNotStarted');
