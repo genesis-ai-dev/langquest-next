@@ -21,7 +21,7 @@ import { unitTitle, type KindDef, type LanguageState, type PassageGlance } from 
 import type { Ctx } from '../shell/ctx';
 import { passageSummary } from '../i18n/coreText';
 import { MAP_FILTERS, type MapFilter } from '../reference/canon';
-import { keptOfflineMap, offlineWords } from '../sync/offlineText';
+import { useOfflineWords } from '../sync/useKeptOffline';
 import { Badge, Chip, IconBtn, Row, Sheet, StepMarks } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
@@ -312,7 +312,7 @@ export function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindD
   const title = unitTitle(props.state, e.unitId);
   const summary = passageSummary(e.s, props.kinds, me, (id) => ctx.name(id, true));
   const beside = useOpenDetail();
-  const offline = keptOfflineMap(ctx).get(e.unitId);
+  const offline = useOfflineWords(ctx, e.unitId);
   const marks = e.s.recorded && e.s.steps.length > 0;
   // With the step marks at the end too, "for you" goes under the title so the title keeps its room.
   const badgeBelow = !!props.mine && marks;
@@ -321,7 +321,7 @@ export function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindD
       help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
       {...(props.keyMark ? { afterLabel: <KeyMark size={24} inline /> } : {})}
       current={beside?.screen === 'passage_record' && beside.params['unitId'] === e.unitId}
-      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offlineWords(offline)])}
+      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offline])}
       {...(props.mine && !badgeBelow ? { badge: t('map.forYou'), badgeTone: 'amber' as const } : {})}
       {...(badgeBelow ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}><Badge label={t('map.forYou')} tone="amber" /></View> } : {})}
       leading={(

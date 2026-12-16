@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { forgetSignIns } from '../src/auth';
-import { handle } from '../src/index';
+import { handle, smallReads } from '../src/index';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
 import { START_LOGIC } from '../src/pageStart';
@@ -307,5 +307,20 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
     expect((await get('/ops/api/glance', 'stale')).status).toBe(401);
     expect((await get(`/ops/api/clients/detail?metric=errors&${day}`, 'stale')).status).toBe(401);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('GET /ops/api/start: the small reads in one call', () => {
+  it('gives each by name, asked as the person signed in, and leaves out one that fails', async () => {
+    const asked: [string, unknown][] = [];
+    const query = (async (text: string, params?: unknown) => {
+      asked.push([text, params]);
+      if (text.includes('ops_nav_counts')) throw Object.assign(new Error('function does not exist'), { code: '42883' });
+      return text.includes('ops_line_resolves') ? null : { from: text };
+    }) as never;
+    const d = await smallReads(query, 'person-1');
+    expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
+    expect(d.resolves).toBeNull();
+    expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
   });
 });

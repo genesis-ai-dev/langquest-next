@@ -1,5 +1,5 @@
 // Who this person has blocked, and reports waiting, as screens follow them (moderation/moderationData.ts).
-import { NO_BADGE, RETRY_MS, type BadgeCount } from '../ui/badgeModel';
+import { NO_BADGE, RETRY_MS, readCount, staleCount, type BadgeCount } from '../ui/badgeModel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
@@ -65,8 +65,8 @@ export function useOpenReportCount(orgId: string, enabled: boolean): BadgeCount 
     let retry: ReturnType<typeof setTimeout> | undefined;
     const note = retriedRead('open report count');
     const load = () => {
-      openReports(orgId).then((rows) => { note.answered(); if (active) { setState({ ids: groupReports(orgId, rows).map((g) => `report:${g.key}:${g.latest}`), stale: false }); clearTimeout(retry); } })
-        .catch((e: unknown) => { note.failed(e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
+      openReports(orgId).then((rows) => { note.answered(); if (active) { const ids = groupReports(orgId, rows).map((g) => `report:${g.key}:${g.latest}`); setState((was) => readCount(was, ids)); clearTimeout(retry); } })
+        .catch((e: unknown) => { note.failed(e); if (active) { setState(staleCount); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();
     reportListeners.add(load);

@@ -33,6 +33,7 @@ export const GROUPS = [
   { id: 'traffic', title: 'Web traffic', src: 'Each Cloudflare Worker\'s requests, errors and latest build, and the app Worker\'s routes', parts: ['cloudflare', 'worker'] },
   { id: 'storage', title: 'Storage and cost', src: 'Backups, R2, files lost on phones, the nightly R2 check, growth against the plan and this month\'s usage', parts: ['storage', 'capacity'] },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true, parts: ['people'] },
+  { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
   { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, feedback, and what was done from this page', wide: true, parts: ['support', 'feedback'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'stores', title: 'App stores', src: 'Google Play vitals and reviews, App Store review state, builds and reviews', parts: ['googleplay', 'appstore'] },
@@ -53,10 +54,18 @@ export const PART_TITLES: Record<string, string> = {
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
-export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'research', 'nearby'] as const;
+export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'research', 'nearby', 'uploads'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
 export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap'] as const;
+
+/**
+ * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
+ * five-minute refresh leaves them, and the Worker gives everyone the one it has (index.ts memo). Refresh, and a
+ * tap that changes one, read it again. Nothing an admin acts on within minutes belongs here.
+ */
+export const SLOW_IDS = ['expo', 'googleplay', 'appstore', 'expiry', 'storage', 'capacity', 'adoption', 'nightly', 'claudeplan'] as const;
+export const SLOW_MS = 15 * 60_000;
 
 export const OPS_SECTIONS = [
   { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots', wide: true },
@@ -72,6 +81,7 @@ export const OPS_SECTIONS = [
   { id: 'integrations', title: 'Integrations', src: 'Access tokens, device grants, webhooks, review links, the agent API' },
   { id: 'storage', title: 'Storage and backups', src: 'Supabase backups, R2, files lost on phones, the nightly R2 check' },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true },
+  { id: 'uploads', title: 'Uploads', src: 'diag.ops_uploads: recordings and files by the day they arrived and the day they were made, each language against its usual week, counted every 10 minutes (pg_cron langquest-ops-uploads)', wide: true },
   { id: 'support', title: 'Support queue', src: 'Content reports, suspensions, account deletions, open feedback' },
   { id: 'security', title: 'Security and limits', src: 'Global Viewers, limits hit, new credentials' },
   { id: 'expiry', title: 'Expiry dates', src: 'Tokens, Apple certificates and profiles, and dates kept in apps/admin/expiry.json' },

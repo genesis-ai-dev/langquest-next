@@ -573,5 +573,27 @@ delete from v2_import.placements where project_id in ('dg_v2b', 'dg_v2c');
 delete from v2_import.arrivals where profile_id = 'dg_v2p';
 delete from v2_import.orgs where org_id = 'dg_v2org';
 
+-- The v2 import's transfers and their log go after 60 days, all but each project's latest and its latest good one.
+insert into v2_import.passes (project_id, started_by, started_at, finished_at, error) values
+  ('dg_v2log', 'old', now() - interval '90 days', now() - interval '90 days', null),
+  ('dg_v2log', 'old, good', now() - interval '80 days', now() - interval '80 days', null),
+  ('dg_v2log', 'old, failed', now() - interval '75 days', now() - interval '75 days', 'x'),
+  ('dg_v2log', 'old, latest', now() - interval '70 days', now() - interval '70 days', 'x'),
+  ('dg_v2new', 'recent', now() - interval '50 days', now() - interval '50 days', 'x'),
+  ('dg_v2new', 'latest', now(), null, null);
+insert into v2_import.log (pass_id, project_id, message, at)
+  select id, project_id, started_by, started_at from v2_import.passes where project_id like 'dg\_v2%';
+insert into v2_import.log (project_id, message, at) values
+  ('dg_v2log', 'no transfer, old', now() - interval '61 days'), ('dg_v2log', 'no transfer, recent', now() - interval '59 days');
+do $$ declare kept text; begin
+  execute (select command from cron.job where jobname = 'langquest-purge-v2-import');
+  select string_agg(started_by, '; ' order by started_by) into kept from v2_import.passes where project_id like 'dg\_v2%';
+  if kept is distinct from 'latest; old, good; old, latest; recent' then raise exception 'v2 transfers kept: %', kept; end if;
+  select string_agg(message, '; ' order by message) into kept from v2_import.log where project_id like 'dg\_v2%';
+  if kept is distinct from 'latest; no transfer, recent; old, good; old, latest; recent' then raise exception 'v2 log kept: %', kept; end if;
+end $$;
+delete from v2_import.log where project_id like 'dg\_v2%';
+delete from v2_import.passes where project_id like 'dg\_v2%';
+
 select set_config('request.jwt.claim.sub', '', false);
 \echo 'diag-smoke ok'

@@ -1,7 +1,7 @@
 // Requests to join, as screens follow them (invites/invites.ts makes the calls).
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { NO_BADGE, RETRY_MS, type BadgeCount } from '../ui/badgeModel';
+import { NO_BADGE, RETRY_MS, readCount, staleCount, type BadgeCount } from '../ui/badgeModel';
 import { noteExpected, retriedRead } from '../diagnostics/report';
 import { requestOutcome, type RequestOutcome } from './requestOutcome';
 import { myOrganizations } from '../server/account';
@@ -29,8 +29,8 @@ export function usePendingRequestCount(orgId: string, enabled: boolean): BadgeCo
         const { data, error } = await server.joinRequestIds(orgId);
         if (error) throw new RpcError(error);
         note.answered();
-        if (active) { setState({ ids: (data ?? []).map((r) => `join:${r.id}`), stale: false }); clearTimeout(retry); }
-      })().catch((e: unknown) => { note.failed(e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
+        if (active) { const ids = (data ?? []).map((r) => `join:${r.id}`); setState((was) => readCount(was, ids)); clearTimeout(retry); }
+      })().catch((e: unknown) => { note.failed(e); if (active) { setState(staleCount); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();
     requestListeners.add(load);

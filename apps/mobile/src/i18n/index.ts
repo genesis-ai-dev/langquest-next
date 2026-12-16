@@ -70,11 +70,15 @@ export function isRtl(): boolean {
 /** The catalogs handed to i18next so far: a language may already hold other words (addWords). */
 const added = new Set<string>([SOURCE_LANGUAGE]);
 
-/** Hands a catalog to i18next; `start.ts` loads it from the bundle, tests from disk. */
+/**
+ * Hands a catalog to i18next; `start.ts` loads it from the bundle, tests
+ * from disk. Handed over as it is: i18next copies one through JSON unless
+ * told not to, which held up the first screen and kept the words twice.
+ */
 export function addCatalog(code: UiLanguage, catalog: object) {
   if (added.has(code)) return;
   added.add(code);
-  i18next.addResourceBundle(code, 'translation', catalog, true, true);
+  i18next.addResourceBundle(code, 'translation', catalog, true, true, { skipCopy: true });
 }
 
 /**

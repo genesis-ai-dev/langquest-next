@@ -3,7 +3,7 @@ import { whoReads, type ReadDeps, type ReadLogin } from './read';
 import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
 import { githubHeaders, githubRepoUrl } from './sources/githubApi';
-import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, type LogAnswer } from './logsShared';
+import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, upstreamStatus, type LogAnswer } from './logsShared';
 
 export { LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
@@ -251,7 +251,7 @@ async function githubJobLog(d: LogsDeps, body: Record<string, unknown>): Promise
     headers: githubHeaders(d.env),
     signal: AbortSignal.timeout(20_000)
   });
-  if (!res.ok) throw new Refused(`GitHub job log: HTTP ${res.status}${res.status === 401 || res.status === 403 ? ' (needs ADMIN_GITHUB_TOKEN with Actions read)' : ''}`, 502);
+  if (!res.ok) throw new Refused(`GitHub job log: HTTP ${res.status}${res.status === 401 || res.status === 403 ? ' (needs ADMIN_GITHUB_TOKEN with Actions read)' : ''}`, upstreamStatus(res.status));
   return tail((await res.text()).split('\n'));
 }
 

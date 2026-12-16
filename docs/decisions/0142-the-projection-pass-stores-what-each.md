@@ -46,3 +46,11 @@ shows within a few minutes; it renders from its inputs once the pass stores
 them. A Bible-size language folded whole does not fit the isolate, and the
 report needs every passage's record, which the shared part of the cut does
 not hold. Smaller languages fold as before when they have no inputs.
+
+Amended (2026-12-11, Carl Sauder): a report is made again only when its inputs
+moved, the day turned, or what the organization says of that language (its
+name, code, country) changed. It was made again for every language after any
+event of the organization, a role or an invite too, and each time the object
+asked the server for that language's inputs while the person waited. The
+object now keeps the inputs it read (`inputs:<language>` in its SQLite), so a
+new day or a new name asks the server for nothing.

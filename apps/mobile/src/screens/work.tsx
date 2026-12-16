@@ -18,7 +18,7 @@ import {
   checkPeople, highlightsOf, languageName, libraryItemView, unitPlace, unitTitle, upNextOf, waitingOf,
   type Highlight, type KindDef, type LanguageState, type Waiting
 } from '@langquest-next/core';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
@@ -36,6 +36,7 @@ import { txt } from '../ui/textStyles';
 import { isJustNow, when } from '../passage/passageView';
 import { contractsFor } from '../shell/screenContracts';
 import { canGo, mapScreenFor } from '../shell/session';
+import { RecentPassagesContext } from '../shell/stackContexts';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
 import { KeyMark } from '../keyTerms/KeyMarks';
 import { useKeyMarks } from '../keyTerms/useKeyMarks';
@@ -119,7 +120,7 @@ interface WorkItem {
   title: string;
   sub: string;
   onPress: () => void;
-  /** The passage it is about: its row ends with the download button, so "On this device" shows before anyone opens it (decisions.md 166). */
+  /** The passage it is about: its row ends with the download button, beside the row's own tap (LAN-158), so "On this device" shows before anyone opens it (decisions.md 166). */
   unitId?: string;
   /** What help mode says tapping it does, where `sub` says what it is rather than that. */
   help?: string;
@@ -137,7 +138,8 @@ function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<st
         <HelpRow key={it.id} of={`work.todo.${it.icon}`}>
           <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
             {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
-            {...(it.unitId ? { right: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
+            // The row ends with the download button, as it did inside the row, and no chevron (`right` false), as on the Map.
+            {...(it.unitId ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
         );
@@ -167,17 +169,18 @@ export function MyWork(ctx: Ctx) {
   const languageId = ctx.languageId;
   // Read off each passage's line (decisions.md 143), never every passage's record.
   const lines = ctx.language.lines;
+  const opened = useContext(RecentPassagesContext).list;
   const lists = useMemo(() => {
     if (!state) return null;
     const forYou = highlightsOf(lines, state, actorId, { canRecord, canReview });
     const waiting = waitingOf(lines, state, actorId);
     const listed = new Set([...forYou, ...waiting].map((x) => x.unitId));
-    const recent = ctx.recent
+    const recent = opened
       .filter((r) => r.languageId === languageId && state.units[r.unitId] && !listed.has(r.unitId))
       .slice(0, RECENT_CAP)
       .map((r) => ({ ...r, s: lines.get(r.unitId) }));
     return { forYou, waiting, recent, kinds: deriveKinds(state) };
-  }, [state, lines, actorId, canRecord, canReview, ctx.recent, languageId]);
+  }, [state, lines, actorId, canRecord, canReview, opened, languageId]);
 
   // The sidebar names the organization on a desktop; the subtitle then need not.
   const orgName = useOrgInChrome() ? '' : ctx.org.state?.org?.value.name ?? '';

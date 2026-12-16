@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEEN_CAP, badgeShape, badgeTotal, seeAll } from '../src/ui/badgeModel';
+import { SEEN_CAP, badgeShape, badgeTotal, readCount, seeAll, staleCount } from '../src/ui/badgeModel';
 import { syncStanding } from '../src/sync/syncStanding';
 import { tabsFor } from '../src/shell/session';
 import { roleSession } from './sessions';
@@ -21,6 +21,26 @@ describe('Inbox badge when a count cannot load', () => {
     const viewer = roleSession('viewer');
     expect(tabsFor(viewer, { forYou: 0, unread: 0, unreadStale: true }).find((t) => t.id === 'inbox')?.badgeStale).toBe(true);
     expect(tabsFor(viewer, { forYou: 0, unread: 0 }).find((t) => t.id === 'inbox')?.badgeStale).toBe(false);
+  });
+});
+
+// Read every minute, the count is state the whole app draws from: the same answer keeps the same object, so nothing redraws.
+describe('a count read again', () => {
+  const was = { ids: ['join:1', 'join:2'], stale: false };
+  it('is the one there was when it brings nothing new, in whatever order the server lists it', () => {
+    expect(readCount(was, ['join:1', 'join:2'])).toBe(was);
+    expect(readCount(was, ['join:2', 'join:1'])).toBe(was);
+  });
+  it('is a new one when a request came, went or changed place with another, or the last read failed', () => {
+    expect(readCount(was, ['join:1'])).toEqual({ ids: ['join:1'], stale: false });
+    expect(readCount(was, ['join:1', 'join:3'])).toEqual({ ids: ['join:1', 'join:3'], stale: false });
+    expect(readCount(was, ['join:1', 'join:2', 'join:3']).ids).toHaveLength(3);
+    expect(readCount({ ...was, stale: true }, was.ids)).toEqual(was);
+  });
+  it('that fails keeps the ids, stale, and is the same one while it goes on failing', () => {
+    const stale = staleCount(was);
+    expect(stale).toEqual({ ids: was.ids, stale: true });
+    expect(staleCount(stale)).toBe(stale);
   });
 });
 

@@ -61,6 +61,14 @@ interface NativeLinkTunables {
   byeWaitMs?: number;
   /** How long a close reads on after its goodbye until the other side closes too, so the close is not a reset. */
   byeDrainMs?: number;
+  /** A pipe asks for the short connection interval while it is open. False, as in a build from before it, leaves the phone's own. */
+  pipeLowLatency?: boolean;
+  /** A pipe's client writes without an acknowledgement but for one each this many bytes. 0, as in a build from before it, asks for every one. */
+  pipeAckBytes?: number;
+  /** How long a Wi-Fi link's other phone may give no sign of life before the link counts as gone. 0, as in a build from before it, leaves the system's own times. */
+  deadAfterMs?: number;
+  /** A file being received asks the disk what it has free once each this many bytes. 0, as in a build from before it, asks at every write. */
+  freeCheckBytes?: number;
 }
 
 export interface NativeHosted {

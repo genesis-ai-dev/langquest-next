@@ -138,3 +138,6 @@ fails one job.
   export, the bigger of the two, holds it. A bundle over the budget was
   the commonest red pull request run (about 60 from 2026-11-13 to 12-04),
   and each one failed five jobs, four of them before any test ran.
+
+Amended (2026-12-11, Carl Sauder): a pull request onto a release branch runs
+fewer jobs than its files would on main (decision 155, amended the same day).

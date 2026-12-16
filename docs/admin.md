@@ -126,7 +126,8 @@ the page loads to exactly one section.
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
 | Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
-| Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`) | `DIAG_DATABASE_URL` |
+| Uploads | recordings (`v1.RecordingAdded`) and files (`v1.BlobStored`) from every organization and language, from the LangQuest Next app and from LangQuest v2 through the v2 import, counted every 10 minutes into small tables (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job `ops_uploads`) and read by `diag.ops_uploads`: the last 7 days against a usual week, 8 weeks of days by the day they arrived or the day they were recorded, how late work arrives, and each language with recordings in 5 weeks; people only as a count. No lines: each language's 8 weeks show as a small line in a grid sorted by Most down or Most up, and the LangQuest Next app and v2 have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md) | `DIAG_DATABASE_URL`, migration `20261211194500_ops_uploads.sql` |
+| Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`): only a phone whose own work still arrived more than a day after its diagnostics stopped, from each device's last event that the Uploads count keeps (`diag.device_work`), so a phone put away, reinstalled or replaced is left out | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
 | The line of merges | at the top of the Releases page, read only when that page opens (`/ops/api/timeline`): every pull request merged into `main` in the last 30 days, the commit of each production EAS update and store build, when production phones first ran each bundle and the failures each hour (`diag.ops_release_line`, migration `20261126233000_ops_release_line.sql`), the commit the web app serves, and each Linear issue's title and report time (the app Worker's `issue-info`). No line of its own. See "The line of merges" below | `ADMIN_GITHUB_TOKEN`; `ADMIN_EXPO_TOKEN`, `DIAG_DATABASE_URL` and the app Worker's `LINEAR_API_KEY` add to it |
 | Job container | each server job's object, asked through the app Worker's read-only `JobStatus` entrypoint (`APP_JOBS` binding): running or not, since when, its limit | the binding |
@@ -141,7 +142,7 @@ the page loads to exactly one section.
 | Capacity and cost | the database's size and growth (the fold canary records sizes nightly) against its disk (the size Supabase says, or `SUPABASE_DB_LIMIT_GB` when the token may not read it), R2's growth, and this month's Workers, Durable Object and R2 usage against the plan's allowance (`apps/admin/src/sources/storage.ts` `ALLOWANCE`) | `DIAG_DATABASE_URL`; `ADMIN_CLOUDFLARE_TOKEN` |
 | Filming (Tutorial videos) | GitHub: the run of `.github/workflows/tutorials.yml` on `main` filming now (a run held behind it is counted, not shown), or the latest, and each job of it: Grace's pieces, then each app language waiting its turn (five film at once), filming with the step it is on, done or failed, when it started, how long it took, and its log. No alerts: a failed run is said under The web app and automatic jobs | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | The web app and automatic jobs (was Code and deploys) | `main` on GitHub, the latest run of each workflow on `main`, and the commit `app.langquest.org/version.json` says it serves. The picture (`pageCode.ts`) names both commits by their pull request titles with one sentence on whether the web app is up to date, and lists each workflow by a plain name with what it does (`JOB_SAID`; a new workflow keeps its GitHub name until it gets one there), worst first; it says that phone updates and store builds are in Where each build and update is. A web app still behind `main` 45 minutes after a merge that changed a file it is built from (its watch paths, `docs/cloudflare.md`) is a problem: the deploy failed (as every Workers Build did from 2026-10-16 to 10-19). A failed run of this repository's own (a push, a schedule or a run by hand) that says what only a person can fix, in an annotation titled "Needs you: …" (Gemini's credit or key for the tutorial videos, `e2e/tutorials/needs-you.mjs`; the Claude token of `tutorial-review.yml` and `user-issues.yml`), is a problem with an Open link to the page that fixes it; the next run that works takes it away. A pull request's runs are never read for it. Each of the repository's active workflows is read on its own (`ownWorkflows`), so one that runs every few minutes cannot push the others out; a failed scheduled run of a nightly test workflow raises nothing here when every job that failed in it is one Nightly tests says (`saidByNightly`) | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit (about ten calls a refresh) |
-| Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
+| Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, what a suite says beyond that on a `Detail:` line (the mutation tests: each package's score, its change since the last night and its floor, and the files that fell), and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | Cloudflare | each Worker's requests, errors and CPU over the last day (GraphQL Analytics), its latest deploy and its latest Workers Build | `ADMIN_CLOUDFLARE_TOKEN` |
 | Supabase | for LangQuest Next (`SUPABASE_PROJECTS`; v2 is left off): project status, each service's health, Edge Functions, and counts from the day's logs (API 5xx, Edge Function 5xx, Postgres errors, Auth 5xx), with the errors grouped: a Postgres error by its SQLSTATE (named), role, client and the RPC a PostgREST call named; a server error by method, the path's first parts (ids hidden) and status. Never a log message, which can quote what someone typed | `ADMIN_SUPABASE_TOKEN` |
 | Where each build and update is (Releases) | A diagram: each new store build in the stage it is in now (building on EAS; TestFlight or Play's internal testing; App Review or Play review; approved; what people download), and inside each build the over-the-air updates it takes (published on the production branch for its runtime after it was made), each linked to its pull request with how many of the platform's phones run it (`apps/admin/src/sources/pipeline.ts`, decisions.md 157). Carried builds (Play's alpha track, decisions.md 246) are not store builds and do not show. A pull request shows in each build that has it: from main in the new build, and in the public build as a copy through its release branch, named with its copy pull request, first as "PR open, not merged yet" (an open pull request onto `release/<platform>`, read from GitHub) and then as the update it sent (decisions.md 155). A copy says when it waits for Claude, who examines every copy before it merges, when its tests failed and Claude is fixing them, and when Claude has not finished it (the hourly run starts Claude again, up to 3 times); a copy whose tests still fail, or that is still not finished, after Claude's 3 tries, or that has been open for 3 hours, is a problem under Needs attention, linked to the copy. EAS says what was built and sent where; App Store Connect says where an iPhone build stands; Play's tracks, read in an edit that is deleted unsent, and Play's public page say where an Android build stands. A build waiting 3 hours with nothing in review is a watch, except an iPhone build while the hourly App Store step's last run (under an hour and a half ago) waited for the review ahead or sent a build: EAS keeps what each run did as its job's output, and the next run sends it. A store that cannot be read leaves its lane to what EAS knows, and says so | `ADMIN_EXPO_TOKEN`; `ADMIN_APP_STORE_KEY`, `ADMIN_GOOGLE_PLAY_KEY` and `DIAG_DATABASE_URL` each fill in more |
@@ -152,10 +153,20 @@ the page loads to exactly one section.
 
 A section without its token says "Not connected" and what to add; one whose
 service fails says "Could not read" and why. Neither holds up the others.
-Provider answers are kept a minute per Worker isolate; Refresh skips that.
+Provider answers are kept a minute per Worker isolate, or 15 minutes for the
+parts whose source changes by the hour or the day (`SLOW_IDS` in `pageOps.ts`:
+Expo, the stores, expiry, storage, capacity, adoption, nightly tests, the
+Claude plan); Refresh skips that. The Worker runs in us-east-2, beside the
+database
+(`docs/decisions/2026-12-11-the-ops-dashboard-runs-beside-the-database.md`).
 
-The page reads everything again every five minutes while its tab is in front,
-and on Refresh. A refresh keeps the page still: each number, chart, status and
+The page reads everything again on Refresh, and every five minutes while its
+tab is in front, except those slow parts until their answer is 15 minutes
+old. The small reads (the Overview's pictures, the questions, the resolves,
+the menu's lines, the claims and replies) come in one call,
+`/ops/api/start`; each also has its own address. While Claude owes an answer
+on a user issue, the page reads `/ops/api/userissues` each minute, that part
+alone. A refresh keeps the page still: each number, chart, status and
 line stays on the page until its new answer comes, and then changes in place
 (`redraw` in `page.ts`, `refreshCharts` in `pageStart.ts`). Nothing empties
 or says "Loading…", so the page does not move under the reader. A box whose
@@ -578,7 +589,10 @@ their ids are in `server/youtube.ts`.
   starts at once, after each intake, and at five past midnight in California
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
-  channel at its own limit waits for the next run while the others go on. English goes first, then French, then the other
+  channel at its own limit waits while the others go on. YouTube counts that
+  limit over the last 24 hours, so when the uploads of the morning before
+  leave those 24 hours within 15 minutes, the run waits for them and puts the
+  channel's videos up; otherwise they wait for the next run (LAN-300). English goes first, then French, then the other
   languages in turn (decision 180). A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
   new. The job's runs are in Server jobs (`tutorial_publish`).
@@ -1046,6 +1060,61 @@ The counts read `diag.install_updates` (each install and update it ran) and
 `diag.install_device` (each install's last device record), kept up from the
 records since the last count. `server/opsCountsSmoke.sql` keeps the page's old
 SQL and fails when the counts answer differently; change both together.
+
+## Uploads: what every organization and language sends
+
+The Uploads page (The product) is for Global Viewers: it shows what every
+organization and language uploads, and a language that stops
+(docs/decisions/2026-12-11-ops-dashboard-uploads-page.md). It reads
+`diag.ops_uploads()`, which reads small tables the database keeps up every 10
+minutes (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job
+`ops_uploads` in Server jobs). Each run reads each stream's new events since
+its last run, by sequence number (`diag.upload_cursors`), up to 300,000 events.
+The first runs count the whole log; while more than 50,000 events wait, the
+page says "Still counting older uploads".
+
+- **Two days for each recording.** The day it arrived is the server's
+  (`received_at`). The day it was recorded is the first part of its `hlc` (the
+  phone's clock, or LangQuest v2's time for imported work), never after it
+  arrived. LangQuest v2 work arrives days late, so the chart's last 7 recorded
+  days are shaded "Still arriving", and the language grid counts by the day work arrived.
+- **From where.** An id that starts `v2:` came through the v2 import; any other
+  came from the LangQuest Next app.
+  The Recordings part draws them as two charts, each on its own scale: the
+  app's few recordings did not show at the foot of v2's bars. The days they
+  were recorded in the app come from `days[].recordedApp`, and each language's
+  days from the app from `langs[].appDays` (migration
+  `20261216053000_ops_uploads_by_source.sql`).
+- **Each language, last 8 weeks** leads the page: a grid of small lines, one
+  for each language, by the week its recordings arrived (v2 blue, the app
+  orange). Under each line: its last 7 days against its usual week (the 4
+  weeks before), "Down 98%". Most down (the default), Most up and Most
+  recordings sort the grid; languages under 100 recordings in both come last.
+  12 show until Show all. A tap opens the language.
+- **The language table** lists each language with recordings in the last 5
+  weeks: the last 7 days, its usual week (the 4 weeks before, on average), the
+  change, when its last recording arrived, and 8 weeks of bars. A tap opens the
+  language: 6 weeks of recorded days, the hour of day (UTC), people as a count,
+  and a link to its organization.
+- **No lines.** Until 2026-12-16 a language with a usual week of 100 or more
+  whose last 7 days fell under half of it, or to none, raised a watch line.
+  The grid's Most down shows the same languages first, in less space; the
+  list's Change still marks them.
+- **What it keeps.** Counts by organization, language, day and hour; people as
+  ids for 60 days only, to count them (diag_reader cannot read them). Days are
+  UTC.
+- **The timeline** (the "Table | Timeline" switch on the language list; it
+  opens on Timeline, 1 week on screen): each language is a row of days, each
+  day a box with the recordings that arrived that day (or were made, when the
+  page shows Recorded on the phone), coloured against the language's usual day.
+  A tap opens the language in a window. The days they arrived come from
+  `arrivedDays` (56 days, migration `20261215233000_ops_uploads_arrived_days.sql`).
+  The Research page (each item from found to its answer) and the Tutorial
+  videos page (a Timeline tab: each change asked of a video, from asked to the
+  film that has it) have the same timeline (`apps/admin/src/pageLine.ts`,
+  docs/decisions/2026-12-15-timelines-on-research-videos-and-uploads.md).
+- `server/opsUploadsSmoke.sql` checks the counts, that a second run counts
+  nothing twice, and what diag_reader may read.
 
 ## Not built yet
 

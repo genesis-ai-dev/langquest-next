@@ -51,6 +51,10 @@ describe('GitHub Actions workflows', () => {
     // open Linear issues with the agent team's Claude token and the Linear key
     // alone; a late or dropped sweep only leaves a fixed issue open a week
     // longer (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md).
+    // Each hour it takes the checks whose proof is due, and reaches the
+    // database only through the Worker's /api/merge-checks by its OIDC token;
+    // a late or dropped run only proves a fix an hour later
+    // (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     // video-copies.yml, each Monday, makes the Video Bible Dictionary's small
     // phone copies into this repository's release with the GITHUB_TOKEN alone;
     // a late or dropped run only leaves a new film without a phone copy a week

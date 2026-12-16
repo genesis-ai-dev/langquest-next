@@ -50,7 +50,17 @@ export const LABELS = { merge: 'agent-merge', waits: 'agent-waits' };
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const said = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
-const cut = (t, max) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+/**
+ * A text cut to the most characters its column keeps. A card shows the words, so the cut ends at the last whole
+ * sentence that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in it is
+ * cut in a word. card-words.mjs tells Claude to shorten a line before it gets here.
+ */
+export function cut(t, max) {
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? '].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
+}
 
 /** The mode the file names; anything odd or missing is `ask`, so a broken file never merges. */
 export function modeOf(text) {
@@ -342,6 +352,39 @@ export function claimStops(body, claimed) {
 
 /** Claude tries this many times to get a pull request of the team into main; then it waits for a developer. */
 export const TRIES = 3;
+/**
+ * The gate's reasons a new fix is written again for, before it waits for a developer: a test or typecheck
+ * fails, the change has no test that proves the cause, or the reviewer refuses it. Claude writes it again with
+ * the reasons, up to TRIES tries in all (Caleb Koster, 2026-12-11: a team that finds an issue keeps going until
+ * it is fixed, or it tried 3 times; docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md).
+ */
+export const RETRY_REASONS = ['checks', 'cause', 'reviewer'];
+const RETRY_MARK = /^Claude writes the fix again \(try (\d+) of \d+\)/;
+
+/** Which try of a new fix this run was: the issue's last plan names the try it asked for, else the first. */
+export function fixTryOf(plan) {
+  const m = RETRY_MARK.exec(String(plan?.next ?? ''));
+  return m ? Math.min(Number(m[1]), 99) : 1;
+}
+
+/**
+ * The next step of a new fix the gate refused for one of RETRY_REASONS, as a plan (nextOf's shape): the watch
+ * hands the issue back at the next run, and the manager writes the fix again with `why`. Null when the fix
+ * waits for a developer now: it merges, another reason holds it, a developer is in it (an instruction, a claim,
+ * a fix that did not get into main), or this was the TRIES-th try. Only a fix the manager judged its own to
+ * merge (`fix`) is written again for the reviewer or the proof; a failing check is fixed for any verdict.
+ */
+export function retryOf({ decision, verdict = null, instructed = false, claimed = false, repair = false, tryNo = 1 }) {
+  if (decision.merge || !RETRY_REASONS.includes(decision.reason) || instructed || claimed || repair) return null;
+  if (decision.reason !== 'checks' && verdict?.verdict !== 'fix') return null;
+  if (tryNo >= TRIES) return null;
+  const what = { checks: 'a check failed', cause: 'the change had no test that proves the cause', reviewer: 'the reviewer refused it' }[decision.reason];
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the last try did not merge, because ${what}.`,
+    steps: cut(said(decision.why), NEXT_LIMITS.steps), inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
 /** At most this many pull requests a run go back to the fix team for a change. */
 export const REPAIR_MAX = 2;
 /**

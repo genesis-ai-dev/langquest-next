@@ -93,21 +93,30 @@ function runClaude() {
   });
 }
 
-async function main() {
-  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) {
-    console.log(annotation(null, 'the workflow has no AGENT_TEAM_CLAUDE_TOKEN.'));
-    return;
-  }
+/**
+ * The plan's numbers now, with the token in CLAUDE_CODE_OAUTH_TOKEN: { reading } or { reading: null, why }.
+ * Claude Code stops with no numbers while a window of the plan is full: then there is no reading.
+ */
+export async function readPlan() {
+  if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) return { reading: null, why: 'the workflow has no AGENT_TEAM_CLAUDE_TOKEN.' };
   const { code, out, err } = await runClaude();
   const reading = readingOf(out.split('\n'));
-  if (reading) {
-    console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}`);
-    console.log(annotation(reading));
-    return;
-  }
+  if (reading) return { reading, out };
   // Claude Code's own error, without the token: it never prints the token, and the runner masks secrets too.
   const said = (errorsOf(out.split('\n')) || err.trim().split('\n').pop() || 'no error given').slice(0, 200);
-  console.log(annotation(null, code === 0 ? 'Claude Code answered without the plan\'s numbers.' : `Claude Code stopped (exit ${code}): ${said}`));
+  return { reading: null, why: code === 0 ? 'Claude Code answered without the plan\'s numbers.' : `Claude Code stopped (exit ${code}): ${said}` };
+}
+
+async function main() {
+  const { reading, why, out } = await readPlan();
+  // Its own few tokens too, as every Claude session of the agents notes them (scripts/claude-usage.mjs).
+  if (out) {
+    const { annotation: usageNote, messagesOf, recordOf } = await import('./claude-usage.mjs');
+    const used = recordOf({ agent: 'plan reading', messages: messagesOf(out) });
+    if (used.tokens != null) console.log(usageNote(used));
+  }
+  if (reading) console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}`);
+  console.log(annotation(reading, why));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

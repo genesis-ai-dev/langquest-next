@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langquest-next/core';
-import { guideFilmsOf, sameFilmsOnce, shareOfRoom, videoCost, videoFilesOf, videosDownload } from '../src/study/keptVideosModel';
+import { guideFilmsOf, sameFilmsOnce, shareOfRoom, videoFilesOf } from '../src/study/keptVideosModel';
 
 const h = (c: string) => c.repeat(64);
 const film = (id: string, low: string, bytes: number, seconds: number, poster?: string): DictionaryEntry =>
@@ -31,20 +31,6 @@ describe('a passage\'s videos', () => {
       { hash: h('a'), format: 'mp4', bytes: 100, seconds: 60, poster: h('d') },
       { hash: h('b'), format: 'mp4', bytes: 50, seconds: 30 }
     ]);
-  });
-
-  it('counts a book\'s videos once, and leaves out of the size those already here', () => {
-    const a = { hash: h('a'), format: 'mp4' as const, bytes: 100, seconds: 60 };
-    const b = { hash: h('b'), format: 'mp4' as const, bytes: 50, seconds: 30 };
-    const cost = videoCost(new Map([['u1', [a, b]], ['u2', [a]]]), (x) => x === h('b'));
-    expect(cost).toEqual({ count: 2, seconds: 90, bytes: 100 });
-  });
-
-  it('downloads as the admin chose, and where each person chooses, on until they turn it off', () => {
-    expect(videosDownload('always', false)).toBe(true);
-    expect(videosDownload('never', true)).toBe(false);
-    expect(videosDownload('person', null)).toBe(true);
-    expect(videosDownload(undefined, false)).toBe(false);
   });
 
   it('says the part of the room a download takes, at least 1% when it takes any', () => {

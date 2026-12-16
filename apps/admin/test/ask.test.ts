@@ -31,8 +31,9 @@ const draw = new Function(`
   ${ISSUE_LOGIC}
   ${ASK_LOGIC}
   ${ASK_SCRIPT}
-  return { askTalk, askBlock, SENDS, set: (q) => { QUESTIONS = q; } };
-`)() as { askTalk: (card: string, page: string, title: string) => string; askBlock: (card: string, page: string, title: string) => string; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void };
+  return { askTalk, askBlock, SENDS, set: (q) => { QUESTIONS = q; }, tellSendOf };
+`)() as { askTalk: (card: string, page: string, title: string) => string; askBlock: (card: string, page: string, title: string) => string; SENDS: Map<string, Send>; set: (q: Record<string, Row[]> | null) => void;
+  tellSendOf: (e: Record<string, unknown>) => unknown };
 
 describe('Ask Claude on every card (pageAsk.ts)', () => {
   it('gives each card an element id of its own, the same each time', () => {
@@ -106,5 +107,32 @@ describe('Ask Claude on every card (pageAsk.ts)', () => {
     expect(html).toContain('Not sent: Three questions');
     expect(html).toContain('Ask Claude about this page');
     draw.SENDS.clear();
+  });
+});
+
+describe('Enter in a box that talks to Claude (pageAsk.ts tellSendOf)', () => {
+  const button = { tagName: 'BUTTON' };
+  const tell = { querySelector: (q: string) => (q.includes('[data-uinote]') ? button : null) };
+  const box = { tagName: 'TEXTAREA', closest: (q: string) => (q === '.tell' ? tell : null) };
+  const key = (more: Record<string, unknown> = {}) => ({ key: 'Enter', shiftKey: false, altKey: false, isComposing: false, keyCode: 13, target: box, ...more });
+
+  it('sends with Enter, as the box\'s own button does', () => {
+    expect(draw.tellSendOf(key())).toBe(button);
+  });
+
+  it('starts a new line with Shift+Enter, and leaves other keys to the box', () => {
+    expect(draw.tellSendOf(key({ shiftKey: true }))).toBeNull();
+    expect(draw.tellSendOf(key({ altKey: true }))).toBeNull();
+    expect(draw.tellSendOf(key({ key: 'a' }))).toBeNull();
+  });
+
+  it('leaves Enter to a keyboard that is still picking a word (Chinese, Japanese, Korean)', () => {
+    expect(draw.tellSendOf(key({ isComposing: true }))).toBeNull();
+    expect(draw.tellSendOf(key({ keyCode: 229 }))).toBeNull();
+  });
+
+  it('does nothing in other boxes: a note, a roadmap item, a search', () => {
+    expect(draw.tellSendOf(key({ target: { tagName: 'TEXTAREA', closest: () => null } }))).toBeNull();
+    expect(draw.tellSendOf(key({ target: { tagName: 'INPUT', closest: () => tell } }))).toBeNull();
   });
 });

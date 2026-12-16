@@ -33,7 +33,7 @@ function listRows(part, d) {
     return (d.runs || []).map((r) => ({ label: r.title, items: (r.suites || []).map((s) => ({
       s: s.broke ? 'fail' : s.failed ? 'part' : 'ok', name: s.suite, at: r.run ? r.run.at : null,
       fields: fieldsOf([['Night', r.run ? r.run.at : null], ['Run', r.run ? '#' + r.run.number + ' on ' + r.run.sha : null],
-        ['Tests', s.ran === null || s.ran === undefined ? null : s.passed + ' of ' + s.ran + ' passed'], ['Broke', s.broke],
+        ['Tests', s.ran === null || s.ran === undefined ? null : s.passed + ' of ' + s.ran + ' passed'], ['Broke', s.broke], ['Detail', s.detail || null],
         ['Linear', (s.issues || []).map((i) => i.id).join(', ')]]),
       link: ((s.issues || []).find((i) => i.url) || {}).url || (r.run ? r.run.url : null)
     })).sort(byState) })).filter((r) => r.items.length);
@@ -436,7 +436,7 @@ document.addEventListener('keydown', (e) => {
  * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
-export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote',
+export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote', 'data-uioffer',
   'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-issuemerge', 'data-lessonoff', 'data-ask', 'data-claim', 'data-rptab', 'data-close'];
 /**
  * The controls that may wait behind "Show the numbers": they open, look, move or zoom, or only quiet a
@@ -449,13 +449,21 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
+  // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
+  'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
+  // The timelines of the Research, Tutorial videos and Uploads pages (pageLine.ts): the list or the timeline, the zoom, the window's close.
+  'data-lnview', 'data-lnh', 'data-lnzoom', 'data-lnclose',
+  // The Uploads page's grid of languages (pageUploads.ts): Show all.
+  'data-upall',
   // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
   'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
   'data-rl-za', 'data-rl-zb', 'data-rl-zoom',
   // A failure bar's panel (pageReleaseLineErr.ts): 50 more records of a kind, and its records as JSON.
   'data-rl-emore', 'data-rl-ecopy',
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
-  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json'];
+  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json',
+  // The Uploads page (pageUploads.ts): which day and bar size the chart shows, and the language to open.
+  'data-upmode', 'data-upsize', 'data-uplang'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

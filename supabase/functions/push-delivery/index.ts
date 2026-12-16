@@ -19,11 +19,25 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
+function pushRunCounts(p) {
+  const { errors, ...counts } = p;
+  return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
+}
+var WORD = /^[A-Z][A-Za-z]{2,40}$/;
+function expoErrorCode(details) {
+  const d = details;
+  const store = [d?.apns?.reason, d?.fcm?.reason].find((r) => typeof r === "string" && WORD.test(r));
+  if (store && (d?.error === "ExpoError" || d?.error === void 0)) return store;
+  return typeof d?.error === "string" && WORD.test(d.error) ? d.error : "other";
+}
 function pushFailureClass(p) {
+  const expo = Object.entries(p.errors ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   if (p.failed > 0) {
     const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    const top = Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+    return top === "ticket_error" && expo ? `ticket_error:${expo}` : top;
   }
+  if (p.receiptErrors > 0) return `receipt_error:${expo ?? "other"}`;
   return p.receiptsError ? "receipts_unread" : null;
 }
 var UNAUTHORIZED_EVERY_MS = 6e4;
@@ -52,6 +66,17 @@ async function recordPushes(service, results) {
     }
   }
 }
+async function phonesThatHave(service, notificationId) {
+  const found = await service.from("push_receipts").select("token").eq("notification_id", notificationId);
+  check(found, "push_receipts");
+  return new Set((found.data ?? []).map((r) => r.token));
+}
+async function nextBadge(service, token) {
+  const next = await service.rpc("next_push_badge", { p_token: token });
+  return !next.error && typeof next.data === "number" ? next.data : void 0;
+}
+var RECEIPT_AFTER_MS = 15 * 6e4;
+var RECEIPT_UNTIL_MS = 24 * 60 * 6e4;
 async function deliverPushes(service, fetcher = fetch) {
   const counts = {
     claimed: 0,
@@ -66,7 +91,12 @@ async function deliverPushes(service, fetcher = fetch) {
     unregistered: 0,
     receipts: 0,
     receiptErrors: 0,
-    receiptsError: 0
+    receiptsError: 0,
+    errors: {}
+  };
+  const note = (details) => {
+    const c = expoErrorCode(details);
+    counts.errors[c] = (counts.errors[c] ?? 0) + 1;
   };
   const claimed = await service.rpc("claim_notification_pushes");
   check(claimed, "claim_notification_pushes");
@@ -92,8 +122,11 @@ async function deliverPushes(service, fetcher = fetch) {
         continue;
       }
       let error = null;
+      const had = row.push_attempts ? await phonesThatHave(service, row.id) : null;
       for (const { token } of tokens.data) {
+        if (had?.has(token)) continue;
         let response2;
+        const badge = await nextBadge(service, token);
         try {
           response2 = await fetcher("https://exp.host/--/api/v2/push/send", {
             signal: AbortSignal.timeout(15e3),
@@ -104,7 +137,8 @@ async function deliverPushes(service, fetcher = fetch) {
               title: "LangQuest",
               body: "You have an update in your inbox.",
               data: { notificationId: row.id },
-              channelId: "work"
+              channelId: "alerts",
+              ...badge === void 0 ? {} : { badge }
             })
           });
         } catch (e) {
@@ -127,7 +161,10 @@ async function deliverPushes(service, fetcher = fetch) {
         } else if (ticket?.details?.error === "DeviceNotRegistered") {
           check(await service.from("push_tokens").delete().eq("token", token), "push_tokens");
           counts.unregistered += 1;
-        } else error = "ticket_error";
+        } else {
+          error = "ticket_error";
+          note(ticket?.details);
+        }
       }
       if (error) {
         counts.failed += 1;
@@ -138,7 +175,7 @@ async function deliverPushes(service, fetcher = fetch) {
   } finally {
     await recordPushes(service, results);
   }
-  const receipts = await service.from("push_receipts").select("*").lt("created_at", new Date(Date.now() - 15 * 6e4).toISOString()).limit(100);
+  const receipts = await service.from("push_receipts").select("*").is("read_at", null).lt("created_at", new Date(Date.now() - RECEIPT_AFTER_MS).toISOString()).gt("created_at", new Date(Date.now() - RECEIPT_UNTIL_MS).toISOString()).order("created_at").limit(100);
   check(receipts, "push_receipts");
   if (!receipts.data?.length) return counts;
   let response;
@@ -160,7 +197,8 @@ async function deliverPushes(service, fetcher = fetch) {
   }
   const result = await response.json();
   const back = [];
-  const read = [];
+  const has = [];
+  const hasNot = [];
   for (const receipt of receipts.data) {
     const status = result.data?.[receipt.ticket_id];
     if (!status) continue;
@@ -168,14 +206,17 @@ async function deliverPushes(service, fetcher = fetch) {
     if (status.details?.error === "DeviceNotRegistered") {
       check(await service.from("push_tokens").delete().eq("token", receipt.token), "push_tokens");
       counts.unregistered += 1;
+      hasNot.push(receipt.ticket_id);
     } else if (status.status === "error") {
       counts.receiptErrors += 1;
+      note(status.details);
       back.push({ id: receipt.notification_id, error: "receipt_error" });
-    }
-    read.push(receipt.ticket_id);
+      hasNot.push(receipt.ticket_id);
+    } else has.push(receipt.ticket_id);
   }
   await recordPushes(service, back);
-  for (const ticketId of read) check(await service.from("push_receipts").delete().eq("ticket_id", ticketId), "push_receipts");
+  if (hasNot.length) check(await service.from("push_receipts").delete().in("ticket_id", hasNot), "push_receipts");
+  if (has.length) check(await service.from("push_receipts").update({ read_at: (/* @__PURE__ */ new Date()).toISOString() }).in("ticket_id", has), "push_receipts");
   return counts;
 }
 
@@ -283,7 +324,7 @@ Deno.serve(async (request) => {
       startedAt,
       ms: Date.now() - startedAt,
       outcome: allFailed ? "error" : failure ? "partial" : "ok",
-      n: { ...pushes },
+      n: pushRunCounts(pushes),
       ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });

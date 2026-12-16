@@ -7,7 +7,7 @@ import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
-  tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  tutorialsOf, userIssueAlerts, userIssuesOf, userIssuesSection, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Support, type Tutorials, type UserIssues, type VersionFloor
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
@@ -89,7 +89,7 @@ describe('builds and stuck phones', () => {
 
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
-    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
+    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).']);
     expect(text(fleet({ quiet: quiet({ count: 4, markedCount: 40 }) }))).toEqual([]);
     expect(text(fleet({ quiet: null }))).toEqual([]);
   });
@@ -163,6 +163,10 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
+    // A Bible request that waited on Bible Brain, an outside service, is no sign our server is slow (LAN-382);
+    // one that fails still warns, under its own name.
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 100, bible_brain_lt1s: 40, bible_brain_lt10s: 60, bible_2xx: 100, bible_lt100ms: 30, bible_lt1s: 70 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => [a.level, a.subject])).toEqual([['problem', 'bible_brain']]);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
@@ -352,6 +356,16 @@ describe('reading as diag_reader', () => {
     expect(s.videofeedback).toMatchObject({ state: 'off', setup: expect.stringContaining('20261029120000_tutorial_feedback.sql') });
     expect(s.userissues).toMatchObject({ state: 'off', setup: expect.stringContaining('20261103204500_user_issues_fixed.sql') });
     expect(s.nearby).toMatchObject({ state: 'off', setup: expect.stringContaining('20261124110000_ops_nearby.sql') });
+  });
+
+  it('reads the user issues by themselves as it reads them with the rest, and nothing else', async () => {
+    const asked: string[] = [];
+    const answers = fakeQuery([['ops_user_issues()', { issues: [], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null }], ['ops_user_issue_notes', { 'LAN-9': [] }]]);
+    const alone = await userIssuesSection((async (text: string) => { asked.push(text); return answers(text); }) as Query);
+    const { userissues } = await opsSections(answers);
+    expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
+    expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {
@@ -625,6 +639,10 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
     expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
     expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]?.carded).toBe(true);
+    // Only the fix line, written later for a record from before the managers wrote cards: the watch's lines stay, not as the manager's card.
+    const only = { title: null, context: null, problem: null, known: null, solution: 'A translator sees the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card: only } })[0]).toMatchObject({ problem: 'The watch\'s problem.', solution: only.solution, carded: false });
   });
 });
 

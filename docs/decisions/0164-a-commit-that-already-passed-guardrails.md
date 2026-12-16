@@ -107,3 +107,15 @@ Reverse if: a deploy that skipped them ships a commit whose typecheck or
 unit tests fail on main (then the gate is not the evidence it seems, and the
 job runs them every time again), or GitHub's limit on requests without a key
 makes the job fall back on most merges (then give it a token).
+
+Amended (2026-12-16, Caleb Koster): CI pulls Docker Hub's images through
+Google's copy of it, `mirror.gcr.io` (`scripts/ci-docker-images.sh mirror`).
+From 19:38Z that day Docker Hub answered every `ui-web` shard of the merge
+queue with "429 Too Many Requests" for the job container's base image (run
+49904410658), and the repository has no `DOCKERHUB_USERNAME` or
+`DOCKERHUB_TOKEN` to sign in with. The cloud machines already used the
+mirror (`scripts/cloud-setup.sh`). Docker falls back to Docker Hub for an
+image the mirror lacks. The step restarts Docker, because BuildKit reads the
+mirror only when Docker starts, so `ui-web` runs it before anything starts a
+container. Reverse if: the mirror fails more often than Docker Hub's limit
+did, or the repository gets Docker Hub secrets with a limit that holds.

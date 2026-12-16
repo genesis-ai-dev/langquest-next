@@ -14,7 +14,7 @@ import {
   addableHelps, addableLine, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, helpPreview, offeredAmong, ownGuideItem,
   passageLinkSpec, refIcon, studySteps, templateVersification, visibleNotes, whyLabel, writtenHelps
 } from '../src/reference/passagesModel';
-import { failReason, jobView, publicationLine, timedBookCount, timingsOffer } from '../src/reference/timingsModel';
+import { bookTimingLine, failReason, jobView, publicationLine, timedBookCount, timingsOffer } from '../src/reference/timingsModel';
 import type { RefItem, TimingJob } from '../src/reference/useReference';
 
 const H = (c: string) => c.repeat(64);
@@ -163,6 +163,13 @@ describe('asking for timings and reading a job', () => {
 
   it('counts books with any timing', () => {
     expect(timedBookCount({ books: [{ timed: 0 }, { timed: 2 }, { timed: 1 }] } as never)).toBe(2);
+  });
+
+  it('says how many chapters a book has timed, with no empty part when the source is unknown', () => {
+    const facts = { timings: { nt: 'some' }, audio: { nt: true } } as never;
+    expect(bookTimingLine(facts, { book: 'LUK', timed: 24, chapters: 24, sources: [] } as never)).toBe(t('reference.source.chaptersTimedOf', { timed: 24, count: 24 }));
+    expect(bookTimingLine(facts, { book: 'LUK', timed: 24, chapters: 24, sources: ['corrected'] } as never))
+      .toBe([t('reference.source.chaptersTimedOf', { timed: 24, count: 24 }), t('reference.source.timingCorrected')].join(' · '));
   });
 
   it('words a waiting, working, finished and stopped job', () => {

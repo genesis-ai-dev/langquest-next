@@ -135,6 +135,79 @@ export interface Watch {
    * 20261125171500_user_issue_logs.sql.
    */
   back?: BackKind[];
+  /** The strategist's newest plan (`ops_user_issue_strategy`), or null. Absent before migration 20261216020500_issue_strategy.sql. */
+  strategy?: Strategy | null;
+}
+
+/**
+ * The strategist's plan of the issues that wait for the fix team (docs/agent-team.md "The strategist's plan",
+ * docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md): groups in the order of work, each with the
+ * issues one fix would probably take away, its lead, the part of the app its fix changes, and two plain lines.
+ */
+export const STRATEGY_MAX = { groups: 300, issues: 40, line: 240, area: 40 } as const;
+export interface StrategyGroup { issues: string[]; lead: string; area: string | null; cause: string | null; why: string | null }
+export interface Strategy { headline: string | null; groups: StrategyGroup[]; count?: number; model?: string; at?: string; run?: string }
+export interface StrategySent { runUrl: string; plan: Strategy }
+
+/** How long the strategist's plan counts (ops_user_issue_order reads only a younger one). */
+export const STRATEGY_HOURS = 36;
+
+/** An issue's group in the strategist's plan, for the fix team: its lead, the others, and what the strategist guessed. */
+export interface IssueGroup { lead: string; others: string[]; area: string | null; cause: string | null; at: string }
+
+/**
+ * The group of `issue` in the plan, when the plan is younger than STRATEGY_HOURS and the group has another issue;
+ * else null. The fix team proves whether its change takes the others away too (docs/agent-team.md "The strategist's plan").
+ */
+export function groupOf(plan: unknown, issue: string, now: number): IssueGroup | null {
+  if (!isObj(plan) || !Array.isArray(plan['groups'])) return null;
+  const at = typeof plan['at'] === 'string' ? plan['at'] : '';
+  const when = Date.parse(at);
+  if (!Number.isFinite(when) || now - when > STRATEGY_HOURS * 3_600_000) return null;
+  const g = plan['groups'].find((x): x is Record<string, unknown> => isObj(x) && Array.isArray(x['issues']) && x['issues'].includes(issue));
+  if (!g) return null;
+  const others = (g['issues'] as unknown[]).filter((i): i is string => typeof i === 'string' && i !== issue);
+  if (!others.length || typeof g['lead'] !== 'string') return null;
+  const line = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  return { lead: g['lead'], others, area: line(g['area']), cause: line(g['cause']), at };
+}
+
+/** A run's plan, checked as the table checks it (ops_user_issue_strategy_add). Throws a LookedError for what is wrong. */
+export function parseStrategy(input: unknown): StrategySent {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const plan = input['plan'];
+  if (!isObj(plan)) throw new LookedError('plan: an object');
+  const line = (v: unknown, where: string, max: number = STRATEGY_MAX.line): string | null => {
+    if (absent(v)) return null;
+    if (typeof v !== 'string' || !v.trim() || v.length > max || /[\n`]/.test(v) || EMAIL.test(v)) throw new LookedError(`${where}: one plain line of at most ${max} characters, no address`);
+    return v.trim();
+  };
+  const raw = plan['groups'];
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > STRATEGY_MAX.groups) throw new LookedError(`plan.groups: a list of 1 to ${STRATEGY_MAX.groups}`);
+  const seen = new Set<string>();
+  const groups = raw.map((g, n): StrategyGroup => {
+    if (!isObj(g)) throw new LookedError(`plan.groups[${n}]: an object`);
+    const issues = g['issues'];
+    if (!Array.isArray(issues) || issues.length < 1 || issues.length > STRATEGY_MAX.issues || issues.some((i) => typeof i !== 'string' || !ISSUE.test(i) || seen.has(i)) || new Set(issues).size !== issues.length) {
+      throw new LookedError(`plan.groups[${n}].issues: 1 to ${STRATEGY_MAX.issues} Linear issues, each in one group`);
+    }
+    for (const i of issues as string[]) seen.add(i);
+    const lead = g['lead'];
+    if (typeof lead !== 'string' || !(issues as string[]).includes(lead)) throw new LookedError(`plan.groups[${n}].lead: one of its issues`);
+    return { issues: issues as string[], lead, area: line(g['area'], `plan.groups[${n}].area`, STRATEGY_MAX.area), cause: line(g['cause'], `plan.groups[${n}].cause`), why: line(g['why'], `plan.groups[${n}].why`) };
+  });
+  const count = plan['count'];
+  const model = plan['model'];
+  return {
+    runUrl,
+    plan: {
+      headline: line(plan['headline'], 'plan.headline'), groups,
+      ...(Number.isInteger(count) && (count as number) >= 0 ? { count: count as number } : {}),
+      ...(typeof model === 'string' && /^[a-z0-9.-]{1,60}$/.test(model) ? { model } : {})
+    }
+  };
 }
 
 /** The kind of an open issue whose failure is there again now: its key, its issue, and the job's or the line's facts. */
@@ -169,14 +242,48 @@ export interface OrderedIssue {
   /** How many times its kinds happened. */
   times: number;
   firstAt: string | null;
+  /**
+   * The strategist's plan (migration 20261216020500_issue_strategy.sql): the place of its group in the order of
+   * work (0 first), whether it is its group's lead, the part of the app its fix changes, and the group's other
+   * issues. Null for an issue the plan does not have; absent before the migration.
+   */
+  group?: number | null;
+  lead?: boolean | null;
+  area?: string | null;
+  with?: string[] | null;
+  /** Another issue of its group is in work now: the fix team waits for that fix. */
+  held?: boolean | null;
 }
 
 /** One issue's instructions for the run that writes its fix (`GET /api/user-issues?notes=LAN-12`). */
+/**
+ * What a developer's Claude thread tells the fix team about an issue
+ * (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md): it dispatches user-issues.yml with the
+ * issue and its words, and the watch job sends them here. Who wrote it is the run's `actor`, from its token.
+ */
+export const THREAD_NOTE_MAX = 2000;
+export interface ThreadNote { runUrl: string; issue: string; text: string }
+
+/** A thread's note, checked. Throws a LookedError for what is wrong. */
+export function parseThreadNote(input: unknown): ThreadNote {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const issue = input['issue'];
+  if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
+  const text = input['text'];
+  if (typeof text !== 'string' || !text.trim() || text.length > THREAD_NOTE_MAX) throw new LookedError(`text: 1 to ${THREAD_NOTE_MAX} characters`);
+  return { runUrl, issue, text: text.trim() };
+}
+
 export interface IssueNotes {
-  /** Not answered yet, the oldest first: an admin's words. */
-  waiting: { id: string; at: string; text: string }[];
+  /**
+   * Not answered yet, the oldest first: an admin's words, or a developer's Claude thread's (`thread`: the GitHub
+   * login that dispatched it; migration 20261214223000_thread_notes.sql).
+   */
+  waiting: { id: string; at: string; text: string; thread?: string | null }[];
   /** The last answered ones, the oldest first: what was said before. */
-  before: { at: string; text: string; result: NoteResult; answer: string | null }[];
+  before: { at: string; text: string; result: NoteResult; answer: string | null; thread?: string | null }[];
   /** The manager's last plan for the issue, with what its probe printed, or null. Absent before migration 20261121235200_user_issue_plans.sql. */
   plan?: { next: string; steps: string | null; nextAt: string; probe: string | null; tries: number; at: string; reads?: string[] | null } | null;
   /**
@@ -190,6 +297,8 @@ export interface IssueNotes {
    * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
    */
   choices?: AgentChoices;
+  /** The issue's group in the strategist's plan (groupOf), or absent. Absent before migration 20261216020500. */
+  group?: IssueGroup;
 }
 
 export interface AgentChoices {
@@ -204,6 +313,8 @@ export const NOTE_RESULTS = ['changed', 'answered', 'none'] as const;
 export type NoteResult = (typeof NOTE_RESULTS)[number];
 /** The longest answer a run sends back for an instruction. */
 export const ANSWER_MAX = 1000;
+/** The longest change an answer offers to make (`offer`: the card's "Make this change"). */
+export const OFFER_MAX = 300;
 
 
 // ---- what the workflow sends back (POST /api/user-issues) ----------------------------------------
@@ -253,7 +364,24 @@ export interface FixRecord {
   card: IssueCard | null;
 }
 /** An issue's title and its four lines (`context`, `problem`, `known`, `solution`), each at most LINE_MAX characters. */
-export interface IssueCard { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null }
+export interface IssueCard {
+  title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null;
+  /** What else stands between the person and what they expected, found on the whole path (docs/card-words.md). */
+  also?: string | null;
+  /**
+   * How Claude knows the fix works, in plain words: what the test or the pictures show (Caleb Koster, 2026-12-15, on
+   * LAN-378: the card said only "Claude wrote the fix"). docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
+   */
+  proven?: string | null;
+  /**
+   * How Claude proved the cause, in plain words with numbers: what it read or ran that shows the cause, and how many of
+   * the reported cases it explains. Absent when the cause is not proven: the card then never says it is (Caleb Koster,
+   * 2026-12-15, on LAN-322). docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md.
+   */
+  causeProof?: string | null;
+  /** What the fix's test does not prove, when it does not do what the person did (LAN-378): the card then says "Fix · not proven". */
+  notProven?: string | null;
+}
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
  * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
@@ -385,7 +513,7 @@ export interface Looked {
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
    */
-  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null })[];
+  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null; offer: string | null })[];
   /** What the agent team did with each issue this run wrote a fix for. Absent from a run before the team. */
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
@@ -522,11 +650,14 @@ function titleOf(o: Obj, where: string): string | null {
   return v;
 }
 
+/** The most characters of a card as JSON (ops.user_issue_fixes.card, migration 20261204170000_user_issue_fix_card.sql). */
+export const CARD_MAX = 2000;
+
 /** The longest line of an issue's card. */
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution' | 'also' | 'proven' | 'causeProof' | 'notProven', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -537,7 +668,16 @@ function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', whe
 function cardOf(v: unknown, where: string): IssueCard | null {
   if (absent(v)) return null;
   if (!isObj(v)) throw new LookedError(`${where}: an object`);
-  const card = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  const base = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  // The database keeps a card of at most CARD_MAX characters: "Also found", then how the fix is proven, then how the cause
+  // is proven, go first when all lines are long. A proof that does not fit leaves the cause not proven on the card.
+  const causeProof = lineOf(v, 'causeProof', where);
+  const withCause = causeProof && JSON.stringify({ ...base, causeProof }).length <= CARD_MAX ? { ...base, causeProof } : base;
+  const proven = lineOf(v, 'proven', where), notProven = lineOf(v, 'notProven', where);
+  const fixSaid = { ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}) };
+  const withProof = JSON.stringify({ ...withCause, ...fixSaid }).length <= CARD_MAX ? { ...withCause, ...fixSaid } : withCause;
+  const also = lineOf(v, 'also', where);
+  const card = also && JSON.stringify({ ...withProof, also }).length <= CARD_MAX ? { ...withProof, also } : withProof;
   if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
   return card;
 }
@@ -689,7 +829,10 @@ export function parseLooked(input: unknown): Looked {
     // One general rule the manager learned from the admin's words, for later runs (ops.agent_lessons).
     const lesson = absent(x['lesson']) || x['lesson'] === '' ? null : x['lesson'];
     if (lesson !== null && (typeof lesson !== 'string' || lesson.length > LESSON_MAX || EMAIL.test(lesson))) throw new LookedError(`${where}.lesson: at most ${LESSON_MAX} characters, no address`);
-    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null };
+    // A change the answer found and did not make, in one sentence: the card offers to make it.
+    const offer = absent(x['offer']) || x['offer'] === '' ? null : x['offer'];
+    if (offer !== null && (typeof offer !== 'string' || offer.length > OFFER_MAX || EMAIL.test(offer))) throw new LookedError(`${where}.offer: at most ${OFFER_MAX} characters, no address`);
+    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null, offer: offer as string | null };
   });
   const fixed = new Set<string>();
   const fixes = list(input, 'fixes', LOOKED_MAX.fixes).map((f, n): FixRecord => {
@@ -895,4 +1038,41 @@ export function parseSavedLogs(input: unknown): SavedLogs {
     return { key, why: why as SavedLog['why'], logs: kept };
   });
   return { runUrl, logs };
+}
+
+/**
+ * The steps Claude chose for an admin's message, while it works
+ * (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md, migration
+ * 20261214180000_user_issue_note_steps.sql): what Claude read the message as (`kind`, its own words) and
+ * each step with its state. scripts/user-issues-steps.mjs sends them each time Claude changes them.
+ */
+export const STEP_STATES = ['waiting', 'running', 'done', 'skipped'] as const;
+export const NOTE_STEPS_MAX = { steps: 12, words: 120, kind: 80 } as const;
+export interface NoteSteps {
+  runUrl: string;
+  issue: string;
+  kind: string | null;
+  steps: { words: string; state: (typeof STEP_STATES)[number] }[];
+}
+
+/** Claude's steps for an issue's notes, checked. Throws a LookedError for what is wrong. */
+export function parseNoteSteps(input: unknown): NoteSteps {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const issue = input['issue'];
+  if (typeof issue !== 'string' || !ISSUE.test(issue)) throw new LookedError('issue: a Linear issue (LAN-12)');
+  const kind = absent(input['kind']) || input['kind'] === '' ? null : input['kind'];
+  if (kind !== null && (typeof kind !== 'string' || kind.length > NOTE_STEPS_MAX.kind || EMAIL.test(kind))) throw new LookedError(`kind: at most ${NOTE_STEPS_MAX.kind} characters, no address`);
+  const raw = input['steps'];
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > NOTE_STEPS_MAX.steps) throw new LookedError(`steps: a list of 1 to ${NOTE_STEPS_MAX.steps}`);
+  const steps = raw.map((x, n) => {
+    if (!isObj(x)) throw new LookedError(`steps[${n}]: an object`);
+    const words = x['words'];
+    if (typeof words !== 'string' || !words.trim() || words.length > NOTE_STEPS_MAX.words || EMAIL.test(words)) throw new LookedError(`steps[${n}].words: 1 to ${NOTE_STEPS_MAX.words} characters, no address`);
+    const state = x['state'];
+    if (!(STEP_STATES as readonly unknown[]).includes(state)) throw new LookedError(`steps[${n}].state: one of ${STEP_STATES.join(', ')}`);
+    return { words: words.trim(), state: state as NoteSteps['steps'][number]['state'] };
+  });
+  return { runUrl, issue, kind: kind as string | null, steps };
 }
