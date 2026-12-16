@@ -1,4 +1,5 @@
 import { NO_CHOICE, type ContentChoice } from '@langquest-next/core';
+import { nearbyLibraryKeyOf } from '@langquest-next/sync/nearby';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
@@ -7,7 +8,9 @@ import { contentChoices, keepChoiceFor } from '../sync/contentChoice';
 import { fits, noRoomWords } from '../sync/offlineModel';
 import { useKeptOffline } from '../sync/useKeptOffline';
 import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
-import { inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer } from './nearbySaveModel';
+import {
+  inRangeNow, saveComplete, saveProgressOf, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateHolds, type TeammateTransfer
+} from './nearbySaveModel';
 
 /**
  * The Map's side of saving from a teammate's phone
@@ -90,6 +93,17 @@ export function useNearbySaveView(ctx: Ctx, languageId: string, unitIds: readonl
     if (added.length > 0) void keepOffline(added, false).catch((e: unknown) => noteExpected('nearby save: stop', e));
   }, [keepOffline]);
   return { save: touches ? save : null, progress, stop, dismiss: nearbySaveDismiss };
+}
+
+/**
+ * What this phone knows a teammate's phone holds, by its install key, for a save from it: its sheet counts only what that
+ * phone can bring (`partsFromTeammate`). Of a teammate the room no longer lists, nothing: what came is what it brought.
+ */
+export function useTeammateHolds(key: string): TeammateHolds {
+  const { lists, libLists, libLacking, libParts } = useSaveState();
+  return useMemo(() => ({ units: lists.get(key), library: libLists.get(key), lacking: libLacking, parts: libParts, prefix: nearbyLibraryKeyOf }), [
+    lists, libLists, libLacking, libParts, key
+  ]);
 }
 
 /**

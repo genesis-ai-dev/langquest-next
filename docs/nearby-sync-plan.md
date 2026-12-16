@@ -5673,8 +5673,9 @@ added:
   files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
   `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
   when every file came or room ran out; otherwise the save waits and asks the room again.
-- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not, and still checking while a passage is not worked out), then
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of what the teammate's phone
+  can bring, every recording counted, sent to the server or not, and still checking while a passage is
+  not worked out; `partsFromTeammate`, 2026-12-16), then
   done, partial (the teammate did not hold all of it),
   gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
   a passage has reference audio that cannot come now, say the Bible audio comes once the phone is

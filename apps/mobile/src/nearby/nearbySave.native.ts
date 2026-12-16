@@ -3,7 +3,7 @@ import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import {
   askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, transferAfter,
-  transferNow, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
+  transferNow, type LibraryPart, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -40,6 +40,8 @@ export interface NearbySaveState {
   libLists: ReadonlyMap<string, ReadonlySet<string>>;
   /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
   libLacking: ReadonlyMap<string, readonly string[]>;
+  /** The row of a download's sheet each of `libLacking`'s keys counts in, key for key (`libraryNeedsOf`). */
+  libParts: ReadonlyMap<string, readonly LibraryPart[]>;
   /** The kept passages whose guide was looked up and reference audio worked out when `libLacking` was: it is whole for these. */
   libWorkedOut: ReadonlySet<string>;
   /** The passages this phone holds whole; null until known. */
@@ -52,7 +54,7 @@ export interface NearbySaveState {
 }
 
 const START: NearbySaveState = {
-  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), libWorkedOut: new Set(), heldHere: null, save: null, transfer: null, transferWhere: null
+  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), libParts: new Map(), libWorkedOut: new Set(), heldHere: null, save: null, transfer: null, transferWhere: null
 };
 let state: NearbySaveState = START;
 let room: NearbySaveRoom | null = null;
@@ -125,8 +127,12 @@ const NO_KEYS: ReadonlySet<string> = new Set();
  * What each kept passage lacks of the library, worked out again (`useLibraryNeedsWatch`), and the passages it is whole for:
  * the offers follow it, and a save holding its ask asks once its passages are all worked out.
  */
-export function nearbyLibraryNeedsAre(next: ReadonlyMap<string, readonly string[]>, workedOut: ReadonlySet<string>): void {
-  if (!sameNeeds(state.libLacking, next) || !sameSet(state.libWorkedOut, workedOut)) set({ ...state, libLacking: next, libWorkedOut: workedOut });
+export function nearbyLibraryNeedsAre(
+  next: ReadonlyMap<string, readonly string[]>, workedOut: ReadonlySet<string>, parts: ReadonlyMap<string, readonly LibraryPart[]> = new Map()
+): void {
+  if (!sameNeeds(state.libLacking, next) || !sameNeeds(state.libParts, parts) || !sameSet(state.libWorkedOut, workedOut)) {
+    set({ ...state, libLacking: next, libParts: parts, libWorkedOut: workedOut });
+  }
   askWhenDue(Date.now());
 }
 
@@ -187,7 +193,7 @@ export function nearbySaveRoomStopped(): void {
   const save = state.save ? saveAfter(state.save, { t: 'stopped' }, now, false) : null;
   // How the last session ended stays a while, for the language it was in; a session under way ends with the room.
   const transfer = transferAfter(state.transfer, { t: 'stopped' }, now);
-  set({ ...START, save, libLacking: state.libLacking, libWorkedOut: state.libWorkedOut, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
+  set({ ...START, save, libLacking: state.libLacking, libParts: state.libParts, libWorkedOut: state.libWorkedOut, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
 }
 
 /**
