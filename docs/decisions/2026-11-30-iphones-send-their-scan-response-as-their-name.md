@@ -78,3 +78,5 @@ decision, meet 90 seconds after they hear each other, not 20. A tap still
 connects after the shorter wait. Reverse if: Androids that cannot read a name
 are common enough that people wait (then a shorter wait), or iPhones still
 open links to Androids that read names (then a longer one, or none).
+
+Amended (2026-12-16, Carl Sauder): an iPhone that wants an Android to connect now marks the summary its name carries, with a mark new each time. That is when it is asked to save from the Android, or sharing at full speed for it. An Android connects at once to an iPhone whose summary is new to it, so one up to date with the iPhone, which before had nothing new to connect for, now comes. The iPhone's own connection, after `waitForAndroidMs`, stays as the fallback (docs/decisions/2026-12-16-an-iphone-calls-an-android-and-a-save-starts-the-fast-share.md). In Carl's test of 2026-12-16, the iPhone's Share recordings and its save each ended with the iPhone connecting itself and the pairing request.
