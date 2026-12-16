@@ -433,3 +433,20 @@ test('PASS-071 TRANS A new version can go to a check that an earlier version pas
   await expect.poll(async () => (await passageAs(world(), 'TRANS', p!)).openRequests.filter((r) => r.what === 'review').map((r) => r.kindId)).toEqual(['peer']);
   expect((await passageAs(world(), 'TRANS', p!)).versions.map((v) => v.n)).toEqual([1, 2]);
 });
+
+test('PASS-072 COORD Ask someone to record from the Record step', async ({ browser }) => {
+  const [p] = await sparePassages(world(), 1, 80);
+  const kept = nameOf('KEPT');
+  const page = await recordAs(browser, world(), 'COORD', p!);
+  const line = byId(page, 'record-ask-line').locator('visible=true').first();
+  await expect(line).toHaveAttribute('aria-label', 'Ask someone');
+  await line.click();
+  await expect(header(page)).toHaveText('Ask someone to record');
+  await page.getByRole('radio', { name: new RegExp(`^${kept}`) }).locator('visible=true').first().click();
+  await byId(page, 'primary-action').click();
+  await toast(page, `${kept} will see it on their My Work`);
+  await expect(header(page)).toHaveText(p!.label);
+  await expect(line).toHaveAttribute('aria-label', `${kept}. Ask someone`);
+  await line.click();
+  await expect(header(page)).toHaveText('Ask someone to record');
+});

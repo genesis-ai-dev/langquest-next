@@ -3,7 +3,7 @@ import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type A
 import { pathSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
-  nextAfterDone, noStudyLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
+  nextAfterDone, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
   usualTargets, type RecordMain
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
@@ -354,5 +354,27 @@ describe('the record asks for a check only an earlier version passed (recordMode
     expect(r.model.main).toMatchObject({ id: 'ask', kindId: 'consultant' });
     // Picking the peer check on the ask page asks for it.
     expect(record('TRANS', 'P-CHECK', withVersion2('P-CHECK'), 'peer').model.nextKind?.kindId).toBe('peer');
+  });
+});
+
+describe('who records it, on the Record step (recordModel.ts recordAskLine)', () => {
+  const line = (who: WorldRole, k: WorldPassage, earlier = false) => {
+    const r = record(who, k);
+    return recordAskLine(r.p, { can: r.can, earlier });
+  };
+
+  it('names the person asked to record a passage nobody has recorded', () => {
+    expect(line('COORD', 'P-NEW')).toEqual({ people: [ID.TRANS], teams: [] });
+  });
+
+  it('is empty while nobody is asked, so the line says Ask someone', () => {
+    expect(line('COORD', 'P-DRAFT')).toEqual({ people: [], teams: [] });
+  });
+
+  it('is not there once a version is published, on an earlier section, or for someone who may not ask', () => {
+    expect(line('COORD', 'P-SUBMITTED')).toBeUndefined();
+    expect(line('COORD', 'P-NEW', true)).toBeUndefined();
+    expect(record('VIEW', 'P-NEW').can.ask).toBe(false);
+    expect(line('VIEW', 'P-NEW')).toBeUndefined();
   });
 });
