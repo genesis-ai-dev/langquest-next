@@ -605,7 +605,7 @@ export class LanguageSession {
   async offlineCost(unitIds: readonly string[]): Promise<{ files: number; bytes: number; freeable: number; here: number }> {
     const present = this.here();
     const cost = await this.plan.cost(unitIds, present);
-    const scope = await this.scope();
+    const scope = new Set(await this.scope());
     for (const unitId of unitIds) scope.add(unitId);
     const sizes = this.o.files.sizes();
     const freeable = (await this.plan.evictable(present, scope, sizes)).reduce((bytes, ref) => bytes + (sizes.get(ref.hash) ?? 0), 0);
@@ -765,10 +765,19 @@ export class LanguageSession {
     return this.o.files.presentView?.() ?? this.o.files.snapshot();
   }
 
-  /** The passages kept offline: this person's own and asked-of, and the ones they chose. */
-  private async scope(): Promise<Set<string>> {
-    const scope = await this.plan.scope(this.o.actorId);
-    for (const u of this.current.keptUnits) scope.add(u);
+  /** The last scope given and what it was made of, so the file lists ask with the same Set while it holds (`forScope`). */
+  private lastScope: { mine: ReadonlySet<string>; chosen: ReadonlySet<string>; scope: ReadonlySet<string> } | null = null;
+
+  /** The passages kept offline: this person's own and asked-of, and the ones they chose; the same Set while none of them changes. */
+  private async scope(): Promise<ReadonlySet<string>> {
+    const mine = await this.plan.scope(this.o.actorId);
+    const chosen = this.current.keptUnits;
+    if (chosen.size === 0) return mine;
+    const last = this.lastScope;
+    if (last && last.mine === mine && last.chosen === chosen) return last.scope;
+    const scope = new Set(mine);
+    for (const u of chosen) scope.add(u);
+    this.lastScope = { mine, chosen, scope };
     return scope;
   }
 

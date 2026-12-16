@@ -19,7 +19,11 @@ below was earned in production there.
    fold: card hashes referenced by `RecordingAdded` events that the server has
    not confirmed, intersected with files present on this device. Recording a
    card *is* the enqueue. Only disposable in-memory retry state exists, and
-   losing it costs one idempotent attempt.
+   losing it costs one idempotent attempt. The plan the lists are read from
+   (core `FilePlan`) is kept in memory between changes and patched from the
+   fold's change log, so a list after a change does not walk the language;
+   it always equals a plan derived from nothing (`keptFilePlan.test.ts`,
+   `docs/decisions/2026-12-16-the-file-plan-is-patched-from-the-change-log.md`).
 2. **The server confirms, never the client, and the bytes are checked.** A
    blob is uploaded when the server says so. The confirmation carries the
    stored size; a device whose file differs in size uploads again. Every
