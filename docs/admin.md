@@ -126,7 +126,7 @@ the page loads to exactly one section.
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
 | Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
-| Uploads | recordings (`v1.RecordingAdded`) and files (`v1.BlobStored`) from every organization and language, from the LangQuest Next app and from LangQuest v2 through the v2 import, counted every 10 minutes into small tables (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job `ops_uploads`) and read by `diag.ops_uploads`: the last 7 days against a usual week, 8 weeks of days by the day they arrived or the day they were recorded, how late work arrives, and each language with recordings in 5 weeks; people only as a count. Two lines, each for a person to ask the organization, with no Linear issue: a language whose last 7 days fell under half its usual week (`uploads-language-dropped`) and one that sent nothing in them (`uploads-language-quiet`), each only for a usual week of 100 or more | `DIAG_DATABASE_URL`, migration `20261211194500_ops_uploads.sql` |
+| Uploads | recordings (`v1.RecordingAdded`) and files (`v1.BlobStored`) from every organization and language, from the LangQuest Next app and from LangQuest v2 through the v2 import, counted every 10 minutes into small tables (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job `ops_uploads`) and read by `diag.ops_uploads`: the last 7 days against a usual week, 8 weeks of days by the day they arrived or the day they were recorded, how late work arrives, and each language with recordings in 5 weeks; people only as a count. No lines: each language's 8 weeks show as a small line in a grid sorted by Most down or Most up, and the LangQuest Next app and v2 have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md) | `DIAG_DATABASE_URL`, migration `20261211194500_ops_uploads.sql` |
 | Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`): only a phone whose own work still arrived more than a day after its diagnostics stopped, from each device's last event that the Uploads count keeps (`diag.device_work`), so a phone put away, reinstalled or replaced is left out | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
 | The line of merges | at the top of the Releases page, read only when that page opens (`/ops/api/timeline`): every pull request merged into `main` in the last 30 days, the commit of each production EAS update and store build, when production phones first ran each bundle and the failures each hour (`diag.ops_release_line`, migration `20261126233000_ops_release_line.sql`), the commit the web app serves, and each Linear issue's title and report time (the app Worker's `issue-info`). No line of its own. See "The line of merges" below | `ADMIN_GITHUB_TOKEN`; `ADMIN_EXPO_TOKEN`, `DIAG_DATABASE_URL` and the app Worker's `LINEAR_API_KEY` add to it |
@@ -1071,23 +1071,35 @@ minutes (`diag.ops_uploads_fill`, pg_cron `langquest-ops-uploads`, job
 `ops_uploads` in Server jobs). Each run reads each stream's new events since
 its last run, by sequence number (`diag.upload_cursors`), up to 300,000 events.
 The first runs count the whole log; while more than 50,000 events wait, the
-page says "Still counting older uploads" and raises no line.
+page says "Still counting older uploads".
 
 - **Two days for each recording.** The day it arrived is the server's
   (`received_at`). The day it was recorded is the first part of its `hlc` (the
   phone's clock, or LangQuest v2's time for imported work), never after it
   arrived. LangQuest v2 work arrives days late, so the chart's last 7 recorded
-  days are shaded "Still arriving", and lines count by the day work arrived.
+  days are shaded "Still arriving", and the language grid counts by the day work arrived.
 - **From where.** An id that starts `v2:` came through the v2 import; any other
   came from the LangQuest Next app.
+  The Recordings part draws them as two charts, each on its own scale: the
+  app's few recordings did not show at the foot of v2's bars. The days they
+  were recorded in the app come from `days[].recordedApp`, and each language's
+  days from the app from `langs[].appDays` (migration
+  `20261216053000_ops_uploads_by_source.sql`).
+- **Each language, last 8 weeks** leads the page: a grid of small lines, one
+  for each language, by the week its recordings arrived (v2 blue, the app
+  orange). Under each line: its last 7 days against its usual week (the 4
+  weeks before), "Down 98%". Most down (the default), Most up and Most
+  recordings sort the grid; languages under 100 recordings in both come last.
+  12 show until Show all. A tap opens the language.
 - **The language table** lists each language with recordings in the last 5
   weeks: the last 7 days, its usual week (the 4 weeks before, on average), the
   change, when its last recording arrived, and 8 weeks of bars. A tap opens the
   language: 6 weeks of recorded days, the hour of day (UTC), people as a count,
   and a link to its organization.
-- **Lines.** A language with a usual week of 100 or more whose last 7 days fell
-  under half of it, or to none, raises a watch line for a person; no Linear
-  issue is filed.
+- **No lines.** Until 2026-12-16 a language with a usual week of 100 or more
+  whose last 7 days fell under half of it, or to none, raised a watch line.
+  The grid's Most down shows the same languages first, in less space; the
+  list's Change still marks them.
 - **What it keeps.** Counts by organization, language, day and hour; people as
   ids for 60 days only, to count them (diag_reader cannot read them). Days are
   UTC.
