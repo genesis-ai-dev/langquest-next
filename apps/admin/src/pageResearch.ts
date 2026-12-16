@@ -191,7 +191,9 @@ function researchCard(item, way, tab, d) {
       // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
       ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
       // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
-      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : [])
+      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : []),
+      // What the after-merge check found, for its issue or for the item itself (pageMergeChecks.ts).
+      ...[mergeCheckLine(item.issue) || mergeCheckLine('research:' + item.tag)].filter(Boolean)
     ],
     pill: way.pill,
     side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +

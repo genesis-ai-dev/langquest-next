@@ -64,3 +64,10 @@ Reverse if: Claude closes issues that are not fixed more than once a week
 (then `fixed` waits for a developer as a Linear comment only), or the plan's
 use for the check grows past what the team accepts (then only the Monday
 sweep runs).
+
+Amended (2026-12-15, Caleb Koster): the check no longer closes an issue from
+a reading of the diff. It says which open items a merge may fix, Linear
+issues and also research items and tutorial suggestions with no Linear
+issue, and each one waits for a proof with records, a test or a
+reproduction before it moves in Linear
+(`docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md`).
