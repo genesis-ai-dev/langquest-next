@@ -4238,6 +4238,13 @@ it does today (decision 54).
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
 
+   Both screens count the same parts (Carl, 2026-12-16): Let someone in "Parts sent: 40"
+   (`copyServed.parts`, each `copy-part` it answered), and the newcomer's "Parts: 40"
+   (`copyTaken.parts`, each `copy-part` it took). Before, the newcomer's counted everything
+   that moved on the link, its own asks and each `copy-no` too, so it said about twice the
+   inviter's number. Now they differ only by one part on its way. No message changes: a
+   newcomer from before still counts the old way.
+
    From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
    (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
    newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
