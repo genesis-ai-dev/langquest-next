@@ -137,8 +137,9 @@ export function useBoxPlayer(editing: boolean) {
     const from = clip.uri ?? (Platform.OS === 'web' ? null : clip.chunk);
     if (!from) return;
     void (async () => {
+      let uri: string | null = null;
       try {
-        const uri = await cutWav(from, clip.fromMs, clip.toMs);
+        uri = await cutWav(from, clip.fromMs, clip.toMs);
         if (run.current !== mine) { deleteRecorderFile(uri); return; }
         // At even loudness, as the part will play once kept (levelStore.ts, decision 182).
         const heard = await playable(null, uri, READY_MS);
@@ -161,6 +162,10 @@ export function useBoxPlayer(editing: boolean) {
         player.play();
       } catch (e) {
         noteExpected('live parts: play a box', e, recorderFaultCode(e));
+        // The mode or the player failed before a player held the cut copy: stop would not delete it.
+        if (uri && current.current?.uri !== uri) {
+          try { deleteRecorderFile(uri); } catch (d) { noteExpected('live parts: delete heard copy', d); }
+        }
         if (run.current === mine) stopRef.current();
       }
     })();
