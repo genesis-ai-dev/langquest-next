@@ -720,6 +720,21 @@ Expected:
 - Step 3: "Added by your team · N" is the first section; the "mercy" row reads "Recorded word", never "No Alpha word yet", and has a pill with a waveform.
 - Step 4 plays the word: the pill shows ■ and the time; a tap on ■ stops it.
 
+### STUDY-038 Two taps on Study open the study once, with no message
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- P-SUBMITTED has its study. "John 3:1–8" is not started and has a guide.
+
+Steps:
+1. Open P-SUBMITTED, and tap the "Study" step row two times, the second tap before the study is drawn.
+2. Tap ✕.
+3. Open "John 3:1–8", and tap its main button "Study" two times the same way.
+
+Expected:
+- Step 1 and step 3 open the study once, on step 1. No message shows: never "That can't be opened from here." (LAN-378: an Android phone took the second tap on the passage that was still on the glass, and refused it as a move from the study to the study).
+- Step 2 leads back to P-SUBMITTED's record.
+
 ### STUDY-090 An admin offers a guide set in two languages
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
