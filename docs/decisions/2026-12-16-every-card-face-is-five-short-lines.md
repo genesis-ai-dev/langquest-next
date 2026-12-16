@@ -54,3 +54,6 @@ Consequences: an old card whose first sentence is long shows a long line
 until its words are written again; the open cards' words were rewritten in
 the same change. `docs/card-words.md` part "The face of a card" holds the
 standard.
+
+Reverse if: admins and developers say the five lines leave out what they need
+to act, and they open Details on most cards to find it.
