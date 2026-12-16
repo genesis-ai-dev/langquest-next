@@ -399,10 +399,14 @@ jobs:
             --status "android=${{ needs.android.result }},ios=${{ needs.ios.result }}"
       # A fix team's check (input `change`) files nothing and says nothing to the dashboard: its
       # manager reads the summary and the pictures itself.
+      # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
+      - name: The script that notes Claude's tokens
+        run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
       - name: Claude looks at each failed screen
         if: steps.summary.outputs.failures != '0' && env.HAS_CLAUDE_TOKEN == 'true' && !inputs.change
         continue-on-error: true
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        id: claude1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -415,6 +419,14 @@ jobs:
             "cause" is "app" when the app did something wrong, "test" when the app looks right and the flow expected something that is no longer there, and "machine" when the phone or the test server failed (a blank screen, a system dialog, no connection, a note that says the flow has no result).
             Write only that file.
           claude_args: --allowedTools "Read,Glob,Grep,Write"
+      # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
+      - name: Claude's tokens, noted (Claude looks at each failed screen)
+        if: ${{ always() && steps.claude1.outputs.execution_file != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION: ${{ steps.claude1.outputs.execution_file }}
+          TASK: "Claude looks at each failed screen"
+        run: node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "phone tests" --task "$TASK" "$EXECUTION"
       - name: Add Claude's words
         run: node scripts/phone-tests.mjs look --out "$OUT"
       - name: Tell Linear
