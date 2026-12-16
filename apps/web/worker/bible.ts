@@ -79,6 +79,12 @@ export interface BibleDeps {
   cache?: ResponseCache | null;
   waitUntil?: (p: Promise<unknown>) => void;
   now?: () => number;
+  /**
+   * Told each time this request calls Bible Brain (its API or its file host), so the request tally times it
+   * apart from an answer out of our cache (requestTally.ts `bible_brain`, LAN-382): Bible Brain's own time
+   * is not our server being slow.
+   */
+  upstream?: () => void;
 }
 
 /** One fileset as FCBH lists it under a Bible. */
@@ -316,7 +322,11 @@ class BibleBrain {
   private readonly now: () => number;
 
   constructor(private readonly key: string, private readonly deps: BibleDeps) {
-    this.fetchImpl = deps.fetch ?? ((u, i) => fetch(u, i));
+    const call = deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
+    this.fetchImpl = (u, i) => {
+      deps.upstream?.();
+      return call(u, i);
+    };
     this.now = deps.now ?? Date.now;
   }
 

@@ -20,7 +20,7 @@ import { useTeammateMoving } from '../nearby/useTeammateMoving';
 import { eventualAdd, mayStartDownload, serverDownloadStart } from './bookDownload';
 import type { WaitReason } from './bookDownloadModel';
 import { NO_CHOICE, type ContentChoice } from '@langquest-next/core';
-import { askToFree, contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice';
+import { contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice';
 
 /**
  * Is a file of any of these passages coming down now: one of its recordings
@@ -162,9 +162,11 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
     if (languageId) keepChoiceFor(orgId, languageId, g.toKeep, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
     return keepOffline(g.toKeep, true);
   };
-  // Let go, their choice goes with them, and the Bible recordings no kept passage wants any more are freed.
+  // Let go, their choice goes with them, and nothing is freed at the tap: their files, Bible recordings too, go when
+  // the device needs room, as the sheet says (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended
+  // 2026-11-23). Freeing the recordings here made a book downloaded again fetch them again (Carl, 2026-12-16).
   const letGo = (unitIds: readonly string[]) => {
-    if (languageId) { forgetChoiceFor(orgId, languageId, unitIds); askToFree(orgId, languageId); }
+    if (languageId) forgetChoiceFor(orgId, languageId, unitIds);
     void keepOffline(unitIds, false);
   };
   const keep = async () => { if (await check()) await keepNow(); };

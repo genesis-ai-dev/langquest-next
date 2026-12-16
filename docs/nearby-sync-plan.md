@@ -1524,7 +1524,7 @@ type Message =
   | { t: 'batch'; manifest: string; sig: string; chain: ChainLink[]; events: AnyEvent[] }
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
-  | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] } // step 7's start, only when both say library-files; at most 8,000 a message; `refused` with links-refused, `sizes` with lib-held-sizes
   | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
@@ -1575,7 +1575,9 @@ whose own recordings it holds whole, and keeps the other's list for the Map (15.
 it, and a phone that says it keeps an empty list for one that does not. `doc-sizes` (2026-12-11,
 `docs/offline-content-plan.md` section 6) says a phone answers `copy-ask` `sizes` (What a person
 left out, below); both must say it, a join never does, and it is asked only over a link that moves
-files, never the Bluetooth pipe. `packed` (2026-12-11) says
+files, never the Bluetooth pipe. `lib-held-sizes` (2026-12-16) says a phone's `lib-held` carries
+beside each file its size on that phone, and that it keeps the other's with its list (Sizes passed
+on, below); both must say it. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
 the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
@@ -4437,6 +4439,15 @@ it does today (decision 54).
      before `createUser`, requires the invite's organization to equal the chain's, and
      still requires the chain, so a token holder cannot pick someone else's id. The work
      then goes up.
+   - **The record goes** (2026-12-16). Once the certificate route has answered (`done`), the
+     record goes with the overlay, and sooner if the person's session leaves the phone first:
+     they sign out, delete their account, or the server ends it (`recordLeftBehind`, checked
+     at every start too). From `done` on, the person signs in as anyone does, so Sign In,
+     password sign-in and the lock's way back count only a person from the grant until first
+     contact is over (`holdsPhone`). Before this, a `done` record outlived its session: Sign In
+     offered only "Go on joining", Join refused because the phone held someone's work, and
+     a phone whose newcomer had deleted their account went between the two for good (Carl's
+     test, 2026-12-16).
 
 From then on it is a phone like any other, so `nearby`, the door, freeing space and
 section 5.11 need nothing more. This is medium-sized by a reader's estimate: about 30
@@ -5673,8 +5684,9 @@ added:
   files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
   `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
   when every file came or room ran out; otherwise the save waits and asks the room again.
-- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not, and still checking while a passage is not worked out), then
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of what the teammate's phone
+  can bring, every recording counted, sent to the server or not, and still checking while a passage is
+  not worked out; `partsFromTeammate`, 2026-12-16), then
   done, partial (the teammate did not hold all of it),
   gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
   a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
@@ -5852,9 +5864,21 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
   `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
   the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
   meet and brings up no link.
+- **Sizes passed on.** `lib-held-sizes` (`LIB_HELD_SIZES_ABILITY`, 2026-12-16): with
+  `library-files`, each `lib-held` carries `sizes`, beside each of its `files` that file's size on
+  this phone in bytes, 0 where it does not know it: a file by hash from the language's file index
+  (`NearbyFileMoves.reference.sizes`), one by address from the study folder
+  (`NearbyStudyLinks.sizeOf`). It is sent only where some size is known. The other keeps those its
+  own documents name with the list (`NearbyLibraryHeld.sizes`, beside each start of a key, the
+  larger where two share one). A download's list from that phone sizes by them the files their
+  documents name without a size (`teammateListParts`): FIA's guides and key words name none, and a
+  newcomer let in offline never asked the server. An older phone is sent none and keeps its list
+  as before.
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
-  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only, and the sizes
+  beside each), `nearbyKeep.test.ts` (sizes kept) and `apps/mobile/test/teammateList.test.ts` (the
+  list sized by them).
 
 ### 15.22 The switch and Share nearby differ less (2026-12-04)
 

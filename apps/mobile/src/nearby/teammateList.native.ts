@@ -17,7 +17,9 @@ import { holdsContentFile, teammateOffers } from './nearbySizes.native';
  *   chapters, as the server's list counts them (`passageFiles`): those not here are still to fetch, and the teammate
  *   has the ones its last `lib-held` named (`nearbyLibHeld`, by the start of a file's hash, or of the SHA-256 of its
  *   address). A teammate this phone keeps no such list of (none met since a join, whose list names only the
- *   newcomer's work) has not said: the row keeps its switch and says what is still to fetch (Carl, 2026-12-16).
+ *   newcomer's work) has not said: the row keeps its switch and says what is still to fetch (Carl, 2026-12-16). A
+ *   file its document names without a size (FIA's guides and key words) takes the size that list said it is on the
+ *   teammate's phone (`lib-held-sizes`): after a join offline nothing else here could size it (Carl, 2026-12-16).
  * - A document this phone does not hold (its person left the item out, or it joined offline) is known only by what
  *   the teammate's phone said of it (`doc-sizes`, nearbySizes.native.ts): its size, and the files that phone holds.
  *   One no teammate described has no size, and the row says its size is not known yet.
@@ -32,8 +34,11 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
     : i));
   const offers = await teammateOffers(o.orgId, o.languageId, o.key);
   const held = nearbySaveState().libLists.get(o.key);
+  const heldSizes = nearbySaveState().libSizes.get(o.key);
   const need = new Map<string, DocumentSize | null>();
   const there = new Map<string, DocumentSize | null>();
+  // Every file the passages take, here or not: a type whose files have all come keeps its row (`listParts`).
+  const named = new Map<string, DocumentSize>();
   for (const [hash, places] of docPassages(items.flatMap((i) => i.docs))) {
     const doc = cachedDoc(hash) ?? (await heldDoc(hash).catch(() => null));
     if (!doc) {
@@ -45,16 +50,21 @@ export async function teammateListParts(ask: Omit<ListAsk, 'get'>, o: { orgId: s
     // Of a key-word list or a set of pictures, only the files of the passages' chapters; of another document, all.
     const only = places ? passageFiles(doc, places) : null;
     const skip = (file: ContentFile) => holdsContentFile(file) || (only !== null && !(file.hash !== undefined && only.has(file.hash)));
-    need.set(hash, documentSizeOf(doc, 0, undefined, skip));
-    if (!held) { there.set(hash, null); continue; }
+    named.set(hash, documentSizeOf(doc, 0, undefined, (file) => only !== null && !(file.hash !== undefined && only.has(file.hash))));
+    if (!held) { need.set(hash, documentSizeOf(doc, 0, undefined, skip)); there.set(hash, null); continue; }
     // The keys the teammate's list names this document's missing files by, worked out before the sizes are summed.
     const keys = new Map<string, string>();
     for (const file of contentFilesOf(doc)) {
       if (skip(file)) continue;
       if (file.url) keys.set(file.url, nearbyLibraryKeyOf(await linkKeyOf(file.url)));
     }
-    const theirs = (file: ContentFile) => (!!file.hash && held.has(nearbyLibraryKeyOf(file.hash))) || (!!file.url && held.has(keys.get(file.url) ?? ''));
-    there.set(hash, documentSizeOf(doc, 0, undefined, (file) => skip(file) || !theirs(file)));
+    // A file is named by its hash, or by the SHA-256 of its address, or both.
+    const keysOf = (file: ContentFile) => [...(file.hash ? [nearbyLibraryKeyOf(file.hash)] : []), ...(file.url ? [keys.get(file.url) ?? ''] : [])];
+    const theirs = (file: ContentFile) => keysOf(file).some((k) => held.has(k));
+    // A file its document names without a size: the size the teammate's phone said it is there.
+    const theirSize = (file: ContentFile) => keysOf(file).map((k) => heldSizes?.get(k)).find((n) => n !== undefined);
+    need.set(hash, documentSizeOf(doc, 0, theirSize, skip));
+    there.set(hash, documentSizeOf(doc, 0, theirSize, (file) => skip(file) || !theirs(file)));
   }
-  return fromTeammate(listParts(items, need), listParts(items, there));
+  return fromTeammate(listParts(items, need, {}, new Map(), named), listParts(items, there));
 }

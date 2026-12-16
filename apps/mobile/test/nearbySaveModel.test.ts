@@ -1,6 +1,7 @@
+import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/bookDownloadModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  askedLibraryOf, askedUnitsOf, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   SAVE_DOWNLOAD_WORDS, saveAskDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
@@ -339,5 +340,48 @@ describe('what the quiet room is doing for this phone\'s files', () => {
   it('a book waits for its kept passages that are not all here', () => {
     const counted = new Map([['MAT.1', kept({})], ['MAT.2', kept({ ready: true })], ['MAT.3', kept({ reason: null })]]);
     expect(stillComing(['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'], counted)).toEqual(['MAT.1']);
+  });
+});
+
+// 2026-12-16: a newcomer's download of Genesis from Carl Sauder's phone ended at "39 of 1,821 files here", most of which
+// that phone never had. Why: the sheet of a save from a teammate's phone counts what that phone can bring, so its count
+// ends where that phone's files end, and the files it lacks are no longer waited for there.
+describe('a save counts what its teammate\'s phone can bring', () => {
+  const NO = { here: 0, total: 0 };
+  const unit = (over: Partial<KeptOffline>): KeptOffline => ({
+    reason: 'chosen', audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false,
+    studyBy: { guides: NO, helps: NO, videos: NO }, refHere: 0, refTotal: 0, refUnknown: false, textHere: 0, textTotal: 1, textUnknown: false, ...over
+  } as KeptOffline);
+  // GEN.1: held whole there; two guide files, a key word's recording and a library Bible's chapter still to come, of which
+  // that phone named one guide file and the recording. GEN.2: not held there; a guide file to come it did not name.
+  const counted = new Map([
+    ['GEN.1', unit({ audio: 4, here: 1, studyBy: { guides: { here: 1, total: 3 }, helps: { here: 0, total: 1 }, videos: NO }, refTotal: 1 })],
+    ['GEN.2', unit({ audio: 3, studyBy: { guides: { here: 2, total: 3 }, helps: NO, videos: NO } })]
+  ]);
+  const lacking = new Map([['GEN.1', ['g1aaaa', 'g2bbbb', 'h1cccc', 'a1dddd']], ['GEN.2', ['g3eeee']]]);
+  const parts = new Map([['GEN.1', ['guides', 'guides', 'helps', 'bible-audio'] as const], ['GEN.2', ['guides'] as const]]);
+  const holds = { units: new Set(['GEN.1']), library: new Set(['g1', 'h1']), lacking, parts, prefix: (k: string) => k.slice(0, 2) };
+  const all = (c: ReadonlyMap<string, KeptOffline>) => downloadPartsOf(['GEN.1', 'GEN.2'], c) as DownloadParts;
+
+  it('counts the files here, and of those to come only the ones that phone said it holds', () => {
+    expect(partsTotal(all(counted))).toEqual({ here: 4, total: 17 });
+    const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, holds);
+    expect(p.recordings).toEqual({ here: 1, total: 4 });
+    expect(p.types).toEqual({ guides: { here: 3, total: 4 }, helps: { here: 0, total: 1 }, 'bible-audio': NO, 'bible-text': NO, videos: NO });
+    expect(partsTotal(p)).toEqual({ here: 4, total: 9 });
+    // What the sheet says of the passages is theirs, not that phone's.
+    expect([p.ready, p.count, p.cannot]).toEqual([0, 2, 0]);
+  });
+
+  it('counts a file that phone did not name once it comes all the same, in its row and in the whole', () => {
+    const came = new Map(counted).set('GEN.2', unit({ audio: 3, studyBy: { guides: { here: 3, total: 3 }, helps: NO, videos: NO } }));
+    const p = partsFromTeammate(all(came), ['GEN.1', 'GEN.2'], came, { ...holds, lacking: new Map(lacking).set('GEN.2', []) });
+    expect(p.types.guides).toEqual({ here: 4, total: 5 });
+    expect(partsTotal(p)).toEqual({ here: 5, total: 10 });
+  });
+
+  it('of a phone that never said what it holds, counts what came', () => {
+    const p = partsFromTeammate(all(counted), ['GEN.1', 'GEN.2'], counted, { ...holds, units: undefined, library: undefined });
+    expect(partsTotal(p)).toEqual({ here: 4, total: 4 });
   });
 });

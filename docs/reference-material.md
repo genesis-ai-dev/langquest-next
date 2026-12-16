@@ -275,7 +275,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   documents first (four rounds at most). `listParts` sums the sizes by item
   and type, from the server's table for documents the phone lacks and with
   `documentSizeOf` for those it holds, leaving out the files already here.
-  `listRows` makes the rows: a type with one item is one row, a type with
+  A type an item has files of for the passages keeps its row once all of
+  them are here, and says "On this device": before 2026-12-16 a kept book's
+  "What it includes" dropped Bible audio and Videos once they had come, so
+  it listed less than its download had and neither could be turned off
+  (Carl, 2026-12-16). `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
   the admins offer. A type's own row says what its items switched on come
   to, and with none on, what turning it on adds. A type with several items
@@ -359,7 +363,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   under it. A wide screen always shows it
   (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
-  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  `keysToFree`); nothing is freed unasked. Stop keeping, a book's or a
+  passage's, asks nothing: what it lets go, Bible recordings too, stays
+  until the device needs room, as its sheet says. Freeing them there made a
+  book downloaded again fetch its Bible audio again (Carl, 2026-12-16).
+  Guide files and videos that no
   kept passage needs are cleared by the rule they already had
   (`docs/blobs.md`, Cache eviction).
 - **Sync and offline** shows the remembered choice and changes it
@@ -395,7 +403,11 @@ A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
 between phones (Bible Brain's text and recordings). Files Sam's phone holds
-whose size nothing here says (FIA's guides and key words name none) are some
+whose size nothing here says (FIA's guides and key words name none) take
+the size Sam's phone said each is on it, beside its `lib-held`
+(`lib-held-sizes`, `docs/nearby-sync-plan.md` 5.12; Carl, 2026-12-16: a
+newcomer let in offline never asked the server, so it could size none of
+them). One Sam's phone said no size of, as an older build says none, is some
 of it, never none: the row keeps its switch and says its size is not known
 yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not

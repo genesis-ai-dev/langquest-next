@@ -95,7 +95,8 @@ function useKeepToggle(ctx: Ctx, unitId: string, u: KeptOffline | 'checking', of
     return {
       help: t('offline.stopKeepingHelp'),
       onPress: () => {
-        if (languageId) { forgetChoiceFor(orgId, languageId, [unitId]); askToFree(orgId, languageId); }
+        // Nothing is freed at the tap: its audio goes when the device needs room, as the toast says (Carl, 2026-12-16).
+        if (languageId) forgetChoiceFor(orgId, languageId, [unitId]);
         void ctx.language.blobs.keepOffline(unitId, false);
         ctx.toast(t('offline.toast.notKept'));
       }
