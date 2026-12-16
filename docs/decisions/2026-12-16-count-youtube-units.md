@@ -8,10 +8,10 @@ ones", to be sure the project makes the most of what Google allows, because
 people in the field wait for the videos. Google lets the project make 100
 uploads a day (videos.insert, a bucket of its own since 2026-06-01) and spend
 10,000 units on every other call (developers.google.com/youtube/v3/determine_quota_cost,
-read 2026-12-16). From 2026-12-01 to 2026-12-15 the publish job stopped at
-22 to 25 videos a day with `youtube_quotaExceeded`, after its upload of the
-day's last video: the units ran out, not the uploads. By Google's price list
-a new version costs about 150 units (its playlist place 100, the old version
+read 2026-12-16). In December the publish job's runs ended with
+`youtube_quotaExceeded` in a step after an upload: the units ran out, not the
+uploads, and well before the price list says they should. By that list a new
+version costs about 150 units (its playlist place 100, the old version
 unlisted 51), so 10,000 units should carry about 60; the rest of the day's
 units go to something the job did not count. Google shows the day's use only
 in the Cloud console, which no job or thread can read.
@@ -39,8 +39,10 @@ The choices:
    (migration `20261216013000_ops_youtube_runs.sql`); the drawing is
    `apps/admin/src/pageYouTubeUse.ts`, the data `apps/admin/src/sources/youtubeUse.ts`.
 
-What it showed on its first day: 130 of the 139 uploads of 2026-12-09 to
-2026-12-15 replaced a version that was less than 7 days old (one English video
-went up 12 times in 15 days), while 40 Spanish videos had waited since
-2026-11-30. The upload order stays as decision 180 says until Caleb chooses
-otherwise.
+The tab also shows how many uploads replace a version that went up days
+before while other languages wait: the upload order stays as decision 180
+says until Caleb chooses otherwise.
+
+Reverse if: Google gives the project a far larger day and the units no longer
+stop the uploads, or the counts and Google's console disagree by more than a
+tenth (then the price list is wrong, and the tab must say Google's numbers).
