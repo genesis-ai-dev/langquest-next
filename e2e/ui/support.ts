@@ -240,10 +240,10 @@ export async function syncNow(page: Page): Promise<void> {
 /** What the app says it is doing: the test probe in App.tsx (test builds only). */
 export interface TestState {
   syncing: boolean; pending: number; rejected: number; lastSyncAt: number | null; lastPullMore: boolean; orgId: string | null; languageId: string | null;
-  /** The organization, and the open language, read up to date from the server since this page loaded, and drawn (useTestProbes.ts). */
-  orgPulled: boolean; languagePulled: boolean;
   /** The open language's first download still brings passages' rows (decisions.md 147). */
   filling: boolean;
+  /** The organization, and the open language, read up to date from the server since this page loaded, and drawn (useTestProbes.ts). */
+  orgPulled: boolean; languagePulled: boolean;
 }
 
 export async function testState(page: Page): Promise<TestState> {
