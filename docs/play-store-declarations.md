@@ -342,6 +342,15 @@ own window, needs no permission, reads no other app or file and sends nothing
 itself. On the web `html-to-image` draws the page instead, loaded only when
 feedback is sent. No Play Console answer changes.
 
+The number on the app icon
+(docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md): an
+iPhone keeps the bell's number (how many Inbox items are new) beside its push
+token on our server, so the next alert can show it. It is a count from the
+Inbox the server already holds for the account, kept with the push token that
+the Device or other IDs answer already covers, and used only to show that
+number. No new data type, purpose or permission: iOS asks for the icon's
+number with the alerts. No Play Console or App Store Connect answer changes.
+
 Telling people to update (decisions.md 154): `expo-application` reads the
 app's own version on the phone, so the app can compare it with the newest
 version in the store and the lowest version that may still sync, which it
