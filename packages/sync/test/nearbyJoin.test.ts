@@ -665,6 +665,10 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(newcomerAsked).toEqual([true]);
     expect(rn.libraryFiles).toMatchObject({ got: 3, theirs: 3 });
     expect(ri.libraryFiles).toMatchObject({ served: 3, held: 3 });
+    // Carl, 2026-12-16: the inviter's list named only the newcomer's work, so the newcomer keeps no record of what that
+    // phone holds; kept, a download's list from it said "Not on" its phone for every other book's guides.
+    expect(await s.n.p.keep.libraryHeld!()).toEqual([]);
+    expect((await s.a.p.keep.libraryHeld!()).map((l) => l.key)).toEqual([s.n.who.key]);
   });
 
   // How the app runs it (nearbyJoin.android.ts `ownLanguage`): after the copy the newcomer opens its language as the app does,
