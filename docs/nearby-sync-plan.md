@@ -1524,7 +1524,7 @@ type Message =
   | { t: 'batch'; manifest: string; sig: string; chain: ChainLink[]; events: AnyEvent[] }
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
-  | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] } // step 7's start, only when both say library-files; at most 8,000 a message; `refused` with links-refused, `sizes` with lib-held-sizes
   | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
@@ -1575,7 +1575,9 @@ whose own recordings it holds whole, and keeps the other's list for the Map (15.
 it, and a phone that says it keeps an empty list for one that does not. `doc-sizes` (2026-12-11,
 `docs/offline-content-plan.md` section 6) says a phone answers `copy-ask` `sizes` (What a person
 left out, below); both must say it, a join never does, and it is asked only over a link that moves
-files, never the Bluetooth pipe. `packed` (2026-12-11) says
+files, never the Bluetooth pipe. `lib-held-sizes` (2026-12-16) says a phone's `lib-held` carries
+beside each file its size on that phone, and that it keeps the other's with its list (Sizes passed
+on, below); both must say it. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
 the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
@@ -5853,9 +5855,21 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
   `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
   the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
   meet and brings up no link.
+- **Sizes passed on.** `lib-held-sizes` (`LIB_HELD_SIZES_ABILITY`, 2026-12-16): with
+  `library-files`, each `lib-held` carries `sizes`, beside each of its `files` that file's size on
+  this phone in bytes, 0 where it does not know it: a file by hash from the language's file index
+  (`NearbyFileMoves.reference.sizes`), one by address from the study folder
+  (`NearbyStudyLinks.sizeOf`). It is sent only where some size is known. The other keeps those its
+  own documents name with the list (`NearbyLibraryHeld.sizes`, beside each start of a key, the
+  larger where two share one). A download's list from that phone sizes by them the files their
+  documents name without a size (`teammateListParts`): FIA's guides and key words name none, and a
+  newcomer let in offline never asked the server. An older phone is sent none and keeps its list
+  as before.
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
-  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only, and the sizes
+  beside each), `nearbyKeep.test.ts` (sizes kept) and `apps/mobile/test/teammateList.test.ts` (the
+  list sized by them).
 
 ### 15.22 The switch and Share nearby differ less (2026-12-04)
 

@@ -4,7 +4,8 @@
  * time, in the words of the card's pill: No fix yet, Claude acts next, Claude proves the cause, Waits on you,
  * Merges when checks pass, Merged; it ends where the issue closed. Each issue has a row of its own, and a row
  * takes a later issue only after its issue closed. A tap on a bar opens the issue's own card over the page, as
- * the card list shows it; a tap outside the card, or Escape, closes it.
+ * the card list shows it; a tap outside the card, or Escape, closes it. Each issue's name starts with its state now,
+ * in the card pill's words and the bar's colour, and the arrow at the open bar's end has that colour too.
  *
  * The states come from the issue's steps (ops.user_issue_steps, read by sources/issueLine.ts): the page keeps
  * no record of each pill. The open bar ends in the state the card's pill says now (pageIssues.ts issueWay).
@@ -47,6 +48,11 @@ export const IL_CSS = String.raw`
 .il-bar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 .il-lab { position: absolute; left: 0; top: 4px; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); pointer-events: none; }
 .il-lab b { font-weight: 600; color: var(--ink); margin-right: 5px; }
+.il-now { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; vertical-align: top; color: #fff; }
+.il-now.il-n-nofix { background: var(--il-nofix); color: #1d1f24; } .il-now.il-n-claude { background: var(--il-claude); } .il-now.il-n-proves { background: var(--il-proves); color: #1d1f24; }
+.il-now.il-n-you, .il-now.il-n-gone { background: var(--il-you); color: #1d1f24; } .il-now.il-n-merging { background: var(--il-merging); color: #1d1f24; } .il-now.il-n-merged { background: var(--il-merged); }
+.il-now.il-n-closed { background: var(--green); } .il-now.il-n-canceled { background: var(--grey); }
+@media (prefers-color-scheme: dark) { .il-now.il-n-nofix, .il-now.il-n-merging { color: #fff; } }
 .il-track { position: absolute; left: 0; right: 0; top: 22px; height: 12px; }
 .il-s { position: absolute; top: 0; height: 12px; overflow: hidden; font-size: 10.5px; line-height: 12px; font-weight: 700; white-space: nowrap; padding-left: 5px; color: #fff; }
 .il-s.il-first { border-radius: 6px 0 0 6px; } .il-s.il-last { border-radius: 0 6px 6px 0; } .il-s.il-first.il-last { border-radius: 6px; }
@@ -58,6 +64,8 @@ export const IL_CSS = String.raw`
 .il-end { position: absolute; top: -2px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; }
 .il-end.il-closed { background: var(--green); } .il-end.il-canceled { background: var(--grey); }
 .il-go { position: absolute; top: -1px; width: 0; height: 0; border: 7px solid transparent; border-left: 8px solid var(--ink2); }
+.il-go.il-n-nofix { border-left-color: var(--il-nofix); } .il-go.il-n-claude { border-left-color: var(--il-claude); } .il-go.il-n-proves { border-left-color: var(--il-proves); }
+.il-go.il-n-you, .il-go.il-n-gone { border-left-color: var(--il-you); } .il-go.il-n-merging { border-left-color: var(--il-merging); } .il-go.il-n-merged { border-left-color: var(--il-merged); }
 .il-view.il-dim .il-bar { opacity: .25; } .il-view.il-dim .il-bar.il-on { opacity: 1; }
 .il-bar.il-on .il-track { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 7px; }
 .il-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; font-size: 13.5px; color: var(--ink2); align-items: center; }
@@ -296,7 +304,10 @@ function ilDraw() {
     b.type = 'button'; b.dataset.ilbar = x.id;
     b.setAttribute('aria-label', x.id + ': ' + x.title + '. ' + (IL_SAID[x.now] || ''));
     const lab = ilPlace(ilEl('span', 'il-lab'), 0, null, Math.max(room, 0), null);
-    lab.appendChild(ilEl('b', '', x.id)); lab.appendChild(document.createTextNode(x.title));
+    lab.appendChild(ilEl('b', '', x.id));
+    // The state the card's pill says now, before the title: it shows at any zoom, also when the newest part is thin.
+    if (IL_SAID[x.now]) lab.appendChild(ilEl('span', 'il-now il-n-' + x.now, IL_SAID[x.now]));
+    lab.appendChild(document.createTextNode(x.title));
     b.appendChild(lab);
     x.lab = lab; x.L = L; x.room = room;
     const track = ilPlace(ilEl('span', 'il-track'), 0, null, bw, null);
@@ -308,7 +319,7 @@ function ilDraw() {
       track.appendChild(s);
     });
     if (x.end !== null) track.appendChild(ilPlace(ilEl('span', 'il-end il-' + x.endAs, x.endAs === 'closed' ? '✓' : '×'), bw - 8, null, null, null));
-    else track.appendChild(ilPlace(ilEl('span', 'il-go'), bw + 2, null, null, null));
+    else track.appendChild(ilPlace(ilEl('span', 'il-go il-n-' + x.now), bw + 2, null, null, null));
     b.appendChild(track);
     can.appendChild(b);
   }
