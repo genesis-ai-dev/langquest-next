@@ -8,7 +8,7 @@
 // shared by its tabs.
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import {
-  back, button, byId, expect, expectToast, field, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
+  back, button, byId, expect, expectToast, field, languageArrived, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
   type AccountKey, type UiWorld
 } from './support';
 import { browserStateFor } from './fixture';
@@ -418,6 +418,29 @@ test('WEB-018 TRANS A refresh returns to the section', async ({ page }) => {
   await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
   // The address follows the screen a render later.
   await expect.poll(() => path(page)).toBe('/map/language');
+});
+
+test('WEB-018 TRANS A tab opened while a refresh loads stays open', async ({ browser }) => {
+  const w = world();
+  const { context, page } = await deviceAs(browser, w, 'TRANS');
+  await openSync(page);
+  // The reload's first sync waits, as on a slow line, so the person moves before the app has loaded (LAN-452).
+  let release = (): void => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/rest/v1/rpc/**', async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await waitForApp(page);
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await tab(page, 'map').click();
+  await expect.poll(() => path(page)).toBe('/map/language');
+  release();
+  await page.unrouteAll({ behavior: 'wait' });
+  // Once the app has loaded, the address it was reloaded at (/settings) no longer wins: the person is still on Map.
+  await languageArrived(page, 60_000);
+  await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible();
+  await expect(title(page)).not.toHaveText('Me');
+  await expect.poll(() => path(page)).toBe('/map/language');
+  await context.close();
 });
 
 test('WEB-018 ADMIN A refresh returns to the section', async ({ browser }) => {

@@ -1,7 +1,7 @@
 import { CRASHED, CRASHED_RECORDED, errorClassOf, jobRunSink, postJobRun, type JobRun } from '../../../server/jobRuns';
 import { recordCrashes, type CrashDeps } from '../../../server/jobCrash';
 import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS } from '../../../supabase/functions/_shared/jobRun';
-import { RequestTally, routeClass } from '../worker/requestTally';
+import { RequestTally, routeClass, waitedOnBibleBrain } from '../worker/requestTally';
 
 const run: JobRun = { job: 'push_delivery', startedAt: Date.parse('2026-10-15T12:00:00Z'), ms: 1234.6, outcome: 'partial', n: { sent: 3, failed: 1 } };
 
@@ -248,6 +248,10 @@ describe('the Worker request tally', () => {
     expect(routeClass('GET', '/api/bible/audio/ENGESVO1DA/EXO/1')).toBe('bible');
     expect(routeClass('GET', '/api/bible/languages/all')).toBe('bible');
     expect(routeClass('GET', '/api/bible-x')).toBe('other');
+    // One that did call Bible Brain is timed apart from the cache's answers (LAN-382); no other route changes.
+    expect(waitedOnBibleBrain(routeClass('GET', '/api/bible/bibles'))).toBe('bible_brain');
+    expect(waitedOnBibleBrain('other')).toBe('other');
+    expect(waitedOnBibleBrain(null)).toBeNull();
     expect(routeClass('GET', '/api/help-audio/en/index.json')).toBe('other');
     expect(routeClass('GET', '/index.html')).toBeNull();
   });

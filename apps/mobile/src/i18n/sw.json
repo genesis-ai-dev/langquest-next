@@ -3679,7 +3679,10 @@
       "lowResMap": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili.",
       "lowResFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Filamu hii bado haina nakala ndogo.",
       "lowResMapFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili. Filamu hii bado haina nakala ndogo.",
-      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu."
+      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu.",
+      "zoomOpen": "Fungua {{title}} kwenye skrini nzima",
+      "zoomOpenHelp": "Hufungua picha kwenye skrini nzima. Bana kwa vidole viwili ili kukuza. Gusa mara mbili ili kukuza au kupunguza.",
+      "zoomCloseHelp": "Hufunga picha."
     },
     "glossary": {
       "sub": "Faharasa · {{source}}",
@@ -3939,6 +3942,7 @@
       "studyDone": "{{name}} · imekamilika",
       "studySteps_one": "{{name}} · hatua {{done}} kati ya {{count, number}}",
       "studySteps_other": "{{name}} · hatua {{done}} kati ya {{count, number}}",
+      "noStudyIn": "Hakuna mwongozo wa {{pattern}} kwa {{language}} kwa kifungu hiki",
       "connectForGuides": "Unganisha ili kupakia miongozo ya kujifunza.",
       "record": "Rekodi",
       "yourParts": "Sehemu zako zimerekodiwa, bado hazijachapishwa.",
@@ -5141,7 +5145,8 @@
       "keptBy": "{{name}} alijaribu Safisha tarehe {{date}} na akaiacha rekodi kama ilivyo.",
       "noisy": "Kelele nyingi za nyuma",
       "noisyLabel": "{{part}}: kelele nyingi za nyuma",
-      "noisyHelp": "Sehemu hii ina kelele nyingi za nyuma. Gusa kuziona na kusafisha sehemu."
+      "noisyHelp": "Sehemu hii ina kelele nyingi za nyuma. Gusa kuziona na kusafisha sehemu.",
+      "needsConnection": "Kusafisha kunahitaji mtandao mara ya kwanza. Jaribu tena ukiwa na mtandao."
     },
     "quoted": "“{{text}}”",
     "listening": "Inasikiliza… {{time}}",

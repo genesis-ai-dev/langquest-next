@@ -3794,7 +3794,10 @@
       "lowResMap": "Cópias em baixa resolução, para economizar dados. Toque no mapa para abri-lo em tamanho grande.",
       "lowResFilm": "Cópias em baixa resolução, para economizar dados. Este vídeo ainda não tem cópia pequena.",
       "lowResMapFilm": "Cópias em baixa resolução, para economizar dados. Toque no mapa para abri-lo em tamanho grande. Este vídeo ainda não tem cópia pequena.",
-      "openFullSizeHelp": "Abre o mapa em tamanho grande, fora do aplicativo."
+      "openFullSizeHelp": "Abre o mapa em tamanho grande, fora do aplicativo.",
+      "zoomOpen": "Abrir {{title}} na tela inteira",
+      "zoomOpenHelp": "Abre a imagem na tela inteira. Use dois dedos para aproximar. Toque duas vezes para aproximar ou afastar.",
+      "zoomCloseHelp": "Fecha a imagem."
     },
     "glossary": {
       "sub": "Glossário · {{source}}",
@@ -4065,6 +4068,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} etapa",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} de etapas",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} etapas",
+      "noStudyIn": "Não há guia {{pattern}} em {{language}} para esta passagem",
       "connectForGuides": "Conecte-se para carregar os guias de estudo.",
       "record": "Gravar",
       "yourParts": "As suas partes estão gravadas, mas ainda não publicadas.",
@@ -5311,7 +5315,8 @@
       "keptBy": "{{name}} testou Limpar em {{date}} e manteve a gravação como está.",
       "noisy": "Muito ruído de fundo",
       "noisyLabel": "{{part}}: muito ruído de fundo",
-      "noisyHelp": "Esta parte tem muito ruído de fundo. Toque para ver e limpar a parte."
+      "noisyHelp": "Esta parte tem muito ruído de fundo. Toque para ver e limpar a parte.",
+      "needsConnection": "Limpar precisa de conexão na primeira vez. Tente de novo quando tiver conexão."
     },
     "quoted": "“{{text}}”",
     "listening": "Ouvindo… {{time}}",

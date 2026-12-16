@@ -177,9 +177,10 @@
       "listBody": "Naɗe-naɗensa za su zo daga wayar {{name}}, tare da kayan tunani da kuka haɗa a nan.",
       "listHelp": "Yana ajiye waɗannan sassa a wannan waya kuma ya kawo abin da kuka haɗa daga wayar {{name}}, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
       "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
-      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "tapThereSub": "Waɗannan fayiloli suna buƙatar haɗi mai sauri. Ka ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa, ka kuma bar wayoyin biyu kusa da juna.",
+      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} da take da su suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
       "doneBibleLaterSub": "An ajiye daga wayar {{name}}. Sautin Littafi Mai Tsarki zai zo idan wannan wayar ta samu intanet: ba za a iya raba shi tsakanin wayoyi ba.",
-      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
+      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} da take da su suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
       "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
       "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
     },
@@ -556,9 +557,6 @@
       "continueHelp": "Yana ci gaba da fayilolin da har yanzu ba su iso ba.",
       "doneHelp": "Yana rufe wannan. Abin da ya iso yana zama a wannan wayar.",
       "parts": {
-        "recordings": "Rikodi",
-        "study": "Hotuna da sautin nazari",
-        "reference": "Sautin bincike",
         "count": "{{here, number}} cikin {{total, number}}"
       },
       "cannot_one": "Fayil {{count, number}} ba zai iya isowa wannan wayar yanzu ba",

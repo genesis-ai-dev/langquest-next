@@ -3679,7 +3679,10 @@
       "lowResMap": "Low-resolution copies, to save data. Tap the map to open it full size.",
       "lowResFilm": "Low-resolution copies, to save data. This film has no small copy yet.",
       "lowResMapFilm": "Low-resolution copies, to save data. Tap the map to open it full size. This film has no small copy yet.",
-      "openFullSizeHelp": "Opens the map full size, outside the app."
+      "openFullSizeHelp": "Opens the map full size, outside the app.",
+      "zoomOpen": "Open {{title}} on the whole screen",
+      "zoomOpenHelp": "Opens the picture on the whole screen. Pinch with two fingers to zoom. Tap twice to zoom in or out.",
+      "zoomCloseHelp": "Closes the picture."
     },
     "glossary": {
       "sub": "Glossary · {{source}}",
@@ -3939,6 +3942,7 @@
       "studyDone": "{{name}} · done",
       "studySteps_one": "{{name}} · {{done}} of {{count, number}} step",
       "studySteps_other": "{{name}} · {{done}} of {{count, number}} steps",
+      "noStudyIn": "No {{pattern}} guide in {{language}} for this passage",
       "connectForGuides": "Connect to load the study guides.",
       "record": "Record",
       "yourParts": "Your parts are recorded, not published yet.",
@@ -5141,7 +5145,8 @@
       "keptBy": "{{name}} tried Clean up on {{date}} and kept the recording as it is.",
       "noisy": "Lots of background noise",
       "noisyLabel": "{{part}}: lots of background noise",
-      "noisyHelp": "This part has a lot of background noise. Tap to see it and to clean up the part."
+      "noisyHelp": "This part has a lot of background noise. Tap to see it and to clean up the part.",
+      "needsConnection": "Clean up needs a connection the first time. Try again when you have one."
     },
     "quoted": "“{{text}}”",
     "listening": "Listening… {{time}}",

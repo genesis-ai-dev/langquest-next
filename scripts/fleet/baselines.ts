@@ -7,6 +7,11 @@
  *   npm run fleet:baselines
  *   npm run fleet:baselines -- --only=slow --out=/tmp/fleet-after
  *   npm run fleet:baselines -- --only=normalDay-default,orgWeek
+ *   npm run fleet:baselines -- --tables --out=/tmp/fleet-after
+ *
+ * `--tables` runs nothing: it writes the tables from the reports already in
+ * `--out`, so the large runs, an hour each, can run side by side as separate
+ * `--only` commands into one folder and be read together.
  *
  * Counts (events, syncs, snapshots, minutes) are the same on every run for
  * a seed; real seconds and CPU depend on the machine and what else it does.
@@ -58,12 +63,17 @@ const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith('--')).ma
 }));
 const out = flags.get('out') ?? join(tmpdir(), `fleet-baselines-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}`);
 const only = flags.get('only')?.split(',');
+const tablesOnly = flags.has('tables');
 mkdirSync(out, { recursive: true });
 
 const results: [string, Result][] = [];
 for (const [name, args] of BASELINES) {
   if (only && !only.some((o) => name.startsWith(o))) continue;
   const file = join(out, `${name}.json`);
+  if (tablesOnly) {
+    if (existsSync(file)) results.push([name, JSON.parse(readFileSync(file, 'utf8')) as Result]);
+    continue;
+  }
   process.stderr.write(`${name} ... `);
   const run = spawnSync(process.execPath, ['--max-old-space-size=16384', '--import', 'tsx', 'scripts/fleet/run.ts', ...args.split(' '), `--json=${file}`], { encoding: 'utf8' });
   if (!existsSync(file)) {

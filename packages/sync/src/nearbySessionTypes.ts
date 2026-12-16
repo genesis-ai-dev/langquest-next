@@ -106,6 +106,8 @@ export interface NearbyFileMoves {
     lacking(files: readonly LibraryFile[], o?: { join?: boolean }): LibraryFile[];
     /** Where to read one to serve it, if `held` still says so. */
     serve(file: LibraryFile): Promise<{ uri: string; size: number } | null>;
+    /** Of these held here, each one's size on this phone, where known (`lib-held-sizes`). Absent, none is said. */
+    sizes?(hashes: readonly string[]): Promise<ReadonlyMap<string, number>>;
     /**
      * Whether this phone lacks any of these that its kept passages need: its guides' files, its source chapters, FIA's
      * files by address (review P3). Over a pipe, only such files bring the link that moves files up. Absent, none do.
@@ -122,6 +124,8 @@ export interface NearbyFileMoves {
       /** Of these addresses, the ones whose file is not here that a kept passage needs, or with `join` (as `lacking`'s) every one. */
       lacking(urls: readonly string[], o?: { join?: boolean }): Promise<string[]>;
       serve(url: string): Promise<{ uri: string; size: number } | null>;
+      /** Of these addresses held here, each one's file's size on this phone, where known (`lib-held-sizes`). Absent, none is said. */
+      sizes?(urls: readonly string[]): Promise<ReadonlyMap<string, number>>;
       /** Of these addresses, those not here whose source refused them, and when by this phone's clock (2026-12-01). */
       refused?(urls: readonly string[]): Promise<readonly { url: string; at: number }[]>;
       /** A teammate's phone said these addresses' source refused them: no teammate will bring them (2026-12-01). */
@@ -268,6 +272,12 @@ export interface NearbySessionReport {
    * 2026-11-25).
    */
   copyServed: { parts: number; no: number; stateRefused: CopyNoReason | null; progress?: CopyProgress };
+  /**
+   * Parts of a starting copy this phone took: each `copy-part` answering one of its asks. The newcomer's screen counts
+   * these, as the inviter's counts `copyServed.parts`, so the two say the same (2026-12-16). Before, it counted
+   * everything that moved on the link, its own asks too, and showed about twice the inviter's number.
+   */
+  copyTaken: { parts: number };
   /** What this phone took of the library documents its language uses, as any member (`library`), or null when it asked for none. */
   topUp: LibraryDocsTaken | null;
   /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */
@@ -390,6 +400,13 @@ export const LIBRARY_FILES_ABILITY = 'library-files';
  * waited for those files on every passage. Only when both phones name it.
  */
 export const LINKS_REFUSED_ABILITY = 'links-refused';
+/**
+ * With `library-files`, each `lib-held` says beside each file its size on this phone, and a phone keeps a teammate's
+ * sizes with its list (2026-12-16). FIA's guides and key words name their files without a size, so a newcomer let in
+ * offline, which never asked the server, could size none of what a teammate's phone would bring. Only when both phones
+ * name it.
+ */
+export const LIB_HELD_SIZES_ABILITY = 'lib-held-sizes';
 /**
  * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
  * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that

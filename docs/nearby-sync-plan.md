@@ -1524,7 +1524,7 @@ type Message =
   | { t: 'batch'; manifest: string; sig: string; chain: ChainLink[]; events: AnyEvent[] }
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
-  | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] } // step 7's start, only when both say library-files; at most 8,000 a message; `refused` with links-refused, `sizes` with lib-held-sizes
   | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
@@ -1575,7 +1575,9 @@ whose own recordings it holds whole, and keeps the other's list for the Map (15.
 it, and a phone that says it keeps an empty list for one that does not. `doc-sizes` (2026-12-11,
 `docs/offline-content-plan.md` section 6) says a phone answers `copy-ask` `sizes` (What a person
 left out, below); both must say it, a join never does, and it is asked only over a link that moves
-files, never the Bluetooth pipe. `packed` (2026-12-11) says
+files, never the Bluetooth pipe. `lib-held-sizes` (2026-12-16) says a phone's `lib-held` carries
+beside each file its size on that phone, and that it keeps the other's with its list (Sizes passed
+on, below); both must say it. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
 the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
@@ -3740,6 +3742,7 @@ For iPhones (phase 5, section 7), answered by phase 5's own test:
 | With the advert going off and on again each two seconds for a new name, does Core Bluetooth answer every `startAdvertising` once and in order, and does one ever go unanswered? Read `onSalt` and `ADVERTISE_FAILED` over an hour beside another iPhone. | `BleFind.swift` asks for one start at a time and gives an answer ten seconds (section 15.25). If answers come late or doubled, the name on the air goes stale and the two iPhones stop echoing. |
 | On an iPhone on no Wi-Fi network, with Local Network allowed, does the check answer `granted` (it looks over Apple's direct Wi-Fi since 2026-12-11), and how long does it take? | Under the switch two iPhones use direct Wi-Fi only once the check says yes. If it stays `unknown` in the field, recordings between iPhones wait for a card's tap. |
 | With an iPhone that has something new beside an Android with LangQuest open and nothing to do, which of the two opens the link, and how long after the iPhone's change? And beside an Android in a long session with a third phone? | The iPhone waits 90 seconds for the Android (`waitForAndroidMs`, 2026-12-11), a number not measured on phones. If the iPhone still opens links to Androids that read its name, the wait is too short; if the Android comes within a few seconds every time, a pair with an older build waits longer than it need. |
+| An iPhone taps Download from an Android's phone, both under the switch: does the Android connect within seconds of the call (15.26), do the save's files and sizes come over the hotspot, and does no pairing request show? | Once the save's share starts, the iPhone's run record says `card` `recordings` and a session with `role` `r` and `link` `hotspot` follows. A session with `role` `i` over `bluetooth` that drops means the Android did not come and the iPhone connected itself. |
 | What does a nearby phone that browses `_nlink._tcp` see of an iPhone's service: is the host name in its SRV record the phone's own name ("Marias-iPhone.local") or a made-up one? | The service's name is random, but the record points at a host name that iOS sets. If it names the phone, anyone browsing learns it while a link comes up, and only a different way to find the port would hide it. |
 | When "wants to join Wi-Fi network" is up and the person waits, what does the join answer and when: `pending`, a timeout at 25 seconds, and does the question stay up after the attempt has moved on? And does Cancel answer `userDenied` on every iOS version in the field? | A no is remembered for ten minutes only if it arrives as `userDenied` (section 15.25). A question left up after its attempt ended would join a network nobody is waiting on. |
 | Does that question, or Local Network's, ever take LangQuest to `background` rather than `inactive`? | The app treats only `background` as leaving. If a question does it, a join would stop itself. |
@@ -4238,6 +4241,13 @@ it does today (decision 54).
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
 
+   Both screens count the same parts (Carl, 2026-12-16): Let someone in "Parts sent: 40"
+   (`copyServed.parts`, each `copy-part` it answered), and the newcomer's "Parts: 40"
+   (`copyTaken.parts`, each `copy-part` it took). Before, the newcomer's counted everything
+   that moved on the link, its own asks and each `copy-no` too, so it said about twice the
+   inviter's number. Now they differ only by one part on its way. No message changes: a
+   newcomer from before still counts the old way.
+
    From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
    (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
    newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
@@ -4430,6 +4440,15 @@ it does today (decision 54).
      before `createUser`, requires the invite's organization to equal the chain's, and
      still requires the chain, so a token holder cannot pick someone else's id. The work
      then goes up.
+   - **The record goes** (2026-12-16). Once the certificate route has answered (`done`), the
+     record goes with the overlay, and sooner if the person's session leaves the phone first:
+     they sign out, delete their account, or the server ends it (`recordLeftBehind`, checked
+     at every start too). From `done` on, the person signs in as anyone does, so Sign In,
+     password sign-in and the lock's way back count only a person from the grant until first
+     contact is over (`holdsPhone`). Before this, a `done` record outlived its session: Sign In
+     offered only "Go on joining", Join refused because the phone held someone's work, and
+     a phone whose newcomer had deleted their account went between the two for good (Carl's
+     test, 2026-12-16).
 
 From then on it is a phone like any other, so `nearby`, the door, freeing space and
 section 5.11 need nothing more. This is medium-sized by a reader's estimate: about 30
@@ -5666,8 +5685,9 @@ added:
   files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
   `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
   when every file came or room ran out; otherwise the save waits and asks the room again.
-- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not, and still checking while a passage is not worked out), then
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of what the teammate's phone
+  can bring, every recording counted, sent to the server or not, and still checking while a passage is
+  not worked out; `partsFromTeammate`, 2026-12-16), then
   done, partial (the teammate did not hold all of it),
   gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
   a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
@@ -5758,7 +5778,8 @@ supersedes decision 256 in part. What changed:
   name once its echo names the Android's salt; an iPhone leaves an Android to connect and connects
   itself after `waitForAndroidMs` (90 seconds since 2026-12-11, section 15.25; before, the 20 of
   `waitToConnectMs`); two iPhones heard by name, and two Androids, go by tag. An iPhone
-  heard by its advert alone keeps 256's rules and the tap.
+  heard by its advert alone keeps 256's rules and the tap. An iPhone that wants an Android to
+  connect now calls it with a marked summary (section 15.26, 2026-12-16).
 - **Tests.** The room's simulation hears an iPhone by name unless its knob `noName` says the name
   does not come whole, or a listener's `noNameRead` says it cannot read one; the tests that use
   `IPHONE` hold the fallback, `NAMED` the name. Both codecs test a name from the shared vectors.
@@ -5845,9 +5866,21 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
   `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
   the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
   meet and brings up no link.
+- **Sizes passed on.** `lib-held-sizes` (`LIB_HELD_SIZES_ABILITY`, 2026-12-16): with
+  `library-files`, each `lib-held` carries `sizes`, beside each of its `files` that file's size on
+  this phone in bytes, 0 where it does not know it: a file by hash from the language's file index
+  (`NearbyFileMoves.reference.sizes`), one by address from the study folder
+  (`NearbyStudyLinks.sizeOf`). It is sent only where some size is known. The other keeps those its
+  own documents name with the list (`NearbyLibraryHeld.sizes`, beside each start of a key, the
+  larger where two share one). A download's list from that phone sizes by them the files their
+  documents name without a size (`teammateListParts`): FIA's guides and key words name none, and a
+  newcomer let in offline never asked the server. An older phone is sent none and keeps its list
+  as before.
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
-  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only, and the sizes
+  beside each), `nearbyKeep.test.ts` (sizes kept) and `apps/mobile/test/teammateList.test.ts` (the
+  list sized by them).
 
 ### 15.22 The switch and Share nearby differ less (2026-12-04)
 
@@ -6158,6 +6191,40 @@ their unit tests pass, and section 11 has a question for each thing only two pho
   for one, joins ended), `nearbyRoom.test.ts` (connections held unopened, the longer wait for an Android, the
   shorter one for two iPhones, a wait begun afresh after the Android connected), and
   `nearbyNative.test.ts` (one start at a time, the check's name and parameters, a no told apart).
+
+### 15.26 An iPhone calls an Android, and a save starts the full-speed share (2026-12-16)
+
+The decision is `docs/decisions/2026-12-16-an-iphone-calls-an-android-and-a-save-starts-the-fast-share.md`.
+In Carl's test of 2026-12-16 an iPhone's Share recordings and its "Download from U U's phone" both
+ended with the iPhone connecting to an Android 16 KB1004S and the pairing request of 15.18. The
+Android, up to date with the iPhone, had nothing new to connect for. What changed:
+
+- **The call** (sync, `NearbyRoom`). An iPhone (`advertAlone`) calls an Android heard by its scan
+  response when the room is asked to save from it (`ask`), or a full-speed share is for it
+  (`NearbyRoomOptions.callFor`, the app's `tappedFor`) (`calls`). While it calls, the summary in its
+  name is the real one XORed with `callMark`: 4 random bytes, the two high bits clear, never all
+  zero, new each time the call begins (`onAir`, used by `startFind` and `refreshFind`). The
+  Android's `choosePartner` finds the summary new (neither stale nor the finished one) and
+  connects at once, its usual rule for an iPhone heard by name. After that session what it heard
+  is stale, so it comes once a call. The room chooses with `summary` itself all along.
+- **The ask waits for the call** (`PartnerInRange.called`). An asked partner that this phone calls
+  does not make it connect at once. It waits `waitForAndroidMs` (15.25), then connects itself, for
+  an Android that cannot read the name.
+- **The save** (app, `nearbySaveModel`, `nearbySave.native.ts`). The room's `ended` carries the
+  session's `files.waiting.tap`. With the save's teammate, files that waited (`here`, `either` or
+  `there`) keep the save `waiting` with `tap` (`here` for the first two), never `partial`. A later
+  session that left nothing waiting forgets it. `saveShareDue` (waiting or moving, `tap` `here`,
+  not `shared`) starts `startShareRun('recordings', [key])` once (`shareWhenDue`). That happens
+  after such a session, and at `nearbySaveStart` where Share nearby's cards already hold a
+  `waiting` with that teammate. The quiet room restarts in `run`, the save asks the new room, and
+  the run's `tappedFor` is the room's `callFor`. The Download tap calls the radio's
+  `forgetDeclined` (`useNearbySaveStart`), as a card's button does. With `tap` `there` the sheet's
+  line is `nearby.save.tapThereSub` (`saveDownloadWords`).
+- **Tests.** `nearbyRoom.test.ts` (an asked iPhone calls and the Android connects within seconds,
+  once; one that cannot read the name is connected to after the 90 seconds; a share calls only
+  those it is for), `nearbyPartners.test.ts` (`called`), `nearbySaveModel.test.ts` and
+  `nearbySaveStore.test.ts` (waiting not partial, the share started once, at the tap where a card
+  said so, none for `there`).
 
 ## 16. Sources
 

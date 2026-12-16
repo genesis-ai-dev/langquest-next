@@ -3794,7 +3794,10 @@
       "lowResMap": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand.",
       "lowResFilm": "Copies en basse résolution, pour économiser les données. Ce film n’a pas encore de petite copie.",
       "lowResMapFilm": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand. Ce film n’a pas encore de petite copie.",
-      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application."
+      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application.",
+      "zoomOpen": "Ouvrir {{title}} en plein écran",
+      "zoomOpenHelp": "Ouvre l’image en plein écran. Pincez avec deux doigts pour zoomer. Touchez deux fois pour zoomer ou dézoomer.",
+      "zoomCloseHelp": "Ferme l’image."
     },
     "glossary": {
       "sub": "Glossaire · {{source}}",
@@ -4065,6 +4068,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "noStudyIn": "Pas de guide {{pattern}} en {{language}} pour ce passage",
       "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
@@ -5311,7 +5315,8 @@
       "keptBy": "{{name}} a essayé Nettoyer le {{date}} et a gardé l’enregistrement tel quel.",
       "noisy": "Beaucoup de bruit de fond",
       "noisyLabel": "{{part}} : beaucoup de bruit de fond",
-      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie."
+      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie.",
+      "needsConnection": "Nettoyer demande une connexion la première fois. Réessayez quand vous avez une connexion."
     },
     "quoted": "« {{text}} »",
     "listening": "Écoute… {{time}}",

@@ -1,5 +1,7 @@
 import { handleApi, type ApiDeps } from '../worker/api';
 import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { RequestTally, timeRequest } from '../worker/requestTally';
+import { routeRows, workerAlerts } from '../../admin/src/sources/ops';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -431,6 +433,67 @@ describe('the Bible routes', () => {
     expect(res.body).toEqual({ sample: { chapter: 1, verses: 3, bytes: new TextEncoder().encode(JSON.stringify(verses)).length } });
     expect((await call('/api/bible/sizes/text/ENGESVO_ET/EXO')).status).toBe(404);
     expect((await call('/api/bible/sizes/video/ENGESVO_ET/GEN')).status).toBe(404);
+  });
+
+  it('says when a request waits on Bible Brain, and not when the cache answers it (LAN-382)', async () => {
+    const up = bibleBrain();
+    const cache = new MemoryCache();
+    let waits = 0;
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, upstream: () => { waits++; } }
+    };
+    const get = async (path: string) => {
+      const before = waits;
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      seen.push(await res.text());
+      return { status: res.status, waited: waits > before };
+    };
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: false });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: false });
+    // A search of the survey's list never calls Bible Brain.
+    expect(await get('/api/bible/numbered?q=ENGKJV')).toEqual({ status: 200, waited: false });
+    // A book's recording sizes wait on Bible Brain once, then come from the cache for a week.
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: false });
+    // A file comes from Bible Brain's file host each time, even with its link in the cache.
+    await get('/api/bible/audio/ENGESVO1DA/GEN/1');
+    expect(await get('/api/bible/file/ENGESVO1DA/GEN/1')).toEqual({ status: 200, waited: true });
+  });
+
+  /**
+   * A day of Bible requests through the Worker's timing (index.ts `fetch`, requestTally.ts `timeRequest`), its
+   * tally and the ops dashboard's warning, on a clock that only Bible Brain and the cache move: 60 requests
+   * for 6 answers, each answer asked for 10 times.
+   */
+  async function bibleDay(o: { bibleBrainMs: number; cacheMs: number }) {
+    let clock = NOW;
+    const up = bibleBrain();
+    const store = new MemoryCache();
+    const cache: ResponseCache = { match: async (r) => { clock += o.cacheMs; return store.match(r); }, put: (r, res) => store.put(r, res) };
+    const fetch: NonNullable<BibleDeps['fetch']> = async (u, i) => { clock += o.bibleBrainMs; return up.fetch(u, i); };
+    const tally = new RequestTally(() => clock, 0);
+    const paths = ['/api/bible/bibles?lang=eng', '/api/bible/bibles/ENGESV', '/api/bible/text/ENGESVO_ET/GEN/1', '/api/bible/text/ENGESVO_ET/GEN/2', '/api/bible/text/ENGESVN_ET/MAT/1', '/api/bible/timestamps/ENGESVO1DA/GEN/1'];
+    for (let i = 0; i < 60; i++) {
+      const request = new Request(`https://next.langquest.org${paths[i % paths.length]}`, { headers: { authorization: 'Bearer good' } });
+      const res = await timeRequest(tally, request.method, new URL(request.url).pathname, (bibleBrainCalled) => handleApi(request, {
+        profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+        bible: { key: KEY, fetch, cache, now: () => NOW, upstream: bibleBrainCalled }
+      }), () => clock);
+      expect(res.status).toBe(200);
+      seen.push(await res.text());
+    }
+    return workerAlerts(routeRows(tally.take()?.n ?? {})).map((a) => a.text);
+  }
+
+  it('warns of slow Bible requests only when our server is slow, not when Bible Brain is (LAN-382)', async () => {
+    // Bible Brain takes 1.5 s a call, as in production; our cache answers at once. The 6 first requests wait on
+    // Bible Brain, 10.0% of 60: on main the dashboard said "bible" was slow.
+    expect(await bibleDay({ bibleBrainMs: 1_500, cacheMs: 0 })).toEqual([]);
+    // A slow cache is our server being slow: the 54 answers from it still warn, under "bible".
+    expect(await bibleDay({ bibleBrainMs: 0, cacheMs: 1_200 })).toEqual(['bible: 100.0% of 54 timed requests took a second or more in the last day.']);
   });
 
   it('lets a local development origin call it, and nobody else', async () => {

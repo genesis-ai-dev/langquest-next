@@ -3679,7 +3679,10 @@
       "lowResMap": "Mga kopyang mababa ang resolusyon, para makatipid sa data. I-tap ang mapa para buksan ito sa buong laki.",
       "lowResFilm": "Mga kopyang mababa ang resolusyon, para makatipid sa data. Wala pang maliit na kopya ang video na ito.",
       "lowResMapFilm": "Mga kopyang mababa ang resolusyon, para makatipid sa data. I-tap ang mapa para buksan ito sa buong laki. Wala pang maliit na kopya ang video na ito.",
-      "openFullSizeHelp": "Binubuksan ang mapa sa buong laki, sa labas ng app."
+      "openFullSizeHelp": "Binubuksan ang mapa sa buong laki, sa labas ng app.",
+      "zoomOpen": "Buksan ang {{title}} sa buong screen",
+      "zoomOpenHelp": "Binubuksan ang larawan sa buong screen. Kurutin gamit ang dalawang daliri para mag-zoom. I-tap nang dalawang beses para mag-zoom in o out.",
+      "zoomCloseHelp": "Isinasara ang larawan."
     },
     "glossary": {
       "sub": "Talahuluganan · {{source}}",
@@ -3939,6 +3942,7 @@
       "studyDone": "{{name}} · tapos na",
       "studySteps_one": "{{name}} · {{done}} sa {{count, number}} hakbang",
       "studySteps_other": "{{name}} · {{done}} sa {{count, number}} hakbang",
+      "noStudyIn": "Walang gabay sa {{pattern}} sa {{language}} para sa siping ito",
       "connectForGuides": "Kumonekta para i-load ang mga gabay sa pag-aaral.",
       "record": "Mag-record",
       "yourParts": "Na-record na ang iyong mga bahagi, hindi pa na-publish.",
@@ -5141,7 +5145,8 @@
       "keptBy": "Sinubukan ni {{name}} ang Linisin noong {{date}} at pinanatili ang rekording nang ganito.",
       "noisy": "Maraming ingay sa paligid",
       "noisyLabel": "{{part}}: maraming ingay sa paligid",
-      "noisyHelp": "Maraming ingay sa paligid ang bahaging ito. I-tap para makita ito at para linisin ang bahagi."
+      "noisyHelp": "Maraming ingay sa paligid ang bahaging ito. I-tap para makita ito at para linisin ang bahagi.",
+      "needsConnection": "Kailangan ng koneksiyon sa unang paglinis. Subukan ulit kapag may koneksiyon na."
     },
     "quoted": "“{{text}}”",
     "listening": "Nakikinig… {{time}}",

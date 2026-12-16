@@ -396,6 +396,15 @@ export class SyncClient<S = LanguageState> {
   }
 
   /**
+   * Resolves once every local write queued so far is on disk or failed (`WriteQueue.settled`). The screen shows a tap
+   * before its write lands, behind other writes that can take seconds: before the app restarts itself, it waits for
+   * this, or the tap is gone after the restart (LAN-458).
+   */
+  saved(): Promise<void> {
+    return this.writer.settled();
+  }
+
+  /**
    * Be told after every change to what a screen should show: a fold
    * revision (memory) and the number of writes still in flight (disk).
    * Listeners receive the live state; treat it as read-only.
@@ -1945,6 +1954,8 @@ export class SyncClient<S = LanguageState> {
   /** The local log as the sync status screen shows it. */
   async inspect(): Promise<SyncInspection> {
     const { orgId, streamId } = this.opts;
+    // Read before the rows: when it is 0, every write queued before this call is in them.
+    const saving = this.writer.size;
     const [pending, rejected, nearby, total, cursor, checkpointSeq] = await Promise.all([
       this.opts.store.pending(orgId, streamId),
       this.opts.store.rejected(orgId, streamId),
@@ -1953,7 +1964,7 @@ export class SyncClient<S = LanguageState> {
       this.opts.store.cursor(orgId, streamId),
       this.checkpoints.checkpointSeq()
     ]);
-    return { pending, rejected, nearby, total, cursor, checkpointSeq };
+    return { pending, rejected, nearby, total, cursor, checkpointSeq, saving };
   }
 
   /**

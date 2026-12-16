@@ -3564,7 +3564,10 @@
       "lowResMap": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。",
       "lowResFilm": "低分辨率副本，以节省流量。这部影片还没有小尺寸副本。",
       "lowResMapFilm": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。这部影片还没有小尺寸副本。",
-      "openFullSizeHelp": "在应用外以原尺寸打开地图。"
+      "openFullSizeHelp": "在应用外以原尺寸打开地图。",
+      "zoomOpen": "全屏打开{{title}}",
+      "zoomOpenHelp": "全屏打开图片。用两根手指捏合来缩放。点按两次可放大或缩小。",
+      "zoomCloseHelp": "关闭图片。"
     },
     "glossary": {
       "sub": "词汇表 · {{source}}",
@@ -3813,6 +3816,7 @@
       "study": "学习",
       "studyDone": "{{name}} · 已完成",
       "studySteps_other": "{{name}} · {{done}}/{{count, number}} 步",
+      "noStudyIn": "这个经段没有{{language}}的{{pattern}}指南",
       "connectForGuides": "联网后可以加载学习指南。",
       "record": "录音",
       "yourParts": "你的录音片段已录好，还没有发布。",
@@ -4971,7 +4975,8 @@
       "keptBy": "{{name}} 在 {{date}} 试过清理，并保留了原录音。",
       "noisy": "背景噪音很多",
       "noisyLabel": "{{part}}：背景噪音很多",
-      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。"
+      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。",
+      "needsConnection": "首次清理需要联网。联网后请再试一次。"
     },
     "quoted": "“{{text}}”",
     "listening": "正在听……{{time}}",
