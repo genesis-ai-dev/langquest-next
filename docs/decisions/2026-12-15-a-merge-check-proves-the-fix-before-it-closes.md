@@ -58,3 +58,10 @@ admins' questions they save, or most checks end "not proven" because the
 records come too slowly: then prove only the items a person or the watch
 marks as urgent, and let the live check of the dashboard's lines close the
 rest.
+
+Amended (2026-12-16, Caleb Koster): the first recheck of all 250 waiting items started three proof jobs at
+once. They filled the Frontier Claude plan's five hours in minutes, and the fix team could not work for three
+hours. The proofs now use only the room the plan has to spare: before it starts proof jobs, the hourly run
+reads the plan (as `claude-plan.yml` does) and starts none when the five hours are 40% used or the week 60%,
+or when there is no reading; one job from 15%; three only below that. A session that did no work (the plan
+refused it) counts no try: its checks wait for the next job. After-merge checks still go before rechecks.
