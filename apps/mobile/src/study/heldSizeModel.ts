@@ -2,9 +2,11 @@
 // list counts it (docs/offline-content-plan.md sections 2 and 8): of a
 // key-word list or a book, only the files the passages take, and a file the
 // document gives no size at the server's average. Apart from
-// contentListModel.ts so it and the key-word and picture models it reads load
-// when a list first counts such a document (study/contentList.ts), not with
-// the web app's first visit.
+// contentListModel.ts so it loads when a list first counts such a document
+// (study/contentList.ts), not with the web app's first visit. The key-word and
+// picture models it reads are the download's own, so a row counts what the
+// download takes; shared with the download's chunks, they load with the
+// first visit's common chunk (about 1.6 KB, apps/mobile/webBudget.json).
 import { documentSizeOf, type ContentFile, type DocumentSize, type LibraryDoc } from '@langquest-next/core';
 import { picturesByChapter, picturesFor } from '../helps/helpPicturesModel';
 import { wordFilesByChapter, wordFilesFor } from '../keyTerms/wordFilesModel';
