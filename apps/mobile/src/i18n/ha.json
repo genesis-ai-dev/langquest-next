@@ -3679,7 +3679,10 @@
       "lowResMap": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma.",
       "lowResFilm": "Ƙananan kwafe, don tattalin data. Wannan fim ba shi da ƙaramin kwafi tukuna.",
       "lowResMapFilm": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma. Wannan fim ba shi da ƙaramin kwafi tukuna.",
-      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar."
+      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar.",
+      "zoomOpen": "Buɗe {{title}} a cikakken allo",
+      "zoomOpenHelp": "Yana buɗe hoton a cikakken allo. Matse da yatsu biyu don girmamawa. Taɓa sau biyu don girmama ko ƙanƙanta.",
+      "zoomCloseHelp": "Yana rufe hoton."
     },
     "glossary": {
       "sub": "Ƙamus · {{source}}",
