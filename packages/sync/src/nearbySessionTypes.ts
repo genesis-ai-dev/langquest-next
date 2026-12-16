@@ -268,6 +268,12 @@ export interface NearbySessionReport {
    * 2026-11-25).
    */
   copyServed: { parts: number; no: number; stateRefused: CopyNoReason | null; progress?: CopyProgress };
+  /**
+   * Parts of a starting copy this phone took: each `copy-part` answering one of its asks. The newcomer's screen counts
+   * these, as the inviter's counts `copyServed.parts`, so the two say the same (2026-12-16). Before, it counted
+   * everything that moved on the link, its own asks too, and showed about twice the inviter's number.
+   */
+  copyTaken: { parts: number };
   /** What this phone took of the library documents its language uses, as any member (`library`), or null when it asked for none. */
   topUp: LibraryDocsTaken | null;
   /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */

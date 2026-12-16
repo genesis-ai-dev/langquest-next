@@ -142,9 +142,12 @@ interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
-  /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
-  /** `ready`: backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09). */
-  progress(p: { rest: boolean; files: number; ready: boolean }): void;
+  /**
+   * Something moved on the link once let in: `parts`, the parts of the starting copy taken (`copyTaken`), as the
+   * inviter counts those sent; `rest`, the copy is whole and the steps after it run; `files`, the files taken on it
+   * (`joinFilesGot`); `ready`, backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09).
+   */
+  progress(p: { parts: number; rest: boolean; files: number; ready: boolean }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -205,7 +208,9 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true }); },
+    onProgress: (r) => {
+      if (r.join?.granted) hooks.progress({ parts: r.copyTaken.parts, rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true });
+    },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
