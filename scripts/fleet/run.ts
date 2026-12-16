@@ -72,7 +72,7 @@ function print(scenarioName: string, k: Knobs, r: FleetReport, f: Record<string,
   console.log(`  reach server  ${s(p.pushDelayMinutes, ' min')}`);
   console.log(`  organization  ${r.org.events} events, ${r.org.syncs} syncs; ${r.org.notMemberReads} reads refused as not a member`);
   if (Object.keys(p.refused).length) console.log(`  refused       ${Object.entries(p.refused).map(([why, n]) => `${n} ${why}`).join(', ')}`);
-  console.log(`  apps          ${p.opens} opened again, ${p.openHoursPerPhonePerDay} h open a day per phone; ${p.workLists} transfer work lists, ${p.workListCpuSeconds} s CPU`);
+  console.log(`  apps          ${p.opens} opened again, ${p.openHoursPerPhonePerDay} h open a day per phone; ${p.workLists} transfer work lists, ${p.workListCpuSeconds} s CPU; ${p.offlineCounts} offline counts, ${p.offlineCountCpuSeconds} s CPU`);
   if (r.audio) {
     const a = r.audio;
     console.log(`  audio         ${a.recorded} recorded, ${a.onServer} on the server, ${a.lost} lost; ${a.uploads} up (${a.mbUp} MB, ${a.uploadFailures} failed), ${a.downloads} down (${a.mbDown} MB, ${a.downloadFailures} failed)`);

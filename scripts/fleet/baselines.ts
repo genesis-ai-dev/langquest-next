@@ -97,9 +97,9 @@ function render(all: [string, Result][]): string {
     md += withAudio.map(([n, { report: r }]) => [n, r.audio!, r.phones] as const).map(([n, a, p]) => row([n, a.recorded, a.lost, a.mbUp, a.mbDown, a.uploadFailures + a.downloadFailures,
       a.toServerMinutes.p50, a.toServerMinutes.p95, a.playableElsewhereMinutes.p50, a.playableElsewhereMinutes.p95, p.workLists, p.workListCpuSeconds])).join('\n') + '\n';
   }
-  md += `\n### The organization, the apps and the transfer workers (every run)\n\n${head(['Run', 'Org events', 'Org syncs', 'Language syncs', 'Reads refused', 'Events refused', 'App opens', 'Hours open a day', 'Work lists', 'Work-list CPU s'])}\n`;
+  md += `\n### The organization, the apps and the transfer workers (every run)\n\n${head(['Run', 'Org events', 'Org syncs', 'Language syncs', 'Reads refused', 'Events refused', 'App opens', 'Hours open a day', 'Work lists', 'Work-list CPU s', 'Offline counts', 'Count CPU s'])}\n`;
   md += all.map(([n, { report: r }]) => row([n, r.org.events, r.org.syncs, r.phones.syncs, r.org.notMemberReads, Object.values(r.phones.refused).reduce((a, b) => a + b, 0),
-    r.phones.opens, r.phones.openHoursPerPhonePerDay, r.phones.workLists, r.phones.workListCpuSeconds])).join('\n') + '\n';
+    r.phones.opens, r.phones.openHoursPerPhonePerDay, r.phones.workLists, r.phones.workListCpuSeconds, r.phones.offlineCounts, r.phones.offlineCountCpuSeconds])).join('\n') + '\n';
   for (const scenario of ['normalDay', 'villageReconnect', 'reducerBump', 'slowLink', 'refoldTriggers', 'membership', 'orgWeek']) {
     const runs = all.filter(([, r]) => r.scenario === scenario);
     if (runs.length === 0) continue;

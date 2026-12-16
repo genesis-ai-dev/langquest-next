@@ -447,6 +447,15 @@ export class OfflineError extends Error {
 }
 
 /**
+ * A file the device has no room for was not fetched. On a phone its bytes
+ * come before the write fails, so a full phone fetched each such file again at
+ * every retry (docs/fleet-simulation.md, What it found, 2026-12-15).
+ */
+export class NoRoomError extends Error {
+  override name = 'NoRoomError';
+}
+
+/**
  * The phone holds a sign-in it could not renew yet (a rate limit, a 5xx, or
  * a captive portal answering for Supabase Auth), so the request was stopped
  * before it went out as no one (apps/mobile/src/server/sessionSafeFetch.ts).
