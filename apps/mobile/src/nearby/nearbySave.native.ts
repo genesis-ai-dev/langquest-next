@@ -1,10 +1,12 @@
 import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
+import { cardsNow } from './nearbyCards';
 import {
-  askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, transferAfter,
-  transferNow, type LibraryPart, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
+  askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, saveShareDue,
+  transferAfter, transferNow, type LibraryPart, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
 } from './nearbySaveModel';
+import { startShareRun } from './shareRun';
 
 /**
  * Saving passages from a teammate's phone on the Map
@@ -20,7 +22,8 @@ import {
  * book still waiting for them says whether they are coming now, or how they stopped (2026-11-30).
  * A save asks the room only once this phone has worked out what its passages need, or after
  * `NEARBY_SAVE_SETTLE_MS` (`saveAskDue`, Carl, 2026-12-02), since a session asks for what the save
- * names when it begins.
+ * names when it begins. Where its files wait for a faster link that this phone's tap brings (an iPhone saving from an
+ * Android), it starts the full-speed share with that teammate, once, as Share recordings would (`saveShareDue`, 2026-12-16).
  */
 
 /** What the room can be asked: meet this teammate now, or no longer. */
@@ -230,7 +233,7 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     sessionBegan = null;
     const key = peer?.installKey ?? null;
     const save = state.save
-      ? saveAfter(state.save, { t: 'ended', key, how: report.ended.how, noRoom: report.files.noRoom, sinceAsk }, now, false)
+      ? saveAfter(state.save, { t: 'ended', key, how: report.ended.how, noRoom: report.files.noRoom, sinceAsk, tap: report.files.waiting?.tap ?? null }, now, false)
       : null;
     const transfer = transferAfter(state.transfer, {
       t: 'ended', tag: peer?.tag || e.tag, key: peer?.installKey ?? null, profileId: peer?.profileId ?? null, got: filesGot(report),
@@ -241,12 +244,25 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     // still standing after one (cut short, or begun before the save asked) asks again, past the back-off of the cut, as
     // "Try again" would (2026-12-02).
     if (save && saveAsks(save) && save.asked !== null && key === save.key && (report.ended.how === 'done' || report.files.got > 0)) room?.ask(save.key);
+    shareWhenDue();
     return readFacts(open, orgId, languageId);
   }
   return DONE;
 }
 
 const DONE = Promise.resolve();
+
+/**
+ * The save's files wait for a faster link that this phone's tap brings: the full-speed share with its teammate starts,
+ * once, as Share recordings would (2026-12-16). Its room calls the teammate (`NearbyRoom`'s `callFor`), and the save asks
+ * it again as it starts.
+ */
+function shareWhenDue(): void {
+  const { save } = state;
+  if (!save || !saveShareDue(save)) return;
+  set({ ...state, save: { ...save, shared: true } });
+  startShareRun('recordings', [save.key]);
+}
 
 /** Files this phone got in a session: recordings and library files. */
 const filesGot = (report: Readonly<NearbySessionReport>): number => report.files.got + (report.libraryFiles?.got ?? 0);
@@ -271,16 +287,19 @@ export function nearbySaveStart(o: { orgId: string; languageId: string; holder: 
   const now = Date.now();
   // Tapped while a session with that teammate moves files: it is moving now, and no 'session' will say so (2026-12-02).
   const meeting = state.transferWhere === `${o.orgId}/${o.languageId}` && meetingWith(state.transfer, holder);
+  // A session with that teammate already left files waiting for a faster link (Share nearby's card): whose tap brings it.
+  const waited = cardsNow().state.waiting.get(holder.key)?.tap ?? null;
   set({
     ...state,
     save: {
       orgId: o.orgId, languageId: o.languageId, key: holder.key, tag: holder.tag, profileId: holder.profileId, what: o.what, unitIds: [...o.unitIds], added: [...o.added],
-      phase: meeting ? 'moving' : 'waiting', at: now, since: now, asked: null
+      phase: meeting ? 'moving' : 'waiting', at: now, since: now, asked: null, ...(waited ? { tap: waited === 'there' ? 'there' : 'here' } : {})
     }
   });
   if (settleTimer) clearTimeout(settleTimer);
   settleTimer = setTimeout(() => { settleTimer = null; askWhenDue(Date.now()); }, NEARBY_SAVE_SETTLE_MS);
   askWhenDue(now);
+  shareWhenDue();
 }
 
 /** Stop: the ask goes, and a session with that teammate ends. Answers the passages the save kept, which the caller lets go. */

@@ -177,6 +177,7 @@
       "listBody": "Rekamannya datang dari ponsel {{name}}, bersama bahan referensi yang Anda sertakan di sini.",
       "listHelp": "Menyimpan perikop ini di ponsel ini dan membawa yang Anda sertakan dari ponsel {{name}}, tanpa internet, selama kedua ponsel tetap berdekatan.",
       "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
+      "tapThereSub": "File ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya, dan jaga kedua ponsel tetap berdekatan.",
       "partialSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
       "doneBibleLaterSub": "Disimpan dari ponsel {{name}}. Audio Alkitab datang setelah ponsel ini online: audio itu tidak bisa dibagikan antarponsel.",
       "partialBibleLaterSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online. Audio Alkitab hanya datang secara online: audio itu tidak bisa dibagikan antarponsel.",

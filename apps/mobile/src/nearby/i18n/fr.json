@@ -177,6 +177,7 @@
       "listBody": "Ses enregistrements viennent du téléphone de {{name}}, avec les documents de référence que vous incluez ici.",
       "listHelp": "Garde ces passages sur ce téléphone et apporte ce que vous avez inclus depuis le téléphone de {{name}}, sans internet, tant que les deux téléphones restent proches.",
       "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
+      "tapThereSub": "Ces fichiers ont besoin d’une connexion plus rapide. Demandez à {{name}} d’appuyer sur Partager les enregistrements sur son téléphone, et gardez les deux téléphones proches.",
       "partialSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet.",
       "doneBibleLaterSub": "Sauvegardé depuis le téléphone de {{name}}. L’audio de la Bible viendra quand ce téléphone aura internet : il ne peut pas être partagé entre téléphones.",
       "partialBibleLaterSub": "{{here, number}} des {{total, number}} fichiers qu’il avait sont ici. Le reste viendra d’un autre coéquipier ou par internet. L’audio de la Bible vient seulement par internet : il ne peut pas être partagé entre téléphones.",
