@@ -3564,7 +3564,10 @@
       "lowResMap": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh.",
       "lowResFilm": "Salinan beresolusi rendah, untuk menghemat data. Film ini belum punya salinan kecil.",
       "lowResMapFilm": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh. Film ini belum punya salinan kecil.",
-      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi."
+      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi.",
+      "zoomOpen": "Buka {{title}} di layar penuh",
+      "zoomOpenHelp": "Membuka gambar di layar penuh. Cubit dengan dua jari untuk memperbesar. Ketuk dua kali untuk memperbesar atau memperkecil.",
+      "zoomCloseHelp": "Menutup gambar."
     },
     "glossary": {
       "sub": "Daftar istilah · {{source}}",

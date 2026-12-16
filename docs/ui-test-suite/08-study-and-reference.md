@@ -799,3 +799,24 @@ Steps:
 Expected:
 - Step 1: "Test FIA study guides" shows, on, and cannot be tapped; "Looking for study guides…" under it.
 - Step 2: the line goes, and the sheet asks which languages it should be in.
+
+### STUDY-094 A picture in a guide opens on the whole screen, and two fingers pinch it bigger
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Asked 2026-12-16 (Caleb): a picture in a study guide must open on a tap, and pinch to zoom.
+
+Preconditions:
+- STUDY-090 ran. In the English guide for Luke 15:11-32, the carob pods (step 2) have a picture.
+
+Steps:
+1. ADMIN: open P-SUBMITTED, tap its Study row, tap "Next step", tap "Carob pods".
+2. Tap the picture.
+3. Put two fingers on the picture and spread them apart.
+4. Tap the picture two times.
+5. Tap ✕.
+
+Expected:
+- Step 2: the picture fills the screen on black, whole; "Carob pods", ? and ✕ at the top.
+- Step 3: the picture grows with the fingers (more than two times), and the spot between the fingers stays under them. The page itself does not zoom.
+- Step 4: the whole picture shows again.
+- Step 5: the guide's sheet with the picture shows again.
