@@ -177,6 +177,7 @@
       "listBody": "Its recordings come from {{name}}'s phone, with the reference material you include here.",
       "listHelp": "Keeps these passages on this phone and brings what you included from {{name}}'s phone, without internet, while the two phones stay close.",
       "keepClose": "Keep both phones close, with LangQuest open.",
+      "tapThereSub": "These files need a faster connection. Ask {{name}} to tap Share recordings on their phone, and keep both phones close.",
       "partialSub": "{{here, number}} of the {{total, number}} files it had are here. The rest comes from another teammate or online.",
       "doneBibleLaterSub": "Saved from {{name}}'s phone. Bible audio comes once this phone is online: it can't be shared between phones.",
       "partialBibleLaterSub": "{{here, number}} of the {{total, number}} files it had are here. The rest comes from another teammate or online. Bible audio comes only online: it can't be shared between phones.",
