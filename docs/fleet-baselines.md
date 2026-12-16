@@ -3,11 +3,10 @@
 Kind: report
 
 Date: 2026-12-16. By: Carl Sauder, with Claude. Measured on an Apple M5 Pro
-(48 GB, Node 24.22.3) with `npm run fleet:baselines`, at commit `f54bc1566`
-plus the work that made every fleet phone run the app's own sessions
-(`docs/decisions/2026-12-15-the-fleet-runs-the-apps-sessions-and-the-servers-rules.md`)
-and the work that cut the phones' idle file work
-(`docs/decisions/2026-12-16-a-phone-does-no-file-work-it-cannot-use.md`).
+(48 GB, Node 24.22.3) with `npm run fleet:baselines`, at commit `7d9feafec`
+(every fleet phone runs the app's own sessions, with their idle file work
+cut) plus the change that has the organization stream poll every half hour
+(`docs/decisions/2026-12-16-the-organization-stream-polls-every-half-hour.md`).
 These are the numbers to compare against before and after the next
 performance change. The sets from 2026-10-12 and before follow them.
 
@@ -17,7 +16,12 @@ Rerun them, or a subset, with:
 npm run fleet:baselines
 npm run fleet:baselines -- --only=slow --out=/tmp/fleet-after
 npm run fleet:baselines -- --only=normalDay-default,orgWeek
+npm run fleet:baselines -- --tables --out=/tmp/fleet-after
 ```
+
+`--tables` runs nothing and writes the tables from the reports already in
+`--out`: the large runs, half an hour or more each, can run side by side as
+separate commands into one folder.
 
 The configurations live in `scripts/fleet/baselines.ts`. Each runs in its own
 process, one after another. What the scenarios model and what each column
@@ -28,6 +32,13 @@ means is in `fleet-simulation.md`.
 - **Counts are exact.** Events, syncs, snapshots taken, pieces fetched,
   minutes and megabytes are the same on every run for a seed. A change to
   any of them means behaviour changed.
+- **Real seconds are mostly the simulator.** Each simulated timer takes one
+  turn of Node's event loop (`VirtualTime` waits with `setImmediate`), and on
+  this Mac a turn takes about 12.5 µs of wall time for 1.5 µs of CPU: the
+  thread sleeps in `kevent` each time. `village-default` takes 15.4 s of
+  wall time and 7.6 s of CPU. Read the CPU columns for what phones spend;
+  real seconds say how long a run takes, and they grow with the timers
+  phones set, not only with the work.
 - **Times are approximate.** Real seconds and CPU depend on the machine and
   what else it is doing. A rerun of `village-small` measured 31 ms of sync
   CPU while draining where the first run measured 21 ms. Compare the large
@@ -35,7 +46,8 @@ means is in `fleet-simulation.md`.
 - **Agreement must stay "yes".** Every phone ended with the server's state
   in every run of every set.
 - **Three sets.** "Current" (2026-12-16) runs the app's sessions on every
-  phone, with their idle file work cut, and is what the next change compares against. "Before the app's
+  phone, with their idle file work cut and the organization stream polling
+  every half hour, and is what the next change compares against. "Before the app's
   sessions" (2026-10-12) is today's code then, with every LAN-47 fix and the
   persona fix below. "Before LAN-47's fixes" is the first set, kept for the
   before-and-after sections that follow it. `-oldRule` runs use the snapshot rule from
@@ -52,13 +64,38 @@ means is in `fleet-simulation.md`.
   different moment, so its persona acts at different moments, and events
   and syncs differ slightly between those pairs.
 
-## Current (2026-12-16, the app's sessions on every phone, idle file work cut)
+## Current (2026-12-16, the app's sessions on every phone, idle file work cut, the organization polled every half hour)
 
 Each phone runs the app's `OrgSession` and `LanguageSession` against a
 server that holds the organization's rules (`fleet-simulation.md`). On
 2026-12-16 the sessions stopped doing file work they could not use: no
 tick while offline, no second work list after a pass that moved nothing,
-no download that cannot fit, no offline count of nothing new.
+no download that cannot fit, no offline count of nothing new. Later that
+day the organization stream's poll while its channel is up went from five
+minutes to half an hour. Every run of the set ran, the large ones too.
+
+- **Against the set made after the idle work was cut, the organization
+  stream's syncs fell.** By about five in six where phones are online all
+  day (`normalDay` 20,977 to 5,104; at 45 phones 57,590 to 17,995), and by
+  a quarter in the village runs (`village-default` 15,561 to 11,809), whose
+  phones spend days offline and sync then on the offline backoff. The pulls
+  the server answered fell by 20 to 40 per cent (`normalDay` 41,907 to
+  25,931). Events and language syncs moved by a few in a thousand, as a
+  phone that syncs at another moment has its person act at another moment
+  (`membership`'s refused work still reached the server within a minute
+  of its person being put back). Real time moved little (`normalDay` 14.5
+  to 13.4 s, at 45 phones 111 to 105 s).
+- **The large runs ran again, the first time since 2026-10-12**, three at a
+  time side by side (their real seconds include that). Every phone agreed
+  with the server. `normalDay-131` took 2,605 s (59 s on 2026-10-12),
+  `bump-large` 2,118 s (53 s), `slow-large` 2,237 s (54 s) and
+  `village-large` 112 s (11 s). In the runs online all day, 83 to 85 per
+  cent of that is file work: one work list cost about 1 ms at 3,000
+  passages, against 0.03 to 0.12 ms at 1,000 to 1,200, and one offline
+  count 1.1 to 1.5 ms (`fleet-simulation.md`, What it found). In
+  `village-large` the phones spend most of the month offline, where they
+  make no work lists, and most of its 112 s is the simulator waiting (How
+  to compare).
 
 - **Against 2026-12-15, only the idle work moved.** Events, syncs,
   snapshots, propagation and agreement are the same in every run. Work
@@ -74,21 +111,20 @@ no download that cannot fit, no offline count of nothing new.
 Against the 2026-10-12 set:
 
 - **Runs with no audio take 2 to 13 times as long as they did**
-  (`normalDay` 2.2 to 14.5 s, `village-default` 2.2 to 14.4 s, at 45 phones
-  8.4 to 111 s), and the heap is larger. Their phones now run the transfer
+  (`normalDay` 2.2 to 13.4 s, `village-default` 2.2 to 14.4 s, at 45 phones
+  8.4 to 105 s), and the heap is larger; the large runs 10 to 45 times
+  (above). Their phones now run the transfer
   workers every minute while online, as phones with audio already did, and
   count what is kept offline after each change; both cost in proportion to
   the language's size (`fleet-simulation.md`, What it found). Runs with
-  audio changed less (`normalDay-audio` 60.9 to 19.8 s, `village-audio`
-  47.1 to 38.2 s). The large runs (`normalDay-131`,
-  `village-large`, `bump-large`, `slow-large` and their `-oldRule` pairs)
-  were not rerun: each took an hour or more on 2026-12-15 (`normalDay-131`
-  was stopped after 36 minutes); their numbers from 2026-10-12 stand below.
+  audio changed less (`normalDay-audio` 60.9 to 19 s, `village-audio`
+  47.1 to 38 s).
 - **Counts moved little.** Language syncs and events are within a few per
   cent. Append calls to drain a village's backlog went from 5 to 10 (small)
   and 20 to 30 (default); it still drained within a minute. The
-  organization stream's syncs are new, and about as many as the
-  language's. Refolds fell (`refold-default` 496 to 302; one refold while
+  organization stream's syncs are new: about as many as the language's
+  while it polled every five minutes, a fifth to three quarters of them
+  since it polls every half hour. Refolds fell (`refold-default` 496 to 302; one refold while
   unlisted, not 120): the client no longer folds again for events refused
   again as not listed. These sets also differ by two months of changes on
   `main`, not only by the fleet's.
@@ -102,115 +138,132 @@ Against the 2026-10-12 set:
 
 | Run | Recorded | Lost | MB up | MB down | Failed transfers | To server p50 min | To server p95 min | Playable elsewhere p50 min | Playable elsewhere p95 min | Work lists | Work-list CPU s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| normalDay-audio | 1,089 | 0 | 132 | 658 | 83 | 0.02 | 3,051 | 0.08 | 3,146 | 259,592 | 5.7 |
-| village-audio | 3,637 | 0 | 432 | 2,594 | 66 | 15,435 | 19,926 | 15,441 | 19,931 | 94,002 | 11.95 |
-| orgWeek-default | 1,151 | 0 | 143 | 210 | 65 | 0.03 | 1,786 | 126 | 4,534 | 35,663 | 1.43 |
+| normalDay-audio | 1,102 | 0 | 133 | 667 | 68 | 0.03 | 3,071 | 0.13 | 3,147 | 259,527 | 5.75 |
+| village-audio | 3,637 | 0 | 432 | 2,594 | 70 | 15,457 | 19,929 | 15,461 | 19,932 | 94,178 | 11.84 |
+| orgWeek-default | 1,136 | 0 | 140 | 210 | 65 | 0.03 | 2,496 | 116 | 4,439 | 34,983 | 1.41 |
 
 ### The organization, the apps and the transfer workers (every run)
 
 | Run | Org events | Org syncs | Language syncs | Reads refused | Events refused | App opens | Hours open a day | Work lists | Work-list CPU s | Offline counts | Count CPU s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| normalDay-default | 21 | 20,977 | 24,976 | 1 | 0 | 0 | 24 | 238,748 | 2.64 | 5,770 | 0.53 |
-| normalDay-45 | 52 | 57,590 | 84,506 | 1 | 0 | 0 | 24 | 640,118 | 54.11 | 35,283 | 11.31 |
-| normalDay-audio | 21 | 20,965 | 34,132 | 1 | 0 | 0 | 24 | 259,592 | 5.7 | 10,673 | 1.04 |
-| village-small | 16 | 5,136 | 5,302 | 1 | 0 | 0 | 24 | 33,538 | 0.15 | 327 | 0.04 |
-| village-default | 24 | 15,561 | 16,209 | 1 | 0 | 0 | 24 | 77,422 | 0.86 | 1,319 | 0.38 |
-| village-audio | 24 | 15,562 | 24,760 | 1 | 0 | 0 | 24 | 94,002 | 11.95 | 5,532 | 6 |
-| bump-default | 21 | 18,093 | 27,048 | 1 | 0 | 14 | 24 | 229,751 | 7.14 | 12,054 | 1.33 |
-| bump-oldRule | 21 | 18,093 | 27,048 | 1 | 0 | 14 | 24 | 229,751 | 7.07 | 12,050 | 1.34 |
-| bump-slow5KBps | 21 | 18,120 | 26,941 | 1 | 0 | 14 | 24 | 229,627 | 7.58 | 12,442 | 1.41 |
-| bump-slow5KBps-oldRule | 21 | 18,121 | 27,094 | 1 | 0 | 14 | 24 | 229,938 | 7.72 | 12,587 | 1.44 |
-| slow-default | 21 | 17,861 | 26,638 | 1 | 0 | 3 | 24 | 228,875 | 7.47 | 12,082 | 1.46 |
-| slow-oldRule | 21 | 17,852 | 26,554 | 1 | 0 | 3 | 24 | 228,734 | 7.72 | 12,070 | 1.5 |
-| slow-8KBps-256KB | 21 | 17,848 | 26,613 | 1 | 0 | 3 | 24 | 228,895 | 7.29 | 12,059 | 1.43 |
-| refold-default | 21 | 12,232 | 18,057 | 1 | 24,000 | 0 | 24 | 156,712 | 3.08 | 7,951 | 0.61 |
-| refold-large | 40 | 28,827 | 68,600 | 1 | 24,000 | 0 | 24 | 421,131 | 50.14 | 46,041 | 9.91 |
-| membership-default | 19 | 6,892 | 8,334 | 56 | 73 | 0 | 24 | 84,178 | 0.47 | 2,091 | 0.09 |
-| orgWeek-default | 24 | 4,615 | 8,418 | 1 | 0 | 1,040 | 2.86 | 35,663 | 1.43 | 4,008 | 0.25 |
+| normalDay-default | 21 | 5,104 | 24,773 | 1 | 0 | 0 | 24 | 238,254 | 2.58 | 5,646 | 0.52 |
+| normalDay-45 | 52 | 17,995 | 84,523 | 1 | 0 | 0 | 24 | 639,606 | 52.38 | 35,200 | 10.78 |
+| normalDay-131 | 138 | 55,769 | 378,586 | 1 | 0 | 0 | 24 | 2,005,307 | 1,813 | 241,491 | 355 |
+| normalDay-audio | 21 | 5,106 | 34,186 | 1 | 0 | 0 | 24 | 259,527 | 5.75 | 10,690 | 1.08 |
+| village-small | 16 | 3,217 | 5,287 | 1 | 0 | 0 | 24 | 33,507 | 0.16 | 327 | 0.04 |
+| village-default | 24 | 11,809 | 16,161 | 1 | 0 | 0 | 24 | 77,321 | 0.87 | 1,316 | 0.38 |
+| village-large | 73 | 90,207 | 100,137 | 1 | 0 | 0 | 24 | 297,464 | 6.56 | 3,920 | 6.23 |
+| village-audio | 24 | 11,809 | 24,904 | 1 | 0 | 0 | 24 | 94,178 | 11.84 | 5,559 | 5.9 |
+| bump-default | 21 | 3,061 | 26,928 | 1 | 0 | 14 | 24 | 229,527 | 7.31 | 12,323 | 1.37 |
+| bump-oldRule | 21 | 3,061 | 26,928 | 1 | 0 | 14 | 24 | 229,527 | 7.42 | 12,318 | 1.39 |
+| bump-slow5KBps | 21 | 3,045 | 26,938 | 1 | 0 | 14 | 24 | 229,537 | 7.23 | 12,112 | 1.37 |
+| bump-slow5KBps-oldRule | 21 | 3,049 | 26,884 | 1 | 0 | 14 | 24 | 229,469 | 7.16 | 12,141 | 1.33 |
+| bump-large | 73 | 14,373 | 340,799 | 1 | 0 | 66 | 24 | 1,505,243 | 1,509 | 266,314 | 289 |
+| bump-large-oldRule | 73 | 14,378 | 342,055 | 1 | 0 | 66 | 24 | 1,507,628 | 1,535 | 267,487 | 298 |
+| slow-default | 21 | 2,996 | 26,489 | 1 | 0 | 3 | 24 | 228,702 | 7.3 | 11,826 | 1.4 |
+| slow-oldRule | 21 | 2,999 | 26,608 | 1 | 0 | 3 | 24 | 228,981 | 7.36 | 11,892 | 1.45 |
+| slow-8KBps-256KB | 21 | 2,994 | 26,564 | 1 | 0 | 3 | 24 | 228,841 | 7.09 | 11,938 | 1.39 |
+| slow-large | 73 | 14,119 | 343,830 | 1 | 0 | 5 | 24 | 1,511,632 | 1,604 | 272,130 | 309 |
+| slow-large-oldRule | 73 | 14,125 | 343,686 | 1 | 0 | 5 | 24 | 1,512,197 | 1,587 | 272,399 | 299 |
+| refold-default | 21 | 2,064 | 18,237 | 1 | 24,000 | 0 | 24 | 157,140 | 3.03 | 8,075 | 0.61 |
+| refold-large | 40 | 4,872 | 69,131 | 1 | 24,000 | 0 | 24 | 421,419 | 51.11 | 46,688 | 10.14 |
+| membership-default | 19 | 1,189 | 8,314 | 37 | 73 | 0 | 24 | 83,897 | 0.46 | 2,082 | 0.1 |
+| orgWeek-default | 24 | 3,362 | 8,095 | 1 | 0 | 1,032 | 2.84 | 34,983 | 1.41 | 3,872 | 0.25 |
 
 ### normalDay
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| normalDay-default | 14 | 300 | 7 | 14.48 | 196 | 1,863 | 24,976 | 0.8 | 0.07 | 0 | 10.67 | 2,919 | 3,245 | yes |
-| normalDay-45 | 45 | 1,000 | 7 | 111 | 1,029 | 5,682 | 84,506 | 4.8 | 0.13 | 0 | 101 | 2,943 | 3,413 | yes |
-| normalDay-audio | 14 | 300 | 7 | 19.77 | 144 | 2,945 | 34,132 | 1.1 | 0.07 | 0 | 15.64 | 2,891 | 3,264 | yes |
+| normalDay-default | 14 | 300 | 7 | 13.45 | 230 | 1,846 | 24,773 | 0.8 | 0.06 | 0 | 10.53 | 2,946 | 3,415 | yes |
+| normalDay-45 | 45 | 1,000 | 7 | 105 | 1,108 | 5,677 | 84,523 | 4.8 | 0.12 | 0 | 101 | 2,933 | 3,409 | yes |
+| normalDay-131 | 131 | 3,000 | 7 | 2,605 | 8,032 | 16,588 | 378,586 | 68.8 | 0.38 | 0 | 852 | 2,916 | 3,205 | yes |
+| normalDay-audio | 14 | 300 | 7 | 19 | 138 | 2,957 | 34,186 | 1.1 | 0.08 | 0 | 15.69 | 2,884 | 3,267 | yes |
 
 ### villageReconnect
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| village-small | 9 | 300 | 7.29 | 3.82 | 48 | 1,213 | 5,302 | 0.2 | 0.08 | 0 | 4.9 | 9,901 | 9,901 | yes |
-| village-default | 17 | 1,200 | 14.29 | 14.36 | 339 | 4,835 | 16,209 | 1.2 | 0.11 | 0 | 36.78 | 19,866 | 19,866 | yes |
-| village-audio | 17 | 1,200 | 14.3 | 38.17 | 391 | 8,472 | 24,760 | 2.2 | 0.14 | 0 | 58.43 | 19,866 | 19,866 | yes |
+| village-small | 9 | 300 | 7.29 | 3.9 | 48 | 1,213 | 5,287 | 0.2 | 0.1 | 0 | 4.89 | 9,903 | 9,903 | yes |
+| village-default | 17 | 1,200 | 14.29 | 14.4 | 251 | 4,835 | 16,161 | 1.2 | 0.11 | 0 | 36.77 | 19,871 | 19,863 | yes |
+| village-large | 66 | 3,000 | 28.29 | 112 | 3,130 | 12,080 | 100,137 | 11.7 | 0.15 | 0 | 360 | 40,100 | 40,109 | yes |
+| village-audio | 17 | 1,200 | 14.3 | 37.95 | 231 | 8,472 | 24,904 | 2.2 | 0.14 | 0 | 58.42 | 19,871 | 19,863 | yes |
 
 | Run | Backlog at reconnect | Minutes to drain | Append calls to drain | Sync CPU while draining, total ms | p95 ms | max ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| village-small | 900 | 1 | 10 | 29.53 | 3.51 | 3.51 |
-| village-default | 3,600 | 1 | 30 | 267 | 8.85 | 18.89 |
-| village-audio | 3,600 | 1 | 30 | 1,175 | 0.17 | 16.83 |
+| village-small | 900 | 1 | 10 | 30.15 | 3.47 | 3.47 |
+| village-default | 3,600 | 1 | 31 | 255 | 8.02 | 16.39 |
+| village-large | 9,000 | 1 | 82 | 3,156 | 13.42 | 30.36 |
+| village-audio | 3,600 | 1 | 31 | 1,220 | 0.17 | 18.49 |
 
 ### reducerBump
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| bump-default | 14 | 600 | 4.38 | 19.39 | 161 | 2,601 | 27,048 | 1.1 | 0.08 | 0 | 23.94 | 0.01 | 0.16 | yes |
-| bump-oldRule | 14 | 600 | 4.38 | 20.85 | 251 | 2,601 | 27,048 | 1.1 | 0.08 | 0 | 23.9 | 0.01 | 0.16 | yes |
-| bump-slow5KBps | 14 | 600 | 4.38 | 19.96 | 118 | 2,661 | 26,941 | 1.1 | 0.08 | 0 | 24.55 | 0.02 | 0.59 | yes |
-| bump-slow5KBps-oldRule | 14 | 600 | 4.38 | 21.8 | 117 | 2,679 | 27,094 | 1.1 | 0.08 | 0 | 25.66 | 0.02 | 0.59 | yes |
+| bump-default | 14 | 600 | 4.38 | 18.73 | 190 | 2,656 | 26,928 | 1.2 | 0.08 | 0 | 24.46 | 0.01 | 0.16 | yes |
+| bump-oldRule | 14 | 600 | 4.38 | 20.59 | 212 | 2,656 | 26,928 | 1.2 | 0.09 | 0 | 24.41 | 0.01 | 0.16 | yes |
+| bump-slow5KBps | 14 | 600 | 4.38 | 18.93 | 284 | 2,621 | 26,938 | 1.3 | 0.09 | 0 | 24.11 | 0.02 | 0.59 | yes |
+| bump-slow5KBps-oldRule | 14 | 600 | 4.38 | 20.17 | 144 | 2,618 | 26,884 | 1.2 | 0.09 | 0 | 25.54 | 0.02 | 0.59 | yes |
+| bump-large | 66 | 3,000 | 4.38 | 2,118 | 4,841 | 13,042 | 340,799 | 71.5 | 0.45 | 0 | 564 | 0.03 | 0.34 | yes |
+| bump-large-oldRule | 66 | 3,000 | 4.38 | 2,180 | 4,872 | 13,050 | 342,055 | 75.3 | 0.43 | 0 | 597 | 0.03 | 0.34 | yes |
 
 | Run | Cold starts | Never caught up | Worst minutes | Snapshots ok | Cut short | Moved | Stale | Snapshot pieces fetched | Snapshots taken |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| bump-default | 14 | 0 | 0.77 | 13 | 1 | 0 | 0 | 39 | 38 |
-| bump-oldRule | 14 | 0 | 0.77 | 13 | 1 | 0 | 0 | 39 | 351 |
-| bump-slow5KBps | 14 | 0 | 2.36 | 13 | 4 | 0 | 0 | 238 | 38 |
-| bump-slow5KBps-oldRule | 14 | 0 | 5.06 | 12 | 4 | 3 | 0 | 244 | 366 |
+| bump-default | 14 | 0 | 0.8 | 13 | 2 | 0 | 0 | 39 | 38 |
+| bump-oldRule | 14 | 0 | 0.8 | 13 | 2 | 0 | 0 | 39 | 364 |
+| bump-slow5KBps | 14 | 0 | 2.33 | 13 | 3 | 0 | 0 | 222 | 38 |
+| bump-slow5KBps-oldRule | 14 | 0 | 4.78 | 11 | 2 | 2 | 0 | 226 | 345 |
+| bump-large | 66 | 0 | 2.73 | 65 | 13 | 0 | 0 | 719 | 55 |
+| bump-large-oldRule | 66 | 0 | 6.54 | 57 | 13 | 12 | 0 | 734 | 397 |
 
 ### slowLink
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| slow-default | 14 | 1,200 | 4.38 | 20.1 | 253 | 3,256 | 26,638 | 1.2 | 0.09 | 0 | 22.14 | 0.02 | 0.05 | yes |
-| slow-oldRule | 14 | 1,200 | 4.38 | 22.68 | 152 | 3,245 | 26,554 | 1.2 | 0.09 | 0 | 22.51 | 0.02 | 0.05 | yes |
-| slow-8KBps-256KB | 14 | 1,200 | 4.38 | 19.59 | 234 | 3,242 | 26,613 | 1.1 | 0.08 | 0 | 20.88 | 0.02 | 0.05 | yes |
+| slow-default | 14 | 1,200 | 4.38 | 18.97 | 371 | 3,212 | 26,489 | 1.3 | 0.09 | 0 | 20.64 | 0.02 | 0.05 | yes |
+| slow-oldRule | 14 | 1,200 | 4.38 | 21.43 | 263 | 3,220 | 26,608 | 1.3 | 0.09 | 0 | 22.19 | 0.02 | 0.05 | yes |
+| slow-8KBps-256KB | 14 | 1,200 | 4.38 | 18.63 | 288 | 3,234 | 26,564 | 1.2 | 0.09 | 0 | 20.78 | 0.02 | 0.05 | yes |
+| slow-large | 66 | 3,000 | 4.38 | 2,237 | 2,234 | 13,125 | 343,830 | 68.1 | 0.39 | 0 | 393 | 0.03 | 0.08 | yes |
+| slow-large-oldRule | 66 | 3,000 | 4.38 | 2,220 | 2,159 | 13,115 | 343,686 | 68.7 | 0.38 | 0 | 403 | 0.03 | 0.08 | yes |
 
 | Run | Snapshot KB at join | Joiner minutes | Joiner MB down | Joiner snapshot outcomes | Snapshots taken |
 | --- | --- | --- | --- | --- | --- |
-| slow-default | 622 | 6, 12, 11 | 0.9, 1.5, 1.5 | ok, cut_short+moved+ok, cut_short+moved+ok | 38 |
-| slow-oldRule | 640 | 5, 25, 5 | 0.9, 2.5, 0.9 | ok, cut_short+moved+moved, ok | 360 |
-| slow-8KBps-256KB | 622 | 1, 1, 1 | 0.9, 0.9, 0.9 | ok, ok, ok | 38 |
+| slow-default | 615 | 6, 10, 6 | 0.9, 0.9, 0.9 | cut_short+ok, cut_short+ok, cut_short+ok | 38 |
+| slow-oldRule | 629 | 10, 10, 10 | 1.4, 1.4, 1.4 | moved, moved, moved | 361 |
+| slow-8KBps-256KB | 615 | 1, 1, 1 | 0.9, 0.9, 0.9 | ok, ok, ok | 38 |
+| slow-large | 2,809 | 24, 25, 24, 25, 26 | 4, 4, 4, 4, 4 | cut_short+ok, cut_short+ok, cut_short+ok, cut_short+ok, cut_short+ok | 54 |
+| slow-large-oldRule | 2,818 | 42, 45, 44, 40, 51 | 5.8, 6.3, 5.8, 5.8, 6.4 | moved, cut_short+moved+moved, moved, moved, cut_short+moved+moved | 397 |
 
 ### refoldTriggers
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| refold-default | 14 | 300 | 3 | 11.74 | 169 | 1,630 | 18,057 | 1.5 | 0.09 | 302 | 10.05 | 600 | 600 | yes |
-| refold-large | 33 | 1,200 | 3 | 91.58 | 589 | 4,561 | 68,600 | 6.1 | 0.11 | 716 | 483 | 600 | 600 | yes |
+| refold-default | 14 | 300 | 3 | 11.15 | 238 | 1,638 | 18,237 | 1.6 | 0.09 | 317 | 10.08 | 600 | 600 | yes |
+| refold-large | 33 | 1,200 | 3 | 92.42 | 414 | 4,568 | 69,131 | 6.3 | 0.11 | 784 | 530 | 600 | 600 | yes |
 
 | Run | Hours unlisted | Refolds while unlisted | Worst phone | Redactions | Refolds after listing | Per phone | Sync CPU after listing, ms | Empty snapshot lookups |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| refold-default | 10 | 1 | 1 | 20 | 301 | 22 | 1,489 | 1,681 |
-| refold-large | 10 | 1 | 1 | 21 | 1,276 | 39 | 6,032 | 3,961 |
+| refold-default | 10 | 1 | 1 | 21 | 316 | 23 | 1,536 | 1,681 |
+| refold-large | 10 | 1 | 1 | 23 | 1,410 | 43 | 6,212 | 3,961 |
 
 ### membership
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| membership-default | 8 | 120 | 3 | 3.96 | 97 | 777 | 8,334 | 0.2 | 0.05 | 9 | 2.78 | 201 | 307 | yes |
+| membership-default | 8 | 120 | 3 | 3.71 | 48 | 778 | 8,314 | 0.2 | 0.06 | 9 | 2.77 | 187 | 300 | yes |
 
 | Run | Translator's events refused while out | Reviewer's | Reads refused | Minutes after being put back until all on the server | Lost |
 | --- | --- | --- | --- | --- | --- |
-| membership-default | 42 | 31 | 56 | 1, 1 | 0 |
+| membership-default | 42 | 31 | 37 | 0, 0 | 0 |
 
 ### orgWeek
 
 | Run | Phones | Passages | Sim days | Real s | Heap MB | Events | Syncs | Sync CPU s | Sync CPU p95 ms | Refolds | MB down | Reach server p95 min | Reach others p95 min | Agree |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| orgWeek-default | 13 | 200 | 7 | 6.11 | 278 | 3,207 | 8,418 | 0.4 | 0.14 | 0 | 9.94 | 1,743 | 3,467 | yes |
+| orgWeek-default | 13 | 200 | 7 | 6.03 | 145 | 3,148 | 8,095 | 0.4 | 0.15 | 0 | 9.74 | 1,696 | 2,904 | yes |
 
 | Run | Taken back | App opens | Files freed | MB freed | Fetched again | Downloads with no room | Found gone on the server | Audio lost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| orgWeek-default | 16 ReviewWithdrawn, 23 BlobInvalidated, 21 UnitHidden, 36 TakeArchived, 11 NoteWithdrawn | 1,040 | 368 | 45.13 | 169 | 0 | 23 | 0 |
+| orgWeek-default | 34 TakeArchived, 23 BlobInvalidated, 23 UnitHidden, 15 ReviewWithdrawn, 12 NoteWithdrawn | 1,032 | 359 | 44.1 | 136 | 0 | 23 | 0 |
 
 ## Before the app's sessions (2026-10-12, after LAN-47's fixes, with the persona fix and audio)
 
@@ -456,7 +509,14 @@ not change.
   work lists and 28 s of offline recounts against 5.3 s of syncing in a
   week (`fleet-simulation.md`, What it found). After the cut, 54 s and
   11 s: what is left is an online phone's minute tick, the catch-all, and
-  counts after real changes.
+  counts after real changes. The large runs show the rest grows faster
+  than the language: about 1 ms a work list at 3,000 passages, and file
+  work 83 to 85 per cent of the runs online all day.
+- **The organization stream (2026-12-16):** polled every five minutes while
+  its channel was up, it was pulled nearly as often as the language for a
+  few events a week. Polled every half hour, its syncs fell by about five
+  in six where phones are online all day, and the server answers 20 to 40
+  per cent fewer pulls.
 - **`membership` (2026-12-15):** work refused while its person was off the
   team (42 of the translator's events, 31 of the reviewer's) reached the
   server within a minute of their being put back, and nothing was lost.
