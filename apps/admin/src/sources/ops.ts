@@ -794,6 +794,15 @@ interface UserIssueNote {
  * 20261121235200_user_issue_plans.sql.
  */
 /** One issue in the order the fix team takes them (server/userIssues.ts OrderedIssue). */
+/**
+ * One check of an item after a merge, or an admin's "is it still a problem?" (migration 20261216003000_ops_merge_checks.sql):
+ * finding null while it waits for its proof.
+ */
+export interface MergeCheck {
+  pr: number | null; mergedAt: string | null; finding: 'fixed' | 'gone' | 'still' | 'wait' | 'not' | 'unproven' | 'closed' | null;
+  proof: string | null; missing: string | null; foundPr: number | null; checkAt: string | null; tries: number; firstAt: string; at: string; runUrl: string | null;
+}
+
 interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
 
 interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
@@ -931,6 +940,8 @@ export interface UserIssues {
    * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
    */
   lessons?: AgentLesson[];
+  /** Each item's checks after a merge, the newest first (diag.ops_merge_checks). */
+  mergeChecks?: Record<string, MergeCheck[]>;
   /** diag.ops_user_issue_notes(): each issue's last instructions, the oldest first. Absent before migration 20261118073000_user_issue_notes.sql. */
   notes?: Record<string, UserIssueNote[]>;
   /** diag.ops_user_issue_fixes(): each issue's fix record. Absent before migration 20261119234117_user_issue_fix_record.sql. */
@@ -1006,7 +1017,7 @@ export interface OpsSections {
 
 /** What the User issues part is made of, each read on its own. */
 async function userIssueReads(query: Query) {
-  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons] = await Promise.all([
+  const [userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks] = await Promise.all([
     part<UserIssues>(query, `select diag.ops_user_issues() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
@@ -1016,15 +1027,17 @@ async function userIssueReads(query: Query) {
     part<Record<string, UserIssuePlan>>(query, `select diag.ops_user_issue_plans() as v`),
     part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
-    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`)
+    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
+    // What the after-merge check found for each item of the dashboard (pageMergeChecks.ts). Before its migration, nothing.
+    part<Record<string, MergeCheck[]>>(query, `select diag.ops_merge_checks() as v`)
   ]);
-  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons };
+  return { userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks };
 }
 
-function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons }: Awaited<ReturnType<typeof userIssueReads>>): Section {
+function userIssuesOfReads({ userissues, notes, fixes, diagrams, records, tries, plans, order, steps, lessons, mergeChecks }: Awaited<ReturnType<typeof userIssueReads>>): Section {
   return build([userissues], USER_ISSUES_MIGRATION, () => {
     // Before its migration the cards show without the box, and without the agent team's record.
-    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}) };
+    const u = { ...userIssuesOf(val(userissues)), ...(notes.ok ? { notes: notes.value } : {}), ...(fixes.ok ? { fixes: currentFixes(withPlans(fixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}), ...(mergeChecks.ok && mergeChecks.value ? { mergeChecks: mergeChecks.value } : {}) };
     if (u.fixes) u.issues = withCards(u.issues, u.fixes);
     return ok(u, userIssueAlerts(u));
   });

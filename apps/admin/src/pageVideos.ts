@@ -102,7 +102,7 @@ svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
 
 /** Pure: apps/admin/test/videoPage.test.ts runs these with new Function. */
 export const VIDEO_LOGIC = String.raw`
-const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made'], ['line', 'Timeline']];
+const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', 'All videos'], ['changes', 'Changes made'], ['line', 'Timeline'], ['yt', 'YouTube use']];
 /**
  * What each tab holds (sources/videos.ts Videos): the cards that wait on an admin, the cards Claude acts on next with
  * the workers' jobs, the videos, and the changes Claude made. Paused languages are a standing state, not something
@@ -112,7 +112,8 @@ const VIDEO_TABS = [['you', 'Waits on you'], ['auto', 'Automatic'], ['videos', '
 function videoTabs(d, chosen) {
   const cards = d.admin.filter((a) => a.kind !== 'paused');
   const you = cards.filter((a) => a.who === 'you'), claude = cards.filter((a) => a.who !== 'you');
-  const count = { you: you.length, auto: claude.length + d.worker.length, videos: d.videos.length, changes: (d.changes || []).length, line: (d.line || []).length };
+  const count = { you: you.length, auto: claude.length + d.worker.length, videos: d.videos.length, changes: (d.changes || []).length, line: (d.line || []).length,
+    yt: d.youtube ? d.youtube.waiting.reduce((n, w) => n + w.videos, 0) : 0 };
   const tab = VIDEO_TABS.some((t) => t[0] === chosen) ? chosen : you.length ? 'you' : 'videos';
   return { you, claude, paused: d.admin.filter((a) => a.kind === 'paused'), count, tab };
 }
@@ -220,6 +221,8 @@ function videoPart(raw) {
   }
   // Each change asked of a video, from when it was asked to the film that has it (pageLineVideos.ts).
   if (t.tab === 'line') h += videoLine();
+  // What Google allows each day, what went up and which, and what waits (pageYouTubeUse.ts).
+  if (t.tab === 'yt') h += youtubeUseHtml(d);
   if (t.tab === 'changes') {
     const changes = d.changes || [];
     h += changes.length ? table([

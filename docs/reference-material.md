@@ -229,7 +229,12 @@ read the documents first.
   without a size it looks in the file store, under each organization that
   reads the document and then LangQuest's copy: up to 4,000 look-ups a run,
   six at a time (`RUN_LOOKUPS`; a document whose files name no size takes
-  about 20). Its job run says what it sized, the look-ups it made and the
+  about 20). While the library is sized for the first time it takes more,
+  as far as the Worker's limits as they are allow (Carl, 2026-12-15): 30
+  batches, which take about 5 s of the 30 s of CPU a ten-minute run may
+  use, and 9,000 look-ups, which leave 1,000 of the 10,000 calls a run may
+  make for its other parts. Once `documentsLeft` stays near 0 these go back
+  to 10 and 4,000. Its job run says what it sized, the look-ups it made and the
   files they found, and how many documents are left (`worker_cron`'s
   `documentsSized`, `sizeLookups`, `sizeFound`, `documentsLeft`, -1 when the
   count failed). `npm run library:sizes` does
@@ -313,7 +318,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   the sheet's choice, so with every switch off the list says the next
   download starts that way and the person's own passages come with their
   recordings only (`listAllOff`); the list from a teammate's phone says the
-  same.
+  same. The book's own Download button, which opens the sheet, says the
+  same size as the sheet's Download, from the list worked out with the size
+  under the choice the sheet starts from, and no size until both are known
+  (`groupButtonSize`). An outline section's mark says no size, so its list
+  is still worked out at the first tap.
 - **Bible Brain's sizes.** LangQuest keeps none of FCBH's content, so a
   Bible Brain Bible's size is asked of the Worker when the list is worked
   out, one book and type at a time, for the chapters not on the phone

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 
 interface Way { tab: string; pill: string; level: string; at: number; pr: { number: number } | null; claude?: boolean }
@@ -44,6 +45,8 @@ const draw = new Function(`
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   let fixData = null;
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, claims: (c) => { claims = c; }, markStart, issueWaits, data: (d) => { udata = d; }, issueOpen };
@@ -650,6 +653,16 @@ describe('an image on each card', () => {
   it('points to the Research page under the cards', () => {
     expect(draw.userIssuesHtml({ ...base, issues: [] })).toContain('<a href="#g/research">Research</a>');
     expect(draw.userIssuesHtml({ ...base, issues: [issue()] })).toContain('<a href="#g/research">Research</a>');
+  });
+
+  it('says what the after-merge check found, with its proof and a link to the pull request (2026-12-15)', () => {
+    const proof = 'Translators on the new update no longer lose a recording: 0 of 412 uploads failed.';
+    const d = { ...base, issues: [issue()], mergeChecks: { 'LAN-9': [{ pr: 674, finding: 'fixed', proof, missing: null, foundPr: null, checkAt: null }] } };
+    draw.data(d);
+    const html = draw.userIssuesHtml(d);
+    draw.data(null);
+    expect(html).toContain('After the merge');
+    expect(html).toContain('Fixed by <a href="https://github.com/o/r/pull/674" target="_blank" rel="noopener noreferrer">pull request 674</a>. Proven:</b> ' + proof);
   });
 });
 

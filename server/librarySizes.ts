@@ -4,7 +4,7 @@
  * 20261211190000_library_document_sizes.sql): for documents with no size yet,
  * core's `documentSizeOf`, with the size of each file the document names
  * without one looked up in the file store. Every ten minutes the Worker runs
- * up to ten batches one after another (`sizeLibraryRun`,
+ * up to `RUN_BATCHES` batches one after another (`sizeLibraryRun`,
  * apps/web/worker/index.ts) and counts what is left (`documentsLeft`);
  * `npm run library:sizes` runs them until nothing is left, without the file
  * store.
@@ -27,18 +27,27 @@ export interface SizeDeps {
 /**
  * Batches one Worker run takes, one after another. A batch is 60 documents and at most about 8 MB of their text
  * (`library_documents_unsized`), and its text is let go before the next is read, so a run never holds more than one.
- * Ten take about 600 documents a run, 86,000 a day, when their files name their sizes.
+ * Thirty take about 1,800 documents a run, 259,000 a day, when their files name their sizes. Reading and sizing a
+ * batch took about 20 ms of CPU a MB of text on a Mac (2026-12-15), so thirty full ones take about 5 s, well inside
+ * the 30 s a Worker run on a ten-minute schedule may use by default (developers.cloudflare.com/workers/platform/limits)
+ * on a slower CPU too.
+ *
+ * For now only: three times the run's usual 10, while the library is sized for the first time (Carl, 2026-12-15:
+ * within the Worker's config as it is). Once the job runs' `documentsLeft` stays near 0, put it back to 10, and
+ * `RUN_LOOKUPS` to 4,000.
  */
-export const RUN_BATCHES = 10;
+export const RUN_BATCHES = 30;
 
 /**
  * Look-ups in the file store one run makes at most. Cloudflare lets a paid Worker's run make 10,000 calls, R2's
- * included (developers.cloudflare.com/workers/platform/limits, 2026-11-25); the run's other parts make a few dozen.
- * A document whose files name no size takes about 20 (2026-12-15), so a run sizes about 200 of them, where 600
- * look-ups sized 30. At `LOOKUPS_AT_ONCE`, about 0.2 s each, 4,000 take about two and a half minutes, well inside
- * the ten before the next run and the 15 a scheduled run may take.
+ * included (developers.cloudflare.com/workers/platform/limits, 2026-12-15), and apps/web/wrangler.jsonc does not
+ * change that. 9,000 leaves 1,000 for the run's other parts: the import checks (one call for each language or entry
+ * of up to five sources), a poke for each organization, timings, and two database calls a batch here. A document
+ * whose files name no size takes about 20 (2026-12-15), so a run sizes about 450 of them. At `LOOKUPS_AT_ONCE`,
+ * about 0.2 s each, 9,000 take about five minutes, inside the ten before the next run and the 15 a scheduled run
+ * may take. For now only, as `RUN_BATCHES` says: the usual is 4,000.
  */
-export const RUN_LOOKUPS = 4000;
+export const RUN_LOOKUPS = 9_000;
 
 /** A document's look-ups in flight at once: a Worker keeps six connections open at a time and queues the rest. */
 export const LOOKUPS_AT_ONCE = 6;

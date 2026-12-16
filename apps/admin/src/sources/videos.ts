@@ -6,6 +6,7 @@ import { diagConnection, withDiag, type Query } from '../db';
 import { failed, ok, type Section } from '../section';
 import { filmingSection, type Filming } from './filming';
 import { changeLine, type LineChange } from './videoLine';
+import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
 import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
@@ -89,6 +90,8 @@ export interface VideosInput {
   nightly: string[] | null;
   /** The pull requests that name a Linear issue (sources/fixes.ts): where a fix in the app is on GitHub. */
   prs?: FixPr[] | null;
+  /** The runs of the jobs that spend YouTube's day (diag.ops_youtube_runs), for the tab YouTube use. */
+  runs?: YouTubeRun[] | null;
 }
 
 // ---- what it says -------------------------------------------------------------------------------
@@ -276,6 +279,8 @@ export interface Videos {
   changes: ChangeItem[];
   /** Each change asked of a video, for the timeline (sources/videoLine.ts). */
   line?: LineChange[];
+  /** Each of YouTube's days: what Google allows, what went up and why it stopped, and what waits (sources/youtubeUse.ts). */
+  youtube?: YouTubeUse;
   /** Whether each source answered: a list built without one says so on the page. */
   missing: string[];
   /** diag.ops_card_record('video'): who did what on each video's cards, and what Claude did; newest first. Absent before migration 20261121213000_ops_card_record.sql. */
@@ -923,7 +928,8 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     languages: languages.map((l) => ({ language: l, nightly: isNightly(l), statusAt: status[l]?.at ?? null,
       issues: new Set(admin.filter((a) => (a.language === l || !!a.problem?.languages.includes(l)) && a.tutorial && a.who === 'you').map((a) => a.tutorial)).size
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
-    videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now)
+    videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now),
+    youtube: youtubeUse(films, input.runs ?? null, title, now)
   };
 }
 
@@ -953,17 +959,18 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   const db = (async () => {
     try {
       return await withDiag(diagConnection(env), async (query) => {
-        const [films, feedback, tutorials, records, switches] = await Promise.all([
+        const [films, feedback, tutorials, records, switches, runs] = await Promise.all([
           maybe<FilmRow[]>(query, 'select diag.ops_tutorial_films() as v'),
           maybe<VideosInput['feedback']>(query, 'select diag.ops_tutorial_feedback() as v'),
           maybe<Parameters<typeof tutorialsOf>[0]>(query, 'select diag.ops_tutorials() as v'),
           maybe<CardRecord[]>(query, "select diag.ops_card_record('video') as v"),
-          maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v')
+          maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v'),
+          maybe<YouTubeRun[]>(query, 'select diag.ops_youtube_runs() as v')
         ]);
-        return { films, feedback, tutorials, records, switches };
+        return { films, feedback, tutorials, records, switches, runs };
       });
     } catch {
-      return { films: null, feedback: null, tutorials: null, records: null, switches: null };
+      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null };
     }
   })();
   const workflow = gh<{ content: string }>('/contents/.github/workflows/tutorials.yml?ref=main', 'GitHub tutorials.yml')
@@ -978,6 +985,6 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   for (const [l, f] of files) if (f) status[l] = f;
   // The dashboard's switches choose the languages; tutorials.yml's list only where the database has no switches yet.
   const chosen = Array.isArray(d.switches) ? d.switches.filter((x) => x.nightly).map((x) => x.language) : nightly;
-  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named });
+  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs });
   return ok(d.records ? { ...board, records: d.records } : board);
 }

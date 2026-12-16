@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { RESEARCH_LOGIC, RESEARCH_SCRIPT } from '../src/pageResearch';
 import { RESEARCH_TEAM } from '../src/researchTeam';
 import { researchAlerts, researchWaiting, type Research } from '../src/sources/ops';
@@ -39,6 +40,8 @@ const draw = new Function(`
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${RESEARCH_LOGIC}

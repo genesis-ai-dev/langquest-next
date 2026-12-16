@@ -1,7 +1,7 @@
 // Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
 import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
-import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepConfirm, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
+import { fillBanner, fits, groupButtonSize, groupLook,groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepConfirm, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import { waitingHere } from '../src/sync/uploadsModel';
 
@@ -352,6 +352,32 @@ describe("a book's download line tells the truth", () => {
     // Every switch off: the recordings alone.
     expect(keepConfirm(recordings, { bytes: 0, atLeast: false })).toEqual({ label: 'Download · 1.7 MB', download: true });
     expect(keepConfirm(recordings, { bytes: 2 * MB, atLeast: false })).toEqual({ label: 'Download · 3.7 MB', download: true });
+  });
+
+  // Carl, 2026-12-15: the book's Download said the team's recordings alone, and its sheet's Download added what the list
+  // includes, so the two said one size only with every switch off.
+  it("says on the book's button the size its sheet's Download says: the recordings and the list together", () => {
+    const cost = { bytes: 1.7 * MB, files: 8, here: 0 };
+    const look = groupLook(none, { ...online, cost });
+    const ask = keepAsk('Genesis', 3, { ...cost, room: null }, false);
+    for (const extra of [{ bytes: 0, atLeast: false }, { bytes: 2 * MB, atLeast: false }, { bytes: 2 * MB, atLeast: true }]) {
+      expect(`Download · ${groupButtonSize(look, extra)}`).toBe(keepConfirm(ask, extra).label);
+    }
+    expect(groupButtonSize(look, { bytes: 2 * MB, atLeast: false })).toBe('3.7 MB');
+    // No recordings to fetch: the list's size alone, and none where nothing would come.
+    const noRecordings = groupLook(none, { ...online, cost: { bytes: 0, files: 0 } });
+    expect(groupButtonSize(noRecordings, { bytes: 2 * MB, atLeast: false })).toBe('2 MB');
+    expect(groupButtonSize(noRecordings, { bytes: 0, atLeast: false })).toBeNull();
+    // A size the device could not work out counts as none, as the sheet counts it.
+    expect(groupButtonSize(groupLook(none, online), { bytes: 2 * MB, atLeast: false })).toBe('2 MB');
+    // Until both are worked out there is no size, rather than one that grows under a thumb.
+    expect(groupButtonSize(look, null)).toBeNull();
+    expect(groupButtonSize(groupLook(none, { ...online, sizing: true }), { bytes: 2 * MB, atLeast: false })).toBeNull();
+    // Short of room, the button still says what the download comes to.
+    expect(groupButtonSize(groupLook(none, { ...online, cost: { bytes: 900 * MB }, room: 300 * MB }), { bytes: 2 * MB, atLeast: false })).toBe('902 MB');
+    // Nothing to download, or none offered: no size.
+    expect(groupButtonSize(groupLook(all([{ ready: true }, { ready: true }, { ready: true }]), online), { bytes: 2 * MB, atLeast: false })).toBeNull();
+    expect(groupButtonSize(groupLook(none, { ...online, offline: true }), { bytes: 2 * MB, atLeast: false })).toBeNull();
   });
 
   // Carl, 2026-12-02: while his own passages came down, a tap on Download took seconds to open the sheet, since it asked

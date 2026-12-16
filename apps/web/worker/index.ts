@@ -31,6 +31,7 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { mergeChecksDeps } from './mergeChecks';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -218,9 +219,9 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to ten
-    // batches of those with no size yet, each file they name without a size looked up in the file store, and how
-    // many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
+    // How much each library document brings with it, for a download's sizes (server/librarySizes.ts): up to
+    // `RUN_BATCHES` batches of those with no size yet, each file they name without a size looked up in the file
+    // store, and how many are left. A count that fails says -1 and fails nothing: the sizes are kept all the same.
     const sizes = sizeLibraryRun(serviceClient(env), { head: async (key) => (await env.BLOBS.head(key))?.size }).then(async (r) => {
       n.documentsSized = r.sized;
       n.sizeLookups = r.lookups;
@@ -369,6 +370,9 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
+    // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
+    // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+    mergeChecks: mergeChecksDeps(env, github),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });

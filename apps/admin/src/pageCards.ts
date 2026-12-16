@@ -178,6 +178,8 @@ function lineCard(a, group) {
           shown && fixProof(shown) ? [fixProof(shown).label, fixProof(shown).html] : ['Fix', ''],
           // The cause is not proven yet: what Claude does next, and when, leads (pageIssues.ts planLine).
           // With a fix of Claude's: what it changes for the people first (pageIssues.ts fixWords).
+          // What the after-merge check found for the line's issue (pageMergeChecks.ts).
+          ...(issue && mergeCheckLine(issue) ? [mergeCheckLine(issue)] : []),
           ['Next', (record && !record.pr && planGoing(record) ? planLine(record.plan) : '') + (n ? '<p class="inext">' + esc(n) + '</p>' : '') + (fixed && shown ? fixWords(shown) : '') + (fixed ? (n ? '<small class="muted">' + fixed + '</small>' : '<p>' + fixed + '</p>') : row && row.solution ? (n ? '<small class="muted">' : '<p>') + esc(row.solution) + (n ? '</small>' : '</p>') : '')]
         ],
         bar: side,

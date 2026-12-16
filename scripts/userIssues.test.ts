@@ -9,7 +9,7 @@ import {
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, MOMENT_READS, savedRead, saveLogs,
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
-  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims
+  lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
@@ -18,6 +18,7 @@ import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
+import * as plan from './user-issues-plan.mjs';
 
 /** The script around Claude in the watch for user issues (decisions.md 202). */
 
@@ -608,6 +609,18 @@ describe('when the cause is not proven yet', () => {
     expect(orderToTake(order, ['LAN-9'])).toEqual({ take: ['LAN-3', 'LAN-1'], handed: ['LAN-1'] });
     expect(orderToTake(order, ['LAN-3'])).toEqual({ take: ['LAN-1', 'LAN-2'], handed: ['LAN-1'] });
     expect(orderToTake(null, [])).toEqual({ take: [], handed: [] });
+    // The strategist's plan: one issue of a group and one of an area in a run, and none of a group while another of it is in work.
+    const planned = [
+      { issue: 'LAN-5', from: 'untried', group: 0, lead: true, area: 'Sync', with: ['LAN-6'] },
+      { issue: 'LAN-6', from: 'untried', group: 0, lead: false, area: 'Sync', with: ['LAN-5'] },
+      { issue: 'LAN-7', from: 'untried', group: 1, lead: true, area: 'sync', with: [] },
+      { issue: 'LAN-8', from: 'untried', group: 2, lead: false, area: 'review', with: ['LAN-20'], held: true },
+      { issue: 'LAN-10', from: 'research', group: 3, lead: true, area: 'recording', with: [] },
+      { issue: 'LAN-11', from: 'untried', group: null, lead: null, area: null, with: null }
+    ];
+    expect(orderToTake(planned, []).take).toEqual(['LAN-5', 'LAN-10', 'LAN-11']);
+    // An issue this run takes already holds its group and its area.
+    expect(orderToTake(planned, ['LAN-6']).take).toEqual(['LAN-10', 'LAN-11']);
     expect(FIX_MAX).toBe(3);
     expect(whyInOrder(order[1])).toBe('No priority · 40 people · 2 kinds · 3 places with the same mistake · 90 times');
     expect(whyInOrder(order[0])).toBe('Urgent · 1 person · 1 kind · 1 time');
@@ -1397,5 +1410,82 @@ describe('issues other agents found (docs/agent-team.md "Issues other agents fou
   it('runs the step that adds them, also when nothing else is new', () => {
     const wf = readFileSync('.github/workflows/user-issues.yml', 'utf8');
     expect(wf).toContain("(steps.watch.outputs.others != '' && steps.watch.outputs.others != '0')");
+  });
+});
+
+describe('the strategist\'s plan (docs/agent-team.md "The strategist\'s plan")', () => {
+  const order = [
+    { issue: 'LAN-12', from: 'untried', priority: 2, people: 4, kinds: 2, times: 30, places: 0 },
+    { issue: 'LAN-15', from: 'research', priority: 0, people: 0, kinds: 1, times: 0, places: 3 },
+    { issue: 'LAN-20', from: 'untried', priority: 0, people: 1, kinds: 1, times: 2, places: 0 }
+  ];
+  const linear = [
+    { identifier: 'LAN-12', title: 'Translators lose recordings after an update', description: 'A translator records offline. Mail a@b.org.\n>>> Agent notes\nsecret' },
+    { identifier: 'LAN-15', title: 'The same save path in two screens', description: '' }
+  ];
+  const H = 3_600_000;
+
+  it('asks for a plan only when issues wait that the plan does not have, at most every 2 hours, or when it is a day old', () => {
+    const now = Date.parse('2026-12-16T12:00:00Z');
+    expect(plan.needsPlan({ plan: null, order: order.slice(0, 1), now }).yes).toBe(false);
+    expect(plan.needsPlan({ plan: null, order, now }).yes).toBe(true);
+    const fresh = { at: new Date(now - H).toISOString(), groups: [{ issues: ['LAN-12', 'LAN-15'], lead: 'LAN-12' }] };
+    expect(plan.needsPlan({ plan: fresh, order, now })).toEqual({ yes: false, why: '1 issue waits for the next plan' });
+    expect(plan.needsPlan({ plan: { ...fresh, at: new Date(now - 3 * H).toISOString() }, order, now }).yes).toBe(true);
+    expect(plan.needsPlan({ plan: { ...fresh, groups: [{ issues: ['LAN-12', 'LAN-15', 'LAN-20'], lead: 'LAN-12' }] }, order, now }).yes).toBe(false);
+    expect(plan.needsPlan({ plan: { ...fresh, at: new Date(now - 25 * H).toISOString(), groups: [{ issues: ['LAN-12', 'LAN-15', 'LAN-20'], lead: 'LAN-12' }] }, order, now }).yes).toBe(true);
+  });
+
+  it('reads titles, the first lines of the cards and the order\'s facts, with no address and no part for agents', () => {
+    const input = plan.planInput(order, linear);
+    expect(input).toContain('LAN-12 · never tried · high · 4 people · 2 kinds of failure · 30 times');
+    expect(input).toContain('title: Translators lose recordings after an update');
+    expect(input).not.toContain('a@b.org');
+    expect(input).not.toContain('secret');
+    expect(plan.planPrompt(input)).toContain(`<issues>\n${input}\n</issues>`);
+  });
+
+  it('keeps only issues it read, each in one group, the lead first, and plain lines', () => {
+    const answer = 'Here is the plan.\n{"headline": "One sync fix closes two issues.", "groups": [' +
+      '{"issues": ["LAN-15", "LAN-12", "LAN-99"], "lead": "LAN-12", "area": "sync", "cause": "Two screens save a recording in two ways.", "why": "Translators lose recordings, and one fix closes 2 issues."},' +
+      '{"issues": ["LAN-12"], "lead": "LAN-12", "area": "x", "cause": "The function save_twice() runs twice.", "why": null}]}';
+    const got = plan.readPlan(answer, order)!;
+    expect(got.groups[0]).toEqual({ issues: ['LAN-12', 'LAN-15'], lead: 'LAN-12', area: 'sync', cause: 'Two screens save a recording in two ways.', why: 'Translators lose recordings, and one fix closes 2 issues.' });
+    // LAN-20 was left out: a group of its own at the end. The second group named only an issue of the first.
+    expect(got.groups[1]).toEqual({ issues: ['LAN-20'], lead: 'LAN-20', area: null, cause: null, why: null });
+    expect(got.groups).toHaveLength(2);
+    expect(got.count).toBe(3);
+    expect(plan.readPlan('no plan', order)).toBeNull();
+    const coded = plan.readPlan('{"groups": [{"issues": ["LAN-12"], "lead": "LAN-12", "cause": "The function save_twice() runs twice."}]}', order)!;
+    expect(coded.groups[0]!.cause).toBeNull();
+  });
+
+  it('hands the manager the open others of its group, with their titles, and nothing when Linear cannot be read', async () => {
+    const group = { lead: 'LAN-12', others: ['LAN-15', 'LAN-20', 'not an id'], area: 'uploads', cause: 'The upload stops at 50 MB.', at: '2026-12-16T00:00:00Z' };
+    const read = async (ids: string[]) => {
+      expect(ids).toEqual(['LAN-15', 'LAN-20']);
+      return [{ identifier: 'LAN-15', title: 'Upload stops for a@b.org', state: { name: 'Todo', type: 'unstarted' } }, { identifier: 'LAN-20', title: 'Done one', state: { name: 'Done', type: 'completed' } }];
+    };
+    expect(await groupFor(group, read)).toEqual({ lead: 'LAN-12', area: 'uploads', guess: 'The upload stops at 50 MB.', others: [{ identifier: 'LAN-15', title: 'Upload stops for [address]' }] });
+    expect(await groupFor(group, async () => { throw new Error('down'); })).toBeNull();
+    expect(await groupFor(null, read)).toBeNull();
+    expect(await groupFor({ ...group, others: ['LAN-20'] }, async () => [{ identifier: 'LAN-20', title: 'x', state: { type: 'completed' } }])).toBeNull();
+  });
+
+  it('calls Claude with no tools, no settings and no MCP servers', () => {
+    const args = plan.planArgs();
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).toContain('--strict-mcp-config');
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('');
+    expect(plan.planSummary(null)).toBe('No plan: the order of before.');
+  });
+
+  it('runs once the order is read, after the fix jobs are named, with the team\'s token', () => {
+    const wf = readFileSync('.github/workflows/user-issues.yml', 'utf8');
+    const step = wf.split('\n      - ').find((s) => s.startsWith('name: The strategist plans the issues that wait'))!;
+    expect(step).toContain('user-issues.mjs" strategy .user-issues');
+    expect(step).toContain('CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}');
+    expect(step).toContain('continue-on-error: true');
+    expect(step).not.toContain('LINEAR_API_KEY');
   });
 });
