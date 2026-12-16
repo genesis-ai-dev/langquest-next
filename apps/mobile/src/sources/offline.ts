@@ -428,9 +428,10 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     await AsyncStorage.setItem(key, text).catch(() => undefined);
   };
 
-  // A Bible's recordings removed from what this person keeps, or a book let go: the chapters this language wanted
-  // before and no passage of it wants now are freed, unless another language on this phone wants them. Only once
-  // every passage's wants are known and the language has counted what it keeps: a pass before that knows too little.
+  // A Bible's recordings removed from what this person keeps (never a book let go: `askToFree`): the chapters this
+  // language wanted before and no passage of it wants now are freed, unless another language on this phone wants them.
+  // Only once every passage's wants are known and the language has counted what it keeps: a pass before that knows too
+  // little.
   const mineKey = wantsKey(language.orgId, languageId);
   /** The chapters a language's record says it wanted. */
   const wantedIn = async (k: string): Promise<string[]> => {

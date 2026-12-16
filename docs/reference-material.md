@@ -359,7 +359,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   under it. A wide screen always shows it
   (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
-  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  `keysToFree`); nothing is freed unasked. Stop keeping, a book's or a
+  passage's, asks nothing: what it lets go, Bible recordings too, stays
+  until the device needs room, as its sheet says. Freeing them there made a
+  book downloaded again fetch its Bible audio again (Carl, 2026-12-16).
+  Guide files and videos that no
   kept passage needs are cleared by the rule they already had
   (`docs/blobs.md`, Cache eviction).
 - **Sync and offline** shows the remembered choice and changes it

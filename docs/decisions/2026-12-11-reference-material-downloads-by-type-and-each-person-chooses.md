@@ -88,3 +88,14 @@ type split that the table cannot express; admins ask to force a type onto
 every phone (then "always" comes back for that type); or a publisher asks
 that its files not pass between phones (then that item says it may be kept
 and not passed on, as Bible Brain's do).
+
+Amended (2026-12-16, Carl Sauder): Stop keeping frees nothing at the tap,
+Bible recordings included. As built, Stop keeping (a book's or a passage's)
+asked the sources to free the Bible recordings no kept passage wanted, as
+taking an item out of a kept book's list does. So a passage let go and
+downloaded again fetched its Bible audio again every time, while its other
+files stayed. That went against
+`2026-11-20-a-book-has-its-own-download-button.md` (amended 2026-11-23),
+where Carl chose that Stop keeping deletes nothing at the tap and its sheet
+says what it lets go is cleared when the device needs room. Only taking an
+item or type out of what is kept frees its recordings now.

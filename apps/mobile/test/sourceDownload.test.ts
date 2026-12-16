@@ -379,6 +379,25 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(store.removed).toEqual([]);
   });
 
+  // Carl, 2026-12-16: a passage let go and downloaded again fetched its Bible's recordings again every time, as Stop
+  // keeping asked them freed. It asks nothing now: they go when the device needs room, as its sheet says.
+  it('a book let go keeps its recordings until room is needed, and downloading it again fetches none', async () => {
+    serveAll();
+    const { store } = await run();
+    const kept = (units: string[]) => ({ ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(units) } });
+    let o = await offline();
+    expect(await o.pass(kept([]) as never, org as never, session as never)).toBe('done');
+    expect(Object.keys(index())).toHaveLength(2);
+    expect(store.removed).toEqual([]);
+    // Nothing can be downloaded now: what the book takes is all here.
+    fake.served.clear();
+    o = await offline();
+    const r = await import('../src/sync/referenceCounts');
+    expect(await o.pass(kept([ONE, BOTH]) as never, org as never, session as never)).toBe('done');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    expect(r.referenceComing(BOTH)).toBe(false);
+  });
+
   it('another language on this phone that still wants a chapter keeps it', async () => {
     serveAll();
     const { store } = await run();
