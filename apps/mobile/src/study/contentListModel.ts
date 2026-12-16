@@ -346,9 +346,15 @@ const TYPES_OF: Record<AskedItem['kind'], readonly ContentTypeId[]> = { source: 
  * type an item has nothing of is left out, except the type an item is
  * (a Bible is Bible text even while nothing of it is left to fetch). `about`:
  * by document, the types whose size is the server's average (heldSizeModel.ts).
+ * `named`: by document on this phone, every file the passages take, here or
+ * not (`sizesToFetch`): a type whose files are all here is still one the item
+ * has, so its row says it is on this device and can be turned off. Before, a
+ * kept book's "What it includes" dropped Bible audio and Videos once they had
+ * come, and listed less than its download had (Carl, 2026-12-16).
  */
 export function listParts(
-  items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, bibleBrain: BibleBrainSide = {}, about: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+  items: readonly AskedItem[], sizes: ReadonlyMap<string, DocumentSize | null>, bibleBrain: BibleBrainSide = {}, about: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  named: ReadonlyMap<string, DocumentSize> = new Map()
 ): ListPart[] {
   const out: ListPart[] = [];
   for (const item of items) {
@@ -384,6 +390,14 @@ export function listParts(
     }
     const known = item.docs.every((d) => sizes.get(d.hash));
     const total = Object.fromEntries(CONTENT_TYPES.map((t) => [t.id, { bytes: 0, files: 0, unsized: 0 }])) as Record<ContentTypeId, TypeSize>;
+    // The types the item has files of on this phone or still to fetch, whichever.
+    const holds = new Set<ContentTypeId>();
+    for (const d of item.docs) {
+      const whole = named.get(d.hash);
+      if (!whole) continue;
+      const part = sizeByType([whole], d.chapters ? new Set(d.chapters) : undefined);
+      for (const t of CONTENT_TYPES) if (part[t.id].files > 0) holds.add(t.id);
+    }
     for (const d of item.docs) {
       const size = sizes.get(d.hash);
       if (!size) continue;
@@ -399,7 +413,7 @@ export function listParts(
       const has = size.bytes > 0 || size.files > 0;
       // A file of a document on this phone that the document gives no size: the server's average (heldSizeModel.ts).
       const estimated = size.bytes > 0 && item.docs.some((d) => about.get(d.hash)?.has(type));
-      if (type === own || has) {
+      if (type === own || has || holds.has(type)) {
         out.push({ type, itemId: item.itemId, name: item.name, size: known ? size : has ? { ...size, unsized: size.unsized + 1 } : null, ...(estimated ? { about: true as const } : {}) });
       }
     }
