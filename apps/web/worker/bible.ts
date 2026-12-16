@@ -85,6 +85,27 @@ export interface BibleDeps {
    * is not our server being slow.
    */
   upstream?: () => void;
+  /**
+   * Our own verse timings for Bible Brain recordings FCBH has none for, made by the batch run of fia-align
+   * (timingJobs.ts, docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md): the
+   * `/timestamps` route answers them in FCBH's shape when FCBH has none, and a Bible's `timestamps` says so.
+   */
+  ownTimings?: OwnTimings;
+}
+
+/** Our timings, as the database holds them (`bible_brain_timing`, `bible_brain_timed_filesets`). */
+export interface OwnTimings {
+  /** A chapter's passing `timing@1` document, or null. */
+  chapter(fileset: string, book: string, chapter: number): Promise<{ introEndMs?: number; segments?: { verseStart: number; startMs: number }[] } | null>;
+  /** Every recording whose jobs ended with passing chapters. */
+  filesets(): Promise<string[]>;
+}
+
+/** A `timing@1` document's verse starts in FCBH's shape: a verse `0` row for the heading, then each segment's start. */
+export function rowsOfTiming(doc: { introEndMs?: number; segments?: { verseStart: number; startMs: number }[] } | null): { verse: number; seconds: number }[] | null {
+  const segments = (doc?.segments ?? []).filter((s) => Number.isInteger(s.verseStart) && s.verseStart > 0 && Number.isFinite(s.startMs));
+  if (!segments.length) return null;
+  return [{ verse: 0, seconds: 0 }, ...segments.map((s) => ({ verse: s.verseStart, seconds: Math.round(s.startMs) / 1000 }))];
 }
 
 /** One fileset as FCBH lists it under a Bible. */
@@ -501,9 +522,12 @@ class BibleBrain {
   private timestamped(): Promise<string[]> {
     return this.cached('timestamped', DAY, async () => {
       const r = await this.dbp('/timestamps');
-      if (r.status !== 200) return [];
+      const own = this.deps.ownTimings ? await this.deps.ownTimings.filesets().catch(() => []) : [];
+      if (r.status !== 200) return own;
       const list = Array.isArray(r.body) ? r.body : arr((r.body as { data?: unknown })?.data);
-      return (list as unknown[]).map((x) => (typeof x === 'string' ? x : (x as { fileset_id?: unknown })?.fileset_id)).filter((x): x is string => typeof x === 'string');
+      const fcbh = (list as unknown[]).map((x) => (typeof x === 'string' ? x : (x as { fileset_id?: unknown })?.fileset_id)).filter((x): x is string => typeof x === 'string');
+      // Ours too: a Bible our batch run timed has verse timings as much as one FCBH timed.
+      return [...new Set([...fcbh, ...own])];
     });
   }
 
@@ -627,14 +651,16 @@ class BibleBrain {
   private timestamps(fileset: string, book: string, chapter: number) {
     return this.cached(`timestamps/${fileset}/${book}/${chapter}`, DAY, async () => {
       const r = await this.dbp(`/timestamps/${encodeURIComponent(fileset)}/${book}/${chapter}`);
-      if (r.status === 404) return null;
+      // FCBH has none: ours, when the batch run timed the chapter and it passed its check.
+      const own = async () => (this.deps.ownTimings ? rowsOfTiming(await this.deps.ownTimings.chapter(fileset, book, chapter)) : null);
+      if (r.status === 404) return own();
       if (r.status !== 200) throw upstreamFailed();
       const rows = arr((r.body as { data?: unknown })?.data).flatMap((x) => {
         const verse = Number(x['verse_start']);
         const seconds = Number(x['timestamp']);
         return Number.isInteger(verse) && Number.isFinite(seconds) ? [{ verse, seconds }] : [];
       });
-      return rows.length ? rows : null;
+      return rows.length ? rows : own();
     });
   }
 

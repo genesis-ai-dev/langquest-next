@@ -1,25 +1,142 @@
+# Verse timings for every Bible Brain recording FCBH has none for
+# (docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md,
+# docs/reference-material.md "Timing jobs").
+#
+# - plan (each Monday, and by hand): scripts/timings-plan.ts lists the
+#   untimed recordings /download lets our key keep and queues a job for each
+#   (one per New Testament, four per Old) through the app Worker's
+#   /api/timing-jobs. The queue skips what it has, so a run only adds new
+#   Bibles.
+# - align (each hour while jobs wait, and by hand): up to TIMINGS_RUNNERS
+#   aligners (a repository variable, 16 when unset) each claim jobs and time
+#   them with fia-align (genesis-ai-dev/fia, read with LangQuest's GitHub
+#   App), saving each chapter as it is made. Near five and a half hours an
+#   aligner lets go of its job and the next run goes on. Each aligner slot
+#   runs one at a time, so an hourly run only starts the slots that are free.
+# - proof (by hand): fia-align on chapters FCBH timed, compared verse by
+#   verse with FCBH's timestamps, and on some untimed ones; nothing is
+#   written anywhere but the run's artifact.
+#
+# It holds no production key (scripts/workflows.test.ts): the queue is reached
+# only through the Worker, which lets in this workflow on main by its OIDC
+# token. It holds the Bible Brain key the app uses, so calls are paced. A late
+# or dropped run only makes the timings later.
 name: timings
 
 on:
   push:
     branches: [claude/project-thread-dbgljs]
-    paths: [.github/workflows/timings.yml, scripts/timings/**]
+    paths: [.github/workflows/timings.yml, scripts/timings/**, .github/actions/fia-align/**]
+  schedule:
+    - cron: '17 * * * *'
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'plan, align or proof'
+        required: true
+        default: align
+      args:
+        description: 'More arguments for the plan, such as: --only ENGBER,PORBBS --limit 5'
+        required: false
+        default: ''
+      runners:
+        description: 'How many aligners at once (empty: TIMINGS_RUNNERS or 16)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
+env:
+  RUNNERS: ${{ inputs.runners || vars.TIMINGS_RUNNERS || '16' }}
+
 jobs:
-  proof:
+  plan:
+    if: github.event.schedule == '41 4 * * 1' || inputs.what == 'plan'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # id-token: the app Worker's /api/timing-jobs lets this workflow in by it.
+      id-token: write
+    concurrency:
+      group: timings-plan
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: self
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Queue a job for each untimed recording
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          ARGS: ${{ inputs.args }}
+        run: npx tsx scripts/timings-plan.ts --out plan.json $ARGS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: plan
+          path: plan.json
+          if-no-files-found: ignore
+
+  # How many jobs wait: no aligner starts for an empty queue.
+  waiting:
+    if: github.event.schedule == '17 * * * *' || inputs.what == 'align'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      runners: ${{ steps.n.outputs.runners }}
+    steps:
+      # The aligners read fia-align's private repository with LangQuest's GitHub App: without that, none starts.
+      - id: fia
+        continue-on-error: true
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-      - run: echo "LangQuest's GitHub App is ${{ steps.self.outputs.app-slug }}" >> "$GITHUB_STEP_SUMMARY"
+          owner: genesis-ai-dev
+          repositories: fia
+          permission-contents: read
+      - id: n
+        env:
+          FIA: ${{ steps.fia.outcome }}
+        run: |
+          token=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fnext.langquest.org%2Fapi%2Ftiming-jobs" | jq -r .value)
+          status=$(curl -sf -H "Authorization: Bearer $token" https://next.langquest.org/api/timing-jobs)
+          echo "$status" | jq .
+          waiting=$(echo "$status" | jq '(.waiting // 0) + (.running // 0)')
+          n=$(( waiting < RUNNERS ? waiting : RUNNERS ))
+          if [ "$FIA" != success ] && [ "$n" -gt 0 ]; then
+            echo "::warning title=Needs you%3A fia access::$waiting timing jobs wait, but LangQuest's GitHub App (langquest-release-branches) cannot read genesis-ai-dev/fia. Add fia to the app's repository access."
+            n=0
+          fi
+          echo "runners=$(jq -cn --argjson n "$n" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+          echo "Jobs waiting or running: $waiting. Aligner slots this run: $n. $(echo "$status" | jq -c .)" >> "$GITHUB_STEP_SUMMARY"
+
+  align:
+    needs: waiting
+    if: needs.waiting.outputs.runners != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      id-token: write
+    # One aligner per slot at a time: a slot still running keeps the next run's
+    # aligner waiting, and only the newest waits.
+    concurrency:
+      group: timings-align-${{ matrix.runner }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.waiting.outputs.runners) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -34,23 +151,41 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           path: fia
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/torch/hub/checkpoints
-          key: mms-fa-20ef12963ab4924b
-      - name: Install fia-align (CPU torch, uroman)
-        run: |
-          python3 -m venv ~/aligner
-          ~/aligner/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
-          ~/aligner/bin/pip install -q "./fia[uroman]"
-          sudo apt-get install -y -qq ffmpeg > /dev/null
-          nproc; ~/aligner/bin/python -c "import torch; print(torch.__version__, torch.get_num_threads())"
-      - name: Prove the aligner against FCBH's timestamps
+      - uses: ./.github/actions/fia-align
+      - name: Time the jobs that wait
         env:
           BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
-        run: ~/aligner/bin/python scripts/timings/proof.py scripts/timings/proof-untimed.json
+          SLOT: ${{ matrix.runner }}
+        run: ~/aligner/bin/python -I scripts/timings/runner.py --minutes 320 --name "$SLOT"
+
+  proof:
+    if: inputs.what == 'proof' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: genesis-ai-dev
+          repositories: fia
+          permission-contents: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: genesis-ai-dev/fia
+          token: ${{ steps.token.outputs.token }}
+          path: fia
+          persist-credentials: false
+      - uses: ./.github/actions/fia-align
+      - name: Compare fia-align with FCBH's timestamps, and try untimed recordings
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+        run: ~/aligner/bin/python -I scripts/timings/proof.py scripts/timings/proof-untimed.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: proof
           path: proof
+          if-no-files-found: ignore

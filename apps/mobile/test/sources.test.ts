@@ -276,6 +276,26 @@ describe('BibleBrainClient', () => {
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
   });
 
+  it('asks again a week after a chapter had no verse timings, since the batch run may have made some', async () => {
+    let now = 0;
+    const cache = memoryCache();
+    const none = fakeWorker({ 'timestamps/X/MRK/1': { status: 404, body: { error: 'none' } } });
+    expect(await new BibleBrainClient(server(none.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    const rows = [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 3.2 }];
+    const timed = fakeWorker({ 'timestamps/X/MRK/1': { status: 200, body: { rows } } });
+    // Within the week: "none" as kept, no request.
+    now = 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    expect(timed.calls).toHaveLength(0);
+    // Offline a week later: still none, no error.
+    now = 8 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    // Connected: the new timings, kept for good.
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
+    now = 100 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
+  });
+
   it('a body that stops coming is no connection, not a bad answer', async () => {
     // The app's time limit stops a body that stops coming (`answerWithin`) with "Network request failed".
     const f = (async () => {

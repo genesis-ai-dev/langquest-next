@@ -581,7 +581,7 @@ organization), JSON. `503 {"error"}` when the Worker has no
 | `/api/bible/bibles/:bibleId` | `{ bible: BibleDetail }` |
 | `/api/bible/text/:filesetId/:book/:chapter` | `{ verses: [[verseStart, verseEnd, text], …] }` |
 | `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`) |
-| `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`, 404 when FCBH has none |
+| `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`: FCBH's, or when FCBH has none, the passing chapter LangQuest's batch run made ("Timing jobs", below); 404 when neither has one |
 | `/api/bible/file/:filesetId/:book/:chapter` | the MP3 itself, for a browser to keep (decisions.md 201): only when `/download` allows the fileset (403 otherwise), streamed through and never cached |
 | `/api/bible/sizes/audio/:filesetId/:book` | `{ chapters: [{ chapter, bytes }] }`: each chapter's recording size, the first file FCBH's `/download/{fileset}/{book}` lists for it (one call, kept a week); a file with no size is left out. 403 when `/download` refuses the fileset, 404 when it has nothing of the book |
 | `/api/bible/sizes/text/:filesetId/:book` | `{ sample: { chapter, verses, bytes } }`: the book's first chapter as the `text` route answers it, in UTF-8 bytes, and its verses, for a list to say each chapter's size about |
@@ -642,6 +642,39 @@ with `check.ok` from its proportion test. An admin's app then publishes the
 passing ones (`timing_job_results`): each becomes a `timing@1` in the
 library, its book's `sourceBook@1` gets the hash, and the source item gets a
 new version, so subscribers follow it like any other update.
+
+### The batch run
+
+Every Bible Brain recording FCBH has no timestamps for is timed by a batch
+run in GitHub Actions (`.github/workflows/timings.yml`,
+docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
+
+- **Plan** (each Monday, and by hand): `scripts/timings-plan.ts` reads every
+  Bible, picks its recordings as the Worker does (`chooseFilesets`), leaves
+  out those FCBH timed and those `/download/list` does not allow for our
+  key, and queues one job for each New Testament and four for each Old
+  (`scripts/timingsPlan.ts`, groups of about 250 chapters), New Testaments
+  first. A batch job is LangQuest's (`org_id` `langquest`, item
+  `biblebrain.<bibleId>`, asked by `timings-batch`); one for LangQuest's own
+  editions (`langquest.source.*`) also publishes into that item, as above.
+  The queue never takes the same recording and books twice
+  (`timing_jobs_add_batch`).
+- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+  run `scripts/timings/runner.py` with fia-align. Each claims a job (a
+  person's request first), saves each chapter's `timing@1` as it is made
+  (`timing_job_save`), and ends the job; near its time limit it lets go
+  (`timing_job_release`), and the next run's claim gets the chapters saved
+  so far and goes on. Bible Brain calls are paced, three seconds apart for
+  each runner, since the app shares the key.
+- **Door**: the runs reach the queue only through the Worker's
+  `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
+  `timings.yml` on main by its OIDC token; GitHub holds no production key.
+  `GET` says how far the queue is (`timing_batch_status`).
+- **Phones**: the Worker's `/timestamps` route answers our passing chapters
+  in FCBH's shape when FCBH has none (`bible_brain_timing`), and a Bible's
+  `timestamps` is true for a recording whose jobs all ended
+  (`bible_brain_timed_filesets`). A phone keeps the answer like FCBH's, and
+  asks again a week after a chapter had none (`bibleBrain.ts`).
 
 ## Guide editor
 
