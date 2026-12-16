@@ -1112,6 +1112,30 @@ fixes the issue, for the developer who reviews it; `tests` (at most 1000)
 which test shows it. The script cuts longer ones and takes out any email
 address.
 
+### When the issue is in a group of the strategist's plan
+
+When `.user-issues/issue.json` has `group`, the strategist put this issue in
+a group with other open issues (docs/agent-team.md "The strategist's
+plan"). `group.others` names each other issue and its title; `group.guess`
+is the strategist's guess of the shared cause, from titles only; `group.lead`
+is the issue it thought to fix first. The guess is not a proof.
+
+1. Prove the cause of this issue first, as always.
+2. Then read each other issue (`node /srv/agent/tools/linear.mjs`, its
+   kinds, production reads). Say for each whether your change takes its
+   problem away too, and how you know: the same failing line, the same
+   records, the same test.
+3. Write it in `summary` for the developer. Name the id only of an issue
+   your change fixes, with the proof: "Also fixes LAN-12: the same upload
+   stops at the same line." The pull request carries `summary`, and the ops
+   dashboard reads every id in it as fixed. So name any other issue by its
+   title, never its id: "Not the issue 'Sound plays late on iPhone': its
+   failure is in another screen", or "Not proven for ...", when you could
+   not check it.
+4. Never name another issue as fixed without that proof, and never widen
+   your change to fix a different cause. That issue comes to the fix team
+   in its own turn.
+
 ### When a developer claimed the issue
 
 When `.user-issues/issue.json` has `claimed: true`, a developer of the team
