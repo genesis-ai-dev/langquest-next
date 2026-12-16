@@ -63,3 +63,12 @@ issue's name on the timeline now starts with a pill of its state now, in the
 card pill's words and the bar's colour, and the arrow at an open bar's end
 has that colour. The name stays at the left of the screen while its bar goes
 on there, so the state shows at every zoom. The bars are as they were.
+
+Amended (2026-12-16, Caleb Koster): Caleb asked for a way to find an issue
+from the timeline. A find box now sits over the timeline. While it holds a
+word, the timeline shows only the issues whose LAN number, title or card has
+every word typed, from every tab, and the box says how many it found. A
+search finds an issue in any state, so a closed issue shows while the open
+tab is chosen. When no issue found is on the screen, the timeline moves to the
+newest one; Enter opens the card when the search finds one issue. The tabs,
+the zoom and the bars are as they were.
