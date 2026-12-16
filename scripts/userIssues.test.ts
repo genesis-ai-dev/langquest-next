@@ -11,7 +11,7 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
@@ -730,6 +730,14 @@ describe('a draft fix for each new issue', () => {
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S' }))).not.toHaveProperty('card');
+    // An answer that proved the cause or the fix and changed nothing reaches the card too (2026-12-16, LAN-414).
+    const provedCard = { ...card, causeProof: 'A test fails one save, as the phone did.', proven: 'The test passes with the fix.' };
+    expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'fix' })).toMatchObject({ decision: 'merge', pr: 1101, card: { causeProof: provedCard.causeProof, proven: provedCard.proven } });
+    expect(provedRecord('LAN-9', { open: 1090 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'fix' })).toMatchObject({ decision: 'waits', reason: 'review', pr: 1090 });
+    expect(provedRecord('LAN-9', { open: 1100 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'decision' })).toMatchObject({ decision: 'waits', reason: 'decision', pr: 1100 });
+    expect(provedRecord('LAN-9', { merged: 1101 }, checkFix({ summary: 'S', card }))).toBeNull();
+    expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), ended: true })).toBeNull();
+    expect(provedRecord('LAN-9', {}, checkFix({ summary: 'S', card: provedCard }))).toBeNull();
     expect(checkFix({ summary: 'S', answer: ' I moved the wait.  \r\n\n\n\n1. Ask a@b.org ' }).answer).toBe('I moved the wait.\n\n1. Ask [address]');
     expect(checkFix({ summary: 'S', answer: 'x'.repeat(2000) }).answer).toHaveLength(FIX_LIMITS.answer);
     expect(checkFix({ noFix: 'Needs a store build.' }).noFix).toBe('Needs a store build.');
