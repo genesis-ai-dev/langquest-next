@@ -161,6 +161,9 @@ describe('the app Worker and support', () => {
     // The team's workflows wait for this dashboard's whole answer (LAN-328); a door that fails still warns.
     expect(workerAlerts(routeRows({ jobs_2xx: 100, jobs_lt1s: 40, jobs_lt10s: 50, jobs_over10s: 10 }))).toEqual([]);
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // The agent team's read gate waits on the provider it asks (LAN-327); its failures still warn, under its own name.
+    expect(workerAlerts(routeRows({ reads_2xx: 100, reads_lt1s: 40, reads_lt10s: 50, reads_over10s: 10 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ reads_2xx: 90, reads_5xx: 10 })).map((a) => a.watchKey)).toEqual(['worker:reads:5xx']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
     // The API's quick calls still warn when slow.

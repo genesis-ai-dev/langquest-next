@@ -15,7 +15,16 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  */
 type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
-  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'ops' | 'other';
+  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'reads' | 'ops' | 'other';
+
+/**
+ * The ops dashboard's read gate (apps/admin/src/read.ts, logs.ts): only the agent team and the team's
+ * CLAUDE_READ_TOKEN use it, never an admin's page. It answers 502 when an outside source it reads fails
+ * or times out (GitHub, App Store Connect). Counted in `ops`, those reads made that route grow from 21
+ * requests on 2026-12-12 to 2,800 on 2026-12-16, and gave every one of its 5 server errors that day: the
+ * watch read them as the dashboard failing for an admin (LAN-327).
+ */
+const READ_GATE = ['/ops/api/read'];
 
 /**
  * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
@@ -32,6 +41,7 @@ export function routeClass(method: string, path: string): RouteClass | null {
     if (method === 'GET' || method === 'HEAD') return 'blobs_get';
     return 'other';
   }
+  if (READ_GATE.some((door) => path === door || path.startsWith(door + '/'))) return 'reads';
   if (isOpsPath(path)) return 'ops';
   if (path.startsWith('/api/blob-urls/')) return 'blob_access';
   if (/^\/api\/orgs\/[^/]+\/reports$/.test(path)) return 'reports';
