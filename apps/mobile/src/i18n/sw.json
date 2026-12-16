@@ -3679,7 +3679,10 @@
       "lowResMap": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili.",
       "lowResFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Filamu hii bado haina nakala ndogo.",
       "lowResMapFilm": "Nakala zenye ubora mdogo, ili kuokoa data. Gusa ramani ili kuifungua kwa ukubwa kamili. Filamu hii bado haina nakala ndogo.",
-      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu."
+      "openFullSizeHelp": "Hufungua ramani kwa ukubwa kamili, nje ya programu.",
+      "zoomOpen": "Fungua {{title}} kwenye skrini nzima",
+      "zoomOpenHelp": "Hufungua picha kwenye skrini nzima. Bana kwa vidole viwili ili kukuza. Gusa mara mbili ili kukuza au kupunguza.",
+      "zoomCloseHelp": "Hufunga picha."
     },
     "glossary": {
       "sub": "Faharasa · {{source}}",
@@ -4796,9 +4799,10 @@
       "downloadButton": "Pakua",
       "downloadButtonSize": "Pakua · {{size}}",
       "keepTitle": "Pakua {{name}} kwa matumizi nje ya mtandao?",
-      "keepWhat_one": "Rekodi za kifungu {{count, number}}",
-      "keepWhat_other": "Rekodi za vifungu {{count, number}}",
-      "keepReference": "Nyenzo zake za marejeo huja pia. Ukubwa wake haujulikani hadi zifike.",
+      "keepWhat_one": "Rekodi za timu yako za kifungu {{count, number}}",
+      "keepWhat_other": "Rekodi za timu yako za vifungu {{count, number}}",
+      "keepButton": "Hifadhi kwa matumizi nje ya mtandao",
+      "keptToast": "{{name}} imehifadhiwa kwa matumizi nje ya mtandao. Rekodi mpya huja kadiri zinavyotengenezwa.",
       "keepRoom": "Kifaa hiki kina nafasi ya {{room}}.",
       "keepSizeUnknown": "Ukubwa wake haukuweza kuhesabiwa sasa.",
       "keepHereAlready": "Rekodi zake tayari ziko kwenye kifaa hiki.",
@@ -4837,12 +4841,6 @@
         "someStay_one": "Havihifadhiwi tena, isipokuwa kifungu {{count, number}} ambacho ni kazi yako.",
         "someStay_other": "Havihifadhiwi tena, isipokuwa vifungu {{count, number}} ambavyo ni kazi yako."
       }
-    },
-    "videos": {
-      "title": "Video",
-      "sub_one": "Video {{count, number}} · dakika {{minutes}}",
-      "sub_other": "Video {{count, number}} · dakika {{minutes}}",
-      "switchHelp": "Inapakua video pia. Kifaa hiki kinahifadhi chaguo lako. Video ambazo hazijapakuliwa zinacheza ukiwa na mtandao."
     },
     "room": {
       "free": "Kifaa hiki: {{room}} wazi",
@@ -7267,7 +7265,6 @@
       "termsLabel": "Fungua masharti ya matumizi ya Bible Brain",
       "chipLibrary": "maktaba",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Maandishi {{text}} · Sauti {{audio}}",
       "forwardHelp": "Huruka sekunde chache zinazofuata.",
       "termsHelp": "Hufungua masharti ya Faith Comes By Hearing ya kutumia Bible Brain.",
       "verseHelpPlays": "Hucheza kuanzia mstari huu."
@@ -7352,6 +7349,64 @@
       "previousChapterHelp": "Husoma na kucheza sura iliyotangulia.",
       "removeHelp": "Huiondoa kwenye Biblia zako kwenye kifaa hiki. Unaweza kuiongeza tena hapa.",
       "searchHelp": "Andika jina au msimbo wa lugha ili kupata Biblia zake."
+    },
+    "licence": {
+      "title": "Hakimiliki na leseni",
+      "publicDomain": "Mali ya umma",
+      "allRightsReserved": "Haki zote zimehifadhiwa",
+      "textOwner": "Maandishi {{owner}}",
+      "audioOwner": "Sauti {{owner}}",
+      "bothOwner": "Maandishi na sauti {{owner}}",
+      "read": "Soma leseni",
+      "readHelp": "Inafungua maandishi kamili ya leseni kwenye mtandao.",
+      "fromHelp": "Inafungua ukurasa ambapo mchapishaji anaishiriki.",
+      "fullNotice": "Taarifa kamili ya hakimiliki",
+      "hideNotice": "Ficha taarifa kamili",
+      "fullNoticeHelp": "Inaonyesha taarifa ya hakimiliki kama mchapishaji alivyoiandika.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Inaonyesha mmiliki ni nani na timu yako inaweza kufanya nini nayo.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Huru kutumia",
+          "means": "Hakuna mtu anayemiliki haki. Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote."
+        },
+        "cc0": {
+          "short": "Huru kutumia, bila masharti",
+          "means": "Mmiliki aliacha haki zake. Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote. Si lazima kumtaja mmiliki."
+        },
+        "by": {
+          "short": "Matumizi yoyote, ukimtaja mmiliki",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, kwa matumizi yoyote. Mtaje mmiliki kwa taarifa hii."
+        },
+        "bySa": {
+          "short": "Shiriki na badilisha, masharti yale yale",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki. Mtaje mmiliki kwa taarifa hii. Shiriki unachotengeneza kutokana nayo chini ya leseni hii hii."
+        },
+        "byNd": {
+          "short": "Shiriki bila kubadilisha",
+          "means": "Timu yako inaweza kuisoma, kuisikiliza na kuipitisha jinsi ilivyo, ukimtaja mmiliki. Usishiriki nakala zilizobadilishwa."
+        },
+        "byNc": {
+          "short": "Shiriki na badilisha, si kwa kuuza",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, ukimtaja mmiliki. Usiiuze."
+        },
+        "byNcSa": {
+          "short": "Shiriki na badilisha, si kwa kuuza, masharti yale yale",
+          "means": "Timu yako inaweza kuisoma, kuirekodi, kuibadilisha na kuishiriki, ukimtaja mmiliki. Usiiuze. Shiriki unachotengeneza kutokana nayo chini ya leseni hii hii."
+        },
+        "byNcNd": {
+          "short": "Shiriki bila kubadilisha, si kwa kuuza",
+          "means": "Timu yako inaweza kuisoma, kuisikiliza na kuipitisha jinsi ilivyo, ukimtaja mmiliki. Usiiuze. Usishiriki nakala zilizobadilishwa."
+        },
+        "allRightsReserved": {
+          "short": "Mmiliki anahifadhi haki zote",
+          "means": "Timu yako inaweza kuitumia ndani ya LangQuest. Muulize mmiliki kabla ya kuinakili au kuishiriki mahali pengine."
+        },
+        "bibleBrain": {
+          "short": "Imeshirikiwa kupitia Bible Brain",
+          "means": "Mmiliki anairuhusu Bible Brain kuishiriki. Timu yako inaweza kuisoma na kuisikiliza ndani ya LangQuest. Soma masharti ya Bible Brain kabla ya kuinakili au kuishiriki mahali pengine."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7937,8 +7992,6 @@
     "available": "Toleo jipya linapatikana",
     "update": "Sasisha",
     "updateHelp": "Hufungua ukurasa wa duka wa toleo jipya zaidi.",
-    "dismiss": "Funga",
-    "dismissHelp": "Huficha hili hadi toleo jipya zaidi litoke.",
     "required": "Tafadhali sasisha programu",
     "requiredSub": "Rekodi na mabadiliko yako bado yanaenda kwa timu yako. Hakuna jipya kutoka kwao litakalofika kwenye simu hii hadi usasishe.",
     "requiredBar": "Sasisha ili upate kazi ya timu yako",
@@ -8571,16 +8624,68 @@
     "other": "Lugha nyingine",
     "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   },
-  "videoDownloads": {
-    "section": "Video",
-    "title": "Video kwenye simu",
-    "person": "Kila mtu anachagua",
-    "personSub": "Imewashwa hadi mtu aizime",
-    "always": "Pakua kila wakati",
-    "alwaysSub": "Kila simu inapakua video za vifungu inavyohifadhi",
-    "never": "Usipakue kamwe",
-    "neverSub": "Video zinacheza tu ukiwa na mtandao",
-    "help": "Huchagua kama simu za timu zinapakua video pamoja na vifungu zinavyohifadhi.",
-    "saved": "Video kwenye simu: {{choice}}"
+  "contentTypes": {
+    "section": "Nje ya mtandao",
+    "title": "Simu zinaweza kupakua nini kwa matumizi nje ya mtandao",
+    "none": "Mtandaoni tu",
+    "helpOrg": "Hufungua aina za nyenzo za marejeo ambazo simu za lugha zote zinaweza kupakua kwa matumizi nje ya mtandao. Mtandaoni, watu wanaweza kufungua zote.",
+    "helpLanguage": "Hufungua aina za nyenzo za marejeo ambazo simu za timu hii zinaweza kupakua kwa matumizi nje ya mtandao. Mtandaoni, watu wanaweza kufungua zote.",
+    "subOrg": "Watu huchagua kati ya aina hizi wanapopakua kwa matumizi nje ya mtandao. Mtandaoni, kila aina bado hufunguka. Aina iliyozimwa hapa imezimwa katika lugha zote.",
+    "subLanguage": "Watu huchagua kati ya aina hizi wanapopakua kwa matumizi nje ya mtandao. Mtandaoni, kila aina bado hufunguka. Kuzima aina kunasimamisha upakuaji mpya; kilichopo kwenye simu kinabaki.",
+    "offByOrg": "Imezimwa na {{organization}}",
+    "lockedHelp": "Shirika limezima aina hii, kwa hiyo lugha haiwezi kuiwasha.",
+    "switchHelp": "Huruhusu simu kupakua aina hii kwa matumizi nje ya mtandao, au husimamisha upakuaji wake mpya. Kilichopo tayari kwenye simu kinabaki, na mtandaoni bado hufunguka.",
+    "savedOn": "{{type}}: simu zinaweza kupakua kwa matumizi nje ya mtandao",
+    "savedOff": "{{type}}: hakuna upakuaji mpya wa nje ya mtandao",
+    "name": {
+      "bibleText": "Maandishi ya Biblia",
+      "bibleAudio": "Sauti ya Biblia",
+      "guides": "Miongozo ya kujifunza",
+      "helps": "Maelezo na kamusi",
+      "videos": "Video"
+    },
+    "holds": {
+      "bibleText": "Biblia za kusoma",
+      "bibleAudio": "Biblia za kusikiliza",
+      "guides": "Miongozo pamoja na picha na rekodi zake",
+      "helps": "Maelezo ya kujifunza, maswali, kamusi na maneno muhimu",
+      "videos": "Video zilizo katika miongozo na kamusi"
+    }
+  },
+  "contentList": {
+    "title": "Nyenzo za marejeo za kujumuisha",
+    "working": "Inahesabu nini kingine kinaweza kuja…",
+    "none": "Vifungu hivi havina nyenzo za marejeo za kupakua.",
+    "onlineOnly": "Huchezwa mtandaoni tu",
+    "notThere": "Haipo kwenye simu ya {{name}}",
+    "partThere": "Simu ya {{name}} ina {{there}} kati ya {{size}}",
+    "needsConnection": "Inahitaji mtandao",
+    "here": "Kwenye kifaa hiki",
+    "unknown": "Ukubwa bado haujulikani",
+    "about": "Takriban {{size}}",
+    "each": {
+      "show": "Onyesha kila kimoja",
+      "hide": "Ficha kila kimoja",
+      "help": "Huonyesha kila kimoja na ukubwa wake na swichi yake, au huvikunja chini ya jumla."
+    },
+    "switchHelp": "Hujumuisha {{name}} kwenye upakuaji, au huiacha. Kifaa hiki hukumbuka chaguo lako.",
+    "allOff": "Upakuaji wako ujao pia utaanza na hivi vyote vimezimwa, na vifungu unavyofanyia kazi hupakuliwa na rekodi zake tu.",
+    "change": {
+      "button": "Kinajumuisha nini",
+      "help": "Hufungua orodha ya vitu ambavyo vifungu hivi huhifadhi kwenye kifaa hiki, ili kuongeza au kuondoa.",
+      "title": "{{name}} inajumuisha nini",
+      "body": "Unachowasha kinapakuliwa sasa. Unachozima hakihifadhiwi tena, na kifaa hiki kinaweza kukifuta.",
+      "saveHelp": "Huhifadhi orodha. Ulichoongeza kinapakuliwa, na ulichoondoa hakihifadhiwi tena.",
+      "saved": "Imehifadhiwa. Kifaa hiki kinasasisha kinachohifadhi."
+    },
+    "mine": {
+      "title": "Vinavyokuja na vifungu vyako",
+      "body": "Vifungu unavyofanyia kazi hupakuliwa kwa matumizi nje ya mtandao pamoja na: {{types}}.",
+      "bodyNone": "Vifungu unavyofanyia kazi hupakuliwa kwa matumizi nje ya mtandao na rekodi zake tu.",
+      "change": "Badilisha vinavyokuja",
+      "help": "Hufungua swichi za vitu vinavyopakuliwa kwa matumizi nje ya mtandao pamoja na vifungu unavyofanyia kazi.",
+      "sub": "Vifungu ulivyoombwa na vile ulivyovifanyia kazi hupakuliwa vyenyewe kwa matumizi nje ya mtandao. Huchukua vilivyowashwa hapa, na orodha ya upakuaji ujao huanzia hapa. Mtandaoni, vyote bado hufunguka.",
+      "note": "Kitabu ulichokwisha kupakua huhifadhi orodha yake. Ibadilishe kwenye kitabu."
+    }
   }
 }

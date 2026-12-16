@@ -1,3 +1,4 @@
+import type { DownloadParts, PartCount } from '../sync/bookDownloadModel';
 import type { KeptOffline } from '../sync/offlineText';
 
 /**
@@ -135,6 +136,48 @@ export function holdersOf(
   return out;
 }
 
+/** The rows of a download's sheet a library file counts in (sync/bookDownloadModel.ts): Bible text comes as documents, never as files. */
+export type LibraryPart = 'bible-audio' | 'guides' | 'helps' | 'videos';
+
+/**
+ * What this phone knows a teammate's phone holds, for a save from it (`partsFromTeammate`): the passages it said it holds
+ * whole (`units`), its library files by the start of each key (`library`, `prefix`), each undefined where it never said;
+ * and what each kept passage here lacks of the library (`lacking`), with the row each key counts in (`parts`, key for key).
+ */
+export interface TeammateHolds {
+  units: ReadonlySet<string> | undefined;
+  library: ReadonlySet<string> | undefined;
+  lacking: ReadonlyMap<string, readonly string[]>;
+  parts: ReadonlyMap<string, readonly LibraryPart[]>;
+  prefix: (key: string) => string;
+}
+
+/**
+ * A save's parts as its teammate's phone can bring them: each row's files here, and of those still to come only the ones
+ * that phone said it holds. Genesis counted 39 of 1,821 files, most of which Carl Sauder's phone never had, and the
+ * sheet waited for them (Carl, 2026-12-16). Its recordings are those of the passages it holds whole; its library files,
+ * those its last `lib-held` named; Bible text comes as documents, ahead of any file, so of that only what came counts. A
+ * file it did not say it holds that comes all the same counts once here, in the row and in the whole; what can come to
+ * this phone from nowhere now stays apart (`cannot`). Done or partial is still every file of the passages (`saveComplete`).
+ */
+export function partsFromTeammate(parts: DownloadParts, unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, holds: TeammateHolds): DownloadParts {
+  const short: Record<string, number> = {};
+  const lack = (row: string, n: number) => { short[row] = (short[row] ?? 0) + n; };
+  for (const unitId of unitIds) {
+    const u = counted.get(unitId);
+    if (!u) continue;
+    if (!holds.units?.has(unitId)) lack('recordings', Math.max(0, u.audio - u.here));
+    lack('bible-text', Math.max(0, u.textTotal - u.textHere));
+    const keys = holds.lacking.get(unitId) ?? [];
+    const rows = holds.parts.get(unitId) ?? [];
+    keys.forEach((key, i) => { if (!holds.library?.has(holds.prefix(key))) lack(rows[i] ?? 'guides', 1); });
+  }
+  const less = (c: PartCount, row: string): PartCount => ({ here: c.here, total: Math.max(c.here, c.total - (short[row] ?? 0)) });
+  const types = { ...parts.types };
+  for (const id of Object.keys(types) as (keyof typeof types)[]) types[id] = less(types[id], id);
+  return { ...parts, recordings: less(parts.recordings, 'recordings'), types };
+}
+
 /** What a save asks a session for of the library, first and outside its limit: the lacking keys of its passages. */
 export function askedLibraryOf(unitIds: readonly string[], lacking: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
   return new Set(unitIds.flatMap((u) => lacking.get(u) ?? []));
@@ -162,7 +205,7 @@ export function bookOfferOf(unitIds: readonly string[], holders: ReadonlyMap<str
 }
 
 /**
- * How much of a save is here: each passage's recordings, study files and reference audio, as the book's download counts
+ * How much of a save is here: each passage's recordings, study files, reference audio and Bible text, as the book's download counts
  * them, but every recording, sent to the server or not, since a teammate's phone may hold one the server never had.
  * 'checking' while a passage just kept is not counted yet, or its guide not looked up or its reference audio not worked
  * out: until then it counts none of their files, and its recordings alone read as all of it (Carl, 2026-12-02).
@@ -172,9 +215,9 @@ export function saveProgressOf(unitIds: readonly string[], counted: ReadonlyMap<
   let total = 0;
   for (const unitId of unitIds) {
     const u = counted.get(unitId);
-    if (!u?.reason || u.studyUnknown || u.refUnknown) return 'checking';
-    here += u.here + u.studyHere + u.refHere;
-    total += u.audio + u.studyTotal + u.refTotal;
+    if (!u?.reason || u.studyUnknown || u.refUnknown || u.textUnknown) return 'checking';
+    here += u.here + u.studyHere + u.refHere + u.textHere;
+    total += u.audio + u.studyTotal + u.refTotal + u.textTotal;
   }
   return { here: Math.min(here, total), total };
 }

@@ -383,6 +383,38 @@ begin
   perform public.ops_record_action(admin, 'user_issue_note', 'LAN-12', 'ok', 'note:' || a);
 end $$;
 
+-- A developer's Claude thread's note (migration 20261214223000_thread_notes.sql): kept as a note of the GitHub login
+-- that dispatched fix-team-note.yml, with an admin's checks; the run and the dashboard read who wrote it.
+do $$
+declare
+  t text;
+  v jsonb;
+begin
+  t := public.ops_user_issue_instruct_thread('LAN-300', '  Add a test of a big language.  ', 'CalJosKos');
+  assert t ~ '^[0-9a-f-]{36}$', 'kept: %', t;
+  assert (select by is null and thread = 'CalJosKos' and text = 'Add a test of a big language.' from ops.user_issue_notes where id = t::uuid), 'of the login, no admin';
+  v := public.ops_user_issue_notes('LAN-300');
+  assert v->'waiting'->0->>'thread' = 'CalJosKos', 'the run reads who wrote it';
+  set local role diag_reader;
+  v := diag.ops_user_issue_notes();
+  reset role;
+  assert v->'LAN-300'->0->>'thread' = 'CalJosKos', 'the dashboard shows who wrote it';
+  assert public.ops_user_issue_instruct_thread('LAN-999', 'Fix it.', 'CalJosKos') = 'not_found', 'not on one the watch does not have';
+  begin
+    perform public.ops_user_issue_instruct_thread('LAN-300', 'Fix it.', 'not a login!');
+    assert false, 'a login GitHub does not allow got in';
+  exception when sqlstate '22023' then null;
+  end;
+  begin
+    insert into ops.user_issue_notes (issue, text) values ('LAN-300', 'Nobody wrote it.');
+    assert false, 'a note of nobody got in';
+  exception when check_violation then null;
+  end;
+  assert not has_function_privilege('authenticated', 'public.ops_user_issue_instruct_thread(text, text, text)', 'execute')
+    and not has_function_privilege('anon', 'public.ops_user_issue_instruct_thread(text, text, text)', 'execute'), 'only the service role';
+  delete from ops.user_issue_notes where id = t::uuid;
+end $$;
+
 -- The agent team's record of a fix (migration *_user_issue_fix_record.sql): one for each issue, the
 -- newest; a later record that sends no words keeps the reasoning; the dashboard reads it with the
 -- pictures that came with the problem.
@@ -1019,5 +1051,68 @@ begin
   insert into ops.actions (profile_id, action, target, result) values (gen_random_uuid(), 'agent_lesson_remove', 'x', 'ok');
 end $$;
 rollback to savepoint lessons;
+
+-- Migration 20261215234500_nightly_kinds.sql: a nightly test's failure is a kind of the watch, filed under its own
+-- issue, and the fix team takes it in the order as an issue Claude never tried.
+savepoint nightly;
+set local role service_role;
+do $$
+declare
+  v jsonb;
+begin
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/990',
+    'looked', jsonb_build_array(jsonb_build_object('key', 'nightly:LAN-990', 'verdict', 'filed', 'issue', 'LAN-990', 'issueUrl', 'https://linear.app/x/issue/LAN-990',
+      'people', 0, 'count', 1, 'title', 'The nightly test "SETUP-075 A flow" fails on the phone'))));
+  v := public.ops_user_issue_order();
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'issue' = 'LAN-990' and x->>'from' = 'untried'), 'the nightly failure waits for the fix team: %', v;
+  -- An issue Claude found elsewhere (label "Found by Claude") takes the same path.
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/992',
+    'looked', jsonb_build_array(jsonb_build_object('key', 'found:LAN-992', 'verdict', 'filed', 'issue', 'LAN-992', 'issueUrl', 'https://linear.app/x/issue/LAN-992',
+      'people', 0, 'count', 1, 'title', 'Old recordings play no sound on the web'))));
+  v := public.ops_user_issue_order();
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'issue' = 'LAN-992' and x->>'from' = 'untried'), 'the found issue waits for the fix team: %', v;
+  begin
+    perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/991',
+      'looked', jsonb_build_array(jsonb_build_object('key', 'tonight:LAN-991', 'verdict', 'filed', 'issue', 'LAN-991', 'issueUrl', 'https://linear.app/x/issue/LAN-991', 'people', 0, 'count', 1))));
+    assert false, 'a family the table does not know';
+  exception when check_violation or sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+rollback to savepoint nightly;
+
+
+-- Migration 20261216020500_issue_strategy.sql: the strategist's plan puts a group's lead first in the order,
+-- with the others of its group, and refuses an issue in two groups.
+savepoint strategy;
+set local role service_role;
+do $$
+declare
+  v jsonb;
+  kept jsonb;
+begin
+  perform public.ops_user_issues_looked(jsonb_build_object('sha', repeat('c', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+    'looked', jsonb_build_array(
+      jsonb_build_object('key', 'nightly:LAN-993', 'verdict', 'filed', 'issue', 'LAN-993', 'issueUrl', 'https://linear.app/x/issue/LAN-993', 'people', 0, 'count', 1, 'title', 'A nightly test fails on the phone'),
+      jsonb_build_object('key', 'found:LAN-994', 'verdict', 'filed', 'issue', 'LAN-994', 'issueUrl', 'https://linear.app/x/issue/LAN-994', 'people', 0, 'count', 1, 'title', 'Translators wait for uploads'))));
+  kept := public.ops_user_issue_strategy_add(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+    'plan', jsonb_build_object('headline', 'One upload fix closes two issues.', 'groups', jsonb_build_array(
+      jsonb_build_object('issues', jsonb_build_array('LAN-993', 'LAN-994'), 'lead', 'LAN-994', 'area', 'uploads', 'cause', 'Uploads repeat after a retry.', 'why', 'One fix closes two issues.')))));
+  assert kept->'groups'->0->>'lead' = 'LAN-994', 'the plan is kept: %', kept;
+  assert public.ops_user_issue_strategy()->>'headline' = 'One upload fix closes two issues.', 'the newest plan';
+  v := public.ops_user_issue_order();
+  assert v->0->>'issue' = 'LAN-994' and (v->0->>'lead')::boolean and v->0->>'area' = 'uploads' and v->0->'with' = '["LAN-993"]'::jsonb, 'the lead first: %', v;
+  assert v->1->>'issue' = 'LAN-993' and not (v->1->>'lead')::boolean and (v->1->>'group')::int = 0, 'then its group: %', v;
+  begin
+    perform public.ops_user_issue_strategy_add(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/993',
+      'plan', jsonb_build_object('groups', jsonb_build_array(
+        jsonb_build_object('issues', jsonb_build_array('LAN-993'), 'lead', 'LAN-993'),
+        jsonb_build_object('issues', jsonb_build_array('LAN-993', 'LAN-994'), 'lead', 'LAN-994')))));
+    assert false, 'an issue in two groups';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+rollback to savepoint strategy;
 
 rollback;

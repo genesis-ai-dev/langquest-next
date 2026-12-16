@@ -9,7 +9,7 @@ const installLink = (id) => id ? '<button class="link" data-q="' + esc(id) + '">
 function silentPhones(q) {
   if (!q) return '<p class="muted">Could not read them (the database lacks diag.ops_quiet_accounts).</p>';
   const devices = (a) => Object.entries(a.devices || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => num(n) + ' ' + esc(k)).join(', ');
-  let h = '<p>' + num(q.count) + ' quiet for 3 days while another device of the same person reports.' +
+  let h = '<p>' + num(q.count) + ' sent no diagnostics for 3 days while their work still arrives and another device of the same person reports.' +
     (q.markedCount ? ' ' + num(q.markedCount) + ' more on accounts marked not an issue.' : '') + '</p>';
   if (q.accounts.length) {
     h += table([
@@ -428,8 +428,9 @@ Object.assign(RENDER, {
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
   nightly(d) {
     const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
-    const result = (s) => s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
-      : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>';
+    const said = (s) => s.detail ? '<br><small>' + esc(s.detail) + '</small>' : '';
+    const result = (s) => (s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
+      : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>') + said(s);
     const rows = d.runs.flatMap((r) => r.run ? r.suites.map((s) => ({ r, s })) : [{ r, s: null }]);
     return table([
       { h: 'Suite', v: (x) => x.s ? esc(x.s.suite) + '<br><small>' + esc(x.r.title) + '</small>' : esc(x.r.title) },

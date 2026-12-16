@@ -3679,7 +3679,10 @@
       "lowResMap": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma.",
       "lowResFilm": "Ƙananan kwafe, don tattalin data. Wannan fim ba shi da ƙaramin kwafi tukuna.",
       "lowResMapFilm": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma. Wannan fim ba shi da ƙaramin kwafi tukuna.",
-      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar."
+      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar.",
+      "zoomOpen": "Buɗe {{title}} a cikakken allo",
+      "zoomOpenHelp": "Yana buɗe hoton a cikakken allo. Matse da yatsu biyu don girmamawa. Taɓa sau biyu don girmama ko ƙanƙanta.",
+      "zoomCloseHelp": "Yana rufe hoton."
     },
     "glossary": {
       "sub": "Ƙamus · {{source}}",
@@ -4796,9 +4799,10 @@
       "downloadButton": "Sauke",
       "downloadButtonSize": "Sauke · {{size}}",
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
-      "keepWhat_one": "Naɗe-naɗen nassi {{count, number}}",
-      "keepWhat_other": "Naɗe-naɗen nassosi {{count, number}}",
-      "keepReference": "Kayan binciken su ma suna zuwa. Ba a san girmansu ba sai sun iso.",
+      "keepWhat_one": "Naɗe-naɗen ƙungiyarka na nassi {{count, number}}",
+      "keepWhat_other": "Naɗe-naɗen ƙungiyarka na nassosi {{count, number}}",
+      "keepButton": "Ajiye don amfani ba intanet",
+      "keptToast": "An ajiye {{name}} don amfani ba intanet. Sababbin naɗe-naɗe suna zuwa yayin da ake yin su.",
       "keepRoom": "Wannan na'ura tana da wuri na {{room}}.",
       "keepSizeUnknown": "Ba a iya lissafa girmansu yanzu ba.",
       "keepHereAlready": "Naɗe-naɗensu suna kan wannan na'ura tuni.",
@@ -4837,12 +4841,6 @@
         "someStay_one": "Ba a adana su yanzu, sai dai nassi {{count, number}} da yake aikinku.",
         "someStay_other": "Ba a adana su yanzu, sai dai nassosi {{count, number}} da suke aikinku."
       }
-    },
-    "videos": {
-      "title": "Bidiyo",
-      "sub_one": "Bidiyo {{count, number}} · minti {{minutes}}",
-      "sub_other": "Bidiyo {{count, number}} · minti {{minutes}}",
-      "switchHelp": "Yana sauke bidiyoyin ma. Wannan na’urar tana adana zaɓinka. Bidiyon da ba a sauke ba suna kunnuwa da haɗi."
     },
     "room": {
       "free": "Wannan na’urar: {{room}} babu komai",
@@ -7267,7 +7265,6 @@
       "termsLabel": "Buɗe sharuɗɗan amfani na Bible Brain",
       "chipLibrary": "ɗakin karatu",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Rubutu {{text}} · Sauti {{audio}}",
       "forwardHelp": "Yana tsallake 'yan daƙiƙu masu zuwa.",
       "termsHelp": "Yana buɗe sharuɗɗan Faith Comes By Hearing na amfani da Bible Brain.",
       "verseHelpPlays": "Yana kunnawa daga wannan aya."
@@ -7352,6 +7349,64 @@
       "previousChapterHelp": "Yana nunawa da kunna babin da ke gaban wannan.",
       "removeHelp": "Yana cire shi daga Littattafai Masu Tsarki naku a wannan na'ura. Kuna iya sake ƙara shi a nan.",
       "searchHelp": "Ku rubuta sunan harshe ko lambarsa don nemo Littattafai Masu Tsarkinsa."
+    },
+    "licence": {
+      "title": "Haƙƙin mallaka da lasisi",
+      "publicDomain": "Mallakar jama’a",
+      "allRightsReserved": "An kiyaye dukkan haƙƙoƙi",
+      "textOwner": "Rubutu {{owner}}",
+      "audioOwner": "Sauti {{owner}}",
+      "bothOwner": "Rubutu da sauti {{owner}}",
+      "read": "Karanta lasisin",
+      "readHelp": "Yana buɗe cikakken rubutun lasisin a yanar gizo.",
+      "fromHelp": "Yana buɗe shafin da mawallafin yake raba shi.",
+      "fullNotice": "Cikakkiyar sanarwar haƙƙin mallaka",
+      "hideNotice": "Ɓoye cikakkiyar sanarwar",
+      "fullNoticeHelp": "Yana nuna sanarwar haƙƙin mallaka kamar yadda mawallafin ya rubuta ta.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Yana nuna wanda yake mallakarsa da abin da ƙungiyarku za ta iya yi da shi.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Kyauta don amfani",
+          "means": "Babu wanda yake da haƙƙin. Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani."
+        },
+        "cc0": {
+          "short": "Kyauta don amfani, babu sharaɗi",
+          "means": "Mai shi ya bar haƙƙinsa. Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani. Ba dole ba ne a ambaci mai shi."
+        },
+        "by": {
+          "short": "Kowane amfani, tare da ambato",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, don kowane amfani. Ku ambaci mai shi da wannan sanarwa."
+        },
+        "bySa": {
+          "short": "Raba kuma canza, sharuɗɗa iri ɗaya",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi. Ku ambaci mai shi da wannan sanarwa. Ku raba abin da kuka yi daga gare shi ƙarƙashin wannan lasisin."
+        },
+        "byNd": {
+          "short": "Raba ba tare da canji ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, saurare shi kuma ta miƙa shi kamar yadda yake, tare da wannan ambato. Kada ku raba kwafin da aka canza."
+        },
+        "byNc": {
+          "short": "Raba kuma canza, ba don sayarwa ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, tare da wannan ambato. Kada ku sayar da shi."
+        },
+        "byNcSa": {
+          "short": "Raba kuma canza, ba don sayarwa ba, sharuɗɗa iri ɗaya",
+          "means": "Ƙungiyarku za ta iya karanta shi, naɗa shi, canza shi kuma raba shi, tare da wannan ambato. Kada ku sayar da shi. Ku raba abin da kuka yi daga gare shi ƙarƙashin wannan lasisin."
+        },
+        "byNcNd": {
+          "short": "Raba ba tare da canji ba, ba don sayarwa ba",
+          "means": "Ƙungiyarku za ta iya karanta shi, saurare shi kuma ta miƙa shi kamar yadda yake, tare da wannan ambato. Kada ku sayar da shi. Kada ku raba kwafin da aka canza."
+        },
+        "allRightsReserved": {
+          "short": "Mai shi yana riƙe da dukkan haƙƙoƙi",
+          "means": "Ƙungiyarku za ta iya amfani da shi a cikin LangQuest. Ku tambayi mai shi kafin ku kwafe shi ko ku raba shi a wasu wurare."
+        },
+        "bibleBrain": {
+          "short": "An raba ta Bible Brain",
+          "means": "Mai shi ya yarda Bible Brain ta raba shi. Ƙungiyarku za ta iya karanta shi kuma ta saurare shi a cikin LangQuest. Ku karanta sharuɗɗan Bible Brain kafin ku kwafe shi ko ku raba shi a wasu wurare."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7937,8 +7992,6 @@
     "available": "Akwai sabon sigar",
     "update": "Sabunta",
     "updateHelp": "Yana buɗe shafin shago na sabon sigar.",
-    "dismiss": "Rufe",
-    "dismissHelp": "Yana ɓoye wannan har sai sabon sigar ya fito.",
     "required": "Da fatan za a sabunta manhajar",
     "requiredSub": "Rikodinka da canje-canjenka suna zuwa ga ƙungiyarka har yanzu. Babu sabon abu daga gare su da zai iso wannan waya har sai ka sabunta.",
     "requiredBar": "Sabunta don samun aikin ƙungiyarka",
@@ -8571,16 +8624,68 @@
     "other": "Wasu harsuna",
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   },
-  "videoDownloads": {
-    "section": "Bidiyo",
-    "title": "Bidiyo a wayoyi",
-    "person": "Kowane mutum ya zaɓa",
-    "personSub": "A kunne har sai mutum ya kashe shi",
-    "always": "A sauke koyaushe",
-    "alwaysSub": "Kowace waya tana sauke bidiyon nassosin da take ajiyewa",
-    "never": "Kada a taɓa saukewa",
-    "neverSub": "Bidiyo suna kunnuwa ne kawai da haɗi",
-    "help": "Yana zaɓar ko wayoyin ƙungiyar za su sauke bidiyo tare da nassosin da suke ajiyewa.",
-    "saved": "Bidiyo a wayoyi: {{choice}}"
+  "contentTypes": {
+    "section": "Babu intanet",
+    "title": "Abin da wayoyi za su iya saukewa don amfani ba intanet",
+    "none": "Sai da intanet kawai",
+    "helpOrg": "Yana buɗe nau'o'in kayan bincike da wayoyin kowane harshe za su iya saukewa don amfani ba intanet. Idan akwai intanet, mutane za su iya buɗe duka.",
+    "helpLanguage": "Yana buɗe nau'o'in kayan bincike da wayoyin wannan tawaga za su iya saukewa don amfani ba intanet. Idan akwai intanet, mutane za su iya buɗe duka.",
+    "subOrg": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa don amfani ba intanet. Idan akwai intanet, kowane nau'i yana buɗewa har yanzu. Nau'in da aka kashe a nan, an kashe shi a kowane harshe.",
+    "subLanguage": "Mutane suna zaɓa daga waɗannan nau'o'in idan suna saukewa don amfani ba intanet. Idan akwai intanet, kowane nau'i yana buɗewa har yanzu. Kashe nau'i yana dakatar da sababbin saukewa; abin da ke kan waya yana nan.",
+    "offByOrg": "{{organization}} ta kashe shi",
+    "lockedHelp": "Ƙungiya ta kashe wannan nau'in, don haka harshe ba zai iya kunna shi ba.",
+    "switchHelp": "Yana barin wayoyi su sauke wannan nau'in don amfani ba intanet, ko ya dakatar da sababbin saukewarsa. Abin da ke kan waya tuni yana nan, kuma idan akwai intanet yana buɗewa.",
+    "savedOn": "{{type}}: wayoyi za su iya saukewa don amfani ba intanet",
+    "savedOff": "{{type}}: babu sababbin saukewa don amfani ba intanet",
+    "name": {
+      "bibleText": "Rubutun Littafi Mai Tsarki",
+      "bibleAudio": "Sautin Littafi Mai Tsarki",
+      "guides": "Jagororin nazari",
+      "helps": "Bayanai da ƙamus",
+      "videos": "Bidiyo"
+    },
+    "holds": {
+      "bibleText": "Littattafai Masu Tsarki na karantawa",
+      "bibleAudio": "Littattafai Masu Tsarki na saurare",
+      "guides": "Jagorori tare da hotunansu da rikodinsu",
+      "helps": "Bayanan nazari, tambayoyi, ƙamus da muhimman kalmomi",
+      "videos": "Bidiyon da ke cikin jagorori da ƙamus"
+    }
+  },
+  "contentList": {
+    "title": "Kayan bincike da za a haɗa",
+    "working": "Ana lissafin abin da kuma zai iya zuwa…",
+    "none": "Waɗannan sassan ba su da kayan bincike da za a sauke.",
+    "onlineOnly": "Yana kunnawa ne kawai a kan layi",
+    "notThere": "Babu shi a wayar {{name}}",
+    "partThere": "Wayar {{name}} tana da {{there}} daga cikin {{size}}",
+    "needsConnection": "Yana buƙatar haɗi",
+    "here": "A kan wannan na'ura",
+    "unknown": "Ba a san girmansa ba tukuna",
+    "about": "Kusan {{size}}",
+    "each": {
+      "show": "Nuna kowanne",
+      "hide": "Ɓoye kowanne",
+      "help": "Yana nuna kowanne da girmansa da maɓallinsa, ko ya tara su ƙarƙashin jimillar."
+    },
+    "switchHelp": "Yana haɗa {{name}} a cikin saukewa, ko ya bar shi. Wannan na'ura tana tuna zaɓinka.",
+    "allOff": "Saukewarka ta gaba ma za ta fara da duk waɗannan a kashe, kuma sassan da kake aiki a kansu suna saukewa da rikodinsu kawai.",
+    "change": {
+      "button": "Abin da ya ƙunsa",
+      "help": "Yana buɗe jerin abin da waɗannan sassan suke ajiyewa a kan wannan na'ura, don ƙarawa ko cirewa.",
+      "title": "Abin da {{name}} ya ƙunsa",
+      "body": "Abin da kuka kunna zai sauka yanzu. Abin da kuka kashe ba za a ƙara ajiye shi ba, kuma wannan na'ura na iya goge shi.",
+      "saveHelp": "Yana adana jerin. Abin da kuka ƙara zai sauka, abin da kuka cire kuma ba za a ƙara ajiye shi ba.",
+      "saved": "An adana. Wannan na'ura tana sabunta abin da take ajiyewa."
+    },
+    "mine": {
+      "title": "Abin da sassanka suke tafiya da shi",
+      "body": "Sassan da kake aiki a kansu suna saukewa don amfani ba intanet tare da: {{types}}.",
+      "bodyNone": "Sassan da kake aiki a kansu suna saukewa don amfani ba intanet da rikodinsu kawai.",
+      "change": "Canza abin da yake zuwa",
+      "help": "Yana buɗe makunnai na abin da yake saukewa don amfani ba intanet tare da sassan da kake aiki a kansu.",
+      "sub": "Sassan da aka nema daga gare ka, da waɗanda ka yi aiki a kansu, suna saukewa da kansu don amfani ba intanet. Suna ɗaukar abin da aka kunna a nan, kuma jerin saukewa na gaba yana farawa daga nan. Idan akwai intanet, duka suna buɗewa har yanzu.",
+      "note": "Littafin da ka riga ka sauke yana riƙe da nasa jerin. Canza shi a kan littafin."
+    }
   }
 }

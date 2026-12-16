@@ -1524,7 +1524,7 @@ type Message =
   | { t: 'batch'; manifest: string; sig: string; chain: ChainLink[]; events: AnyEvent[] }
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
-  | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] } // step 7's start, only when both say library-files; at most 8,000 a message; `refused` with links-refused, `sizes` with lib-held-sizes
   | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
@@ -1535,7 +1535,7 @@ type Message =
   // Phase 6, with the abilities let-in and starting-copy (section 14.1):
   | { t: 'join-ask'; installKey: string; idSalt: string; profileId: string; deviceId: string; name: string; proof: string } // the newcomer, first
   | { t: 'join-grant'; chain: ChainLink[]; proof: string; discoveryKey: string; gen: number; floor: number; features?: string[]; revoked?: { text: string; kid: string; sig: string }; kept?: string[] } // the inviter, after one tap; the pass is inside the chain; `revoked` as a `revoked` message carries it (2026-11-24); `kept`, the passages the newcomer will work on (2026-11-25)
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string } // 'held' only to a phone that says copy-library; 'labels', with `lang`, only to one that says copy-labels; 'shared' only to one that says copy-shared (2026-11-24)
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared' | 'sizes'; stream?: string; after?: string; hash?: string; lang?: string } // 'held' only to a phone that says copy-library; 'labels', with `lang`, only to one that says copy-labels; 'shared' only to one that says copy-shared (2026-11-24); 'sizes', with `hash` (an item's head), only to one that says doc-sizes (2026-12-11)
   | { t: 'copy-part'; part: string; stream?: string; next: string | null; body: string; seq?: number } // body at most 900 KiB; `seq` on a `rows` part, the sender's checkpoint (2026-11-24)
   | { t: 'copy-no'; reason: 'versions' | 'not-filled' | 'not-allowed' | 'not-here' };
 ```
@@ -1572,7 +1572,12 @@ and takes library files in step 7 (Library files, below); both must say it. `joi
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
 it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
 whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
-it, and a phone that says it keeps an empty list for one that does not. `packed` (2026-12-11) says
+it, and a phone that says it keeps an empty list for one that does not. `doc-sizes` (2026-12-11,
+`docs/offline-content-plan.md` section 6) says a phone answers `copy-ask` `sizes` (What a person
+left out, below); both must say it, a join never does, and it is asked only over a link that moves
+files, never the Bluetooth pipe. `lib-held-sizes` (2026-12-16) says a phone's `lib-held` carries
+beside each file its size on that phone, and that it keeps the other's with its list (Sizes passed
+on, below); both must say it. `packed` (2026-12-11) says
 a phone reads a message packed for the Bluetooth pipe (`nearbyPack.ts`): a byte of 1, the message's
 size as `u32be`, then its JSON as raw DEFLATE, which comes to half or less. Both must say it; over
 the pipe alone, and only `have`, `batch`, `claims`, `holdings`, `lib-held`, `units-held` and
@@ -2539,6 +2544,25 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   `nearbyListed:<org>/<language>` (at most 2,000, newest first, noted from every walk), since a
   followed item records only its newest pin. So a teammate whose organization data is behind
   still gets the version of a guide its own data names. Both are this language's own.
+- **What a person left out** (2026-12-11, `docs/offline-content-plan.md` section 6). A phone does
+  not ask for the documents below an item its person left out of their downloads
+  (`docsChoiceLeavesOut`, `packages/core/src/libraryInUse.ts`): a guide collection's guides, a
+  Bible's books, a book of notes, a dictionary's articles. It still takes the item's head, so the
+  download's list can name it, and what a head marks `always` (`DocHead.always`: its numbering, and
+  a dictionary's index of each book, which the list is worked out from). A document the language is
+  set up with (`docsThisLanguageSetsUp`), or one an included item also names, always comes. The
+  app says what is included (`NearbyLibrary.includes`, `phoneIncludes` in
+  `apps/mobile/src/nearby/nearbyLibrary.native.ts`): the admins offer the type, and the choice the
+  phone remembers or the choice kept with any passage includes it (`includedAnywhere`). The sender
+  does not change: it serves what the language uses, to whoever asks. For the documents it left
+  out, a phone asks sizes instead, when both say `doc-sizes` (`takeDocSizes`): for each item head
+  with a lacking document below, `copy-ask` `sizes` with the head's `hash`, answered with a JSON
+  list of `[hash, DocumentSize, here]` for the content documents below that head which the sender
+  holds, `here` being the files of each it holds (`docSizesText`; at most `COPY_SIZES_MAX_COUNT`
+  documents and `COPY_SIZES_MAX_CHARS` an answer). The asker keeps them for that teammate
+  (`nearbySizes:<org>/<language>` and one entry a teammate, the latest four teammates, each head
+  asked again after six hours; `apps/mobile/src/nearby/nearbySizes.native.ts`), for the list on
+  "Download from Sam's phone". It goes at any sign-out with `nearbyLibHeld`.
 - **The taker's check** (`takeLibraryDocs`). It works out the same list from its own state (a
   newcomer's from the adopted copy), and asks nothing when it lacks nothing. Of a phone that says
   `copy-library` it asks `held` once (at most `COPY_HELD_MAX_CHARS`) and then only for those;
@@ -2701,9 +2725,17 @@ starting copy, which comes before the person is set and partly over Bluetooth.
 - **What counts.** Core's `libraryFilesOf` (the nearby entry, which the web never loads), in each
   head a phone's walk reads (`nearbyDocHeadOf`): a team's guide's (`study@2`)
   step and word audio and the phone's copy of each picture, map and illustration
-  (`mediaFileOf`, which `guideMatch.mediaFile` uses too), and a key-word list's audio that has no
-  address. Audio and picture formats only (`LIBRARY_FILE_FORMATS`), so never a film and never a
-  carried build's file. A source book's (`sourceBook@1`) chapter audio by hash, as `kind: 'source'`,
+  (`mediaFileOf`, which `guideMatch.mediaFile` uses too), and a key-word list's audio by its
+  hash, with or without an address beside it (before 2026-12-11 only one with no address). Audio
+  and picture formats only (`LIBRARY_FILE_FORMATS`), so never a carried build's file. Since
+  2026-12-11 (`docs/offline-content-plan.md` section 8) also, as `kind: 'film'`, a film's phone
+  copy (an MP4, the only one a phone keeps) and its still picture, a guide's (`study@2`) and a
+  dictionary article's (`dictionaryPart@1`), never a film with no phone copy; as `kind: 'words'`,
+  LangQuest's copy of a picture on verses (`helpBook@1` `pictureFile`, UBS's); and, though no
+  document names them, the recordings of the organization's shared key words as this phone's copy
+  of the organization has them (`libraryFilesNamed`, `sharedRecordings`), as `kind: 'words'`, so
+  each phone asks only for those its own copy names. Heads kept before name none of these:
+  `NEARBY_HEAD_VERSION` is 5. A source book's (`sourceBook@1`) chapter audio by hash, as `kind: 'source'`,
   but taken only for chapters this phone's kept passages want and lack (`sourceAudioWanted`, from
   the sources' pass), within the sources' 1 GB share: never a stream-only source's, and never
   Bible Brain's. The pass indexes such a chapter offline too. The BSB's chapters are named by
@@ -2713,7 +2745,9 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   webm counts where a document names audio, never as a picture (item 21).
 - **Named by address** (FIA's). `libraryLinksOf`, in the same heads: the https addresses of
   audio and pictures a guide names, as the app takes them along for a passage kept offline
-  (`studyUrls`), never a film. A phone keeps them by address in its study folder
+  (`studyUrls`), never a film. Since 2026-12-11 an address beside a file the guide names by hash
+  (FIA's guides since LangQuest keeps their files, a team's guide) is not one of them: that file
+  goes by the hash of LangQuest's copy, checked, as any library file. A phone keeps them by address in its study folder
   (`study/studyFiles.ts`), so it lists the SHA-256 of each address it holds in `lib-held`, never
   the address, and asks for one with `file-ask` under that key, as group `link` with its address.
   No hash holds the bytes to it: they come on the teammate's word (Carl, 2026-11-24). They land
@@ -2749,10 +2783,22 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   passages need, as a phone under a cover (decision 171) did before, and a source's chapters
   only for chapters they want; a key-word list's audio (`kind: 'words'`) comes within the spare
   room, and not under a cover (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
+  Since 2026-12-11 a `words` file a kept passage's download wants (`guideFilesWanted`: the
+  recordings of the key words linked to its chapters, the pictures on them, and the shared words
+  its language links to) comes as a guide's file does, under a cover and past the spare room too;
+  and a film's copy and still picture (`kind: 'film'`) come only when a kept passage's download
+  includes videos, last, with a source's chapters, after backups.
   On a join, when both Hellos name `join-work-set`, the inviter's `lib-held` names only the
   library files of the passages it gave the newcomer (`keptLibrary`, `libraryKeysOf`) and key
   words' audio, and the newcomer, whose app has not yet worked out what its passages need, takes
-  all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Its book's
+  all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Since
+  2026-12-11 (`docs/offline-content-plan.md` section 7) it takes only the kinds its person chose
+  to bring (`joinIncludes`: a guide's files, by hash or by address; a source's chapters; key
+  words' audio and pictures on verses; films): what they answered on a download's list on this
+  phone, and until they have answered one, every kind but a source's chapters and films, the
+  largest, which wait for the list the
+  newcomer's Map shows after the join (`apps/mobile/src/map/JoinList.native.tsx`,
+  `docs/reference-material.md`, After a join offline). Its book's
   chapters come before backups there, and its report says when backups begin
   (`files.backupsBegan`), which is when its screen offers Start now.
 - **Serving.** A `file-ask` the language's recordings do not name falls through to a library
@@ -4005,8 +4051,9 @@ it does today (decision 54).
      that ended the session. The
      organization part is `newcomerOrgState(state, languageId)`, a pure function in core
      that starts empty and copies an allowlist: the organization, `roles`, `license`,
-     `library`, `recommendations`, this language, and live members at organization scope
-     or at this language. `invites`, `joinDecisions`, `clusters`, redactions and other
+     `library`, `recommendations`, the content types it offers (`contentTypes`, 2026-12-11,
+     so the newcomer's download list shows only what the admins offer), this language, and
+     live members at organization scope or at this language. `invites`, `joinDecisions`, `clusters`, redactions and other
      languages stay out, and so does any field added later. It costs nothing later,
      because the first pull from 0 replaces it. It is idempotent, since a teammate who is
      still local may pass on a copy they were given.
@@ -4192,6 +4239,13 @@ it does today (decision 54).
    copy is whole. Then, while the newest work and the guides' files follow on the same link
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
+
+   Both screens count the same parts (Carl, 2026-12-16): Let someone in "Parts sent: 40"
+   (`copyServed.parts`, each `copy-part` it answered), and the newcomer's "Parts: 40"
+   (`copyTaken.parts`, each `copy-part` it took). Before, the newcomer's counted everything
+   that moved on the link, its own asks and each `copy-no` too, so it said about twice the
+   inviter's number. Now they differ only by one part on its way. No message changes: a
+   newcomer from before still counts the old way.
 
    From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
    (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
@@ -4385,6 +4439,15 @@ it does today (decision 54).
      before `createUser`, requires the invite's organization to equal the chain's, and
      still requires the chain, so a token holder cannot pick someone else's id. The work
      then goes up.
+   - **The record goes** (2026-12-16). Once the certificate route has answered (`done`), the
+     record goes with the overlay, and sooner if the person's session leaves the phone first:
+     they sign out, delete their account, or the server ends it (`recordLeftBehind`, checked
+     at every start too). From `done` on, the person signs in as anyone does, so Sign In,
+     password sign-in and the lock's way back count only a person from the grant until first
+     contact is over (`holdsPhone`). Before this, a `done` record outlived its session: Sign In
+     offered only "Go on joining", Join refused because the phone held someone's work, and
+     a phone whose newcomer had deleted their account went between the two for good (Carl's
+     test, 2026-12-16).
 
 From then on it is a phone like any other, so `nearby`, the door, freeing space and
 section 5.11 need nothing more. This is medium-sized by a reader's estimate: about 30
@@ -5621,8 +5684,9 @@ added:
   files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
   `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
   when every file came or room ran out; otherwise the save waits and asks the room again.
-- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not, and still checking while a passage is not worked out), then
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of what the teammate's phone
+  can bring, every recording counted, sent to the server or not, and still checking while a passage is
+  not worked out; `partsFromTeammate`, 2026-12-16), then
   done, partial (the teammate did not hold all of it),
   gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
   a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
@@ -5800,9 +5864,21 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
   `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
   the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
   meet and brings up no link.
+- **Sizes passed on.** `lib-held-sizes` (`LIB_HELD_SIZES_ABILITY`, 2026-12-16): with
+  `library-files`, each `lib-held` carries `sizes`, beside each of its `files` that file's size on
+  this phone in bytes, 0 where it does not know it: a file by hash from the language's file index
+  (`NearbyFileMoves.reference.sizes`), one by address from the study folder
+  (`NearbyStudyLinks.sizeOf`). It is sent only where some size is known. The other keeps those its
+  own documents name with the list (`NearbyLibraryHeld.sizes`, beside each start of a key, the
+  larger where two share one). A download's list from that phone sizes by them the files their
+  documents name without a size (`teammateListParts`): FIA's guides and key words name none, and a
+  newcomer let in offline never asked the server. An older phone is sent none and keeps its list
+  as before.
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
-  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only, and the sizes
+  beside each), `nearbyKeep.test.ts` (sizes kept) and `apps/mobile/test/teammateList.test.ts` (the
+  list sized by them).
 
 ### 15.22 The switch and Share nearby differ less (2026-12-04)
 

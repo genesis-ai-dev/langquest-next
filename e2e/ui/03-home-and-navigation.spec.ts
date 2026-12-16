@@ -10,7 +10,7 @@ import {
   askTeam, askToJoin, createEmptyOrg, headerTitle, labels, leaveBookWaiting, litTab, settled
 } from './nav-helpers';
 import {
-  back, bookRow, button, byId, expect, openAs, primary, screenChanged, screenText, syncNow, tab, tabsShown, test, text, useWorld,
+  back, bookRow, button, byId, expect, languageOnDevice, openAs, primary, screenChanged, screenText, syncNow, tab, tabsShown, test, text, useWorld,
   type AccountKey, type PassageKey, type UiWorld
 } from './support';
 
@@ -805,6 +805,8 @@ test('NAV-096 The sync icon is in every header and opens Sync and offline @p0', 
 
 test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await open(page, 'TRANS');
+  // P-NEW opens offline below: its rows are on the device once the first download ends (LAN-446).
+  await languageOnDevice(page);
   await page.context().setOffline(true);
   await syncNow(page).catch(() => undefined);
   // Others' recordings may still be coming down: the icon then says so after the state (decision 165).

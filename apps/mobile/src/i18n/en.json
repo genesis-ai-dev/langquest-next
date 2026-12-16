@@ -3679,7 +3679,10 @@
       "lowResMap": "Low-resolution copies, to save data. Tap the map to open it full size.",
       "lowResFilm": "Low-resolution copies, to save data. This film has no small copy yet.",
       "lowResMapFilm": "Low-resolution copies, to save data. Tap the map to open it full size. This film has no small copy yet.",
-      "openFullSizeHelp": "Opens the map full size, outside the app."
+      "openFullSizeHelp": "Opens the map full size, outside the app.",
+      "zoomOpen": "Open {{title}} on the whole screen",
+      "zoomOpenHelp": "Opens the picture on the whole screen. Pinch with two fingers to zoom. Tap twice to zoom in or out.",
+      "zoomCloseHelp": "Closes the picture."
     },
     "glossary": {
       "sub": "Glossary · {{source}}",
@@ -4796,9 +4799,10 @@
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
       "keepTitle": "Download {{name}} for offline?",
-      "keepWhat_one": "Recordings for {{count, number}} passage",
-      "keepWhat_other": "Recordings for {{count, number}} passages",
-      "keepReference": "Their reference material comes too. Its size isn't known until it arrives.",
+      "keepWhat_one": "Your team's recordings for {{count, number}} passage",
+      "keepWhat_other": "Your team's recordings for {{count, number}} passages",
+      "keepButton": "Keep for offline",
+      "keptToast": "{{name}} is kept for offline. New recordings come as they're made.",
       "keepRoom": "This device has room for {{room}}.",
       "keepSizeUnknown": "Their size couldn't be worked out now.",
       "keepHereAlready": "Their recordings are on this device already.",
@@ -4837,12 +4841,6 @@
         "someStay_one": "No longer kept, except {{count, number}} passage that is your work.",
         "someStay_other": "No longer kept, except {{count, number}} passages that are your work."
       }
-    },
-    "videos": {
-      "title": "Videos",
-      "sub_one": "{{count, number}} video · {{minutes}} min",
-      "sub_other": "{{count, number}} videos · {{minutes}} min",
-      "switchHelp": "Downloads the videos too. This device keeps your choice. Videos that are not downloaded play with a connection."
     },
     "room": {
       "free": "This device: {{room}} free",
@@ -7267,7 +7265,6 @@
       "termsLabel": "Open the Bible Brain terms of use",
       "chipLibrary": "library",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Text {{text}} · Audio {{audio}}",
       "forwardHelp": "Skips past the next few seconds.",
       "termsHelp": "Opens Faith Comes By Hearing’s terms for using Bible Brain.",
       "verseHelpPlays": "Plays from this verse."
@@ -7352,6 +7349,64 @@
       "previousChapterHelp": "Reads and plays the chapter before this one.",
       "removeHelp": "Takes it out of your Bibles on this device. You can add it again here.",
       "searchHelp": "Type a language’s name or code to find its Bibles."
+    },
+    "licence": {
+      "title": "Copyright and licence",
+      "publicDomain": "Public domain",
+      "allRightsReserved": "All rights reserved",
+      "textOwner": "Text {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Text and audio {{owner}}",
+      "read": "Read the licence",
+      "readHelp": "Opens the full text of the licence on the web.",
+      "fromHelp": "Opens the page where the publisher shares it.",
+      "fullNotice": "Full copyright notice",
+      "hideNotice": "Hide the full notice",
+      "fullNoticeHelp": "Shows the copyright notice as the publisher wrote it.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Shows who owns it and what your team may do with it.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Free to use",
+          "means": "Nobody owns the rights. Your team may read it, record it, change it and share it, for any use."
+        },
+        "cc0": {
+          "short": "Free to use, no conditions",
+          "means": "The owner gave up the rights. Your team may read it, record it, change it and share it, for any use. A credit is not necessary."
+        },
+        "by": {
+          "short": "Any use, with credit",
+          "means": "Your team may read it, record it, change it and share it, for any use. Give the owner credit with this notice."
+        },
+        "bySa": {
+          "short": "Share and change, same terms",
+          "means": "Your team may read it, record it, change it and share it. Give the owner credit with this notice. Share what you make from it under this same licence."
+        },
+        "byNd": {
+          "short": "Share it unchanged",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not share changed copies of it."
+        },
+        "byNc": {
+          "short": "Share and change, not for sale",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it."
+        },
+        "byNcSa": {
+          "short": "Share and change, not for sale, same terms",
+          "means": "Your team may read it, record it, change it and share it, with this credit. Do not sell it. Share what you make from it under this same licence."
+        },
+        "byNcNd": {
+          "short": "Share it unchanged, not for sale",
+          "means": "Your team may read it, listen to it and pass it on as it is, with this credit. Do not sell it. Do not share changed copies of it."
+        },
+        "allRightsReserved": {
+          "short": "The owner keeps all rights",
+          "means": "Your team may use it in LangQuest. Ask the owner before you copy it or share it in other places."
+        },
+        "bibleBrain": {
+          "short": "Shared through Bible Brain",
+          "means": "The owner lets Bible Brain share it. Your team may read it and listen to it in LangQuest. Read the Bible Brain terms before you copy it or share it in other places."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7937,13 +7992,11 @@
     "available": "New version available",
     "update": "Update",
     "updateHelp": "Opens the store page for the newest version.",
-    "dismiss": "Dismiss",
-    "dismissHelp": "Hides this until a newer version comes out.",
     "required": "Please update the app",
     "requiredSub": "Your recordings and changes still go to your team. Nothing new from them reaches this phone until you update.",
     "requiredBar": "Update to get your team’s work",
-      "due": "You will be required to update on {{date}}",
-      "grace": "You are required to update now",
+    "due": "You will be required to update on {{date}}",
+    "grace": "You are required to update now",
     "keepWorking": "Keep working",
     "keepWorkingHelp": "Closes this for now. You can keep recording; your work still goes to your team."
   },
@@ -8571,16 +8624,68 @@
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   },
-  "videoDownloads": {
-    "section": "Videos",
-    "title": "Videos on phones",
-    "person": "Each person chooses",
-    "personSub": "On until a person turns it off",
-    "always": "Always download",
-    "alwaysSub": "Every phone downloads the videos of the passages it keeps",
-    "never": "Never download",
-    "neverSub": "Videos play only with a connection",
-    "help": "Chooses whether the team's phones download videos with the passages they keep.",
-    "saved": "Videos on phones: {{choice}}"
+  "contentTypes": {
+    "section": "Offline",
+    "title": "What phones may download for offline",
+    "none": "Online only",
+    "helpOrg": "Opens the types of reference material phones in every language may download for offline. Online, people can open all of it.",
+    "helpLanguage": "Opens the types of reference material this team's phones may download for offline. Online, people can open all of it.",
+    "subOrg": "People choose from these types when they download for offline. Online, every type still opens. A type turned off here is off in every language.",
+    "subLanguage": "People choose from these types when they download for offline. Online, every type still opens. Turning a type off stops new downloads; what a phone has stays.",
+    "offByOrg": "Turned off by {{organization}}",
+    "lockedHelp": "The organization turned this type off, so a language cannot turn it on.",
+    "switchHelp": "Lets phones download this type for offline, or stops new downloads of it. What a phone has stays, and online it still opens.",
+    "savedOn": "{{type}}: phones may download it for offline",
+    "savedOff": "{{type}}: no new offline downloads",
+    "name": {
+      "bibleText": "Bible text",
+      "bibleAudio": "Bible audio",
+      "guides": "Study guides",
+      "helps": "Notes and dictionaries",
+      "videos": "Videos"
+    },
+    "holds": {
+      "bibleText": "Bibles to read",
+      "bibleAudio": "Bibles to listen to",
+      "guides": "Guides with their pictures and recordings",
+      "helps": "Study notes, questions, dictionaries and key words",
+      "videos": "Videos in guides and dictionaries"
+    }
+  },
+  "contentList": {
+    "title": "Reference material to include",
+    "working": "Working out what else can come…",
+    "none": "These passages have no reference material to download.",
+    "onlineOnly": "Plays online only",
+    "notThere": "Not on {{name}}'s phone",
+    "partThere": "{{name}}'s phone has {{there}} of {{size}}",
+    "needsConnection": "Needs a connection",
+    "here": "On this device",
+    "unknown": "Size not known yet",
+    "about": "About {{size}}",
+    "each": {
+      "show": "Show each one",
+      "hide": "Hide each one",
+      "help": "Shows each one with its own size and switch, or folds them under the total."
+    },
+    "switchHelp": "Includes {{name}} in the download, or leaves it out. This device remembers your choice.",
+    "allOff": "Your next download starts with all of these off too, and passages you work on download with their recordings only.",
+    "change": {
+      "button": "What it includes",
+      "help": "Opens the list of what these passages keep on this device, to add to it or remove from it.",
+      "title": "What {{name}} includes",
+      "body": "What you turn on downloads now. What you turn off is no longer kept, so this device can clear it.",
+      "saveHelp": "Saves the list. What you added downloads, and what you removed is no longer kept.",
+      "saved": "Saved. This device is updating what it keeps."
+    },
+    "mine": {
+      "title": "What your passages take along",
+      "body": "Passages you work on download for offline with: {{types}}.",
+      "bodyNone": "Passages you work on download for offline with their recordings only.",
+      "change": "Change what comes",
+      "help": "Opens the switches for what downloads for offline with the passages you work on.",
+      "sub": "Passages asked of you, and those you worked on, download for offline by themselves. They take along what is on here, and the next download's list starts from it. Online, all of it still opens.",
+      "note": "A book you already downloaded keeps its own list. Change it on the book."
+    }
   }
 }
