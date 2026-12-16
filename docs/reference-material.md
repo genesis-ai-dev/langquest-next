@@ -299,6 +299,17 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   where nothing of it is known it says "Size not known yet". A size worked
   out rather than listed says "About" (a Bible Brain Bible's text; Carl,
   2026-12-15). A size under 1 KB is said as 1 KB (`rowSizeWords`).
+- **A document already on the phone** counts none of its text, and of its
+  files those the phone lacks at the size the document names. Where it names
+  none, the list asks the server too (`library_sizes`): a copy LangQuest
+  keeps is as large as the average of what the server's pass sized of that
+  part of the document, and the row says "About" (`heldDocSize`,
+  `study/contentListModel.ts`; 2026-12-16). FIA's key words seeded on
+  2026-12-03 name LangQuest's copies without their sizes, and the list reads
+  a key-word list to make itself, so before this their row always said "Size
+  not known yet". Where the phone counts every file the server did, the
+  server's size is taken as it is. A file named only by its address keeps no
+  size, and offline nothing is asked.
 - **The sheet's own size and button** (`KeepSheet`,
   `apps/mobile/src/sync/offline.tsx`; Carl, 2026-12-15). The size said large
   is the team's own files the passages need and the phone lacks
@@ -444,9 +455,12 @@ online, and a teammate's phone passes each of them on by hash:
 All of them join the passage's guide files (`study/StudyPrefetch.tsx`,
 `setGuideFilesWanted`), so the Map counts them in the passage's files, they are fetched from
 the organization's files (LangQuest's copy where the organization has none), and Share nearby
-treats them as files a kept passage needs. The list's size for a key-word list or a set of
-pictures is still that of the whole document's files, so a download of a few passages takes
-less than its row says.
+treats them as files a kept passage needs. The download's list counts the same files: of a
+key-word list and a book of pictures, LangQuest's copies on the passages' chapters
+(`passageFiles`, `study/passageFilesModel.ts`; since 2026-12-16), so a row says what the
+download takes, not the whole document's files. A set of pictures' book is read to make the
+list, as a key-word list is; a book of notes is not, so until a passage reads it its pictures
+count for the whole book.
 
 ## Bibles from Bible Aquifer
 
