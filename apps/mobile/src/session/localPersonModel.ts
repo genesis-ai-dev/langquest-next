@@ -170,3 +170,14 @@ export function overlayFor(p: LocalPerson | null | undefined, orgId: string | nu
 export function recordDone(p: LocalPerson | null | undefined, members: Record<string, Record<string, unknown>> | null | undefined): p is LocalPerson {
   return p?.stage === 'done' && foldKnows(members, p.profileId);
 }
+
+/**
+ * The id whose `done` record has nothing left to do, since its overlay counts only while they are
+ * signed in here (section 14.1, 6 "The record goes"): their session went (signed out, the account
+ * deleted, or ended by the server), or someone else's is here. Null for anyone else, and until the
+ * saved sign-in (`authId`, null for none) is read.
+ */
+export function recordLeftBehind(authId: string | null | undefined, p: LocalPerson | null | undefined): string | null {
+  if (authId === undefined || p?.stage !== 'done') return null;
+  return authId === p.profileId ? null : p.profileId;
+}

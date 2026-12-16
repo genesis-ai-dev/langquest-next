@@ -1,7 +1,7 @@
 import {
-  foldKnows, localPersonText, mayKeepLocalPerson, membershipOf, overlayFor, parseLocalPerson, recordDone, type LocalPerson
+  foldKnows, localPersonText, mayKeepLocalPerson, membershipOf, overlayFor, parseLocalPerson, recordDone, recordLeftBehind, type LocalPerson
 } from '../src/session/localPersonModel';
-import { firstContactOpen, holdsPhone, identityOf, isLocalIdentity, recordLeftBehind } from '../src/session/identityModel';
+import { firstContactOpen, holdsPhone, identityOf, isLocalIdentity } from '../src/session/identityModel';
 import { emptyOrgState, privilegesFor, type OrgState, type Privilege } from '@langquest-next/core';
 import { withChainMembership } from '@langquest-next/core/nearby';
 import { deriveSession } from '../src/shell/session';

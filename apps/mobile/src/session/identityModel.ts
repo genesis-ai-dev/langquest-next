@@ -24,17 +24,6 @@ export function holdsPhone(p: LocalPerson | null | undefined): p is LocalPerson 
 }
 
 /**
- * The id whose `done` record has nothing left to do, since its overlay counts only while they are
- * signed in here (section 14.1, 6 "After"): their session went (signed out, the account deleted,
- * or ended by the server), or someone else's is here. Null for anyone else, and until the saved
- * sign-in (`authId`, null for none) is read.
- */
-export function recordLeftBehind(authId: string | null | undefined, p: LocalPerson | null | undefined): string | null {
-  if (authId === undefined || p?.stage !== 'done') return null;
-  return authId === p.profileId ? null : p.profileId;
-}
-
-/**
  * Is first contact still open for this person, so that they may not sign out (section 14.1, 5
  * "Me")? `ready`, and `joined` too, though it has a session: a session that goes in `joined` leaves
  * the phone running as the record, so a sign-out with the lock would open straight back into their
