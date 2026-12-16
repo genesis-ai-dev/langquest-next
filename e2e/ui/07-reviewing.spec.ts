@@ -18,6 +18,7 @@
 // - A passage nobody recorded: REV-050 (notes on the check's help, a key word, a reply).
 // - A passage of one chapter nobody recorded: REV-060 (a hold on a part, put on a verse, then on a key word).
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
+// - REV-073 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
 import type { Page } from '@playwright/test';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
@@ -657,6 +658,34 @@ test('REV-024 Leaving a review keeps it; opening it again brings it back', async
   await expect(text(page, 'Is it accurate and natural?')).toBeVisible();
   await button(page, 'Needs changes').click();
   await expect(field(page, 'Or type it — what worked, what didn\'t')).toHaveValue('Too quiet at the start');
+});
+
+test('REV-073 Words typed just before an update\'s restart are kept with the review', async ({ page }) => {
+  // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  await primary(page).click();
+  await button(page, 'Needs changes').click();
+  await button(page, 'Or type it').click();
+  const reload = text(page, 'A new version of LangQuest is ready. Reload to use it.');
+  await expect(reload).toBeVisible();
+  // The words are written a moment after the last change (drafts/useDraft.ts): the reload is tapped before that
+  // moment, while the header's mark still says it is saving, so only the restart's own write can keep them.
+  await field(page, 'Or type it — what worked, what didn\'t').fill('Verse 2 is too fast');
+  await expect(byId(page, 'saved-mark')).toHaveAttribute('aria-label', 'Saving');
+  const loaded = page.waitForEvent('load');
+  await reload.click();
+  await loaded;
+  // The restart reopens the review where it was (shell/reopen.ts), on Decide, with the words.
+  await expect(text(page, 'Is it accurate and natural?')).toBeVisible({ timeout: 30_000 });
+  await button(page, 'Needs changes').click();
+  await expect(field(page, 'Or type it — what worked, what didn\'t')).toHaveValue('Verse 2 is too fast');
 });
 
 // ---- a version that cannot be heard on this device (LAN-317) ----
