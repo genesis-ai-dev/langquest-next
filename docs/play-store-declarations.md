@@ -704,7 +704,7 @@ this block.
     "expo-audio {\"enableBackgroundPlayback\":false,\"microphonePermission\":\"LangQuest records your voice to translate passages.\"}",
     "expo-camera {\"cameraPermission\":\"LangQuest uses the camera to scan invite QR codes.\"}",
     "expo-localization {\"supportedLocales\":[\"en\",\"es\",\"pt-BR\",\"fr\",\"ar\",\"sw\",\"ha\",\"am\",\"hi\",\"bn\",\"ne\",\"id\",\"zh-Hans\",\"th\",\"my\",\"fil\"]}",
-    "expo-notifications",
+    "expo-notifications {\"color\":\"#6B48C8\",\"icon\":\"./assets/notification-icon.png\"}",
     "expo-secure-store {\"configureAndroidBackup\":true,\"faceIDPermission\":false}",
     "expo-sqlite"
   ],
