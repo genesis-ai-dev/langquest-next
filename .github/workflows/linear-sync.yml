@@ -193,7 +193,7 @@ jobs:
     needs: [affected, recheck]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       id-token: write
@@ -208,8 +208,12 @@ jobs:
             .node-version
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, package-manager-cache: false }
-      - name: The checks that wait
+      # The Frontier plan is shared with the fix team: the proofs start only as many jobs as the plan has room
+      # for now (roomFor in scripts/merge-checks.mjs). The token goes to Claude Code in its environment only.
+      - name: The checks that wait, and the room the Claude plan has
         id: due
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
         run: node scripts/merge-checks.mjs due
 
   # Claude proves each check it takes, as a coding thread would: in its own copy of the repository, as a user of
@@ -309,7 +313,7 @@ jobs:
           if [ -L /srv/agent/repo/.merge-checks ]; then sudo rm -f /srv/agent/repo/.merge-checks; fi
           if [ -d /srv/agent/repo/.merge-checks ]; then sudo find /srv/agent/repo/.merge-checks -type l -delete; fi
       # Also when Claude's step failed: each check it took then waits for its next try, and the rule of three
-      # tries counts it. A check of an item closed before the proof ends as closed.
+      # tries counts it. A session that did no work (the plan was full) counts no try. A check of an item closed before the proof ends as closed.
       - name: What Claude found, to Linear and to the card
         if: ${{ always() && steps.take.outputs.taken != '0' && steps.take.outputs.taken != '' }}
         env:
@@ -317,4 +321,4 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/proofs"
           if [ -f /srv/agent/repo/.merge-checks/proofs.json ]; then sudo cat /srv/agent/repo/.merge-checks/proofs.json > "$RUNNER_TEMP/proofs/proofs.json" || true; fi
-          node "$RUNNER_TEMP/check/merge-checks.mjs" apply "$RUNNER_TEMP/proofs" --from-copy "$RUNNER_TEMP/check/before"
+          node "$RUNNER_TEMP/check/merge-checks.mjs" apply "$RUNNER_TEMP/proofs" --from-copy "$RUNNER_TEMP/check/before" --execution "$RUNNER_TEMP/prover.json"
