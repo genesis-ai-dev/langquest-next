@@ -1029,12 +1029,15 @@ end $$;
 -- 14. Signed out reaches nothing that reads a missing caller as the
 -- service role (decisions.md 64). A security definer function anon may run
 -- must be on this list; a new one fails here until it is revoked or listed.
+-- request_session_live: PostgREST runs it before every request, as the
+-- request's role, so anon must run it; it reads only the token's own
+-- session_id, which an anon key has none of, and changes nothing (LAN-442).
 do $$ declare v text; begin
   select string_agg(p.proname, ', ' order by p.proname) into v
   from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prosecdef
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname not in ('preview_invite');
+    and p.proname not in ('preview_invite', 'request_session_live');
   if v is not null then raise exception 'anon may run security definer functions: %', v; end if;
   select string_agg(f, ', ') into v
   from unnest(array['put_snapshot', 'drop_snapshots_before', 'stage_snapshot_units', 'put_passage_lines', 'put_passage_lines_delta', 'passage_line_digests', 'list_streams', 'list_streams_page', 'snapshot_heads_page', 'record_blob', 'invalidate_blob', 'org_privileges', 'blob_access',
