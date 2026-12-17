@@ -269,8 +269,10 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   rate-limited ones, `bible`, the Worker's Bible routes answered with no
   call to Bible Brain (from its cache), `bible_brain`, a Bible request that waited on Faith Comes By
   Hearing (its time does not make the ops dashboard call a route slow,
-  LAN-382), and `ops`, the ops
-  dashboard), invitation email (`invite_email`, from
+  LAN-382), `reads`, the ops dashboard's read gate that only the agent
+  team uses (its failed reads of GitHub, App Store Connect or Google Play
+  are not the dashboard failing, LAN-327), and `ops`, the ops
+  dashboard's pages and actions), invitation email (`invite_email`, from
   `send-invite`, with the email service's code), Forgot password email
   (`password_reset_email`, from `password-reset`, likewise, and `askedV2`
   when it asked LangQuest v2 to send its own reset), and an organization's
