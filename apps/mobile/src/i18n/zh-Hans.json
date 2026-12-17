@@ -3564,7 +3564,10 @@
       "lowResMap": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。",
       "lowResFilm": "低分辨率副本，以节省流量。这部影片还没有小尺寸副本。",
       "lowResMapFilm": "低分辨率副本，以节省流量。点按地图可以以原尺寸打开。这部影片还没有小尺寸副本。",
-      "openFullSizeHelp": "在应用外以原尺寸打开地图。"
+      "openFullSizeHelp": "在应用外以原尺寸打开地图。",
+      "zoomOpen": "全屏打开{{title}}",
+      "zoomOpenHelp": "全屏打开图片。用两根手指捏合来缩放。点按两次可放大或缩小。",
+      "zoomCloseHelp": "关闭图片。"
     },
     "glossary": {
       "sub": "词汇表 · {{source}}",
@@ -3813,6 +3816,7 @@
       "study": "学习",
       "studyDone": "{{name}} · 已完成",
       "studySteps_other": "{{name}} · {{done}}/{{count, number}} 步",
+      "noStudyIn": "这个经段没有{{language}}的{{pattern}}指南",
       "connectForGuides": "联网后可以加载学习指南。",
       "record": "录音",
       "yourParts": "你的录音片段已录好，还没有发布。",
@@ -3856,6 +3860,7 @@
       "help": {
         "study": "录音前大家一起过一遍学习指南。不会因此耽误其他步骤。",
         "record": "用你的语言录下这个经段。想试几次都可以。",
+        "askRecord": "选择由谁录这个经段。他们会在“我的工作”中看到。",
         "publish": "每一段都录好后，点按“完成”：团队就能听到，它也会进入下一项检查。",
         "feedback": "有人听过后要求修改。听听他们说了什么。",
         "fix": "录一个修改后的新版本，或者保留这个版本并说明原因。",
@@ -4639,7 +4644,9 @@
       "downloadButton": "下载",
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
-      "keepWhat_other": "{{count, number}} 个经段的录音",
+      "keepWhat_other": "你团队 {{count, number}} 个经段的录音",
+      "keepButton": "保存以便离线使用",
+      "keptToast": "{{name}}已保存，以便离线使用。新的录音做好后就会到来。",
       "keepRoom": "本设备还有 {{room}} 空间。",
       "keepSizeUnknown": "现在无法算出它们的大小。",
       "keepHereAlready": "它们的录音已经在本设备上。",
@@ -4969,7 +4976,8 @@
       "keptBy": "{{name}} 在 {{date}} 试过清理，并保留了原录音。",
       "noisy": "背景噪音很多",
       "noisyLabel": "{{part}}：背景噪音很多",
-      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。"
+      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。",
+      "needsConnection": "首次清理需要联网。联网后请再试一次。"
     },
     "quoted": "“{{text}}”",
     "listening": "正在听……{{time}}",
@@ -8287,7 +8295,14 @@
     "needsConnection": "需要联网",
     "here": "已在本设备上",
     "unknown": "大小尚不清楚",
+    "about": "约 {{size}}",
+    "each": {
+      "show": "显示每一项",
+      "hide": "隐藏每一项",
+      "help": "显示每一项各自的大小和开关，或将它们收在总数下。"
+    },
     "switchHelp": "把{{name}}包含在下载中，或不包含。本设备会记住你的选择。",
+    "allOff": "你的下一次下载也会从全部关闭开始，你处理的经文段落只连同录音一起下载。",
     "change": {
       "button": "包含的内容",
       "help": "打开这些经文段落在本设备上保存内容的列表，可以添加或移除。",

@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -257,13 +257,20 @@ export function choicesOf(raw) {
 export function cardOf(raw) {
   if (!isObj(raw)) return null;
   const also = cut(redact(text(raw.also)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(also ? { also } : {}) };
+  // How Claude knows the fix works, in plain words (2026-12-15, LAN-378): the card's "Fix · proven" line.
+  const proven = cut(redact(text(raw.proven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // How Claude proved the cause (2026-12-15, LAN-322): the card says "Cause · proven" only with it.
+  const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
+  const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
 /** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
 export function cardText(card) {
-  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['Also found', card.also], ['The fix', card.solution]]
+  return [['Who and where', card.context], ['What is wrong', card.problem], [card.causeProof ? 'The cause (proven)' : 'The cause (not proven yet)', card.known], ['How Claude proved the cause', card.causeProof],
+    ['Also found', card.also], ['The fix', card.solution], ['How Claude knows the fix works', card.proven], ['What the test does not prove', card.notProven]]
     .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
 }
 
@@ -382,6 +389,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
 }
 
 /**
+ * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
+ * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
+ * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its
+ * card still said "not proven". Null when the answer proved nothing (the card stays as it was).
+ */
+export function provedRecord(issue, { open = null, merged = null }, fix = {}, plan = {}, vet = null, pictures = null) {
+  const card = fix?.card;
+  if (fix?.ended || !card || !(card.causeProof || card.proven)) return null;
+  if (merged) return fixRecord(issue, { decision: 'merge', why: `The fix is on main: pull request ${merged} merged.`, pr: merged }, fix, plan, vet, pictures);
+  if (!open) return null;
+  const reason = ['decision', 'not_a_bug'].includes(fix.verdict) ? fix.verdict : 'review';
+  return fixRecord(issue, { decision: 'waits', reason, why: 'The draft fix did not change. It waits for a developer to read it.', pr: open }, fix, plan, vet, pictures);
+}
+
+/**
  * What the manager does next on an issue whose cause it did not prove yet, for the Worker (server/userIssues.ts
  * PlanRecord): `next: null` removes the plan, when the verdict is not `unconfirmed` and names no next step.
  * `probe` is what the manager's own test printed on main, in the local test world, its last PLAN_TEXT.probe characters (scripts/watch-model.mjs).
@@ -496,7 +518,20 @@ export const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low']
  */
 export function orderToTake(order, fixes) {
   const rows = (Array.isArray(order) ? order : []).filter((o) => isObj(o) && ISSUE_ID.test(text(o.issue)));
-  const take = researchToTake(rows.map((o) => o.issue), fixes);
+  // The strategist's plan (scripts/user-issues-plan.mjs): one issue of a group and one of an area in a run, so two
+  // fixes do not change the same files, and none of a group while another of it is in work (`held`).
+  const groups = new Set(), areas = new Set(), kept = [];
+  // An issue this run takes already (a new one, an admin's instruction) holds its group and area first.
+  for (const o of [...rows.filter((r) => fixes.includes(r.issue)), ...rows.filter((r) => !fixes.includes(r.issue))]) {
+    if (o.held === true) continue;
+    const group = Number.isInteger(o.group) ? o.group : null;
+    const area = typeof o.area === 'string' ? o.area.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() || null : null;
+    if ((group !== null && groups.has(group)) || (area && areas.has(area))) continue;
+    kept.push(o.issue);
+    if (group !== null) groups.add(group);
+    if (area) areas.add(area);
+  }
+  const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
 }

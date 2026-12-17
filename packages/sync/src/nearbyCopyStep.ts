@@ -109,7 +109,12 @@ export class NearbyCopyStep {
       try {
         while (this.awaiting.length > 0) {
           const m = await this.wire.takeLink();
-          if (m.t === 'copy-part' || m.t === 'copy-no') this.awaiting.shift()!.resolve(m);
+          if (m.t === 'copy-part' || m.t === 'copy-no') {
+            // Counted as the inviter counts what it sent (`serveCopy`), and the screen told: it heard the part arrive
+            // before it was counted.
+            if (m.t === 'copy-part') { this.wire.report.copyTaken.parts += 1; this.wire.moved(); }
+            this.awaiting.shift()!.resolve(m);
+          }
           // One Have comes per session: a second while a newcomer waits on a part is a teammate filling its memory (security review, 2026-11-10).
           else if (m.t === 'have' && !this.wire.opt().join && !this.wire.stash.some((x) => x.t === 'have')) this.wire.stash.push(m);
           // Documents after the events: a teammate that lacked none may say it is done while this phone still asks (review P4).

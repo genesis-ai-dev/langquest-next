@@ -17,6 +17,7 @@ import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { canGo, type Session } from '../shell/session';
 import { checkName, stepTitle } from '../flows/kindsModel';
+import { languageLabel } from '../reference/languages';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,
@@ -420,6 +421,21 @@ export function elseMove(o: ElseOption): ElseMove {
   return { id: 'override', stepId: o.stepId! };
 }
 
+/**
+ * Who records a passage nobody has recorded yet, for the person line on its
+ * Record step (docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md):
+ * the people and teams asked to record it, both empty when nobody is. None for
+ * someone who may not ask, once a version is published, or on an earlier
+ * section, which is kept to be heard, not worked on (decision 80).
+ */
+export function recordAskLine(p: Pick<PassageState, 'recorded' | 'openRequests'>, o: { can: Pick<RecordCan, 'ask'>; earlier: boolean }): { people: string[]; teams: string[] } | undefined {
+  if (p.recorded || !o.can.ask || o.earlier) return undefined;
+  const asks = p.openRequests.filter((r) => r.what === 'record');
+  const people = [...new Set(asks.flatMap((r) => (r.profileId ? [r.profileId] : [])))];
+  const teams = [...new Set(asks.flatMap((r) => (!r.profileId && r.team ? [r.team.name] : [])))];
+  return { people, teams };
+}
+
 /** The teammate's latest note on the whole passage, shown in the lit Record step (not your own). */
 export function passageNoteFor(p: PassageState, me: string): PassageNote | undefined {
   return p.notes.filter((n) => n.anchor.kind === 'passage' && n.by !== me).at(-1);
@@ -428,6 +444,17 @@ export function passageNoteFor(p: PassageState, me: string): PassageNote | undef
 /** The study step of the path: its name, how many steps, how many done; none when the guide has no steps. */
 export function studyPathInfo(study: StudyProgress | null): PathInput['study'] {
   return study && study.steps.length > 0 ? { name: t('passage.page.studyGuideName', { pattern: study.guide.pattern }), total: study.steps.length, done: study.doneCount } : null;
+}
+
+/**
+ * The short line over the path when the passage has no guide and the team
+ * chose a guide set's languages: "No FIA guide in Swahili for this passage",
+ * each chosen language named (LAN-383). Out of the numbered steps, so Record
+ * stays step 1. None when there is a guide, or no such choice.
+ */
+export function noStudyLine(study: StudyProgress | null, missing: { pattern: string; languages: readonly string[] } | null): string | null {
+  if (study || !missing?.languages.length) return null;
+  return t('passage.path.noStudyIn', { pattern: missing.pattern, language: andList(missing.languages.map(languageLabel)) });
 }
 
 /** The line over the study details: how far along, or that it has not started. */

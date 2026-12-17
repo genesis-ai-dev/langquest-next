@@ -3794,7 +3794,10 @@
       "lowResMap": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand.",
       "lowResFilm": "Copies en basse résolution, pour économiser les données. Ce film n’a pas encore de petite copie.",
       "lowResMapFilm": "Copies en basse résolution, pour économiser les données. Touchez la carte pour l’ouvrir en grand. Ce film n’a pas encore de petite copie.",
-      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application."
+      "openFullSizeHelp": "Ouvre la carte en grand, hors de l’application.",
+      "zoomOpen": "Ouvrir {{title}} en plein écran",
+      "zoomOpenHelp": "Ouvre l’image en plein écran. Pincez avec deux doigts pour zoomer. Touchez deux fois pour zoomer ou dézoomer.",
+      "zoomCloseHelp": "Ferme l’image."
     },
     "glossary": {
       "sub": "Glossaire · {{source}}",
@@ -4065,6 +4068,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "noStudyIn": "Pas de guide {{pattern}} en {{language}} pour ce passage",
       "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
@@ -4108,6 +4112,7 @@
       "help": {
         "study": "Parcourez le guide d’étude ensemble avant d’enregistrer. Rien n’attend cette étape.",
         "record": "Enregistrez le passage dans votre langue. Autant d’essais que vous voulez.",
+        "askRecord": "Choisissez qui enregistre ce passage. Il le trouvera dans Mon travail.",
         "publish": "Quand toutes les parties sont enregistrées, touchez Terminé : l’équipe peut l’écouter, et elle passe à sa prochaine vérification.",
         "feedback": "Quelqu’un a écouté et a demandé des modifications. Écoutez ce qu’il a dit.",
         "fix": "Enregistrez une nouvelle version avec la modification, ou gardez celle-ci et dites pourquoi.",
@@ -4953,9 +4958,11 @@
       "downloadButton": "Télécharger",
       "downloadButtonSize": "Télécharger · {{size}}",
       "keepTitle": "Télécharger {{name}} pour le hors-ligne ?",
-      "keepWhat_one": "Enregistrements de {{count, number}} passage",
-      "keepWhat_many": "Enregistrements de {{count, number}} passages",
-      "keepWhat_other": "Enregistrements de {{count, number}} passages",
+      "keepWhat_one": "Enregistrements de votre équipe pour {{count, number}} passage",
+      "keepWhat_many": "Enregistrements de votre équipe pour {{count, number}} passages",
+      "keepWhat_other": "Enregistrements de votre équipe pour {{count, number}} passages",
+      "keepButton": "Garder pour le hors-ligne",
+      "keptToast": "{{name}} est gardé pour le hors-ligne. Les nouveaux enregistrements viennent à mesure qu’ils sont faits.",
       "keepRoom": "Cet appareil a de la place pour {{room}}.",
       "keepSizeUnknown": "Leur taille n’a pas pu être calculée pour l’instant.",
       "keepHereAlready": "Leurs enregistrements sont déjà sur cet appareil.",
@@ -5309,7 +5316,8 @@
       "keptBy": "{{name}} a essayé Nettoyer le {{date}} et a gardé l’enregistrement tel quel.",
       "noisy": "Beaucoup de bruit de fond",
       "noisyLabel": "{{part}} : beaucoup de bruit de fond",
-      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie."
+      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie.",
+      "needsConnection": "Nettoyer demande une connexion la première fois. Réessayez quand vous avez une connexion."
     },
     "quoted": "« {{text}} »",
     "listening": "Écoute… {{time}}",
@@ -9027,7 +9035,14 @@
     "needsConnection": "Nécessite une connexion",
     "here": "Sur cet appareil",
     "unknown": "Taille pas encore connue",
+    "about": "Environ {{size}}",
+    "each": {
+      "show": "Voir chacun",
+      "hide": "Masquer chacun",
+      "help": "Affiche chacun avec sa taille et son interrupteur, ou les regroupe sous le total."
+    },
     "switchHelp": "Inclut {{name}} dans le téléchargement, ou le laisse de côté. Cet appareil retient ce choix.",
+    "allOff": "Votre prochain téléchargement commence aussi avec tout ceci désactivé, et les passages sur lesquels vous travaillez se téléchargent avec leurs seuls enregistrements.",
     "change": {
       "button": "Ce qu’il inclut",
       "help": "Ouvre la liste de ce que ces passages gardent sur cet appareil, pour en ajouter ou en retirer.",

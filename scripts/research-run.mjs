@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { BEATS, EDITOR, LEAD, MAX_PARTS, TEAM_MINUTES } from './research-team.mjs';
 import { checkPrompt, checkSystem, editorPrompt, editorSystem, mendPrompt, mendSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
 import { researchItemProblems } from './card-words.mjs';
+import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
 import { repoRules } from './repo-rules.mjs';
 import { diffText, fixesOf, TWINS_LEAD, TWINS_MINUTES, TWINS_SCOUT, TWINS_TOOLS, twinsCheckPrompt, twinsCheckSystem, twinsPlanPrompt, twinsPlanSystem, twinsScoutPrompt, twinsScoutSystem, twinsScouts } from './research-twins.mjs';
 
@@ -170,17 +171,23 @@ export function withRules(system, work) {
  */
 function claudeSession({ env, model, effort, system, prompt, minutes, label, tools = TOOLS }) {
   const { token, bin, user, work, out } = env;
+  // `--tools` takes the tools' names; a shell rule (`Bash(node ...:*)`) allows only those commands of the shell.
+  const names = [...new Set(tools.map((t) => t.replace(/\(.*$/, '')))];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
-    '--tools', tools.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--tools', names.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
     '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', withRules(system, work)];
-  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
+  // The read relay's address, only for a session whose shell may read production (the twins team's).
+  const relay = tools.some((t) => t.includes('prod-read.mjs')) && process.env.PROD_READ_RELAY ? { PROD_READ_RELAY: process.env.PROD_READ_RELAY } : {};
+  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8', ...relay };
   const [cmd, cmdArgs, opts] = user
-    ? ['sudo', ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN,DISABLE_AUTOUPDATER,CI,LANG', '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
+    ? ['sudo', [`--preserve-env=${Object.keys(vars).join(',')}`, '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
     : [bin, args, { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...vars } }];
   const started = Date.now();
   return new Promise((done) => {
     const child = spawn(cmd, cmdArgs, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Only what counts the session's tokens and the plan's share (scripts/claude-usage.mjs), never its words.
     let buf = '', result = null, err = '', timedOut = false, tools = 0;
+    const counted = [];
     child.stdout.on('data', (chunk) => {
       buf += chunk;
       let i;
@@ -190,6 +197,10 @@ function claudeSession({ env, model, effort, system, prompt, minutes, label, too
         try {
           const e = JSON.parse(line);
           if (e.type === 'result') result = e;
+          if (e.type === 'result') counted.push({ type: 'result', modelUsage: e.modelUsage, usage: e.usage, total_cost_usd: e.total_cost_usd, num_turns: e.num_turns, duration_ms: e.duration_ms });
+          else if (e.type === 'assistant' && e.message?.usage) counted.push({ type: 'assistant', message: { id: e.message.id, model: e.message.model, usage: e.message.usage } });
+          else if (e.type === 'system' && e.subtype === 'init') counted.push({ type: 'system', subtype: 'init', model: e.model });
+          else if (line.includes('rate_limit_info')) counted.push(e);
           if (e.type === 'system' && e.subtype === 'init' && !toolsSaid) toolsSaid = !!log(`the sessions' tools: ${(e.tools ?? []).join(', ')}`) || true;
           if (e.type === 'assistant') for (const c of e.message?.content ?? []) if (c.type === 'tool_use') tools += 1;
         } catch {
@@ -211,7 +222,8 @@ function claudeSession({ env, model, effort, system, prompt, minutes, label, too
       const ok = code === 0 && !!result && !result.is_error;
       // Only the code and a count: the words of a session stay out of this public log.
       if (!ok && !timedOut) log(`[${label}] ended with code ${code}${err ? ` (${err.split('\n').filter(Boolean).at(-1)?.slice(0, 160) ?? ''})` : ''}`);
-      done({ ok, timedOut, minutes: Math.round(((Date.now() - started) / 60_000) * 10) / 10, turns: Number(result?.num_turns ?? 0) || 0, tools });
+      done({ ok, timedOut, minutes: Math.round(((Date.now() - started) / 60_000) * 10) / 10, turns: Number(result?.num_turns ?? 0) || 0, tools,
+        used: recordOf({ agent: 'research team', task: label, messages: counted }) });
     });
     child.on('error', (e) => {
       clearTimeout(timer);
@@ -374,6 +386,7 @@ async function team(dir) {
   writeFileSync(join(dir, 'usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
   // Only counts reach this public log.
   for (const u of usage) log(`${u.role}${u.beat ? ` ${u.beat}` : ''}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  noteUsage('research team', usage);
   log(`the topic teams took ${wall} minutes; ${topics.filter(([, t]) => t?.lead === 'ok').length} of ${beats.length} topic reports checked by their lead; editor ${day ? 'ok' : 'failed'}`);
 }
 
@@ -457,7 +470,17 @@ async function twins(dir) {
   writeFileSync(join(dir, 'twins-usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
   // Only counts reach this public log.
   for (const u of usage) log(`twins ${u.role}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  noteUsage('research twins', usage);
   log(`the twins search took ${wall} minutes; ${scouts.length - missing.length} of ${scouts.length} scouts left notes; report ${report ? 'written' : 'missing'}`);
+}
+
+/** One annotation "Claude usage" for all the sessions of a step: their sum, and each role's own tokens. */
+function noteUsage(agent, usage) {
+  const records = usage.map((u) => u.used).filter((r) => r && r.tokens != null);
+  const sum = sumRecords(records);
+  if (!sum) return log('the sessions left no count of their tokens');
+  const roles = usage.filter((u) => u.used?.tokens != null).map((u) => ({ role: u.role, beat: u.beat ?? null, model: u.model, tokens: u.used.tokens, usd: u.used.usd, exact: u.used.exact }));
+  log(annotation({ v: 1, agent, task: null, sessions: records.length, ...sum, roles, plan: null }));
 }
 
 const COMMANDS = { team, twins };

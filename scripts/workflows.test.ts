@@ -51,11 +51,20 @@ describe('GitHub Actions workflows', () => {
     // open Linear issues with the agent team's Claude token and the Linear key
     // alone; a late or dropped sweep only leaves a fixed issue open a week
     // longer (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md).
+    // Each hour it takes the checks whose proof is due, and reaches the
+    // database only through the Worker's /api/merge-checks by its OIDC token;
+    // a late or dropped run only proves a fix an hour later
+    // (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     // video-copies.yml, each Monday, makes the Video Bible Dictionary's small
     // phone copies into this repository's release with the GITHUB_TOKEN alone;
     // a late or dropped run only leaves a new film without a phone copy a week
     // longer, and phones stream it meanwhile.
+    // timings.yml, each hour while timing jobs wait and each Monday for new
+    // Bibles, holds the Bible Brain key alone, and reaches the timing job queue only
+    // through the Worker's /api/timing-jobs by its OIDC token
+    // (docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md);
+    // a late or dropped run only makes the timings later.
     const scheduled = workflows.filter((w) => /^\s+schedule:\s*$/m.test(w.text)).map((w) => w.f).sort();
-    expect(scheduled).toEqual(['card-questions.yml', 'claude-plan.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
+    expect(scheduled).toEqual(['card-questions.yml', 'claude-plan.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
   });
 });

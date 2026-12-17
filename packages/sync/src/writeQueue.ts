@@ -15,6 +15,14 @@ export class WriteQueue {
     return this.inFlight;
   }
 
+  /**
+   * Resolves once every write queued so far has ended, saved or failed. A write queued after the call is not waited
+   * for, so a queue that keeps filling (a sync's pages) cannot hold the caller for good. Never rejects.
+   */
+  settled(): Promise<void> {
+    return this.tail.then(() => undefined);
+  }
+
   onChange(listener: (size: number) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

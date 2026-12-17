@@ -177,9 +177,10 @@
       "listBody": "Rekamannya datang dari ponsel {{name}}, bersama bahan referensi yang Anda sertakan di sini.",
       "listHelp": "Menyimpan perikop ini di ponsel ini dan membawa yang Anda sertakan dari ponsel {{name}}, tanpa internet, selama kedua ponsel tetap berdekatan.",
       "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
-      "partialSub": "{{here, number}} dari {{total, number}} file ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
+      "tapThereSub": "File ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya, dan jaga kedua ponsel tetap berdekatan.",
+      "partialSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
       "doneBibleLaterSub": "Disimpan dari ponsel {{name}}. Audio Alkitab datang setelah ponsel ini online: audio itu tidak bisa dibagikan antarponsel.",
-      "partialBibleLaterSub": "{{here, number}} dari {{total, number}} file ada di sini. Sisanya datang dari rekan tim lain atau secara online. Audio Alkitab hanya datang secara online: audio itu tidak bisa dibagikan antarponsel.",
+      "partialBibleLaterSub": "{{here, number}} dari {{total, number}} file yang dimilikinya ada di sini. Sisanya datang dari rekan tim lain atau secara online. Audio Alkitab hanya datang secara online: audio itu tidak bisa dibagikan antarponsel.",
       "goneSub": "{{here, number}} dari {{total, number}} file ada di sini. Dekatkan kedua ponsel, lalu ketuk Lanjutkan.",
       "noRoomCountSub": "{{here, number}} dari {{total, number}} file ada di sini. Kosongkan ruang, lalu ketuk Lanjutkan."
     },
@@ -553,9 +554,6 @@
       "continueHelp": "Melanjutkan dengan file yang masih kurang.",
       "doneHelp": "Menutup ini. Yang sudah datang tetap di ponsel ini.",
       "parts": {
-        "recordings": "Rekaman",
-        "study": "Gambar dan audio belajar",
-        "reference": "Audio referensi",
         "count": "{{here, number}} dari {{total, number}}"
       },
       "cannot_other": "{{count, number}} file tidak bisa sampai ke ponsel ini sekarang",

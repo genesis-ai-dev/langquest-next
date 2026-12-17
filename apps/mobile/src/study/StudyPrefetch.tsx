@@ -107,16 +107,20 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
       const files = guideStoredFiles(guide);
       if (files.length) stored.set(unitId, files);
     }
+    // Each file says the type of the download's list it comes with, so a download's sheet counts it there
+    // (sync/bookDownloadModel.ts `downloadPartsOf`); a guide's are a guide's when not said.
     for (const [unitId, films] of videos.byUnit) {
-      const files: GuideFile[] = films.flatMap((f) => [{ hash: f.hash, format: f.format }, ...(f.poster ? [{ hash: f.poster, format: 'jpg' as const }] : [])]);
+      const files: GuideFile[] = films.flatMap((f) => [
+        { hash: f.hash, format: f.format, type: 'videos' as const }, ...(f.poster ? [{ hash: f.poster, format: 'jpg' as const, type: 'videos' as const }] : [])
+      ]);
       stored.set(unitId, [...(stored.get(unitId) ?? []), ...files]);
     }
-    if (sharedFiles.length) stored.set(SHARED_WORDS, sharedFiles);
+    if (sharedFiles.length) stored.set(SHARED_WORDS, sharedFiles.map((f) => ({ ...f, type: 'helps' as const })));
     for (const more of [wordFiles, helpUnits.length > 0 ? pictureFiles : null]) {
       for (const [unitId, files] of more ?? []) {
         const have = stored.get(unitId) ?? [];
         const named = new Set(have.map((f) => f.hash));
-        stored.set(unitId, [...have, ...files.filter((f) => !named.has(f.hash))]);
+        stored.set(unitId, [...have, ...files.filter((f) => !named.has(f.hash)).map((f) => ({ ...f, type: 'helps' as const }))]);
       }
     }
     // A passage with no guide here counts as having none only once its documents have been read: until

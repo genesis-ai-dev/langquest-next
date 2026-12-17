@@ -92,7 +92,7 @@ export type Message =
    * a phone that never asked the source, a newcomer let in offline, stops waiting for files no teammate can bring.
    * An older phone ignores it.
    */
-  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][] }
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] }
   /**
    * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
    * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
@@ -261,11 +261,13 @@ function read(t: string, o: Raw): Message | null | undefined {
       return typeof text === 'string' && isId(kid) && isSig(sig) ? { t, text, kid, sig } : null;
     }
     case 'lib-held': {
-      const { files, more, refused } = o;
+      const { files, more, refused, sizes } = o;
       if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_HOLDINGS_MESSAGE_FILES || !files.every((f) => isHash(f))) return null;
       const isRefusal = (r: unknown) => Array.isArray(r) && r.length === 2 && isHash(r[0]) && isCount(r[1]);
       if (!optionalIs(refused, (r) => Array.isArray(r) && r.length <= NEARBY_LINKS_REFUSED_MAX && r.every(isRefusal))) return null;
-      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined) };
+      // One size a file, 0 where the sender does not know it (`lib-held-sizes`, 2026-12-16).
+      if (!optionalIs(sizes, (s) => Array.isArray(s) && s.length === files.length && s.every(isCount))) return null;
+      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined), ...optional('sizes', sizes as number[] | undefined) };
     }
     case 'units-held': {
       const { units, more } = o;

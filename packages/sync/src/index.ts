@@ -2,6 +2,7 @@ export * from './types';
 export * from './syncClient';
 export * from './languageSession';
 export * from './orgSession';
+export * from './sessionTimers';
 export * from './courier';
 export * from './durableOutbox';
 export * from './handOver';

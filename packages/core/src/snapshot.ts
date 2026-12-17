@@ -47,6 +47,9 @@ export function resume(
     );
   }
   const state = opts.clone === false ? snapshot.state : structuredClone(snapshot.state);
+  // Leaving out what the snapshot holds only saves work: folding it again changes nothing, since
+  // the fold is order-independent and idempotent (PLAN.md invariants 2 and 3), so no test can tell.
+  // Stryker disable next-line MethodExpression: equivalent by invariants 2 and 3 (docs/testing.md, mutation)
   const newer = [...tail].filter((e) => e.serverSeq === undefined || e.serverSeq > snapshot.serverSeq);
   return foldLanguage(newer, state);
 }
