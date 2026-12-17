@@ -92,8 +92,16 @@ describe('the nearby module logs nothing and puts nothing fixed in the air', () 
     expect(swiftCode.match(/(?<!ad\[)CBAdvertisementDataLocalNameKey/g)).toHaveLength(1);
     // A new r puts a new name on the air under the same salt: update draws no new salt.
     const update = /func update\(payload:[\s\S]*?\n  \}\n/.exec(ble)![0];
-    expect(update).toMatch(/startAdvertising\(advertisement\(key, s\)\)/);
-    expect(update).not.toMatch(/randomSalt|salt =|updateValue/);
+    const rename = /private func renameNow\(\) \{[\s\S]*?\n  \}\n/.exec(ble)![0];
+    expect(update).toMatch(/renameNow\(\)/);
+    expect(rename).toMatch(/guard let key = kFind, let s = salt/);
+    expect(rename).toMatch(/beginStart\(p, \.rename, key, s\)/);
+    expect(update + rename).not.toMatch(/randomSalt|salt =|updateValue/);
+    // One start is asked of Core Bluetooth at a time, so its answer is never read as another's (the audit of 2026-12-11):
+    // only `beginStart` starts the advert, and neither a new name nor a rotation begins while one waits.
+    expect(functionsWith(ble, /startAdvertising\(/)).toEqual(['beginStart']);
+    expect(rename).toMatch(/if rotating \|\| starting != nil \{\s*renameDue = true\s*return/);
+    expect(/private func rotateNow\(\) \{[\s\S]*?\n  \}\n/.exec(ble)![0]).toMatch(/if saltHeld \|\| starting != nil \{\s*rotationDue = true\s*return/);
   });
 
   it('names no fixed UUID in Swift, and no app name', () => {
@@ -433,7 +441,13 @@ describe('the nearby module on an iPhone', () => {
     const awdl = swiftOf('Awdl.swift');
     expect(awdl).toMatch(/NWListener\.Service\(name: name, type: serviceType\)/);
     expect(awdl).toMatch(/NWEndpoint\.service\(name: name, type: serviceType, domain: "local\.", interface: nil\)/);
-    expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true\)/g)).toHaveLength(2);
+    expect(awdl.match(/NetLinks\.tcp\(peerToPeer: true, deadAfterMs: deadAfterMs\)/g)).toHaveLength(2);
+    // The Local Network check looks the same way, under a name made as a host's is: nothing in it marks the app (the audit of 2026-12-11).
+    const check = swiftOf('LocalNetwork.swift');
+    expect(check).toMatch(/let name = Awdl\.oneTimeName\(\)/);
+    expect(check).toMatch(/NWListener\(using: NetLinks\.tcp\(peerToPeer: true\)\)/);
+    expect(check).toMatch(/browsing\.includePeerToPeer = true/);
+    expect(swiftCode).not.toMatch(/"lq-|"langquest/i);
     // Anyone nearby can reach the service, so every connection is a candidate until one proves the keys.
     expect(awdl).toMatch(/candidates: true/);
   });
@@ -442,7 +456,9 @@ describe('the nearby module on an iPhone', () => {
     const join = swiftOf('WifiJoin.swift');
     expect(join).toMatch(/NEHotspotConfiguration\(ssid: ssid, passphrase: passphrase, isWEP: false\)/);
     expect(join).toMatch(/config\.joinOnce = true/);
-    expect(join).toMatch(/NetLinks\.tcp\(wifiOnly: true\)/);
+    expect(join).toMatch(/NetLinks\.tcp\(wifiOnly: true, deadAfterMs: deadAfterMs\)/);
+    // The person's own no is told apart from a network that would not be joined, so JavaScript need not ask them again at once.
+    expect(join).toMatch(/case \.userDenied\?: applied\.fail\(NearbyError\(NearbyCode\.NO_PERMISSION/);
     expect(swiftOf('NetLinks.swift')).toMatch(/if wifiOnly \{ p\.requiredInterfaceType = \.wifi \}/);
     expect(join).toMatch(/removeConfiguration\(forSSID: ssid\)/);
     expect(swiftOf('RadioKit.swift')).toMatch(/removeConfiguration\(forSSID: ssid\)/);

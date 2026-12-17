@@ -8,9 +8,7 @@
 import { checkShows, type ShownWhat } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { StyleSheet, View } from 'react-native';
-import { Group, Ico, Row, SectionLabel, Toggle, type IconName } from '../ui/kit';
-import { C, space } from '../ui/theme';
+import { Group, Row, SectionLabel, Toggle, type IconName } from '../ui/kit';
 import { partsOf, partsLine, type ShowPart } from './showsModel';
 import { setParts } from './showActions';
 
@@ -50,17 +48,13 @@ export function ShowsSection(props: { ctx: Ctx; kindId: string; name: string; ca
           return whole ? (
             <Row key={r.key} icon={r.icon} label={r.label} role="switch" checked={on} muted={!on} right={switchEl} last={j === rows.length - 1} />
           ) : (
+            // The switch beside the row's own tap, at the end where the other helps have theirs: a switch inside the row
+            // was read with it as one button that opens the help (LAN-496), as on the key word fields (FieldParts.tsx).
             <Row key={r.key} icon={r.icon} label={r.label} sub={partsLine(parts, key as 'bible' | 'guide' | 'notes' | 'earlier')} muted={!on}
-              right={<View style={styles.right}>{switchEl}<Ico name="right" size={20} color={C.faint} /></View>}
-              help={t('checks.shows.openHelp')} onPress={() => open(r.key)} last={j === rows.length - 1} />
+              action={switchEl} help={t('checks.shows.openHelp')} onPress={() => open(r.key)} last={j === rows.length - 1} />
           );
         })}
       </Group>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  // A help's switch, then the way into its page.
-  right: { flexDirection: 'row', alignItems: 'center', gap: space.xs }
-});

@@ -43,7 +43,7 @@ describe('FIA\'s files, kept by LangQuest', () => {
     expect(readFileSync(join(dir, `${sha(bytes[MAP]!)}.jpg`))).toEqual(Buffer.from(bytes[MAP]!));
     // A format R2 does not keep is never asked for.
     expect(asked).not.toContain('https://x/a.tif');
-    expect(fiaFileOf(first.index)(MAP)).toEqual({ hash: sha(bytes[MAP]!), format: 'jpg' });
+    expect(fiaFileOf(first.index)(MAP)).toEqual({ hash: sha(bytes[MAP]!), format: 'jpg', bytes: bytes[MAP]!.length });
     expect(fiaFileOf(first.index)(GONE)).toBeUndefined();
 
     // A second run asks only for what did not come.

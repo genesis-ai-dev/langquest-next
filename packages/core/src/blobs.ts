@@ -1,3 +1,4 @@
+import { fileChangesSince, liveStateOf, watchChanges, type FileMap, type FileTouch } from './changes';
 import type { EventPayloads, EventType } from './events';
 import { unitAncestry } from './materials';
 import { unitsAskedOf } from './passageLines';
@@ -89,6 +90,12 @@ type Verdict = LanguageState['blobs'][string];
  * bumps a state's revision with every event it applies, so a hit is never
  * stale.
  *
+ * The plan of a language held whole in memory is kept between changes
+ * and patched from the change log (`KeptFiles`): a new recording, note or
+ * review appends its files where a full build would place them, so a work
+ * list after a change no longer walks the whole language
+ * (docs/decisions/2026-12-16-the-file-plan-is-patched-from-the-change-log.md).
+ *
  * A phone that keeps a language on disk (decisions.md 143) makes its own
  * plan (`filePlan`) from the files memory names and those its table lists
  * for the passages or files a question is about, so planning never needs
@@ -112,9 +119,18 @@ export interface FilePlan {
   verdict(hash: string): Verdict | undefined;
   units: LanguageState['units'];
   /** Per offline scope asked about with this plan: the files its passages need, and those the server has, in order. */
-  scoped: Map<string, { needed: ReadonlySet<string>; stored: readonly BlobRef[] }>;
+  scoped: Map<string, Scoped>;
   /** The same answers by the scope's own identity: a caller that asks again with the same Set skips the sort and join. */
-  byScope: WeakMap<ReadonlySet<string>, { needed: ReadonlySet<string>; stored: readonly BlobRef[] }>;
+  byScope: WeakMap<ReadonlySet<string>, Scoped>;
+}
+
+/** What one offline scope needs (`forScope`), with its passages, so a kept plan can patch it. */
+interface Scoped {
+  needed: Set<string>;
+  stored: BlobRef[];
+  units: ReadonlySet<string>;
+  /** Dropped from `scoped`, so no longer patched: worked out again if its Set is asked about. */
+  stale?: true;
 }
 
 const plans = new WeakMap<LanguageState, { revision: number; plan: FilePlan }>();
@@ -125,6 +141,9 @@ export function filePlanOf(state: LanguageState): FilePlan {
 }
 
 function planOf(state: LanguageState): FilePlan {
+  const k = keptOf(state);
+  if (k) return (k.files ??= keptFiles(state)).plan;
+  // A published copy, or a state no event was folded into: planned once.
   const revision = stateRevision(state);
   const hit = plans.get(state);
   if (hit && hit.revision === revision) return hit.plan;
@@ -147,13 +166,21 @@ export function filePlan(
   played: ReadonlySet<string> = new Set()
 ): FilePlan {
   const order = new Map<string, number>();
-  const aside = new Set<string>();
   let n = 0;
-  for (const [hash, ref] of refs) {
-    order.set(hash, n++);
-    // A part as recorded that a version or draft still plays is not set aside (`playedParts`).
-    if (ref.replaces && !played.has(ref.replaces)) aside.add(ref.replaces);
-  }
+  for (const hash of refs.keys()) order.set(hash, n++);
+  return planWith(state, refs, order, verdict, played);
+}
+
+function planWith(
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
+  refs: ReadonlyMap<string, BlobRef>,
+  order: ReadonlyMap<string, number>,
+  verdict: (hash: string) => Verdict | undefined,
+  played: ReadonlySet<string>
+): FilePlan {
+  const aside = new Set<string>();
+  // A part as recorded that a version or draft still plays is not set aside (`playedParts`).
+  for (const ref of refs.values()) if (ref.replaces && !played.has(ref.replaces)) aside.add(ref.replaces);
   return { refs, order, aside, idx: audioIndex(state, refs, aside), verdict, units: state.units, scoped: new Map(), byScope: new WeakMap() };
 }
 
@@ -181,23 +208,31 @@ export function replacedParts(refs: ReadonlyMap<string, BlobRef>): Set<string> {
   return out;
 }
 
-/** Every blob the language references: recording cards and reference audio. Read-only: it is shared until the next change. */
+/** Every blob the language references: recording cards and reference audio. Read-only: a live language's grows with it (`KeptFiles`). */
 export function referencedBlobs(state: LanguageState): ReadonlyMap<string, BlobRef> {
   return planOf(state).refs;
 }
 
-/** What a scope needs, worked out once per plan: the workers and the reclaimer ask with the same scope after every file. */
+/**
+ * What a scope needs, worked out once per plan, and patched with a kept plan
+ * (`KeptFiles`): the workers and the reclaimer ask with the same scope after
+ * every file and every change. Read-only: a live language's changes with it.
+ */
 export function forScope(plan: FilePlan, scope: ReadonlySet<string>): { needed: ReadonlySet<string>; stored: readonly BlobRef[] } {
-  // A scope Set is not changed once it has been passed in here (the session keeps one per revision).
+  // A scope Set is not changed once it has been passed in here (`defaultOfflineScope` keeps one while it holds).
   const same = plan.byScope.get(scope);
-  if (same) return same;
+  if (same && !same.stale) return same;
   const key = [...scope].sort().join('\n');
   let hit = plan.scoped.get(key);
   if (!hit) {
     const needed = scopedHashes(plan, scope);
-    hit = { needed, stored: inOrder(plan, needed, (ref) => plan.verdict(ref.hash)?.stored === true) };
+    hit = { needed, stored: inOrder(plan, needed, (ref) => plan.verdict(ref.hash)?.stored === true), units: new Set(scope) };
     // A person has one scope at a time; a few cover the screens that ask about others.
-    if (plan.scoped.size >= 4) plan.scoped.delete(plan.scoped.keys().next().value!);
+    if (plan.scoped.size >= 4) {
+      const [first, dropped] = plan.scoped.entries().next().value!;
+      dropped.stale = true;
+      plan.scoped.delete(first);
+    }
     plan.scoped.set(key, hit);
   }
   plan.byScope.set(scope, hit);
@@ -259,55 +294,338 @@ export function recordAudio(map: string, value: unknown): { hash: string; format
   return out;
 }
 
-function collectRefs(state: LanguageState): Map<string, BlobRef> {
-  const out = new Map<string, BlobRef>();
-  const voice = (hash: string): BlobRef['format'] => voiceFormat(state, hash);
-  for (const r of Object.values(state.recordings)) {
-    for (const c of r.cards) {
-      if (!out.has(c.hash)) out.set(c.hash, { hash: c.hash, format: c.format ?? 'wav', unitId: r.unitId });
+/**
+ * The kinds of record that name files, in the order a full build walks
+ * them: a file two records name belongs to the first, and a list of files
+ * keeps this order (`FilePlan.order`).
+ */
+const RECORDINGS = 0;
+const CLEANUPS = 1;
+const MATERIALS = 2;
+const ADJUSTMENTS = 3;
+const RENDERINGS = 4;
+const LINK_NOTES = 5;
+const ROW_NOTES = 6;
+const RESPONSES = 7;
+const NOTES = 8;
+const DEPARTURES = 9;
+const REQUESTS = 10;
+const REVIEWS = 11;
+const KINDS = 12;
+
+/**
+ * One file a record names: its kind, hash and passage, its format (null: a
+ * voice note's, read from the log when it is placed), the take its passage
+ * was read from, and the part as recorded a cleaned sound plays instead of.
+ */
+type Emit = (kind: number, hash: string, unitId: string, format: BlobRef['format'] | null, take?: string, replaces?: string) => void;
+
+const takeUnit = (state: LanguageState, takeId: string): string => state.takes[takeId]?.unitId ?? '';
+
+/** The files one record of these maps names, as a full build reads them. */
+function recordFiles(state: LanguageState, map: FileMap, id: string, emit: Emit): void {
+  switch (map) {
+    case 'recordings': {
+      const r = state.recordings[id];
+      if (r) for (const c of r.cards) emit(RECORDINGS, c.hash, r.unitId, c.format ?? 'wav');
+      break;
+    }
+    case 'responses': {
+      const r = state.responses[id];
+      if (r?.blobHash) emit(RESPONSES, r.blobHash, takeUnit(state, id), null, id);
+      break;
+    }
+    // The record's own audio (decision 30): voice notes, spoken feedback and
+    // reasons, directions, and what a producing kind made. Named only by the
+    // event that uses it; voice notes are m4a unless the log says otherwise
+    // (77), artifacts carry their format.
+    case 'notes': {
+      const n = state.notes[id];
+      if (n?.blobHash) emit(NOTES, n.blobHash, n.unitId, null);
+      break;
+    }
+    case 'departures': {
+      const d = state.departures[id];
+      if (d?.reasonBlobHash) emit(DEPARTURES, d.reasonBlobHash, d.unitId, null);
+      break;
+    }
+    case 'requests': {
+      const r = state.requests[id];
+      if (r?.noteBlobHash) emit(REQUESTS, r.noteBlobHash, r.unitId, null);
+      break;
+    }
+    case 'kindReviews': {
+      const r = state.kindReviews[id];
+      if (!r) break;
+      const unitId = takeUnit(state, r.takeId);
+      if (r.commentBlobHash) emit(REVIEWS, r.commentBlobHash, unitId, null, r.takeId);
+      for (const c of r.artifacts ?? []) if (c.hash) emit(REVIEWS, c.hash, unitId, c.format ?? 'wav', r.takeId);
+      break;
     }
   }
+}
+
+/** Every file the language names, kind by kind, record by record, in the order a full build places them. */
+function walkFiles(state: LanguageState, emit: Emit): void {
+  for (const id of Object.keys(state.recordings)) recordFiles(state, 'recordings', id, emit);
   // A part's cleaned sound, named by Clean up's note (decisions.md 176); `recordAudio` says the same for a kept language.
   for (const [unitId, notes] of Object.entries(state.cardCleanUps ?? {})) {
-    for (const { from: _, ...c } of cleanedFiles(notes)) if (!out.has(c.hash)) out.set(c.hash, { ...c, unitId });
+    for (const c of cleanedFiles(notes)) emit(CLEANUPS, c.hash, unitId, c.format, undefined, c.replaces);
   }
   for (const m of Object.values(state.materials)) {
     const unitId = m.scope.unitId ?? '';
-    for (const f of Object.values(m.fields)) if (f.value.blobHash && !out.has(f.value.blobHash)) out.set(f.value.blobHash, { hash: f.value.blobHash, format: voice(f.value.blobHash), unitId });
+    for (const f of Object.values(m.fields)) if (f.value.blobHash) emit(MATERIALS, f.value.blobHash, unitId, null);
   }
   for (const t of Object.values(state.keyTerms)) {
     for (const a of Object.values(t.adjustments)) {
-      const unitId = a.duringTakeId ? state.takes[a.duringTakeId]?.unitId ?? '' : '';
-      if (a.blobHash && !out.has(a.blobHash)) out.set(a.blobHash, { hash: a.blobHash, format: voice(a.blobHash), unitId });
+      if (a.blobHash) emit(ADJUSTMENTS, a.blobHash, a.duringTakeId ? takeUnit(state, a.duringTakeId) : '', null, a.duringTakeId || undefined);
     }
   }
   for (const t of Object.values(state.keyTerms)) {
-    for (const a of Object.values(t.audioRenderings ?? {})) if (!out.has(a.blobHash)) out.set(a.blobHash, { hash: a.blobHash, format: voice(a.blobHash), unitId: a.duringTakeId ? state.takes[a.duringTakeId]?.unitId ?? '' : '' });
+    for (const a of Object.values(t.audioRenderings ?? {})) emit(RENDERINGS, a.blobHash, a.duringTakeId ? takeUnit(state, a.duringTakeId) : '', null, a.duringTakeId || undefined);
   }
   // A voice note on a link from a word to a shared word (sharedKeyTerms.ts) belongs to no passage.
-  for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
+  for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash) emit(LINK_NOTES, n.blobHash, '', null);
   // So does a voice note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
-  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
-  for (const [takeId, r] of Object.entries(state.responses)) {
-    const unitId = state.takes[takeId]?.unitId ?? '';
-    if (r.blobHash && !out.has(r.blobHash)) out.set(r.blobHash, { hash: r.blobHash, format: voice(r.blobHash), unitId });
-  }
-  // The record's own audio (decision 30): voice notes, spoken feedback and
-  // reasons, directions, and what a producing kind made. Named only by the
-  // event that uses it; voice notes are m4a unless the log says otherwise
-  // (77), artifacts carry their format.
-  const add = (hash: string | undefined, unitId: string, format?: BlobRef['format']) => {
-    if (hash && !out.has(hash)) out.set(hash, { hash, format: format ?? voice(hash), unitId });
-  };
-  for (const n of Object.values(state.notes)) add(n.blobHash, n.unitId);
-  for (const d of Object.values(state.departures)) add(d.reasonBlobHash, d.unitId);
-  for (const r of Object.values(state.requests)) add(r.noteBlobHash, r.unitId);
-  for (const r of Object.values(state.kindReviews)) {
-    const unitId = state.takes[r.takeId]?.unitId ?? '';
-    add(r.commentBlobHash, unitId);
-    for (const c of r.artifacts ?? []) add(c.hash, unitId, c.format ?? 'wav');
-  }
+  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) emit(ROW_NOTES, n.blobHash, '', null);
+  for (const id of Object.keys(state.responses)) recordFiles(state, 'responses', id, emit);
+  for (const id of Object.keys(state.notes)) recordFiles(state, 'notes', id, emit);
+  for (const id of Object.keys(state.departures)) recordFiles(state, 'departures', id, emit);
+  for (const id of Object.keys(state.requests)) recordFiles(state, 'requests', id, emit);
+  for (const id of Object.keys(state.kindReviews)) recordFiles(state, 'kindReviews', id, emit);
+}
+
+function refOf(state: LanguageState, hash: string, unitId: string, format: BlobRef['format'] | null, replaces?: string): BlobRef {
+  const f = format ?? voiceFormat(state, hash);
+  return replaces !== undefined ? { hash, format: f, replaces, unitId } : { hash, format: f, unitId };
+}
+
+function collectRefs(state: LanguageState): Map<string, BlobRef> {
+  const out = new Map<string, BlobRef>();
+  walkFiles(state, (_kind, hash, unitId, format, _take, replaces) => {
+    if (!out.has(hash)) out.set(hash, refOf(state, hash, unitId, format, replaces));
+  });
   return out;
+}
+
+// ---- the plan of a live state, kept between changes ------------------------
+
+/** Room for each kind's files in `FilePlan.order`: a kind's numbers come after the kind before. */
+const SPAN = 2 ** 32;
+
+/**
+ * A live state's files by kind, each kind in the order its records were
+ * added, which is the order a full build walks them: the plan's `refs` and
+ * `order` read through these, so a file appended to its kind is where a
+ * full build would place it.
+ */
+interface KeptFiles {
+  plan: FilePlan;
+  kinds: Map<string, BlobRef>[];
+  kindOf: Map<string, number>;
+  orderOf: Map<string, number>;
+  next: number[];
+  /** Files whose format is the log's (`voiceFormat`), set again when an `AudioFormatSet` arrives. */
+  voiced: Set<string>;
+  /** Takes a file's passage was read from that the state held as a placeholder or not at all: their compose moves the file. */
+  pending: Set<string>;
+  /** Parts as recorded that a cleaned sound among these files plays instead of (`replacedParts`). */
+  replaced: Set<string>;
+}
+
+/** A live state's kept plan and default scopes, as of a revision. */
+interface Kept {
+  revision: number;
+  /** Built at the first ask for the plan, and dropped after a change it cannot be patched for. */
+  files: KeptFiles | null;
+  scopes: Map<string, KeptScope>;
+}
+
+interface KeptScope {
+  /** Passages the person recorded or composed in (`workedBy`); null after a change that may have taken one away. */
+  worked: Set<string> | null;
+  /** The last answer, the revision it was given at, and the passages asked of the person it was made with. */
+  scope: ReadonlySet<string> | null;
+  at: number;
+  asked: ReadonlySet<string> | null;
+}
+
+const kept = new WeakMap<LanguageState, Kept>();
+
+/**
+ * The kept plan and scopes of a state the fold applies events to, brought
+ * up to its revision from the change log; null for a published copy or a
+ * state nothing was folded into, which are planned once each.
+ */
+function keptOf(state: LanguageState): Kept | null {
+  const now = stateRevision(state);
+  if (now === 0 || liveStateOf(state) !== state) return null;
+  let k = kept.get(state);
+  if (!k) kept.set(state, (k = { revision: now, files: null, scopes: new Map() }));
+  else if (k.revision !== now) {
+    const changes = fileChangesSince(state, k.revision);
+    const all = !changes || changes.includes('all');
+    if (k.files && (all || !patchFiles(k.files, state, changes as readonly Exclude<FileTouch, 'all'>[]))) k.files = null;
+    for (const [actorId, s] of k.scopes) {
+      if (all || !s.worked) s.worked = null;
+      else growWorked(state, actorId, s.worked, changes as readonly Exclude<FileTouch, 'all'>[], s);
+    }
+    k.revision = now;
+  }
+  watchChanges(state, 'files', now);
+  return k;
+}
+
+function keptFiles(state: LanguageState): KeptFiles {
+  const f: KeptFiles = {
+    plan: undefined as unknown as FilePlan,
+    kinds: Array.from({ length: KINDS }, () => new Map<string, BlobRef>()),
+    kindOf: new Map(), orderOf: new Map(), next: new Array<number>(KINDS).fill(0),
+    voiced: new Set(), pending: new Set(), replaced: new Set()
+  };
+  walkFiles(state, (kind, hash, unitId, format, take, replaces) => {
+    if (!f.kindOf.has(hash)) place(f, state, kind, hash, unitId, format, take, replaces);
+  });
+  for (const m of f.kinds) for (const ref of m.values()) if (ref.replaces) f.replaced.add(ref.replaces);
+  f.plan = planWith(state, refsView(f), orderView(f), (hash) => state.blobs[hash], playedParts(Object.values(state.takes), f.replaced));
+  return f;
+}
+
+function place(f: KeptFiles, state: LanguageState, kind: number, hash: string, unitId: string, format: BlobRef['format'] | null, take?: string, replaces?: string): BlobRef {
+  const ref = refOf(state, hash, unitId, format, replaces);
+  f.kinds[kind]!.set(hash, ref);
+  f.kindOf.set(hash, kind);
+  f.orderOf.set(hash, kind * SPAN + f.next[kind]!++);
+  if (format === null) f.voiced.add(hash);
+  if (take !== undefined && !state.takes[take]?.unitId) f.pending.add(take);
+  return ref;
+}
+
+/**
+ * Bring a kept plan up to `state` from what the events since touched, or
+ * say it cannot (false) and leave it as it was: a file a full build would
+ * now give another record, a take whose compose moves a file to its
+ * passage, or one that may change which parts play. The answers of
+ * `forScope` are patched with it.
+ */
+function patchFiles(f: KeptFiles, state: LanguageState, changes: readonly Exclude<FileTouch, 'all'>[]): boolean {
+  type Placing = { kind: number; hash: string; unitId: string; format: BlobRef['format'] | null; take?: string };
+  const placing: Placing[] = [];
+  const placed = new Map<string, number>();
+  const blobs = new Set<string>();
+  for (const c of changes) {
+    for (const t of c.takes) {
+      if (f.pending.has(t)) return false;
+      const take = f.replaced.size ? state.takes[t] : undefined;
+      if (take && take.cardHashes.some((h) => f.replaced.has(h))) return false;
+    }
+    for (const a of c.added) {
+      let moves = false;
+      recordFiles(state, a.map, a.id, (kind, hash, unitId, format, take) => {
+        const had = f.kindOf.get(hash) ?? placed.get(hash);
+        if (had !== undefined) { moves ||= had > kind; return; }
+        placed.set(hash, kind);
+        placing.push(take !== undefined ? { kind, hash, unitId, format, take } : { kind, hash, unitId, format });
+      });
+      if (moves) return false;
+    }
+    for (const h of c.blobs) blobs.add(h);
+  }
+  const { plan } = f;
+  const added: BlobRef[] = [];
+  for (const p of placing) added.push(place(f, state, p.kind, p.hash, p.unitId, p.format, p.take));
+  // A voice note's format is the log's: one set after its file was placed changes the file's ref.
+  let reformatted = false;
+  for (const h of blobs) {
+    if (!f.voiced.has(h)) continue;
+    const kind = f.kindOf.get(h)!;
+    const ref = f.kinds[kind]!.get(h)!;
+    const format = voiceFormat(state, h);
+    if (ref.format !== format) { f.kinds[kind]!.set(h, { ...ref, format }); reformatted = true; }
+  }
+  const byOrder = (a: string, b: string) => f.orderOf.get(a)! - f.orderOf.get(b)!;
+  for (const ref of added) {
+    if (plan.aside.has(ref.hash)) continue;
+    const list = plan.idx.own.get(ref.unitId);
+    if (list) list.splice(placeAt(list, ref.hash, byOrder), 0, ref.hash);
+    else plan.idx.own.set(ref.unitId, [ref.hash]);
+  }
+  if (reformatted) {
+    plan.scoped.clear();
+    plan.byScope = new WeakMap();
+    return true;
+  }
+  const byRef = (a: BlobRef, b: BlobRef) => f.orderOf.get(a.hash)! - f.orderOf.get(b.hash)!;
+  for (const hit of plan.scoped.values()) {
+    for (const ref of added) if (!plan.aside.has(ref.hash) && hit.units.has(ref.unitId)) { hit.needed.add(ref.hash); blobs.add(ref.hash); }
+    for (const h of blobs) {
+      const ref = hit.needed.has(h) ? plan.refs.get(h) : undefined;
+      if (!ref) continue;
+      const at = placeAt(hit.stored, ref, byRef);
+      const there = at > 0 && hit.stored[at - 1]!.hash === h;
+      const stored = plan.verdict(h)?.stored === true;
+      if (stored && !there) hit.stored.splice(at, 0, ref);
+      else if (!stored && there) hit.stored.splice(at - 1, 1);
+    }
+  }
+  return true;
+}
+
+/** Where `item` goes in a list sorted by `order`: after every entry that is not after it. */
+function placeAt<T>(list: readonly T[], item: T, order: (a: T, b: T) => number): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (order(list[mid]!, item) <= 0) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** A person's worked-in passages after these changes: only recordings and takes added since can add one. */
+function growWorked(state: LanguageState, actorId: string, worked: Set<string>, changes: readonly Exclude<FileTouch, 'all'>[], s: KeptScope): void {
+  const size = worked.size;
+  for (const c of changes) {
+    for (const a of c.added) {
+      const r = a.map === 'recordings' ? state.recordings[a.id] : undefined;
+      if (r && r.actorId === actorId) worked.add(r.unitId);
+    }
+    for (const id of c.takes) {
+      const t = state.takes[id];
+      if (t && t.actorId === actorId && t.unitId) worked.add(t.unitId);
+    }
+  }
+  if (worked.size !== size) s.scope = null;
+}
+
+/** The kinds' files in order, as a map. */
+function refsView(f: KeptFiles): ReadonlyMap<string, BlobRef> {
+  return mapView(f, (hash) => { const k = f.kindOf.get(hash); return k === undefined ? undefined : f.kinds[k]!.get(hash); }, (m) => m.values());
+}
+
+/** Each file's place, as a map in the same order. */
+function orderView(f: KeptFiles): ReadonlyMap<string, number> {
+  return mapView(f, (hash) => f.orderOf.get(hash), function* (m) { for (const hash of m.keys()) yield f.orderOf.get(hash)!; });
+}
+
+function mapView<V>(f: KeptFiles, get: (hash: string) => V | undefined, valuesOf: (m: Map<string, BlobRef>) => Iterable<V>): ReadonlyMap<string, V> {
+  function* keys() { for (const m of f.kinds) yield* m.keys(); }
+  function* values() { for (const m of f.kinds) yield* valuesOf(m); }
+  function* entries(): Generator<[string, V]> { for (const m of f.kinds) for (const hash of m.keys()) yield [hash, get(hash)!]; }
+  const view = {
+    get size() { return f.kindOf.size; },
+    get,
+    has: (hash: string) => f.kindOf.has(hash),
+    keys,
+    values,
+    entries,
+    [Symbol.iterator]: entries,
+    forEach(cb: (value: V, key: string, map: ReadonlyMap<string, V>) => void, thisArg?: unknown) {
+      for (const [k, v] of entries()) cb.call(thisArg, v, k, view as unknown as ReadonlyMap<string, V>);
+    }
+  };
+  return view as unknown as ReadonlyMap<string, V>;
 }
 
 /** The server's latest verdict says the bytes are there. */
@@ -432,14 +750,36 @@ function scopedHashes(plan: FilePlan, scope: ReadonlySet<string>): Set<string> {
   return needed;
 }
 
+const scopes = new WeakMap<LanguageState, { revision: number; byActor: Map<string, ReadonlySet<string>> }>();
+
 /**
  * The units a person needs offline by default: everything they are asked to
  * record or review, plus everything they have recorded or composed in.
  * Explicit "keep offline" choices are unioned in by the app.
+ *
+ * Read-only, and the same Set while it holds, so `forScope` answers from
+ * what it worked out for it. For a state the fold applies events to, the
+ * passages worked in are patched from the change log and those asked of
+ * the person read from their requests (`unitsAskedOf`): neither walks the
+ * language after a change.
  */
-const scopes = new WeakMap<LanguageState, { revision: number; byActor: Map<string, ReadonlySet<string>> }>();
-
-export function defaultOfflineScope(state: LanguageState, actorId: string): Set<string> {
+export function defaultOfflineScope(state: LanguageState, actorId: string): ReadonlySet<string> {
+  const k = keptOf(state);
+  if (k) {
+    let s = k.scopes.get(actorId);
+    if (!s) k.scopes.set(actorId, (s = { worked: null, scope: null, at: -1, asked: null }));
+    if (s.scope && s.at === k.revision) return s.scope;
+    const asked = unitsAskedOf(state, actorId);
+    if (!s.worked) { s.worked = workedBy(state, actorId); s.scope = null; }
+    if (!s.scope || !s.asked || !sameMembers(asked, s.asked)) {
+      const units = new Set(asked);
+      for (const u of s.worked) units.add(u);
+      s.scope = units;
+      s.asked = asked;
+    }
+    s.at = k.revision;
+    return s.scope;
+  }
   // Asked after every change by the workers and the reclaimer; it reads every recording, so once per revision.
   const revision = stateRevision(state);
   let hit = scopes.get(state);
@@ -450,7 +790,13 @@ export function defaultOfflineScope(state: LanguageState, actorId: string): Set<
     for (const u of workedBy(state, actorId)) units.add(u);
     hit.byActor.set(actorId, (scope = units));
   }
-  return new Set(scope);
+  return scope;
+}
+
+function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
 }
 
 /** Passages this person recorded or composed in, from what the state holds. */

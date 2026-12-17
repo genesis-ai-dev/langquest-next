@@ -65,6 +65,12 @@ export interface Suggestion {
   clear?: boolean;
   issue: string | null;
   issueUrl: string | null;
+  /**
+   * The suggestion this one repeats (its problem's lead): the same problem in another language's film, or seen again
+   * on a later night. The dashboard draws a problem as one card, and its issue is the lead's (migration
+   * 20261216011500_tutorial_problems.sql). Null for a lead.
+   */
+  problem?: string | null;
   /** Where Claude's draft pull request for an accepted change to a video is, or null before one is started. */
   fix?: Fix | null;
   /** What the suggestion is about, as the last film run showed it, picked by Claude (decisions.md 186, amended 2026-11-17). */
@@ -177,12 +183,13 @@ export function issueOf(s: Suggestion, languageName: (code: string) => string): 
       s.detail, '',
       ...(s.tutorial ? [`Video: ${s.tutorial}`, ''] : []),
       ...(answers.length ? ['What it answers:', '', ...answers] : []),
-      ...(s.reason ? [`Accepted with: ${s.reason}`, ''] : []),
+      ...(s.reason && s.decision === 'accepted' ? [`Accepted with: ${s.reason}`, ''] : []),
       ...(s.fix?.state === 'failed' && s.fix.note ? [`When Claude tried to change the video: ${s.fix.note.replace(/^why=\w+\n/, '').trim()}`, ''] : []),
       ...(s.app ? [s.app.handed
         ? 'An admin accepted this change, and Claude found that its cause is in the app: the agent team changes the app (docs/agent-team.md). The fix merges with no person when it keeps the agent team\'s rule, and then the video is filmed again.'
         : `An admin said "Fix it" on the ops dashboard: the agent team changes the app (docs/agent-team.md). ${s.app.askFirst ? 'The admin asked to see the change before it merges.' : 'The fix merges with no person when it keeps the agent team\'s rule, and then the video is filmed again.'}`, ''] : []),
-      'Suggested by Claude and accepted on the ops dashboard (docs/tutorial-videos.md, decisions.md 186).'
+      s.decision === 'accepted' ? 'Suggested by Claude and accepted on the ops dashboard (docs/tutorial-videos.md, decisions.md 186).'
+        : 'Claude found this problem in its nightly look at the films. It waits for an answer on the ops dashboard, on the Tutorial videos page: one card for this problem, with this issue\'s number (docs/tutorial-videos.md, decisions.md 186, amended 2026-12-16).'
     ].join('\n')
   };
 }
@@ -208,7 +215,7 @@ const noDisguise = (s: string, where: string): string => {
   return s;
 };
 /** More than a night could bring; a look past them is refused whole. */
-const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400 } as const;
+const REVIEW_MAX = { code: 200, comments: 2000, looked: 4000, suggestions: 200, attach: 200, inputs: 100, pictures: 400, accept: 200 } as const;
 
 /** A code change Claude found, under a key its suggestions can name. */
 interface CodeInput { key: string; sha: string; tutorial: string; pr: number | null; title: string; english: string; at: string }
@@ -222,9 +229,11 @@ export interface Review {
   looked: { input: string; outcome: string | null }[];
   /**
    * `clear`: Claude accepts it itself (only a change to a video's script, screens or voice); `language`: the film
-   * it is about, when that is not English (a film that fails or is held in one language).
+   * it is about, when that is not English (a film that fails or is held in one language); `same`: the open
+   * suggestion of the same video this one repeats (the same problem in another language, or seen again), which
+   * makes them one problem, with one card and one Linear issue.
    */
-  suggestions: { kind: SuggestionKind; tutorial: string | null; language: string | null; clear: boolean; title: string; detail: string; inputs: string[]; pictures: Picture[] }[];
+  suggestions: { kind: SuggestionKind; tutorial: string | null; language: string | null; clear: boolean; title: string; detail: string; inputs: string[]; pictures: Picture[]; same: string | null }[];
   attach: { suggestion: string; inputs: string[] }[];
   /**
    * Pictures for a suggestion made before: `now`, for one that has none yet or still waits for a person; `after`,
@@ -232,6 +241,12 @@ export interface Review {
    * suggestion's `title` and `detail` again in plain words, which the database keeps unless an admin edited it.
    */
   pictures: { suggestion: string; when: 'now' | 'after'; pictures: Picture[]; title?: string; detail?: string }[];
+  /**
+   * Waiting suggestions the look now finds clear, and accepts itself (decisions.md 186, amended 2026-12-14): the
+   * database takes only one that changes one video's script, screens or voice, that no admin edited, and that no
+   * comment asked for (`ops_tutorial_reviewed`).
+   */
+  accept: { suggestion: string }[];
 }
 
 export class ReviewError extends Error {
@@ -345,8 +360,10 @@ export function parseReview(input: unknown): Review {
     if (language !== null && (typeof language !== 'string' || !LANGUAGE.test(language) || tutorial === null)) throw new ReviewError(`${where}.language: an app language's code for the video's film, or null`);
     const pictures = parsePictures(s, where);
     if (pictures.length && tutorial === null) throw new ReviewError(`${where}.pictures: only for a suggestion about a video`);
+    const same = s['same'] ?? null;
+    if (same !== null && (typeof same !== 'string' || !UUID.test(same) || tutorial === null)) throw new ReviewError(`${where}.same: an open suggestion's id, of the same video, or null`);
     return {
-      kind: kind as SuggestionKind, tutorial: tutorial as string | null, language: language as string | null, clear,
+      kind: kind as SuggestionKind, tutorial: tutorial as string | null, language: language as string | null, clear, same: same as string | null,
       title: noDisguise(text(s, 'title', where, 200), `${where}.title`),
       detail: noDisguise(text(s, 'detail', where, 4000), `${where}.detail`), inputs: refs(s, where), pictures
     };
@@ -370,7 +387,12 @@ export function parseReview(input: unknown): Review {
     if (!shown.length && !Object.keys(words).length) throw new ReviewError(`${where}.pictures: at least one, or new words`);
     return { suggestion: p['suggestion'], when: when as 'now' | 'after', pictures: shown, ...words };
   });
-  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures };
+  const accept = (input['accept'] === undefined ? [] : list(input, 'accept', REVIEW_MAX.accept)).map((a, n) => {
+    const where = `accept[${n}]`;
+    if (!isObj(a) || typeof a['suggestion'] !== 'string' || !UUID.test(a['suggestion'])) throw new ReviewError(`${where}.suggestion: a waiting suggestion's id`);
+    return { suggestion: a['suggestion'] };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], code, comments, looked, suggestions, attach, pictures, accept };
 }
 
 // ---- where each fix is, as the fix jobs say it (POST /api/tutorial-review/fixes) -------------------

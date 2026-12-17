@@ -120,7 +120,7 @@ interface WorkItem {
   title: string;
   sub: string;
   onPress: () => void;
-  /** The passage it is about: its row ends with the download button, so "On this device" shows before anyone opens it (decisions.md 166). */
+  /** The passage it is about: its row ends with the download button, beside the row's own tap (LAN-158), so "On this device" shows before anyone opens it (decisions.md 166). */
   unitId?: string;
   /** What help mode says tapping it does, where `sub` says what it is rather than that. */
   help?: string;
@@ -138,7 +138,8 @@ function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<st
         <HelpRow key={it.id} of={`work.todo.${it.icon}`}>
           <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
             {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
-            {...(it.unitId ? { right: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
+            // The row ends with the download button, as it did inside the row, and no chevron (`right` false), as on the Map.
+            {...(it.unitId ? { right: false, action: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
         );

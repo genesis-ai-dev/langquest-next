@@ -11,7 +11,9 @@ const env = vi.hoisted(() => ({
   saved: false,
   uploads: [] as { url: string; options: Record<string, unknown> }[],
   downloads: [] as { url: string; options: Record<string, unknown> | undefined }[],
-  tallied: [] as { dir: string; where: Record<string, string>; failed: boolean }[]
+  tallied: [] as { dir: string; where: Record<string, string>; failed: boolean }[],
+  /** The phone's cache: each file's path and bytes. */
+  disk: new Map<string, Uint8Array>()
 }));
 
 vi.mock('react-native', () => ({ Platform: env.platform }));
@@ -19,10 +21,31 @@ vi.mock('../src/server/supabase', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: env.token ? { access_token: env.token } : null }, error: null }) } },
   hasSavedSignIn: async () => env.saved
 }));
-vi.mock('expo-file-system', () => ({
-  File: class { static async downloadFileAsync(url: string, _to: unknown, options?: Record<string, unknown>) { env.downloads.push({ url, options }); } },
-  UploadType: { BINARY_CONTENT: 0 }
-}));
+vi.mock('expo-file-system', () => {
+  class Directory {
+    readonly uri: string;
+    constructor(parent: { uri: string } | string, name: string) { this.uri = `${typeof parent === 'string' ? parent : parent.uri}/${name}`; }
+    get exists() { return true; }
+    create() {}
+    list() { return [...env.disk.keys()].filter((k) => k.startsWith(`${this.uri}/`)).map((k) => new File(this, k.slice(this.uri.length + 1))); }
+  }
+  class File {
+    readonly uri: string;
+    readonly name: string;
+    constructor(dir: { uri: string }, name: string) { this.uri = `${dir.uri}/${name}`; this.name = name; }
+    get exists() { return env.disk.has(this.uri); }
+    get size() { return env.disk.get(this.uri)?.byteLength ?? 0; }
+    get lastModified() { return 0; }
+    delete() { env.disk.delete(this.uri); }
+    move(to: File) { env.disk.set(to.uri, env.disk.get(this.uri)!); env.disk.delete(this.uri); }
+    async bytes() { return env.disk.get(this.uri)!; }
+    static async downloadFileAsync(url: string, to: File | undefined, options?: Record<string, unknown>) {
+      env.downloads.push({ url, options });
+      if (to instanceof File) env.disk.set(to.uri, new Uint8Array([1, 2, 3, 4]));
+    }
+  }
+  return { Directory, File, Paths: { cache: 'file:///cache' }, UploadType: { BINARY_CONTENT: 0 } };
+});
 // The diagnostics recorder, with its tally seen here: what streamed play counts.
 vi.mock('../src/diagnostics/diagnostics', () => ({
   timedTransfer: async (dir: string, where: Record<string, string>, run: (t: object) => Promise<unknown>) => {
@@ -65,6 +88,7 @@ describe('blob transport', () => {
     env.uploads.length = 0;
     env.downloads.length = 0;
     env.tallied.length = 0;
+    env.disk.clear();
     env.token = 'tok';
     env.saved = false;
     vi.stubEnv('EXPO_PUBLIC_API_URL', 'https://next.example/');
@@ -146,6 +170,35 @@ describe('blob transport', () => {
     expect(env.tallied).toHaveLength(2);
   });
 
+  // Why (LAN-323): given a link, an iPhone's player read a streamed part in four requests one
+  // after another, and streamed parts waited 5 and 7 seconds for sound.
+  it('an iPhone fetches a streamed part whole in one request, keeps it in the cache and asks again for none', async () => {
+    const { wholeFileUri } = await load('ios');
+    const good = { hash: 'h'.repeat(64), format: 'wav' as const };
+    const [a, b] = await Promise.all([wholeFileUri('o', 'L1', good), wholeFileUri('o', 'L1', good)]);
+    expect(a).toBe(`file:///cache/heard/${good.hash}.wav`);
+    expect(b).toBe(a);
+    expect(env.downloads).toEqual([{ url: `https://next.example/api/blobs/o/L1/${good.hash}.wav`, options: { headers: { Authorization: 'Bearer tok' } } }]);
+    expect(calls).toEqual([]);
+    expect(env.tallied).toEqual([{ dir: 'down', where: { orgId: 'o', streamId: 'L1', src: 'stream' }, failed: false }]);
+    expect([...env.disk.keys()]).toEqual([a]);
+    expect(await wholeFileUri('o', 'L1', good)).toBe(a);
+    expect(env.downloads).toHaveLength(1);
+  });
+
+  it('a whole file whose bytes are not what its name says is not kept', async () => {
+    const { wholeFileUri } = await load('ios');
+    await expect(wholeFileUri('o', 'L1', ref)).rejects.toThrow(/hash mismatch/);
+    expect(env.disk.size).toBe(0);
+    expect(env.tallied).toEqual([{ dir: 'down', where: { orgId: 'o', streamId: 'L1', src: 'stream' }, failed: true }]);
+  });
+
+  it('the web keeps no whole file: it plays from the link', async () => {
+    const { wholeFileUri } = await load('web');
+    expect(await wholeFileUri('o', 'L1', ref)).toBe(`https://next.example/api/blobs/o/L1/${HASH}.wav?expires=1&sig=s`);
+    expect(env.downloads).toEqual([]);
+  });
+
   // Why: while renewing failed (offline, Supabase Auth busy) an expired token made every transfer
   // fail as "Not signed in.", which the transfer tally files as a refused sign-in (401/403), so
   // support went looking at sign-in for what was a phone with no connection.
@@ -194,6 +247,26 @@ describe('blob transport', () => {
       // It came whole in time; its hash is the test's stand-in, so it is refused for that, not for time.
       expect(String(await slow)).toMatch(/hash mismatch/);
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Why: a refused answer's body was never read, so its limit fired 2 minutes later and the
+  // request was counted as one that got no answer.
+  it('a refused web download or link leaves no request waiting, so none is counted as one that got no answer', async () => {
+    const { downloadBlob, streamUrl } = await load('web');
+    const { listenToStops } = await import('../src/server/sessionSafeFetch');
+    const stops: string[] = [];
+    const unlisten = listenToStops((why) => stops.push(why));
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', async () => new Response('{"error":"Not stored."}', { status: 404 }));
+      await expect(downloadBlob('o', 'L1', ref, store as never)).rejects.toThrow('Download failed (404)');
+      await expect(streamUrl('o', 'L1', ref)).rejects.toThrow('No link to the file (404)');
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS + 1);
+      expect(stops).toEqual([]);
+    } finally {
+      unlisten();
       vi.useRealTimers();
     }
   });

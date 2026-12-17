@@ -164,7 +164,8 @@ function claudeWork(userissues, now) {
     const state = working ? 'working'
       : after && !fix ? 'noanswer'
       : fix && fix.pr ? (fix.decision === 'merge' ? 'merging' : 'review')
-      : fix && fix.plan && fix.plan.next ? 'proving'
+      // A plan at its third try stopped (pageIssues.ts planStopped): it waits for a new fact or a person, so a developer decides.
+      : fix && fix.plan && fix.plan.next && !((Number(fix.plan.tries) || 1) >= 3) ? 'proving'
       : fix ? 'stopped'
       : /^In (Progress|Review)$/.test(i.state || '') ? 'person'
       : 'queued';

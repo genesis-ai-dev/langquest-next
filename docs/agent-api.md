@@ -225,7 +225,7 @@ curl -X POST -H "$T" -H 'content-type: application/json' https://app.langquest.o
 - A browser's latest answer stands, and a resend records once.
 - A link takes 500 answers in all and 10 from one browser.
 - A link closes when revoked, when it expires, or when its sharer can no longer record reviews. A closed link answers `410 closed` and says nothing else: not who it was for, nor the passage, language or kind.
-- A link or token takes 100 voice notes an hour.
+- A link or token takes 100 voice notes an hour. A link takes 500 voice notes in all, one for each answer it takes; the next answers `429 full`.
 - A review given by link (through a link or a token) counts toward a step only while the step takes links (`v1.FlowStepLinksSet`). Where it does not, the review is kept and completes nothing. A counting link whose step stopped taking links records its answers as listener feedback.
 
 ### External values
@@ -310,6 +310,7 @@ One call writes a change whole or not at all. A change of more than 400 events (
 - The 600 writes an hour of every token, counted by request.
 - 60 library documents an hour for one token.
 - 200 entries in one list of a request, and 30 steps in a review flow.
+- A request body of at most 1 MB, and 6 MB for an admin control or an MCP call. The server stops reading a larger body and refuses it.
 - A token's changes count toward its person's allowance for a day, with their phone's (`429 daily_limit`).
 
 ## Webhooks and the change feed

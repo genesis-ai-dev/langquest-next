@@ -3,8 +3,9 @@
 // Plain Node with no packages, as every file the watch copies before Claude runs.
 import { execFileSync } from 'node:child_process';
 import { TEAM_KEY } from './linear-client.mjs';
-import { ADDRESSES, DIAGRAM, isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
+import { ADDRESSES, DIAGRAM, FOUND_LABEL, isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
 import { planOf } from './agent-team.mjs';
+import { lastVerdict } from './nightly-report.mjs';
 
 /** How much of what Claude writes goes on; the rest is cut. */
 export const LIMITS = { title: 100, summary: 4000, cause: 6000, comment: 3000, note: 300, keys: 20, line: 300 };
@@ -25,9 +26,17 @@ export const redact = (text) => String(text ?? '').replace(ADDRESSES, '[address]
  */
 export const lines = (t) => String(t ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '  ').replace(/[ \u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n');
 
+/**
+ * A text cut to its most characters, addresses out. A card shows the words, so a cut ends at the last whole sentence
+ * that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in its first third
+ * is cut in a word, with "…".
+ */
 export const cut = (text, max) => {
   const t = redact(text).trim();
-  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? ', '.\n', '!\n', '?\n'].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
 };
 
 /** The kinds an issue says it is about: its "Kinds" lines, as issueDescription writes them. */
@@ -309,6 +318,77 @@ export function statesToSend(known, issues, merges) {
     out.push({ issue: k.issue, state: i.state.name, closed: true, closedAt, fixedBy: fixedBy ?? null, fixedAt: (fixedBy && merges.at(fixedBy)) || closedAt, title });
   }
   return out;
+}
+
+/**
+ * A failure of the nightly tests, as the nightly reports file it in Linear (scripts/nightly-report.mjs PREFIX,
+ * scripts/phone-tests.mjs): "Nightly: <the flow or test> [<where it ran>]". One flow or test on one phone or browser.
+ * A whole run that broke ("Nightly: the iPhone simulator phone tests") or a tutorial film job has no "[...]": the
+ * first is the test machine, the second the tutorial agents' (docs/agent-team.md "Issues other agents found").
+ */
+export const NIGHTLY_TITLE = /^Nightly: (.{1,190}) \[([^\]\n]{1,60})\]$/;
+/** The issues of other agents a run adds to the watch at most: each is one Linear read. The rest come next run. */
+export const AGENT_ISSUES_MAX = 10;
+/** Linear states in which a developer works on an issue: Claude leaves it alone. */
+const WORKED = ['In Progress', 'In Review'];
+
+/**
+ * The family of an issue another agent filed in Linear, or null: `nightly` for a failure of one nightly flow or
+ * test, `found` for an issue an agent of the dashboard found and labelled FOUND_LABEL (Ask Claude's answers).
+ */
+export function agentFamily(issue) {
+  if (NIGHTLY_TITLE.test(issue?.title ?? '')) return 'nightly';
+  if (Array.isArray(issue?.labels) && issue.labels.includes(FOUND_LABEL)) return 'found';
+  return null;
+}
+
+/**
+ * The issues other agents filed that the watch does not know yet (docs/agent-team.md "Issues other agents found"):
+ * open issues of the team in Linear (`agentIssues()` of the Linear client) of a family of agentFamily, that no
+ * developer works on, and that no kind of the watch names yet (`known`: watch.json `issues`). Each becomes a kind of
+ * its own (`<family>:<issue>`), filed under its own issue, so the fix team takes it as it takes any other issue: once,
+ * in the order. The oldest first, at most AGENT_ISSUES_MAX.
+ */
+export function agentIssuesToAdd(linear, known, now = Date.now()) {
+  const named = new Set((Array.isArray(known) ? known : []).map((k) => k?.issue));
+  return (Array.isArray(linear) ? linear : [])
+    .filter((i) => i && ISSUE_ID.test(i.identifier ?? '') && agentFamily(i) && !named.has(i.identifier)
+      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType) && !WORKED.includes(i.state)
+      && (agentFamily(i) !== 'nightly' || failedTwice(i, now)))
+    .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || a.identifier.localeCompare(b.identifier))
+    .slice(0, AGENT_ISSUES_MAX);
+}
+
+/**
+ * A nightly failure waits for the next night before the fix team takes it (docs/decisions/2026-12-17-prove-once-before-the-merge.md):
+ * the next run is the test run again, at no cost of Claude. The issue's comments say how it went since it was
+ * opened (scripts/nightly-report.mjs: a failure that stays adds nothing, a turn is a comment). Taken when the
+ * issue is older than a night and its last turn is not "passed"; a flow that passed the next night failed for the
+ * test or the machine, not the app, and stays with the nightly tests.
+ */
+export const NIGHTLY_WAIT_MS = 20 * 3600_000;
+export function failedTwice(issue, now = Date.now()) {
+  const at = Date.parse(issue?.createdAt ?? '');
+  if (!Number.isFinite(at) || now - at < NIGHTLY_WAIT_MS) return false;
+  return lastVerdict(Array.isArray(issue?.comments) ? issue.comments.filter((c) => typeof c === 'string') : []) !== 'passed';
+}
+
+/**
+ * Whether a nightly failure says nothing about the app: Maestro's driver on the phone stopped, so the flow has
+ * no result (scripts/phone-tests.mjs driverNote). Such a failure stays with the test machine's own issue.
+ */
+export const nightlyNoResult = (description) => /driver on the phone stopped, so this flow has no result/.test(String(description ?? ''));
+
+/** The kind an issue of another agent adds to the watch: filed under its own issue, with a title a person reads. */
+export function agentIssueLooked(issue) {
+  const family = agentFamily(issue);
+  const m = NIGHTLY_TITLE.exec(issue.title ?? '');
+  const title = m ? `The nightly test "${m[1]}" fails on the ${m[2]}` : String(issue.title ?? '');
+  return {
+    key: `${family}:${issue.identifier}`, verdict: 'filed', issue: issue.identifier, issueUrl: issue.url, people: 0, count: 1, note: null,
+    title: title ? redact(title).slice(0, 200) : null,
+    context: null, problem: null, known: null, solution: null, fixedBy: null, fixedAt: null
+  };
 }
 
 /**

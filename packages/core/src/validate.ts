@@ -1,3 +1,4 @@
+import { contentTypeIdReads } from './contentTypes';
 import { SHOWN, type AnyEvent } from './events';
 import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
@@ -134,6 +135,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.LanguageAdded':
       return str('languageId', 'name', 'code', 'sourceCode') ??
         (/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(p['languageId'] as string) ? null : 'languageId may use letters, digits, _ and - only') ??
+        // Kept in case the pattern above changes: today it already refuses '_org', which starts with _.
+        // Stryker disable next-line StringLiteral: unreachable while the pattern above refuses ORG_STREAM (docs/testing.md, mutation)
         (p['languageId'] === ORG_STREAM ? 'languageId is reserved' : null);
     case 'v1.LanguageRenamed':
       return str('languageId', 'name');
@@ -156,6 +159,10 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('languageId') ?? bool('removed');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
+    case 'v1.OrgContentTypeOffered':
+    case 'v1.ContentTypeOffered':
+      // A plain word, of this build's types or a later one's (contentTypes.ts `contentTypeIdReads`).
+      return (contentTypeIdReads(p['type']) ? null : 'type must be a type of reference material: a short lowercase word') ?? bool('offered');
     case 'v1.OrgKeyTermFieldDefined':
       return addedField();
     case 'v1.OrgKeyTermFieldOptionSet':

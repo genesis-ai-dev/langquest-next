@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": [
+    "packages/sync/src/**/*.ts",
+    "!packages/sync/src/testing/**"
+  ],
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.stryker.sync.config.ts",
+    "related": false
+  },
+  "coverageAnalysis": "perTest",
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 68
+  },
+  "incremental": true,
+  "incrementalFile": ".stryker-tmp/incremental-sync.json",
+  "tempDirName": ".stryker-tmp/sandbox-sync",
+  "concurrency": 7,
+  "reporters": [
+    "clear-text",
+    "progress",
+    "json",
+    "html"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/sync/mutation.json"
+  },
+  "htmlReporter": {
+    "fileName": "reports/mutation/sync/index.html"
+  },
+  "disableTypeChecks": "packages/sync/src/**/*.ts",
+  "timeoutMS": 10000,
+  "ignorePatterns": [
+    ".claude",
+    ".agents",
+    ".hermes",
+    ".git",
+    "apps",
+    "docs/*",
+    "!docs/org-export.md",
+    "supabase",
+    "scripts/*",
+    "!scripts/unit-shards.ts",
+    "!scripts/testTempDirs.ts",
+    "e2e",
+    "server",
+    "coverage",
+    "reports",
+    ".stryker-tmp",
+    "packages/v2-import",
+    "apps/**",
+    "packages/v2-import/**"
+  ],
+  "ignoreStatic": true
+}
