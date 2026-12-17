@@ -236,6 +236,7 @@ export class SyncClient<S = LanguageState> {
         // Rows kept on disk belong to a checkpoint; with none here (a first download cut short, a
         // checkpoint dropped or from another reducer) they are not to be trusted.
         await this.commit({ kept: { ...this.stream(), clear: true }, meta: { [this.lines.owedKey()]: '', ...(this.fill?.clear() ?? {}) } });
+        this.fill?.forget();
       }
       if (this.kept && this.lines && snapshot && this.checkpoints.whole(snapshot.reducerVersion) && holdsKept(snapshot.state)) {
         // A checkpoint from before the language kept records on disk: move them there once, with a checkpoint without them.
@@ -251,12 +252,14 @@ export class SyncClient<S = LanguageState> {
           snapshot.state = split.lite;
           this.lines.invalidate();
           await this.commit({ meta: { ...this.checkpoints.snapshotMeta(snapshot).meta, ...this.lines.owed(), ...(this.fill?.clear() ?? {}) }, kept: { ...this.stream(), clear: true, upsert: split.rows } });
+          this.fill?.forget();
         }
       }
       if (this.fill && snapshot && snapshot.reducerVersion !== this.checkpoints.version) {
         // A checkpoint a build without the fill wrote (a whole one, or a kept one of format 1) has every passage's rows:
         // what a fill of before says is still to come belongs to a checkpoint that build dropped (decisions.md 147).
         await this.commit({ meta: this.fill.clear() });
+        this.fill.forget();
       }
       const state = await this.foldLocal(snapshot, { started, readMs, staleSeq, reason });
       this.sweepKept();
@@ -531,6 +534,8 @@ export class SyncClient<S = LanguageState> {
       cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: 0 },
       ...(this.kept ? { kept: { ...this.stream(), clear: true } } : {})
     });
+    // Forgotten only now: a fill forgotten before a write that failed left the checkpoint on disk with nothing to drop it again.
+    this.fill?.forget();
     this.copyMark.heldCopy(false);
   }
 
@@ -693,6 +698,7 @@ export class SyncClient<S = LanguageState> {
     await this.pieces.clearChunks(index);
     await this.storeWrite({ meta: { [this.pieces.chunkKey()]: '' } });
     await this.saveSnapshot(snap, { stateText, kept, meta: owed });
+    this.fill?.forget();
     // Rows written in place bypass the commits that say the table changed.
     this.kept?.changed();
     // Taken: the download's time, and the time writing it took on the phone, which a big language spends minutes on.
@@ -765,7 +771,7 @@ export class SyncClient<S = LanguageState> {
     // Pieces of a whole-snapshot download cut short are no use now.
     await this.pieces.dropChunks();
     await this.commit({
-      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...this.lines.adopt(serverLines, shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyMark.copyGone(head.serverSeq)) },
+      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...this.lines.adopt(shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyMark.copyGone(head.serverSeq)) },
       cursor: { orgId, streamId, seq: head.serverSeq },
       prune: { orgId, streamId, uptoSeq: head.serverSeq },
       kept: { ...this.stream(), clear: true, upsert: serverLines.map(lineRow) }
@@ -1778,7 +1784,7 @@ export class SyncClient<S = LanguageState> {
       let kept: WriteBatch['kept'];
       if (copy.kept && this.lines && this.fill) {
         const lines = copy.kept.lines as unknown as PassageLine[];
-        meta = { ...meta, ...this.lines.adopt(lines, state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
+        meta = { ...meta, ...this.lines.adopt(state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
         kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
       }
       await this.pieces.dropChunks();

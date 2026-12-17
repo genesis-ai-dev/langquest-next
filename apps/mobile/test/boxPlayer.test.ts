@@ -12,8 +12,9 @@ import { vi } from 'vitest';
 const fake = vi.hoisted(() => {
   const gate = () => {
     let open!: (v: string) => void;
-    const p = new Promise<string>((resolve) => { open = resolve; });
-    return { p, open };
+    let fail!: (e: Error) => void;
+    const p = new Promise<string>((resolve, reject) => { open = resolve; fail = reject; });
+    return { p, open, fail };
   };
   return {
     gate,
@@ -22,7 +23,9 @@ const fake = vi.hoisted(() => {
     mode: gate(),
     deleted: [] as string[],
     made: [] as string[],
-    played: 0
+    played: 0,
+    /** The player cannot be made (a native failure). */
+    noPlayer: false
   };
 });
 
@@ -45,6 +48,7 @@ vi.mock('../src/audio/levelStore', () => ({ READY_MS: 500, playable: () => fake.
 vi.mock('../src/audio/recordingPlayer', () => ({
   unlockRecordingPlayer: () => undefined,
   createRecordingPlayer: (uri: string) => {
+    if (fake.noPlayer) throw new Error('no player');
     fake.made.push(uri);
     return { addListener: () => undefined, play: () => { fake.played++; }, remove: () => undefined };
   }
@@ -73,6 +77,7 @@ beforeEach(() => {
   fake.deleted = [];
   fake.made = [];
   fake.played = 0;
+  fake.noPlayer = false;
 });
 
 describe('a tapped box on the stopped recording', () => {
@@ -106,6 +111,29 @@ describe('a tapped box on the stopped recording', () => {
     const box = useBoxPlayer(true);
     box.play({} as LiveState, { index: 0, silence: false });
     box.stop();
+    fake.cut.open('file:///cut.wav');
+    fake.ready.open('file:///cut-level.wav');
+    fake.mode.open('');
+    await settle();
+    expect(fake.played).toBe(0);
+    expect(fake.deleted).toEqual(['file:///cut.wav']);
+  });
+
+  it('deletes the cut copy when the audio mode cannot be set', async () => {
+    const box = useBoxPlayer(true);
+    box.play({} as LiveState, { index: 0, silence: false });
+    fake.cut.open('file:///cut.wav');
+    fake.ready.open('file:///cut-level.wav');
+    fake.mode.fail(new Error('the session is busy'));
+    await settle();
+    expect(fake.played).toBe(0);
+    expect(fake.deleted).toEqual(['file:///cut.wav']);
+  });
+
+  it('deletes the cut copy when the player cannot be made', async () => {
+    fake.noPlayer = true;
+    const box = useBoxPlayer(true);
+    box.play({} as LiveState, { index: 0, silence: false });
     fake.cut.open('file:///cut.wav');
     fake.ready.open('file:///cut-level.wav');
     fake.mode.open('');
