@@ -25,7 +25,9 @@ the standard. For an answer it checks the first paragraph as card words, the
 people and their daily work in the first two paragraphs, and the length of
 each sentence of the prose. Code, tables and steps with a command can stay.
 When you do not mend them, a later step mends the words for you, and the
-admin waits longer.
+admin waits longer. The first sentence of an answer is the answer, in at most
+20 words (BLUF: the main point first; docs/card-words.md, "The face of a
+card"); the detail follows it.
 
 Tie every answer to the people and their data (Caleb Koster, 2026-12-14:
 "It all comes back to the people and their data."). After the result,
@@ -62,8 +64,8 @@ day ...". Files and lines come last.
    there duplicates", read the real path (for files: `packages/sync`,
    `apps/web/worker/blobs.ts`, `apps/mobile/src`), and name the file and line.
 3. Check facts in production yourself, in this run, with the read gate, as
-   agent_reader: every table but personal data, and what people typed in
-   the views of schema `masked` (docs/production-reads.md).
+   agent_reader: every table but personal data and people's work, and
+   feedback in the views of schema `masked` (docs/production-reads.md).
    A relay that the job starts before you passes each read on.
    `node /home/runner/work/_temp/ask/prod-read.mjs "select ..."`
    Read a log the same way:

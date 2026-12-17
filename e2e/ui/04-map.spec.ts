@@ -547,7 +547,7 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
   await expect(text(page, 'Download Luke for offline?')).toBeVisible();
   await expect(byId(page, 'keep-size')).toHaveAttribute('aria-label', /^(.+\. )?Your team's recordings for 96 passages$/);
   await expect(text(page, 'Reference material to include')).toBeVisible();
-  // The list is worked out when the sheet opens: its rows, or that these passages have none.
+  // The list is worked out with the button's size, so the sheet opens with it: its rows, or that these passages have none.
   await expect(page.locator('[data-testid="keep-list"], [data-testid="keep-list-none"]')).toBeVisible();
   await button(page, 'Cancel').click();
   await expect(text(page, 'Download Luke for offline?')).toHaveCount(0);

@@ -148,6 +148,24 @@ describe('who usually does a step', () => {
     p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'deng', member: true });
     expect(usuallyFor(p.state(), kinds, (id) => id)(['peer'])).toBe('Elders');
   });
+
+  it('names who does each check of a step, as its title names each check (decision 91)', () => {
+    const both = [kind('peer', { usualReviewer: 'Another translator' }), kind('bt', { usualReviewer: 'A bilingual speaker' })];
+    const p = language();
+    expect(usuallyFor(p.state(), both, (id) => id)(['peer', 'bt'])).toBe('Another translator and a bilingual speaker');
+    // The group that takes the back translation is named for it, and the peer check keeps its own.
+    p.add('v1.ReviewTeamDefined', { teamId: 'tm1', name: 'Elders' });
+    p.add('v1.ReviewTeamKindSet', { teamId: 'tm1', kindId: 'bt' });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'akol', member: true });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'deng', member: true });
+    expect(usuallyFor(p.state(), both, (id) => id)(['peer', 'bt'])).toBe('Another translator and Elders');
+    // Each check's group is found, not only the first that takes one of them.
+    p.add('v1.ReviewTeamDefined', { teamId: 'tm2', name: 'Translators' });
+    p.add('v1.ReviewTeamKindSet', { teamId: 'tm2', kindId: 'peer' });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm2', profileId: 'mary', member: true });
+    expect(usuallyFor(p.state(), both, (id) => `Name of ${id}`)(['peer', 'bt'])).toBe('Another translator · Name of mary and Elders');
+    expect(usuallyFor(p.state(), both, (id) => id)([])).toBe('Anyone the team asks');
+  });
 });
 
 describe('using a flow', () => {

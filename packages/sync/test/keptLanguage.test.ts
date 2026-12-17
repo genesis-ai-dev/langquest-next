@@ -701,6 +701,96 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(b.client.passageLines(), ['u1', 'u2'])).toEqual(linesOf(languageLines(await whole(b.client, store)), ['u1', 'u2']));
   });
 
+  it('a line whose write failed is written on the next try, so the disk never keeps an old line', async () => {
+    // Why: a line went into memory before its write. When the write failed (a full disk), the next try found the
+    // same line in memory and skipped its row: Map, Progress and My Work showed the old line after a restart.
+    const server = new FakeServer();
+    await language(server, 6);
+    const store = makeStore();
+    let failNext = false;
+    let failed = 0;
+    const full = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: { kept?: { upsert?: { kind: string }[] } }) => {
+        if (failNext && batch.kept?.upsert?.some((r) => r.kind === 'line')) { failNext = false; failed += 1; throw new Error('database or disk is full'); }
+        return (v as (b: unknown) => Promise<void>).call(t, batch);
+      };
+    } });
+    const units = ['u1', 'u2', 'u4'];
+    const onDisk = async () => Object.fromEntries((await store.keptAll('org1', 'p1', 'line')).filter((r) => units.includes(r.unitId)).map((r) => [r.unitId, JSON.parse(r.json)]));
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, store: full });
+    await a.client.load();
+    await a.client.sync();
+    await work(a.client, 'w', ['u1', 'u2']);
+    await a.client.sync();
+    await a.client.settleLines();
+    // Every line owed (a new flow), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.FlowSelected', { flowId: 'f', name: 'F' });
+    await a.client.append('v1.FlowStepSet', { stepId: 'f/s1', order: 's0', kindIds: ['peer'], checkpoint: false });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(1);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').steps).toHaveLength(1);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // One passage's line owed (a review), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.ReviewRecorded', { reviewId: 'ok', takeId: 't2-w', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(2);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').done).toBe(true);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // A restart reads the lines off the disk.
+    await a.client.sync();
+    const b = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
+    await b.client.load();
+    await b.client.settleLines();
+    expect(linesOf(b.client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(b.client, store)), units));
+  });
+
+  it('a line owed by an event on a passage kept on disk is worked out on the next try when finding that passage failed', async () => {
+    // Why: what such an event owes was taken off before the read that finds its passage on disk. When that read failed,
+    // nothing was owed any more: the line kept what it said before the event until that passage changed again.
+    const server = new FakeServer();
+    await language(server, 8);
+    const other = phone(server, 'dX', 't9');
+    await other.client.load();
+    await other.client.sync();
+    await other.client.append('v1.FlowSelected', { flowId: 'f', name: 'F' });
+    await other.client.append('v1.FlowStepSet', { stepId: 'f/s1', order: 's0', kindIds: ['peer'], checkpoint: false });
+    await work(other.client, 'a', ['u1', 'u2']);
+    await other.client.sync();
+    const store = makeStore();
+    let failNext = false;
+    let failed = 0;
+    const flaky = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'keptById') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (...a: unknown[]) => {
+        if (failNext && a[2] === 'take') { failNext = false; failed += 1; throw new Error('disk I/O error'); }
+        return (v as (...x: unknown[]) => Promise<unknown>).apply(t, a);
+      };
+    } });
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 5, store: flaky });
+    await a.client.load();
+    await a.client.sync();
+    await a.client.settleLines();
+    const units = Object.keys(a.client.getState().units);
+    expect(await store.keptCount('org1', 'p1', 'take')).toBeGreaterThan(0);
+    expect(a.client.passageLines().get('u1').done).toBe(false);
+    // A review of a version whose passage is only on disk, and finding that passage fails once.
+    await other.client.append('v1.ReviewRecorded', { reviewId: 'late', takeId: 't2-a', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await other.client.sync();
+    failNext = true;
+    await a.client.sync();
+    expect(failed).toBe(1);
+    expect(a.client.isLoaded('u1')).toBe(false);
+    await a.client.settleLines();
+    expect(linesOf(a.client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(a.client, store)), units));
+  });
+
   it.each([
     ['an earlier LINES_VERSION', `${LINES_VERSION - 1}`, undefined],
     ['a build that stamped them with its own name', 'runtime:update', undefined],
@@ -859,6 +949,42 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(updated.client.passageLines(), Object.keys(full.units))).toEqual(linesOf(languageLines(full), Object.keys(full.units)));
   });
 
+  it('opens a checkpoint that left a withdrawal unplaced without losing a row kept on disk', async () => {
+    // Why: a checkpoint keeps an entry whose passage it cannot find yet. A review's withdrawal that arrives with the
+    // review, of a version already on disk, is one: the review goes to disk in that same write. The next open finds
+    // it on disk and placed the withdrawal, and read that as a checkpoint from before records were kept on disk:
+    // it replaced every kept row with the one it placed (found by the fleet, docs/fleet-simulation.md, 2026-12-15).
+    const server = new FakeServer();
+    const lead = await language(server, 20);
+    await lead.client.append('v1.TakeComposed', { takeId: 't1', unitId: 'u3', cardHashes: ['h3'], parentTakeId: null });
+    await lead.client.append('v1.TakeSubmitted', { takeId: 't1' });
+    await lead.client.sync();
+    const store = makeStore();
+    const first = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await first.client.load();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    expect(await store.keptCount('org1', 'p1', 'take')).toBe(1);
+    // The review and its withdrawal reach the phone together, with enough after them for a checkpoint.
+    const reviewer = phone(server, 'dR', 'r2');
+    await reviewer.client.load();
+    await reviewer.client.sync();
+    await reviewer.client.append('v1.ReviewRecorded', { reviewId: 'rv1', takeId: 't1', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await reviewer.client.append('v1.ReviewWithdrawn', { reviewId: 'rv1' });
+    for (let i = 0; i < 3; i++) await reviewer.client.append('v1.StudyStepMarked', { unitId: `u${i}`, guideId: 'fia:g1', stepId: 's1', done: true });
+    await reviewer.client.sync();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    const inMemory = phone(server, 'dC', 'r3');
+    await inMemory.client.load();
+    await inMemory.client.sync();
+    const expected = comparable(inMemory.client.getState());
+    expect(comparable(await whole(first.client, store))).toEqual(expected);
+    // The app opens the language again on the same store.
+    const reopened = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await reopened.client.load();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(20);
+    expect(comparable(await whole(reopened.client, store))).toEqual(expected);
+  });
+
   it('an update rolled back drops the checkpoint it cannot read, and rolled forward again keeps the language whole', async () => {
     // Why: a kept language's checkpoint leaves its passages out. A build from before (an update rolled back) read it
     // as the whole language, showed passages empty and saved that, at the same reducer version (decisions.md 143).
@@ -916,6 +1042,46 @@ describe('a language that keeps its recordings on disk', () => {
     expect(await store.keptCount('org1', 'p1', 'recording')).toBe(9);
     await client.loadUnits(['u2']);
     expect(client.getState().recordings['r2']).toBeUndefined();
+  });
+
+  it('a switch to the new snapshot that fails to write leaves the lists on the language the phone holds', async () => {
+    // Why: every line was let go of before the write that switches to the new snapshot. When that write failed (a full
+    // disk), every passage read as having nothing on its record until the next try landed or the language opened again.
+    const server = new FakeServer();
+    const lead = await language(server, 10);
+    server.makeSnapshot('org1', 'p1');
+    const store = makeStore();
+    let failNext = false;
+    const full = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: Parameters<EventStore['commit']>[0]) => {
+        if (failNext && batch.kept?.replaceFrom) { failNext = false; throw new Error('database or disk is full'); }
+        return (v as (b: unknown) => Promise<void>).call(t, batch);
+      };
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, store: full });
+    await client.load();
+    await client.pull();
+    await client.settleLines();
+    const units = Object.keys(client.getState().units);
+    expect(client.passageLines().get('u2').worked).toBe(true);
+    const target = server.log.find((e) => e.type === 'v1.RecordingAdded' && e.payload.recordingId === 'r2')!;
+    await lead.client.append('v1.Redacted', { eventId: target.id });
+    await lead.client.sync();
+    server.makeSnapshot('org1', 'p1');
+    failNext = true;
+    await expect(client.pull()).rejects.toThrow('database or disk is full');
+    expect(failNext).toBe(false);
+    expect(linesOf(client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(client, store)), units));
+    expect(client.passageLines().get('u2').worked).toBe(true);
+    // The next try lands.
+    await client.pull();
+    await client.pull();
+    await client.settleLines();
+    expect(await store.keptById('org1', 'p1', 'recording', ['r2'])).toHaveLength(0);
+    expect(linesOf(client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(client, store)), units));
+    expect(client.passageLines().get('u2').worked).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import { UI_LANGUAGES, type UiLanguage } from '@langquest-next/core';
 import { serviceClient, type Env } from './env';
 import { pageLanguage } from './i18n/pages';
 import { roadmapItems, roadmapPage, UUID } from './roadmapPage';
+import { textUpTo } from './requestBody';
 
 /**
  * The public roadmap's three addresses (roadmapPage.ts, docs/roadmap.md): the page, an item's picture, and
@@ -89,8 +90,8 @@ export async function handleRoadmap(request: Request, deps: RoadmapDeps): Promis
   if (url.pathname === '/roadmap/send') {
     if (request.method !== 'POST') return plain(405);
     if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) return plain(415);
-    const text = await request.text();
-    if (text.length > BODY_MAX) return plain(413);
+    const text = await textUpTo(request, BODY_MAX);
+    if (text === null) return plain(413);
     let body: unknown;
     try { body = JSON.parse(text); } catch { return plain(400); }
     const send = parseSend(body);

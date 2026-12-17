@@ -10,7 +10,9 @@
  * script, like pageStart.ts; everything shown is escaped.
  */
 
-/** The cards' look, inside page.ts's style element. */
+import { FACE_CSS, FACE_LOGIC } from './pageFace';
+
+/** The cards' look, inside page.ts's style element; the face's look (pageFace.ts) after it. */
 export const ISSUE_CSS = String.raw`
 .itabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 12px 0; background: var(--soft); border-radius: 12px; width: fit-content; max-width: 100%; }
 .itabs button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ink2); font-weight: 500; font-size: 13.5px; display: inline-flex; gap: 8px; align-items: center; }
@@ -160,10 +162,11 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
   .tell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "b"; } .tell button { justify-self: start; }
   .ihead { flex-direction: column; }
 }
+${FACE_CSS}
 `;
 
 /** Pure: apps/admin/test/issues.test.ts runs these with new Function. */
-export const ISSUE_LOGIC = String.raw`
+export const ISSUE_LOGIC = String.raw`${FACE_LOGIC}
 /**
  * Where the watch found a user issue, from the family of its first key (scripts/watch-model.mjs FAMILIES).
  * A person who sent it wins over every other key: a report the watch added to an issue it filed for a
@@ -252,30 +255,47 @@ function fixFor(fix, pr) {
   return (fix.pr ? !!pr && Number(pr.number) === Number(fix.pr) : !pr) ? fix : null;
 }
 /**
+ * The manager's own proof of the cause (fix.json card.causeProof): what it read or ran that shows the cause, in numbers.
+ * '' when it wrote none: then nothing on the card says the cause is proven.
+ * docs/decisions/2026-12-15-a-cause-is-proven-only-with-its-proof.md.
+ */
+function causeProofOf(record) {
+  const p = record && record.verdict !== 'unconfirmed' && record.card && record.card.causeProof;
+  return typeof p === 'string' ? p.trim() : '';
+}
+/**
  * Whether the cause of an issue is proven, and the card's Cause line (docs/card-words.md, "Find, prove and explain the
  * cause"). Caleb Koster, 2026-12-14, on LAN-380: "There's no indication that the issue was confirmed or that the root
- * cause was found, or what the root cause was found to be." The issue manager had proven the cause; the card showed
- * the watch's first guess under "Known". A card now says which it is.
- * - proven: the manager's record has a verdict past unconfirmed. Its card's line is the cause; a record from before
- *   the manager wrote cards (2026-12-04) shows its own cause line.
+ * cause was found, or what the root cause was found to be." A card says which it is.
+ * - proven: the manager wrote how it proved the cause (causeProofOf). Its card's line is the cause, then the proof.
+ *   Never from the verdict alone: on 2026-12-15 the LAN-322 card said "Cause · proven" from the verdict review
+ *   while the manager's own plan was still to prove it, and Claude, asked on the card, answered that it was not
+ *   proven (Caleb Koster: "The cards need to tell the truth").
  * - none: the manager found no bug.
- * - open: nobody proved it yet; the watch's line is what the records show, not a cause.
+ * - open: nobody proved it yet. The manager's cause, when it wrote one, is what it found so far; else the watch's
+ *   line is what the records show.
  */
 function causeOf(r, record) {
   const verdict = record && (record.verdict || (record.reason === 'unconfirmed' ? 'unconfirmed' : null));
-  if (!record || !verdict || verdict === 'unconfirmed' || verdict === 'review' && !record.cause) {
-    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
-      html: r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
-  }
   if (verdict === 'not_a_bug') return { state: 'none', label: 'Cause · no bug found', words: 'No bug found', html: r.known ? '<p>' + esc(r.known) + '</p>' : '' };
+  const proof = causeProofOf(record);
+  if (!proof) {
+    const found = record && verdict && verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
+    return { state: 'open', label: 'Cause · not proven yet', words: 'Cause not proven yet',
+      html: found ? '<p><small class="muted">What Claude found so far:</small> ' + esc(found) + '</p>'
+        : r.known ? '<p><small class="muted">What the records show:</small> ' + esc(r.known) + '</p>' : '<p class="muted">Claude did not read the code and the records yet.</p>' };
+  }
+  const known = record.card && record.card.known ? record.card.known : r.carded && r.known ? r.known : record.cause || '';
   return { state: 'proven', label: 'Cause · proven', words: 'Cause proven',
-    html: record.card && record.card.known ? '<p>' + esc(record.card.known) + '</p>' : r.carded && r.known ? '<p>' + esc(r.known) + '</p>' : record.cause ? '<p>' + esc(record.cause) + '</p>' : '<p>Claude proved the cause, and wrote no words for it.</p>' };
+    html: (known ? '<p>' + esc(known) + '</p>' : '') + '<p><small class="muted">The proof:</small> ' + esc(proof) + '</p>' };
 }
 /**
  * Whether Claude proved that its fix works, and how, as the card's Fix line (Caleb Koster, 2026-12-15, on LAN-378: the
  * card said only "Claude wrote the fix", and nowhere that Claude proved the cause and the fix). Claude's own words
  * (fix.json card.proven) first; else what the record holds: the pictures before and after a display fix, or the test
  * that fails without the fix and passes with it (the manager's proof, the user-issues skill). Null with no pull request.
+ * A fix of a cause that is not proven is not proven either: its test shows what the change does, not that the change
+ * ends the problem (LAN-322, 2026-12-15).
  * docs/decisions/2026-12-15-every-fix-card-says-what-changes-and-can-merge.md.
  */
 function fixProof(fix) {
@@ -285,16 +305,25 @@ function fixProof(fix) {
   const not = (said) => ({ state: 'not', label: 'Fix · not proven', words: 'Fix not proven', html: '<p>' + esc(said) + '</p>' + reviewer });
   if (fix.reason === 'checks') return not('A test or a check fails with the fix. ' + (words || ''));
   if (fix.reason === 'cause') return not(words || 'No test in the change shows that the fix works. Read the change before you merge it.');
+  // Claude's own words for what its test does not prove (fix.json card.notProven): a test of one rule, not of what the
+  // person did (Caleb Koster, 2026-12-15, on LAN-378: "problems need to be reproduced or proven").
+  const short = fix.card && fix.card.notProven;
+  if (!causeProofOf(fix)) return not('The cause is not proven, so nothing shows yet that the change ends the problem.' + (short ? ' ' + short : words ? ' What the test shows: ' + words : ''));
+  if (short) return not(short);
   const said = words || (fix.beforeAfter ? 'The pictures show the screen before the fix and with it.'
     : fix.proof ? 'A test in the change fails without the fix and passes with it.' : '');
   return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
     : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
-/** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
-const PLAN_TRIES = 10;
+/** After this many tries to prove the cause the watch stops handing an issue back on a timer (scripts/agent-team.mjs PLAN_TRIES). */
+const PLAN_TRIES = 3;
 /** The record has a plan to prove the cause, which the watch carries out (docs/agent-team.md "When the cause is not proven yet"). */
 function planGoing(fix) {
-  return !!(fix && fix.plan && fix.plan.next);
+  return !!(fix && fix.plan && fix.plan.next) && !planStopped(fix);
+}
+/** Claude tried PLAN_TRIES times and stopped: a new fact or a person's instruction starts the next try. */
+function planStopped(fix) {
+  return !!(fix && fix.plan && fix.plan.next) && (Number(fix.plan.tries) || 1) >= PLAN_TRIES;
 }
 /** When Claude goes on with the plan, in the viewer's clock: the time today, else the day and the time. */
 function planWhen(iso, now) {
@@ -304,11 +333,16 @@ function planWhen(iso, now) {
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return 'at about ' + (today ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time);
 }
-/** What Claude does next on an issue whose cause it did not prove yet, and when. After PLAN_TRIES tries, once a day. */
+/**
+ * What Claude does next on an issue whose cause it did not prove yet, and when. After PLAN_TRIES tries no timer
+ * hands it back: the problem coming back, a merge that may change it or an instruction starts the next try
+ * (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+ */
 function planSaid(plan, now) {
   if (!plan || !plan.next) return null;
   const tries = Number(plan.tries) || 1;
-  return { next: plan.next, when: 'Claude does it ' + planWhen(plan.nextAt, now) + ' · try ' + tries + (tries >= PLAN_TRIES ? ' · once a day from now on' : ' · each 2 hours or more'), steps: plan.steps || '' };
+  if (tries >= PLAN_TRIES) return { next: plan.next, when: 'Claude stopped after ' + tries + ' tries. Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.', steps: plan.steps || '' };
+  return { next: plan.next, when: 'Claude does it ' + planWhen(plan.nextAt, now) + ' · try ' + tries + ' of ' + PLAN_TRIES + ' · each 2 hours or more', steps: plan.steps || '' };
 }
 /**
  * What the card says when Claude changed nothing and has no plan: what Claude found, from its record, and
@@ -318,6 +352,8 @@ function noFixSaid(fix) {
   const why = fix && fix.why ? esc(fix.why) : '';
   if (fix && fix.reason === 'not_a_bug') return '<p class="inext"><b>Claude found no bug.</b> ' + why + '</p><small class="muted">Close the issue in Linear when you agree. Send an instruction when you do not.</small>';
   if (fix && fix.reason === 'decision') return '<p class="inext"><b>Claude needs your choice.</b> ' + why + '</p>';
+  if (planStopped(fix)) return '<p class="inext"><b>Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries.</b> ' + why + '</p><small class="muted">What Claude needs: ' + esc(fix.plan.next) +
+    ' Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.</small>';
   if (fix) return '<p class="inext"><b>' + esc(FIX_REASON[fix.reason] || 'Claude changed nothing') + '.</b> ' + why + '</p><small class="muted">Claude tries again at the next run of the watch.</small>';
   return '<span class="muted">Claude did not look at it yet. It takes it at a next run of the watch.</span>';
 }
@@ -489,9 +525,9 @@ function stepsHtml(steps, at) {
 }
 
 /** A card's headings in plain words, by the name its maker gives each line. */
-const KV_SAID = { About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
+const KV_SAID = { Video: 'What the video teaches', Refilmed: 'Why it was filmed again', Problem: 'What went wrong', Fix: 'The fix', About: 'What this is about', Asked: 'What was asked', Stopped: 'Why Claude stopped', YouCan: 'What you can do', Next: 'What happens next', Context: 'What happened', Issue: 'What goes wrong', Solution: 'The fix', Claude: 'What Claude did', Found: 'What Claude found in the code', Why: 'What it means for people', Where: 'Where in the code', Watch: 'Watch the video' };
 /** The lines that go in the panel at the right, with the buttons: what is done about it. */
-const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
+const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Fix', 'Claude', 'Where'];
 /**
  * One card: at the top its tags, title, who acts next and its steps as a
  * progress bar; then at the left what happened (the pictures, then the lines),
@@ -503,6 +539,7 @@ const KV_SIDE = ['Next', 'Solution', 'YouCan', 'Claude', 'Where'];
  * link to it (pageCards.ts); c.record the card's record of who did what (pageSends.ts recordHtml).
  */
 function issueCard(c) {
+  if (c.face) return faceCard(c);
   if (c.short) return shortCard(c);
   const lines = (c.lines || []).filter((l) => l[1]);
   const kv = (ls) => ls.length ? '<dl class="kv">' + ls.map((l) => '<div><dt>' + esc(KV_SAID[l[0]] || l[0]) + '</dt><dd>' + l[1] + '</dd></div>').join('') + '</dl>' : '';
@@ -533,6 +570,31 @@ function shortCard(c) {
   const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + three + '</div></div>' : three) +
     (c.short.bar || more ? '<div class="ibar">' + (c.short.bar || '') + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (c.talk ? '<div class="italk"><h5>Talk with Claude</h5>' + c.talk + '</div>' : '') + (c.record || '');
+  if (c.fold) return foldCard(c, attrs, pill, body);
+  return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
+    '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
+    pill + '</header>' + body + '</article>';
+}
+/**
+ * A card with a face (pageFace.ts; docs/card-words.md "The face of a card"): its tags, title and who acts next; then
+ * the face's five short lines (What you see, Why, Fix, So far, What to do) beside its picture; then its buttons; then
+ * one Details tap, closed, that holds all the rest: the card's long lines, the steps, the past talk with Claude and
+ * the card's record; then the box to send Claude a message. c.face is the face; c.short.lines or c.lines are the long
+ * lines ([label, HTML]); c.short.bar or c.side the buttons; c.short.more more for Details.
+ */
+function faceCard(c) {
+  const kv = (l) => '<div><h5 class="imh">' + esc(l[0]) + '</h5>' + l[1] + '</div>';
+  // A long card's lines in their plain headings (KV_SAID); a short card's lines as they are named.
+  const long = (c.short && c.short.lines ? c.short.lines : (c.lines || []).map((l) => [KV_SAID[l[0]] || l[0], l[1]])).filter((l) => l[0] && l[1]).map(kv).join('');
+  const talk = talkParts(c.talk);
+  const more = (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') + long + ((c.short && c.short.more) || '') + (talk.log ? kv(['Talk with Claude', talk.log]) : '') + (c.record || '');
+  const bar = (c.short && c.short.bar) || c.side || '';
+  const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
+  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
+  const face = faceHtml(c.face);
+  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + face + '</div></div>' : face) +
+    (bar || more ? '<div class="ibar">' + bar + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
+    (talk.box ? '<div class="italk"><h5>Talk with Claude</h5>' + talk.box + '</div>' : '');
   if (c.fold) return foldCard(c, attrs, pill, body);
   return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
     '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
@@ -669,6 +731,33 @@ function mergeButton(issue, fix, notes) {
   return issue && fix && fix.pr && fix.decision === 'waits' && fix.reason !== 'checks' && !asked
     ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge pull request ' + esc(fix.pr) + '</button>' : '';
 }
+/**
+ * A user issue's face (pageFace.ts): what the person sees, why (proven or not), the fix (its pull request, what it
+ * changes, proven or not), so far, and what to do now. The first sentence of each line Claude wrote; the page's own
+ * words for So far and What to do. Also the face of a line's card and of a report's card on an issue (pageCards.ts,
+ * pageReports.ts). r is the issue's row; record the team's record; shown the record when it is about the card's pull
+ * request (fixFor); canMerge whether the card shows Merge pull request N (mergeButton).
+ */
+function issueFace(r, way, record, shown, notes, steps, canMerge) {
+  const pr = way.pr && way.pr.number ? way.pr : null;
+  const cause = r.issue && !r.closedAt ? causeOf(r, record) : null;
+  const found = record && record.verdict && record.verdict !== 'unconfirmed' ? (record.card && record.card.known) || record.cause : '';
+  const why = !cause ? firstSaid(r.known) : cause.state === 'none' ? ['No bug found. ', firstSaid(r.known), 'good']
+    : cause.state === 'proven' ? ['Proven. ', firstSaid((record.card && record.card.known) || record.cause || r.known), 'good']
+    : ['Not proven yet. ', firstSaid(found || r.known) || 'Claude did not read the code and the records yet.', 'bad'];
+  const proof = pr && pr.state === 'open' ? fixProof(shown) : null;
+  const change = firstSaid(shown && shown.card && shown.card.solution) || (pr && pr.title ? pr.title : '');
+  const fix = pr ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', prLink(pr) + (pr.state === 'merged' ? ' merged' + (pr.mergedAt ? ' ' + when(pr.mergedAt) : '') + '.' : '.') + (change ? ' ' + esc(change) : ''), proof && proof.state === 'proven' ? 'good' : '']
+    : way.tab === 'closed' ? (r.closedAt ? 'Closed ' + when(r.closedAt) + '.' : '')
+    : record && record.plan && record.plan.next ? 'No fix yet. Claude proves the cause first.' : 'No fix yet.';
+  return {
+    see: firstSaid(r.problem) || r.title || '',
+    why,
+    fix,
+    soFar: issueSoFar({ firstAt: r.firstAt, people: r.people, steps, notes }),
+    todo: esc(issueTodo({ way, pr, fix: record, notes, issue: r.issue, canMerge, proven: pr ? !!(fixProof(record) && fixProof(record).state === 'proven') : undefined }))
+  };
+}
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
@@ -702,10 +791,13 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
     : way.gone ? '' : way.tab === 'you' ? solution + (record && record.why ? '' : fixIdea) : r.solution ? esc(r.solution) : solution));
   const pics = fixPictures(record, r.issue, !!shown, r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(shown, way);
-  const merge = way.tab === 'you' ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
+  // A pull request with a conflict cannot merge: no Merge button then, only Review (LAN-295, 2026-12-16).
+  const merge = way.tab === 'you' && !(pr && pr.conflict) ? mergeButton(r.issue, shown, notes && r.issue ? notes[r.issue] : null) : '';
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
   const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
+  const ud = userIssuesData();
   return issueCard({
+    face: issueFace(r, way, record, shown, notes && r.issue ? notes[r.issue] || [] : [], ud && ud.steps && r.issue ? ud.steps[r.issue] : [], !!merge),
     card, tab: way.tab, claude: way.claude, mine: way.mine, hidden: !onTab(way, tab),
     // Folded to its line until the admin opens it: the number, title, the line under the title, the product area and who acts next.
     // The claim stays in the card's tags; Open in Linear is a button in the card.
@@ -721,7 +813,9 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Also found', r.carded && r.also ? '<p>' + esc(r.also) + '</p>' : ''],
         // Whether Claude proved that its fix works, and how (fixProof): beside the cause, before the Merge button.
         proof ? [proof.label, proof.html] : ['Fix', ''],
-        ['Next', next]
+        ['Next', next],
+        // What the after-merge check found: fixed and proven, maybe, or still a problem (pageMergeChecks.ts).
+        ...(r.issue && mergeCheckLine(r.issue) ? [mergeCheckLine(r.issue)] : [])
       ],
       // A change of Claude's that waits on a developer: one tap merges it (mergeButton).
       bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + merge +
@@ -743,7 +837,7 @@ function issueRecord(issue, found, turn) {
   if (!issue) return '';
   const ud = userIssuesData();
   const talks = ud && ud.notes ? ud.notes[issue] : [];
-  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn);
+  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn, issue);
 }
 /**
  * The talk on a user issue's card: each instruction an admin sent with Claude's answer under it, then,
@@ -817,7 +911,7 @@ function userIssuesHtml(raw) {
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   // The timeline (pageIssueLine.ts) draws these issues; a card opened over it comes from the card list, hidden under it.
-  ilIssues = rows; ilTab = t.tab;
+  ilIssues = rows; ilTab = t.tab; ilNotes = d.notes || {};
   if (marked && ilMode === 'line' && ilMarked !== markedAt) { ilMarked = markedAt; setTimeout(() => ilOpen(markedCard), 0); }
   return stats + '<div class="issues"><div class="il-top"><div class="itabs" role="group" aria-label="Issues by state">' +
     ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
@@ -1007,8 +1101,60 @@ function watchHtml(w) {
   }).join('');
   return rows ? '<ul class="vwatch">' + rows + '</ul>' : '';
 }
+/** A video problem's Linear issue as a tag that opens it, or a grey tag when it has none yet. */
+function problemIssueTag(p) {
+  if (!p.issue) return '<span class="tag">No Linear issue yet</span>';
+  const url = safeLink(p.issueUrl) ? p.issueUrl : 'https://linear.app/frontierrandd/issue/' + encodeURIComponent(p.issue);
+  return outLink(url, esc(p.issue), 'tag lan');
+}
+/**
+ * A video problem's card, in the order a person reads it (sources/videos.ts ProblemFacts,
+ * docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): what the video teaches, why it was
+ * filmed again, what went wrong (in each film it was seen in, with its pictures, and why Claude stopped), where to
+ * watch it; then at the right what you can do and the fix, proven or not, and how. Technical words are folded.
+ */
+function problemLines(a, stop) {
+  const p = a.problem;
+  const [said, technical] = detailParts(p.said);
+  // The folded cards in a line each: what it was, in which language, and when; its own words when it is put over it.
+  const also = p.also.length ? '<p class="vsame">The same problem, also seen:</p><ul class="vsame">' + p.also.map((x) =>
+    '<li title="' + esc(x.title) + '">' + esc((ADMIN_KIND[x.kind] || x.kind) + (x.language ? ' in ' + languageName(x.language) : '')) + (x.at ? ', ' + when(x.at) : '') + '</li>').join('') + '</ul>' : '';
+  const asked = p.asked ? '<p class="setup"><b>You told Claude:</b> ' + esc(p.asked) + '</p>' : '';
+  const gone = p.filmedAfter ? '<p class="setup vgone"><b>It may be gone.</b> The ' + esc(languageName(p.filmedAfter.language)) + ' film was made again ' + when(p.filmedAfter.at) +
+    ', after this problem was found, and the frame check passed it. Watch it, then reject this card if the problem is gone.</p>' : '';
+  const pics = pictureStrip(a.pictures);
+  const tech = technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '';
+  const fix = p.fix ? '<p>' + outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + ' · <b>' + (p.fix.proven ? 'Proven' : 'Not proven') + '</b></p><p class="setup">' + esc(p.fix.how) + '</p>'
+    : '<p class="setup">No fix yet.</p>';
+  return [
+    ['Video', '<p class="setup">' + esc(p.teaches || a.about || '') + '</p>' + squareChip(a)],
+    ['Refilmed', p.refilmed ? '<p class="setup">' + esc(p.refilmed) + '</p>' : ''],
+    ['Problem', '<p class="setup">' + esc(said) + '</p>' + gone + asked + (stop ? stoppedHtml(stop, a.link) : '') + (pics ? '<div class="ipics">' + pics + '</div>' : '') + also + tech],
+    ['Watch', watchHtml(a.watch)],
+    [a.instructed ? '' : 'YouCan', a.instructed ? '' : '<p><b>' + esc(a.next) + '</b></p>'],
+    ['Fix', fix]
+  ];
+}
 /** Whose turn it is on a video's card: the admin's, Claude's, or nobody's (a change that failed, which a pull request of its own fixed). */
 const cardPill = (a) => a.who === 'you' ? ['Waits on you', 'you'] : a.who === 'done' ? ['Done', 'done'] : ['Claude acts next', 'claude'];
+/**
+ * A tutorial video card's face (pageFace.ts): what is wrong with the video, or what a viewer wrote; why Claude stopped,
+ * when it did; the fix; so far; and what to do. The first sentence of each; the rest under Details.
+ */
+function videoFace(a, stop, plain) {
+  const p = a.problem, ins = a.instructed;
+  const told = ins ? dayOf(ins.at) + ', an admin wrote "' + quoteOf(ins.text, 8) + '".' + (ins.fix ? ' Claude: ' + (FIX_STATE[ins.fix.state] || ins.fix.state) : ' No answer yet.') : '';
+  const seen = p && p.also && p.also.length ? ' Seen ' + (p.also.length + 1) + ' times.' : '';
+  const soFar = ((a.at ? 'Found ' + dayOf(a.at) + '.' : '') + seen + (told ? ' ' + told : '')).trim();
+  const todo = esc(ins && !(ins.fix && ins.fix.state === 'failed') ? 'Nothing. Claude works on your message.' : firstSaid(a.next) || '');
+  if (a.reply) return { labels: { see: 'What they wrote' }, see: quoteOf(a.reply.english || a.reply.comment, 25), soFar, todo: esc('Copy the reply, post it on YouTube, then tap Done.') };
+  if (p) {
+    const fix = p.fix ? [p.fix.proven ? 'Proven. ' : 'Not proven. ', outLink(PR_URL + p.fix.pr, 'Pull request ' + esc(p.fix.pr)) + '. ' + esc(firstSaid(p.fix.how)), p.fix.proven ? 'good' : ''] : 'No fix yet.';
+    return { see: firstSaid(detailParts(p.said)[0]), why: stop ? [stop.label + '. ', firstSaid(stop.says), 'bad'] : p.filmedAfter ? ['Maybe gone. ', 'The film was made again after this problem was found, and the frame check passed it.', 'good'] : '', fix, soFar, todo };
+  }
+  if (stop) return { see: firstSaid(plain) || a.title, why: [stop.label + '. ', firstSaid(stop.says), 'bad'], soFar, todo };
+  return { see: firstSaid(plain) || firstSaid(a.about), why: a.suggestion ? 'Claude suggests this change.' : '', soFar, todo };
+}
 /** One thing for an admin: what it is and where it came from, who acts next, the talk so far, and where it applies, the box to tell Claude what to do. */
 function adminCard(a) {
   const ins = a.instructed, id = esc(cardId(a));
@@ -1027,15 +1173,19 @@ function adminCard(a) {
     : act === 'tell' ? tell.replace('<button type="button" data-instruct', '<button type="button" class="primary" data-instruct') + retryButton(a, false) + fixAppButton(a)
     : act === 'app' ? fixAppButton(a, true) + retryButton(a, false) + (tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : '')
     : retry + fixAppButton(a) + (retry && tell ? '<details><summary>Tell Claude what to do instead</summary>' + tell + '</details>' : tell);
+  const p = a.problem;
   return issueCard({
-    pics: pictureStrip(a.pictures),
-    tags: '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
-      (a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
+    face: videoFace(a, stop, plain),
+    // The talk so far goes under Details (pageFace.ts talkParts); the box stays with the buttons.
+    talk: a.reply ? '' : talkHtml(ins, a.send),
+    pics: p ? '' : pictureStrip(a.pictures),
+    tags: (p ? problemIssueTag(p) : '') + '<span class="tag ' + (ADMIN_LEVEL[a.kind] === 'bad' || ADMIN_LEVEL[a.kind] === 'good' ? ADMIN_LEVEL[a.kind] : '') + '">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' +
+      (p ? '<span>' + esc(p.languages.includes('*') ? 'Every language' : p.languages.map(languageName).join(', ')) + '</span>' : a.tutorial && a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : '') + (a.suggestion && !p ? '<span>' + esc(SUGGESTION_KINDS[a.suggestion.kind] || a.suggestion.kind) + '</span>' : ''),
     title: a.title,
-    cls: a.reply ? 'reply' : '',
+    cls: a.reply ? 'reply' : p ? 'vproblem' : '',
     // A reply to post: the viewer's comment, then the reply and its two steps at the right.
     // Every other card starts from high up (What this is about), then zooms in (docs/card-words.md).
-    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : stop ? [
+    lines: a.reply ? [['About', about], ['Comment', commentSaid(a)]] : p ? problemLines(a, stop) : stop ? [
       ['About', about],
       ['Asked', '<p class="setup">' + esc(plain) + '</p>'],
       ['Stopped', stoppedHtml(stop, a.link)],
@@ -1046,13 +1196,15 @@ function adminCard(a) {
       ['Context', from + inputs],
       ['Issue', (plain ? '<p class="setup">' + esc(plain) + '</p>' : '') + (technical ? '<details class="vtech"><summary>Technical details for the fix</summary><p class="setup">' + esc(technical) + '</p></details>' : '')],
       ['Watch', watchHtml(a.watch)],
-      [ins ? '' : 'Solution', ins ? '' : esc(a.next)]
+      [ins ? '' : 'Solution', ins ? '' : esc(a.next)],
+      // What the after-merge check found for a suggestion, or for its Linear issue (pageMergeChecks.ts).
+      ...(a.suggestion ? [mergeCheckLine(a.suggestion.issue) || mergeCheckLine('tutorial:' + a.suggestion.id)].filter(Boolean) : [])
     ],
     pill: cardPill(a),
     steps: a.app ? appSteps(a) : [VIDEO_STEPS, videoWay(a).at],
     record: a.tutorial && a.language ? recordHtml(cardRecord(VIDEOS && VIDEOS.records, a.tutorial + '/' + a.language, SENDS, 'video:' + cardId(a),
       a.at && ADMIN_FOUND[a.kind] ? { at: a.at, who: ADMIN_FROM[a.kind], said: ADMIN_FOUND[a.kind] } : null), cardPill(a)) : '',
-    side: a.reply ? replyBox(a) : a.app ? appSide(a) : (a.suggestion ? suggestionSide(a.suggestion, a.fixApp) : '') + (a.filming ? filmingSwitch(a.filming.language, a.filming.on, a.filming.videos) : '') + talkHtml(ins, a.send) + (a.link && !stop ? cardLink(a).replace('<a ', '<a class="button" ') : '') +
+    side: a.reply ? replyBox(a) : a.app ? appSide(a) : (a.suggestion ? suggestionSide(a.suggestion, a.fixApp) : '') + (a.filming ? filmingSwitch(a.filming.language, a.filming.on, a.filming.videos) : '') + (a.link && !stop ? cardLink(a).replace('<a ', '<a class="button" ') : '') +
       buttons
   });
 }

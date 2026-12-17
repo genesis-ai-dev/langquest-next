@@ -791,6 +791,23 @@ Expected:
 - Step 3 publishes "Version 2 published." with the one part said.
 - The button is off while something just said is still being kept.
 
+### REC-065 Clean up with no connection says that it needs one
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+LAN-333: a browser fetches Clean up's code, runtime and model the first time a tab cleans a part (decision 179). A translator lost the connection after the tab opened, and Clean up showed "Something went wrong" on each part.
+
+Preconditions:
+- Luke 13:1-9, called P-NEW below, in its own world (`06-recording-clean-up.spec.ts`). The tab has not cleaned a part yet.
+
+Steps:
+1. Open P-NEW, tap "Record", record two parts and tap "Done".
+2. Take the browser offline.
+3. Tap "More for these parts", then "Clean up".
+
+Expected:
+- Each part says "Clean up needs a connection the first time. Try again when you have one.", and none says "Something went wrong".
+- The app reports no fault: the failure is noted as expected.
+
 ---
 
 ## Listening while recording

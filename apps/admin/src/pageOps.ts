@@ -34,6 +34,7 @@ export const GROUPS = [
   { id: 'storage', title: 'Storage and cost', src: 'Backups, R2, files lost on phones, the nightly R2 check, growth against the plan and this month\'s usage', parts: ['storage', 'capacity'] },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true, parts: ['people'] },
   { id: 'uploads', title: 'Uploads', src: 'Recordings and files from every organization and language: the LangQuest Next app and LangQuest v2 through the v2 import. People are counted, never named', wide: true, parts: ['uploads'] },
+  { id: 'timings', title: 'Verse timings', src: 'The batch run that times the verses of every Bible Brain recording FCBH has no timings for: how far it is, about when it ends, jobs that failed, and the samples people checked by ear', wide: true, parts: ['timings'] },
   { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, feedback, and what was done from this page', wide: true, parts: ['support', 'feedback'] },
   { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'stores', title: 'App stores', src: 'Google Play vitals and reviews, App Store review state, builds and reviews', parts: ['googleplay', 'appstore'] },
@@ -50,14 +51,14 @@ export const PART_TITLES: Record<string, string> = {
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Feedback', security: 'Global Viewers and limits',
   integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
   userissues: 'Problems people hit', userreports: 'What people sent', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
-  safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days'
+  safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days', timings: 'The batch run'
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
 export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'research', 'nearby', 'uploads'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
-export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap'] as const;
+export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap', 'timings'] as const;
 
 /**
  * Parts whose source changes by the hour or the day: an answer under SLOW_MS old still stands, so the page's
@@ -95,6 +96,7 @@ export const OPS_SECTIONS = [
   { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
+  { id: 'timings', title: 'Verse timings', src: 'diag.ops_timings: public.timing_jobs of the batch run (timings.yml) and their chapters, and the verdicts on its samples (/timings-review)' },
   { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' }
 ] as const;
 

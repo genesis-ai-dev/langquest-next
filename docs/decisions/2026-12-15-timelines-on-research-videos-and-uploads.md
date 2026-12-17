@@ -48,3 +48,27 @@ are in one part of the page, so a switch beside it is enough.
 
 Reverse if: admins do not open the timelines, or a bar and its card disagree
 often enough that the page needs a stored record of each state.
+
+Amended (2026-12-16, Caleb Koster): a message to Claude from a card changes
+its bar where the card changes, at the time of the send. Caleb sent an
+instruction from a Tutorial videos card, and its bar stayed "Waits on you"
+after a reload: the bar read only the change's own row, and the instruction is
+a row of its own. Now an instruction carries on the bar of each change Claude
+could not make on that video in that language, as the card takes it
+(sources/videoLine.ts changeLine), and has no bar of its own; an instruction on
+an app fix's Linear issue makes it Claude's until the answer. Before the server
+has a message, the page puts it on the bar from the moment it was sent
+(pageLineVideos.ts vlLife). On the User issues page the bar kept the
+developer's wait only up to the instruction, not up to the last step
+(pageIssueLine.ts ilLife). Research already did this; Uploads has no messages.
+
+Amended (2026-12-16, Caleb Koster): each bar's name starts with a pill of its
+state now, as on the User issues timeline (decision
+2026-12-15-user-issues-timeline, amended 2026-12-16). Caleb tapped Fix it on a
+Tutorial videos card, and the bar looked the same: the server had the new
+state, but it was a few minutes at the end of a bar weeks long, too thin to see
+at one week. The pill has the state's words and the bar's colour, solid; a bar
+that ended names its end. The arrow at the end of a bar that goes on has the
+colour of its state now (pageLine.ts lnNowPill). Research and Tutorial videos
+get it from the shared timeline; Uploads shows day boxes, not states, so it has
+no pill.

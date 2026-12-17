@@ -163,6 +163,10 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
+    // A Bible request that waited on Bible Brain, an outside service, is no sign our server is slow (LAN-382);
+    // one that fails still warns, under its own name.
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 100, bible_brain_lt1s: 40, bible_brain_lt10s: 60, bible_2xx: 100, bible_lt100ms: 30, bible_lt1s: 70 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => [a.level, a.subject])).toEqual([['problem', 'bible_brain']]);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
@@ -361,7 +365,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {

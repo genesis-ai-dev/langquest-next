@@ -483,6 +483,30 @@ do $$ begin
     raise exception 'delete should have been refused';
   exception when insufficient_privilege then null;
   end;
+  -- A row trigger does not fire on a truncate (LAN-441).
+  begin
+    truncate public.events;
+    raise exception 'truncate should have been refused';
+  exception when insufficient_privilege then null;
+  end;
+  if not exists (select 1 from public.events where id = 'o1') then raise exception 'the log lost an event'; end if;
+end $$;
+-- 6b. No role of the API may truncate the log, and anon and authenticated no
+--     table of public, also one a later migration makes (LAN-441).
+do $$ declare r text; t text; begin
+  foreach r in array array['anon', 'authenticated', 'service_role'] loop
+    if has_table_privilege(r, 'public.events', 'truncate') then raise exception '% may truncate the event log', r; end if;
+  end loop;
+  select string_agg(format('%s on %s', g.r, c.relname), ', ') into t
+  from pg_class c cross join unnest(array['anon', 'authenticated']) g(r)
+  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and has_table_privilege(g.r, c.oid, 'truncate');
+  if t is not null then raise exception 'an API role may truncate: %', t; end if;
+  create table public.smoke_truncate_default (id int);
+  if has_table_privilege('anon', 'public.smoke_truncate_default', 'truncate')
+     or has_table_privilege('authenticated', 'public.smoke_truncate_default', 'truncate') then
+    raise exception 'a new table gives an API role the right to truncate';
+  end if;
+  drop table public.smoke_truncate_default;
 end $$;
 
 -- 7. Long-offline liabilities (docs/flow-coverage-audit.md L1, L2, L10).
@@ -1029,12 +1053,15 @@ end $$;
 -- 14. Signed out reaches nothing that reads a missing caller as the
 -- service role (decisions.md 64). A security definer function anon may run
 -- must be on this list; a new one fails here until it is revoked or listed.
+-- request_session_live: PostgREST runs it before every request, as the
+-- request's role, so anon must run it; it reads only the token's own
+-- session_id, which an anon key has none of, and changes nothing (LAN-442).
 do $$ declare v text; begin
   select string_agg(p.proname, ', ' order by p.proname) into v
   from pg_proc p
   where p.pronamespace = 'public'::regnamespace and p.prosecdef
     and has_function_privilege('anon', p.oid, 'execute')
-    and p.proname not in ('preview_invite');
+    and p.proname not in ('preview_invite', 'request_session_live');
   if v is not null then raise exception 'anon may run security definer functions: %', v; end if;
   select string_agg(f, ', ') into v
   from unnest(array['put_snapshot', 'drop_snapshots_before', 'stage_snapshot_units', 'put_passage_lines', 'put_passage_lines_delta', 'passage_line_digests', 'list_streams', 'list_streams_page', 'snapshot_heads_page', 'record_blob', 'invalidate_blob', 'org_privileges', 'blob_access',

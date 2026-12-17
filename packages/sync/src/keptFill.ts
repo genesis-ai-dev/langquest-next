@@ -205,12 +205,20 @@ export class KeptFill {
     return this.encode(meta);
   }
 
-  /** Forget the fill: the checkpoint it belongs to is gone. Written by the caller in the same commit. */
+  /**
+   * Forget the fill: the checkpoint it belongs to is gone. Written by the caller in the same commit,
+   * then `forget`: a fill forgotten before a write that failed was never dropped again, and the
+   * passages still to fill read as filled, with no rows.
+   */
   clear(): Record<string, string> {
+    return { [this.key()]: '', [this.todoKey()]: '' };
+  }
+
+  /** The commit `clear` went into is written: nothing is left to fill. */
+  forget(): void {
     this.meta = null;
     this.kept.setUnfilled([]);
     this.total = 0;
-    return { [this.key()]: '', [this.todoKey()]: '' };
   }
 
   /**

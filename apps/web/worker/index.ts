@@ -10,7 +10,7 @@ import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { documentsLeft, sizeLibraryRun } from '../../../server/librarySizes';
-import { RequestTally, routeClass } from './requestTally';
+import { RequestTally, timeRequest } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
@@ -31,6 +31,10 @@ import { nearbyDeps } from './nearby';
 import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
+import { mergeChecksDeps } from './mergeChecks';
+import { claudeSessionsDeps } from './claudeSessions';
+import { ownTimingsOf, timingJobsDeps } from './timingJobs';
+import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -139,18 +143,12 @@ let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
 /** The app's Worker: `/api/*` here, everything else is the built page. */
 export default {
   async fetch(request, env, ctx) {
-    const route = routeClass(request.method, new URL(request.url).pathname);
     let response: Response;
-    const began = Date.now();
     try {
-      response = await serve(request, env, ctx);
-    } catch (e) {
-      if (route) tally.add(route, 500, Date.now() - began);
+      response = await timeRequest(tally, request.method, new URL(request.url).pathname, (bibleBrainCalled) => serve(request, env, ctx, bibleBrainCalled));
+    } finally {
       flushTally(env, ctx);
-      throw e;
     }
-    if (route) tally.add(route, response.status, Date.now() - began);
-    flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
     return ownsResponse(new URL(request.url), request) ? withSecurityHeaders(response) : response;
@@ -243,8 +241,11 @@ export default {
   }
 } satisfies ExportedHandler<Env>;
 
-/** Everything but the tally: `/api/*` here, everything else is the built page. */
-async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+/**
+ * Everything but the tally: `/api/*` here, everything else is the built page. `bibleBrainCalled` is told when
+ * a Bible request waits on Bible Brain, so the tally times it apart (requestTally.ts `timeRequest`).
+ */
+async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBrainCalled: () => void): Promise<Response> {
   const url = new URL(request.url);
   const edge: Edge = { cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) };
   // The ops dashboard, a Worker of its own reached through the binding (ops.ts).
@@ -291,6 +292,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     return floors
       ? Response.json({ floors }, { headers: { 'cache-control': 'public, max-age=300' } })
       : Response.json({ floors: null }, { status: 503, headers: { 'cache-control': 'no-store' } });
+  }
+  // One sample chapter for each language the batch run of verse timings timed, to check by ear (timingReviewPage.ts).
+  if (url.pathname === '/timings-review' && request.method === 'GET') {
+    const { timingReviewPage } = await import('./timingReviewPage');
+    return timingReviewPage({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY ?? '' });
   }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
@@ -348,7 +354,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       return globalViewerOnCached(who.profileId, who.aal);
     },
     edge,
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled, ownTimings: ownTimingsOf(env) },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),
@@ -369,6 +375,17 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
     // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
     cardQuestions: cardQuestionsDeps(env, github),
+    // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
+    // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+    mergeChecks: mergeChecksDeps(env, github),
+    // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
+    // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
+    claudeSessions: claudeSessionsDeps(env, github),
+    // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
+    // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
+    timingJobs: timingJobsDeps(env, github),
+    // Its samples, one chapter for each language, for a Global Viewer to check by ear (timingReview.ts).
+    timingReview: timingReviewRpc(env),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });

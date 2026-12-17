@@ -481,6 +481,26 @@ test('AUTH-026 A new person joins by pasting a one-person invite @p0', async ({ 
   expect(await screenText(page)).not.toMatch(/@people\.langquest\.org/);
 });
 
+test('AUTH-026 A new person still gets the welcome when the first sync of the organization fails', async ({ page }) => {
+  const invite = await issueInvite(world(), base());
+  await openSignedOut(page);
+  await openScan(page);
+  await paste(page, PASTE, invite.link);
+  await expect(text(page, 'Invite for Test Person')).toBeVisible();
+  // A weak connection: the new account's first pull of the organization's stream does not reach the server.
+  let dropped = 0;
+  await page.route('**/rest/v1/rpc/pull_events', (route) => {
+    const args = route.request().postDataJSON() as { p_stream_id?: string } | null;
+    if (dropped === 0 && args?.p_stream_id === '_org') { dropped++; return route.abort('internetdisconnected'); }
+    return route.continue();
+  });
+  await button(page, 'Join as Test').click();
+  await expectWelcome(page, { invitedBy: world().accounts.COORD.name, first: 'Test', sentence: `You're a Translator on the Alpha team at ${world().orgName}.`, nothingToRemember: true });
+  expect(dropped).toBe(1);
+  await button(page, 'Get started').click();
+  await expectTabs(page, ['work', 'map', 'me']);
+});
+
 test('AUTH-027 A bare invite code can be typed or pasted', async ({ page }) => {
   const invite = await issueInvite(world(), base());
   await openSignedOut(page);

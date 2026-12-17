@@ -409,6 +409,11 @@ jobs:
         run: bash scripts/ci-load.sh start "$RUNNER_TEMP/load"
       - name: Keep the stack's ports out of the outbound port range
         run: bash scripts/ci-reserve-ports.sh
+      # Before anything starts a container: it restarts Docker, so that
+      # wrangler's build reads Docker Hub's images from Google's copy too
+      # (scripts/ci-docker-images.sh mirror).
+      - name: Pull Docker Hub's images through mirror.gcr.io
+        run: bash scripts/ci-docker-images.sh mirror
       # The job container's images (with retries), and then its system
       # packages: Playwright waited 51 s (the median of 60 shards, 2026-12-10)
       # for wrangler dev to install those, with everything else ready.
@@ -807,7 +812,8 @@ jobs:
 
   nightly-fleet:
     # A fleet of phones on simulated time (docs/fleet-simulation.md): the
-    # sync code's cost, kept as a number to compare with docs/fleet-baselines.md.
+    # guarded runs held to scripts/fleet/expected.json (agreement and nothing
+    # lost exactly, each cost within 10%), every report kept as an artifact.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -816,11 +822,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      - run: npm run fleet -- normalDay --json=fleet-normalDay.json
+      - run: npm run fleet:guard -- --json=fleet-guard.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          name: fleet-normalDay
-          path: fleet-normalDay.json
+          name: fleet-guard
+          path: fleet-guard.json
       - name: Tell Linear and the ops dashboard
         if: always()
         env:

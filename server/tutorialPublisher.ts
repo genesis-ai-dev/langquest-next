@@ -1,6 +1,6 @@
 import {
   accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
-  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
+  homeOf, homeRows, removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
 /**
@@ -62,6 +62,8 @@ export interface Channel {
   channelId: string;
   language: ChannelLanguage;
   branded: string | null;
+  /** The home page's rows last put on the channel (youtube.ts `homeOf`); null before the first. */
+  home?: string | null;
   /** The YouTube video the language's newest trailer became, once one is up (decisions.md 189). */
   trailer?: string | null;
 }
@@ -74,6 +76,8 @@ interface PublisherDeps {
   banner(language: ChannelLanguage): Promise<Uint8Array<ArrayBuffer>>;
   /** The look now on the channel, or the code of why it could not be put there. */
   branded(channel: Channel, brand: string | null, failed: string | null): Promise<void>;
+  /** The home page's rows now on the channel (youtube.ts `homeOf`). */
+  homed(channelId: string, home: string): Promise<void>;
   /** How many comments the channel holds for review. */
   held(channel: Channel, count: number): Promise<void>;
   due(limit: number): Promise<Due[]>;
@@ -125,6 +129,10 @@ export interface PublishReport {
    * first, so it is 0 or 1. Not a failure of the job's (`publishOutcome`).
    */
   dayEnded: number;
+  /** Channels whose home page was laid out again, because its rows changed or were never put there. */
+  homed: number;
+  /** Why each home page row was put again, in a few words (youtube.ts `setHome`), for the job's log. */
+  homeWhy: string[];
   /** The first failure's code, for the job run. */
   firstError: string | null;
 }
@@ -190,7 +198,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language);
+      await layOutHome(deps, report, await tokenFor(deps, run, channelId), { channelId, language, home: null });
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -266,6 +274,20 @@ async function waitForRoom(deps: PublisherDeps, run: Run, channels: Set<string>)
   return true;
 }
 
+/**
+ * A channel's home page, laid out again only when its rows are not the ones
+ * last put there. On 2026-12-16 the publish run put every row of all 16 home
+ * pages again: 6,116 of the day's 9,781 units, more than 60 uploads' worth.
+ */
+async function layOutHome(deps: PublisherDeps, report: PublishReport, token: string, channel: Pick<Channel, 'channelId' | 'language' | 'home'>): Promise<void> {
+  const rows = await homeRows(deps.fetcher, token, channel.language);
+  const home = await homeOf(rows);
+  if (home === channel.home) return;
+  await setHome(deps.fetcher, token, channel.language, rows, (why) => { if (report.homeWhy.length < 40) report.homeWhy.push(why); });
+  await deps.homed(channel.channelId, home);
+  report.homed += 1;
+}
+
 /** A channel's access token for this run: asked again past 45 minutes, and never again once Google refused it. */
 async function tokenFor(deps: PublisherDeps, { tokens }: Run, channelId: string): Promise<string> {
   const kept = tokens.get(channelId);
@@ -329,7 +351,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (dayOut(report, e)) return;
     }
     try {
-      await setHome(deps.fetcher, token, channel.language);
+      await layOutHome(deps, report, token, channel);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

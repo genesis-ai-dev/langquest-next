@@ -162,6 +162,13 @@ it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
 when its checks pass.
 
+An instruction can ask only for proof: "prove the cause and the fix". When
+the manager proves either and changes nothing, its card (with `causeProof`
+and `proven`) still goes to the issue's record, with the draft fix that
+waits, or with the pull request a person already merged (`provedRecord` in
+`scripts/user-issues-fix.mjs`). Before 2026-12-16 such a proof reached only
+the answer, and the card still said "not proven".
+
 An instruction can also change the issue in Linear: its status, priority
 or title, a comment, or the issue it duplicates. The manager decides from
 what the admin means, with no list of words, and writes the changes in
@@ -440,10 +447,14 @@ flowchart LR
 6. The issue's card says what Claude does next and when, never only "not
    proven". A Linear comment says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
-   before the next, also when the run's job failed and wrote no plan. After
-   `PLAN_TRIES` (10) tries the issue waits 24 hours between tries, and the
-   watch never stops handing it back while it is open. A record with a fix,
-   a decision or no plan removes the plan.
+   before the next, also when the run's job failed and wrote no plan. A try
+   an admin's instruction started does not count. After `PLAN_TRIES` (3)
+   tries the timer stops (`next_at` is `infinity`): only a new fact starts
+   the next try, one at a time: the failure comes back (the order's `back`),
+   a merge check finds that a merge did not fix it ("still" or "not"), or an
+   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+   A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
    The card says so (never "did not prove the cause"), and the watch runs
    the manager again. The job log's step "How the manager's run ended"
@@ -489,6 +500,44 @@ first at once. The job log says each issue's place and why. The Overview's
 "On its way" shows the next run's issues in this order with the same why
 (`diag.ops_user_issue_order()`).
 (`docs/decisions/2026-11-22-the-fix-team-takes-the-most-important-issue-first.md`)
+
+### The strategist's plan
+
+Some issues that wait have one cause: three pull requests changed the same
+file on 2026-12-15 for three issues. So a strategist plans the issues that
+wait before the fix team takes them
+(`docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md`,
+copied from the strategist of the prayer-robin app).
+
+1. The watch's step `fetch` says whether a new plan is needed
+   (`needsPlan()` in `scripts/user-issues-plan.mjs`): two or more issues
+   wait, and there is no plan, or the plan is 24 hours old, or an issue
+   that waits is not in it and the plan is 2 hours old.
+2. The step "The strategist plans the issues that wait" calls Claude
+   (Sonnet) once, with no tools, no settings and no MCP servers. It reads
+   only each issue's title, the first lines of its card and the order's
+   facts. It writes groups: the issues that look like one cause, the lead
+   to fix first, a short area ("uploads"), and its guess of the cause.
+   Every issue is in one group; an issue alone is a group of one.
+3. The Worker keeps the plan in `ops.user_issue_strategies` (30 days). The
+   order reads the newest plan younger than 36 hours. Inside each part of
+   the order, the plan's groups go in the plan's order, the lead first.
+4. `orderToTake()` takes at most one issue of a group and one of an area
+   in a run. It takes none of a group while another of it is in work:
+   handed to the fix team in the last 12 hours, or In Progress or In
+   Review in Linear (`held`).
+5. The manager gets the issue's group in `issue.json` (`group`), with the
+   other open issues' titles. It proves for each whether its change takes
+   that problem away too, and names in the pull request only the ones it
+   proved (skill user-issues, "When the issue is in a group of the
+   strategist's plan").
+
+The plan is a guess from titles. It changes only the order and what goes
+together in one run. Linear gets no parent issue from it: a parent issue
+comes only after the fix team proves a shared cause. A failed call, or a
+plan the Worker refuses, leaves the order as it was. The job log shows
+only ids and counts; the plan's words are in the database
+(`diag.ops_user_issue_strategy()`).
 
 ## The logs of the moment
 
@@ -623,9 +672,14 @@ and presents what it finds on the ops dashboard.
    from the places the twin finder found and did not fix (`twins`), and
    gives each scout (at most 6) one pattern and one part of the code. The
    scouts search side by side. The lead opens each place a scout names and
-   keeps only what it can show with `file:line`. No session has a shell or
-   the web, and the script removes their folder before the topic teams
-   start.
+   keeps only what it can show with `file:line`. No session has the web.
+   Since 2026-12-15 each session's shell runs two reads only, as the fix
+   team's: production as agent_reader (`/srv/research/tools/prod-read.mjs`,
+   through the relay) and Linear, queries only (`/srv/research/tools/linear.mjs`,
+   `scripts/agent-linear.mjs` as root). So the lead proves that a place
+   touches people with counts before it keeps it. The job stops both reads,
+   and the script removes their folder, before the topic teams, which read
+   the web, start.
 3. It gives each thing found a decision: `recommend` (with the action `fix`
    or `ask`), `watch` (not proven) or `reject` (looked at, nothing to do;
    kept so that it is not found again).
@@ -733,6 +787,35 @@ an id) is refused, with the same check as the patch's.
 `.github/workflows/agent-sandbox.yml` builds the same machine on each pull
 request that changes it and checks every wall from inside, then runs one
 real session.
+
+## The tokens each agent uses
+
+Every Claude session of the agents leaves one annotation titled
+"Claude usage" on its GitHub job (scripts/claude-usage.mjs,
+docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md): the agent
+(`fix team`, `merge proofs`, `watch`, `strategist`, `research team`,
+`card answers`, `fix reviewer`, `tutorial review`, `release copies`,
+`phone tests`, `plan reading`, and each manager's `web researcher`), its
+task (a LAN id, the items a proof took, a pull request), and Claude Code's
+own count: input, output, cache read and cache write tokens per model, the
+list price, the turns, and the plan's share of the week at the session's
+first and last answer. `exact: false` marks a session that was cut off
+before its last line: its count is the sum of its answers. Nothing Claude
+or a person wrote goes in it.
+
+`npm run claude-usage -- report --since 2026-12-16T00:00:00Z --out usage.json`
+gathers the notes of every Claude workflow's jobs, with the plan's hourly
+readings, and prints each agent's sum. A job from before the notes has no
+count: the report says so, and gives only its times. The tutorial films'
+frame check counts its tokens in the job summary of tutorials.yml.
+
+Each hour `.github/workflows/claude-sessions.yml` copies the last 3 hours'
+notes into `ops.claude_sessions` through the Worker's `/api/claude-sessions`
+(scripts/claude-sessions.mjs; run it by hand with a `since` time to read
+further back). Each user issue's card then shows the agents in lanes, with
+the tokens of each step: the Steps section's "Show the agent lanes and
+tokens" (apps/admin/src/pageFlow.ts,
+docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 
 ## What it needs
 

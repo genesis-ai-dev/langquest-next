@@ -46,10 +46,19 @@ export function pushRunCounts(p: PushCounts): Record<string, number> {
   return { ...counts, ...Object.fromEntries(Object.entries(errors ?? {}).map(([code, n]) => [`expo${code}`, n])) };
 }
 
-/** An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`. */
+const WORD = /^[A-Z][A-Za-z]{2,40}$/;
+
+/**
+ * An Expo error code as the push service documents them ("DeviceNotRegistered"): a word in capitals, or `other`.
+ * When Expo says only `ExpoError`, Apple's or Google's own reason beside it wins ("BadEnvironmentKeyInToken" from
+ * `details.apns.reason`): without it, a push key that works only with Apple's test service left only "ExpoError"
+ * (LAN-380, found on a simulator on 2026-12-15).
+ */
 export function expoErrorCode(details: unknown): string {
-  const code = (details as { error?: unknown } | null | undefined)?.error;
-  return typeof code === 'string' && /^[A-Z][A-Za-z]{2,40}$/.test(code) ? code : 'other';
+  const d = details as { error?: unknown; apns?: { reason?: unknown }; fcm?: { reason?: unknown } } | null | undefined;
+  const store = [d?.apns?.reason, d?.fcm?.reason].find((r): r is string => typeof r === 'string' && WORD.test(r));
+  if (store && (d?.error === 'ExpoError' || d?.error === undefined)) return store;
+  return typeof d?.error === 'string' && WORD.test(d.error) ? d.error : 'other';
 }
 
 /**
@@ -117,6 +126,16 @@ async function phonesThatHave(service: SupabaseClient, notificationId: string): 
   return new Set(((found.data ?? []) as { token: string }[]).map((r) => r.token));
 }
 
+/**
+ * The number on the phone's app icon with this alert: the phone's bell when the app was last open, plus one for each
+ * alert since (supabase/migrations/20261216170000_push_badge.sql). Undefined when the database has no number yet (the
+ * migration lands after this code), so the alert goes as before, without one.
+ */
+async function nextBadge(service: SupabaseClient, token: string): Promise<number | undefined> {
+  const next = await service.rpc('next_push_badge', { p_token: token });
+  return !next.error && typeof next.data === 'number' ? next.data : undefined;
+}
+
 /** A receipt is read once Expo has had a quarter of an hour to reach the phone, and not after the day Expo keeps it. */
 const RECEIPT_AFTER_MS = 15 * 60_000;
 const RECEIPT_UNTIL_MS = 24 * 60 * 60_000;
@@ -159,13 +178,14 @@ export async function deliverPushes(service: SupabaseClient, fetcher = fetch): P
         if (had?.has(token)) continue;
         // One phone that does not answer is that row's failure, not the pass's.
         let response: Response;
+        const badge = await nextBadge(service, token);
         try {
           response = await fetcher('https://exp.host/--/api/v2/push/send', {
             signal: AbortSignal.timeout(15_000),
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ to: token, title: 'LangQuest',
               body: 'You have an update in your inbox.',
-              data: { notificationId: row.id }, channelId: 'work' })
+              data: { notificationId: row.id }, channelId: 'alerts', ...(badge === undefined ? {} : { badge }) })
           });
         } catch (e) {
           error = isTimeout(e) ? 'timeout' : 'unreachable';

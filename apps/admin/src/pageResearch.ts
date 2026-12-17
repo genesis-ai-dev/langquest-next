@@ -169,12 +169,39 @@ function choicesHtml(item, notes) {
   return '<div class="rchoices"><p><b>Why you choose:</b> ' + esc(ask.why) + '</p>' + ask.choices.map((c, n) =>
     '<button type="button"' + (n === 0 ? ' class="primary"' : '') + ' data-rchoice="' + esc(item.issue) + '" data-text="' + esc(choiceText(c)) + '">' + esc(c.label) + (n === 0 ? ' (the team\'s pick)' : '') + (c.then ? '<small>' + esc(c.then) + '</small>' : '') + '</button>').join('') + '</div>';
 }
+/**
+ * A research item's face (pageFace.ts): what can happen to whom, what the team found, the fix or what the team
+ * recommends, so far, and what to do now. The first sentence of each of the team's lines; the rest under Details.
+ */
+function researchFace(item, way, fix, notes) {
+  const proof = fix && fix.pr ? fixProof(fix) : null;
+  const says = researchSays(item);
+  const fixLineSaid = fix && fix.pr
+    ? [proof ? (proof.state === 'proven' ? 'Proven. ' : 'Not proven. ') : '', outLink(PR_URL + fix.pr, 'Pull request ' + esc(fix.pr)) + (fix.decision === 'merge' ? ' merges by itself.' : '.') + (fix.card && fix.card.solution ? ' ' + esc(firstSaid(fix.card.solution)) : ''), proof && proof.state === 'proven' ? 'good' : '']
+    : says ? esc(firstSaid(says)) + (item.deadline ? ' Deadline: ' + esc(item.deadline) + '.' : '') : '';
+  const ud = userIssuesData() || {};
+  const soFar = item.issue ? issueSoFar({ firstAt: item.firstAt, steps: ud.steps ? ud.steps[item.issue] : [], notes }) : item.firstAt ? 'Found ' + dayOf(item.firstAt) + '.' : '';
+  const n = fix && fix.pr;
+  const todo = (notes || []).some((x) => x.state === 'waiting' || x.state === 'working') ? 'Nothing. Claude works on your message now.'
+    : way.tab === 'reject' ? 'Nothing. The team rejected it.'
+    : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
+    : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
+    : item.ask && item.issue && !(notes || []).length ? 'Choose a way, with the buttons below.'
+    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.')
+    : n && way.tab === 'you' ? (mergeButton(item.issue, fix, notes) ? 'Tap Merge pull request ' + n + ', or read it first.' : 'Read pull request ' + n + ', then merge it.')
+    : 'Nothing. The fix team takes it next.';
+  // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the
+  // case, its last says what the person sees or loses. What the team found in the code is under Details.
+  const said = sentencesOf(item.why);
+  return { labels: { see: 'The case', why: 'What happens' }, see: said[0] || '', why: said.length > 1 ? said[said.length - 1] : '', fix: fixLineSaid, soFar, todo: esc(todo) };
+}
 function researchCard(item, way, tab, d) {
   const fix = item.issue && d.fixes ? d.fixes[item.issue] || null : null;
   const notes = item.issue && d.notes ? d.notes[item.issue] || [] : [];
   const says = researchSays(item);
   const where = (item.places || []).map(placeLink).concat((item.links || []).map(linkOut));
   return issueCard({
+    face: researchFace(item, way, fix, notes),
     tab: way.tab, hidden: !onResearchTab(way, tab) && !researchKept.has(item.issue),
     card: 'research:' + item.tag, pics: fixPictures(fix, item.issue, !!fix, item.steps),
     tags: sevPill(item.severity) + '<span class="tag">' + esc(RESEARCH_KINDS[item.kind] || 'Same mistake') + '</span>' +
@@ -191,10 +218,13 @@ function researchCard(item, way, tab, d) {
       // What the fix changes for the people leads, then what the team decided (pageIssues.ts fixWords, fixLine).
       ['Claude', fix ? fixWords(fix) + fixLine(fix, { tab: '' }) : ''],
       // Whether Claude proved that its fix works, and how (pageIssues.ts fixProof).
-      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : [])
+      ...(fix && fixProof(fix) ? [[fixProof(fix).label, fixProof(fix).html]] : []),
+      // What the after-merge check found, for its issue or for the item itself (pageMergeChecks.ts).
+      ...[mergeCheckLine(item.issue) || mergeCheckLine('research:' + item.tag)].filter(Boolean)
     ],
     pill: way.pill,
-    side: choicesHtml(item, notes) + (way.tab === 'you' ? mergeButton(item.issue, fix, notes) : '') +
+    // While the team's choice waits, the choice is the one action: no Merge beside it.
+    side: choicesHtml(item, notes) + (way.tab === 'you' && !choicesHtml(item, notes) ? mergeButton(item.issue, fix, notes) : '') +
       (fix && fix.pr ? outLink(PR_URL + fix.pr, 'Open pull request ' + esc(fix.pr), 'button' + (way.tab === 'you' && mergeButton(item.issue, fix, notes) ? '' : ' dark')) : '') +
       (item.issue && safeLink(item.issueUrl) ? outLink(item.issueUrl, 'Open ' + esc(item.issue) + ' in Linear', 'button') : ''),
     talk: item.decision === 'recommend' && item.issue ? issueTalk({ issue: item.issue, closedAt: null }, d.notes, 'research') : '',

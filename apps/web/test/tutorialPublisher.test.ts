@@ -4,7 +4,7 @@ import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, dayEnded: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, dayEnded: 0, homed: 0, homeWhy: [], firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -26,9 +26,10 @@ function youtube(options: {
   uploads?: number; perChannel?: number; tokenRefused?: string; channel?: string; brandRefused?: string; fieldRefused?: string; sections?: Section[];
   entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean; channelFull?: (authorization: string) => boolean;
   unitsOutAt?: string;
+  lists?: { id: string; snippet: { title: string } }[];
 } = {}) {
   const sections = options.sections ?? [];
-  const lists = [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
+  const lists = options.lists ?? [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
   const calls: string[] = [];
   const sent: Record<string, unknown>[] = [];
   /** Every JSON body sent, by call. */
@@ -116,7 +117,7 @@ function youtube(options: {
     if (path === '/youtube/v3/videos') return Response.json({ id: 'oldvideo001' });
     return new Response('{}', { status: 404 });
   };
-  return { calls, sent, bodies, fetcher };
+  return { calls, sent, bodies, fetcher, lists };
 }
 
 const BANNER = new Uint8Array([137, 80, 78, 71]);
@@ -131,6 +132,7 @@ function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string
       channels: async () => channels,
       banner: async () => BANNER,
       branded: async (c: Channel, brand: string | null, failed: string | null) => { marks.push(`${c.language} ${brand ? 'branded' : `failed ${failed}`}`); c.branded = brand ?? c.branded; },
+      homed: async (channelId: string, home: string) => { const c = channels.find((x) => x.channelId === channelId); if (c) c.home = home; },
       held: async (c: Channel, count: number) => { marks.push(`${c.language} held ${count}`); },
       due: async () => due,
       up: async () => up,
@@ -349,10 +351,10 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homed: 1, homeWhy: ['es row 0: missing', 'es row 1: missing', 'es row 2: missing'] });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
-      'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
+      'GET /youtube/v3/playlists', 'GET /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
     ]);
     // The other 15 channels in two rows of 8 and 7, then its one playlist so far (decisions.md 191).
     expect(rows.map((r) => [r.snippet.type, r.snippet.position, r.contentDetails.playlists ?? r.contentDetails.channels!.length])).toEqual([
@@ -366,12 +368,21 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['es branded', 'es held 3', 'record-a-passage video000001']);
     expect(es.branded).toBe(await brandOf('es', BANNER));
 
-    // The next run changes nothing on the channel, and counts again.
+    expect(es.home).toMatch(/^[0-9a-f]{64}$/);
+
+    // The next run changes nothing on the channel and does not read its home page: its rows are the ones last put
+    // there (on 2026-12-16 putting every row of 16 home pages again took 6,116 of the day's 9,781 units). It counts again.
     const again = youtube({ sections: rows });
-    await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
+    expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ homed: 0, homeWhy: [] });
     expect(again.calls).toEqual([
-      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
+      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
+
+    // Even when YouTube answers the rows otherwise than they were put (here: in another order), a run puts them only once.
+    rows.reverse();
+    const third = youtube({ sections: rows });
+    expect(await publishTutorials(deps([], third, undefined, [es]).deps, fresh())).toMatchObject({ homed: 0 });
+    expect(third.calls.filter((c) => c.includes('channelSections'))).toEqual([]);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {
@@ -381,10 +392,11 @@ describe('the publish job', () => {
     const d = deps([video('do-a-check', { playlist: 'Revisores y consultores' })], yt, undefined, [es]);
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 1, incomplete: 0, firstError: null });
     expect(rows.map((r) => r.contentDetails.playlists ?? 'channels')).toEqual(['channels', 'channels', ['PLtrad'], ['PLnew']]);
-    // A run that made none looks at the home page once, before its videos.
-    const again = youtube({ sections: rows });
+    // A run that made none does not read the home page: its rows are the ones last put there.
+    expect(es.home).toMatch(/^[0-9a-f]{64}$/);
+    const again = youtube({ sections: rows, lists: yt.lists });
     await publishTutorials(deps([video('record-a-passage')], again, undefined, [es]).deps, fresh());
-    expect(again.calls.filter((c) => c === 'GET /youtube/v3/channelSections')).toHaveLength(1);
+    expect(again.calls.filter((c) => c.includes('channelSections'))).toEqual([]);
   });
 
   it('puts a channel\'s description and banner on without its language when YouTube refuses the language', async () => {

@@ -99,6 +99,20 @@ do $$ declare v jsonb; begin
   assert public.ops_tutorial_list('es') = '[]'::jsonb, 'the Spanish page is empty';
 end $$;
 reset role;
+-- A video whose last version went up less than 7 days ago waits while another waits (decision 180, amended
+-- 2026-12-16): Spanish's first version goes before English's new one, whose old one went up today; English goes
+-- first again once its last upload is 7 days old. Undone at the end, so the rest of the smoke sees what was.
+do $$ declare v jsonb; begin
+  perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64))), '0d000000-0000-0000-0000-0000000000aa');
+  v := public.ops_tutorials_due(10);
+  assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', 'Spanish first, English replaced today waits: %', v;
+  update ops.tutorial_videos set published_at = now() - interval '8 days' where youtube_id = 'dQw4w9WgXcQ';
+  v := public.ops_tutorials_due(10);
+  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', 'English first again after 7 days: %', v;
+  raise exception 'undo-rested';
+exception when raise_exception then
+  if sqlerrm <> 'undo-rested' then raise; end if;
+end $$;
 
 -- diag_reader reads the summary, and nothing else.
 grant diag_reader to postgres;
@@ -274,11 +288,12 @@ do $$ declare v jsonb; n int; note uuid; bug uuid; thanks uuid; s1 uuid; s2 uuid
   assert public.ops_suggestion_decide(s1, 'accepted', null, null, '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'accepted', 'accepted';
   assert public.ops_suggestion_decide(s1, 'rejected', null, 'no', '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'decided', 'once only';
   assert public.ops_suggestion_decide(gen_random_uuid(), 'accepted', null, null, '0d000000-0000-0000-0000-0000000000aa')->>'result' = 'not_found', 'not found';
-  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 0, 'nothing for Linear yet';
+  -- A problem that waits on a person has its Linear issue (migration *_tutorial_problems.sql): the code change waits.
+  assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 1 and (public.ops_suggestions_to_file(10)->0->>'id')::uuid = s2, 'only the code change waits for Linear';
   assert public.ops_suggestion_decide(s2, 'accepted', 'A viewer says Save does nothing on Record.', 'worth a look', '0d000000-0000-0000-0000-0000000000aa')->>'kind' = 'code', 'the code change accepted';
   v := public.ops_suggestions_to_file(10);
   assert jsonb_array_length(v) = 1 and v->0->>'detail' = 'A viewer says Save does nothing on Record.' and v->0->'inputs'->0->>'youtubeId' = 'dQw4w9WgXcQ', 'waits for Linear with its comment: %', v;
-  assert jsonb_array_length(public.ops_suggestions_to_file(10, s1)) = 0, 'a script change never goes to Linear';
+  assert jsonb_array_length(public.ops_suggestions_to_file(10, s1)) = 0, 'an accepted script change waits on Claude, not on a person: not to Linear';
   perform public.ops_suggestion_filed(s2, 'LAN-170', 'https://linear.app/frontierrnd/issue/LAN-170');
   assert jsonb_array_length(public.ops_suggestions_to_file(10)) = 0, 'filed once';
   assert jsonb_array_length(public.ops_tutorial_review_state()->'inputs') = 0, 'every input answered';
@@ -593,7 +608,16 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage',
+    format('French, then the rest by place; English last, its last version went up today: %s', v);
+end $$;
+reset role;
+-- A channel's home page rows, kept so the run lays it out again only when they change (decision 191, amended 2026-12-16).
+set local role service_role;
+do $$ begin
+  assert (select bool_and(c->>'home' is null) from jsonb_array_elements(public.ops_youtube_channels()) c), 'no home page rows put yet';
+  perform public.ops_youtube_homed('UCDdH4nGZOzkE4cAsk43qhog', repeat('7', 64));
+  assert (select c->>'home' from jsonb_array_elements(public.ops_youtube_channels()) c where c->>'language' = 'fr') = repeat('7', 64), 'French keeps its rows';
 end $$;
 reset role;
 
