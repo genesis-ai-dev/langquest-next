@@ -20,6 +20,7 @@ import { claudeRun, NOTE_STEPS_SQL, planOf, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
+import { timingsSection } from './sources/timings';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
@@ -84,7 +85,8 @@ const PROVIDERS: Record<string, (env: Env, keep?: Keep) => Promise<Section>> = {
   videos: (env, keep) => videosSection(env, fetch, () => fixes(env, false, keep)),
   nightly: (env) => nightlySection(env),
   claudeplan: (env) => claudePlanSection(env),
-  roadmap: (env) => roadmapSection(env)
+  roadmap: (env) => roadmapSection(env),
+  timings: (env) => timingsSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */
