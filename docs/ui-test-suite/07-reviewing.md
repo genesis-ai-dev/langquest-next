@@ -267,6 +267,25 @@ Expected:
 - The review on the record shows the badges "2 people" and "Bor church", and a "Who is listening" play row.
 - Nothing is refused by the server.
 
+### REV-073 Who is listening said aloud, and nothing else, is kept when the reviewer leaves
+Roles: REV · Priority: P2 · Platforms: Web · Run: Auto
+
+Preconditions:
+- On a passage nobody has recorded, TRANS published Version 1. REV opens it and taps "Do the peer check".
+
+Steps:
+1. Tap "Who is listening?".
+2. Tap "Say who is listening and where", speak, then tap "Stop recording". Leave the count and the place empty.
+3. Tap "Done".
+4. Tap ✕.
+5. On the passage, tap "Continue the peer check".
+6. Tap "Who is listening?".
+
+Expected:
+- After step 3 the row reads "Said aloud".
+- Step 4 leaves with the toast "Your review is kept on this phone. It is not sent yet.", and sends nothing (decision 127).
+- After step 5 the row reads "Said aloud" again, and step 6 shows the recording with its play button (LAN-418).
+
 ### REV-010 What changed in a later version
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
