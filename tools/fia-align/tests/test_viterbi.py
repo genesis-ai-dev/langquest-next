@@ -3,7 +3,7 @@ import warnings
 import numpy as np
 import pytest
 
-from fia_align.viterbi import align_states, forced_align, merge_tokens, token_spans
+from fia_align.viterbi import AudioTooShort, align_states, forced_align, merge_tokens, token_spans
 
 torch = pytest.importorskip("torch")
 
@@ -94,7 +94,7 @@ def test_repeated_tokens_need_a_blank_between():
 
 def test_too_short_raises():
     lp = np.zeros((3, 4), np.float32)
-    with pytest.raises(ValueError):
+    with pytest.raises(AudioTooShort):
         align_states(lp, [1, 1, 2])  # needs 3 tokens + 1 repeat = 4 frames
 
 

@@ -28,7 +28,12 @@ const lazyStore: DiagStore = {
   diagCount: async () => (await getDiagStore()).diagCount()
 };
 
-export const diagnostics = new Diagnostics({ store: lazyStore, newId: () => Crypto.randomUUID() });
+export const diagnostics = new Diagnostics({
+  store: lazyStore,
+  newId: () => Crypto.randomUUID(),
+  // Each record names the update it was made on: a crash goes out on the next launch, maybe on another update (LAN-425).
+  updateId: () => (Platform.OS === 'web' ? undefined : Updates.updateId)
+});
 
 // The person's choice outlives a restart. Until it is read nothing is sent
 // (flush waits for it), and anything recorded in that moment is dropped if
@@ -187,12 +192,21 @@ let closing = false;
  * app leaves the screen, so a phone the system then kills still has them in
  * its queue for the next delivery: a tally lives in memory until it closes
  * (docs/diagnostics.md). On the web, when the page is hidden or put away.
+ * Also tells the recorder while the app is in the background (on the web, a
+ * hidden tab), which a browser may slow or freeze for minutes, so a sync
+ * (LAN-322) or a transfer (LAN-439) that spans it does not read as slow.
  * Once, at start (shell/wiring.ts).
  */
 export function closeTalliesWhenHidden(): void {
   if (closing) return;
   closing = true;
-  AppState.addEventListener('change', (state) => { if (state === 'background' || state === 'inactive') diagnostics.closeTallies(); });
+  // A tab opened behind another starts hidden.
+  if (AppState.currentState === 'background') diagnostics.away(true);
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background' || state === 'inactive') diagnostics.closeTallies();
+    if (state === 'background') diagnostics.away(true);
+    else if (state === 'active') diagnostics.away(false);
+  });
   if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('pagehide', () => diagnostics.closeTallies());
 }
 
@@ -207,7 +221,8 @@ export interface TransferTimings {
  * or not. Rethrows so the caller's backoff still applies. `src` defaults to
  * `lang`, a language's own upload and download lists; guide media, hand-over,
  * streamed play, source audio, help and study files name theirs. Answers
- * what `run` answered.
+ * what `run` answered. The time the app was off the screen meanwhile is left
+ * out of `ms`: a phone asleep or a hidden tab is nobody's wait (LAN-439).
  */
 export async function timedTransfer<T extends number | { bytes: number }>(
   dir: 'up' | 'down',
@@ -216,13 +231,14 @@ export async function timedTransfer<T extends number | { bytes: number }>(
 ): Promise<T> {
   const started = Date.now();
   const timings: TransferTimings = {};
+  const shownMs = () => Math.max(0, Date.now() - started - diagnostics.awayMs(started));
   try {
     const result = await run(timings);
     const bytes = typeof result === 'number' ? result : result.bytes;
-    diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: Date.now() - started });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: shownMs() });
     return result;
   } catch (e) {
-    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classifyTransferFailure(e, { unrenewed: true }) });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: shownMs(), failure: classifyTransferFailure(e, { unrenewed: true }) });
     throw e;
   }
 }

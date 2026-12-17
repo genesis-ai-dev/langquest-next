@@ -63,7 +63,7 @@ import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -879,6 +879,26 @@ async function fixOpen(dir, id) {
     throw e;
   }
 
+  /**
+   * Where the fix of the issue is now: the branch's open pull request (`open`), or the merged pull request that
+   * holds it (`merged`): the branch's own, or else the newest merged one the issue's links in Linear name, as when
+   * another pull request fixed it while the draft fix was closed (2026-12-17, PR 975; linkedPulls).
+   */
+  async function fixOnMain(branch) {
+    const owner = REPO.split('/')[0];
+    const open = await github('GET', `/pulls?head=${owner}:${branch}&state=open&per_page=1`);
+    if (Array.isArray(open?.json) && open.json[0]) return { open: open.json[0].number, merged: null };
+    const last = await github('GET', `/pulls?head=${owner}:${branch}&state=closed&per_page=1`);
+    const own = Array.isArray(last?.json) ? last.json[0] : null;
+    if (own?.merged_at) return { open: null, merged: own.number };
+    const urls = await api.links(id).catch(() => []);
+    for (const n of linkedPulls(urls, own?.number ?? null)) {
+      const pull = await github('GET', `/pulls/${n}`);
+      if (pull?.json?.merged_at) return { open: null, merged: n };
+    }
+    return { open: null, merged: null };
+  }
+
   async function openFix() {
     const repairPath = join(dir, 'fix', 'repair.json');
     if (existsSync(repairPath)) return repairOpen({ id, issue, fix, checks, plan, input, decision, shots, run, repair: readJson(repairPath), ownPath, tell });
@@ -905,7 +925,13 @@ async function fixOpen(dir, id) {
       if (noteIds.length && refused) {
         fix.answer = '';
         await tell({ result: 'none', extra: refusalSaid(reason, Boolean(again)), ...(again ? { record: fixRecord(id, { decision: 'none', reason: 'paths', why: refusalSaid(reason, true) }, fix, plan, input.vet, shots), planFix: againFix } : {}) });
-      } else if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
+      } else if (noteIds.length) {
+        // An answer that proved the cause or the fix and changed no file reaches the card too (provedRecord):
+        // on 2026-12-17 the manager proved two merged fixes this way, and their cards stayed "not proven".
+        const where = fix.card?.causeProof || fix.card?.proven ? await fixOnMain(fixBranch(id)).catch(() => ({})) : {};
+        const record = provedRecord(id, where, fix, plan, input.vet, shots);
+        await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason, ...(record ? { record, pr: where.merged ?? undefined } : {}) });
+      }
       else {
         const waitsFor = input.changes.length ? 'paths' : decision.reason ?? 'unconfirmed';
         // A run that ended with no verdict says so, never "did not prove the cause" (ENDED).
@@ -991,8 +1017,7 @@ A fix Claude wrote for the watch for user issues: ${run}
       if (!pr) {
         // Only with an instruction: a new try on a branch with no open pull request replaces it (above). When a
         // person merged the draft fix, what the manager proved about it goes on the card (provedRecord).
-        const last = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${branch}&state=closed&per_page=1`);
-        const merged = Array.isArray(last?.json) && last.json[0]?.merged_at ? last.json[0].number : null;
+        const { merged } = await fixOnMain(branch);
         await tell({ record: provedRecord(id, { merged }, fix, plan, input.vet, shots), result: 'answered', pr: merged, extra: merged ? '' : 'The pull request of the draft fix is not open, so the draft fix did not change.' });
         console.log(`${id}: ${branch} has no open pull request; nothing pushed`);
         return;

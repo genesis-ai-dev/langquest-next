@@ -29,6 +29,11 @@ import numpy as np
 NEG_INF = -np.inf
 
 
+class AudioTooShort(ValueError):
+    """The audio has fewer frames than the text has tokens: it cannot hold the whole text (a recording
+    cut short at the source, or text that is not what the audio reads)."""
+
+
 @dataclass
 class TokenSpan:
     """One target token's frames: ``[start, end)``; ``score`` = mean prob."""
@@ -85,7 +90,7 @@ def align_states(
     if any(t == blank for t in targets):
         raise ValueError("targets must not contain the blank id")
     if T < L + _num_repeats(targets):
-        raise ValueError(
+        raise AudioTooShort(
             f"audio too short for text: {T} frames < {L} tokens + "
             f"{_num_repeats(targets)} repeats"
         )

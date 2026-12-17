@@ -29,11 +29,11 @@ tags:
     id: "tab-manage"
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q4.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q4.split(':')[0]}
+      ROW: ${P_Q4}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q4}.*"
@@ -82,11 +82,11 @@ tags:
 - tapOn:
     id: "tab-map"
 - tapOn: "${LANG_A}: .*Open its map.*"
-- tapOn: "Find.*"
-- inputText: ${P_Q4.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q4.split(':')[0]}
+      ROW: ${P_Q4}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q4}.*"
@@ -125,11 +125,11 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q4.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q4.split(':')[0]}
+      ROW: ${P_Q4}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q4}.*"
@@ -159,11 +159,11 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q3.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q3.split(':')[0]}
+      ROW: ${P_Q3}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q3}.*"
@@ -211,11 +211,11 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_Q3.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_Q3.split(':')[0]}
+      ROW: ${P_Q3}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_Q3}.*"

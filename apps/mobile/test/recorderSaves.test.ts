@@ -1,0 +1,397 @@
+import { randomUUID } from 'node:crypto';
+import { MemoryStore } from '@langquest-next/sync';
+import type { JournalEntry } from '../src/recording/recordingJournalModel';
+
+/**
+ * The recorder's saves, through the hook the recording screens use (src/recording/useRecorder.ts):
+ * a take or a session's parts go to the journal, the phone's AAC copy, the blob store and the
+ * screen's handler, and a save that fails waits for Retry or for the next launch
+ * (src/sync/recoverRecordings.ts). React is a small stand-in, as in nearbyIdentityHook.test.ts,
+ * since the app's own tests render no components. The microphone module, the files on disk and
+ * the blob store are faked; the journal, its SQLite meta (a MemoryStore), the session's parts and
+ * the recovery after a restart are the app's own.
+ */
+
+const react = vi.hoisted(() => {
+  interface Effect { deps: readonly unknown[] | undefined; cleanup: unknown }
+  class Root {
+    slots: unknown[] = [];
+    at = 0;
+    pending: (() => void)[] = [];
+    drawing = false;
+    again = false;
+    constructor(readonly render: () => void) {}
+    draw(): void {
+      if (this.drawing) { this.again = true; return; }
+      this.drawing = true;
+      try {
+        do {
+          this.again = false;
+          current = this;
+          this.at = 0;
+          this.render();
+          current = null;
+          for (const effect of this.pending.splice(0)) effect();
+        } while (this.again);
+      } finally {
+        this.drawing = false;
+      }
+    }
+  }
+  let current: Root | null = null;
+  const slot = (): [Root, number] => { const r = current!; return [r, r.at++]; };
+  const same = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) =>
+    !!a && !!b && a.length === b.length && a.every((d, i) => Object.is(d, b[i]));
+  function useState<T>(init: T | (() => T)): [T, (v: T | ((before: T) => T)) => void] {
+    const [r, k] = slot();
+    if (!(k in r.slots)) r.slots[k] = typeof init === 'function' ? (init as () => T)() : init;
+    const set = (v: T | ((before: T) => T)) => {
+      const next = typeof v === 'function' ? (v as (before: T) => T)(r.slots[k] as T) : v;
+      if (Object.is(next, r.slots[k])) return;
+      r.slots[k] = next;
+      r.draw();
+    };
+    return [r.slots[k] as T, set];
+  }
+  function useRef<T>(value: T): { current: T } {
+    const [r, k] = slot();
+    if (!(k in r.slots)) r.slots[k] = { current: value };
+    return r.slots[k] as { current: T };
+  }
+  function useEffect(fn: () => unknown, deps?: readonly unknown[]): void {
+    const [r, k] = slot();
+    const before = r.slots[k] as Effect | undefined;
+    if (before && same(before.deps, deps)) return;
+    r.pending.push(() => {
+      if (typeof before?.cleanup === 'function') (before.cleanup as () => void)();
+      r.slots[k] = { deps, cleanup: fn() } satisfies Effect;
+    });
+  }
+  function useMemo<T>(make: () => T, deps: readonly unknown[]): T {
+    const [r, k] = slot();
+    const before = r.slots[k] as { deps: readonly unknown[]; value: T } | undefined;
+    if (before && same(before.deps, deps)) return before.value;
+    const value = make();
+    r.slots[k] = { deps, value };
+    return value;
+  }
+  return { Root, useState, useRef, useEffect, useMemo, useCallback: <T>(fn: T, deps: readonly unknown[]) => useMemo(() => fn, deps) };
+});
+
+const fake = vi.hoisted(() => ({
+  store: null as unknown,
+  /** Files on the phone's disk, by uri. */
+  files: new Set<string>(),
+  /** Recordings in the blob store, by `hash.format`. */
+  blobs: new Set<string>(),
+  ingests: 0,
+  /** What the next ingests throw, one each; empty: they work. */
+  ingestErrors: [] as Error[],
+  /** What the next AAC encodings throw, one each; empty: they work. */
+  encodeErrors: [] as Error[],
+  /** A cut of a part that starts at one of these (ms) throws. */
+  cutFails: new Set<number>(),
+  chunksDeleted: [] as string[],
+  counts: new Map<string, number>(),
+  listeners: new Map<string, (e: never) => void>(),
+  takeUri: '',
+  noted: [] as string[]
+}));
+
+vi.mock('react', () => ({ useState: react.useState, useRef: react.useRef, useEffect: react.useEffect, useMemo: react.useMemo, useCallback: react.useCallback }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove: () => {} }) } }));
+vi.mock('expo-crypto', () => ({ randomUUID: () => randomUUID() }));
+vi.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: async () => {}, deactivateKeepAwake: async () => {} }));
+vi.mock('expo-audio', () => ({
+  AudioModule: { requestRecordingPermissionsAsync: async () => ({ granted: true }), getRecordingPermissionsAsync: async () => ({ granted: true }) },
+  RecordingPresets: { HIGH_QUALITY: {} },
+  useAudioRecorder: () => null
+}));
+vi.mock('expo-file-system', () => ({
+  Paths: { document: 'file:///doc' },
+  File: class {
+    readonly uri: string;
+    constructor(...parts: string[]) { this.uri = parts.join('/'); }
+    get exists() { return fake.files.has(this.uri); }
+    delete() { fake.files.delete(this.uri); }
+  }
+}));
+vi.mock('../modules/microphone-energy', () => {
+  const ok = async () => {};
+  return {
+    default: {
+      prepareSpeech: ok, configureVAD: ok, enableVAD: ok, disableVAD: ok, startEnergyDetection: ok, stopEnergyDetection: ok,
+      startSegment: ok,
+      stopSegment: async () => fake.takeUri,
+      // The phone's AAC copy: a new file beside the WAV.
+      encodeAac: async (wav: string) => {
+        const e = fake.encodeErrors.shift();
+        if (e) throw e;
+        const m4a = wav.replace(/\.wav$/, '.m4a');
+        fake.files.add(m4a);
+        return m4a;
+      },
+      addListener: (name: string, fn: (e: never) => void) => { fake.listeners.set(name, fn); return { remove: () => {} }; }
+    }
+  };
+});
+vi.mock('../src/audio/audioSession', () => ({ holdMicrophone: () => {}, setSessionAudioMode: async () => {}, stopAudioPlayback: () => {} }));
+vi.mock('../src/audio/wavCut', () => ({
+  cutWav: async (uri: string, fromMs: number, toMs: number) => {
+    if (fake.cutFails.has(fromMs)) throw new Error('Could not create the part\'s file');
+    if (!fake.files.has(uri)) throw new Error('no such file');
+    const part = `${uri}.${fromMs}-${toMs}.wav`;
+    fake.files.add(part);
+    return part;
+  },
+  deleteRecorderFile: (uri: string) => { fake.files.delete(uri); fake.chunksDeleted.push(uri); }
+}));
+// The blob store moves a file in under its hash, writing the hash down first (blobs.ts).
+const blobStore = vi.hoisted(() => ({
+  exists: (ref: { hash: string; format: string }) => fake.blobs.has(`${ref.hash}.${ref.format}`),
+  storedSize: () => 100,
+  ingest: async (uri: string, format: 'wav' | 'm4a', beforeMove: (ref: { hash: string; format: string }, size: number) => Promise<void>) => {
+    fake.ingests++;
+    const e = fake.ingestErrors.shift();
+    if (e) throw e;
+    if (!fake.files.has(uri)) throw new Error('no such file');
+    const ref = { hash: `h-${uri.split('/').pop()!}`, format };
+    await beforeMove(ref, 100);
+    fake.files.delete(uri);
+    fake.blobs.add(`${ref.hash}.${format}`);
+    return { ref, size: 100 };
+  }
+}));
+vi.mock('../src/sync/blobs', () => ({ getBlobStore: async () => blobStore }));
+vi.mock('../src/storage/store', () => ({ getStore: async () => fake.store }));
+vi.mock('../src/diagnostics/diagnostics', () => ({ registerDeviceProbe: () => {}, diagnostics: {} }));
+vi.mock('../src/diagnostics/report', () => ({
+  noteExpected: (where: string) => { fake.noted.push(where); },
+  reportError: () => 'E1'
+}));
+vi.mock('../src/audio/audioTally', () => ({
+  countAudio: (_language: unknown, counter: string, by = 1) => { fake.counts.set(counter, (fake.counts.get(counter) ?? 0) + by); }
+}));
+vi.mock('../src/i18n', () => ({ t: (key: string) => key }));
+vi.mock('../src/i18n/coreText', () => ({ commandErrorText: () => 'refused' }));
+vi.mock('../src/session/useReadOnly', () => ({ useReadOnly: () => false }));
+vi.mock('../src/recording/silenceSetting', () => ({ silencePartsOn: () => false, loadSilenceParts: async () => false, keepSilenceParts: () => {} }));
+vi.mock('../src/audio/barsOfFile', () => ({ barsOfFile: async () => [1, 2, 3] }));
+vi.mock('../src/audio/barsStore', () => ({ rememberBars: () => {} }));
+vi.mock('../src/audio/loudnessOfFile', () => ({ loudnessOfFile: async () => null }));
+vi.mock('../src/audio/loudnessStore', () => ({ rememberSound: () => {} }));
+vi.mock('../src/mic/heardLevels', () => ({ cachedHeardLevels: () => null, keepHeardLevels: () => {}, loadHeardLevels: async () => null }));
+vi.mock('../src/web/webAudio', () => ({ storableRecording: async () => { throw new Error('web only'); } }));
+vi.mock('../src/web/tabBusy', () => ({ holdTab: () => () => {} }));
+
+const target = { orgId: 'org', languageId: 'lang', unitId: 'passage' };
+const ME = '11111111-1111-4111-8111-111111111111';
+const FULL = () => new Error('ENOSPC: no space left on device');
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+type Recorder = ReturnType<typeof import('../src/recording/useRecorder').useRecorder>;
+
+/** A recording screen with the recorder for one passage; `cards` are what its handler was given. */
+async function screen(handler?: (card: { id: string }) => Promise<void>) {
+  const { useRecorder } = await import('../src/recording/useRecorder');
+  const cards: { id: string; ref: { hash: string; format: string } }[] = [];
+  const onCard = async (card: (typeof cards)[number]) => { await handler?.(card); cards.push(card); };
+  let shown: Recorder | null = null;
+  const root = new react.Root(() => { shown = useRecorder(onCard, target); });
+  root.draw();
+  await settled();
+  const now = () => shown!;
+  return { now, cards };
+}
+
+/** Hold record, say something for a second, let go: the module's take is a WAV on disk. */
+async function holdToRecord(now: () => Recorder, uri: string) {
+  fake.takeUri = uri;
+  fake.files.add(uri);
+  await now().manualDown();
+  vi.setSystemTime(Date.now() + 1000);
+  await now().manualUp();
+}
+
+function emit(name: string, e: unknown) { (fake.listeners.get(name) as (e: unknown) => void)(e); }
+
+/** Hands-free: two parts said into one chunk, then the chunk's file is written. */
+async function sayTwoParts(now: () => Recorder, chunk: string) {
+  await now().toggleVad();
+  let at = 0;
+  const frames = (n: number, energy: number) => { for (let i = 0; i < n; i++) emit('onEnergyResult', { energy, quiet: 0.01, timestamp: at += 50 }); };
+  frames(5, 0.01);
+  emit('onSegmentStart', { headMs: 0 });
+  frames(20, 0.5);
+  emit('onSegmentComplete', { chunk, fromMs: 250, toMs: 1250 });
+  frames(5, 0.01);
+  emit('onSegmentStart', { headMs: 0 });
+  frames(20, 0.5);
+  emit('onSegmentComplete', { chunk, fromMs: 1500, toMs: 2500 });
+  frames(5, 0.01);
+  fake.files.add(chunk);
+  emit('onChunkComplete', { chunk, uri: chunk, duration: 2750 });
+  await settled();
+}
+
+/** The app opened again: a new journal over the same SQLite, and the recovery a language runs when it opens. */
+async function restart() {
+  vi.resetModules();
+  const { RecordingJournal } = await import('../src/recording/recordingJournal');
+  const { recoverRecordings } = await import('../src/sync/recoverRecordings');
+  const journal = new RecordingJournal();
+  const appended: { recordingId: string; cards: { hash: string; format: string }[] }[] = [];
+  const session = {
+    hasRecording: () => false,
+    refresh: async () => {},
+    triggerUpload: () => {},
+    client: { append: async (_type: string, payload: never) => { appended.push(payload); } }
+  };
+  const { cutWav, deleteRecorderFile } = await import('../src/audio/wavCut');
+  const recovered = await recoverRecordings(session as never, blobStore as never, { ...target, actorId: ME }, {
+    journal, cut: cutWav, deleteChunk: deleteRecorderFile, reportError: () => {}, noteExpected: () => {}
+  });
+  return { recovered, appended, waiting: await journal.all() };
+}
+
+const journalNow = async (): Promise<readonly JournalEntry[]> =>
+  (await import('../src/recording/recordingJournal')).getRecordingJournal().all();
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  fake.store = new MemoryStore();
+  fake.files.clear();
+  fake.blobs.clear();
+  fake.ingests = 0;
+  fake.ingestErrors.length = 0;
+  fake.encodeErrors.length = 0;
+  fake.cutFails.clear();
+  fake.chunksDeleted.length = 0;
+  fake.counts.clear();
+  fake.listeners.clear();
+  fake.noted.length = 0;
+});
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('a take whose save fails on a full phone', () => {
+  it('is kept, said once however often Retry fails, and saved once by Retry', async () => {
+    const { now, cards } = await screen();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+
+    expect(cards).toEqual([]);
+    expect(now().failureCount).toBe(1);
+    const said = now().error;
+    expect(said).not.toBe('');
+    expect(fake.counts.get('saveFail')).toBe(1);
+    // The AAC copy is what waits; the WAV it came from is gone, and the journal names the copy.
+    expect(fake.files.has('file:///rec/take.m4a')).toBe(true);
+    expect(fake.files.has('file:///rec/take.wav')).toBe(false);
+    expect(await journalNow()).toMatchObject([{ uri: 'file:///rec/take.m4a', format: 'm4a', stage: 'recorded', target }]);
+
+    // Retry on a phone still full: the same words, one take still waiting, not counted again.
+    fake.ingestErrors.push(FULL());
+    await now().retryFailed();
+    expect(now().failureCount).toBe(1);
+    expect(now().error).toBe(said);
+    expect(fake.counts.get('saveFail')).toBe(1);
+    expect(cards).toEqual([]);
+
+    // Room again: Retry saves the take, once, and nothing waits.
+    await now().retryFailed();
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.ref).toEqual({ hash: 'h-take.m4a', format: 'm4a' });
+    expect(now().failureCount).toBe(0);
+    expect(now().error).toBe('');
+    expect(fake.counts.get('takes')).toBe(1);
+    expect(await journalNow()).toEqual([]);
+  });
+
+  it('is saved once by the next launch when Retry is never tapped', async () => {
+    const { now, cards } = await screen();
+    fake.ingestErrors.push(FULL());
+    await holdToRecord(now, 'file:///rec/take.wav');
+    expect(now().failureCount).toBe(1);
+    const id = (await journalNow())[0]!.id;
+
+    const after = await restart();
+    expect(after.recovered).toBe(true);
+    expect(after.appended).toHaveLength(1);
+    expect(after.appended[0]!.cards).toEqual([expect.objectContaining({ hash: 'h-take.m4a', format: 'm4a', durationMs: 1000 })]);
+    expect(after.appended[0]!.recordingId).toContain(id);
+    expect(after.waiting).toEqual([]);
+    expect(cards).toEqual([]);
+  });
+});
+
+describe('a take whose screen could not take it', () => {
+  it('is stored once: Retry hands the same recording to the screen again', async () => {
+    let refuse = true;
+    const { now, cards } = await screen(async () => { if (refuse) throw new Error('the passage is busy'); });
+    await holdToRecord(now, 'file:///rec/take.wav');
+    expect(now().failureCount).toBe(1);
+    expect(await journalNow()).toMatchObject([{ stage: 'ingested', hash: 'h-take.m4a' }]);
+
+    refuse = false;
+    await now().retryFailed();
+    expect(cards).toHaveLength(1);
+    expect(fake.ingests).toBe(1);
+    expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('a take the phone cannot make an AAC copy of', () => {
+  it('is saved as its WAV, and the WAV is counted as kept', async () => {
+    const { now, cards } = await screen();
+    fake.encodeErrors.push(new Error('ENCODE_ERROR: AAC encoding failed'));
+    await holdToRecord(now, 'file:///rec/take.wav');
+
+    expect(now().failureCount).toBe(0);
+    expect(now().error).toBe('');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.ref).toEqual({ hash: 'h-take.wav', format: 'wav' });
+    expect(fake.counts.get('encodeFail')).toBe(1);
+    expect(fake.counts.get('wavKept')).toBe(1);
+    expect(await journalNow()).toEqual([]);
+  });
+});
+
+describe('leaving a session with a part that cannot be cut', () => {
+  it('saves the parts it cut, keeps the chunk and the other part, and the next launch saves that part', async () => {
+    const { now, cards } = await screen();
+    await sayTwoParts(now, 'file:///rec/chunk-1.wav');
+    expect(now().sessionKept).toBe(2);
+    fake.cutFails.add(1500);
+    await now().endSession();
+
+    expect(cards).toHaveLength(1);
+    expect(now().error).not.toBe('');
+    expect(fake.counts.get('saveFail')).toBe(1);
+    // The chunk stays on disk, and the journal still names the part in it, where its box stood.
+    expect(fake.chunksDeleted).toEqual([]);
+    expect(fake.files.has('file:///rec/chunk-1.wav')).toBe(true);
+    expect(await journalNow()).toMatchObject([{ uri: 'file:///rec/chunk-1.wav', stage: 'recorded', range: { fromMs: 1500, toMs: 2500 } }]);
+
+    fake.cutFails.clear();
+    const after = await restart();
+    expect(after.appended).toHaveLength(1);
+    // The next launch cuts it as its box stood and saves the cut as it is, a WAV (recoverRecordings.ts makes no AAC copy).
+    expect(after.appended[0]!.cards).toEqual([expect.objectContaining({ hash: 'h-chunk-1.wav.1500-2500.wav', format: 'wav', durationMs: 1000 })]);
+    expect(after.waiting).toEqual([]);
+    // Every part of the chunk is saved now: the chunk goes.
+    expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
+  });
+
+  it('with every part cut, saves both and deletes the chunk at once', async () => {
+    const { now, cards } = await screen();
+    await sayTwoParts(now, 'file:///rec/chunk-1.wav');
+    await now().endSession();
+
+    expect(cards).toHaveLength(2);
+    expect(now().error).toBe('');
+    expect(fake.chunksDeleted).toEqual(['file:///rec/chunk-1.wav']);
+    expect(await journalNow()).toEqual([]);
+  });
+});

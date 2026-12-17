@@ -697,6 +697,10 @@ insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind,
   ('gp-7', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-8', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-9', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'sync', now() - interval '1 minute', now(), '{"offlineMs":600000}', '{"outcome":"ok"}', null),
+  -- Two first opens of 20 minutes, all online, that are no language's first download (diag.first_download,
+  -- LAN-426): the organization's stream, and a person's stream. Not slow downloads of a language.
+  ('gp-19', 'ui-b', 'ui-p2', 'ui-org', '_org', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
+  ('gp-20', 'ui-b', 'ui-p2', '_person', 'ui-p2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   -- A fill over a day; a file over 2 minutes.
   ('gp-10', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'fill', now(), now(), '{"ms":90000000}', '{"event":"done"}', null),
   ('gp-11', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'transfer', now(), now(), '{"count":2,"maxMs":200000}', '{"dir":"down","src":"lang"}', null),
@@ -726,7 +730,7 @@ begin
     'error:RangeError@map:-'], 'the new kinds: %', keys;
   assert (v->>'waiting')::int = 0, 'nothing waits: %', v->>'waiting';
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:open:first';
-  assert x->'installIds' = '["ui-a"]'::jsonb, 'only the download that was slow online: %', x;
+  assert x->'installIds' = '["ui-a"]'::jsonb and (x->>'count')::int = 1, 'only the language download that was slow online: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:load:open:ok';
   assert x->'installIds' = '["ui-a"]'::jsonb, 'only the slow open: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'audio:playNotHere';

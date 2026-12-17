@@ -31,19 +31,19 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 04 | [04-map.md](04-map.md) | All languages, a language's map, books, chapters, search, filter | `MAP` | 23 |
 | 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 67 |
 | 06 | [06-recording.md](06-recording.md) | The recording workspace, voice detection, parts, Done, interruptions | `REC` | 60 |
-| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 64 |
+| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 69 |
 | 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 43 |
 | 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 78 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
 | 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
-| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 35 |
+| 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 36 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
 | 15 | [15-web-and-wide.md](15-web-and-wide.md) | Wide layouts, panes, one tab at a time, browser history, forgetting the browser | `WEB` | 27 |
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
 | 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
 
-**736 tests in all.**
+**739 tests in all.**
 
 ## How a test is written
 
@@ -411,6 +411,15 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   the Map's by putting the cursor in its search and pressing Search
   (`common/close-map-keyboard.yaml`), so a row is tapped with the keyboard
   away (LAN-337).
+- On an iPhone, Maestro's `inputText` waits at most a second for the
+  keyboard, then types anyway, and keys typed with no keyboard are lost with
+  no error. Once in about 400 map searches of the iOS nightlies (SYNC-016,
+  2026-12-16, LAN-493) the Map kept an empty search and its full book list.
+  Every flow finds a passage through `common/map-find.yaml`: it types and
+  puts the keyboard away; only when the search field (`map-search`) does not
+  show what it typed, it erases and types again, at most twice more
+  (decision 102, amended 2026-12-17). Then it waits for the passage's row,
+  once: a search typed right that finds no row fails the flow at once.
 - `scrollUntilVisible` centres its element (`centerElement: true`) only when
   a tap on it follows. A card near the end of a list cannot reach the
   middle, and the swipes that try ran past the wait (JRN-006, LAN-335).

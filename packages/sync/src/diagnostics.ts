@@ -44,11 +44,15 @@ export const DIAG_SCHEMA = {
    * calls counted once (`CallClock`); the phone's own work meanwhile is not.
    * A repeated non-ok outcome with the same phase and code is recorded at
    * most once an hour; `repeats` counts the syncs of that kind left
-   * unrecorded since its last record.
+   * unrecorded since its last record. `awayMs`: how long the app was off
+   * the screen during the sync (a hidden browser tab, an app in the
+   * background), when the system may slow or stop the app; that time is
+   * left out of `ms` and its parts, so a sync nobody watched does not read
+   * as slow.
    */
   sync: {
     n: ['ms', 'pushNetMs', 'pullNetMs', 'applyMs', 'pushed', 'rejected', 'pulled', 'pages', 'pending', 'offlineMs',
-      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'repeats'],
+      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'repeats', 'awayMs'],
     t: {
       outcome: ['ok', 'offline', 'unrenewed', 'refused', 'too_old', 'error'], error: TOKEN, code: TOKEN,
       phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store', 'fill', 'deliver']
@@ -115,7 +119,9 @@ export const DIAG_SCHEMA = {
    * Worker gives a meaning to have their own field (401/403 auth, 404,
    * 413 too large, 422 bad digest), the rest stay `failHttp4xx`. `failGone`:
    * the file to upload was no longer on the device. `failUnrenewed`: the
-   * sign-in could not be renewed, so the request never went out.
+   * sign-in could not be renewed, so the request never went out. `ms` and
+   * `maxMs` leave out the time the app was off the screen (`awayMs`), when
+   * the system may stop the app and nobody waits for the file.
    */
   transfer: {
     n: ['count', 'bytes', 'ms', 'maxMs', 'signMs', 'fetchMs', 'verifyMs', 'failOffline', 'failHttp4xx', 'failHttp5xx', 'failHash', 'failDisk', 'failOther',
@@ -194,7 +200,11 @@ export const DIAG_SCHEMA = {
   }
 } as const;
 
-/** Describes the phone and build; sent once per delivery, not per record. */
+/**
+ * Describes the phone and build; sent once per delivery, not per record. It
+ * is the build that sends: each record names the update it was made on
+ * (`DiagRecord.updateId`), which the server prefers.
+ */
 export const DIAG_CONTEXT = [
   'installId', 'os', 'osVersion', 'model', 'appVersion', 'runtimeVersion', 'updateId', 'channel',
   'embedded', 'reducerVersion', 'protocolVersion'
@@ -224,6 +234,13 @@ export interface DiagRecord {
   at: number;
   orgId?: string;
   streamId?: string;
+  /**
+   * The OTA update the app ran when it made the record (LAN-425). A record
+   * can wait on the phone past a restart into another update: a fatal error
+   * goes out on the next launch. The delivery's context names the update
+   * that sends it, so the server prefers this one.
+   */
+  updateId?: string;
   n: Record<string, number>;
   t: Record<string, string>;
   /** Error records only: stack frames, no message line, file names without paths. */
@@ -286,6 +303,7 @@ export function sanitizeDiag(input: unknown, more: Readonly<Record<string, DiagS
   const out: DiagRecord = { id: r.id, kind, at: Math.round(r.at), n, t };
   if (typeof r.orgId === 'string' && DIAG_TOKEN.test(r.orgId)) out.orgId = r.orgId;
   if (out.orgId && typeof r.streamId === 'string' && DIAG_TOKEN.test(r.streamId)) out.streamId = r.streamId;
+  if (typeof r.updateId === 'string' && DIAG_TOKEN.test(r.updateId)) out.updateId = r.updateId;
   if (kind === 'error' && typeof r.stack === 'string') {
     const frames = stackFrames(r.stack);
     if (frames) out.stack = frames;
@@ -345,6 +363,8 @@ interface DiagnosticsOptions {
   store: DiagStore;
   newId: () => string;
   now?: () => number;
+  /** The OTA update the app runs now, stamped on each record (`DiagRecord.updateId`); none on the web. */
+  updateId?: () => string | null | undefined;
   /** Records kept on the phone before the oldest are dropped. Sized for weeks offline. */
   maxRecords?: number;
   /** A transfer tally closes after this long or this many files. */
@@ -500,6 +520,9 @@ function placed(where: TallyWhere): { orgId?: string; streamId?: string } {
   return { ...(where.orgId ? { orgId: where.orgId } : {}), ...(where.streamId ? { streamId: where.streamId } : {}) };
 }
 
+/** Spells off the screen kept for `awayMs`: more than a sync's longest run can hold. */
+const MAX_AWAY_SPELLS = 64;
+
 /**
  * The recorder. One per app; the sync client, the transfer workers and the
  * error reporter all write through it.
@@ -513,6 +536,8 @@ export class Diagnostics {
   private writes: Promise<void> = Promise.resolve();
   private droppedSinceTaken = 0;
   private readonly more: Record<string, DiagSpec> = {};
+  /** The latest spells the app was off the screen, oldest first; `to` is null while it still is. */
+  private readonly aways: { from: number; to: number | null }[] = [];
 
   constructor(private readonly opts: DiagnosticsOptions) {
     this.now = opts.now ?? (() => Date.now());
@@ -536,6 +561,30 @@ export class Diagnostics {
     return this.enabled;
   }
 
+  /**
+   * The app left the screen (`true`: a hidden browser tab, an app in the
+   * background) or came back (`false`). A browser may slow or freeze a
+   * hidden tab for minutes, and a phone stops a background app, so a sync
+   * that spans the spell was not slow: nobody waited for it (LAN-322).
+   */
+  away(gone: boolean): void {
+    const last = this.aways.at(-1);
+    const isAway = !!last && last.to === null;
+    if (gone === isAway) return;
+    const now = this.now();
+    if (!gone) { last!.to = now; return; }
+    this.aways.push({ from: now, to: null });
+    if (this.aways.length > MAX_AWAY_SPELLS) this.aways.shift();
+  }
+
+  /** Ms the app was off the screen from `since` to now, on this recorder's clock (the sync client's in the app: both `Date.now`). */
+  awayMs(since: number): number {
+    const now = this.now();
+    let ms = 0;
+    for (const spell of this.aways) ms += Math.max(0, Math.min(spell.to ?? now, now) - Math.max(spell.from, since));
+    return ms;
+  }
+
   /** Kinds a platform adds beside `DIAG_SCHEMA` (Android's `nearby`); the server's allowlist holds them too. */
   allow(kinds: Readonly<Record<string, DiagSpec>>): void {
     Object.assign(this.more, kinds);
@@ -544,7 +593,10 @@ export class Diagnostics {
   /** Record something. Never throws, never blocks the caller. */
   record(kind: DiagKind, input: DiagInput = {}): void {
     if (!this.enabled) return;
-    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: input.at ?? this.now() }, this.more);
+    // A tally closes in the run that opened it, so the update now is the one it counted under.
+    let updateId: string | null | undefined;
+    try { updateId = this.opts.updateId?.(); } catch { updateId = undefined; }
+    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: input.at ?? this.now(), updateId }, this.more);
     if (!clean) return;
     this.writes = this.writes
       .then(async () => { this.droppedSinceTaken += (await this.opts.store.addDiag(clean, this.max)) || 0; })

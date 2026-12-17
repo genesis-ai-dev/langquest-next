@@ -6,6 +6,11 @@ timing@1 as it is made, and ends the job. A chapter the job saved before is not 
 time limit it lets go of its job, so the next run goes on from there. Audio is deleted after each
 chapter (fia-align does it); only timings leave the runner.
 
+What Bible Brain does not hold is not an error of the job (LAN-517): a book or chapter its book list
+names but its text or audio lacks (404), and a chapter whose audio there is too short for its text (a
+file cut short at the source). The job's progress line counts them; the job ends with an error only
+for a chapter that failed for another reason, or when chapters were there and none could be timed.
+
   python runner.py --minutes 320 [--name 3]
 
 Needs BIBLE_BRAIN_ACCESS_KEY and the job's ACTIONS_ID_TOKEN_REQUEST_URL / _TOKEN (id-token: write).
@@ -26,6 +31,7 @@ from urllib.request import Request, urlopen
 from fia_align import dbp
 from fia_align.pipeline import AlignError, BibleBrainRun
 from fia_align.romanize import RomanizationError
+from fia_align.viterbi import AudioTooShort
 
 API = os.environ.get("TIMING_JOBS_URL", "https://next.langquest.org/api/timing-jobs")
 AUDIENCE = "https://next.langquest.org/api/timing-jobs"
@@ -110,14 +116,17 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
     done = sum(1 for b, chs in plan for c in chs if f"{b} {c}" in saved)
     passed = failed = 0
     errors: List[str] = []
-    absent: List[str] = []  # chapters the book list names and Bible Brain does not hold (404): not an error
+    absent: List[str] = []  # books and chapters the book list names and Bible Brain's text or audio lacks
+    short: List[str] = []  # chapters whose audio at Bible Brain is too short for their text
+    batch: List[dict] = []
 
     def tally() -> str:
         line = f"{passed} passed, {failed} failed the check, {len(errors)} errors"
         if absent:
             line += f", {len(absent)} not at the source ({', '.join(absent[:10])})"
+        if short:
+            line += f", {len(short)} with audio too short at the source ({', '.join(short[:10])})"
         return line
-    batch: List[dict] = []
 
     def flush(note: str) -> None:
         nonlocal batch
@@ -148,12 +157,18 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
                 door.call("finish", {"job": job_id, "error": f"text cannot be romanized: {str(e)[:300]}"})
                 return True
             except dbp.NotAvailable as e:
-                if i == 0:  # the recording has no such book (a portion): skip the book
+                if i == 0:  # the recording or the text has no such book (a portion): skip the book
                     done += len(chapters)
                     missing = True
+                    absent.append(book)
                     break
                 absent.append(f"{book} {ch}")
                 log(f"{job['audio_fileset']} {book} {ch}: not at the source ({e})")
+                done += 1
+                continue
+            except AudioTooShort as e:
+                short.append(f"{book} {ch}")
+                log(f"{job['audio_fileset']} {book} {ch}: audio too short at the source ({e})")
                 done += 1
                 continue
             except (AlignError, dbp.BibleBrainError, ValueError, RuntimeError) as e:
@@ -172,9 +187,8 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
             log(f"{job['audio_fileset']}: no {book}")
     flush(f"done: {tally()}")
     error = None
-    if passed + failed == 0 and not saved:
-        first = errors[0] if errors else f"{absent[0]}: not at the source" if absent else ""
-        error = "no chapter could be timed" + (f" ({first})" if first else "")
+    if passed + failed == 0 and not saved and (errors or short):
+        error = "no chapter could be timed (" + (errors[0] if errors else f"{short[0]}: audio too short at the source") + ")"
     elif errors:
         error = f"{len(errors)} chapters failed: " + "; ".join(errors[:10])
     door.call("finish", {"job": job_id, "error": error})
