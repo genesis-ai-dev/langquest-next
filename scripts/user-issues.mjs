@@ -63,7 +63,7 @@ import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -992,7 +992,16 @@ A fix Claude wrote for the watch for user issues: ${run}
         // Only with an instruction: a new try on a branch with no open pull request replaces it (above). When a
         // person merged the draft fix, what the manager proved about it goes on the card (provedRecord).
         const last = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${branch}&state=closed&per_page=1`);
-        const merged = Array.isArray(last?.json) && last.json[0]?.merged_at ? last.json[0].number : null;
+        let merged = Array.isArray(last?.json) && last.json[0]?.merged_at ? last.json[0].number : null;
+        // Another pull request may have fixed it while the draft fix was closed (LAN-387: PR 975): the newest
+        // merged one the issue's links in Linear name (linkedPulls).
+        if (!merged) {
+          const urls = await api.links(id).catch(() => []);
+          for (const n of linkedPulls(urls, Array.isArray(last?.json) ? last.json[0]?.number : null)) {
+            const pull = await github('GET', `/pulls/${n}`);
+            if (pull?.json?.merged_at) { merged = n; break; }
+          }
+        }
         await tell({ record: provedRecord(id, { merged }, fix, plan, input.vet, shots), result: 'answered', pr: merged, extra: merged ? '' : 'The pull request of the draft fix is not open, so the draft fix did not change.' });
         console.log(`${id}: ${branch} has no open pull request; nothing pushed`);
         return;
