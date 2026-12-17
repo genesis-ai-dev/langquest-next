@@ -30,6 +30,7 @@ import { OPS_IDS, SLOW_IDS, SLOW_MS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
 import { issueLineSection } from './sources/issueLine';
+import { ISSUE, issueFlowSection } from './sources/issueFlow';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -341,6 +342,12 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
   if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
   // Every step of each user issue, for the User issues page's timeline (sources/issueLine.ts): read when the timeline opens.
   if (section === 'issueline') return json(await memo('issueline', fresh, () => settle('issueline', () => issueLineSection(env)), keep));
+  // One issue's flow through the agents, with each Claude session's tokens, for the lanes on its card (sources/issueFlow.ts): read when the lanes open.
+  if (section === 'flow') {
+    const issue = url.searchParams.get('issue') ?? '';
+    if (!ISSUE.test(issue)) return json({ error: 'issue: a Linear id such as LAN-12' }, 400);
+    return json(await memo('flow:' + issue, fresh, () => settle('flow', () => issueFlowSection(env, issue)), keep));
+  }
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env, keep)), keep));
   return json({ error: 'Not found' }, 404);

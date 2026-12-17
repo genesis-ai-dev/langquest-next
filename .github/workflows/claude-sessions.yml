@@ -1,0 +1,57 @@
+# The tokens of each Claude session of the agents, kept in the database each
+# hour, for the lanes on each issue card of the ops dashboard
+# (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+# Each session leaves an annotation "Claude usage" on its own job
+# (scripts/claude-usage.mjs); scripts/claude-sessions.mjs reads the notes of
+# the last 3 hours' jobs of the Claude workflows with the GITHUB_TOKEN, and
+# sends them to the app Worker's /api/claude-sessions, which lets in this
+# workflow on main by its OIDC token. It holds no key and starts no Claude.
+# The same job sent again changes only its numbers, so a late or dropped run
+# is read by the next one. A run by hand can read further back (since).
+name: claude-sessions
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Read the jobs of runs started after this time (ISO, for example 2026-12-16T22:00:00Z). Empty: the last 3 hours.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claude-sessions
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # actions and checks: the runs, their jobs and the jobs' annotations. id-token: the Worker's door lets this workflow in by it.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/claude-sessions.mjs
+            scripts/claude-usage.mjs
+            scripts/claude-plan.mjs
+            scripts/gh.mjs
+            .node-version
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: Keep the sessions' tokens
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+        run: node scripts/claude-sessions.mjs ${SINCE:+--since "$SINCE"}

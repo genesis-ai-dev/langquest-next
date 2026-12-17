@@ -22,6 +22,7 @@ const JOB_SAID = {
   'user-issues.yml': ['User issue watch', 'Looks for new problems every 15 minutes'],
   'fix-team-note.yml': ['Claude thread note', 'A developer\'s Claude thread tells the fix team what to do'],
   'claude-plan.yml': ['Claude plan reading', 'Reads how much of the Frontier Claude plan is used, every hour'],
+  'claude-sessions.yml': ['Claude tokens per session', 'Keeps the tokens of each agent\'s Claude session, every hour, for the lanes on each issue card'],
   'card-questions.yml': ['Questions to Claude', 'Answers the questions asked from the dashboard\'s cards, every 5 minutes'],
   'phone-tests.yml': ['Nightly phone tests', 'Tests the app on an Android and an iPhone each night'],
   'release-branches.yml': ['Fixes to older store builds', 'Copies fixes to the builds in the stores'],

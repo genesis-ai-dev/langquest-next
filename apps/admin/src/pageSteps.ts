@@ -192,12 +192,16 @@ function tlineHtml(list) {
       (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</span></li>';
   }).join('') + '</ol>';
 }
-/** An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now. */
-function timelineHtml(entries, turn) {
+/**
+ * An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now.
+ * With the issue, the button that shows the agents' lanes and their tokens (pageFlow.ts), and the lanes while open.
+ */
+function timelineHtml(entries, turn, issue) {
   if (!entries.length) return '';
   const cut = entries.length > STEPS_ALL ? entries.length - STEPS_SHOWN : 0, early = entries.slice(0, cut), late = entries.slice(cut);
+  const lanes = issue && typeof flowHtml === 'function';
   return '<section class="isteps"><div class="shead"><span class="rh">Steps</span>' +
-    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + '</div>' +
+    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + (lanes ? flowHtml(issue) : '') + '</div>' + (lanes ? flowBody(issue) : '') +
     (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + tlineHtml(early) + '</details>' : '') +
     tlineHtml(late) + '</section>';
 }

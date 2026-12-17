@@ -805,6 +805,14 @@ readings, and prints each agent's sum. A job from before the notes has no
 count: the report says so, and gives only its times. The tutorial films'
 frame check counts its tokens in the job summary of tutorials.yml.
 
+Each hour `.github/workflows/claude-sessions.yml` copies the last 3 hours'
+notes into `ops.claude_sessions` through the Worker's `/api/claude-sessions`
+(scripts/claude-sessions.mjs; run it by hand with a `since` time to read
+further back). Each user issue's card then shows the agents in lanes, with
+the tokens of each step: the Steps section's "Show the agent lanes and
+tokens" (apps/admin/src/pageFlow.ts,
+docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+
 ## What it needs
 
 - `AGENT_TEAM_CLAUDE_TOKEN` (repository secret): the agent team's own
