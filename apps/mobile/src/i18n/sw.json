@@ -881,6 +881,7 @@
       "emailUnavailable": "Mwaliko huu hauwezi kutumwa tena. Tengeneza mpya.",
       "emailRetry": "Mwaliko haukuweza kutumwa. Jaribu tena.",
       "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Iangalie, au shiriki msimbo au kiungo.",
+      "emailTooMany": "Umetuma barua pepe nyingi za mwaliko leo. Shiriki msimbo au kiungo, au jaribu tena kesho.",
       "byEmailHelp": "Hutuma mwaliko kwenye anwani yake ya barua pepe badala ya kuonyesha msimbo.",
       "byNameHelp": "Hutengeneza msimbo wenye jina, kwa ajili ya mtu mmoja au kikundi."
     },
@@ -3942,6 +3943,7 @@
       "studyDone": "{{name}} · imekamilika",
       "studySteps_one": "{{name}} · hatua {{done}} kati ya {{count, number}}",
       "studySteps_other": "{{name}} · hatua {{done}} kati ya {{count, number}}",
+      "noStudyIn": "Hakuna mwongozo wa {{pattern}} kwa {{language}} kwa kifungu hiki",
       "connectForGuides": "Unganisha ili kupakia miongozo ya kujifunza.",
       "record": "Rekodi",
       "yourParts": "Sehemu zako zimerekodiwa, bado hazijachapishwa.",
@@ -3985,6 +3987,7 @@
       "help": {
         "study": "Pitieni mwongozo wa kujifunza pamoja kabla ya kurekodi. Hakuna kinachousubiri.",
         "record": "Rekodi kifungu katika lugha yako. Majaribio mengi kadiri unavyotaka.",
+        "askRecord": "Chagua nani atarekodi kifungu hiki. Atakipata kwenye Kazi Yangu yake.",
         "publish": "Kila sehemu ikisharekodiwa, gusa Nimemaliza: timu inaweza kukisikia, na kinaenda kwenye ukaguzi wake unaofuata.",
         "feedback": "Mtu amesikiliza na kuomba mabadiliko. Sikia alichosema.",
         "fix": "Rekodi toleo jipya lenye mabadiliko, au baki na hili na useme kwa nini.",

@@ -900,6 +900,7 @@
       "emailUnavailable": "Esta invitación ya no se puede enviar. Crea una nueva.",
       "emailRetry": "No se pudo enviar la invitación. Inténtalo de nuevo.",
       "emailRefused": "No se puede entregar correo a esta dirección. Revísala, o comparte el código o el enlace.",
+      "emailTooMany": "Enviaste muchos correos de invitación hoy. Comparte el código o el enlace, o inténtalo de nuevo mañana.",
       "byEmailHelp": "Envía la invitación a su dirección de correo en lugar de mostrar un código.",
       "byNameHelp": "Crea un código con un nombre, para una persona o un grupo."
     },
@@ -4068,6 +4069,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} pasos",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} pasos",
+      "noStudyIn": "No hay guía de {{pattern}} en {{language}} para este pasaje",
       "connectForGuides": "Conéctate para cargar las guías de estudio.",
       "record": "Grabar",
       "yourParts": "Tus partes están grabadas, pero todavía no se publicaron.",
@@ -4111,6 +4113,7 @@
       "help": {
         "study": "Hagan juntos la guía de estudio antes de grabar. Nada depende de esto.",
         "record": "Graba el pasaje en tu idioma. Puedes intentarlo las veces que quieras.",
+        "askRecord": "Elige quién graba este pasaje. Lo encontrará en su Mi trabajo.",
         "publish": "Cuando todas las partes estén grabadas, toca Listo: el equipo puede escucharla y pasa a su siguiente verificación.",
         "feedback": "Alguien escuchó y pidió cambios. Escucha lo que dijo.",
         "fix": "Graba una versión nueva con el cambio, o deja esta y di por qué.",

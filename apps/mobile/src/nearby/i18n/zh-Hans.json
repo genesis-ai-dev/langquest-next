@@ -177,6 +177,7 @@
       "listBody": "它的录音来自{{name}}的手机，连同您在这里包含的参考资料。",
       "listHelp": "把这些段落保留在这部手机上，并在两部手机保持靠近时，不用互联网，从{{name}}的手机带来您包含的内容。",
       "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
+      "tapThereSub": "这些文件需要更快的连接。请{{name}}在自己的手机上点“共享录音”，并让两部手机保持靠近。",
       "partialSub": "它有的 {{total, number}} 个文件中，已有 {{here, number}} 个。其余的会从其他队友或在线获取。",
       "doneBibleLaterSub": "已从{{name}}的手机上保存。圣经音频会在这部手机联网后下载：它不能在手机之间共享。",
       "partialBibleLaterSub": "它有的 {{total, number}} 个文件中，已有 {{here, number}} 个。其余的会从其他队友或在线获取。圣经音频只能在线获取：它不能在手机之间共享。",

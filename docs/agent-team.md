@@ -777,6 +777,27 @@ an id) is refused, with the same check as the patch's.
 request that changes it and checks every wall from inside, then runs one
 real session.
 
+## The tokens each agent uses
+
+Every Claude session of the agents leaves one annotation titled
+"Claude usage" on its GitHub job (scripts/claude-usage.mjs,
+docs/decisions/2026-12-16-each-claude-run-notes-its-tokens.md): the agent
+(`fix team`, `merge proofs`, `watch`, `strategist`, `research team`,
+`card answers`, `fix reviewer`, `tutorial review`, `release copies`,
+`phone tests`, `plan reading`, and each manager's `web researcher`), its
+task (a LAN id, the items a proof took, a pull request), and Claude Code's
+own count: input, output, cache read and cache write tokens per model, the
+list price, the turns, and the plan's share of the week at the session's
+first and last answer. `exact: false` marks a session that was cut off
+before its last line: its count is the sum of its answers. Nothing Claude
+or a person wrote goes in it.
+
+`npm run claude-usage -- report --since 2026-12-16T00:00:00Z --out usage.json`
+gathers the notes of every Claude workflow's jobs, with the plan's hourly
+readings, and prints each agent's sum. A job from before the notes has no
+count: the report says so, and gives only its times. The tutorial films'
+frame check counts its tokens in the job summary of tutorials.yml.
+
 ## What it needs
 
 - `AGENT_TEAM_CLAUDE_TOKEN` (repository secret): the agent team's own

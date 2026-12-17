@@ -70,15 +70,24 @@ export interface NearbySave {
    * need (`saveAskDue`).
    */
   asked: number | null;
+  /**
+   * The last session with the teammate left its files waiting for a faster link than Bluetooth, and whose tap brings one
+   * (2026-12-16): this phone's (`here`), a full-speed share with that teammate, which the save starts (`saveShareDue`), or
+   * the teammate's (`there`), which its sheet asks for. Between an iPhone and an Android, under the switch.
+   */
+  tap?: 'here' | 'there';
+  /** The save started a full-speed share with its teammate (`saveShareDue`): only once. */
+  shared?: true;
 }
 
 /**
  * What the room says, as far as a save reads it. `sinceAsk`: the session that ended began after the save asked the room,
- * so it asked the teammate for everything the save's passages need.
+ * so it asked the teammate for everything the save's passages need. `tap`: whose tap would bring a faster link up for the
+ * files the session left waiting (sync's `NearbyTapNeed`), null where none waited.
  */
 type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
-  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean }
+  | { t: 'ended'; key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null }
   | { t: 'stopped' };
 
 const waitingOrMoving = (s: NearbySave) => s.phase === 'waiting' || s.phase === 'moving';
@@ -252,15 +261,35 @@ export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number,
   switch (e.t) {
     case 'session':
       return e.tag === save.tag || e.tag === null ? to('moving') : save;
-    case 'ended':
+    case 'ended': {
       if (e.key !== save.key) return to('waiting');
       if (complete) return to('done');
       if (e.noRoom) return to('noRoom');
-      if (!e.sinceAsk) return to('waiting');
-      return e.how === 'done' ? to('partial') : to('waiting');
+      // Its files waited for a faster link: never asked of that phone, so it waits for the tap that brings one, and is not
+      // partial (2026-12-16).
+      if (e.tap !== null) return withTap(to('waiting'), e.tap === 'there' ? 'there' : 'here');
+      return withTap(to(e.sinceAsk && e.how === 'done' ? 'partial' : 'waiting'), undefined);
+    }
     case 'stopped':
       return to('waiting');
   }
+}
+
+/** The save with `tap` as given: the same save where it already is so. */
+function withTap(save: NearbySave, tap: 'here' | 'there' | undefined): NearbySave {
+  if (save.tap === tap) return save;
+  if (tap !== undefined) return { ...save, tap };
+  const { tap: _was, ...rest } = save;
+  return rest;
+}
+
+/**
+ * Whether the save starts a full-speed share with its teammate now (2026-12-16): its files wait for a faster link that this
+ * phone's tap brings, and it has not started one. Only once: a share that brought no link leaves the save waiting, and
+ * Stop, then the download again, starts another.
+ */
+export function saveShareDue(save: NearbySave): boolean {
+  return waitingOrMoving(save) && save.tap === 'here' && save.shared !== true;
 }
 
 /**
@@ -448,12 +477,15 @@ export const SAVE_DOWNLOAD_WORDS = {
  * (`bibleAudioLater`), a line under it that says so (Carl, 2026-12-03): Matthew said it was on the phone, and once online
  * the phone downloaded many of its files again, with nothing to say why.
  */
-export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean): SaveWords {
+export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean, tap?: NearbySave['tap']): SaveWords {
   if (bibleLater && (phase === 'done' || phase === 'partial')) return BIBLE_LATER_WORDS[phase];
+  // Its files wait for the teammate to tap Share recordings (2026-12-16).
+  if (phase === 'waiting' && tap === 'there') return TAP_THERE_WORDS;
   return SAVE_DOWNLOAD_WORDS[phase];
 }
+const TAP_THERE_WORDS = { title: 'nearby.save.waitingTitle', sub: 'nearby.save.tapThereSub' } as const;
 const BIBLE_LATER_WORDS = {
   done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneBibleLaterSub' },
   partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialBibleLaterSub' }
 } as const;
-type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS];
+type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS] | typeof TAP_THERE_WORDS;

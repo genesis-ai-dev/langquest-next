@@ -881,6 +881,7 @@
       "emailUnavailable": "Ba za a iya aika wannan gayyata yanzu ba. Ku yi sabuwa.",
       "emailRetry": "An kasa aika gayyatar. Ku sake gwadawa.",
       "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku raba lambar ko mahaɗin.",
+      "emailTooMany": "Kun aika imel ɗin gayyata da yawa yau. Ku raba lambar ko mahaɗin, ko ku sake gwadawa gobe.",
       "byEmailHelp": "Yana aika gayyatar zuwa adireshin imel ɗinsu maimakon nuna lamba.",
       "byNameHelp": "Yana yin lamba mai suna a kanta, don mutum ɗaya ko rukuni."
     },
@@ -3942,6 +3943,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "noStudyIn": "Babu jagorar {{pattern}} a {{language}} don wannan nassi",
       "connectForGuides": "Ku haɗa intanet don loda jagororin nazari.",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
@@ -3985,6 +3987,7 @@
       "help": {
         "study": "Ku bi jagorar nazari tare kafin ku naɗa. Babu abin da ke jiran sa.",
         "record": "Ku naɗa nassin a harshenku. Ku gwada sau nawa kuke so.",
+        "askRecord": "Zaɓi wanda zai naɗa wannan nassi. Zai same shi a Aikina nasa.",
         "publish": "Idan an naɗa kowane sashe, taɓa An gama: tawagar za ta iya jin sa, kuma zai tafi dubawarsa ta gaba.",
         "feedback": "Wani ya saurara kuma ya nemi gyara. Ku ji abin da ya faɗa.",
         "fix": "Ku naɗa sabuwar siga da gyaran, ko ku bar wannan ku faɗi dalili.",

@@ -22,6 +22,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cardWordProblems } from './card-words.mjs';
+import { annotation, recordOf } from './claude-usage.mjs';
 
 /** The strategist's model: grouping by cause needs judgement, but no tools and no long work. */
 export const PLAN_MODEL = 'sonnet';
@@ -208,6 +209,9 @@ export async function askStrategist({ order, linear, token, bin = 'claude', mode
       // Only the exit code: the words of the call stay out of the public log.
       throw new Error(`no answer (exit ${r.code})`);
     }
+    // Its tokens, as an annotation "Claude usage" on the job (scripts/claude-usage.mjs): numbers only.
+    const used = isObj(answer) ? recordOf({ agent: 'strategist', messages: [answer] }) : null;
+    if (used?.tokens != null) console.error(annotation(used));
     if (!isObj(answer) || answer.is_error) throw new Error('the call ended with an error');
     const plan = readPlan(answer.result, order);
     if (!plan) throw new Error('its answer had no plan the fix team could read');
