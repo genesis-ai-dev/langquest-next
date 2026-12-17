@@ -77,11 +77,12 @@ function issueTodo(o) {
     if (fix && fix.reason === 'checks') return 'Read the failed check of pull request ' + n + ', or tell Claude to fix it.';
     // Caleb Koster, 2026-12-16: "The cause and the solution always need to be proven". An unproven fix never asks a
     // person to merge it: Claude proves it first (a plan going), or the card asks Claude to.
-    if (o.proven === false) return fix && fix.plan && fix.plan.next ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.';
+    if (o.proven === false) return planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.';
     if (o.canMerge) return 'Tap Merge pull request ' + n + ', or read it first.';
     return 'Read pull request ' + n + ', then merge it.';
   }
-  if (way.tab === 'nofix' && fix && fix.plan && fix.plan.next) return 'Nothing. Claude proves the cause first, then writes the fix.';
+  if (way.tab === 'nofix' && planGoing(fix)) return 'Nothing. Claude proves the cause first, then writes the fix.';
+  if (planStopped(fix)) return 'Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries. Tell Claude what to try next, in the box below.';
   if (way.tab === 'nofix') return 'Nothing. Claude looks at it at the next run of the watch.';
   if (way.tab === 'open') return 'Nothing yet. The page reads the pull requests.';
   if (fix && fix.reason === 'decision') return 'Choose a way, in the box below: ' + (fix.why || 'Claude needs your choice.');

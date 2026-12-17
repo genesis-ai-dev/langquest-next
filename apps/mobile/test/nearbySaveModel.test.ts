@@ -2,7 +2,7 @@ import { downloadPartsOf, partsTotal, type DownloadParts } from '../src/sync/boo
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
   askedLibraryOf, askedUnitsOf, bibleAudioLater, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, partsFromTeammate, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
-  SAVE_DOWNLOAD_WORDS, saveAskDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
+  SAVE_DOWNLOAD_WORDS, saveAskDue, saveShareDue, saveComplete, saveDownloadWords, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
@@ -103,8 +103,8 @@ const save = (over: Partial<NearbySave> = {}): NearbySave => ({
   orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW,
   since: NOW, asked: NOW, ...over
 });
-const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean }> = {}) =>
-  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, ...over });
+const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean; tap: 'here' | 'there' | 'either' | null }> = {}) =>
+  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, tap: null, ...over });
 
 // Carl's offline test of 2026-12-02: the save met the carrier's phone at once, before this phone had looked up the guides
 // of the passages it had just kept, so its session asked for their recordings alone, and it ended "done" with 300 to 400
@@ -200,6 +200,46 @@ describe('a save, as the room\'s sessions go', () => {
   it('an ended save hears nothing more', () => {
     const done = save({ phase: 'done' });
     expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
+  });
+});
+
+// Carl's test of 2026-12-16, an iPhone saving from an Android: their sessions were over Bluetooth, which moves no files, so
+// nothing came, and the sheet said the teammate's phone "did not have all of" the book. Why: files that waited for a faster
+// link were never asked of that phone, and a tap brings that link: this phone's, a full-speed share with that teammate,
+// which the save starts once; the teammate's, which the sheet asks for.
+describe('a save whose files wait for a faster link', () => {
+  const moving = save({ phase: 'moving' });
+
+  it('waits, with whose tap brings the link, and is not partial', () => {
+    expect(saveAfter(moving, ended({ tap: 'here' }), NOW + 5, false)).toMatchObject({ phase: 'waiting', at: NOW + 5, tap: 'here' });
+    expect(saveAfter(moving, ended({ tap: 'either' }), NOW, false)).toMatchObject({ phase: 'waiting', tap: 'here' });
+    expect(saveAfter(moving, ended({ tap: 'there' }), NOW, false)).toMatchObject({ phase: 'waiting', tap: 'there' });
+    // Room ran out, or every file is here: as before.
+    expect(saveAfter(moving, ended({ tap: 'here', noRoom: true }), NOW, false).phase).toBe('noRoom');
+    expect(saveAfter(moving, ended({ tap: 'here' }), NOW, true).phase).toBe('done');
+    // Another teammate's session says nothing of this one's link.
+    expect(saveAfter(moving, ended({ key: 'ana', tap: 'here' }), NOW, false).tap).toBeUndefined();
+  });
+
+  it('a later session with the teammate that left nothing waiting forgets the tap, and ends as before', () => {
+    const waiting = save({ tap: 'there' });
+    expect(saveAfter(waiting, ended({ how: 'dropped' }), NOW, false)).not.toHaveProperty('tap');
+    expect(saveAfter(waiting, ended(), NOW, false).phase).toBe('partial');
+  });
+
+  it('starts a full-speed share once, where this phone\'s tap brings the link, and only while it waits or moves', () => {
+    expect(saveShareDue(save({ tap: 'here' }))).toBe(true);
+    expect(saveShareDue(save({ tap: 'here', phase: 'moving' }))).toBe(true);
+    expect(saveShareDue(save({ tap: 'here', shared: true }))).toBe(false);
+    expect(saveShareDue(save({ tap: 'there' }))).toBe(false);
+    expect(saveShareDue(save())).toBe(false);
+    expect(saveShareDue(save({ tap: 'here', phase: 'partial' }))).toBe(false);
+  });
+
+  it('while it waits for the teammate\'s tap, its line asks for it', () => {
+    expect(saveDownloadWords('waiting', false, 'there')).toEqual({ title: 'nearby.save.waitingTitle', sub: 'nearby.save.tapThereSub' });
+    expect(saveDownloadWords('waiting', false, 'here')).toEqual(SAVE_DOWNLOAD_WORDS.waiting);
+    expect(saveDownloadWords('moving', false, 'there')).toEqual(SAVE_DOWNLOAD_WORDS.moving);
   });
 });
 

@@ -16,6 +16,9 @@
 // or, when there is no reading, a message that starts "No reading:".
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+// A static import: a dynamic one inside main() waits for this file's own top-level await, which
+// waits for main(), since claude-usage.mjs imports readingOf from here (exit 13, unsettled await).
+import { annotation as usageNote, messagesOf, recordOf } from './claude-usage.mjs';
 
 /** Pinned, as claude-code-action pins its own: a new release cannot change what this reads without a pull request. */
 export const CLAUDE_CODE = '@anthropic-ai/claude-code@2.1.325';
@@ -101,14 +104,19 @@ export async function readPlan() {
   if (!process.env.CLAUDE_CODE_OAUTH_TOKEN) return { reading: null, why: 'the workflow has no AGENT_TEAM_CLAUDE_TOKEN.' };
   const { code, out, err } = await runClaude();
   const reading = readingOf(out.split('\n'));
-  if (reading) return { reading };
+  if (reading) return { reading, out };
   // Claude Code's own error, without the token: it never prints the token, and the runner masks secrets too.
   const said = (errorsOf(out.split('\n')) || err.trim().split('\n').pop() || 'no error given').slice(0, 200);
   return { reading: null, why: code === 0 ? 'Claude Code answered without the plan\'s numbers.' : `Claude Code stopped (exit ${code}): ${said}` };
 }
 
 async function main() {
-  const { reading, why } = await readPlan();
+  const { reading, why, out } = await readPlan();
+  // Its own few tokens too, as every Claude session of the agents notes them (scripts/claude-usage.mjs).
+  if (out) {
+    const used = recordOf({ agent: 'plan reading', messages: messagesOf(out) });
+    if (used.tokens != null) console.log(usageNote(used));
+  }
   if (reading) console.log(`week: ${reading.week ? Math.round(reading.week.used * 100) + '% used, starts again ' + reading.week.resetsAt : 'no number'}`);
   console.log(annotation(reading, why));
 }

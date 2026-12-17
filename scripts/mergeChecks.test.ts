@@ -1,4 +1,4 @@
-import { checkMark, claudeStarted, cleanProofs, fixedTarget, lastTry, linearCommentFor, PER_JOB, roomFor, shardsFor, toLinear, TRIES } from './merge-checks.mjs';
+import { checkMark, claudeStarted, cleanProofs, fixedTarget, holdFor, lastTry, linearCommentFor, PER_JOB, provenBefore, roomFor, shardsFor, toLinear, TRIES } from './merge-checks.mjs';
 
 // The proof of each item a merge may have fixed
 // (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md). These tests hold what keeps a
@@ -124,5 +124,23 @@ describe('the proof jobs', () => {
     expect(claudeStarted(refused)).toBe(false);
     expect(claudeStarted(null)).toBe(false);
     expect(claudeStarted(worked)).toBe(true);
+  });
+});
+
+describe('prove once, before the merge (docs/decisions/2026-12-17-prove-once-before-the-merge.md)', () => {
+  it('holds a recheck while the item\'s fix waits for its merge, and only a recheck', () => {
+    expect(holdFor({ pr: null }, [{ pr: 1090, open: true }])).toBe(1090);
+    expect(holdFor({ pr: null }, [{ pr: 1090, open: false }])).toBeNull();
+    expect(holdFor({ pr: null }, [])).toBeNull();
+    // A merge that may fix it is a new fact: it is checked.
+    expect(holdFor({ pr: 1294 }, [{ pr: 1090, open: true }])).toBeNull();
+  });
+
+  it('takes the fix job\'s proof only from the team\'s own fix of the item', () => {
+    const pull = { head: { ref: 'user-issue/lan-418' }, body: '**Cause:** x\n\n**Proof:** The new test fails on main and passes with the fix.\n\nMore.' };
+    expect(provenBefore('LAN-418', pull)).toBe('The new test fails on main and passes with the fix.');
+    expect(provenBefore('LAN-419', pull)).toBeNull();
+    expect(provenBefore('LAN-418', { ...pull, body: '**Cause:** x' })).toBeNull();
+    expect(provenBefore('LAN-418', null)).toBeNull();
   });
 });

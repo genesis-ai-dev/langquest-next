@@ -1468,6 +1468,46 @@ describe('SyncClient single writer', () => {
     expect((await store.pending('org1', 'p1')).length).toBe(1);
   });
 
+  it('saved() waits for every write queued so far, and not for one queued after it (an update restart, LAN-458)', async () => {
+    // Why: the update line restarted the app while a reviewer's approval was shown but its write still waited behind
+    // other writes; after the restart the approval was gone. The restart waits for `saved()` first.
+    const gates: (() => void)[] = [];
+    const store = new MemoryStore();
+    const base = MemoryStore.prototype.commit;
+    let n = 0;
+    const client = new SyncClient({ orgId: 'org1', streamId: 'p1', actorId: 'lead', deviceId: 'dA', store, transport: new FakeServer().transportFor(), newId: () => `dA-${++n}` });
+    await client.load();
+    store.commit = async (b) => { await new Promise<void>((r) => gates.push(r)); await base.call(store, b); };
+    void client.append('v1.UnitAdded', unit(1));
+    void client.append('v1.UnitAdded', unit(2));
+    let saved = false;
+    const waited = client.saved().then(() => { saved = true; });
+    void client.append('v1.UnitAdded', unit(3));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick();
+    gates.shift()!();
+    await tick();
+    expect(saved).toBe(false);
+    gates.shift()!();
+    await waited;
+    expect((await store.pending('org1', 'p1')).length).toBe(2);
+    // The third write, queued after the wait began, is still held.
+    expect(client.saving).toBe(1);
+    gates.shift()!();
+    await client.saved();
+    expect(client.saving).toBe(0);
+  });
+
+  it('saved() resolves when a queued write fails, so a restart is never held for good', async () => {
+    const store = new MemoryStore();
+    const client = new SyncClient({ orgId: 'org1', streamId: 'p1', actorId: 'lead', deviceId: 'dA', store, transport: new FakeServer().transportFor() });
+    await client.load();
+    store.commit = async () => { throw new Error('disk full'); };
+    const failed = client.append('v1.UnitAdded', unit(1)).catch(() => 'failed');
+    await client.saved();
+    expect(await failed).toBe('failed');
+  });
+
   it('local writes are serialized: two overlapping appends commit in order', async () => {
     const order: string[] = [];
     const store = new MemoryStore();

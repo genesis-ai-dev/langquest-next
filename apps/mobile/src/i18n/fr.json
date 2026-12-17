@@ -900,6 +900,7 @@
       "emailUnavailable": "Cette invitation ne peut plus être envoyée. Créez-en une nouvelle.",
       "emailRetry": "L’invitation n’a pas pu être envoyée. Réessayez.",
       "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou partagez le code ou le lien.",
+      "emailTooMany": "Vous avez envoyé beaucoup d’e-mails d’invitation aujourd’hui. Partagez le code ou le lien, ou réessayez demain.",
       "byEmailHelp": "Envoie l’invitation à son adresse e-mail au lieu de montrer un code.",
       "byNameHelp": "Crée un code avec un nom dessus, pour une personne ou un groupe."
     },
@@ -4068,6 +4069,7 @@
       "studySteps_one": "{{name}} · {{done}} étape sur {{count, number}}",
       "studySteps_many": "{{name}} · {{done}} étapes sur {{count, number}}",
       "studySteps_other": "{{name}} · {{done}} étapes sur {{count, number}}",
+      "noStudyIn": "Pas de guide {{pattern}} en {{language}} pour ce passage",
       "connectForGuides": "Connectez-vous pour charger les guides d’étude.",
       "record": "Enregistrer",
       "yourParts": "Vos parties sont enregistrées, pas encore publiées.",
@@ -4111,6 +4113,7 @@
       "help": {
         "study": "Parcourez le guide d’étude ensemble avant d’enregistrer. Rien n’attend cette étape.",
         "record": "Enregistrez le passage dans votre langue. Autant d’essais que vous voulez.",
+        "askRecord": "Choisissez qui enregistre ce passage. Il le trouvera dans Mon travail.",
         "publish": "Quand toutes les parties sont enregistrées, touchez Terminé : l’équipe peut l’écouter, et elle passe à sa prochaine vérification.",
         "feedback": "Quelqu’un a écouté et a demandé des modifications. Écoutez ce qu’il a dit.",
         "fix": "Enregistrez une nouvelle version avec la modification, ou gardez celle-ci et dites pourquoi.",
@@ -5314,7 +5317,8 @@
       "keptBy": "{{name}} a essayé Nettoyer le {{date}} et a gardé l’enregistrement tel quel.",
       "noisy": "Beaucoup de bruit de fond",
       "noisyLabel": "{{part}} : beaucoup de bruit de fond",
-      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie."
+      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie.",
+      "needsConnection": "Nettoyer demande une connexion la première fois. Réessayez quand vous avez une connexion."
     },
     "quoted": "« {{text}} »",
     "listening": "Écoute… {{time}}",

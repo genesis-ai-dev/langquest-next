@@ -65,3 +65,14 @@ last step, though the manager had written a fix with its cause proven. Now:
   manager wrote no verdict).
 - The card says "No result came back from this try" under a try with no
   result after 4 hours, for a run that a person or GitHub cancelled.
+
+Amended (2026-12-17, Caleb Koster): the watch now stops after 3 tries
+(`PLAN_TRIES`), as this decision's "Reverse if" allowed: exact token counts
+showed plans coming back with no new fact (LAN-295: 7 jobs). On the card
+"After 3 failed fix jobs on one issue, what should happen?" Caleb chose
+"Stop; try again on new facts". A try an admin's instruction started does
+not count. After the third, only a new fact starts a try: the failure comes
+back, a merge check finds a merge did not fix it, or an instruction. The
+card still never ends at "a developer decides": it says "Claude stopped
+after 3 tries", what Claude found and what it needs
+(`2026-12-17-prove-once-before-the-merge.md`).
