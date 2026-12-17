@@ -105,6 +105,19 @@ describe.skipIf(!SERVICE)('a pass against the local database', () => {
     expect((await target.unstored!(orgId, run, [])).size).toBe(0);
   });
 
+  it('never writes a name again for a v2 person who deleted their account here', async () => {
+    const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
+    const target = supabaseTarget(db, memoryFiles());
+    const run = `d${Date.now().toString(36)}`;
+    const [kept, gone] = [`${run}-kept`, `${run}-gone`];
+    // Deleting an account removes its profile and keeps the bare id (_delete_account).
+    const { error } = await db.from('deleted_profile_ids').insert({ profile_id: gone });
+    if (error) throw error;
+    await target.addNames([{ id: kept, name: 'Kept Name' }, { id: gone, name: 'Gone Name' }]);
+    const { data } = await db.from('profiles').select('id, display_name').in('id', [kept, gone]);
+    expect((data ?? []).map((p) => p.id)).toEqual([kept]);
+  });
+
   it('brings a confirmed project over once, then only what changes', async () => {
     const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
     const run = `t${Date.now().toString(36)}`;
