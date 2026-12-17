@@ -12,6 +12,7 @@ from typing import Callable, Dict, List, Optional
 from . import dbp
 from .align import AlignResult, align_audio, letter_count
 from .check import proportion_check
+from .model import CheckpointMismatch
 from .romanize import NORMALIZATION_VERSION, RomanizationError, check_coverage, normalization_id, romanize
 from .text import Unit, parse_text_file, text_sha256, units_from_dbp
 from .timing import build_timing, fcbh_to_segments, segment_dict, sha256_bytes, sha256_file
@@ -243,8 +244,8 @@ def run_book(run: BibleBrainRun, book: str, out_dir: Optional[Path] = None, forc
             continue
         try:
             doc = run.chapter(book, ch)
-        except (dbp.DownloadForbidden, RomanizationError):
-            raise  # applies to the whole fileset / text: stop loudly
+        except (dbp.DownloadForbidden, RomanizationError, CheckpointMismatch):
+            raise  # applies to the whole fileset / text / model: stop loudly
         except dbp.NotAvailable as e:
             if i == 0 and not chapters:
                 log(f"  {book}: not in {run.audio_fileset} ({e}); skipping book")
