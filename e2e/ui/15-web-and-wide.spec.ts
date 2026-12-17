@@ -11,7 +11,7 @@ import {
   back, button, byId, expect, expectToast, field, languageArrived, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
   type AccountKey, type UiWorld
 } from './support';
-import { browserStateFor } from './fixture';
+import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
 import { expectParts } from './06-recording-helpers';
 import { addNote, caughtUp, deviceAs, openRecord, openSync, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
@@ -57,12 +57,17 @@ async function openFromMyWork(page: Page, label: string): Promise<void> {
 /**
  * Signed in as `who` without a seeding script: the session is put in once
  * and the page loaded again, so a sign-out that clears the browser and
- * reloads finds it gone (openAs seeds on every load).
+ * reloads finds it gone (openAs seeds on every load). The session is a fresh
+ * sign-in of its own: signing out ends it on the server, and the database
+ * then refuses it at once (decision 118, amended), so the world's session,
+ * which the file's later tests open with, must not be the one that ends
+ * (LAN-509: WEB-020's sign-out left WEB-021 on Join your team).
  */
 async function openAsOnce(page: Page, w: UiWorld, who: AccountKey): Promise<void> {
+  const { session } = await signIn(w, who);
   await page.goto('/');
   await page.waitForLoadState('domcontentloaded');
-  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who));
+  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who, 'A', session));
   await page.goto('/');
   await waitForApp(page);
 }
