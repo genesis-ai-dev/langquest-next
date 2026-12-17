@@ -92,7 +92,7 @@ export type Message =
    * a phone that never asked the source, a newcomer let in offline, stops waiting for files no teammate can bring.
    * An older phone ignores it.
    */
-  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][] }
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][]; sizes?: number[] }
   /**
    * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
    * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
@@ -134,8 +134,12 @@ export type Message =
    * `shared`, also from 2026-11-24 and only to a phone whose Hello names `copy-shared` (review item 9): the rows of
    * what other organizations share that the sender keeps for the Bibles this language reads (`library-shared:material`,
    * other organizations' shared sources in the team's languages), as a JSON list.
+   *
+   * `sizes`, from 2026-12-11 and only to a phone whose Hello names `doc-sizes` (docs/offline-content-plan.md section 6):
+   * for the item whose head is `hash`, each document below it that the sender holds, with its size by type and what the
+   * sender holds of its files, as a JSON list (`docSizesText`). What a download's list from a teammate's phone says.
    */
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string }
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared' | 'sizes'; stream?: string; after?: string; hash?: string; lang?: string }
   /**
    * `seq`, from 2026-11-24 and only on a `rows` part: the seq of the sender's checkpoint those rows belong to, so a
    * newcomer resumes a fill only from a teammate whose checkpoint its copy came from (review item 4). An older phone
@@ -257,11 +261,13 @@ function read(t: string, o: Raw): Message | null | undefined {
       return typeof text === 'string' && isId(kid) && isSig(sig) ? { t, text, kid, sig } : null;
     }
     case 'lib-held': {
-      const { files, more, refused } = o;
+      const { files, more, refused, sizes } = o;
       if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_HOLDINGS_MESSAGE_FILES || !files.every((f) => isHash(f))) return null;
       const isRefusal = (r: unknown) => Array.isArray(r) && r.length === 2 && isHash(r[0]) && isCount(r[1]);
       if (!optionalIs(refused, (r) => Array.isArray(r) && r.length <= NEARBY_LINKS_REFUSED_MAX && r.every(isRefusal))) return null;
-      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined) };
+      // One size a file, 0 where the sender does not know it (`lib-held-sizes`, 2026-12-16).
+      if (!optionalIs(sizes, (s) => Array.isArray(s) && s.length === files.length && s.every(isCount))) return null;
+      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined), ...optional('sizes', sizes as number[] | undefined) };
     }
     case 'units-held': {
       const { units, more } = o;
@@ -322,7 +328,7 @@ function read(t: string, o: Raw): Message | null | undefined {
     }
     case 'copy-ask': {
       const { part, stream, after, hash, lang } = o;
-      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
+      if (!isOneOf(part, ['state', 'rows', 'names', 'doc', 'held', 'labels', 'shared', 'sizes'] as const) || !optionalIs(stream, isText) || !optionalIs(after, isText) || !optionalIs(hash, isHash)) return null;
       if (!optionalIs(lang, isLang)) return null;
       return {
         t, part, ...optional('stream', stream as string | undefined), ...optional('after', after as string | undefined), ...optional('hash', hash as string | undefined),

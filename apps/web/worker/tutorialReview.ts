@@ -3,7 +3,7 @@ import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
 import { serviceClient, type Env } from './env';
-import { fileSuggestion } from './fileSuggestion';
+import { fileProblems, fileSuggestion } from './fileSuggestion';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -201,6 +201,8 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     reviewed: async (review) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
       if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
+      // Each new problem that waits on a person gets its Linear issue now, for its card; when Linear fails, the comments job files it at night.
+      await fileProblems(serviceClient(env), env.LINEAR_API_KEY).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
       return data;
     },
     fixes: async (limit) => {
@@ -211,6 +213,8 @@ export function reviewDeps(env: Env, verify: ReviewDeps['verify']): ReviewDeps {
     fixed: async (u, runUrl) => {
       const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
       if (error) throw new Error(`ops_tutorial_fixed: ${error.message}`);
+      // A change Claude could not make waits on a person: its problem gets its Linear issue now, as a new one does.
+      if (data === 'ok' && u.state === 'failed' && !u.app) await fileProblems(serviceClient(env), env.LINEAR_API_KEY, 3).catch((e: unknown) => console.error(`tutorial problems to Linear: ${e instanceof Error ? e.name : 'unknown'}`));
       if (data !== 'ok' || !u.app) return data as string;
       // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
       const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });

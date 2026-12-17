@@ -23,7 +23,7 @@ export class PlayWait {
     this.last = now;
   }, TICK_MS);
 
-  /** Getting the server's link to a file this device does not have. */
+  /** Getting a file this device does not have from the server: its link, or on an iPhone the whole file (useClip.ts `WHOLE_BEFORE_PLAY`). */
   async link<T>(job: Promise<T>): Promise<T> {
     const started = Date.now();
     this.streamed = true;

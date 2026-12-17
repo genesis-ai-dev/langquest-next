@@ -7,6 +7,7 @@ import { isMoreOpen, type License } from './license';
 import {
   clusterName, languageInfo, languageRemoval, orgLicense, orgName, orgRemoval, type LanguageTarget, type OrgEventType, type OrgState
 } from './org';
+import { contentTypeSwitches } from './references';
 import { sharedKeyTerm } from './sharedKeyTerms';
 
 /**
@@ -207,6 +208,16 @@ export function pinLibraryVersion(org: LibraryOrg, c: { itemId: string; kind: Li
 /** Recommend a library item to every language, or stop (decision 62). */
 export function recommendReference(org: Pick<OrgState, 'recommendations'> | null, itemId: string, recommended: boolean): OrgEventSpec<'v1.ReferenceRecommended'>[] {
   return (org?.recommendations[itemId]?.value === true) === recommended ? [] : [spec('v1.ReferenceRecommended', { itemId, recommended })];
+}
+
+/**
+ * Offer a type of reference material to the organization's phones, or stop
+ * (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md).
+ * Nothing when the organization already says so, or for a type this build does not know.
+ */
+export function offerContentType(org: Pick<OrgState, 'contentTypes'> | null, type: string, offered: boolean): OrgEventSpec<'v1.OrgContentTypeOffered'>[] {
+  const now = contentTypeSwitches(org, null).find((s) => s.id === type);
+  return !now || now.organization === offered ? [] : [spec('v1.OrgContentTypeOffered', { type, offered })];
 }
 
 // ---- shared key words (docs/decisions/2026-11-30-shared-key-words.md) ------------------------

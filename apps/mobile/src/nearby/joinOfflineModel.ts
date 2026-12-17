@@ -152,8 +152,8 @@ export type JoinStage =
   /** Asked; the two pictures to compare while the inviter decides. */
   | { t: 'asked'; pictures: [number, number] | null }
   /**
-   * Let in: the starting copy comes. `parts`: anything that moved on the link, counted as the copy
-   * comes. `rest`: the copy is whole, and the newest work and the guides' files follow on the same
+   * Let in: the starting copy comes. `parts`: the parts of it taken, as the inviter's screen counts
+   * those sent (`copyTaken`, 2026-12-16). `rest`: the copy is whole, and the newest work and the guides' files follow on the same
    * link (`join-exchange`); `files`, the files taken on it so far (`joinFilesGot`), the count the
    * inviter's screen shows as sent (2026-12-03). `ready`: backups of teammates' recordings are next, so
    * what the person needs to start is here, and the screen offers to start now (2026-12-09).
@@ -188,7 +188,7 @@ export type JoinAction =
    * Something moved on the link: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it;
    * `ready`, backups began (`files.backupsBegan`).
    */
-  | { t: 'part'; rest: boolean; files: number; ready?: boolean }
+  | { t: 'part'; parts: number; rest: boolean; files: number; ready?: boolean }
   /** `guideFilesCame`: the session that ended said guide pictures and audio came (`joinGuideFilesCame`). */
   | { t: 'copied'; whole: boolean; guideFilesCame?: boolean }
   /** The server answered while the copy is left to finish: the person is set, and the server fills in the rest. */
@@ -224,7 +224,9 @@ export function joinReducer(s: JoinStage, a: JoinAction): JoinStage {
       return { t: 'copying', parts: 0, rest: false, files: 0 };
     case 'part': {
       if (s.t !== 'copying') return s;
-      if (!a.rest && !s.rest) return { ...s, parts: s.parts + 1 };
+      // The parts taken, as the inviter's screen counts those sent (2026-12-16): before, every message on the link
+      // counted, this phone's own asks too, and the two screens never agreed. Never back.
+      if (!a.rest && !s.rest) return a.parts > s.parts ? { ...s, parts: a.parts } : s;
       // After the copy only the files are counted: the same screen when none came, since the session reports every message.
       const files = Math.max(s.files, a.files);
       const ready = s.ready === true || a.ready === true;
