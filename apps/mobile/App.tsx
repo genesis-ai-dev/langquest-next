@@ -23,7 +23,6 @@ import * as MapScreens from './src/screens/map';
 import * as Onboarding from './src/screens/onboarding';
 import * as Passage from './src/screens/passage';
 import * as Review from './src/screens/review';
-import * as Ready from './src/screens/getReady';
 import * as Study from './src/screens/study';
 import * as Translate from './src/screens/translate';
 import * as Work from './src/screens/work';
@@ -68,6 +67,7 @@ const loadOrg = () => import('./src/screens/org');
 const loadReference = () => import('./src/screens/reference');
 const loadReports = () => import('./src/screens/reports');
 const loadSources = () => import('./src/screens/sources');
+const loadGetReady = () => import('./src/screens/getReady');
 const loadGlobalViewer = () => import('./src/screens/globalViewer');
 const loadGuideEditor = () => import('./src/screens/guideEditor');
 const loadNearby = () => import('./src/screens/nearby');
@@ -100,7 +100,7 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   reference_bibles: lazyScreen(loadReference, 'ReferenceBibles'), reference_source: lazyScreen(loadReference, 'ReferenceSource'), reference_guides: lazyScreen(loadReference, 'ReferenceGuides'),
   reference_coverage: lazyScreen(loadReference, 'ReferenceCoverage'), passage_reference: lazyScreen(loadReference, 'PassageReference'),
   bible_explore: lazyScreen(loadSources, 'BibleExplore'),
-  get_ready: Ready.GetReady,
+  get_ready: lazyScreen(loadGetReady, 'GetReady'),
   global_viewer: lazyScreen(loadGlobalViewer, 'GlobalViewer'),
   share_nearby: lazyScreen(loadNearby, 'ShareNearby'),
   let_someone_in: lazyScreen(loadNearby, 'LetSomeoneIn'),
