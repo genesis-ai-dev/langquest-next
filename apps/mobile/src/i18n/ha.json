@@ -3680,7 +3680,10 @@
       "lowResMap": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma.",
       "lowResFilm": "Ƙananan kwafe, don tattalin data. Wannan fim ba shi da ƙaramin kwafi tukuna.",
       "lowResMapFilm": "Ƙananan kwafe, don tattalin data. Taɓa taswirar don buɗe ta a cikakken girma. Wannan fim ba shi da ƙaramin kwafi tukuna.",
-      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar."
+      "openFullSizeHelp": "Yana buɗe taswirar a cikakken girma, a wajen manhajar.",
+      "zoomOpen": "Buɗe {{title}} a cikakken allo",
+      "zoomOpenHelp": "Yana buɗe hoton a cikakken allo. Matse da yatsu biyu don girmamawa. Taɓa sau biyu don girmama ko ƙanƙanta.",
+      "zoomCloseHelp": "Yana rufe hoton."
     },
     "glossary": {
       "sub": "Ƙamus · {{source}}",
@@ -3940,6 +3943,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "noStudyIn": "Babu jagorar {{pattern}} a {{language}} don wannan nassi",
       "connectForGuides": "Ku haɗa intanet don loda jagororin nazari.",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
@@ -3983,6 +3987,7 @@
       "help": {
         "study": "Ku bi jagorar nazari tare kafin ku naɗa. Babu abin da ke jiran sa.",
         "record": "Ku naɗa nassin a harshenku. Ku gwada sau nawa kuke so.",
+        "askRecord": "Zaɓi wanda zai naɗa wannan nassi. Zai same shi a Aikina nasa.",
         "publish": "Idan an naɗa kowane sashe, taɓa An gama: tawagar za ta iya jin sa, kuma zai tafi dubawarsa ta gaba.",
         "feedback": "Wani ya saurara kuma ya nemi gyara. Ku ji abin da ya faɗa.",
         "fix": "Ku naɗa sabuwar siga da gyaran, ko ku bar wannan ku faɗi dalili.",
@@ -4797,8 +4802,10 @@
       "downloadButton": "Sauke",
       "downloadButtonSize": "Sauke · {{size}}",
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
-      "keepWhat_one": "Naɗe-naɗen nassi {{count, number}}",
-      "keepWhat_other": "Naɗe-naɗen nassosi {{count, number}}",
+      "keepWhat_one": "Naɗe-naɗen ƙungiyarka na nassi {{count, number}}",
+      "keepWhat_other": "Naɗe-naɗen ƙungiyarka na nassosi {{count, number}}",
+      "keepButton": "Ajiye don amfani ba intanet",
+      "keptToast": "An ajiye {{name}} don amfani ba intanet. Sababbin naɗe-naɗe suna zuwa yayin da ake yin su.",
       "keepRoom": "Wannan na'ura tana da wuri na {{room}}.",
       "keepSizeUnknown": "Ba a iya lissafa girmansu yanzu ba.",
       "keepHereAlready": "Naɗe-naɗensu suna kan wannan na'ura tuni.",
@@ -5140,7 +5147,8 @@
       "keptBy": "{{name}} ya gwada Tsaftace a ranar {{date}} kuma ya bar rikodin yadda yake.",
       "noisy": "Hayaniyar baya da yawa",
       "noisyLabel": "{{part}}: hayaniyar baya da yawa",
-      "noisyHelp": "Wannan sashe yana da hayaniyar baya da yawa. Taɓa don ganinta da kuma tsaftace sashen."
+      "noisyHelp": "Wannan sashe yana da hayaniyar baya da yawa. Taɓa don ganinta da kuma tsaftace sashen.",
+      "needsConnection": "Tsaftace yana buƙatar intanet a karon farko. Sake gwadawa idan kana da intanet."
     },
     "quoted": "“{{text}}”",
     "listening": "Ana saurara… {{time}}",
@@ -8658,7 +8666,14 @@
     "needsConnection": "Yana buƙatar haɗi",
     "here": "A kan wannan na'ura",
     "unknown": "Ba a san girmansa ba tukuna",
+    "about": "Kusan {{size}}",
+    "each": {
+      "show": "Nuna kowanne",
+      "hide": "Ɓoye kowanne",
+      "help": "Yana nuna kowanne da girmansa da maɓallinsa, ko ya tara su ƙarƙashin jimillar."
+    },
     "switchHelp": "Yana haɗa {{name}} a cikin saukewa, ko ya bar shi. Wannan na'ura tana tuna zaɓinka.",
+    "allOff": "Saukewarka ta gaba ma za ta fara da duk waɗannan a kashe, kuma sassan da kake aiki a kansu suna saukewa da rikodinsu kawai.",
     "change": {
       "button": "Abin da ya ƙunsa",
       "help": "Yana buɗe jerin abin da waɗannan sassan suke ajiyewa a kan wannan na'ura, don ƙarawa ko cirewa.",

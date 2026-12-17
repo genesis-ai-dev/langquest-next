@@ -22,9 +22,9 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
-import { sentences, withStudy, type KeptOffline } from './offlineText';
+import { noMaterial, sentences, withStudy, type KeptOffline } from './offlineText';
 import { useKeptCountOf } from './useKeptOffline';
-import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
+import { fillBanner, groupButtonSize, groupSpoken, keepConfirm, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceOf } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
@@ -95,7 +95,8 @@ function useKeepToggle(ctx: Ctx, unitId: string, u: KeptOffline | 'checking', of
     return {
       help: t('offline.stopKeepingHelp'),
       onPress: () => {
-        if (languageId) { forgetChoiceFor(orgId, languageId, [unitId]); askToFree(orgId, languageId); }
+        // Nothing is freed at the tap: its audio goes when the device needs room, as the toast says (Carl, 2026-12-16).
+        if (languageId) forgetChoiceFor(orgId, languageId, [unitId]);
         void ctx.language.blobs.keepOffline(unitId, false);
         ctx.toast(t('offline.toast.notKept'));
       }
@@ -153,10 +154,7 @@ export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: strin
   );
 }
 
-const NOT_KEPT: KeptOffline = {
-  reason: null, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false,
-  refHere: 0, refTotal: 0, refUnknown: false
-};
+const NOT_KEPT: KeptOffline = { reason: null, audio: 0, here: 0, toFetch: 0, bytesToFetch: 0, notSent: 0, ready: false, ...noMaterial() };
 
 /**
  * The top of a passage: whether its audio is on this device, and the
@@ -230,22 +228,23 @@ function RemoveSheet(props: { name: string; stay: number; visible: boolean; onCl
  * section 2), and the room there is, with Download and Cancel (Carl,
  * 2026-11-25). The recordings' size is asked again at the tap, as before, so
  * it is the size now; the button says the recordings and what is switched on
- * together.
+ * together. Where nothing would come now it says "Keep for offline", and
+ * `onKeep` is told no download follows (`keepConfirm`).
  */
 function KeepSheet(props: {
   ask: KeepAsk | null; rows: readonly ListRow[] | null; onToggle: (type: ContentTypeId, itemId: string | undefined, on: boolean) => void;
-  visible: boolean; onClose: () => void; onKeep: () => void;
+  visible: boolean; onClose: () => void; onKeep: (download: boolean) => void;
 }) {
   const ask = props.ask;
-  const extra = props.rows ? listTotal(props.rows).bytes : 0;
-  const total = (ask?.bytes ?? 0) + extra;
+  const extra = props.rows ? listTotal(props.rows) : null;
+  const total = (ask?.bytes ?? 0) + (extra?.bytes ?? 0);
   const room = useRoom(ask?.room ?? null);
-  const confirm = ask && extra > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(total) }) : ask?.confirm ?? '';
+  const button = ask ? keepConfirm(ask, extra) : null;
   return (
     <Sheet visible={props.visible} title={ask?.title ?? ''} onClose={props.onClose}
-      footer={ask ? (
+      footer={ask && button ? (
         <View style={{ gap: space.sm }}>
-          <PrimaryBtn label={confirm} icon="download" onPress={() => { props.onClose(); props.onKeep(); }} help={ask.help} />
+          <PrimaryBtn label={button.label} icon="download" onPress={() => { props.onClose(); props.onKeep(button.download); }} help={ask.help} />
           <GhostBtn label={t('common.cancel')} onPress={props.onClose} full help={t('offline.group.keepCancelHelp')} />
         </View>
       ) : undefined}>
@@ -257,8 +256,9 @@ function KeepSheet(props: {
           </View>
           {ask.lines.map((line) => <Text key={line} style={txt.body}>{line}</Text>)}
           <Text style={txt.label}>{t('contentList.title')}</Text>
-          <ContentRows testID="keep-list" rows={props.rows} onToggle={props.onToggle} />
-          <RoomLine bytes={total} room={room} />
+          <ContentRows testID="keep-list" rows={props.rows} onToggle={props.onToggle} remembers />
+          {/* Nothing comes now: there is no share of the room to say. */}
+          {button?.download === false ? null : <RoomLine bytes={total} room={room} />}
         </>
       ) : null}
     </Sheet>
@@ -372,7 +372,8 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
  * 2026-11-23: the line over them said little the header and the buttons did
  * not) but the title of their card, "Offline storage", so someone always
  * online can see they need none of it (Carl, 2026-12-02): "Download", with
- * the size of the recordings to come once it is known, asks first in a
+ * the size its sheet's Download says (the recordings to come and what the
+ * list includes) once both are known (Carl, 2026-12-15), asks first in a
  * sheet that says how much data will come, and its Download there
  * downloads the passages not kept yet for offline (LAN-316; Carl,
  * 2026-11-25). Once asked for, how many of their files are here takes
@@ -398,7 +399,7 @@ export function GroupOfflineBar(props: {
 }) {
   const { look, remove, progress } = props.group;
   const testID = props.testID ?? 'group-offline';
-  const { server, download, later, sheets } = useGroupDownload(props.ctx, props.group, props.name, testID);
+  const { server, download, later, sheets, extra } = useGroupDownload(props.ctx, props.group, props.name, testID, true);
   const [removing, setRemoving] = useState(false);
   // A kept book's list: what the passages the person chose take along, to add to or remove from.
   const [changing, setChanging] = useState(false);
@@ -418,9 +419,11 @@ export function GroupOfflineBar(props: {
   const [width, setWidth] = useState(0);
   if (props.group.count === 0) return null;
   // "Download", never "Download the rest": the header says how much is here, and beside "Stop keeping" the longer words
-  // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23).
+  // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23). Its size is the sheet's
+  // Download's: the recordings and what the list includes (Carl, 2026-12-15).
+  const size = groupButtonSize(look, extra);
   const label = later ? t('offline.bookDownload.getWhenPossible')
-    : look.size ? t('offline.group.downloadButtonSize', { size: look.size }) : t('offline.group.downloadButton');
+    : size ? t('offline.group.downloadButtonSize', { size }) : t('offline.group.downloadButton');
   const teammate = props.teammate;
   // While it runs the bar is always there to open the sheet again, counting before there is anything to count.
   const lead = server ? (progress || server.state.running ? <GroupProgress progress={progress ?? 'checking'} tone={look.tone} testID={`${testID}-progress`} onPress={server.open} /> : null)
@@ -463,15 +466,18 @@ type TeammateOffer = { label: string; help: string; onPress: () => void };
  * sheet to follow it and no "Get when possible", as a book's did before 2026-12-01). A download that can run asks first,
  * in the size sheet; offline with nobody to bring it now, it is kept and comes later; one that cannot run says why.
  * The list of what the passages can take along is worked out from the first tap on, so a map of many books and sections
- * asks nothing until one is tapped.
+ * asks nothing until one is tapped; a book's screen, one book, works it out with the size (`atOnce`), so its button says
+ * what the sheet's Download will (Carl, 2026-12-15).
  */
-function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: string): {
+function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: string, atOnce = false): {
   server: ServerDownloadView | null;
   /** The download's tap: the size sheet, "Get when possible", or why it cannot run now. Null where nothing is to download. */
   download: (() => void) | null;
   /** Offline with nobody to deliver it now: a tap keeps it, and it comes when a teammate who has it is near, or online. */
   later: boolean;
   sheets: ReactNode;
+  /** What the list includes under the choice the sheet starts from (`listTotal`): null until it is worked out. */
+  extra: { bytes: number; atLeast: boolean } | null;
 } {
   const { look, onPress, via } = group;
   // The download from the server under way for this book or section, or its result: its line and its sheet (docs/book-download-plan.md).
@@ -487,7 +493,10 @@ function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: str
   // What the passages can take along, by type, and this person's choice of it: the sheet starts from the choice this
   // phone remembers for the language, and Download remembers the one made (docs/offline-content-plan.md section 2).
   const content = useContentChoice(ctx);
-  const list = useListChoice(ctx, group.toKeep, tapped, content.remembered);
+  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
+  const later = via === 'later' && look.blocked === null;
+  // At once only where the button says a size: a download offered and sized, which no sheet asks first offline.
+  const list = useListChoice(ctx, group.toKeep, tapped || (atOnce && look.bytes !== null && !later), content.remembered);
   // The sheet opens at once from the size the button shows, and says the size and room asked again when they come (Carl,
   // 2026-12-02: while his own passages came down the tap took seconds to answer).
   const ask = () => {
@@ -502,20 +511,24 @@ function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: str
     void asked.fresh.then((fresh) => { if (asking.current === id) setKeeping((shown) => keepShownAfter(shown, atOnce, fresh)); })
       .finally(() => { if (!atOnce) pending.current = false; });
   };
-  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
-  const later = via === 'later' && look.blocked === null;
   const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (later ? () => group.getWhenPossible(name) : look.tap === 'keep' ? ask : onPress) : null;
   const sheets = (
     <>
       <KeepSheet ask={keeping?.ask ?? null} rows={list.rows} onToggle={list.toggle} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
-        onKeep={() => { content.remember(list.choice); group.startDownload(name, list.choice); list.reset(); }} />
+        onKeep={(download) => {
+          content.remember(list.choice);
+          // Nothing to fetch now: kept, so their recordings come as they are made, with no download to follow.
+          if (download) group.startDownload(name, list.choice);
+          else { group.keep(list.choice); ctx.toast(t('offline.group.keptToast', { name })); }
+          list.reset();
+        }} />
       {server ? (
         <DownloadSheet visible={server.sheet} what={name} words={server.words} state={server.state} parts={server.parts}
           onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />
       ) : null}
     </>
   );
-  return { server, download, later, sheets };
+  return { server, download, later, sheets, extra: list.rows ? listTotal(list.rows) : null };
 }
 
 /**

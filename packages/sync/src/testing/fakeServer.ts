@@ -1,4 +1,8 @@
-import { CLIENT_PROTOCOL_VERSION, decodeHlc, emptyLanguageState, entityKeyOf, foldLanguage, idAuthor, isHlc, LINES_VERSION, REDUCER_VERSION, takeSnapshot, type AnyEvent, type PassageLine, type Snapshot } from '@langquest-next/core';
+import {
+  applyOrgEvent, CLIENT_PROTOCOL_VERSION, decodeHlc, emptyLanguageState, emptyOrgState, entityKeyOf, foldLanguage, idAuthor, isHlc, languageOfOrgEvent,
+  LINES_VERSION, mayGrantRole, mayReadLanguage, ORG_STREAM, privilegeAllows, privilegeFor, privilegesFor, REDUCER_VERSION, takeSnapshot,
+  type AnyEvent, type OrgState, type PassageLine, type Snapshot
+} from '@langquest-next/core';
 import { parseBatchManifest } from '@langquest-next/core/nearby';
 import { cutLanguage, languageLinesOf, type ServerCut } from '../serverCut';
 import type { AppendResult, KeptRecord, RelayAnswer, RelayBatch, RowCursor, Transport } from '../types';
@@ -87,6 +91,29 @@ export class FakeServer {
   chunkCalls = 0;
   authorize: (e: AnyEvent) => string | null = () => null;
   /**
+   * The server's own rules on who writes and reads, as core mirrors them (`privilegeFor`,
+   * `privilegesFor`, `mayReadLanguage`, `mayGrantRole`): from the organization stream this server
+   * holds, an event its author may not emit is refused `may not emit <type>`, or `not a member`
+   * when they cannot read the stream; a language's events wait for the organization to list it
+   * (`language not listed yet`); the organization's first events are its creator's (the
+   * bootstrap); and a read by someone who cannot read the stream raises `not a member`, as
+   * `pull_events` and `get_snapshot` do. Only a transport made for a caller (`transportFor(actorId)`)
+   * is held to the reads and to `actorId does not match caller`. Off, it accepts everything, as
+   * before; `authorize` applies either way.
+   */
+  rules = false;
+  /** Each organization as its stream folds here: what `rules` reads. */
+  private readonly orgs = new Map<string, OrgState>();
+  /** Authors of each organization's stream, for the bootstrap's "nobody else has written". */
+  private readonly orgAuthors = new Map<string, Set<string>>();
+  /** Reads refused as not a member, by `rules`. */
+  notMemberReads = 0;
+
+  /** The organization as this server folds its stream. */
+  orgState(orgId: string): OrgState {
+    return this.orgs.get(orgId) ?? emptyOrgState();
+  }
+  /**
    * The pass cuts each snapshot by passage and writes every passage's line
    * (decisions.md 147), as the server does from then on. Off, the server is
    * one from before: phones download the whole snapshot in pieces.
@@ -106,7 +133,11 @@ export class FakeServer {
   /** The head call fails as a server error (a statement timeout, say), not as no connection. */
   headError: string | null = null;
 
-  transportFor(): Transport {
+  transportFor(caller?: string): Transport {
+    const read = (orgId: string, streamId: string) => {
+      this.reach();
+      this.mayRead(caller, orgId, streamId);
+    };
     return {
       append: async (events) => {
         if (this.offline) throw new OfflineError('offline');
@@ -116,7 +147,9 @@ export class FakeServer {
         if (this.appendCalls > this.failAfterCalls) throw new Error('fetch failed');
         if (events.length > this.maxBatch) throw new Error('57014: statement timeout');
         const before = this.log.length;
-        const results = events.map((e) => this.accept(e));
+        const results = events.map((e): AppendResult => (this.rules && caller !== undefined && e.actorId !== caller
+          ? { id: e.id, accepted: false, serverSeq: null, reason: 'actorId does not match caller' }
+          : this.accept(e)));
         if (this.log.length > before) {
           const fresh = this.log.slice(before);
           for (const listener of this.appended) listener(fresh);
@@ -124,16 +157,14 @@ export class FakeServer {
         return results;
       },
       snapshotMeta: async (orgId, streamId, reducerVersion) => {
-        if (this.offline) throw new OfflineError('offline');
-        if (this.refuse) throw new NotAuthorizedError(this.refuse);
+        read(orgId, streamId);
         const s = this.snapshots.get(`${orgId}/${streamId}`);
         if (!s || s.reducerVersion !== reducerVersion) return null;
         const text = this.textOf(s);
         return { serverSeq: s.serverSeq, chunks: Math.max(1, Math.ceil(text.length / this.chunkChars)), bytes: text.length };
       },
       snapshotChunk: async (orgId, streamId, reducerVersion, serverSeq, index) => {
-        if (this.offline) throw new OfflineError('offline');
-        if (this.refuse) throw new NotAuthorizedError(this.refuse);
+        read(orgId, streamId);
         this.chunkCalls += 1;
         if (this.chunkCalls > this.failChunkAfter) throw new OfflineError('fetch failed');
         const key = `${orgId}/${streamId}`;
@@ -144,7 +175,7 @@ export class FakeServer {
         return text.slice(index * this.chunkChars, (index + 1) * this.chunkChars);
       },
       snapshotHead: async (orgId, streamId, reducerVersion, linesVersion, withShared = true) => {
-        this.reach();
+        read(orgId, streamId);
         this.headCalls += 1;
         if (this.headError) throw new ServerError(this.headError, '57014');
         const s = this.snapshots.get(`${orgId}/${streamId}`);
@@ -159,7 +190,7 @@ export class FakeServer {
         };
       },
       snapshotRows: async (orgId, streamId, reducerVersion, minSeq, unitIds, after, limit) => {
-        this.reach();
+        read(orgId, streamId);
         this.rowsCalls += 1;
         if (this.rowsCalls > this.failRowsAfter) throw new OfflineError('fetch failed');
         const key = `${orgId}/${streamId}`;
@@ -179,7 +210,7 @@ export class FakeServer {
         };
       },
       snapshotPassages: async (orgId, streamId, reducerVersion, items) => {
-        this.reach();
+        read(orgId, streamId);
         this.passageCalls += 1;
         const s = this.snapshots.get(`${orgId}/${streamId}`);
         const cut = s && s.reducerVersion === reducerVersion ? this.cuts.get(s) : undefined;
@@ -191,12 +222,13 @@ export class FakeServer {
         if (this.offline) throw new OfflineError('offline');
         if (this.refuse) throw new NotAuthorizedError(this.refuse);
         if (this.minClientVersion > CLIENT_PROTOCOL_VERSION) throw new ClientTooOldError('client too old');
+        this.mayRead(caller, orgId, streamId);
         this.pullCalls += 1;
         // Seqs in a stream run 1, 2, 3, ... so the event after `after` is at index `after`.
         return (this.byStream.get(`${orgId}/${streamId}`) ?? []).slice(after, after + limit);
       },
       knownEvents: async (orgId, streamId, ids) => {
-        this.reach();
+        read(orgId, streamId);
         this.knownEventsCalls += 1;
         if (this.knownEventsBehind) return null;
         if (ids.length > 500) throw new ServerError('too many ids', '22023');
@@ -206,7 +238,7 @@ export class FakeServer {
         });
       },
       attest: async (orgId, streamId, afterSeq) => {
-        this.reach();
+        read(orgId, streamId);
         this.attestCalls += 1;
         return this.attester ? this.attester(orgId, streamId, (this.byStream.get(`${orgId}/${streamId}`) ?? []).slice(afterSeq, afterSeq + 200)) : null;
       },
@@ -236,6 +268,38 @@ export class FakeServer {
   private reach(): void {
     if (this.offline) throw new OfflineError('offline');
     if (this.refuse) throw new NotAuthorizedError(this.refuse);
+  }
+
+  /** A read by someone who cannot read the stream raises, as `pull_events` does (`rules`, a transport made for a caller). */
+  private mayRead(caller: string | undefined, orgId: string, streamId: string): void {
+    if (!this.rules || caller === undefined || mayReadLanguage(this.orgState(orgId), caller, streamId)) return;
+    this.notMemberReads += 1;
+    throw new NotAuthorizedError('not a member');
+  }
+
+  /**
+   * Why `append_events` refuses this event under `rules`, or null: may_emit (with the
+   * organization's bootstrap and `_grant_refusal`), then a language not listed yet.
+   */
+  private permit(e: AnyEvent): string | null {
+    if (!this.rules || e.actorId === 'service') return null;
+    const org = this.orgState(e.orgId);
+    if (e.streamId === ORG_STREAM) {
+      if (privilegeAllows(privilegeFor(e), privilegesFor(org, e.actorId, languageOfOrgEvent(e)))) {
+        if (e.type === 'v1.MemberAdded' && !mayGrantRole(org, e.actorId, e.payload.roleId, e.payload.scope)) return `may not emit ${e.type}: nobody grants more than they hold`;
+        return null;
+      }
+      // The organization's creation: until anyone is a member, and while nobody else has written to it.
+      const nobody = Object.keys(org.members).length === 0 && [...(this.orgAuthors.get(e.orgId) ?? [])].every((a) => a === e.actorId);
+      if (nobody && (e.type === 'v1.OrgCreated' || e.type === 'v1.RoleDefined'
+        || (e.type === 'v1.MemberAdded' && e.payload.profileId === e.actorId && e.payload.scope.level === 'org'))) return null;
+      return mayReadLanguage(org, e.actorId, ORG_STREAM) ? `may not emit ${e.type}` : 'not a member';
+    }
+    if (!privilegeAllows(privilegeFor(e), privilegesFor(org, e.actorId, e.streamId))) {
+      return mayReadLanguage(org, e.actorId, e.streamId) ? `may not emit ${e.type}` : 'not a member';
+    }
+    if (!org.languages[e.streamId]?.added) return 'language not listed yet';
+    return null;
   }
 
   /**
@@ -283,6 +347,34 @@ export class FakeServer {
       id: `blob:${hash}:${this.serviceCount}`, type: 'v1.BlobStored', orgId, streamId, actorId: 'service', deviceId: 'storage',
       hlc: `${String(this.now()).padStart(15, '0')}:${String(this.serviceCount % 1_000_000).padStart(6, '0')}:storage`,
       payload: { hash, size }, serverSeq: seq
+    } as AnyEvent;
+    this.record(event);
+    for (const listener of this.appended) listener([event]);
+    return event;
+  }
+
+  /**
+   * What the reconciler does when a stored file's bytes are gone or wrong: the server no longer
+   * holds it, and `v1.BlobInvalidated` tells every phone, so one that holds the file sends it again.
+   */
+  invalidateBlob(orgId: string, streamId: string, hash: string, reason = 'gone'): AnyEvent {
+    this.blobs.delete(hash);
+    return this.appendAsServer(orgId, streamId, `blobinvalid:${hash}`, 'v1.BlobInvalidated', { hash, reason });
+  }
+
+  /**
+   * An event the server writes itself, as `service` (`_append_event_as`): a redeemed pass's
+   * `invitemember:` membership, the reconciler's verdicts. Its id is `idPrefix` and a count.
+   */
+  appendAsServer(orgId: string, streamId: string, idPrefix: string, type: AnyEvent['type'], payload: unknown): AnyEvent {
+    const key = `${orgId}/${streamId}`;
+    const seq = (this.seqs.get(key) ?? 0) + 1;
+    this.seqs.set(key, seq);
+    this.serviceCount += 1;
+    const event = {
+      id: `${idPrefix}:${this.serviceCount}`, type, orgId, streamId, actorId: 'service', deviceId: 'server',
+      hlc: `${String(this.now()).padStart(15, '0')}:${String(this.serviceCount % 1_000_000).padStart(6, '0')}:server`,
+      payload, serverSeq: seq
     } as AnyEvent;
     this.record(event);
     for (const listener of this.appended) listener([event]);
@@ -361,7 +453,7 @@ export class FakeServer {
     if (existing) return { id: e.id, accepted: true, serverSeq: existing.serverSeq!, reason: 'duplicate' };
     // `append_events`' rule on bound ids: nobody else may take an id that names its author.
     if (!isUnboundOrAuthors(e)) return { id: e.id, accepted: false, serverSeq: null, reason: 'malformed envelope: id names someone else' };
-    const reason = this.authorize(e);
+    const reason = this.permit(e) ?? this.authorize(e);
     if (reason) return { id: e.id, accepted: false, serverSeq: null, reason };
     const key = `${e.orgId}/${e.streamId}`;
     const seq = (this.seqs.get(key) ?? 0) + 1;
@@ -371,6 +463,12 @@ export class FakeServer {
   }
 
   private record(e: AnyEvent): void {
+    if (e.streamId === ORG_STREAM) {
+      this.orgs.set(e.orgId, applyOrgEvent(this.orgState(e.orgId), e));
+      const authors = this.orgAuthors.get(e.orgId) ?? new Set<string>();
+      authors.add(e.actorId);
+      this.orgAuthors.set(e.orgId, authors);
+    }
     this.log.push(e);
     this.byId.set(e.id, e);
     const key = `${e.orgId}/${e.streamId}`;

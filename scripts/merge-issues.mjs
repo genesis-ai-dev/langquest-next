@@ -1,31 +1,37 @@
 #!/usr/bin/env node
-// After a merge into main, Claude reads what it changed and every open issue
-// of the LangQuest Next team in Linear, and says which issues the merge fixes
-// and which it is part of, though no commit names them
-// (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md). Linear
-// is where an issue's state lives; the watch for user issues reads it from
-// there for the ops dashboard's cards. Run by .github/workflows/linear-sync.yml:
+// After a merge into main, Claude reads what it changed and every open item of
+// the ops dashboard: each open issue of the LangQuest Next team in Linear, and
+// the research items and tutorial suggestions that have no Linear issue. It
+// says which items the merge may fix and which it is part of, though no commit
+// names them (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md,
+// amended by docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
+// A "may fix" is never called fixed here: it becomes a check that waits for its
+// proof (scripts/merge-checks.mjs, the job `prove`), which closes the issue in
+// Linear only with the proof. Linear is where an issue's state lives; the watch
+// for user issues reads it from there for the ops dashboard's cards. Run by
+// .github/workflows/linear-sync.yml:
 //
-//   context <dir> --from <sha> --to <sha>   the pull requests a push merged, and the open issues,
-//                                           into <dir>/merges.json and <dir>/issues.json; n=<merges> to GITHUB_OUTPUT
+//   context <dir> --from <sha> --to <sha>   the pull requests a push merged, the open issues and the other open
+//                                           items, into <dir>/merges.json, <dir>/issues.json and <dir>/items.json;
+//                                           n=<merges> to GITHUB_OUTPUT
 //   context <dir> --days <n> [--skip LAN-1,LAN-2]
 //                                           the sweep: every pull request merged in the last n days
 //                                           (not the last 2 hours: the run of their own push checks those),
 //                                           by number, commit, time and title only
 //   apply <dir> --from-copy <dir2> [--to <sha>] [--dry-run]
 //                                           Claude's <dir>/decisions.json, checked against the copy of
-//                                           merges.json and issues.json made before Claude, to Linear
+//                                           merges.json, issues.json and items.json made before Claude: each
+//                                           part to Linear, each maybe to the checks that wait for their proof
 //
 // Claude writes <dir>/decisions.json (the merge-issues skill,
 // .agents/skills/merge-issues/SKILL.md):
-//   { "decisions": [{ "issue": "LAN-12", "pr": 674, "verdict": "fixed" | "part", "why": "..." }] }
+//   { "decisions": [{ "issue": "LAN-12" | "research:<tag>" | "tutorial:<id>", "pr": 674, "verdict": "maybe" | "part", "why": "..." }] }
 //
-// fixed: the issue moves as if the pull request had named it (scripts/linear-sync.mjs):
-// to Deploying with the lanes the merge reaches, or Live when it reaches none. A
-// merge of the sweep shipped before the check, so its issue goes Live. It gets the
-// pull request as a link, so the watch names it as the fix. part: a comment only. A comment carries a mark (MARK below), and an
-// issue is never told twice about the same pull request: a developer who moves
-// it back keeps it there.
+// maybe: the merge may fix the item. It becomes a check that waits for its proof (ops.merge_checks, through
+// the app Worker's /api/merge-checks); the job `prove` proves it, and only a proven fix moves the issue as if
+// the pull request had named it (scripts/merge-checks.mjs). An older "fixed" counts as maybe. part: a comment
+// on the Linear issue only. A comment carries a mark (MARK below), and an issue is never told twice about the
+// same pull request: a developer who moves it back keeps it there.
 //
 // What the issues say stays off this public repository's log: the log names
 // only issue ids, pull request numbers and verdicts.
@@ -34,7 +40,8 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
-import { deployingComment, dryApi, lanesFor, linearApi, move } from './linear-sync.mjs';
+import { deployingComment, dryApi, lanesFor, linearApi } from './linear-sync.mjs';
+import { door, runUrl } from './merge-checks-door.mjs';
 
 /** Linear states that mean the change already merged: the issue is not open for this check. */
 export const MERGED_STATES = ['Deploying', 'Verifying'];
@@ -48,6 +55,8 @@ export const FIXED_PER_PR = 8;
 /** The sweep leaves the newest merges to the run of their own push, whose lanes may still be out. */
 export const SWEEP_SKIP_MS = 2 * 3600_000;
 const ISSUE = new RegExp(`^${TEAM_KEY}-\\d{1,7}$`);
+/** A research item or a tutorial suggestion, as ops.merge_checks names it (server/mergeChecks.ts ITEM). */
+export const OTHER_ITEM = /^(research:[a-z0-9][a-z0-9-]{2,59}|tutorial:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 const URL_RE = /https?:\/\/\S+/g;
 
@@ -85,36 +94,49 @@ export function cleanWhy(v) {
   return t.length >= 10 ? t.slice(0, WHY_MAX) : null;
 }
 
+/** The other open items, as ops_merge_items gives them: research items and tutorial suggestions with no Linear issue. */
+export function otherItems(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const list = [...(Array.isArray(r.research) ? r.research : []), ...(Array.isArray(r.tutorial) ? r.tutorial : [])];
+  return list.filter((i) => OTHER_ITEM.test(String(i?.item ?? '')));
+}
+
 /**
- * Claude's decisions, kept only when each names an open issue of the copy made
- * before Claude, a pull request of this run, a known verdict and a reason. One
- * per issue: a fix wins over a part, then the newest pull request. A pull
- * request that claims more than FIXED_PER_PR fixes keeps none of them.
+ * Claude's decisions, kept only when each names an open item of the copy made
+ * before Claude (a Linear issue of issues.json, or a research item or tutorial
+ * suggestion of items.json), a pull request of this run, a known verdict and a
+ * reason. maybe: the merge may fix it (an older "fixed" counts as maybe); part:
+ * some of it, for a Linear issue only. One per item: a maybe over a part, then
+ * the newest pull request. A pull request that claims more than FIXED_PER_PR
+ * maybes keeps none of them.
  */
-export function cleanDecisions(raw, issues, merges) {
-  const open = new Set(issues.map((i) => i.issue));
+export function cleanDecisions(raw, issues, merges, items = []) {
+  const open = new Set([...issues.map((i) => i.issue), ...items.map((i) => i.item)]);
   const prs = new Map(merges.map((m) => [m.pr, m]));
   const list = Array.isArray(raw?.decisions) ? raw.decisions : [];
   const refused = [];
   const kept = [];
   for (const d of list.slice(0, 500)) {
-    const issue = String(d?.issue ?? '').toUpperCase();
+    const said = String(d?.issue ?? d?.item ?? '');
+    const issue = ISSUE.test(said.toUpperCase()) ? said.toUpperCase() : said;
     const pr = Number(d?.pr);
     const why = cleanWhy(d?.why);
-    if (!open.has(issue)) refused.push(`${issue || '?'}: not an open issue`);
+    const verdict = d?.verdict === 'fixed' ? 'maybe' : d?.verdict;
+    if (!open.has(issue)) refused.push(`${ISSUE.test(issue) ? issue : 'an item'}: not an open item`);
     else if (!prs.has(pr)) refused.push(`${issue}: PR ${d?.pr} is not a merge of this run`);
-    else if (d?.verdict !== 'fixed' && d?.verdict !== 'part') refused.push(`${issue}: no verdict`);
+    else if (verdict !== 'maybe' && verdict !== 'part') refused.push(`${issue}: no verdict`);
+    else if (verdict === 'part' && !ISSUE.test(issue)) refused.push(`${issue}: a part is for a Linear issue`);
     else if (!why) refused.push(`${issue}: no reason`);
-    else kept.push({ issue, pr, verdict: d.verdict, why });
+    else kept.push({ issue, pr, verdict, why });
   }
-  const fixedBy = new Map();
-  for (const d of kept) if (d.verdict === 'fixed') fixedBy.set(d.pr, (fixedBy.get(d.pr) ?? 0) + 1);
-  const tooMany = new Set([...fixedBy].filter(([, n]) => n > FIXED_PER_PR).map(([pr]) => pr));
-  for (const pr of tooMany) refused.push(`PR ${pr}: claims ${fixedBy.get(pr)} fixes, more than ${FIXED_PER_PR}`);
+  const maybeBy = new Map();
+  for (const d of kept) if (d.verdict === 'maybe') maybeBy.set(d.pr, (maybeBy.get(d.pr) ?? 0) + 1);
+  const tooMany = new Set([...maybeBy].filter(([, n]) => n > FIXED_PER_PR).map(([pr]) => pr));
+  for (const pr of tooMany) refused.push(`PR ${pr}: claims ${maybeBy.get(pr)} fixes, more than ${FIXED_PER_PR}`);
   const byIssue = new Map();
-  const rank = (d) => (d.verdict === 'fixed' ? 1e9 : 0) + d.pr;
+  const rank = (d) => (d.verdict === 'maybe' ? 1e9 : 0) + d.pr;
   for (const d of kept) {
-    if (d.verdict === 'fixed' && tooMany.has(d.pr)) continue;
+    if (d.verdict === 'maybe' && tooMany.has(d.pr)) continue;
     const had = byIssue.get(d.issue);
     if (!had || rank(d) > rank(had)) byIssue.set(d.issue, d);
   }
@@ -123,21 +145,18 @@ export function cleanDecisions(raw, issues, merges) {
 
 const day = (iso) => String(iso ?? '').slice(0, 10);
 
-/** The comment for one decision. Linear is private to the team; the reason is Claude's. */
+/** The comment for a part. Linear is private to the team; the reason is Claude's. */
 export function commentFor(d, merge, repo) {
   // "PR 674", never "#674": Linear links a bare number to another repository.
   const pr = `[PR ${d.pr}](https://github.com/${repo}/pull/${d.pr})`;
-  const head = d.verdict === 'fixed' ? `**Fixed by ${pr}**` : `**Part of the work: ${pr}**`;
   return [
-    `${head} (${merge.title}), merged ${day(merge.mergedAt)}.`,
+    `**Part of the work: ${pr}** (${merge.title}), merged ${day(merge.mergedAt)}.`,
     '',
     d.why,
     '',
-    d.verdict === 'fixed'
-      ? `Claude checked this merge against the team's open issues. Not right? Move the issue back: this check never moves it again for PR ${d.pr}.`
-      : `Claude checked this merge against the team's open issues. The issue stays open.`,
+    'Claude checked this merge against the team\'s open issues. The issue stays open.',
     '',
-    `${mark(d.pr)} · ${d.verdict}`
+    `${mark(d.pr)} · part`
   ].join('\n');
 }
 
@@ -152,12 +171,22 @@ export function targetFor(files, head, sweep) {
   return lanes.length ? { state: 'Deploying', line: deployingComment(head, lanes) } : { state: 'Live', line: sweep ? 'Live · it merged before this check' : `Live ${head.slice(0, 7)} · no deploy lane touched` };
 }
 
-/** Each decision to Linear. Returns the lines for the log: ids, numbers and verdicts only. */
-export async function apply(api, decisions, merges, { head, sweep, repo }) {
+/**
+ * Each part to Linear as a comment. Each maybe becomes a check that waits for its proof (returned in `checks`,
+ * for the CLI to send to the app Worker): nothing moves in Linear before the proof. Returns the lines for the
+ * log: ids, numbers and verdicts only.
+ */
+export async function apply(api, decisions, merges, { repo }) {
   const byPr = new Map(merges.map((m) => [m.pr, m]));
   const out = [];
+  const checks = [];
   for (const d of decisions) {
     const merge = byPr.get(d.pr);
+    if (d.verdict === 'maybe') {
+      checks.push({ item: d.issue, pr: d.pr, mergedAt: merge.mergedAt ?? null, why: d.why });
+      out.push(`${ISSUE.test(d.issue) ? d.issue : d.issue.split(':')[0] + ' item'} may be fixed by PR ${d.pr}: waits for its proof`);
+      continue;
+    }
     const issue = await api.getIssue(d.issue);
     if (!issue) {
       out.push(`${d.issue} not found`);
@@ -167,19 +196,11 @@ export async function apply(api, decisions, merges, { head, sweep, repo }) {
       out.push(`${d.issue} already heard of PR ${d.pr}`);
       continue;
     }
-    const body = commentFor(d, merge, repo);
     // A part gets no link: Linear's GitHub integration may close an issue that a merged pull request is linked to.
-    if (d.verdict === 'part') {
-      await api.comment(issue.id, body);
-      out.push(`${d.issue} part of PR ${d.pr}`);
-      continue;
-    }
-    // The link first, then the move: the state this check sets is the last one.
-    await api.link(issue.id, `https://github.com/${repo}/pull/${d.pr}`, merge.title || `PR ${d.pr}`);
-    const to = targetFor(merge.files ?? [], sweep ? merge.sha : head, sweep);
-    out.push(`${await move(api, issue, to.state, `${body}\n\n${to.line}`)} (fixed by PR ${d.pr})`);
+    await api.comment(issue.id, commentFor(d, merge, repo));
+    out.push(`${d.issue} part of PR ${d.pr}`);
   }
-  return out;
+  return { lines: out, checks };
 }
 
 // --- CLI --------------------------------------------------------------------
@@ -240,11 +261,22 @@ async function context(dir, opt, api) {
   }
   const skip = (typeof opt.skip === 'string' ? opt.skip : '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
   const issues = merges.length ? openForCheck(await api.openIssues(), skip) : [];
+  // The research items and tutorial suggestions with no Linear issue, from the app Worker's door. A run that cannot
+  // read them still checks the Linear issues.
+  let items = [];
+  if (merges.length) {
+    try {
+      items = otherItems(await door('GET', '?items=1'));
+    } catch (e) {
+      console.log(`::warning::The research items and tutorial suggestions could not be read: ${e.message}`);
+    }
+  }
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'merges.json'), JSON.stringify(merges, null, 2));
   writeFileSync(join(dir, 'issues.json'), JSON.stringify(issues, null, 2));
-  console.log(`${merges.length} merges (${merges.map((m) => `PR ${m.pr}`).join(', ') || 'none'}), ${issues.length} open issues`);
-  output({ n: merges.length && issues.length ? merges.length : 0 });
+  writeFileSync(join(dir, 'items.json'), JSON.stringify(items, null, 2));
+  console.log(`${merges.length} merges (${merges.map((m) => `PR ${m.pr}`).join(', ') || 'none'}), ${issues.length} open issues, ${items.length} other open items`);
+  output({ n: merges.length && issues.length + items.length ? merges.length : 0 });
 }
 
 async function main() {
@@ -265,6 +297,12 @@ async function main() {
   const copy = opt['from-copy'] ?? dir;
   const merges = JSON.parse(readFileSync(join(copy, 'merges.json'), 'utf8'));
   const issues = JSON.parse(readFileSync(join(copy, 'issues.json'), 'utf8'));
+  let items = [];
+  try {
+    items = JSON.parse(readFileSync(join(copy, 'items.json'), 'utf8'));
+  } catch {
+    // A copy made before the other items were read: the Linear issues only.
+  }
   let raw;
   try {
     raw = JSON.parse(readFileSync(join(dir, 'decisions.json'), 'utf8'));
@@ -272,11 +310,18 @@ async function main() {
     console.error('::error::Claude wrote no decisions.json: no issue was checked against this merge.');
     process.exit(1);
   }
-  const { decisions, refused } = cleanDecisions(raw, issues, merges);
+  const { decisions, refused } = cleanDecisions(raw, issues, merges, items);
   for (const r of refused) console.log(`refused: ${r}`);
-  const lines = await apply(api, decisions, merges, { head: String(opt.to ?? merges.at(-1)?.sha ?? ''), sweep: !!opt.sweep, repo: process.env.GITHUB_REPOSITORY ?? 'genesis-ai-dev/langquest-next' });
+  const { lines, checks } = await apply(api, decisions, merges, { repo: process.env.GITHUB_REPOSITORY ?? 'genesis-ai-dev/langquest-next' });
   for (const line of lines) console.log(line);
-  if (!lines.length) console.log('no open issue is fixed or moved forward by these merges');
+  if (!lines.length) console.log('no open item is fixed or moved forward by these merges');
+  // Each maybe waits for its proof (the job `prove`). Before the door is there, the run says so and fails: a check
+  // that is not kept would be lost.
+  if (checks.length && !opt['dry-run']) {
+    const kept = await door('POST', '', { runUrl: runUrl(), checks });
+    console.log(`${kept.kept} new checks wait for their proof`);
+  }
+  output({ checks: checks.length });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

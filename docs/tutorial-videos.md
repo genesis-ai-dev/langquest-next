@@ -704,6 +704,15 @@ Four tabs with counts; the page opens on the first when something waits:
   instruction), its state, its pull request, and its pictures before and,
   once the fix is filmed, after. A clear fix is seen nowhere else.
 
+**One card for each problem** (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md):
+the same problem in other languages' films, or seen again on later nights,
+an admin's instruction and the change it asked for, and a held film with the
+suggestion about it are one card. The card says what the video teaches, why
+it was filmed again, what went wrong (with its pictures and where else it
+was seen), what to do, and the fix with Proven or Not proven. Each problem
+that waits on an admin has its own Linear issue, shown on the card; the
+fix's pull request closes it, and a rejected problem closes it as canceled.
+
 A held or failing film waits on Claude's next look first (Automatic); it
 waits on an admin when a look after it made nothing for it, or what it made
 was rejected. A change that failed, or whose pull request was closed, waits

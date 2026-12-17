@@ -1,4 +1,4 @@
-import { evidenceAsked, LookedError, parseLooked, parseNoteSteps, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, groupOf, LookedError, parseLooked, parseNoteSteps, parseStrategy, type StrategySent, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
@@ -80,6 +80,8 @@ export interface UserIssuesDeps {
   logsSaved(saved: SavedLogs): Promise<number>;
   /** Keeps the steps Claude chose for an issue's notes in this run; returns how many notes got them. */
   noteSteps(steps: NoteSteps): Promise<number>;
+  /** Keeps the strategist's plan (ops_user_issue_strategy_add); false before its migration. */
+  strategy(sent: StrategySent): Promise<boolean>;
   /** Keeps a developer's Claude thread's note on an issue; returns its id, `not_found` or `full`. */
   threadNote(note: ThreadNote, login: string): Promise<string>;
   looked(looked: Looked): Promise<{ looked: number; grew: number; closed?: number; reopened?: number; taken?: number; answered?: number; fixes?: number; research?: number; handed?: number; tried?: number }>;
@@ -144,6 +146,17 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
     }
     if (!saved.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
     return json(200, { saved: saved.logs.length ? await deps.logsSaved(saved) : 0 });
+  }
+  // The strategist's plan of the issues that wait for the fix team (scripts/user-issues-plan.mjs).
+  if (new URL(request.url).searchParams.get('strategy') === '1') {
+    let sent: StrategySent;
+    try {
+      sent = parseStrategy(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!sent.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    return json(200, { kept: await deps.strategy(sent) });
   }
   // The steps Claude chose for an admin's message, while it works (scripts/user-issues-steps.mjs).
   if (new URL(request.url).searchParams.get('steps') === '1') {
@@ -247,7 +260,10 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // "The logs of the moment"). Before its migration is there, none.
       const back = await serviceClient(env).rpc('ops_user_issue_back', { p_lines: lines });
       if (back.error) console.error(`ops_user_issue_back: ${back.error.code ?? 'unknown'}`);
-      return { ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
+      // The strategist's newest plan, for the watch to know whether it needs a new one. Before its migration is there, none.
+      const strategy = await serviceClient(env).rpc('ops_user_issue_strategy');
+      if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
+      return { ...(strategy.error ? {} : { strategy: strategy.data ?? null }), ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
     },
     logs: async (issue) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_of', { p_issue: issue });
@@ -267,6 +283,15 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
         return 0;
       }
       return Number(data) || 0;
+    },
+    strategy: async (sent) => {
+      const { error } = await serviceClient(env).rpc('ops_user_issue_strategy_add', { p: sent });
+      if (error) {
+        // Before its migration is there, the plan is not kept: the order stays as before.
+        if (error.code === 'PGRST202' || error.code === '42883') return false;
+        throw new DbError('ops_user_issue_strategy_add', error.code, `ops_user_issue_strategy_add: ${error.message}`);
+      }
+      return true;
     },
     threadNote: async (note, login) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_instruct_thread', { p_issue: note.issue, p_text: note.text, p_login: login });
@@ -290,7 +315,11 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // How the admins decide: the rules learned from their answers, and their last instructions. Before its migration is there, none.
       const choices = await serviceClient(env).rpc('ops_agent_choices');
       if (choices.error) console.error(`ops_agent_choices: ${choices.error.code ?? 'unknown'}`);
-      return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }) };
+      // The issue's group in the strategist's plan: the manager proves whether its fix takes the others away too.
+      const strategy = await serviceClient(env).rpc('ops_user_issue_strategy');
+      if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
+      const group = strategy.error ? null : groupOf(strategy.data, issue, Date.now());
+      return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }), ...(group ? { group } : {}) };
     },
     media: async (id) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_media', { p_id: id });

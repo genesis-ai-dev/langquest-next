@@ -3565,7 +3565,10 @@
       "lowResMap": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh.",
       "lowResFilm": "Salinan beresolusi rendah, untuk menghemat data. Film ini belum punya salinan kecil.",
       "lowResMapFilm": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh. Film ini belum punya salinan kecil.",
-      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi."
+      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi.",
+      "zoomOpen": "Buka {{title}} di layar penuh",
+      "zoomOpenHelp": "Membuka gambar di layar penuh. Cubit dengan dua jari untuk memperbesar. Ketuk dua kali untuk memperbesar atau memperkecil.",
+      "zoomCloseHelp": "Menutup gambar."
     },
     "glossary": {
       "sub": "Daftar istilah · {{source}}",
@@ -3814,6 +3817,7 @@
       "study": "Studi",
       "studyDone": "{{name}} · selesai",
       "studySteps_other": "{{name}} · {{done}} dari {{count, number}} langkah",
+      "noStudyIn": "Tidak ada panduan {{pattern}} dalam bahasa {{language}} untuk perikop ini",
       "connectForGuides": "Sambungkan untuk memuat panduan studi.",
       "record": "Rekam",
       "yourParts": "Bagian-bagian Anda sudah direkam, belum diterbitkan.",
@@ -3857,6 +3861,7 @@
       "help": {
         "study": "Lalui panduan studi bersama sebelum Anda merekam. Tidak ada yang menunggu langkah ini.",
         "record": "Rekam perikop dalam bahasa Anda. Coba sebanyak yang Anda mau.",
+        "askRecord": "Pilih siapa yang merekam perikop ini. Mereka akan menemukannya di Pekerjaan Saya mereka.",
         "publish": "Setelah semua bagian direkam, ketuk Selesai: tim bisa mendengarnya, dan versi ini lanjut ke pemeriksaan berikutnya.",
         "feedback": "Seseorang sudah mendengarkan dan meminta perubahan. Dengarkan apa yang mereka katakan.",
         "fix": "Rekam versi baru dengan perubahannya, atau biarkan versi ini dan sebutkan alasannya.",
@@ -4640,7 +4645,9 @@
       "downloadButton": "Unduh",
       "downloadButtonSize": "Unduh · {{size}}",
       "keepTitle": "Unduh {{name}} untuk offline?",
-      "keepWhat_other": "Rekaman untuk {{count, number}} perikop",
+      "keepWhat_other": "Rekaman tim Anda untuk {{count, number}} perikop",
+      "keepButton": "Simpan untuk offline",
+      "keptToast": "{{name}} disimpan untuk offline. Rekaman baru datang saat dibuat.",
       "keepRoom": "Perangkat ini punya ruang untuk {{room}}.",
       "keepSizeUnknown": "Ukurannya tidak bisa dihitung sekarang.",
       "keepHereAlready": "Rekamannya sudah ada di perangkat ini.",
@@ -4970,7 +4977,8 @@
       "keptBy": "{{name}} mencoba Bersihkan pada {{date}} dan menyimpan rekaman apa adanya.",
       "noisy": "Banyak suara latar",
       "noisyLabel": "{{part}}: banyak suara latar",
-      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini."
+      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini.",
+      "needsConnection": "Bersihkan perlu koneksi untuk pertama kali. Coba lagi saat ada koneksi."
     },
     "quoted": "“{{text}}”",
     "listening": "Mendengarkan… {{time}}",
@@ -8288,7 +8296,14 @@
     "needsConnection": "Perlu koneksi",
     "here": "Di perangkat ini",
     "unknown": "Ukuran belum diketahui",
+    "about": "Sekitar {{size}}",
+    "each": {
+      "show": "Tampilkan masing-masing",
+      "hide": "Sembunyikan masing-masing",
+      "help": "Menampilkan masing-masing dengan ukuran dan sakelarnya sendiri, atau melipatnya di bawah total."
+    },
     "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
+    "allOff": "Unduhan Anda berikutnya juga dimulai dengan semua ini mati, dan perikop yang Anda kerjakan diunduh dengan rekamannya saja.",
     "change": {
       "button": "Apa isinya",
       "help": "Membuka daftar yang disimpan perikop ini di perangkat ini, untuk menambah atau menghapus.",

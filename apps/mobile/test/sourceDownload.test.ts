@@ -87,7 +87,11 @@ vi.mock('../src/sources/bibleBrain', () => ({
     constructor(message: string, readonly kind = 'failed') { super(message); }
   }
 }));
-vi.mock('../src/sources/store', () => ({ get bibleBrain() { return fake.bibleBrain; } }));
+vi.mock('../src/sources/store', () => ({
+  get bibleBrain() { return fake.bibleBrain; },
+  // Bible Brain's text kept on the phone, which the pass counts as each passage's Bible text: none here.
+  listeners: new Set(), loadKeptIndex: async () => {}, textKept: () => false
+}));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: '', token: async () => 'tok' } }));
 
 interface FakeStore {
@@ -229,6 +233,43 @@ describe('download in a browser', () => {
     expect(asked).toEqual(['/api/bible/file/ENGESVO1DA/GEN/1 Bearer tok']);
   });
 
+  it('a slow chapter that keeps coming finishes, however long the whole file takes (LAN-343)', async () => {
+    fake.platform = 'web';
+    vi.useFakeTimers();
+    try {
+      const { download } = await offline();
+      const { stopRequestsInFlight } = await import('../src/server/sessionSafeFetch');
+      // Five pieces, each 90 seconds after the last: 9 minutes for the file, never 2 minutes without a byte.
+      vi.stubGlobal('fetch', async () => {
+        let sent = 0;
+        return new Response(new ReadableStream<Uint8Array>({
+          async pull(c) {
+            await new Promise((r) => setTimeout(r, 90_000));
+            if (sent++ < 5) c.enqueue(new TextEncoder().encode('ab'));
+            else c.close();
+          }
+        }));
+      });
+      const store = fakeStore();
+      const outcome = download(store as never, 'k', 'https://x/slow', {}).then(() => 'kept', (e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(6 * 90_000 + 1000);
+      expect(await outcome).toBe('kept');
+      expect(store.present.get('h:ababababab')).toBe(10);
+      expect(stopRequestsInFlight()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a refused chapter leaves no request waiting, so it is never counted as one that got no answer', async () => {
+    fake.platform = 'web';
+    const { download } = await offline();
+    const { stopRequestsInFlight } = await import('../src/server/sessionSafeFetch');
+    worker({});
+    await expect(download(fakeStore() as never, 'k', 'https://x/no', {})).rejects.toThrow('Download failed (403)');
+    expect(stopRequestsInFlight()).toBe(0);
+  });
+
   it('a phone still downloads from the link itself', async () => {
     const { download } = await offline();
     fake.served.set('https://x/phone', 'p');
@@ -313,6 +354,12 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
     expect(r.referenceComing(BOTH)).toBe(false);
     expect(Object.keys(index()).sort()).toEqual(['url:https://x/gen1.mp3', 'url:https://x/gen2.mp3']);
+    // Its Bible text too, counted beside its audio: the book's document, which is the text, read by this pass
+    // (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md).
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
+    expect(text.bibleTextState().wanted.get(ONE)).toEqual([`text:doc:${H('b')}`]);
   });
 
   // Each kept passage takes along the Bibles its own choice includes (docs/offline-content-plan.md section 2).
@@ -369,6 +416,25 @@ describe("the pass says what each kept passage's reference audio is", () => {
     expect(store.removed).toEqual([]);
   });
 
+  // Carl, 2026-12-16: a passage let go and downloaded again fetched its Bible's recordings again every time, as Stop
+  // keeping asked them freed. It asks nothing now: they go when the device needs room, as its sheet says.
+  it('a book let go keeps its recordings until room is needed, and downloading it again fetches none', async () => {
+    serveAll();
+    const { store } = await run();
+    const kept = (units: string[]) => ({ ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set(units) } });
+    let o = await offline();
+    expect(await o.pass(kept([]) as never, org as never, session as never)).toBe('done');
+    expect(Object.keys(index())).toHaveLength(2);
+    expect(store.removed).toEqual([]);
+    // Nothing can be downloaded now: what the book takes is all here.
+    fake.served.clear();
+    o = await offline();
+    const r = await import('../src/sync/referenceCounts');
+    expect(await o.pass(kept([ONE, BOTH]) as never, org as never, session as never)).toBe('done');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    expect(r.referenceComing(BOTH)).toBe(false);
+  });
+
   it('another language on this phone that still wants a chapter keeps it', async () => {
     serveAll();
     const { store } = await run();
@@ -378,6 +444,46 @@ describe("the pass says what each kept passage's reference audio is", () => {
     (await import('../src/sync/contentChoice')).askToFree('org1', 'gen');
     await o.pass(language(store) as never, org as never, session as never);
     expect(Object.keys(index())).toEqual(['url:https://x/gen1.mp3']);
+  });
+
+  it('in a browser, a chapter whose bytes stop coming fails in time, and the next pass brings both chapters (LAN-343)', async () => {
+    // Why: the browser asked the Worker for a chapter with a bare fetch. On a connection that died
+    // without an error that chapter never came and never failed, so its pass never ended: the next
+    // passes, even after the connection came back, waited behind it, and no other chapter came
+    // until the tab was reloaded.
+    serveAll();
+    fake.platform = 'web';
+    vi.useFakeTimers();
+    try {
+      const o = await offline();
+      const { passRunner, RETRY_AFTER_MS } = await import('../src/sources/passRunner');
+      const { ANSWER_WITHIN_MS } = await import('../src/server/sessionSafeFetch');
+      const r = await import('../src/sync/referenceCounts');
+      /** The library links the page asked the Worker for, in order. */
+      const asked: string[] = [];
+      let dies = true;
+      vi.stubGlobal('fetch', async (path: string) => {
+        const url = decodeURIComponent(path.slice(path.indexOf('url=') + 4));
+        asked.push(url);
+        if (!dies) return new Response(fake.served.get(url));
+        // The first answer: its headers and one piece, then nothing more and no error, as on a connection that died.
+        dies = false;
+        return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array([1])); } }));
+      });
+      const store = fakeStore();
+      const runner = passRunner(() => o.pass(language(store) as never, org as never, session as never));
+      runner.run();
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS + RETRY_AFTER_MS);
+      // The connection comes back (useSourceOffline runs a pass when it does), and ten minutes pass.
+      runner.run();
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(asked).toEqual(['https://x/gen1.mp3', 'https://x/gen1.mp3', 'https://x/gen2.mp3']);
+      expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+      expect(Object.keys(index()).sort()).toEqual(['url:https://x/gen1.mp3', 'url:https://x/gen2.mp3']);
+      runner.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offline, it works out what is wanted from the documents this phone holds, and fetches nothing', async () => {
@@ -520,11 +626,15 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.pass(language(fakeStore(), false) as never, org as never, session as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
+    // Its text from Bible Brain cannot come either, and is named as its audio is.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 0, unavailable: 2 });
     // Online, or before the phone knows, it is a file to come again.
     fake.away = false;
     const r2 = await import('../src/sync/referenceCounts');
     expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
     expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 0, total: 2, unavailable: 0 });
   });
 
   // 2026-12-02: the Wi-Fi blinked during a book's download. A chapter whose download stopped coming is not a link
@@ -626,8 +736,13 @@ describe("the pass says what each kept passage's reference audio is", () => {
     await o.restoreReference('org1', 'gen', store as never);
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+    // Its Bible text too: the book's document the phone holds.
+    const text = await import('../src/sync/bibleTextCounts');
+    expect(text.bibleTextKnown(BOTH)).toBe(true);
+    expect(text.bibleTextCounts(BOTH)).toEqual({ here: 1, total: 1, unavailable: 0 });
     // Another language: nothing known of it.
     await o.restoreReference('org1', 'exo', store as never);
     expect(r.referenceKnown(BOTH)).toBe(false);
+    expect(text.bibleTextKnown(BOTH)).toBe(false);
   });
 });

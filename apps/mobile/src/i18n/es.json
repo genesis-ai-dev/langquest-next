@@ -3795,7 +3795,10 @@
       "lowResMap": "Copias de baja resolución, para ahorrar datos. Toca el mapa para abrirlo en tamaño completo.",
       "lowResFilm": "Copias de baja resolución, para ahorrar datos. Esta película todavía no tiene una copia pequeña.",
       "lowResMapFilm": "Copias de baja resolución, para ahorrar datos. Toca el mapa para abrirlo en tamaño completo. Esta película todavía no tiene una copia pequeña.",
-      "openFullSizeHelp": "Abre el mapa en tamaño completo, fuera de la app."
+      "openFullSizeHelp": "Abre el mapa en tamaño completo, fuera de la app.",
+      "zoomOpen": "Abrir {{title}} en toda la pantalla",
+      "zoomOpenHelp": "Abre la imagen en toda la pantalla. Pellizca con dos dedos para acercar. Toca dos veces para acercar o alejar.",
+      "zoomCloseHelp": "Cierra la imagen."
     },
     "glossary": {
       "sub": "Glosario · {{source}}",
@@ -4066,6 +4069,7 @@
       "studySteps_one": "{{name}} · {{done}} de {{count, number}} paso",
       "studySteps_many": "{{name}} · {{done}} de {{count, number}} pasos",
       "studySteps_other": "{{name}} · {{done}} de {{count, number}} pasos",
+      "noStudyIn": "No hay guía de {{pattern}} en {{language}} para este pasaje",
       "connectForGuides": "Conéctate para cargar las guías de estudio.",
       "record": "Grabar",
       "yourParts": "Tus partes están grabadas, pero todavía no se publicaron.",
@@ -4109,6 +4113,7 @@
       "help": {
         "study": "Hagan juntos la guía de estudio antes de grabar. Nada depende de esto.",
         "record": "Graba el pasaje en tu idioma. Puedes intentarlo las veces que quieras.",
+        "askRecord": "Elige quién graba este pasaje. Lo encontrará en su Mi trabajo.",
         "publish": "Cuando todas las partes estén grabadas, toca Listo: el equipo puede escucharla y pasa a su siguiente verificación.",
         "feedback": "Alguien escuchó y pidió cambios. Escucha lo que dijo.",
         "fix": "Graba una versión nueva con el cambio, o deja esta y di por qué.",
@@ -4954,9 +4959,11 @@
       "downloadButton": "Descargar",
       "downloadButtonSize": "Descargar · {{size}}",
       "keepTitle": "¿Descargar {{name}} para usar sin conexión?",
-      "keepWhat_one": "Grabaciones de {{count, number}} pasaje",
-      "keepWhat_many": "Grabaciones de {{count, number}} pasajes",
-      "keepWhat_other": "Grabaciones de {{count, number}} pasajes",
+      "keepWhat_one": "Grabaciones de tu equipo para {{count, number}} pasaje",
+      "keepWhat_many": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepWhat_other": "Grabaciones de tu equipo para {{count, number}} pasajes",
+      "keepButton": "Guardar para usar sin conexión",
+      "keptToast": "{{name}} queda guardado para usar sin conexión. Las grabaciones nuevas llegan a medida que se hacen.",
       "keepRoom": "Este dispositivo tiene espacio para {{room}}.",
       "keepSizeUnknown": "No se pudo calcular su tamaño ahora.",
       "keepHereAlready": "Sus grabaciones ya están en este dispositivo.",
@@ -5310,7 +5317,8 @@
       "keptBy": "{{name}} probó Limpiar el {{date}} y dejó la grabación como está.",
       "noisy": "Mucho ruido de fondo",
       "noisyLabel": "{{part}}: mucho ruido de fondo",
-      "noisyHelp": "Esta parte tiene mucho ruido de fondo. Toca para verlo y limpiar la parte."
+      "noisyHelp": "Esta parte tiene mucho ruido de fondo. Toca para verlo y limpiar la parte.",
+      "needsConnection": "Limpiar necesita conexión la primera vez. Inténtalo de nuevo cuando tengas conexión."
     },
     "quoted": "“{{text}}”",
     "listening": "Escuchando… {{time}}",
@@ -9028,7 +9036,14 @@
     "needsConnection": "Necesita conexión",
     "here": "En este dispositivo",
     "unknown": "Tamaño aún no conocido",
+    "about": "Unos {{size}}",
+    "each": {
+      "show": "Ver cada uno",
+      "hide": "Ocultar cada uno",
+      "help": "Muestra cada uno con su tamaño y su interruptor, o los agrupa bajo el total."
+    },
     "switchHelp": "Incluye {{name}} en la descarga, o lo deja fuera. Este dispositivo recuerda lo que elegiste.",
+    "allOff": "Tu próxima descarga también empieza con todo esto desactivado, y los pasajes en los que trabajas se descargan solo con sus grabaciones.",
     "change": {
       "button": "Qué incluye",
       "help": "Abre la lista de lo que estos pasajes guardan en este dispositivo, para añadir o quitar.",

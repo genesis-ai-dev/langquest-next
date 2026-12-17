@@ -126,7 +126,16 @@ function reportCard(r, tab, ud, prs) {
       : (fixedIn ? 'Fixed in ' + fixedIn + '. ' : '') + esc(r.issue) + ' is ' + esc(r.state || 'closed') + ' in Linear' + (r.closedAt ? ', ' + when(r.closedAt) : '') + '.',
     noise: r.note ? esc(r.note) : 'The watch judged it not a problem.'
   }[at];
+  // The face (pageFace.ts): what the person said, then, for a report on an open issue, its issue's face.
+  const issueNotes = notes && r.issue ? notes[r.issue] || [] : [];
+  const rec = r.issue && ud && ud.fixes ? ud.fixes[r.issue] || null : null;
+  const face = way && row ? issueFace(row, way, rec, fixFor(rec, way.pr), issueNotes, ud.steps ? ud.steps[r.issue] : [], false) : {
+    see: firstSaid(r.problem) || firstSaid(r.says),
+    why: at === 'noise' ? firstSaid(r.note) || 'The watch judged it not a problem.' : '',
+    todo: esc({ waiting: 'Nothing. The watch looks at it within 15 minutes.', idea: 'Read it, and tell the team when you want it built.', closed: 'Nothing. It is closed.', noise: 'Nothing.', open: 'Open its card on User issues.' }[at] || '')
+  };
   return issueCard({
+    face: { ...face, labels: { see: 'What they sent' }, see: firstSaid(r.says) ? quoteOf(firstSaid(r.says), 25) : face.see },
     card: 'report:' + r.id, tab: at, hidden: tab !== 'all' && at !== tab,
     tags, title: reportTitle(r),
     meta: ['Sent ' + when(r.at), r.screen ? 'from the screen ' + esc(r.screen) : '', r.os ? esc(r.os) : ''].filter(Boolean).join(' · '),

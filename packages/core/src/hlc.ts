@@ -43,6 +43,8 @@ export function clockCloseEnough(hlc: unknown, nowMs: number): boolean {
 
 export function decodeHlc(hlc: Hlc): { wallMs: number; counter: number; nodeId: string } {
   const [wall, counter, nodeId] = hlc.split(':');
+  // split always gives a first part, and a clock without its counter has no node id either, so only
+  // the last test can decide; the others say what a clock needs, for the reader.
   if (wall === undefined || counter === undefined || nodeId === undefined) {
     throw new Error(`Malformed HLC: ${hlc}`);
   }

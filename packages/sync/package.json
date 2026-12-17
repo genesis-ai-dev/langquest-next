@@ -17,7 +17,7 @@
     "@supabase/supabase-js": "^2.120.0"
   },
   "devDependencies": {
-    "@noble/post-quantum": "0.7.1"
+    "@noble/post-quantum": "0.8.0"
   },
   "sideEffects": false
 }
