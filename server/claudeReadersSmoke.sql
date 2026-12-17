@@ -53,9 +53,13 @@ begin
      and format('%s.%s', c.table_name, c.column_name) not in (
        -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
        'library_document_files.doc_hash', 'library_document_files.file_hash',
+       -- a library document's hash again, beside how much it brings with it (docs/offline-content-plan.md section 5)
+       'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
-       'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key');
+       'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',
+       -- how many Claude tokens an agent's session used: a count, not a key (migration 20261217063000_claude_sessions.sql)
+       'claude_sessions.tokens');
   if bad is not null then raise exception 'claude_reader reads a secret or an email: %', bad; end if;
 end $$;
 
@@ -78,14 +82,16 @@ begin
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
        -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
-       'library_document_files.doc_hash', 'library_document_files.file_hash',
+       'library_document_files.doc_hash', 'library_document_files.file_hash', 'library_document_sizes.doc_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',
        -- library documents (templates, flows), a Bible timing's answer and the v2 import's own log: no person's words
        'library_documents.body', 'timing_job_results.body', 'log.message',
        -- a public roadmap item's words and picture, which the team wrote for the website
-       'roadmap_items.body', 'roadmap_items.picture');
+       'roadmap_items.body', 'roadmap_items.picture',
+       -- how many Claude tokens an agent's session used: a count, not a key (migration 20261217063000_claude_sessions.sql)
+       'claude_sessions.tokens');
   if bad is not null then raise exception 'agent_reader reads a secret or personal column: %', bad; end if;
 end $$;
 

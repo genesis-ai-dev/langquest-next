@@ -33,7 +33,7 @@ import { Card, Chip, ChipRow, EmptyState, Group, Header, HelpInfo, Ico, PrimaryB
 import { txt } from '../ui/textStyles';
 import { useLayout, useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { mayWriteLibrary } from '../library/model';
-import { agoWords, bookEntries, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, outlineSections, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
+import { agoWords, bookEntries, joinListBook, chaptersAreWhole, bookRowWords, chapterRows, chapterTiles, clauses, clusterView, filterEntries, flowLabel, funnelLayers, funnelRows, isOutline, languageEntries, mapSearch, mapShelf, needsConnection, openableLanguages as openableIn, openState, OTHER, outlineSections, PAGE, searchLanguages, statusLanguages, statusTotals, summarizeBooks, tileLabel, tileHelp, waitingBooks, type BookSummary, type ChapterTile, type Entry } from '../map/mapModel';
 import { useForYou, useNextPassage } from '../map/useMapLanguage';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
@@ -42,6 +42,8 @@ import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { useEarlierSections } from '../breakup/useEarlierSections';
 import { ActiveFilter, BookBar, BookColumn, ChapterTileView, FilterSheet, FullKey, NextLink, PassageRow, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
 import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
+import { JoinList } from '../map/JoinList';
+import { TeammateListSheet } from '../map/TeammateListSheet';
 import { useBookTeammate } from '../map/useBookTeammate';
 import { HelpRow } from '../helpMode/helpBadge';
 import { chapterColumns } from '../ui/layout';
@@ -334,8 +336,11 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
 function SectionDownload(props: { ctx: Ctx; languageId: string; unitIds: readonly string[]; name: string; testID: string }) {
   const teammate = useBookTeammate(props.ctx, props.languageId, props.unitIds, props.name);
   return (
-    <GroupDownloadButton ctx={props.ctx} unitIds={props.unitIds} name={props.name} testID={props.testID}
-      teammate={teammate.offer} openDownload={teammate.openDownload} wait={teammate.wait} />
+    <>
+      <GroupDownloadButton ctx={props.ctx} unitIds={props.unitIds} name={props.name} testID={props.testID}
+        teammate={teammate.offer} openDownload={teammate.openDownload} wait={teammate.wait} />
+      <TeammateListSheet ctx={props.ctx} list={teammate.list} />
+    </>
   );
 }
 
@@ -461,6 +466,13 @@ export function MapHome(ctx: Ctx) {
     t('map.home.summary', { recorded: fmt(progress.recorded), total: fmt(progress.total), done: fmt(progress.done), waiting: fmt(progress.waiting) }),
     ...(about ? [about] : [])
   ];
+  // The book a newcomer's list after a join offline is for, as the Map names it (docs/offline-content-plan.md section 7).
+  const joinBook = (given: readonly string[]) => {
+    const found = joinListBook(entries, given);
+    if (!found) return null;
+    const book = canonBook(found.bookId);
+    return { what: (book ? bookNameOf(state, usfmOf(book.id)) : undefined) ?? book?.name ?? t('map.other'), unitIds: found.unitIds };
+  };
 
   return (
     <Screen header={header}>
@@ -542,6 +554,8 @@ export function MapHome(ctx: Ctx) {
         </>
       )}
       <FilterSheet visible={filterOpen} onClose={() => setFilterOpen(false)} filter={filter} counts={counts} onFilter={setFilter} summary={summary} />
+      {/* A person let in offline chooses what comes with the passages they were given (docs/offline-content-plan.md section 7). */}
+      {languageId ? <JoinList ctx={ctx} languageId={languageId} book={joinBook} /> : null}
     </Screen>
   );
 }
@@ -669,6 +683,7 @@ export function BookMap(ctx: Ctx) {
   const bookOffline = (
     <>
       <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} openDownload={teammate.openDownload} testID="book-offline" />
+      <TeammateListSheet ctx={ctx} list={teammate.list} />
       {languageId ? <NearbySaveBar ctx={ctx} languageId={languageId} unitIds={unitIds} what={title} /> : null}
     </>
   );

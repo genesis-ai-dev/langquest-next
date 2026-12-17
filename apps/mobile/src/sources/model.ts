@@ -9,6 +9,7 @@ import {
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { BibleDetail, BibleSummary } from './bibleBrain';
+import { sameCodes } from '../reference/languageCodesModel';
 
 // ---- the options ---------------------------------------------------------------------
 
@@ -162,6 +163,15 @@ export function mediaLine(b: BibleMedia): string {
 export function mergeBibles(lists: readonly (readonly BibleSummary[])[]): BibleSummary[] {
   const seen = new Set<string>();
   return lists.flat().filter((b) => !seen.has(b.bibleId) && !!seen.add(b.bibleId));
+}
+
+/**
+ * A language's Bibles by every code it is written with (`sameCodes`: FIA's
+ * Swahili `swa`, Bible Brain's `swh`), each Bible once. Bible Brain answers
+ * `swa` with none, so a team whose language is `swa` asks `swh` too (LAN-398).
+ */
+export async function biblesByEveryCode(code: string, ask: (code: string) => Promise<readonly BibleSummary[]>): Promise<BibleSummary[]> {
+  return mergeBibles(await Promise.all(sameCodes(code).map((c) => ask(c))));
 }
 
 // ---- chips ------------------------------------------------------------------------------

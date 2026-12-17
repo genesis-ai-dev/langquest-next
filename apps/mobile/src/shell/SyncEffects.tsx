@@ -20,7 +20,7 @@ export function SyncEffects(props: {
   useLeaveGuard(!props.refused && (status.pending > 0 || status.pendingUp > 0) || status.orgPending > 0);
   useLibraryUpload(props.orgId, props.orgPulled);
   // What LangQuest's templates and flows are called in the language showing (decision 195).
-  useLabelsLoad(props.orgId);
+  useLabelsLoad(props.orgId, props.signedIn);
   // Shared key words said on this phone, sent to the organization's files (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
   useSharedRecordingUploads(props.orgId, props.org, props.orgPulled);
   // Nearby sync's key, certificates and discovery keys, after each organization pull (Android only; docs/nearby-sync-plan.md 5.10).

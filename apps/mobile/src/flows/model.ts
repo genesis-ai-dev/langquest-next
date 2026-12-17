@@ -11,7 +11,8 @@ import {
   type EventSpec, type FlowDoc, type FlowStep, type KindDef, type LanguageState, type LibraryDoc, type LibraryItemView
 } from '@langquest-next/core';
 import { localKind } from '../i18n/coreText';
-import { t } from '../i18n';
+import { currentLocale, t } from '../i18n';
+import { joinAnd } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { sourceLine } from '../library/model';
 import { stepWho } from './kindsModel';
@@ -77,18 +78,23 @@ export function newKindDef(name: string, kinds: KindDef[]): KindDef {
 }
 
 /**
- * Who usually does a step: the review group that usually takes its kind (by
- * name, or its one member's), else who usually does that kind.
+ * Who usually does a step: for each of its kinds, the review group that
+ * usually takes it (by name, or its one member's), else who usually does
+ * that kind. Checks made at the same time are each named, as the step's
+ * title names them (decision 91): "Another translator and a bilingual speaker".
  */
 export function usuallyFor(state: LanguageState, kinds: KindDef[], nameOf: (profileId: string) => string) {
-  return (kindIds: string[]) => {
-    const who = kinds.find((k) => k.id === kindIds[0])?.usualReviewer || stepWho(kindIds, kinds);
-    const team = Object.entries(state.teams).find(([, tm]) => tm.kindId?.value && kindIds.includes(tm.kindId.value));
-    if (!team) return who || t('config.flowEditor.anyoneTeamAsks');
+  const locale = currentLocale();
+  return (kindIds: string[]) => joinAnd(kindIds.map((id, i) => {
+    const usual = kinds.find((k) => k.id === id)?.usualReviewer || stepWho([id], kinds);
+    // Later in the line, as stepWho says it; a group's own name keeps its capitals.
+    const who = i === 0 ? usual : usual.charAt(0).toLocaleLowerCase(locale) + usual.slice(1);
+    const team = Object.entries(state.teams).find(([, tm]) => tm.kindId?.value === id);
+    if (!team) return who;
     const [teamId, tm] = team;
     const people = teamMembers(state, teamId);
     return people.length === 1 ? `${who} · ${nameOf(people[0]!)}` : tm.name.value || who;
-  };
+  })) || t('config.flowEditor.anyoneTeamAsks');
 }
 
 /**

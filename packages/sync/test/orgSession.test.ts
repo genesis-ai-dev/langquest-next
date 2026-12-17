@@ -1,7 +1,9 @@
 import { HlcClock, orgName } from '@langquest-next/core';
 import { MemoryStore } from '../src/memoryStore';
-import { OrgSession } from '../src/orgSession';
+import { ORG_LIVE_POLL_MS, OrgSession } from '../src/orgSession';
 import { FakeServer } from '../src/testing/fakeServer';
+import { VirtualTime } from '../src/testing/virtualTime';
+import type { WatchHandlers } from '../src/types';
 
 function phone(onSettled?: () => void) {
   const server = new FakeServer();
@@ -66,6 +68,53 @@ describe('OrgSession: started, woken and closed', () => {
     });
     await session.sync();
     expect(session.status).toMatchObject({ settled: true, pulled: false });
+    session.close();
+  });
+});
+
+describe('OrgSession: how often it polls', () => {
+  /** A phone on virtual time whose organization channel is up, counting the session's syncs. */
+  async function watched() {
+    const server = new FakeServer();
+    const time = new VirtualTime(0);
+    let channel: WatchHandlers | null = null;
+    let syncs = 0;
+    const session = await OrgSession.open({
+      orgId: 'org1', actorId: 'akol', deviceId: 'phone', store: new MemoryStore(),
+      transport: { ...server.transportFor(), watch: (_org, _stream, handlers) => { channel = handlers; return () => {}; } },
+      timers: { ...time, random: () => 0.5 },
+      aroundSync: (run) => { syncs += 1; return run(); }
+    });
+    session.start();
+    channel!.onStatus(true);
+    await time.runFor(1_000);
+    return { session, time, channel: channel!, syncs: () => syncs };
+  }
+
+  it('polls every half hour while its channel is up, not every five minutes', async () => {
+    const { session, time, syncs } = await watched();
+    const first = syncs();
+    expect(first).toBeGreaterThan(0);
+    await time.runFor(ORG_LIVE_POLL_MS - 2_000);
+    expect(syncs()).toBe(first);
+    await time.runFor(2 * ORG_LIVE_POLL_MS);
+    expect(syncs()).toBe(first + 2);
+    session.close();
+  });
+
+  it('a poke, the channel coming back and a wake still sync at once', async () => {
+    const { session, time, channel, syncs } = await watched();
+    const first = syncs();
+    channel.onPoke();
+    await time.runFor(1_000);
+    expect(syncs()).toBe(first + 1);
+    channel.onStatus(false);
+    channel.onStatus(true);
+    await time.runFor(1_000);
+    expect(syncs()).toBe(first + 2);
+    session.wake();
+    await time.runFor(1_000);
+    expect(syncs()).toBe(first + 3);
     session.close();
   });
 });

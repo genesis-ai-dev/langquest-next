@@ -45,3 +45,9 @@ and whose logs the watch kept after the fix team last had it, goes after
 the issues a person sent and before Linear's priority, since its logs are
 gone in a day
 (docs/decisions/2026-11-25-the-watch-keeps-the-logs-of-the-moment-a-failure-starts.md).
+
+Amended (2026-12-16, Caleb Koster): inside each part of the order, the
+groups of the strategist's plan go in the plan's order, the lead first, and
+a run takes at most one issue of a group and one of an area, and none of a
+group while another of it is in work
+(docs/decisions/2026-12-16-a-strategist-plans-the-fix-teams-issues.md).

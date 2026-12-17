@@ -45,6 +45,14 @@ export interface LinkSpec {
 
 /** Reviews one link takes, and one browser on it, before it stops: one group, not the internet. */
 export const LINK_MAX_REVIEWS = 500;
+/**
+ * Voice notes one link takes in its whole life: one for each answer it
+ * takes. The hourly budget (org.ts) slows an upload burst; this ends it, so
+ * a leaked link cannot fill the file storage, nor add entries to the
+ * language's log that every phone pulls, for the up to 90 days it lasts.
+ * Kept with the link (review_links.voice_notes), not in the object's memory.
+ */
+export const LINK_MAX_VOICE_NOTES = LINK_MAX_REVIEWS;
 const LINK_MAX_PER_BROWSER = 10;
 /** Open links one person may have shared in an organization at once, so a leaked token cannot spray them. */
 export const LINK_MAX_OPEN = 200;

@@ -35,6 +35,7 @@ import { afterAuthEvent, savedSession } from './src/session/authState';
 import { identityOf } from './src/session/identityModel';
 import { localOrgOf } from './src/server/localPerson';
 import { useLocalPerson } from './src/shell/useLocalPerson';
+import { useForgetLeftRecord } from './src/shell/useForgetLeftRecord';
 import { useChainMembership } from './src/nearby/useChainMembership';
 import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
@@ -154,6 +155,8 @@ export default function App() {
   const appVersion = useAppVersion(!!auth);
   // Someone let in offline works as a local person until first contact (docs/nearby-sync-plan.md 14.1, 5): read beside the sign-in.
   const local = useLocalPerson();
+  // Its record goes once first contact is over and its person's session has gone from here (2026-12-16).
+  useForgetLeftRecord(auth === undefined ? undefined : auth?.user.id ?? null, local);
   const who = identityOf(auth === undefined ? undefined : auth ? { id: auth.user.id, email: auth.user.email ?? null } : null, local);
   return (
     <SafeAreaProvider>
@@ -163,8 +166,9 @@ export default function App() {
       <AppLockGate actorId={who === undefined ? undefined : who.signedIn ? who.actorId : null}>
       <SafeAreaView style={styles.root}>
         <StatusBar style="dark" />
-        <UpdateBanner />
-        <AppVersionPrompt offer={appVersion.offer} updateBy={appVersion.updateBy} onUpdate={appVersion.openStore} onDismiss={appVersion.dismiss} />
+        {/* One bar about updates at a time: the small update's line waits while any store version's bar shows (showsUpdateLine). */}
+        <UpdateBanner hidden={!appVersion.showsUpdateLine} />
+        <AppVersionPrompt offer={appVersion.offer} updateBy={appVersion.updateBy} onUpdate={appVersion.openStore} />
         {serverConfigError ? (
           <Fatal title={t('shell.errors.notConfigured')} detail={serverConfigError} />
         ) : !updateLooked || !who || !wordsReady ? (
