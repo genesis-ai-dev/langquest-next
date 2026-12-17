@@ -95,12 +95,12 @@ already writes, and such a token ends within a year
 (`docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md`). Reviews and
 releases keep the path above.
 
-Amended (2026-12-15, the developer who chooses option 1 on LAN-457): a
-link also takes at most 500 voice notes in its whole life, one for each
-answer it takes. The hourly budget lives in the organization object's
-memory and only slows a burst; a leaked link could otherwise store 100
-files of up to 20 MB an hour, each with an entry in the language's log
-that every phone pulls, for the 90 days a link may last. The count is kept
-with the link in the database (`review_links.voice_notes`), and a bad
-upload does not use it. Rejected: keeping a voice note only once an answer
-names it (it changes how files are stored and confirmed for every phone).
+Amended (2026-12-15, Carl Sauder): a link also takes at most 500 voice notes
+in its whole life, one for each answer it takes. The hourly budget lives in
+the organization object's memory and only slows a burst; a leaked link could
+otherwise store 100 files of up to 20 MB an hour, each with an entry in the
+language's log that every phone pulls, for the 90 days a link may last. The
+count is kept with the link in the database (`review_links.voice_notes`),
+and a bad upload does not use it. Rejected: keeping a voice note only once
+an answer names it (it changes how files are stored and confirmed for every
+phone).
