@@ -85,6 +85,8 @@ export const CACHE_PREFIX = 'biblebrain:';
 const DETAIL_FRESH_MS = 24 * 60 * 60 * 1000;
 /** A book's sizes before it comes are asked again after this long when connected: FCBH seldom replaces a file. */
 const SIZES_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** A chapter with no verse timings is asked again after a week: LangQuest's batch run may have timed it since. */
+const NO_TIMESTAMPS_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /** Bible Brain's whole language list is asked again after this long when connected. */
 const LANGUAGES_FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -181,16 +183,31 @@ export class BibleBrainClient {
     return this.kept<{ verses: VerseText[] }>(textKey(filesetId, book, chapter), `text/${encodeURIComponent(filesetId)}/${book}/${chapter}`).then((r) => r.verses);
   }
 
-  /** FCBH's verse starts for a chapter's audio; null when FCBH has none. Kept either way. */
+  /**
+   * The verse starts for a chapter's audio, FCBH's or, when FCBH has none, those LangQuest's batch run made
+   * (the Worker answers both alike); null when there are none. Kept either way; "none" is asked again after a
+   * week when connected, since the batch run times recordings FCBH never did.
+   */
   async timestamps(filesetId: string, book: string, chapter: number): Promise<{ verse: number; seconds: number }[] | null> {
-    const key = `timestamps:${filesetId}:${book}:${chapter}`;
+    const key = CACHE_PREFIX + `timestamps:${filesetId}:${book}:${chapter}`;
+    const raw = await this.cache.get(key).catch(() => null);
+    let held: { v: { rows: { verse: number; seconds: number }[] }; at?: number } | null = null;
+    if (raw) { try { held = JSON.parse(raw); } catch { held = null; } }
+    if (held && Array.isArray(held.v?.rows)) {
+      if (held.v.rows.length > 0) return held.v.rows;
+      if (this.now() - (held.at ?? 0) < NO_TIMESTAMPS_FRESH_MS) return null;
+    }
     try {
-      return (await this.kept<{ rows: { verse: number; seconds: number }[] }>(key, `timestamps/${encodeURIComponent(filesetId)}/${book}/${chapter}`)).rows;
+      const v = await this.ask<{ rows: { verse: number; seconds: number }[] }>(`timestamps/${encodeURIComponent(filesetId)}/${book}/${chapter}`);
+      await this.cache.set(key, JSON.stringify({ v, at: this.now() })).catch(() => undefined);
+      return v.rows.length ? v.rows : null;
     } catch (e) {
       if (e instanceof BibleError && e.kind === 'not_found') {
-        await this.cache.set(CACHE_PREFIX + key, JSON.stringify({ v: { rows: [] }, at: this.now() })).catch(() => undefined);
+        await this.cache.set(key, JSON.stringify({ v: { rows: [] }, at: this.now() })).catch(() => undefined);
         return null;
       }
+      // Offline with "none" kept: still none.
+      if (held) return null;
       throw e;
     }
   }
