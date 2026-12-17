@@ -13,7 +13,7 @@ import {
 } from './user-issues.mjs';
 import { againComment, leftOutSaid, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
-import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
+import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
@@ -88,7 +88,8 @@ describe('user-issues.mjs', () => {
     expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
-    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write']);
+    // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
+    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write', 'pull-requests: read']);
     expect(perms('check')).toEqual(['contents: read']);
     // The push job also tells the Worker Claude's answer to an admin's instruction, by the same door as the watch job.
     expect(perms('open')).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
@@ -1369,6 +1370,19 @@ describe('issues other agents found (docs/agent-team.md "Issues other agents fou
     const older = issue('LAN-372', 'Nightly: P0 Sign out with work waiting hands it over [iPhone simulator]', { createdAt: '2026-12-01T00:00:00Z' });
     expect(agentIssuesToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
     expect(agentIssuesToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
+  });
+
+  it('waits for the next night: takes a failure only when it is older than a night and did not pass since', () => {
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    const fresh = issue('LAN-800', 'Nightly: F-1 a flow [phone]', { createdAt: '2026-12-17T09:00:00Z' });
+    const again = issue('LAN-801', 'Nightly: F-2 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: [] });
+    const passed = issue('LAN-802', 'Nightly: F-3 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1'] });
+    const back = issue('LAN-803', 'Nightly: F-4 a flow [phone]', { createdAt: '2026-12-14T09:00:00Z',
+      comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1', 'Nightly failed · def5678 · https://github.com/x/actions/runs/2'] });
+    expect([fresh, again, passed, back].map((i) => failedTwice(i, now))).toEqual([false, true, false, true]);
+    expect(agentIssuesToAdd([fresh, again, passed, back], [], now).map((i) => i.identifier)).toEqual(['LAN-803', 'LAN-801']);
+    // An issue Claude found elsewhere does not wait.
+    expect(agentIssuesToAdd([issue('LAN-804', 'A bug', { createdAt: '2026-12-17T11:00:00Z', labels: [FOUND_LABEL] })], [], now)).toHaveLength(1);
   });
 
   it('leaves out a whole run, a tutorial film job, a closed issue and one a developer works on', () => {

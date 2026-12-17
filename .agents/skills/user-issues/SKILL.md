@@ -489,6 +489,28 @@ only answer "then prove it". When you cannot prove the cause in this run,
 make a plan that proves it, and the team carries it out without a person:
 read "When the cause is not proven yet" below.
 
+**First, look at the work of others** (Caleb Koster, 2026-12-17;
+docs/decisions/2026-12-17-prove-once-before-the-merge.md). LAN-508 got a
+second fix while a developer's thread merged one, and the second fix used 2
+million tokens for nothing. `.user-issues/others-work.json` lists the open
+pull requests (`open`: number, title, branch, the files each changes; `own`
+marks your team's draft of this issue) and main's merges of the last two
+days (`merged`). Before you reproduce anything, read the ones that touch
+the issue's files, screen, route or job (`git show <sha>`, or the pull
+request's diff with `git fetch origin pull/<n>/head && git diff
+HEAD...FETCH_HEAD`). When one already removes the cause, change nothing:
+write the verdict `review`, with `why` that starts "Pull request <n>
+already fixes this:" and says in one sentence how. The merge check proves
+it after that pull request merges.
+
+**Prove once, before the merge, and keep the session short.** Your proof
+is the only full proof the fix gets: after the merge, the merge check
+confirms it with production records and does not run it again. So the card
+must say how the test fails on main and passes with your change
+(`causeProof`, `proven`). Each turn reads the whole conversation again, so
+a session of 20 turns costs a fraction of one of 70: plan the steps, run
+the test that matters, and stop when the proof is written.
+
 **You work as a coding thread does**, as a Linux user of your own, in your
 own copy of the repository (docs/agent-team.md "The manager's machine"):
 
@@ -1089,8 +1111,12 @@ of what a person sent.
   (part "Reading production").
 - Each try does something new. When nothing is left that the team can do
   alone, say `decision` and what the developer must choose.
-- After 10 tries (hand-backs) the watch stops handing the issue back, and
-  its card says that a developer decides.
+- After 3 tries (hand-backs; a try from an admin's instruction does not
+  count) the watch stops handing the issue back on a timer. Only a new fact
+  starts the next try: the failure comes back, a merge may change it, or an
+  admin sends an instruction. The card then says what you found and what
+  you need, so make your third plan's `next` say what a person or a new
+  fact must give you (Caleb Koster, 2026-12-17).
 - Always write `fix.json` before your turns or time run out. A run with no
   `fix.json` proves nothing and only costs a try.
 
