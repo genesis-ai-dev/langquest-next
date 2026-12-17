@@ -333,6 +333,32 @@ test('REV-059 Who is listening, said aloud (LAN-374)', async ({ page }) => {
   expect(review?.artifacts?.length).toBe(1);
 });
 
+test('REV-073 Who is listening said aloud, and nothing else, is kept when the reviewer leaves (LAN-418)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  // Only the spoken answer: no count of people and no place.
+  await button(page, 'Who is listening?, optional').click();
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+  // ✕ keeps it as a draft on this device and sends nothing (decision 127).
+  const before = await eventCount(page);
+  await byId(page, 'header-close').click();
+  await sawToast(page, 'Your review is kept on this phone. It is not sent yet.');
+  expect(await eventCount(page)).toBe(before);
+  // The passage offers to go on with the check, and the spoken answer is back.
+  await button(page, /^Continue the peer (check|review)$/i).click();
+  await expect(button(page, 'Who is listening?, Said aloud, Change')).toBeVisible();
+  await button(page, 'Who is listening?, Said aloud, Change').click();
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+});
+
 test('REV-010 What changed in a later version', async ({ page }) => {
   await open(page, world(), 'REV');
   await startCheck(page, 'P-S');
