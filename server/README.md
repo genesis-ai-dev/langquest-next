@@ -14,8 +14,10 @@ projection schedule beside it. Later changes are new migrations as before.
   stream per language (`stream_id` = the language's id), and a person's
   stream (org `'_person'`, stream = profile id, written only by
   `record_user_event`).
-- `events`: append-only. Triggers refuse UPDATE and DELETE for every role,
-  with no exception. Indexes per PLAN.md section 5.
+- `events`: append-only. Triggers refuse UPDATE, DELETE and TRUNCATE for
+  every role, the owner too, with no exception; no role of the API holds the
+  right to truncate it, and anon and authenticated hold it on no table of
+  `public` (LAN-441). Indexes per PLAN.md section 5.
 - `stream_cursors`: one row per stream; the append RPC locks it, which
   serializes writes per stream and only per stream.
 - `snapshots`: keyed by org, stream, reducer version, server_seq.
@@ -203,7 +205,7 @@ Caleb Koster on 2026-10-12.
 | Enforce single session per user | off | A second device would end the first |
 | Time-box user sessions | 0 (never) | Would sign everyone out a set time after signing in |
 | Inactivity timeout | 0 (never) | Would sign out exactly the people who are offline longest |
-| Access token expiry time | 3600 seconds | The app no longer depends on it offline (87) |
+| Access token expiry time | 3600 seconds | The app no longer depends on it offline (87); the database refuses a token whose session ended at once (118, amended 2026-12-13) |
 | Detect and revoke potentially compromised refresh tokens | on | A renewal whose reply was lost is still accepted |
 | Refresh token reuse interval | 10 seconds | Supabase's recommendation |
 

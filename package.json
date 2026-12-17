@@ -53,6 +53,7 @@
     "env:eas": "scripts/eas-env.sh",
     "secrets": "node scripts/secrets.mjs",
     "diag": "tsx scripts/diag.ts",
+    "claude-usage": "node scripts/claude-usage.mjs",
     "prod:read": "NODE_USE_ENV_PROXY=1 node scripts/prod-read.mjs",
     "fix-team": "NODE_USE_ENV_PROXY=1 node scripts/fix-team.mjs",
     "key-terms:eval": "tsx scripts/key-term-eval.ts",

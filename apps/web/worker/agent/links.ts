@@ -1,7 +1,7 @@
 import { answer, body, fail, json, type AgentDeps } from './http';
 import type { TokenRecord } from './store';
 import { coversLanguage, hashSecret, newLinkCode, type Grant } from './tokens';
-import { isRefusal, LINK_MAX_OPEN, LINK_MAX_REVIEWS, parseLinkReview, type LinkSpec, type ReviewLink } from './view';
+import { isRefusal, LINK_MAX_OPEN, LINK_MAX_REVIEWS, LINK_MAX_VOICE_NOTES, parseLinkReview, type LinkSpec, type ReviewLink } from './view';
 import { readVoiceNote } from './voice';
 
 /**
@@ -130,6 +130,10 @@ export async function handlePublicLink(request: Request, parts: string[], deps: 
     if (!(await org.spend(`link:${link.id}`))) return fail(429, 'rate_limited', 'This review link is busy. Try again in a while.', false);
     const read = await readVoiceNote(request);
     if ('error' in read) return fail(read.status, 'bad_voice_note', read.error, false);
+    // Counted once the bytes are a voice note, so a bad upload does not use up the link.
+    if (!(await deps.store.spendLinkVoiceNote(link.id, LINK_MAX_VOICE_NOTES))) {
+      return fail(429, 'full', 'This review link has taken all the voice notes it can. Write your comment, or ask whoever sent it for a new link.', false);
+    }
     const hash = await deps.saveVoiceNote(link.orgId, link.languageId, read.bytes, read.note.format);
     return json(200, { voiceNote: { hash, ...read.note } }, false);
   }

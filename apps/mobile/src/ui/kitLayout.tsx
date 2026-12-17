@@ -368,6 +368,9 @@ export function OrDivider() {
   );
 }
 
+/** A row's icon tile is this wide and tall. */
+const ICON_TILE = 44;
+
 /** A tappable row: icon tile, label, sub, and a chevron (or `right`). 64pt tall. */
 export function Row(props: {
   icon?: IconName;
@@ -411,6 +414,11 @@ export function Row(props: {
    * pressable row, not inside it: a button in a button is read as one by a screen reader and fails axe.
    */
   action?: ReactNode;
+  /**
+   * A button under the label and sub that is not the row's own tap (Undo on a history entry). On a row with a
+   * tap it is drawn under the pressable row, lined up with its words, not inside it, for the reason `action` is.
+   */
+  belowAction?: ReactNode;
   /** A hold on the row as well as its tap, such as adding a note on it (useHold.ts); a screen reader gets it as a named action. */
   hold?: HoldSpec;
 }) {
@@ -424,24 +432,30 @@ export function Row(props: {
   const onPress = spot.onPress;
   // Help mode explains the row on a tap; a hold then does nothing.
   const hold = useHold(spot.id ? undefined : props.hold);
+  // A button under a row with a tap goes under the pressable row, lined up with its words past the leading tile,
+  // whose width is an icon tile's until it is measured.
+  const under = props.onPress && props.belowAction ? props.belowAction : null;
+  const [leadWidth, setLeadWidth] = useState(ICON_TILE);
   const right = props.right ?? (props.role === 'switch' ? (
     // Drawn only: the row takes the tap and speaks as the switch.
     <View style={touches.none} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Toggle on={props.checked === true} disabled={props.disabled} label={props.label} onToggle={() => {}} drawnOnly />
     </View>
   ) : props.onPress ? <Ico name="right" size={22} color={C.muted} /> : null);
+  const leading = props.leading ?? (props.icon ? (
+    <View style={[styles.iconTile, props.iconBg ? { backgroundColor: props.iconBg } : null]}>
+      <Ico name={props.icon} size={22} color={props.iconColor ?? C.primary} />
+    </View>
+  ) : null);
   const body = (
     <>
-      {props.leading ?? (props.icon ? (
-        <View style={[styles.iconTile, props.iconBg ? { backgroundColor: props.iconBg } : null]}>
-          <Ico name={props.icon} size={22} color={props.iconColor ?? C.primary} />
-        </View>
-      ) : null)}
+      {under && leading ? <View onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)}>{leading}</View> : leading}
       <View style={{ flex: 1, minWidth: 0 }}>
         {/* Label and sub show in full, however long the language makes them (decisions.md 139). */}
         <Text style={[txt.body, { fontWeight: '600' }, (props.muted || props.struck) && { color: C.muted }, props.struck && { textDecorationLine: 'line-through' }]}>{marked(props.label, props.highlight)}{props.afterLabel}</Text>
         {props.sub ? <Text style={[txt.smMuted, { marginTop: 1 }]}>{marked(props.sub, props.highlight)}</Text> : null}
         {props.below ? <View style={{ marginTop: space.sm }}>{props.below}</View> : null}
+        {props.belowAction && !under ? <View style={styles.belowAction}>{props.belowAction}</View> : null}
       </View>
       {/* A long badge wraps rather than squeezing the label to nothing. */}
       {props.badge ? <View style={styles.rowBadge}><Badge label={props.badge} {...(props.badgeTone ? { tone: props.badgeTone } : {})} /></View> : null}
@@ -452,7 +466,9 @@ export function Row(props: {
   const id = props.testID ? { testID: props.testID } : {};
   if (!props.onPress) return <View {...id} style={style}>{body}{props.action}</View>;
   const beside = !!props.action;
-  const rowStyle = beside ? [styles.row, styles.rowBeside] : style;
+  // With a button under it, the row's edge and colour go round both, and the pressable row is clear.
+  const edge = [!props.last && styles.rowBorder, props.current && styles.rowCurrent];
+  const rowStyle = beside ? [styles.row, styles.rowBeside, under ? styles.rowAbove : null] : under ? [styles.row, styles.rowClear, styles.rowAbove] : style;
   const pressable = (
     <Pressable {...id} onPress={onPress} disabled={props.disabled && !spot.id} accessibilityRole={props.role ?? 'button'} {...a11yState(state, props.role ?? 'button', 'current')} accessibilityLabel={props.accessibilityLabel}
       // react-native-web drops accessibilityState.selected, and aria-selected is not allowed on a button: a current row says aria-current.
@@ -466,11 +482,21 @@ export function Row(props: {
       <HelpBadge spot={spot} inset />
     </Pressable>
   );
-  if (!beside) return pressable;
-  return (
-    <View style={[styles.rowWithAction, !props.last && styles.rowBorder, props.current && styles.rowCurrent]}>
+  const row = beside ? (
+    <View style={[styles.rowWithAction, under ? styles.rowClear : edge]}>
       {pressable}
       <View style={styles.rowAction}>{props.action}</View>
+    </View>
+  ) : pressable;
+  if (!under) return row;
+  return (
+    <View style={[styles.rowStack, edge]}>
+      {row}
+      {/* A spacer rather than a start padding: on the web a right-to-left page sets only its dir (i18n/start.ts). */}
+      <View style={styles.rowUnder}>
+        {leading ? <View style={{ width: leadWidth + space.md }} /> : null}
+        <View style={styles.rowUnderAction}>{under}</View>
+      </View>
     </View>
   );
 }
@@ -578,9 +604,16 @@ const styles = StyleSheet.create({
   rowWithAction: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card },
   rowBeside: { flex: 1, minWidth: 0, backgroundColor: 'transparent', paddingRight: space.sm },
   rowAction: { paddingRight: space.lg },
+  // A row with a button under it: the pressable part keeps a 48pt target, and the button keeps the gap `below` has.
+  rowStack: { backgroundColor: C.card },
+  rowClear: { backgroundColor: 'transparent' },
+  rowAbove: { minHeight: target.min, paddingBottom: space.xs },
+  rowUnder: { flexDirection: 'row', paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.md },
+  rowUnderAction: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
+  belowAction: { marginTop: space.sm, alignSelf: 'flex-start', maxWidth: '100%' },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   rowCurrent: { backgroundColor: C.light },
-  iconTile: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
+  iconTile: { width: ICON_TILE, height: ICON_TILE, borderRadius: 14, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   disclosure: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, overflow: 'hidden', ...shadow },
   disclosureHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.lg, paddingVertical: space.md },
   disclosureBody: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.border },

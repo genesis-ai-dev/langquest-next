@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceDoc, TimingDoc, UsedReference } from '@langquest-next/core';
 import { BibleBrainClient, BibleError, CACHE_PREFIX, type BibleDetail, type JsonCache } from '../src/sources/bibleBrain';
 import {
-  bibleNotOnDevice, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
+  bibleNotOnDevice, biblesByEveryCode, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
   unitCoordinates, usedItems, type SourceOption
 } from '../src/sources/model';
 
@@ -148,6 +148,19 @@ describe('version chips', () => {
     expect(mergeBibles([[], [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')], [b('SWHSUV', 'swh')]]).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
   });
 
+  it("ask for a language's Bibles under each of its codes, so Swahili written swa finds the swh Bibles (LAN-398)", async () => {
+    const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
+    const held: Record<string, ReturnType<typeof b>[]> = { swa: [], swh: [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')] };
+    const asked: string[] = [];
+    const ask = (code: string) => { asked.push(code); return Promise.resolve(held[code] ?? []); };
+    expect((await biblesByEveryCode('swa', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    expect(asked).toEqual(['swa', 'swh']);
+    expect((await biblesByEveryCode('SWH', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    asked.length = 0;
+    expect(await biblesByEveryCode('eng', ask)).toEqual([]);
+    expect(asked).toEqual(['eng']);
+  });
+
   it('put recommended sources first, one per item', () => {
     const o = (itemId: string, from: SourceOption['from'], abbreviation: string): SourceOption =>
       ({ itemId, from, abbreviation, name: abbreviation, kind: 'library', language: 'eng' });
@@ -261,6 +274,26 @@ describe('BibleBrainClient', () => {
     // Offline later still: the last answer.
     now = 50 * 60 * 60 * 1000;
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
+  });
+
+  it('asks again a week after a chapter had no verse timings, since the batch run may have made some', async () => {
+    let now = 0;
+    const cache = memoryCache();
+    const none = fakeWorker({ 'timestamps/X/MRK/1': { status: 404, body: { error: 'none' } } });
+    expect(await new BibleBrainClient(server(none.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    const rows = [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 3.2 }];
+    const timed = fakeWorker({ 'timestamps/X/MRK/1': { status: 200, body: { rows } } });
+    // Within the week: "none" as kept, no request.
+    now = 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    expect(timed.calls).toHaveLength(0);
+    // Offline a week later: still none, no error.
+    now = 8 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    // Connected: the new timings, kept for good.
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
+    now = 100 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
   });
 
   it('a body that stops coming is no connection, not a bad answer', async () => {

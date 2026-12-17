@@ -144,7 +144,11 @@ async function signedUrl(orgId: string, streamId: string, ref: StoredFile): Prom
   const res = await limitedFetch(`${api()}/api/blob-urls/${objectPath(orgId, streamId, ref)}`, {
     headers: { Authorization: `Bearer ${await tokenOf(supabase)}` }
   });
-  if (!res.ok) throw new Error(`No link to the file (${res.status})`);
+  if (!res.ok) {
+    // Read, so its limit ends now and is not counted later as a request that got no answer.
+    await res.text().catch(() => undefined);
+    throw new Error(`No link to the file (${res.status})`);
+  }
   return `${api()}${((await res.json()) as { path: string }).path}`;
 }
 
@@ -205,7 +209,11 @@ async function uploadFromWeb(url: string, headers: Record<string, string>, ref: 
  */
 async function downloadOnWeb(url: string, headers: Record<string, string>, ref: StoredFile, store: BlobStore, timings: TransferTimings, lap: () => number): Promise<void> {
   const res = await limitedFetch(url, { headers });
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  if (!res.ok) {
+    // Read, so its limit ends now and is not counted later as a request that got no answer.
+    await res.text().catch(() => undefined);
+    throw new Error(`Download failed (${res.status})`);
+  }
   const bytes = new Uint8Array(await res.arrayBuffer());
   timings.fetchMs = lap();
   const actual = await hashOf(bytes);
