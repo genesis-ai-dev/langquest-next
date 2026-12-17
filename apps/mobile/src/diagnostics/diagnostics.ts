@@ -28,7 +28,12 @@ const lazyStore: DiagStore = {
   diagCount: async () => (await getDiagStore()).diagCount()
 };
 
-export const diagnostics = new Diagnostics({ store: lazyStore, newId: () => Crypto.randomUUID() });
+export const diagnostics = new Diagnostics({
+  store: lazyStore,
+  newId: () => Crypto.randomUUID(),
+  // Each record names the update it was made on: a crash goes out on the next launch, maybe on another update (LAN-425).
+  updateId: () => (Platform.OS === 'web' ? undefined : Updates.updateId)
+});
 
 // The person's choice outlives a restart. Until it is read nothing is sent
 // (flush waits for it), and anything recorded in that moment is dropped if
