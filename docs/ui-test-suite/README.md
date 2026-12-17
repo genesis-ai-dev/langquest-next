@@ -415,10 +415,11 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   keyboard, then types anyway, and keys typed with no keyboard are lost with
   no error. Once in about 400 map searches of the iOS nightlies (SYNC-016,
   2026-12-16, LAN-493) the Map kept an empty search and its full book list.
-  Every flow finds a passage through `common/map-find.yaml`: it types, puts
-  the keyboard away and waits for the passage's row, and types again (at
-  most twice more) only when the row is not there. A search that never
-  finds the row still fails the flow.
+  Every flow finds a passage through `common/map-find.yaml`: it types and
+  puts the keyboard away; only when the search field (`map-search`) does not
+  show what it typed, it erases and types again, at most twice more
+  (decision 102, amended 2026-12-17). Then it waits for the passage's row,
+  once: a search typed right that finds no row fails the flow at once.
 - `scrollUntilVisible` centres its element (`centerElement: true`) only when
   a tap on it follows. A card near the end of a list cannot reach the
   middle, and the swipes that try ran past the wait (JRN-006, LAN-335).
