@@ -122,12 +122,13 @@ export class KeptLines {
   /**
    * A first download from the server's cut (decisions.md 147): its lines
    * are every passage's until that passage's rows arrive. Answers what is
-   * written beside the checkpoint: nothing owed, under the shared part's
-   * settings, so a later change to them owes every filled passage's line.
+   * written beside the checkpoint and those lines: nothing owed, under the
+   * shared part's settings, so a later change to them owes every filled
+   * passage's line. Memory keeps the lines it has until `open` reads these
+   * back after that commit: taken first, a failed write left the lists
+   * reading the server's lines over the phone's own work.
    */
-  adopt(lines: readonly PassageLine[], shared: LanguageState): Record<string, string> {
-    this.lines.clear();
-    for (const l of lines) this.lines.set(l.unitId, l);
+  adopt(shared: LanguageState): Record<string, string> {
     this.dirty.clear();
     this.unplaced = [];
     this.all = false;
@@ -200,7 +201,9 @@ export class KeptLines {
     } else {
       const unplaced = this.unplaced;
       this.unplaced = [];
-      for (const u of await this.kept.passagesOf(live, unplaced)) this.dirty.add(u);
+      // Owed again when finding their passages on disk fails, as after a failed write below.
+      const placed = await this.kept.passagesOf(live, unplaced).catch((err: unknown) => { this.unplaced.push(...unplaced); throw err; });
+      for (const u of placed) this.dirty.add(u);
       units = [...this.dirty].filter((u) => this.kept.isFilled(u));
       this.kept.want([...this.dirty].filter((u) => !this.kept.isFilled(u)));
       this.dirty.clear();
@@ -262,7 +265,11 @@ export class KeptLines {
     return out;
   }
 
-  /** Lines for a fresh snapshot, written under the stream its rows wait in until its checkpoint switches them in. */
+  /**
+   * Lines for a fresh snapshot, written under the stream its rows wait in until its checkpoint switches them in.
+   * Memory keeps the lines it has until `open` reads these back after the switch: let go of first, a switch that
+   * failed to write left every list reading each passage as having nothing on its record.
+   */
   async build(lite: LanguageState, streamId: string): Promise<Record<string, string>> {
     const units = await this.store.keptUnits(this.orgId, streamId, PART_KINDS);
     const rows: KeptRecord[] = [];
@@ -275,7 +282,6 @@ export class KeptLines {
     }
     // What the switch writes beside the checkpoint: nothing owed.
     const owed: Owed = { settings: this.stamp(lite), all: false, dirty: [], unplaced: [] };
-    this.lines.clear();
     this.dirty.clear();
     this.unplaced = [];
     this.all = false;

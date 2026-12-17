@@ -14,10 +14,11 @@ import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 import { andList, feedbackSource, kindInSentence, versionTitle, when } from './passageView';
 import { formatNumber } from '../i18n/format';
+import type { GuideWait } from '../study/prefetchModel';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { canGo, type Session } from '../shell/session';
 import { checkName, stepTitle } from '../flows/kindsModel';
-import { languageLabel } from '../reference/languages';
+import { noGuideInLine } from '../reference/guideSets';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,
@@ -453,8 +454,22 @@ export function studyPathInfo(study: StudyProgress | null): PathInput['study'] {
  * stays step 1. None when there is a guide, or no such choice.
  */
 export function noStudyLine(study: StudyProgress | null, missing: { pattern: string; languages: readonly string[] } | null): string | null {
-  if (study || !missing?.languages.length) return null;
-  return t('passage.path.noStudyIn', { pattern: missing.pattern, language: andList(missing.languages.map(languageLabel)) });
+  return study ? null : noGuideInLine(missing);
+}
+
+/**
+ * What the Study screen says when the passage has no guide on screen. Until
+ * its guides are looked up (`wait`), that one is coming, or needs a
+ * connection after a read failed, as the passage's path says: a guide that
+ * had not loaded yet read as none. Then the path's line when the guide
+ * languages the team chose have none here, so it does not blame the
+ * organization's material; else that there is none, and where guides come from.
+ */
+export function noGuideWords(missing: { pattern: string; languages: readonly string[] } | null, wait: GuideWait = null): { title: string; sub?: string; busy?: true } {
+  if (wait === 'coming') return { title: t('getReady.helps.lookingForGuides'), busy: true };
+  if (wait === 'connection') return { title: t('passage.path.connectForGuides') };
+  const line = noGuideInLine(missing);
+  return line ? { title: line } : { title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') };
 }
 
 /** The line over the study details: how far along, or that it has not started. */

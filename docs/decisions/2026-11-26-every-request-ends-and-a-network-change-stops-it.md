@@ -103,3 +103,14 @@ on a connection that died without an error kept every later chapter from
 coming until the tab was reloaded. It now goes through `limitedFetch` too
 (`apps/mobile/src/sources/throughWorker.ts`). The web's download of a
 recording has had its limit since 2026-12-04. Written by the agent team.
+
+Amended (2026-12-16, Carl Sauder): the web app's other calls to the Worker
+had no limit either, and each screen that made one waited for ever on a
+dead connection: Reports, the organization export (its Start stayed off),
+the DBL import, the tutorial links on the help page, and the list of help's
+recordings, which the app keeps for the run. They go through `limitedFetch`
+now: the reports server hands it to Reports, the export and the DBL import
+(`apps/mobile/src/reports/reportsServer.ts`), and the app's wiring to help
+mode, which cannot import it. Each reads the body of a refused answer, as a
+download of a file and a signed link now do too, so its limit ends with the
+answer and is not counted two minutes later as a request with no answer.
