@@ -515,7 +515,7 @@ last 7 days into **kinds**, named by the records' code-like tags:
 | `audio` | `audio:saveFail`, `audio:playNotHere` | recording and playback failures; over 10 taps in an hour on a recording not yet on the phone |
 | `fill` | `fill:fallback:no_cut` | first downloads that fell back or started over |
 | `device` | `device:lostRecordings`, `device:uploadWaitingOverADay`, `device:diagDropped` | work lost or stuck on a phone; records a phone dropped past its 3000 |
-| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`server/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a first download over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
+| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`server/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a language's first download (`diag.first_download`: not the organization's stream or a person's) over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
 | `snapshot` | `snapshot:stale:redaction` | a server snapshot older than the phone needs |
 | `job` | `job:projection:failing` | a server job failing three times running, or stopped |
 | `worker` | `worker:blobs_get:5xx` | a Worker route answering 5xx at least 5 times in a day |
