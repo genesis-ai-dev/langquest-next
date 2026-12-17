@@ -844,6 +844,47 @@ describe('a language that keeps its recordings on disk', () => {
     expect(Object.keys(client.getState().units)).toHaveLength(40);
   });
 
+  it('a resumed download asks for its next piece without reading the text of the pieces already here (LAN-524)', async () => {
+    // Why: each resume read the whole text of every saved piece only to learn it was there, up to 38 MB for a large
+    // language, before it asked for one new piece. The text is read once, after the last piece comes.
+    const server = new FakeServer();
+    await language(server, 40);
+    server.makeSnapshot('org1', 'p1');
+    server.chunkChars = 400;
+    server.failChunkAfter = 5;
+    const inner = makeStore();
+    let pieceTextReads = 0;
+    const store = new Proxy(inner, {
+      get: (t, k) => k === 'meta'
+        ? async (key: string) => { if (key.startsWith('snapchunks:org1/p1:')) pieceTextReads += 1; return t.meta(key); }
+        : (t as unknown as Record<string | symbol, unknown>)[k as string] instanceof Function
+          ? ((t as unknown as Record<string, (...a: unknown[]) => unknown>)[k as string]!).bind(t)
+          : (t as unknown as Record<string | symbol, unknown>)[k as string]
+    });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
+    await client.load();
+    expect((await client.sync()).offline).toBe(true);
+    const before = server.chunkCalls;
+    let readBeforeNextPiece = -1;
+    const transport = server.transportFor();
+    const ask = transport.snapshotChunk.bind(transport);
+    server.failChunkAfter = Infinity;
+    const resumed = new SyncClient({
+      orgId: 'org1', streamId: 'p1', actorId: 'r1', deviceId: 'dB', store, keepOnDisk: true, nearby: nearbyClient(),
+      clock: new HlcClock('dB', () => ++ids), newId: () => `dB-${++ids}`,
+      transport: { ...transport, snapshotChunk: async (...a) => { if (readBeforeNextPiece < 0) readBeforeNextPiece = pieceTextReads; return ask(...a); } }
+    });
+    pieceTextReads = 0;
+    await resumed.load();
+    await resumed.pull();
+    const total = Math.ceil(JSON.stringify(server.snapshots.get('org1/p1')!.state).length / 400);
+    expect(server.chunkCalls - before, 'only the missing pieces are asked for').toBe(total - 5);
+    expect(readBeforeNextPiece, 'no saved piece is read before the next piece is asked for').toBe(0);
+    expect(pieceTextReads, 'each piece is read once, to write the language').toBe(total);
+    expect(await inner.keptCount('org1', 'p1', 'recording')).toBe(40);
+    expect(Object.keys(resumed.getState().units)).toHaveLength(40);
+  });
+
   it('tells a screen when the passage it waits for is ready, even one with nothing on disk', async () => {
     // Why: a passage's screen waits until its passage is in memory; on the
     // web a new language's passages had nothing on disk, nothing changed in
