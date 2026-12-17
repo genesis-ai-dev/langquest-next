@@ -1,0 +1,9 @@
+-- LAN-380's card in the words Caleb Koster approved on 2026-12-14 (thread "Make dashboard agents prove root causes";
+-- he chose "Yes, make alerts work"). docs/decisions/2026-12-14-every-card-says-whether-its-cause-is-proven.md.
+--
+-- The issue manager proved the cause on 2026-12-04, before managers wrote cards, so the card kept the watch's first
+-- guess and a choice cut at 600 characters. Words only: no fact, decision, state or fix changes. The update changes the
+-- row only while it still holds the cut choice of 2026-12-04, so a newer run's words win.
+
+update ops.user_issue_fixes set card = $w${"title": "The Notifications switch never turns on for Android phones", "context": "A reviewer turns on Notifications on Me to get an alert on the lock screen when a teammate asks for a review. The switch asks the phone for a push address, and the server sends each alert to that address.", "problem": "A reviewer on Android turns on Notifications on Me. The phone shows a failure message, and the switch goes back to off. The reviewer gets no alert on the lock screen. The Inbox still shows the request.", "known": "Android gives a push address only to apps that have a Google push project. Our Android app has none. All 11 failures are on Android, on 6 app versions.", "also": "No alert has reached any phone. Expo refused all 114 alerts to the one iPhone that has a push address.", "solution": "Make the Google push project for the Android app. Then Claude adds it to the app, and finds why Expo refuses the iPhone alerts."}$w$::jsonb, why = $w$You chose to make the alerts work. The Android app waits for a Google push project, which only a person can make. Claude then adds the project's file to the Android app, and reads why Expo refuses the iPhone alerts.$w$
+  where issue = 'LAN-380' and card is null and why like $w$Android phones cannot turn on notifications.%$w$;

@@ -178,6 +178,21 @@ describe('the library files each teammate held, as it last said them', () => {
     expect(kept.at(-1)?.key).toBe(`t${NEARBY_LIBRARY_KEPT + 2}`);
   });
 
+  // 2026-12-16: beside each file, the size that phone said it is (`lib-held-sizes`).
+  it('keeps each file\'s size beside it, the larger where two share a start, and none where nothing was said', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    const twin = `${key(1).slice(0, NEARBY_LIBRARY_KEY_CHARS)}${'e'.repeat(64 - NEARBY_LIBRARY_KEY_CHARS)}`;
+    await keep.noteLibraryHeld!({ key: 'k1', files: [key(2), key(1), twin], sizes: [0, 300, 900], at: 5 });
+    const short = (k: string) => k.slice(0, NEARBY_LIBRARY_KEY_CHARS);
+    expect(await keep.libraryHeld!()).toEqual([{ key: 'k1', files: [short(key(1)), short(key(2))], sizes: [900, 0], at: 5 }]);
+    await keep.noteLibraryHeld!({ key: 'k1', files: [key(1)], sizes: [0], at: 6 });
+    expect(await keep.libraryHeld!()).toEqual([{ key: 'k1', files: [short(key(1))], at: 6 }]);
+    // A line whose sizes do not stand beside its files is not read.
+    meta.rows.set('nearbyLibHeld:o1/luke', JSON.stringify([{ key: 'k1', files: ['ab', 'cd'], sizes: [1], at: 1 }, { key: 'k2', files: ['ab'], sizes: [-1], at: 1 }]));
+    expect(await keep.libraryHeld!()).toEqual([]);
+  });
+
   it('reads a damaged row as nothing, and drops a line that is not a list of keys', async () => {
     const meta = metaOf();
     const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });

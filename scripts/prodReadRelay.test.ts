@@ -92,4 +92,22 @@ describe('the workflows', () => {
       }
     }
   });
+
+  it('runs beside the web only for the issue manager behind its firewall, whose pages are a list of sites (Caleb Koster, 2026-12-14)', () => {
+    // docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md: the manager reads production and
+    // searches the web, and opens pages only of the proxy's list; any other page goes to the web researcher,
+    // which reads no production and gets only a checked question.
+    const all = steps('.github/workflows/user-issues.yml');
+    const sandboxed = all.filter((s) => s.includes('agent-sandbox.mjs" run'));
+    expect(sandboxed.length).toBe(2);
+    const wall = all.findIndex((s) => s.includes('agent-sandbox.mjs" wall'));
+    const stop = all.findIndex((s, i) => i > wall && s.includes('agent-sandbox.mjs" stop'));
+    for (const s of sandboxed) {
+      expect(all.indexOf(s)).toBeGreaterThan(wall);
+      expect(all.indexOf(s)).toBeLessThan(stop);
+      expect(s).toContain(`PROD_READ_RELAY: ${RELAY_URL}`);
+    }
+    const door = all.find((s) => s.includes('agent-sandbox.mjs" web-start'))!;
+    expect(door).not.toContain('PROD_READ_RELAY');
+  });
 });

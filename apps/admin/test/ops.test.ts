@@ -89,7 +89,7 @@ describe('builds and stuck phones', () => {
 
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
     const text = (f: Fleet) => fleetAlerts(f).map((a) => a.text);
-    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs went quiet for 3 days while another device of the same person still reports: diagnostics off, or delivery broken (Silent phones).']);
+    expect(text(fleet({ quiet: quiet({ count: 5 }) }))).toEqual(['5 installs sent no diagnostics for 3 days while their work still arrives: diagnostics off, or delivery broken (Silent phones).']);
     expect(text(fleet({ quiet: quiet({ count: 4, markedCount: 40 }) }))).toEqual([]);
     expect(text(fleet({ quiet: null }))).toEqual([]);
   });
@@ -163,6 +163,10 @@ describe('the app Worker and support', () => {
     expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // Bible Brain's wait is counted as its own route and still warns under its own name, not as people's pages (LAN-328).
     expect(workerAlerts(routeRows({ bible_2xx: 100, bible_lt1s: 80, bible_lt10s: 20, other_2xx: 100, other_lt100ms: 60, other_lt1s: 40 })).map((a) => a.subject)).toEqual(['bible']);
+    // A Bible request that waited on Bible Brain, an outside service, is no sign our server is slow (LAN-382);
+    // one that fails still warns, under its own name.
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 100, bible_brain_lt1s: 40, bible_brain_lt10s: 60, bible_2xx: 100, bible_lt100ms: 30, bible_lt1s: 70 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ bible_brain_2xx: 90, bible_brain_5xx: 10 })).map((a) => [a.level, a.subject])).toEqual([['problem', 'bible_brain']]);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
@@ -361,7 +365,7 @@ describe('reading as diag_reader', () => {
     const { userissues } = await opsSections(answers);
     expect(alone).toEqual({ ...userissues, checkedAt: alone.checkedAt });
     expect(alone.alerts.map((a) => a.key)).toEqual(['user-issues-open']);
-    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons/.test(text))).toBe(true);
+    expect(asked.every((text) => /ops_user_issue|ops_card_record|ops_agent_lessons|ops_merge_checks/.test(text))).toBe(true);
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {
@@ -635,6 +639,10 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
     expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
     expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]?.carded).toBe(true);
+    // Only the fix line, written later for a record from before the managers wrote cards: the watch's lines stay, not as the manager's card.
+    const only = { title: null, context: null, problem: null, known: null, solution: 'A translator sees the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card: only } })[0]).toMatchObject({ problem: 'The watch\'s problem.', solution: only.solution, carded: false });
   });
 });
 

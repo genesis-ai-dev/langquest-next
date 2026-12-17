@@ -2,6 +2,7 @@ import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 
 /**
  * Forgot password (docs/invites-and-accounts.md flow G, decisions.md 200).
@@ -37,7 +38,7 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
   let body: Record<string, unknown>;
-  try { body = await request.json(); } catch { return reply({ error: 'Invalid request', code: 'validation_failed' }, 400); }
+  try { body = await jsonUpTo(request); } catch { return reply({ error: 'Invalid request', code: 'validation_failed' }, 400); }
   if (!body || typeof body !== 'object') return reply({ error: 'Invalid request', code: 'validation_failed' }, 400);
   if ('code' in body) return await choose(body.code, body.password, body.lost);
   return await ask(request, body.email, body.locale);

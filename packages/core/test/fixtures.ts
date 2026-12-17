@@ -272,6 +272,10 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('dE', 'lead2', 'v1.ReferenceLanguageAdded', { language: 'grc', added: false });
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'hbo', added: true });
   emit('dA', 'lead', 'v1.VideoDownloadsSet', { downloads: 'never' });
+  emit('dA', 'lead', 'v1.ContentTypeOffered', { type: 'bible-audio', offered: false });
+  emit('dE', 'lead2', 'v1.ContentTypeOffered', { type: 'bible-audio', offered: true });
+  emit('dA', 'lead', 'v1.ContentTypeOffered', { type: 'videos', offered: true });
+  emit('dE', 'lead2', 'v1.ContentTypeOffered', { type: 'maps', offered: false });
   emit('dE', 'lead2', 'v1.VideoDownloadsSet', { downloads: 'always' });
   emit('dA', 'lead', 'v1.ReferenceSet', { itemId: 'langquest.source.esv', state: 'inherit' });
   emit('dA', 'lead', 'v1.ReferenceLanguageSet', { language: 'fra' });
@@ -397,6 +401,9 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('lib-e', 'dB', '001800000950000:000000:dB', 'v1.LibrarySharingSet', { itemId: 'health', kind: 'template', shared: false, subscribable: true });
   raw('lib-f', 'dB', '001800000960000:000000:dB', 'v1.LibraryPinned', { itemId: 'orphan', kind: 'material', docHash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
   emit('v1.ReferenceRecommended', { itemId: 'langquest.source.bsb', recommended: true });
+  emit('v1.OrgContentTypeOffered', { type: 'videos', offered: false });
+  raw('ct-a', 'dB', '001800000960600:000000:dB', 'v1.OrgContentTypeOffered', { type: 'bible-audio', offered: false });
+  raw('ct-b', 'dC', '001800000960600:000000:dB', 'v1.OrgContentTypeOffered', { type: 'bible-audio', offered: true });
   raw('rec-a', 'dB', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: true });
   raw('rec-b', 'dC', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: false });
   // The organization's key-word fields: one of its own with choices, and its say on two (keyTermFields.ts).

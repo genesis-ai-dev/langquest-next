@@ -7,12 +7,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import MicrophoneEnergy from '../../modules/microphone-energy';
+import { isNotLoaded } from '../../modules/microphone-energy/src/notLoaded';
 import { audioFormat } from '../audio/audioFormat';
 import { rememberBars } from '../audio/barsStore';
 import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import type { LanguageHandle } from '../sync/useLanguage';
-import { cleanSums, limitAt, mixBars, SLIDER_START, type CleanSums } from './cleanUpModel';
+import { cleanSums, limitAt, mixBars, needsConnection, SLIDER_START, type CleanSums } from './cleanUpModel';
 
 export type CleanStatus =
   | { at: 'waiting' }
@@ -76,7 +77,7 @@ export function useCleanUp(language: LanguageHandle, hashes: readonly string[] |
           set(hash, { at: 'ready', sums });
         } catch (e) {
           if (run.current !== mine) return;
-          set(hash, { at: 'failed', error: e instanceof NotHere ? e.message : failureMessage('clean up', e) });
+          set(hash, { at: 'failed', error: failedText(e, live.current.online) });
         }
       }
     })();
@@ -131,6 +132,17 @@ export function useCleanUp(language: LanguageHandle, hashes: readonly string[] |
 
 /** A part not on this device: said as it is, not reported as a fault. */
 class NotHere extends Error {}
+
+/** What a part that could not be cleaned says; only a fault is reported. */
+function failedText(e: unknown, online: boolean | null): string {
+  if (e instanceof NotHere) return e.message;
+  const browserOnline = typeof navigator === 'undefined' ? undefined : navigator.onLine;
+  if (needsConnection(isNotLoaded(e), online, browserOnline)) {
+    noteExpected('clean up: offline', e);
+    return t('recording.cleanUp.needsConnection');
+  }
+  return failureMessage('clean up', e);
+}
 
 /** Where the part's file is on this device; a browser may first have to read it from its store. */
 async function fileOf(language: LanguageHandle, hash: string): Promise<string> {

@@ -30,6 +30,8 @@ export interface GithubRun {
   runId: string;
   runAttempt: string;
   eventName: string;
+  /** The GitHub login that started the run (`actor`): who dispatched it, for a run started by hand. */
+  actor?: string;
 }
 
 type Jwk = JsonWebKey & { kid?: string };
@@ -102,7 +104,8 @@ export function githubOidc(fetcher: Fetch, now: () => number = Date.now) {
     if (!ok) return null;
     return {
       repository: String(claims['repository']), workflowRef: String(claims['workflow_ref']),
-      runId: String(claims['run_id'] ?? ''), runAttempt: String(claims['run_attempt'] ?? ''), eventName: String(claims['event_name'] ?? '')
+      runId: String(claims['run_id'] ?? ''), runAttempt: String(claims['run_attempt'] ?? ''), eventName: String(claims['event_name'] ?? ''),
+      actor: String(claims['actor'] ?? '')
     };
   };
 }

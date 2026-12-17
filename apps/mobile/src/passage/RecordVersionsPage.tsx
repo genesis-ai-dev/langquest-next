@@ -34,7 +34,11 @@ function StudyRows(props: { ctx: Ctx; study: StudyProgress; onOpen: (stepId: str
   );
 }
 
-/** One entry of the passage's history: who and when first, so a long reason never hides them. */
+/**
+ * One entry of the passage's history: who and when first, so a long reason never hides them. Its buttons sit beside
+ * or under the entry's own tap, never inside it, so a screen reader reaches each (LAN-496): Undo on your own review
+ * is on an entry that opens the review.
+ */
 function HistoryRow(props: { text: EntryText; when: string; last: boolean; trailing: ReactNode; below?: ReactNode; onPress?: () => void; help?: string;
   /** "Came from Sam's phone, not on the server yet", for a row still nearby here (docs/nearby-sync-plan.md 5.8). */ came?: string | null }) {
   const { text } = props;
@@ -45,7 +49,7 @@ function HistoryRow(props: { text: EntryText; when: string; last: boolean; trail
           <Ico name={text.icon} size={16} color={text.color} />
         </View>
       )}
-      {...(props.trailing ? { right: props.trailing } : {})} {...(props.below ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>{props.below}</View> } : {})} {...(props.onPress ? { onPress: props.onPress } : {})} {...(props.help ? { help: props.help } : {})} />
+      {...(props.trailing ? { action: props.trailing } : {})} {...(props.below ? { belowAction: props.below } : {})} {...(props.onPress ? { onPress: props.onPress } : {})} {...(props.help ? { help: props.help } : {})} />
   );
 }
 

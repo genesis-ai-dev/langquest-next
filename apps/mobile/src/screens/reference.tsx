@@ -13,7 +13,7 @@
 //                 (demo ADR-042; design principles 12, 13)
 // One main action per screen, the rest one labelled tap away (decision 56).
 // Pure reading lives in src/reference/ (model.ts, coverage.ts, timings.ts, offered.ts).
-import { newCommandId, derivePassage, keyTermsForUnit, languageName, type libraryUnitRange, materialsFor, unitTitle,
+import { newCommandId, derivePassage, sourceCredit, keyTermsForUnit, languageName, type libraryUnitRange, materialsFor, unitTitle,
   type RecommendationSource, type SourceDoc, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -25,6 +25,8 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { HelpRow } from '../helpMode/helpBadge';
+import { creditText, licenceName } from '../sources/licence';
+import { LicenceDetails } from '../sources/LicenceSheet';
 import { Badge, Banner, Card, Chip, ChipRow, ChipWrap, Disclosure, EmptyState, GhostBtn, Group, Header, PrimaryBtn, ProgressBar, Row, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { useOpenDetail } from '../ui/useLayout';
@@ -42,7 +44,7 @@ import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, timedBookCount, type JobOutcome } from '../reference/timingsModel';
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
 import {
-  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noteBooks, notesHere, offeredAmong, ownGuideItem,
+  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noGuideLine, noteBooks, notesHere, offeredAmong, ownGuideItem,
   passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
 } from '../reference/passagesModel';
 import { usePassages } from '../reference/usePassages';
@@ -263,8 +265,11 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
   }
 
   const readyDoc = readyPicked ? readyDocs.get(readyPicked.latest_hash) as SourceDoc | null : null;
-  const facts = picked ? sourceFacts(sourceFromBible(picked, '0'.repeat(64)), () => null, picked)
+  const pickedDoc = picked ? sourceFromBible(picked, '0'.repeat(64)) : null;
+  const facts = pickedDoc && picked ? sourceFacts(pickedDoc, () => null, picked)
     : readyDoc ? sourceFacts(readyDoc, readyDocs.get) : null;
+  // Who owns it and its licence, said once by one name, with what the licence lets the team do (LAN-2).
+  const credit = pickedDoc ? sourceCredit(pickedDoc) : readyDoc ? sourceCredit(readyDoc) : null;
   const unpick = () => { setPicked(null); setReadyPicked(null); };
   const shown = picked ? { name: picked.name, sub: [picked.abbreviation, picked.languageName, providerName('biblebrain')].join(' · '), add: () => void addBibleBrain(picked) }
     : readyPicked && readyDoc ? { name: readyPicked.name, sub: [readyDoc.abbreviation, languageLabel(readyDoc.language), readyPicked.org_name].join(' · '), add: () => void addReady(readyPicked) }
@@ -285,7 +290,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
             {testamentLines(facts).map((l, i, all) => <Row key={l.testament} icon="book" label={l.label} sub={l.line} last={i === all.length - 1} />)}
           </Group>
           <Text style={txt.sm}>{offlineLine(facts)}</Text>
-          {facts.copyright.map((c) => <Text key={c} style={txt.xs}>{c}</Text>)}
+          {credit ? <LicenceDetails credit={credit} /> : null}
         </>
       ) : (
         <>
@@ -303,10 +308,12 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
                     <Group>
                       {readyShown.map((s, i) => {
                         const doc = readyDocs.get(s.latest_hash) as SourceDoc;
+                        // Its licence by its one name only (Caleb, 2026-12-15); a tap on the row shows the details.
+                        const licence = sourceCredit(doc).licence;
                         return (
                           <HelpRow key={`${s.org_id}/${s.item_id}`} of="reference.readyBible">
                             <Row icon="book" label={s.name} disabled={busy} last={i === readyShown.length - 1}
-                              sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get))].join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
+                              sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get)), licence ? licenceName(licence) : ''].filter(Boolean).join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
                           </HelpRow>
                         );
                       })}
@@ -425,9 +432,9 @@ export function ReferenceSource(ctx: Ctx) {
       </Group>
       <Text style={[txt.sm, { paddingHorizontal: space.xs }]}>{offlineLine(facts)}</Text>
       {detailError && source.provider.kind === 'biblebrain' ? <Text style={[txt.xs, { paddingHorizontal: space.xs }]}>{t('reference.source.detailFailed', { reason: detailError })}</Text> : null}
-      {facts.copyright.length ? (
+      {creditText(sourceCredit(source)) ? (
         <Card>
-          {facts.copyright.map((c) => <Text key={c} style={txt.xs}>{c}</Text>)}
+          <LicenceDetails credit={sourceCredit(source)} />
           {source.provider.kind === 'biblebrain' ? <Text style={txt.xs}>{t('reference.source.fromBibleBrain')}</Text> : null}
         </Card>
       ) : null}
@@ -726,6 +733,10 @@ export function PassageReference(ctx: Ctx) {
   const ownGuide = useMemo(
     () => (state && result ? ownGuideItem({ org: ctx.org.state, state, helps: result, unitId, rows, get: docs.get, reads }) : null),
     [state, result, ctx.org.state, docs.get, unitId, reads, rows]);
+  // No guide card, where the team chose a guide set's languages: one line says none of them has one here (LAN-383).
+  const noGuide = useMemo(
+    () => (state && result ? noGuideLine({ org: ctx.org.state, state, helps: result, ownGuide, unitId, get: docs.get }) : null),
+    [state, result, ctx.org.state, ownGuide, unitId, docs.get]);
   // Each guide's study for this passage (a collection's entry), to show its first step.
   const guideFor = useMemo(
     () => (result ? guideStudies({ helps: result, ownGuide, unitId, rows, get: docs.get, reads }) : new Map<string, string>()),
@@ -785,6 +796,7 @@ export function PassageReference(ctx: Ctx) {
     <Screen header={<Header title={t('passage.else.whatHelps')} sub={languageName(ctx.org.state, languageId)} onBack={ctx.back} />}
       footer={<PrimaryBtn label={t('common.done')} icon="check" help={t('help.details.done')} onPress={ctx.back} />}>
       <PassageTextBar ctx={ctx} bible={bible} title={passage.label} open={text.open} onToggle={text.onToggle} terms={termsHere} notes={notes} />
+      {noGuide ? <Card testID="what-helps-no-guide"><Text style={txt.smMuted}>{noGuide}</Text></Card> : null}
       {cards.length === 0 ? <Card><Text style={txt.smMuted}>{t('reference.passageText.none')}</Text></Card> : null}
       {cards.map((c) => (
         <HelpRow key={c.key} of={c.terms ? 'reference.keyWords' : 'reference.help'}>
@@ -841,7 +853,7 @@ export function PassageReference(ctx: Ctx) {
         const card = cards.find((c) => c.key === openedNotes);
         const set = byId.get(openedNotes)?.doc;
         return card?.notes && set?.format === 'helps@1'
-          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} onClose={() => setOpenedNotes(null)} />
+          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} orgId={ctx.language.orgId} onClose={() => setOpenedNotes(null)} />
           : null;
       })() : null}
       {reading ? (

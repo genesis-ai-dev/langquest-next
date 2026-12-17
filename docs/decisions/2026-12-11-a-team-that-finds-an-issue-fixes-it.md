@@ -43,3 +43,13 @@ more fixes into main than before.
   merged fix into main stay as they are.
 - **Each try is a step on the issue's card**, as each plan is
   (`ops.user_issue_steps`).
+
+Amended (2026-12-14, Caleb Koster): a fix the workflow does not keep is a
+try too. Parts of a change that a fix may not have (the empty files of
+Claude Code's command sandbox, paths in `FIX_REFUSED`) are left out and the
+rest of the fix goes on, as a draft a developer reads; a fix the workflow
+still refuses goes back to Claude with the reason at the next run, up to 3
+tries, with no admin's message. Before, one empty `.env.development` cost a
+good fix, and the card waited for an admin to ask again. Caleb: "Preventing
+future issues is more important than notifying me that the issue has
+happened."

@@ -272,7 +272,10 @@ password, "A phone of mine was lost or taken", off unless turned on, also
 revokes the person's nearby keys, and Me has a row of that name that only
 emails this link (docs/nearby-sync-plan.md section 6). The store
 review account gets no link and no invite email, though the answer says sent
-(`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`).
+(`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`). A person sends at most 50 invite emails and blue check codes
+together in a day; the next invite email is refused with `too_many`, and the
+app says to share the code or link
+(`docs/decisions/2026-12-15-emails-a-person-sends-are-limited-per-day.md`).
 
 **I. Joining offline** (Android, an organization with `nearby_join` on;
 docs/nearby-sync-plan.md section 14). On a phone with nobody on it, the
