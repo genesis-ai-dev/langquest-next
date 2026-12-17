@@ -900,6 +900,7 @@
       "emailUnavailable": "Cette invitation ne peut plus être envoyée. Créez-en une nouvelle.",
       "emailRetry": "L’invitation n’a pas pu être envoyée. Réessayez.",
       "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou partagez le code ou le lien.",
+      "emailTooMany": "Vous avez envoyé beaucoup d’e-mails d’invitation aujourd’hui. Partagez le code ou le lien, ou réessayez demain.",
       "byEmailHelp": "Envoie l’invitation à son adresse e-mail au lieu de montrer un code.",
       "byNameHelp": "Crée un code avec un nom dessus, pour une personne ou un groupe."
     },
