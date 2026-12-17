@@ -3,27 +3,44 @@
 # row itself.
 #
 # On an iPhone, Maestro's inputText waits at most a second for the keyboard,
-# then types anyway and says nothing when the keys are lost: SYNC-016's
-# search came out empty once in about 400 map searches of the iOS nightlies
-# (LAN-493), and the Map showed its full book list. So the typing is checked
-# by the row it must find, and typed again when the row is not there. Only
-# the typing is retried: a search that finds nothing three times still fails.
+# then types anyway, never reads the field back, and says nothing when the
+# keys are lost: SYNC-016's search came out empty once in about 400 map
+# searches of the iOS nightlies (LAN-493), and the Map showed its full book
+# list. So when the search field does not show FIND, the step erases it and
+# types again, at most twice more (decision 102, amended 2026-12-17). The wait
+# for the row is outside that: a search typed right that finds no row fails
+# the flow at once.
 appId: com.frontierrnd.langquestnext
 ---
-- retry:
-    maxRetries: 2
+- tapOn:
+    id: "map-search"
+# Empty already on a fresh Map.
+- eraseText
+- inputText: ${FIND}
+# The keyboard away first, as the flow then taps the row: a raised keyboard
+# can push a lower row off the screen.
+- runFlow:
+    file: dismiss-keyboard.yaml
+    env:
+      LABEL: ${LABEL}
+- repeat:
+    while:
+      notVisible:
+        id: "map-search"
+        text: ${FIND}
+    times: 2
     commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn:
           id: "map-search"
-      # Empty already on a fresh Map; keys that did land on an earlier try go.
+      # Keys that did land on the try before go.
       - eraseText
       - inputText: ${FIND}
-      # The keyboard away first, as the flow then taps the row: a raised
-      # keyboard can push a lower row off the screen.
       - runFlow:
           file: dismiss-keyboard.yaml
           env:
             LABEL: ${LABEL}
-      - extendedWaitUntil:
-          visible: "${ROW}.*"
-          timeout: 15000
+- extendedWaitUntil:
+    visible: "${ROW}.*"
+    timeout: 15000
