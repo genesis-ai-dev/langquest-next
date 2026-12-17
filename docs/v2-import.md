@@ -167,7 +167,7 @@ signs in here everything they did is already theirs.
   It writes none for a deleted account's id (`deleted_profile_ids`):
   deleting removes the profile, and the next pass would write the v2 name
   back. The privacy policy's "If you used the original LangQuest app" says
-  what comes over and how a v2 person has it removed (LAN-429).
+  what comes over (LAN-429).
 - Roles: v2 has owner and member. An owner becomes an Organization Admin
   of that language only; a member who recorded is a Translator, one who
   voted a Reviewer, one who did both a Coordinator, as the first import
