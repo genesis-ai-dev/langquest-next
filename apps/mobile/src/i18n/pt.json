@@ -900,6 +900,7 @@
       "emailUnavailable": "Este convite não pode mais ser enviado. Crie um novo.",
       "emailRetry": "Não foi possível enviar o convite. Tente de novo.",
       "emailRefused": "Não é possível entregar e-mails a este endereço. Confira-o, ou compartilhe o código ou o link.",
+      "emailTooMany": "Você enviou muitos e-mails de convite hoje. Compartilhe o código ou o link, ou tente de novo amanhã.",
       "byEmailHelp": "Envia o convite para o e-mail da pessoa, em vez de mostrar um código.",
       "byNameHelp": "Cria um código com um nome, para uma pessoa ou um grupo de pessoas."
     },
@@ -4112,6 +4113,7 @@
       "help": {
         "study": "Façam juntos o guia de estudo antes de gravar. Nada fica esperando por ele.",
         "record": "Grave a passagem no seu idioma. Tente quantas vezes quiser.",
+        "askRecord": "Escolha quem grava esta passagem. A pessoa vai encontrar em Meu trabalho.",
         "publish": "Quando todas as partes estiverem gravadas, toque em Pronto: a equipe pode ouvir, e ela vai para a próxima verificação.",
         "feedback": "Alguém ouviu e pediu mudanças. Ouça o que a pessoa disse.",
         "fix": "Grave uma nova versão com a mudança, ou mantenha esta e diga por quê.",

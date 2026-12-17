@@ -73,12 +73,14 @@ describe('the workflows', () => {
     expect(yml).not.toMatch(/run:.*\$\{\{ inputs\.change/);
   });
 
-  it('gives the fix job\'s token to the phone helper alone, never to Claude', () => {
+  it('gives the fix job\'s token to the phone helper and the step before Claude alone, never to Claude', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const fix = yml.slice(yml.indexOf('\n  fix:\n'), yml.indexOf('\n  check:\n'));
     const steps = fix.split(/\n {6}- /);
     const withToken = steps.filter((s) => s.includes('github.token'));
-    expect(withToken.map((s) => s.split('\n')[0])).toEqual(['name: The phone helper']);
+    // The step before Claude reads the open pull requests for others-work.json (scripts/user-issues.mjs othersWork).
+    expect(withToken.map((s) => s.split('\n')[0])).toEqual(['name: The issue, and what came with it', 'name: The phone helper']);
+    expect(fix.indexOf('name: The issue, and what came with it')).toBeLessThan(fix.indexOf('agent-sandbox.mjs" run'));
     for (const s of steps.filter((x) => x.includes('agent-sandbox.mjs" run'))) expect(s).not.toContain('GH_TOKEN');
     expect(fix).toContain('sudo install -m 644 "$RUNNER_TEMP/watch/agent-phone.mjs" /srv/agent/tools/phone.mjs');
     expect(fix).toContain('/srv/agent/tools/phone.mjs start');

@@ -3,7 +3,7 @@ import { commands, foldLanguage, HlcClock, languageLines, recordTimeline, type A
 import { pathSteps } from '../src/passage/pathModel';
 import {
   askButtonLabel, askForLabel, currentCheck, doCheckButton, elseMove, elseOptions, historyAction, historyMove, lastCheckLine, listenerLabel, listenersLine, mainMove, nothingToAsk, passageNoteFor,
-  nextAfterDone, noStudyLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
+  nextAfterDone, noGuideWords, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowBar, rowMove, sentText, stepMove, stepSheet, studyLine, studyPathInfo,
   usualTargets, type RecordMain
 } from '../src/passage/recordModel';
 import { requestIsMine, teamNameIn } from '../src/passage/sendTarget';
@@ -291,6 +291,25 @@ describe('the ask page and its words', () => {
     expect(studyLine({ guide, steps: step(4), doneCount: 2, noteCount: 0 } as never)).not.toBe(t('passage.page.studyNotStarted'));
   });
 
+  it('says on the Study screen that the chosen guide language has no guide here, not that the organization has none (LAN-383)', () => {
+    // A check's guide row opens the Study screen: it says what the path says.
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] })).toEqual({ title: 'No FIA guide in Swahili for this passage' });
+    expect(noGuideWords(null)).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+    expect(noGuideWords({ pattern: 'FIA', languages: [] })).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+  });
+
+  it('says on the Study screen that a guide is coming until its guides are looked up, not that there is none', () => {
+    // Until the lookup ends, a guide may still come: the screen says it is looking, as the passage's path does.
+    const looking = { title: t('getReady.helps.lookingForGuides'), busy: true };
+    expect(noGuideWords(null, 'coming')).toEqual(looking);
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, 'coming')).toEqual(looking);
+    // A read that failed needs a connection, so it never says it is looking for good.
+    expect(noGuideWords(null, 'connection')).toEqual({ title: t('passage.path.connectForGuides') });
+    // Looked up: there is none, or none in the language the team chose.
+    expect(noGuideWords(null, null)).toEqual({ title: t('study.screen.noGuide'), sub: t('study.screen.noGuideSub') });
+    expect(noGuideWords({ pattern: 'FIA', languages: ['swa'] }, null)).toEqual({ title: 'No FIA guide in Swahili for this passage' });
+  });
+
   it('builds step sheets whose rows feed rowBar (sanity with the matrix fixtures)', () => {
     const r = record('TRANS', 'P-SUBMITTED');
     const step = r.p.steps.find((st) => st.kinds.some((k) => k.kindId === 'peer'))!;
@@ -354,5 +373,27 @@ describe('the record asks for a check only an earlier version passed (recordMode
     expect(r.model.main).toMatchObject({ id: 'ask', kindId: 'consultant' });
     // Picking the peer check on the ask page asks for it.
     expect(record('TRANS', 'P-CHECK', withVersion2('P-CHECK'), 'peer').model.nextKind?.kindId).toBe('peer');
+  });
+});
+
+describe('who records it, on the Record step (recordModel.ts recordAskLine)', () => {
+  const line = (who: WorldRole, k: WorldPassage, earlier = false) => {
+    const r = record(who, k);
+    return recordAskLine(r.p, { can: r.can, earlier });
+  };
+
+  it('names the person asked to record a passage nobody has recorded', () => {
+    expect(line('COORD', 'P-NEW')).toEqual({ people: [ID.TRANS], teams: [] });
+  });
+
+  it('is empty while nobody is asked, so the line says Ask someone', () => {
+    expect(line('COORD', 'P-DRAFT')).toEqual({ people: [], teams: [] });
+  });
+
+  it('is not there once a version is published, on an earlier section, or for someone who may not ask', () => {
+    expect(line('COORD', 'P-SUBMITTED')).toBeUndefined();
+    expect(line('COORD', 'P-NEW', true)).toBeUndefined();
+    expect(record('VIEW', 'P-NEW').can.ask).toBe(false);
+    expect(line('VIEW', 'P-NEW')).toBeUndefined();
   });
 });

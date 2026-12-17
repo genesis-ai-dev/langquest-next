@@ -9,8 +9,10 @@ import {
   guideSetOf, helpsSize, recommendedFor,
   type CollectionDoc, type DictionaryDoc, type HelpsDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
 } from '@langquest-next/core';
+import { t } from '../i18n';
+import { joinAnd } from '../i18n/format';
 import type { SharedItem } from '../library/model';
-import { sameLanguage } from './languages';
+import { languageLabel, sameLanguage } from './languages';
 
 /** "FIA study guides (English)" -> "FIA": the short name of a set of guides. */
 export function guideShortName(name: string): string {
@@ -242,4 +244,15 @@ export function chosenGuideLanguage<T extends Source>(first: readonly T[], get: 
     if (!languages.includes(doc.language)) languages.push(doc.language);
   }
   return set ? { pattern, languages } : null;
+}
+
+/**
+ * The line that says none of the chosen languages of a guide set has a guide
+ * for the passage: "No FIA guide in Swahili for this passage", each chosen
+ * language named (LAN-383). The passage's path, the Study screen and What
+ * helps all say it. Null when no language was chosen.
+ */
+export function noGuideInLine(missing: { pattern: string; languages: readonly string[] } | null): string | null {
+  if (!missing?.languages.length) return null;
+  return t('passage.path.noStudyIn', { pattern: missing.pattern, language: joinAnd(missing.languages.map(languageLabel)) });
 }

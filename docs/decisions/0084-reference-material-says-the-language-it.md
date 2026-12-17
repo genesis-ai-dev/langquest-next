@@ -153,3 +153,14 @@ where its chosen ones have none stays; the admin asked only that the app
 say so. The line shows only once the passage's guides are looked up, in the
 place the line that a guide may still come takes, so it never flashes while
 documents load.
+
+Amended (2026-12-16, Carl Sauder): the same line shows in two more places
+a guide would be. The Study screen, opened from a check's guide row, says
+it as its title, where it said there is no guide and pointed at the
+organization's material. What helps says it where the guide card would be,
+where it showed no card and no word. As on the path, the Study screen says
+a guide is coming until the passage's guides are looked up (or that it needs
+a connection, after a read failed), where it said there was none while one
+loaded. Key words and the Guide chip stay as
+they are: a team gets only the word lists chosen for it, so none are hidden,
+and every reference chip with nothing behind it is left out without a word.

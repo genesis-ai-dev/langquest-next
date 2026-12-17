@@ -15,5 +15,5 @@ export {
   EXTERNAL_DATA_MAX_BYTES, EXTERNAL_VALUES_PAGE, externalValueEvent, externalValueFor, externalValuesFor, parseExternalValue, type ExternalValueFilter, type ExternalValueOut
 } from './externalValues';
 export {
-  LINK_MAX_OPEN, LINK_MAX_REVIEWS, checkLinkSpec, linkIsOpen, linkReviewEvent, linkView, mayRevokeLinks, parseLinkReview, type LinkReviewInput, type LinkSpec, type LinkView, type ReviewLink
+  LINK_MAX_OPEN, LINK_MAX_REVIEWS, LINK_MAX_VOICE_NOTES, checkLinkSpec, linkIsOpen, linkReviewEvent, linkView, mayRevokeLinks, parseLinkReview, type LinkReviewInput, type LinkSpec, type LinkView, type ReviewLink
 } from './reviewLinks';

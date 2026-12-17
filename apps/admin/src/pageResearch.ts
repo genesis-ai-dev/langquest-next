@@ -187,7 +187,7 @@ function researchFace(item, way, fix, notes) {
     : way.tab === 'watch' ? 'Nothing now. The team looks again later.'
     : way.tab === 'fixed' ? 'Nothing. Claude fixed it.'
     : item.ask && item.issue && !(notes || []).length ? 'Choose a way, with the buttons below.'
-    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (fix.plan && fix.plan.next ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.')
+    : n && way.tab === 'you' && !(proof && proof.state === 'proven') ? (planGoing(fix) ? 'Nothing. Claude proves the cause and the fix first.' : 'Tell Claude to prove the cause and the fix, in the box below.')
     : n && way.tab === 'you' ? (mergeButton(item.issue, fix, notes) ? 'Tap Merge pull request ' + n + ', or read it first.' : 'Read pull request ' + n + ', then merge it.')
     : 'Nothing. The fix team takes it next.';
   // The team's why is a case from the people (docs/card-words.md "Start from the people"): its first sentence sets the

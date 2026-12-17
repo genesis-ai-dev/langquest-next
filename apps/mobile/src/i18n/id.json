@@ -862,6 +862,7 @@
       "emailUnavailable": "Undangan ini tidak dapat dikirim lagi. Buat yang baru.",
       "emailRetry": "Undangan tidak dapat dikirim. Coba lagi.",
       "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau bagikan kode atau tautan.",
+      "emailTooMany": "Anda mengirim banyak email undangan hari ini. Bagikan kode atau tautan, atau coba lagi besok.",
       "byEmailHelp": "Mengirim undangan ke alamat email mereka, bukan menunjukkan kode.",
       "byNameHelp": "Membuat kode yang mencantumkan nama, untuk satu orang atau satu kelompok."
     },
@@ -3860,6 +3861,7 @@
       "help": {
         "study": "Lalui panduan studi bersama sebelum Anda merekam. Tidak ada yang menunggu langkah ini.",
         "record": "Rekam perikop dalam bahasa Anda. Coba sebanyak yang Anda mau.",
+        "askRecord": "Pilih siapa yang merekam perikop ini. Mereka akan menemukannya di Pekerjaan Saya mereka.",
         "publish": "Setelah semua bagian direkam, ketuk Selesai: tim bisa mendengarnya, dan versi ini lanjut ke pemeriksaan berikutnya.",
         "feedback": "Seseorang sudah mendengarkan dan meminta perubahan. Dengarkan apa yang mereka katakan.",
         "fix": "Rekam versi baru dengan perubahannya, atau biarkan versi ini dan sebutkan alasannya.",
