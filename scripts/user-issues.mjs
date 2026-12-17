@@ -63,7 +63,7 @@ import { LINEAR_DAYS, linearClient } from './user-issues-linear.mjs';
 import { ask, call, EVIDENCE_PHONES, evidencePlan, fetchEvidence, leaks, linearKept, privateOf, withEvidence } from './user-issues-evidence.mjs';
 import { keptLogs, saveLogs } from './user-issues-logs.mjs';
 import { askStrategist, needsPlan, planSummary } from './user-issues-plan.mjs';
-import { branchComment, cardInLinear, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
+import { branchComment, cardInLinear, linkedPulls, checkFix, checkResults, choicesOf, dropMergeClaims, dueToTake, FIX_BOT, FIX_LIMITS, FIX_MAX, fixBody, fixBranch, fixComment, fixRecord, fixRefusal, linearChanges, noFixComment, NOTE_ID, noteAnswer, noteIdsOf, refusalSaid, refusedAgainOf, partsLeftOut, leftOutSaid, lostSaid, lostAgainOf, LOST_NOFIX, againComment, notesToTake, notMerging, OPEN_AGAIN, orderToTake, PICTURE_SPEC, planReads, planRecord, provedRecord, refusedWhy, repairOf, retryComment, repairsOf, REPO, researchToTake, sha256, untriedToTake, updateComment, whyInOrder } from './user-issues-fix.mjs';
 
 // What the watch's other scripts and tests import from here lives in its parts.
 export { backComment, checkDecisions, closedWithNotes, factsOf, grewComment, issueDescription, keysIn, knownComment, LIMITS, linesOf, lookedOf, mergesOf, noteReopenComment, openState, prioritiesToSend, redact, statesToSend, stepsOf, WATCH_SAW, when } from './user-issues-text.mjs';
@@ -427,6 +427,59 @@ export async function groupFor(group, read = (ids) => linearClient(linearKey()).
 }
 
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
+/** How far back the fix job lists main's merges for the manager (othersWork). */
+export const OTHERS_HOURS = 48;
+/** The most open pull requests whose files the fix job lists. */
+export const OTHERS_OPEN = 40;
+
+/**
+ * Open pull requests and main's merges of the last OTHERS_HOURS, as the manager reads them in others-work.json:
+ * number, title, branch, when, and the files each changes. `own` marks the team's own draft of this issue.
+ * Pure: the step gives it what GitHub and git answered.
+ */
+export function othersWorkOf({ open = [], files = {}, merges = [] }, id) {
+  const own = fixBranch(id);
+  return {
+    open: open.filter((p) => isObj(p) && Number(p.number) > 0).slice(0, OTHERS_OPEN).map((p) => ({
+      pr: Number(p.number), title: cut(text(p.title), 200), branch: text(p.head?.ref), draft: p.draft === true, createdAt: text(p.created_at),
+      ...(text(p.head?.ref) === own ? { own: true } : {}), files: (files[p.number] ?? []).slice(0, 50)
+    })),
+    merged: merges.slice(0, 60).map((m) => ({ pr: m.pr, title: cut(text(m.title), 200), mergedAt: m.mergedAt, files: (m.files ?? []).slice(0, 50) }))
+  };
+}
+
+/** Writes others-work.json for the manager. A failure leaves an empty list and a warning: the fix goes on. */
+async function othersWork(dir, id) {
+  const got = { open: [], files: {}, merges: [] };
+  try {
+    const token = process.env.GH_TOKEN;
+    const api = async (path) => {
+      const res = await fetch(`https://api.github.com/repos/${REPO}${path}`, { headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+      if (!res.ok) throw new Error(`GitHub ${path.split('?')[0]}: HTTP ${res.status}`);
+      return res.json();
+    };
+    got.open = (await api('/pulls?state=open&per_page=100&sort=updated&direction=desc')).slice(0, OTHERS_OPEN);
+    for (const p of got.open) got.files[p.number] = (await api(`/pulls/${p.number}/files?per_page=50`)).map((f) => f.filename);
+  } catch (e) {
+    console.log(`::warning::${id}: the open pull requests were not read (${String(e instanceof Error ? e.message : e).slice(0, 120)}); the manager reads them itself`);
+  }
+  try {
+    const log = execFileSync('git', ['log', '--first-parent', '--merges', `--since=${OTHERS_HOURS} hours ago`, '--format=%H%x1f%cI%x1f%s%x1f%b%x1e', 'HEAD'], { encoding: 'utf8', maxBuffer: 8 << 20 });
+    got.merges = log.split('\x1e').map((e) => e.trim()).filter(Boolean).flatMap((e) => {
+      const [sha, at, subject, body = ''] = e.split('\x1f');
+      const m = /^Merge pull request #(\d+) from /.exec(subject ?? '');
+      if (!m) return [];
+      const changed = execFileSync('git', ['diff', '--name-only', `${sha}^1`, sha], { encoding: 'utf8' }).split('\n').map((f) => f.trim()).filter(Boolean);
+      return [{ pr: Number(m[1]), mergedAt: at, title: body.trim().split('\n')[0], files: changed }];
+    });
+  } catch (e) {
+    console.log(`::warning::${id}: main's merges were not read (${String(e instanceof Error ? e.message : e).slice(0, 120)})`);
+  }
+  const work = othersWorkOf(got, id);
+  writeFileSync(join(dir, 'others-work.json'), JSON.stringify(work, null, 2));
+  console.log(`${id}: ${plural(work.open.length, 'open pull request')} and ${plural(work.merged.length, 'merge')} of the last ${OTHERS_HOURS} hours, in others-work.json for Claude`);
+}
+
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
   mkdirSync(dir, { recursive: true });
@@ -496,6 +549,9 @@ async function fixContext(dir, id) {
   // its change takes them away too (docs/agent-team.md "The strategist's plan"). The strategist's cause is a guess.
   const group = await groupFor(notes?.group);
   if (group) console.log(`${id}: in a group of the strategist's plan with ${group.others.map((o) => o.identifier).join(', ')}`);
+  // The work of others that may already fix it: open pull requests and the merges of the last two days
+  // (docs/decisions/2026-12-17-prove-once-before-the-merge.md; LAN-508 got a second fix while a thread merged one).
+  await othersWork(dir, id);
   writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}), ...(group ? { group } : {}) }, null, 2));
   if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
@@ -823,6 +879,26 @@ async function fixOpen(dir, id) {
     throw e;
   }
 
+  /**
+   * Where the fix of the issue is now: the branch's open pull request (`open`), or the merged pull request that
+   * holds it (`merged`): the branch's own, or else the newest merged one the issue's links in Linear name, as when
+   * another pull request fixed it while the draft fix was closed (2026-12-17, PR 975; linkedPulls).
+   */
+  async function fixOnMain(branch) {
+    const owner = REPO.split('/')[0];
+    const open = await github('GET', `/pulls?head=${owner}:${branch}&state=open&per_page=1`);
+    if (Array.isArray(open?.json) && open.json[0]) return { open: open.json[0].number, merged: null };
+    const last = await github('GET', `/pulls?head=${owner}:${branch}&state=closed&per_page=1`);
+    const own = Array.isArray(last?.json) ? last.json[0] : null;
+    if (own?.merged_at) return { open: null, merged: own.number };
+    const urls = await api.links(id).catch(() => []);
+    for (const n of linkedPulls(urls, own?.number ?? null)) {
+      const pull = await github('GET', `/pulls/${n}`);
+      if (pull?.json?.merged_at) return { open: null, merged: n };
+    }
+    return { open: null, merged: null };
+  }
+
   async function openFix() {
     const repairPath = join(dir, 'fix', 'repair.json');
     if (existsSync(repairPath)) return repairOpen({ id, issue, fix, checks, plan, input, decision, shots, run, repair: readJson(repairPath), ownPath, tell });
@@ -849,7 +925,13 @@ async function fixOpen(dir, id) {
       if (noteIds.length && refused) {
         fix.answer = '';
         await tell({ result: 'none', extra: refusalSaid(reason, Boolean(again)), ...(again ? { record: fixRecord(id, { decision: 'none', reason: 'paths', why: refusalSaid(reason, true) }, fix, plan, input.vet, shots), planFix: againFix } : {}) });
-      } else if (noteIds.length) await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason });
+      } else if (noteIds.length) {
+        // An answer that proved the cause or the fix and changed no file reaches the card too (provedRecord):
+        // on 2026-12-17 the manager proved two merged fixes this way, and their cards stayed "not proven".
+        const where = fix.card?.causeProof || fix.card?.proven ? await fixOnMain(fixBranch(id)).catch(() => ({})) : {};
+        const record = provedRecord(id, where, fix, plan, input.vet, shots);
+        await tell({ result: fix.answer || fix.noFix ? 'answered' : 'none', extra: fix.answer && fix.noFix ? '' : reason, ...(record ? { record, pr: where.merged ?? undefined } : {}) });
+      }
       else {
         const waitsFor = input.changes.length ? 'paths' : decision.reason ?? 'unconfirmed';
         // A run that ended with no verdict says so, never "did not prove the cause" (ENDED).
@@ -935,8 +1017,7 @@ A fix Claude wrote for the watch for user issues: ${run}
       if (!pr) {
         // Only with an instruction: a new try on a branch with no open pull request replaces it (above). When a
         // person merged the draft fix, what the manager proved about it goes on the card (provedRecord).
-        const last = await github('GET', `/pulls?head=${REPO.split('/')[0]}:${branch}&state=closed&per_page=1`);
-        const merged = Array.isArray(last?.json) && last.json[0]?.merged_at ? last.json[0].number : null;
+        const { merged } = await fixOnMain(branch);
         await tell({ record: provedRecord(id, { merged }, fix, plan, input.vet, shots), result: 'answered', pr: merged, extra: merged ? '' : 'The pull request of the draft fix is not open, so the draft fix did not change.' });
         console.log(`${id}: ${branch} has no open pull request; nothing pushed`);
         return;

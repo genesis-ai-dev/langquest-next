@@ -53,11 +53,11 @@ tags:
     id: "header-back"
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_SUBMITTED.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_SUBMITTED.split(':')[0]}
+      ROW: ${P_SUBMITTED}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_SUBMITTED}.*"

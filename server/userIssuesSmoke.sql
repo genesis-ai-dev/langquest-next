@@ -697,6 +697,10 @@ insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind,
   ('gp-7', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-8', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   ('gp-9', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'sync', now() - interval '1 minute', now(), '{"offlineMs":600000}', '{"outcome":"ok"}', null),
+  -- Two first opens of 20 minutes, all online, that are no language's first download (diag.first_download,
+  -- LAN-426): the organization's stream, and a person's stream. Not slow downloads of a language.
+  ('gp-19', 'ui-b', 'ui-p2', 'ui-org', '_org', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
+  ('gp-20', 'ui-b', 'ui-p2', '_person', 'ui-p2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
   -- A fill over a day; a file over 2 minutes.
   ('gp-10', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'fill', now(), now(), '{"ms":90000000}', '{"event":"done"}', null),
   ('gp-11', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'transfer', now(), now(), '{"count":2,"maxMs":200000}', '{"dir":"down","src":"lang"}', null),
@@ -726,7 +730,7 @@ begin
     'error:RangeError@map:-'], 'the new kinds: %', keys;
   assert (v->>'waiting')::int = 0, 'nothing waits: %', v->>'waiting';
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:open:first';
-  assert x->'installIds' = '["ui-a"]'::jsonb, 'only the download that was slow online: %', x;
+  assert x->'installIds' = '["ui-a"]'::jsonb and (x->>'count')::int = 1, 'only the language download that was slow online: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:load:open:ok';
   assert x->'installIds' = '["ui-a"]'::jsonb, 'only the slow open: %', x;
   select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'audio:playNotHere';
@@ -804,22 +808,30 @@ reset role;
 do $$ begin
   assert (select next_at < now() + interval '61 minutes' from ops.user_issue_plans where issue = 'LAN-901'), 'the manager''s hour';
 end $$;
--- At the limit an issue is still handed back (migration 20261122203000_user_issue_plans_never_stop.sql),
--- and after the 10th try it waits a day, not 2 hours. A closed one is not handed back.
+-- Past the old limit an issue is still handed back when its time comes (migration 20261122203000_user_issue_plans_never_stop.sql).
+-- A closed one is not handed back.
 update ops.user_issue_plans set next_at = now() - interval '1 minute';
 set local role service_role;
 do $$ begin
   assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
 end $$;
 reset role;
-update ops.user_issue_plans set tries = 9 where issue = 'LAN-901';
+-- The third try stops the timer (migration 20261217053000_plan_tries_stop.sql): only a new fact starts the next try. A try
+-- an admin's instruction started counts no try. The run's own plan keeps a stopped plan stopped.
+update ops.user_issue_plans set tries = 2 where issue = 'LAN-901';
+insert into ops.user_issue_notes (issue, text, by, taken_at, tries, run_url)
+  values ('LAN-901', 'Read the sync records.', gen_random_uuid(), now(), 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/779');
 set local role service_role;
 do $$ begin
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/779', 'tried', jsonb_build_array('LAN-901')));
+  assert (public.ops_user_issue_plan('LAN-901')->>'tries')::int = 2, 'an instruction''s try is not counted';
   perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/780', 'tried', jsonb_build_array('LAN-901')));
+  perform public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/780', 'plans', jsonb_build_array(jsonb_build_object('issue', 'LAN-901', 'next', 'Probe again.', 'inHours', 1))));
+  assert not public.ops_user_issue_plans_due() ? 'LAN-901', 'a stopped plan is not handed back: %', public.ops_user_issue_plans_due();
 end $$;
 reset role;
 do $$ begin
-  assert (select tries = 10 and next_at > now() + interval '23 hours' from ops.user_issue_plans where issue = 'LAN-901'), 'the 10th try waits a day';
+  assert (select tries = 3 and next_at = 'infinity'::timestamptz from ops.user_issue_plans where issue = 'LAN-901'), 'the third try stops the timer';
 end $$;
 update ops.user_issue_plans set next_at = now() - interval '1 minute';
 update ops.user_issues set verdict = 'fixed', fixed_at = now(), closed_at = now() where issue = 'LAN-902';

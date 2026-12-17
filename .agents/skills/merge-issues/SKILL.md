@@ -139,6 +139,22 @@ it), `tries` (how many proofs already waited) and one of:
   there now? When it is gone, find the pull request on main that fixed it
   (`git log`, `git log -S`), if one did.
 
+A check may also have `fixProof`: the merged pull request is the fix team's
+own fix of this item, and its fix job proved, before the merge, that its
+test fails on main and passes with the change (the words are that proof).
+Do not prove it again (docs/decisions/2026-12-17-prove-once-before-the-merge.md):
+no worktree, no reproduction, no new test. Confirm it:
+
+- with **records** when the problem leaves them (the errors, the failed
+  jobs, the slow syncs), as below, since the merge reached people; or
+- with the fix's **test** when it leaves none (a screen, a rule): name the
+  test the change added, and say that it ran in the merge's checks on main
+  (`git show --stat <sha>` names it). That is `fixed` by `test`, with the
+  fix job's proof in your own words.
+
+When the records show the problem is still there, say `still` with the
+numbers: that is a real finding, and the fix team gets the issue back.
+
 ## What counts as proof
 
 A proof is evidence you produced in this run, on the path the person used.

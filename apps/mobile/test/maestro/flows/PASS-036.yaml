@@ -22,11 +22,11 @@ tags:
 # P-NEW first, while online, so its kept audio is on the phone.
 - tapOn:
     id: "tab-map"
-- tapOn: "Find.*"
-- inputText: ${P_NEW.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_NEW.split(':')[0]}
+      ROW: ${P_NEW}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_NEW}.*"

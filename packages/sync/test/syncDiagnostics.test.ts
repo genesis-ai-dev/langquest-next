@@ -4,6 +4,7 @@ import { LINE } from '../src/keptLanguage';
 import { MemoryStore } from '../src/memoryStore';
 import { diagCodeOf, LANGUAGE_MATERIALIZER, SyncClient, type Materializer, type SyncClientOptions } from '../src/syncClient';
 import { CallClock } from '../src/requestLimit';
+import { shownParts } from '../src/syncRecords';
 import { FakeServer } from '../src/testing/fakeServer';
 import { MissingRpcError, NOT_LISTED_TEXT, OfflineError, ServerError, UnrenewedError, type Transport, type WriteBatch } from '../src/types';
 
@@ -505,6 +506,78 @@ describe('audit of 2026-12-04: snapshot downloads say how they ended', () => {
     const [r] = records.records.filter((x) => x.kind === 'sync');
     expect(r!.n.pullNetMs).toBe(300);
     expect(r!.n.applyMs).toBeGreaterThanOrEqual(1_000);
+  });
+
+  it('time off the screen is left out of a sync, and said as awayMs', async () => {
+    // Why (LAN-322): a browser froze a hidden tab while its pull was out. The answer was read
+    // 20 minutes later, and the record said a sync with nothing to move took 20 minutes.
+    const server = new FakeServer();
+    const wall = { t: 1_000 };
+    const records = new MemoryDiagStore();
+    let n = 0;
+    const diag = new Diagnostics({ store: records, newId: () => `d${++n}`, now: () => wall.t, maxRecords: Infinity });
+    const real = server.transportFor();
+    let hide = false;
+    const transport: Transport = {
+      ...real,
+      pull: async (...a) => {
+        wall.t += 200;
+        if (hide) {
+          hide = false;
+          diag.away(true);
+          wall.t += 20 * 60_000;
+          diag.away(false);
+        }
+        return real.pull(...a);
+      }
+    };
+    const client = new SyncClient({
+      orgId: 'org1', streamId: 'p1', actorId: 'lead', deviceId: 'dA', store: new MemoryStore(), transport, diag,
+      clock: new HlcClock('dA', () => wall.t), now: () => wall.t, newId: () => `e${++n}`
+    });
+    await client.load();
+    await client.sync();
+    hide = true;
+    // Nothing to move: with the frozen 20 minutes left out, the sync is not slow, and not worth a record.
+    await client.sync();
+    await diag.settle();
+    expect(records.records.filter((x) => x.kind === 'sync')).toHaveLength(1);
+    await client.append('v1.UnitAdded', unit(1));
+    hide = true;
+    await client.sync();
+    await diag.settle();
+    const [shown, hidden, more] = records.records.filter((x) => x.kind === 'sync');
+    expect(more).toBeUndefined();
+    expect(shown!.n.awayMs).toBeUndefined();
+    expect(hidden!.n.awayMs).toBe(20 * 60_000);
+    expect(hidden!.n.ms).toBeLessThan(10_000);
+    expect(hidden!.n.pullNetMs).toBeLessThan(10_000);
+    expect(hidden!.n.applyMs).toBeLessThan(10_000);
+    expect(hidden!.n.pullNetMs! + hidden!.n.pushNetMs! + hidden!.n.applyMs!).toBe(hidden!.n.ms);
+  });
+
+  it('a spell off the screen comes out of the own work first, then the pull, then the push', () => {
+    expect(shownParts(10_000, 1_000, 2_000, 0)).toEqual({ pushNetMs: 1_000, pullNetMs: 2_000, applyMs: 7_000 });
+    expect(shownParts(10_000, 1_000, 2_000, 5_000)).toEqual({ pushNetMs: 1_000, pullNetMs: 2_000, applyMs: 2_000 });
+    expect(shownParts(10_000, 1_000, 2_000, 8_000)).toEqual({ pushNetMs: 1_000, pullNetMs: 1_000, applyMs: 0 });
+    expect(shownParts(10_000, 1_000, 2_000, 10_000)).toEqual({ pushNetMs: 0, pullNetMs: 0, applyMs: 0 });
+  });
+
+  it('the recorder counts only the time off the screen since a moment', () => {
+    const t = { now: 0 };
+    const diag = new Diagnostics({ store: new MemoryDiagStore(), newId: () => 'x', now: () => t.now });
+    diag.away(true);
+    t.now = 100;
+    diag.away(true);
+    t.now = 300;
+    diag.away(false);
+    diag.away(false);
+    t.now = 1_000;
+    diag.away(true);
+    t.now = 1_500;
+    expect(diag.awayMs(0)).toBe(800);
+    expect(diag.awayMs(200)).toBe(600);
+    expect(diag.awayMs(1_200)).toBe(300);
   });
 
   it('calls out together count once', () => {

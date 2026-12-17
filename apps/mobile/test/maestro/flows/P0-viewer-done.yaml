@@ -27,11 +27,11 @@ tags:
     visible: "${LANG_A}: .*Open its map.*"
     timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
-- tapOn: "Find.*"
-- inputText: ${P_DONE.split(':')[0]}
 - runFlow:
-    file: ../common/dismiss-keyboard.yaml
+    file: ../common/map-find.yaml
     env:
+      FIND: ${P_DONE.split(':')[0]}
+      ROW: ${P_DONE}
       LABEL: ${LANG_A}
 - tapOn:
     text: "${P_DONE}.*"

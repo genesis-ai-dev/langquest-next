@@ -11,9 +11,9 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
-import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
+import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
@@ -73,6 +73,8 @@ describe('user-issues.mjs', () => {
       // The fix job's Linear read holds it as root; the manager asks it for queries only (scripts/agent-linear.mjs).
       'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
       'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
+      // The open step again on an earlier run's saved proof, with no Claude (card-again, 2026-12-17).
+      'node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"',
       // The twins team's Linear read, the same, as root (Caleb Koster, 2026-12-15).
       'sudo --preserve-env=LINEAR_API_KEY,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-linear.mjs" start',
       'node "$RUNNER_TEMP/watch/agent-research.mjs" report .research'
@@ -82,13 +84,17 @@ describe('user-issues.mjs', () => {
   it('writes a draft fix in jobs that trust each other less: Claude with no key, the checks with none, the push running nothing of it', () => {
     const yml = read('.github/workflows/user-issues.yml');
     const jobs = Object.fromEntries(yml.slice(yml.search(/^jobs:$/m)).split(/^ {2}(?=[\w-]+:$)/m).slice(1).map((b) => [b.match(/^([\w-]+):/)![1], b]));
-    expect(Object.keys(jobs)).toEqual(['watch', 'fix', 'check', 'picture', 'vet', 'open', 'follow', 'research']);
+    expect(Object.keys(jobs)).toEqual(['watch', 'fix', 'check', 'picture', 'vet', 'open', 'card-again', 'follow', 'research']);
+    // The card of an earlier proof, with no Claude: reads that run's artifacts, pushes nothing (2026-12-17).
+    expect(jobs['card-again']).not.toMatch(/claude|PR_TOKEN|contents: write/i);
+    expect(jobs['card-again']).toContain('run-id: ${{ matrix.item.run }}');
     const perms = (job: string) => /^ {4}permissions:\n((?: {6}.+\n)+)/m.exec(jobs[job]!)?.[1]?.trim().split(/\n\s*/);
     expect(yml).toMatch(/^permissions:\n {2}contents: read\n\n/m);
     expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
-    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write']);
+    // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
+    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write', 'pull-requests: read']);
     expect(perms('check')).toEqual(['contents: read']);
     // The push job also tells the Worker Claude's answer to an admin's instruction, by the same door as the watch job.
     expect(perms('open')).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
@@ -130,10 +136,10 @@ describe('user-issues.mjs', () => {
     const lead = research.find((s) => s.includes('research-run.mjs" twins'))!;
     expect(perms('research')).toEqual(['contents: read', 'id-token: write']);
     expect(yml).toContain("- cron: '23 13 * * *'");
-    expect(jobs['follow']).toContain("if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research }}");
+    expect(jobs['follow']).toContain("if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     // The watch runs after `follow`, also when it failed, so a pull request it hands back reaches the fix jobs.
     expect(jobs['watch']).toContain('needs: follow');
-    expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research }}");
+    expect(jobs['watch']).toContain("if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}");
     expect(jobs['research']).toContain("if: ${{ github.event.schedule == '23 13 * * *' || inputs.research }}");
     expect(yml).toContain("group: user-issues${{ (github.event.schedule == '23 13 * * *' || inputs.research) && '-research' || '' }}");
     // The agent team signs in with its own token, billed to the organization; without it, it does nothing.
@@ -738,6 +744,10 @@ describe('a draft fix for each new issue', () => {
     expect(provedRecord('LAN-9', { merged: 1101 }, checkFix({ summary: 'S', card }))).toBeNull();
     expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), ended: true })).toBeNull();
     expect(provedRecord('LAN-9', {}, checkFix({ summary: 'S', card: provedCard }))).toBeNull();
+    // Another pull request fixed it while the draft fix was closed (2026-12-17, LAN-387): the issue's links name it.
+    expect(linkedPulls(['https://github.com/genesis-ai-dev/langquest-next/pull/942', 'https://github.com/genesis-ai-dev/langquest-next/pull/975', 'https://github.com/genesis-ai-dev/langquest-next/pull/975/files', 'https://github.com/other/repo/pull/2000', 'https://linear.app/x', null], 942)).toEqual([975]);
+    expect(linkedPulls(['https://github.com/genesis-ai-dev/langquest-next/pull/12', 'https://github.com/genesis-ai-dev/langquest-next/pull/30'])).toEqual([30, 12]);
+    expect(linkedPulls(undefined)).toEqual([]);
     expect(checkFix({ summary: 'S', answer: ' I moved the wait.  \r\n\n\n\n1. Ask a@b.org ' }).answer).toBe('I moved the wait.\n\n1. Ask [address]');
     expect(checkFix({ summary: 'S', answer: 'x'.repeat(2000) }).answer).toHaveLength(FIX_LIMITS.answer);
     expect(checkFix({ noFix: 'Needs a store build.' }).noFix).toBe('Needs a store build.');
@@ -1369,6 +1379,19 @@ describe('issues other agents found (docs/agent-team.md "Issues other agents fou
     const older = issue('LAN-372', 'Nightly: P0 Sign out with work waiting hands it over [iPhone simulator]', { createdAt: '2026-12-01T00:00:00Z' });
     expect(agentIssuesToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
     expect(agentIssuesToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
+  });
+
+  it('waits for the next night: takes a failure only when it is older than a night and did not pass since', () => {
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    const fresh = issue('LAN-800', 'Nightly: F-1 a flow [phone]', { createdAt: '2026-12-17T09:00:00Z' });
+    const again = issue('LAN-801', 'Nightly: F-2 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: [] });
+    const passed = issue('LAN-802', 'Nightly: F-3 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1'] });
+    const back = issue('LAN-803', 'Nightly: F-4 a flow [phone]', { createdAt: '2026-12-14T09:00:00Z',
+      comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1', 'Nightly failed · def5678 · https://github.com/x/actions/runs/2'] });
+    expect([fresh, again, passed, back].map((i) => failedTwice(i, now))).toEqual([false, true, false, true]);
+    expect(agentIssuesToAdd([fresh, again, passed, back], [], now).map((i) => i.identifier)).toEqual(['LAN-803', 'LAN-801']);
+    // An issue Claude found elsewhere does not wait.
+    expect(agentIssuesToAdd([issue('LAN-804', 'A bug', { createdAt: '2026-12-17T11:00:00Z', labels: [FOUND_LABEL] })], [], now)).toHaveLength(1);
   });
 
   it('leaves out a whole run, a tutorial film job, a closed issue and one a developer works on', () => {

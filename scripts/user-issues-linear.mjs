@@ -64,8 +64,10 @@ export function linearClient(key, fetchImpl = fetch) {
       const data = await gql(`query($key: String!, $label: String!) {
         issues(first: 100, orderBy: createdAt, filter: { team: { key: { eq: $key } }, state: { type: { nin: ["completed", "canceled"] } },
           or: [{ title: { startsWith: "Nightly: " } }, { labels: { some: { name: { eq: $label } } } }] }) {
-          nodes { identifier title url createdAt state { name type } labels { nodes { name } } } } }`, { key: TEAM_KEY, label: FOUND_LABEL });
-      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type, labels: i.labels.nodes.map((l) => l.name) }));
+          nodes { identifier title url createdAt state { name type } labels { nodes { name } } comments(first: 20, orderBy: createdAt) { nodes { body createdAt } } } } }`, { key: TEAM_KEY, label: FOUND_LABEL });
+      // The comments, oldest first, only for a nightly failure's turns (user-issues-text.mjs failedTwice).
+      return data.issues.nodes.map((i) => ({ identifier: i.identifier, title: i.title, url: i.url, createdAt: i.createdAt, state: i.state.name, stateType: i.state.type, labels: i.labels.nodes.map((l) => l.name),
+        comments: [...(i.comments?.nodes ?? [])].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((c) => String(c.body ?? '').slice(0, 300)) }));
     },
     /** The watch's issues by their ids (LAN-12): state, when closed, and the links on each (pull requests). */
     async states(identifiers) {
@@ -122,6 +124,11 @@ export function linearClient(key, fetchImpl = fetch) {
     async full(identifier) {
       const data = await gql(`query($id: String!) { issue(id: $id) { id identifier url title description } }`, { id: identifier });
       return data.issue;
+    },
+    /** The links on an issue (its pull requests among them), as URLs. */
+    async links(identifier) {
+      const data = await gql(`query($id: String!) { issue(id: $id) { attachments { nodes { url } } } }`, { id: identifier });
+      return (data.issue?.attachments?.nodes ?? []).map((a) => a.url);
     },
     /** A link on an issue (a draft fix's pull request), shown with its title. */
     async attach(issueId, url, title) {

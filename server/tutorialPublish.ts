@@ -10,8 +10,9 @@
  * `held` (comments held for review, on all channels),
  * `due`, `published`, `replaced`, `failed` and `incomplete`, `tidied` (playlist
  * places and old versions put right, tutorialPublisher.ts `tidyChannel`), `channels_full`
- * (channels at their own day's limit), `partial` when any failed or
- * YouTube's day ran out, for the project or a channel. Each channel's banner is read from the
+ * (channels at their own day's limit), `out_of_quota`, and `partial` only when
+ * something failed or was left undone: YouTube's day running out, for the
+ * project or a channel, is by design (tutorialPublisher.ts `publishOutcome`). Each channel's banner is read from the
  * web app (API_URL) too. The log prints counts, never
  * titles or tokens.
  *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... API_URL=... YOUTUBE_CLIENT_ID=... YOUTUBE_CLIENT_SECRET=... npx tsx server/tutorialPublish.ts
@@ -20,7 +21,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { errorClassOf, noJobRuns } from './jobRuns';
 import { recordCrashes } from './jobCrash';
-import { failureCode, publishTutorials, type Channel, type Due, type PublishReport, type Recent, type Up } from './tutorialPublisher';
+import { failureCode, publishOutcome, publishTutorials, type Channel, type Due, type PublishReport, type Recent, type Up } from './tutorialPublisher';
 import { bannerPath } from './youtube';
 import { countingFetcher, freshTally, tallyNumbers } from './youtubeUnits';
 
@@ -44,7 +45,7 @@ process.once('SIGTERM', () => {
   console.error('SIGTERM: finishing the upload in hand');
 });
 // Counted as it goes, so a run cut short still reports what it did.
-const report: PublishReport = { branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, homed: 0, homeWhy: [], firstError: null };
+const report: PublishReport = { branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, dayEnded: 0, homed: 0, homeWhy: [], firstError: null };
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await service.rpc(name, args);
@@ -88,7 +89,7 @@ try {
 const errorClass = error !== undefined ? errorClassOf(error) : report.firstError ?? (stopping ? 'sigterm' : null);
 await record({
   job: 'tutorial_publish', startedAt: started, ms: Date.now() - started,
-  outcome: error !== undefined && report.published === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 || report.incomplete > 0 || report.brandFailed > 0 || report.outOfQuota || report.channelsFull > 0 ? 'partial' : 'ok',
+  outcome: publishOutcome(report, error !== undefined, stopping),
   n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull, homed: report.homed, ...tallyNumbers(tally) },
   ...(errorClass ? { errorClass } : {})
 });

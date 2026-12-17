@@ -117,3 +117,66 @@ do $$ declare v text; n int; begin
          or has_function_privilege('public', p.oid, 'execute'));
   if v is not null then raise exception 'validation functions open to API roles: %', v; end if;
 end $$;
+
+-- 5. The ops dashboard's and the agent team's functions (ops_* in public) are
+-- the service role's alone: the Worker calls them, never a person's session.
+-- Found by prefix, not by name, so a new one that forgets its
+-- `revoke ... from public, anon, authenticated` fails here (LAN-506). A new
+-- function in public gets execute for anon and authenticated from Supabase's
+-- default privileges, so a revoke from public alone is not enough.
+create function pg_temp.ops_open() returns text language sql as $$
+  select string_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', ', ' order by p.proname)
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname like 'ops\_%'
+     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+          or has_function_privilege('public', p.oid, 'execute'))
+$$;
+-- The check itself: a new ops_ function made without the revoke is caught.
+begin;
+create function public.ops_surface_smoke_open() returns int language sql as 'select 1';
+do $$ begin
+  if coalesce(pg_temp.ops_open(), '') not like '%ops_surface_smoke_open()%' then
+    raise exception 'the ops check misses a new function open to API roles';
+  end if;
+end $$;
+rollback;
+do $$ declare v text; n int; begin
+  select count(*) into n from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'ops\_%';
+  if n < 80 then raise exception 'expected the ops functions, found %', n; end if;
+  v := pg_temp.ops_open();
+  if v is not null then raise exception 'ops functions anyone but the service role may run: %', v; end if;
+  select string_agg(p.proname, ', ' order by p.proname) into v from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname like 'ops\_%'
+     and not has_function_privilege('service_role', p.oid, 'execute');
+  if v is not null then raise exception 'the service role may not run: %', v; end if;
+end $$;
+-- And as a caller: each ops_ function, called by a signed-in person and by a
+-- signed-out caller, is refused before it runs.
+create function pg_temp.ops_called_by_api_role() returns text language plpgsql as $$
+declare f record; ran text;
+begin
+  for f in select p.proname, (select string_agg('null::' || format_type(t, null), ', ' order by i)
+                                from unnest(p.proargtypes) with ordinality a(t, i)) args
+             from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'ops\_%' loop
+    begin
+      execute format('select public.%I(%s)', f.proname, coalesce(f.args, ''));
+      ran := concat_ws(', ', ran, f.proname);
+    exception
+      when insufficient_privilege then null;
+      when others then ran := concat_ws(', ', ran, f.proname || ' (' || sqlerrm || ')');
+    end;
+  end loop;
+  return ran;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '51000000-0000-0000-0000-00000000000a', false);
+do $$ declare v text := pg_temp.ops_called_by_api_role(); begin
+  if v is not null then raise exception 'a signed-in person ran ops functions: %', v; end if;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+do $$ declare v text := pg_temp.ops_called_by_api_role(); begin
+  if v is not null then raise exception 'a signed-out caller ran ops functions: %', v; end if;
+end $$;
+reset role;

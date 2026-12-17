@@ -489,6 +489,28 @@ only answer "then prove it". When you cannot prove the cause in this run,
 make a plan that proves it, and the team carries it out without a person:
 read "When the cause is not proven yet" below.
 
+**First, look at the work of others** (Caleb Koster, 2026-12-17;
+docs/decisions/2026-12-17-prove-once-before-the-merge.md). LAN-508 got a
+second fix while a developer's thread merged one, and the second fix used 2
+million tokens for nothing. `.user-issues/others-work.json` lists the open
+pull requests (`open`: number, title, branch, the files each changes; `own`
+marks your team's draft of this issue) and main's merges of the last two
+days (`merged`). Before you reproduce anything, read the ones that touch
+the issue's files, screen, route or job (`git show <sha>`, or the pull
+request's diff with `git fetch origin pull/<n>/head && git diff
+HEAD...FETCH_HEAD`). When one already removes the cause, change nothing:
+write the verdict `review`, with `why` that starts "Pull request <n>
+already fixes this:" and says in one sentence how. The merge check proves
+it after that pull request merges.
+
+**Prove once, before the merge, and keep the session short.** Your proof
+is the only full proof the fix gets: after the merge, the merge check
+confirms it with production records and does not run it again. So the card
+must say how the test fails on main and passes with your change
+(`causeProof`, `proven`). Each turn reads the whole conversation again, so
+a session of 20 turns costs a fraction of one of 70: plan the steps, run
+the test that matters, and stop when the proof is written.
+
 **You work as a coding thread does**, as a Linux user of your own, in your
 own copy of the repository (docs/agent-team.md "The manager's machine"):
 
@@ -1002,10 +1024,15 @@ or `--logs <source> name=value ...` (the issue manager runs its copy at
 `/srv/agent/tools/prod-read.mjs`). A relay that the job starts before you
 passes each read to the read gate as agent_reader
 (`docs/production-reads.md`): every table claude_reader reads, but no
-personal data. `public.events` has no `payload` and `public.profiles` no
-name for it: read `masked.events` for the payloads, and `masked.feedback`,
-`masked.join_requests` and `masked.content_reports` for what people typed,
-with emails, phone numbers and IP addresses taken out. `masked.slow_statements`
+personal data and no people's work. `public.events` has no `payload`, the
+snapshot rows no `json` or `piece`, `passage_lines` no `json` and
+`public.profiles` no name: read the ids, types, times and counts of the same
+rows, and `masked.feedback` and `masked.roadmap_notes` for what people sent,
+with emails, phone numbers and IP addresses taken out. People's work is closed
+to every read-only login
+(`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`): when a cause
+lies in one event's content, write a test with your own data or say what a
+developer should read. `masked.slow_statements`
 and `masked.connections` show slow statements, waits and locks. Ask for counts and
 groups, not long lists of rows. An answer
 with an error names the problem (a column that is not there, a table
@@ -1089,8 +1116,12 @@ of what a person sent.
   (part "Reading production").
 - Each try does something new. When nothing is left that the team can do
   alone, say `decision` and what the developer must choose.
-- After 10 tries (hand-backs) the watch stops handing the issue back, and
-  its card says that a developer decides.
+- After 3 tries (hand-backs; a try from an admin's instruction does not
+  count) the watch stops handing the issue back on a timer. Only a new fact
+  starts the next try: the failure comes back, a merge may change it, or an
+  admin sends an instruction. The card then says what you found and what
+  you need, so make your third plan's `next` say what a person or a new
+  fact must give you (Caleb Koster, 2026-12-17).
 - Always write `fix.json` before your turns or time run out. A run with no
   `fix.json` proves nothing and only costs a try.
 

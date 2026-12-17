@@ -11,7 +11,7 @@ import {
   back, button, byId, expect, expectToast, field, languageArrived, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
   type AccountKey, type UiWorld
 } from './support';
-import { browserStateFor } from './fixture';
+import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
 import { expectParts } from './06-recording-helpers';
 import { addNote, caughtUp, deviceAs, openRecord, openSync, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
@@ -57,12 +57,17 @@ async function openFromMyWork(page: Page, label: string): Promise<void> {
 /**
  * Signed in as `who` without a seeding script: the session is put in once
  * and the page loaded again, so a sign-out that clears the browser and
- * reloads finds it gone (openAs seeds on every load).
+ * reloads finds it gone (openAs seeds on every load). The session is a
+ * fresh sign-in of its own: signing out ends it on the server, and the
+ * database refuses every request of an ended sign-in (decision 118,
+ * amended 2026-12-13), so the build-time session the other tests share
+ * must never be the one signed out (LAN-510).
  */
 async function openAsOnce(page: Page, w: UiWorld, who: AccountKey): Promise<void> {
+  const { session } = await signIn(w, who);
   await page.goto('/');
   await page.waitForLoadState('domcontentloaded');
-  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who));
+  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who, 'A', session));
   await page.goto('/');
   await waitForApp(page);
 }
@@ -441,6 +446,35 @@ test('WEB-018 TRANS A tab opened while a refresh loads stays open', async ({ bro
   await expect(title(page)).not.toHaveText('Me');
   await expect.poll(() => path(page)).toBe('/map/language');
   await context.close();
+});
+
+test('WEB-018 TRANS A tab opened while an update\'s restart loads stays open', async ({ page }) => {
+  const w = world();
+  // A newer web build is waiting: the update line keeps the open page, then reloads (UpdateBanner.web.tsx, shell/reopen.ts).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  await openAs(page, w, 'TRANS');
+  test.skip(process.env['UI_TARGET'] === 'dev', 'Metro\'s dev page has no build id (EXPO_PUBLIC_BUILD_ID): run on the export (the default UI_TARGET).');
+  await openRecord(page, w, 'P-NEW');
+  await expect(text(page, 'Something else?')).toBeVisible();
+  // The restart's first sync waits, as on a slow line, so the person moves before the app has loaded (LAN-518).
+  let release = (): void => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/rest/v1/rpc/**', async (route) => { await held; await route.continue(); });
+  page.on('dialog', (d) => void d.accept());
+  await text(page, 'A new version of LangQuest is ready. Reload to use it.').click();
+  await page.waitForEvent('load');
+  await waitForApp(page);
+  await expect(tab(page, 'map')).toBeVisible({ timeout: 60_000 });
+  await tab(page, 'map').click();
+  await expect.poll(() => path(page)).toBe('/map/language');
+  release();
+  await page.unrouteAll({ behavior: 'wait' });
+  // Once the app has loaded, the page kept before the restart no longer wins: the person is still on Map.
+  await languageArrived(page, 60_000);
+  await page.waitForTimeout(1_000); // sleep: proves a negative (the kept passage page does not come back); nothing to observe
+  await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible();
+  await expect(page.getByText('Something else?', { exact: true }).locator('visible=true')).toHaveCount(0);
+  await expect.poll(() => path(page)).toBe('/map/language');
 });
 
 test('WEB-018 ADMIN A refresh returns to the section', async ({ browser }) => {

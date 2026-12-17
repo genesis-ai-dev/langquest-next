@@ -8,7 +8,7 @@
 // (`useBible`, `BibleSheet`); pure rules are in helpsModel.ts.
 import { languageName, unitTitle, type KeyTermView, type PassageNote } from '@langquest-next/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { BlobFile } from '../sync/blobs';
@@ -423,7 +423,7 @@ function OtherVoice(props: { ctx: Ctx; o: OtherSays; onFailed: () => void; liste
     const w = new PlayWait();
     waiting.current = w;
     w.link(stream()).catch((e: unknown) => {
-      noteExpected('other language word audio', e, classifyTransferFailure(e));
+      noteExpected('other language word audio', e, transferFailureCode(e));
       // A play that never got its file: counted as the clip players count one (useClip.ts).
       countAudio(ctx.language, 'plays');
       countAudio(ctx.language, 'streamFail');

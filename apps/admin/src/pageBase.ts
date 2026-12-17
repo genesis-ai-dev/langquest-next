@@ -186,4 +186,11 @@ td button { white-space: nowrap; }
   .flow { flex-direction: column; }
   .pa { width: auto; }
   .pa::before { content: '↓'; }
-}`;
+}
+/* Verse timings (pageOpsRender.ts timings) */
+.tmbar { display: block; width: 100%; height: 14px; margin: 12px 0 4px; }
+.tmbar .tmbg { fill: var(--soft); } .tmbar .tmfg { fill: var(--green); }
+.tmdays { display: block; height: 84px; max-width: 100%; }
+.tmdays rect { fill: var(--primary); } .tmdays text { font-size: 10.5px; fill: var(--muted); text-anchor: middle; }
+.tmlinks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.tmlinks a.button { display: inline-flex; align-items: center; text-decoration: none; }`;

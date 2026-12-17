@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -386,6 +386,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
     ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
+}
+
+/**
+ * The pull requests of this repository that an issue's links in Linear name, as numbers, newest first, without
+ * `skip` (the branch's own closed draft fix). Another pull request can fix an issue: on 2026-12-17 the manager proved
+ * LAN-387's fix, merged as PR 975 while its draft fix (PR 942) was closed, and the card stayed "not proven".
+ */
+export function linkedPulls(urls, skip = null) {
+  const re = new RegExp(`^https://github\\.com/${REPO.replace('/', '\\/')}/pull/(\\d+)(?:[/?#].*)?$`);
+  const out = new Set();
+  for (const u of urls ?? []) {
+    const n = Number(re.exec(String(u ?? '').trim())?.[1]);
+    if (n > 0 && n !== skip) out.add(n);
+  }
+  return [...out].sort((a, b) => b - a);
 }
 
 /**

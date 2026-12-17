@@ -189,6 +189,10 @@ do $$ declare f text; begin
     if not has_function_privilege('service_role', 'public.' || f, 'execute') then raise exception 'the service role may not run %', f; end if;
   end loop;
 end $$;
+do $$ begin
+  if not has_function_privilege('diag_reader', 'diag.ops_timings()', 'execute') then raise exception 'the ops dashboard cannot read the timings'; end if;
+  if has_function_privilege('authenticated', 'diag.ops_timings()', 'execute') then raise exception 'signed-in people may read the dashboard''s timings'; end if;
+end $$;
 set role service_role;
 select set_config('request.jwt.claim.sub', '', true);
 do $$ declare n int; v jsonb; b jsonb; begin
@@ -264,6 +268,18 @@ do $$ declare n int; v jsonb; b jsonb; begin
     raise exception 'only good, close or off';
   exception when check_violation then null;
   end;
+end $$;
+reset role;
+
+-- The ops dashboard's Verse timings page, as its reader: counts, the chapters left from each open job's books, and the verdicts.
+grant diag_reader to postgres;
+set local role diag_reader;
+do $$ declare b jsonb := diag.ops_timings(); begin
+  if (b->'jobs'->>'total')::int <> 2 or (b->'jobs'->>'finished')::int <> 1 or (b->'jobs'->>'waiting')::int <> 1
+     or (b->'chapters'->>'passed')::int <> 1 or (b->'chapters'->>'failed')::int <> 1 or (b->>'remaining')::int <> 50
+     or (b->>'lastHour')::int <> 2 or (b->'reviews'->>'good')::int <> 1 or b->>'languages' <> '2' then
+    raise exception 'the dashboard''s timings, got %', b;
+  end if;
 end $$;
 reset role;
 
