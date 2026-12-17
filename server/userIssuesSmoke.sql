@@ -804,22 +804,30 @@ reset role;
 do $$ begin
   assert (select next_at < now() + interval '61 minutes' from ops.user_issue_plans where issue = 'LAN-901'), 'the manager''s hour';
 end $$;
--- At the limit an issue is still handed back (migration 20261122203000_user_issue_plans_never_stop.sql),
--- and after the 10th try it waits a day, not 2 hours. A closed one is not handed back.
+-- Past the old limit an issue is still handed back when its time comes (migration 20261122203000_user_issue_plans_never_stop.sql).
+-- A closed one is not handed back.
 update ops.user_issue_plans set next_at = now() - interval '1 minute';
 set local role service_role;
 do $$ begin
   assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
 end $$;
 reset role;
-update ops.user_issue_plans set tries = 9 where issue = 'LAN-901';
+-- The third try stops the timer (migration 20261217053000_plan_tries_stop.sql): only a new fact starts the next try. A try
+-- an admin's instruction started counts no try. The run's own plan keeps a stopped plan stopped.
+update ops.user_issue_plans set tries = 2 where issue = 'LAN-901';
+insert into ops.user_issue_notes (issue, text, by, taken_at, tries, run_url)
+  values ('LAN-901', 'Read the sync records.', gen_random_uuid(), now(), 1, 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/779');
 set local role service_role;
 do $$ begin
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/779', 'tried', jsonb_build_array('LAN-901')));
+  assert (public.ops_user_issue_plan('LAN-901')->>'tries')::int = 2, 'an instruction''s try is not counted';
   perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/780', 'tried', jsonb_build_array('LAN-901')));
+  perform public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/780', 'plans', jsonb_build_array(jsonb_build_object('issue', 'LAN-901', 'next', 'Probe again.', 'inHours', 1))));
+  assert not public.ops_user_issue_plans_due() ? 'LAN-901', 'a stopped plan is not handed back: %', public.ops_user_issue_plans_due();
 end $$;
 reset role;
 do $$ begin
-  assert (select tries = 10 and next_at > now() + interval '23 hours' from ops.user_issue_plans where issue = 'LAN-901'), 'the 10th try waits a day';
+  assert (select tries = 3 and next_at = 'infinity'::timestamptz from ops.user_issue_plans where issue = 'LAN-901'), 'the third try stops the timer';
 end $$;
 update ops.user_issue_plans set next_at = now() - interval '1 minute';
 update ops.user_issues set verdict = 'fixed', fixed_at = now(), closed_at = now() where issue = 'LAN-902';

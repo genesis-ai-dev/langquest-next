@@ -447,10 +447,14 @@ flowchart LR
 6. The issue's card says what Claude does next and when, never only "not
    proven". A Linear comment says the same.
 7. Each hand-back counts one try, and the issue waits at least 2 hours
-   before the next, also when the run's job failed and wrote no plan. After
-   `PLAN_TRIES` (10) tries the issue waits 24 hours between tries, and the
-   watch never stops handing it back while it is open. A record with a fix,
-   a decision or no plan removes the plan.
+   before the next, also when the run's job failed and wrote no plan. A try
+   an admin's instruction started does not count. After `PLAN_TRIES` (3)
+   tries the timer stops (`next_at` is `infinity`): only a new fact starts
+   the next try, one at a time: the failure comes back (the order's `back`),
+   a merge check finds that a merge did not fix it ("still" or "not"), or an
+   admin sends an instruction. The card says "Claude stopped after 3 tries",
+   what Claude found and what it needs (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+   A record with a fix, a decision or no plan removes the plan.
 8. A manager whose run ended before it wrote `fix.json` gave no verdict.
    The card says so (never "did not prove the cause"), and the watch runs
    the manager again. The job log's step "How the manager's run ended"

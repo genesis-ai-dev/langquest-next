@@ -228,9 +228,12 @@ jobs:
     runs-on: ubuntu-latest
     # Setup about 10 minutes, Claude 150, what it found.
     timeout-minutes: 180
+    # pull-requests: read is for the step `take`: is each fix's pull request still open, and did its fix job prove it
+    # before the merge?
     permissions:
       contents: read
       id-token: write
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
@@ -257,6 +260,8 @@ jobs:
         id: take
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          # In this step only, before Claude: Claude never has it.
+          GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/merge-checks.mjs take .merge-checks --max 6
           cp .merge-checks/taken.json "$RUNNER_TEMP/check/before/"
