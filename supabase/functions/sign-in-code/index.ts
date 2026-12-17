@@ -1,4 +1,5 @@
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 
 /**
  * A looked-after person uses a sign-in code from someone helping them
@@ -21,7 +22,7 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
   let code: unknown, password: unknown, profileId: unknown;
-  try { ({ code, password, profileId } = await request.json()); } catch { return reply({ error: 'Invalid request' }, 400); }
+  try { ({ code, password, profileId } = await jsonUpTo(request)); } catch { return reply({ error: 'Invalid request' }, 400); }
   if (typeof code !== 'string' || !/^[0-9a-f]{64}$/i.test(code)) return reply({ error: 'This code is not valid.' }, 400);
   if (profileId !== undefined && (typeof profileId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId) || password !== undefined)) {
     return reply({ error: 'Invalid request' }, 400);
