@@ -105,6 +105,10 @@ on:
         description: 'The research team''s topics (empty: today''s), e.g. security,tests,cleanup; 4 at most'
         type: string
         default: ''
+      card_again:
+        description: 'Only the cards of proofs already made, from their runs, no Claude: e.g. [{"issue":"LAN-1","run":"123"}]'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -123,7 +127,7 @@ jobs:
   watch:
     # After `follow`, which hands back the pull requests that need a change; also when it failed.
     needs: follow
-    if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research }}
+    if: ${{ !cancelled() && github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -792,6 +796,60 @@ jobs:
           ISSUE: ${{ matrix.issue }}
         run: node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"
 
+  # The open step again, with today's code, on what an earlier run's fix job saved: for a proof that
+  # did not reach its card (2026-12-17: three proofs of merged fixes). No Claude runs, and nothing is
+  # pushed: the earlier run's own artifacts (7 days) are the only input.
+  card-again:
+    if: ${{ inputs.card_again != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJSON(inputs.card_again) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: user-issue-fix-${{ matrix.item.issue }}
+          path: .user-issues/fix
+          run-id: ${{ matrix.item.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: user-issue-check-${{ matrix.item.issue }}
+          path: .user-issues/check
+          run-id: ${{ matrix.item.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: user-issue-vet-${{ matrix.item.issue }}
+          path: .user-issues/vet
+          run-id: ${{ matrix.item.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: user-issue-picture-${{ matrix.item.issue }}
+          path: .user-issues/picture
+          run-id: ${{ matrix.item.run }}
+          github-token: ${{ github.token }}
+      - name: The card of the earlier proof
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ matrix.item.issue }}
+        run: node scripts/user-issues.mjs fix-open .user-issues "$ISSUE"
+
   # The team's open pull requests that merge without a person (docs/agent-team.md
   # "When a fix does not get into main"). One in trouble (checks failed, out of
   # the merge queue, a conflict with main, no merge in a day) gets a try: the
@@ -801,7 +859,7 @@ jobs:
   # user-issue-repairs). After 3 tries it becomes a draft that waits for a
   # developer, and the Worker is told why. Runs nothing of any change.
   follow:
-    if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research }}
+    if: ${{ github.event.schedule != '23 13 * * *' && !inputs.research && !inputs.card_again }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # actions: write runs failed jobs again and reads their logs.
