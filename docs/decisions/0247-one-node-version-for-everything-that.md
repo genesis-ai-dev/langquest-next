@@ -26,3 +26,14 @@ on its own when `packageManager` is set. `scripts/toolchain.test.ts` holds
 all of this, so a new Node patch is a change to the files it names.
 Reverse if: a Node security release waits on these pins for more than a
 week, which would argue for a major-only pin wherever the place allows one.
+
+Amended (2026-12-14, Carl Sauder): the job image's `FROM` names its digest
+beside the exact tag (`node:24.24.0-slim@sha256:…`), for the reason the
+actions run at a commit: the job container holds the database URL and key
+(`apps/web/worker/jobs.ts`), and a tag that Docker Hub moves to other code
+would have run with them at the next deploy (LAN-448, found by the research
+team). Dependabot's weekly docker update moves the tag and the digest
+together, so Debian's patches to the image now wait for that pull request;
+`scripts/toolchain.test.ts` holds the version and the digest's form. The
+system packages it installs stay unpinned: they come from Debian's signed
+archive, which keeps no old version to pin to.

@@ -39,8 +39,9 @@ describe('the toolchain', () => {
     for (const [path, text] of eas) for (const [, v] of text.matchAll(/^\s+node: '([^']+)'/gm)) expect(v, path).toBe(node);
   });
 
-  it('runs server jobs on that version', () => {
-    expect(read('apps/web/jobs/Dockerfile')).toMatch(new RegExp(`^FROM node:${node.replaceAll('.', '\\.')}-slim$`, 'm'));
+  it('runs server jobs on that version, at a digest and not a tag that can move', () => {
+    // The job container holds the database URL and key (apps/web/worker/jobs.ts), as the actions below hold theirs.
+    expect(read('apps/web/jobs/Dockerfile')).toMatch(new RegExp(`^FROM node:${node.replaceAll('.', '\\.')}-slim@sha256:[0-9a-f]{64}$`, 'm'));
   });
 
   it('sets up Node in CI from .node-version only', () => {

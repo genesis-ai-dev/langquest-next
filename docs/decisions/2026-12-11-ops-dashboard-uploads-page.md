@@ -37,3 +37,8 @@ keeps each device's last event, of any type and not from the v2 import, in
 `diag.device_work` (a device id and a time, never a person; rows leave after
 60 days), so Silent phones can tell a phone that still works from one put
 away without a read of the log (decision 162, amended 2026-12-14).
+
+Amended (2026-12-16, Caleb Koster): the drop lines are no longer raised. A
+grid of small line charts, one for each language and sorted by Most down or
+Most up, shows the same languages first, and the LangQuest Next app and v2
+have a chart each (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md).

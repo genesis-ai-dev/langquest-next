@@ -315,11 +315,15 @@ function fixProof(fix) {
   return said ? { state: 'proven', label: 'Fix · proven', words: 'Fix proven', html: '<p>' + esc(said) + '</p>' + reviewer }
     : not('Claude wrote no proof that the fix works. Read the change before you merge it.');
 }
-/** After this many tries to prove the cause the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
-const PLAN_TRIES = 10;
+/** After this many tries to prove the cause the watch stops handing an issue back on a timer (scripts/agent-team.mjs PLAN_TRIES). */
+const PLAN_TRIES = 3;
 /** The record has a plan to prove the cause, which the watch carries out (docs/agent-team.md "When the cause is not proven yet"). */
 function planGoing(fix) {
-  return !!(fix && fix.plan && fix.plan.next);
+  return !!(fix && fix.plan && fix.plan.next) && !planStopped(fix);
+}
+/** Claude tried PLAN_TRIES times and stopped: a new fact or a person's instruction starts the next try. */
+function planStopped(fix) {
+  return !!(fix && fix.plan && fix.plan.next) && (Number(fix.plan.tries) || 1) >= PLAN_TRIES;
 }
 /** When Claude goes on with the plan, in the viewer's clock: the time today, else the day and the time. */
 function planWhen(iso, now) {
@@ -329,11 +333,16 @@ function planWhen(iso, now) {
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return 'at about ' + (today ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time);
 }
-/** What Claude does next on an issue whose cause it did not prove yet, and when. After PLAN_TRIES tries, once a day. */
+/**
+ * What Claude does next on an issue whose cause it did not prove yet, and when. After PLAN_TRIES tries no timer
+ * hands it back: the problem coming back, a merge that may change it or an instruction starts the next try
+ * (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+ */
 function planSaid(plan, now) {
   if (!plan || !plan.next) return null;
   const tries = Number(plan.tries) || 1;
-  return { next: plan.next, when: 'Claude does it ' + planWhen(plan.nextAt, now) + ' · try ' + tries + (tries >= PLAN_TRIES ? ' · once a day from now on' : ' · each 2 hours or more'), steps: plan.steps || '' };
+  if (tries >= PLAN_TRIES) return { next: plan.next, when: 'Claude stopped after ' + tries + ' tries. Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.', steps: plan.steps || '' };
+  return { next: plan.next, when: 'Claude does it ' + planWhen(plan.nextAt, now) + ' · try ' + tries + ' of ' + PLAN_TRIES + ' · each 2 hours or more', steps: plan.steps || '' };
 }
 /**
  * What the card says when Claude changed nothing and has no plan: what Claude found, from its record, and
@@ -343,6 +352,8 @@ function noFixSaid(fix) {
   const why = fix && fix.why ? esc(fix.why) : '';
   if (fix && fix.reason === 'not_a_bug') return '<p class="inext"><b>Claude found no bug.</b> ' + why + '</p><small class="muted">Close the issue in Linear when you agree. Send an instruction when you do not.</small>';
   if (fix && fix.reason === 'decision') return '<p class="inext"><b>Claude needs your choice.</b> ' + why + '</p>';
+  if (planStopped(fix)) return '<p class="inext"><b>Claude stopped after ' + (Number(fix.plan.tries) || PLAN_TRIES) + ' tries.</b> ' + why + '</p><small class="muted">What Claude needs: ' + esc(fix.plan.next) +
+    ' Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.</small>';
   if (fix) return '<p class="inext"><b>' + esc(FIX_REASON[fix.reason] || 'Claude changed nothing') + '.</b> ' + why + '</p><small class="muted">Claude tries again at the next run of the watch.</small>';
   return '<span class="muted">Claude did not look at it yet. It takes it at a next run of the watch.</span>';
 }
@@ -826,7 +837,7 @@ function issueRecord(issue, found, turn) {
   if (!issue) return '';
   const ud = userIssuesData();
   const talks = ud && ud.notes ? ud.notes[issue] : [];
-  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn);
+  return timelineHtml(issueTimeline(ud && ud.steps ? ud.steps[issue] : [], cardRecord(ud ? ud.records : [], issue, SENDS, 'issue:' + issue, found), issue, talks), turn, issue);
 }
 /**
  * The talk on a user issue's card: each instruction an admin sent with Claude's answer under it, then,

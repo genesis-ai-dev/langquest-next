@@ -44,7 +44,7 @@ import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, timedBookCount, type JobOutcome } from '../reference/timingsModel';
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
 import {
-  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noteBooks, notesHere, offeredAmong, ownGuideItem,
+  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noGuideLine, noteBooks, notesHere, offeredAmong, ownGuideItem,
   passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
 } from '../reference/passagesModel';
 import { usePassages } from '../reference/usePassages';
@@ -733,6 +733,10 @@ export function PassageReference(ctx: Ctx) {
   const ownGuide = useMemo(
     () => (state && result ? ownGuideItem({ org: ctx.org.state, state, helps: result, unitId, rows, get: docs.get, reads }) : null),
     [state, result, ctx.org.state, docs.get, unitId, reads, rows]);
+  // No guide card, where the team chose a guide set's languages: one line says none of them has one here (LAN-383).
+  const noGuide = useMemo(
+    () => (state && result ? noGuideLine({ org: ctx.org.state, state, helps: result, ownGuide, unitId, get: docs.get }) : null),
+    [state, result, ctx.org.state, ownGuide, unitId, docs.get]);
   // Each guide's study for this passage (a collection's entry), to show its first step.
   const guideFor = useMemo(
     () => (result ? guideStudies({ helps: result, ownGuide, unitId, rows, get: docs.get, reads }) : new Map<string, string>()),
@@ -792,6 +796,7 @@ export function PassageReference(ctx: Ctx) {
     <Screen header={<Header title={t('passage.else.whatHelps')} sub={languageName(ctx.org.state, languageId)} onBack={ctx.back} />}
       footer={<PrimaryBtn label={t('common.done')} icon="check" help={t('help.details.done')} onPress={ctx.back} />}>
       <PassageTextBar ctx={ctx} bible={bible} title={passage.label} open={text.open} onToggle={text.onToggle} terms={termsHere} notes={notes} />
+      {noGuide ? <Card testID="what-helps-no-guide"><Text style={txt.smMuted}>{noGuide}</Text></Card> : null}
       {cards.length === 0 ? <Card><Text style={txt.smMuted}>{t('reference.passageText.none')}</Text></Card> : null}
       {cards.map((c) => (
         <HelpRow key={c.key} of={c.terms ? 'reference.keyWords' : 'reference.help'}>

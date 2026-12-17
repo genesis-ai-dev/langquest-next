@@ -345,7 +345,11 @@ export function nearbyAlerts(d: Nearby): Alert[] {
  * every 10 minutes (docs/decisions/2026-12-11-ops-dashboard-uploads-page.md). Days are UTC.
  * Organizations and languages by name; people only as a count.
  */
-export interface UploadDay { day: string; arrived: number; app: number; recorded: number; files: number; bytes: number }
+export interface UploadDay {
+  day: string; arrived: number; app: number; recorded: number; files: number; bytes: number;
+  /** Recorded on that day in the LangQuest Next app. Absent before migration 20261216053000_ops_uploads_by_source.sql. */
+  recordedApp?: number;
+}
 export interface UploadLanguage {
   orgId: string; org: string | null; languageId: string; name: string | null;
   /** Recordings from the LangQuest Next app, and from v2 through the import. */
@@ -361,6 +365,8 @@ export interface UploadLanguage {
   recorded: number[];
   /** Arrived, a day each, the oldest first: 56 days ending today. Absent before migration 20261215233000_ops_uploads_arrived_days.sql. */
   arrivedDays?: number[];
+  /** Arrived from the LangQuest Next app, a day each, as arrivedDays; only for a language the app sent to. Absent before migration 20261216053000_ops_uploads_by_source.sql. */
+  appDays?: number[];
   /** Recorded in the last 42 days, by the hour of the day (UTC). */
   hours: number[];
 }
@@ -375,34 +381,10 @@ export interface Uploads {
   langs: UploadLanguage[];
 }
 
-/** A language's usual week, in recordings, before a fall or a silence is a line: smaller ones come and go. */
+/** A language's usual week, in recordings, before the page marks a fall to under half of it: smaller ones come and go. */
 export const UPLOADS_USUAL_WEEK = 100;
 /** Events the count may still have to reach before the page says its numbers are not whole yet. */
 export const UPLOADS_BEHIND = 50000;
-
-/** Each language whose last 7 days fell under half its usual week, or that sent nothing in them. */
-export function uploadDrops(u: Pick<Uploads, 'langs'>): { lang: UploadLanguage; quiet: boolean }[] {
-  return (u.langs ?? [])
-    .filter((l) => num(l.avg4) >= UPLOADS_USUAL_WEEK && num(l.w0) < num(l.avg4) / 2)
-    .map((l) => ({ lang: l, quiet: num(l.w0) === 0 }))
-    .sort((a, b) => Number(b.quiet === false) - Number(a.quiet === false) || num(b.lang.avg4) - num(a.lang.avg4));
-}
-
-/**
- * Uploads' lines (docs/admin.md, Uploads): a language whose week fell under half its usual week, and
- * one that sent nothing for 7 days. Phones send work days late, so the count is by the day work
- * arrived, never the day it was made. Each is for a person to ask the organization, filing nothing.
- * While the count has not reached the whole log, it says nothing.
- */
-export function uploadAlerts(u: Uploads): Alert[] {
-  if (num(u.behind) > UPLOADS_BEHIND) return [];
-  return uploadDrops(u).map(({ lang: l, quiet }) => {
-    const name = `${l.name ?? l.languageId} (${l.org ?? l.orgId})`;
-    return quiet
-      ? { level: 'watch' as const, key: 'uploads-language-quiet', subject: `${l.orgId}/${l.languageId}`, text: `${name} sent no recording in the last 7 days. Its usual week is ${plural(num(l.avg4), 'recording')}. Ask the organization whether the team stopped or cannot upload.` }
-      : { level: 'watch' as const, key: 'uploads-language-dropped', subject: `${l.orgId}/${l.languageId}`, text: `${name} sent ${plural(num(l.w0), 'recording')} in the last 7 days, under half its usual week of ${num(l.avg4)}. Ask the organization whether the team stopped or cannot upload.` };
-  });
-}
 
 // ---- people and organizations -----------------------------------------------------------------
 
@@ -466,7 +448,7 @@ interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'ops', 'other'] as const;
+const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'bible', 'bible_brain', 'ops', 'other'] as const;
 
 interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -488,8 +470,11 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * 2 to 19 s a page in the nightly bulk read of 2026-11-17 (making it faster: LAN-292).
  * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
  * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
+ * `bible_brain`, a Bible request that waited on Bible Brain, an outside service: 1.3 to 2.3 s for a Bible list
+ * or a Bible's details not yet in our cache, 0.17 to 0.32 s from it (2026-12-12 and 2026-12-15). `bible`, the answers from our
+ * cache, still warns when slow (LAN-382).
  */
-const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
+const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs', 'bible_brain']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];
@@ -1109,7 +1094,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     cron: build([cron], MIGRATION, () => ok(val(cron), cronAlerts(val(cron)))),
     nearby: build([nearby], NEARBY_MIGRATION, () => ok(val(nearby), nearbyAlerts(val(nearby)))),
-    uploads: build([uploads], UPLOADS_MIGRATION, () => ok(val(uploads), uploadAlerts(val(uploads)))),
+    // No lines: each language's trend is on the page (docs/decisions/2026-12-16-uploads-by-source-and-language-trends.md).
+    uploads: build([uploads], UPLOADS_MIGRATION, () => ok(val(uploads), [])),
     dbdetail: build([dbdetail], MIGRATION, () => ok(val(dbdetail), dbDetailAlerts(val(dbdetail)))),
     push: build([push], MIGRATION, () => {
       const p: Push = { ...val(push), runs: pushRuns.ok ? pushRuns.value : {} };

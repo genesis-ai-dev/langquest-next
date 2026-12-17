@@ -79,8 +79,14 @@ begin
      or jsonb_array_length(l->'recorded') <> 42 or (l->'recorded'->>31)::int <> 1 or (l->'recorded'->>41)::int <> 1
      or jsonb_array_length(l->'hours') <> 24 or l->>'lastArrivedAt' is null
      -- Both arrived today (migration 20261215233000_ops_uploads_arrived_days.sql).
-     or jsonb_array_length(l->'arrivedDays') <> 56 or (l->'arrivedDays'->>55)::int <> 2 or (l->'arrivedDays'->>54)::int <> 0 then
+     or jsonb_array_length(l->'arrivedDays') <> 56 or (l->'arrivedDays'->>55)::int <> 2 or (l->'arrivedDays'->>54)::int <> 0
+     -- The app's one recording apart from v2's (migration 20261216053000_ops_uploads_by_source.sql).
+     or jsonb_array_length(l->'appDays') <> 56 or (l->'appDays'->>55)::int <> 1 or (l->'appDays'->>54)::int <> 0 then
     raise exception 'ops_uploads language: %', l;
+  end if;
+  -- The app's recording, made 10 days ago, by the day it was recorded.
+  if (v->'days'->45->>'recordedApp')::int < 1 or (v->'days'->45->>'recorded')::int < (v->'days'->45->>'recordedApp')::int then
+    raise exception 'ops_uploads recordedApp: %', v->'days'->45;
   end if;
   if (v->'week'->>'arrived')::int < 2 or (v->'week'->>'app')::int < 1 or (v->'week'->>'files')::int < 1
      or (v->'week'->>'people')::int < 1 or (v->'week'->>'peopleApp')::int < 1 then
