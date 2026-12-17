@@ -208,7 +208,8 @@ interface Run {
 
 /**
  * Waits for room on the full channel among `channels` whose room comes
- * first: when the oldest of its uploads of the last 24 hours passes them.
+ * first: when the oldest of its uploads of the last 24 hours passes them,
+ * or at once (past the margin) when none of its uploads is left in them.
  * True when it waited and the channel may be tried again; false when the
  * room comes later than the run's ROOM_WAIT_MS of waits allow, or the run
  * was asked to stop.
@@ -222,6 +223,10 @@ async function waitForRoom(deps: PublisherDeps, run: Run, channels: Set<string>)
     if (!channels.has(upload.channelId) || !(at > since)) continue;
     oldest.set(upload.channelId, Math.min(at, oldest.get(upload.channelId) ?? Infinity));
   }
+  // A full channel with no upload left in its 24 hours: its room came while the run put up the others, or comes
+  // within the margin. On 2026-12-17 Spanish was full first thing, and when the English and French videos were up,
+  // all ten of the day before's Spanish uploads had passed their 24 hours (LAN-300).
+  for (const channel of channels) if (!oldest.has(channel)) oldest.set(channel, since);
   const [channelId, at] = [...oldest].sort((a, b) => a[1] - b[1])[0] ?? [];
   if (channelId === undefined || at === undefined) return false;
   const until = at + DAY_MS + ROOM_MARGIN_MS;

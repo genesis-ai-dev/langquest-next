@@ -205,12 +205,17 @@ describe('the publish job', () => {
     const ar = (tutorial: string) => video(tutorial, { language: 'ar', channelId: CHANNELS.ar });
     const en = (tutorial: string) => video(tutorial, { language: 'en', channelId: CHANNELS.en });
     const d = deps([ar('a'), ar('b'), ar('c'), en('a'), en('b')], yt, { [CHANNELS.ar]: '1//ar', [CHANNELS.en]: '1//en' });
+    let clock = Date.parse('2026-12-17T08:08:00Z');
+    const waits: number[] = [];
+    Object.assign(d.deps, { now: () => clock, wait: async (ms: number) => { waits.push(ms); clock += ms; } });
     expect(await publishTutorials(d.deps, fresh())).toMatchObject({
-      due: 4, published: 2, failed: 0, channelsFull: 2, outOfQuota: false, firstError: 'youtube_uploadLimitExceeded'
+      due: 6, published: 2, failed: 0, channelsFull: 2, outOfQuota: false, firstError: 'youtube_uploadLimitExceeded'
     });
     // Each channel is tried until it is full, and its other videos are left for the next run.
     expect(d.marks).toEqual(['a video000001', 'a video000002']);
-    expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(4);
+    // No upload of either in the last 24 hours: each is tried once more after the 15 s margin, and is still full.
+    expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(6);
+    expect(waits.reduce((a, b) => a + b, 0)).toBe(30_000);
   });
 
   describe('a channel full from the day before (LAN-300)', () => {
@@ -221,12 +226,15 @@ describe('the publish job', () => {
     const es = (tutorial: string) => video(tutorial, { sha256: tutorial.padEnd(64, '0').replace(/[^0-9a-f]/g, '0') });
     const en = (tutorial: string) => video(tutorial, { language: 'en', channelId: CHANNELS.en });
 
-    /** Spanish's uploads of the day before, `first` ms after this run's start less a day and `apart` ms apart, and a limit of `limit` in any 24 hours. */
-    function setUp(first: number, count: number, limit: number, apart = 5_000) {
+    /**
+     * Spanish's uploads of the day before, `first` ms after this run's start less a day and `apart` ms apart, and a limit
+     * of `limit` in any 24 hours; `due` in the order the database gives it.
+     */
+    function setUp(first: number, count: number, limit: number, apart = 5_000, due = [en('a'), en('b'), es('c1'), es('c2'), es('c3'), es('c4'), es('c5')]) {
       let clock = start;
       const spanish = Array.from({ length: count }, (_, i) => start - DAY + first + i * apart);
       const yt = youtube({ channelFull: (auth) => auth.endsWith('1//es') && spanish.filter((at) => at > clock - DAY).length >= limit });
-      const d = deps([en('a'), en('b'), es('c1'), es('c2'), es('c3'), es('c4'), es('c5')], yt, { [CHANNELS.es]: '1//es', [CHANNELS.en]: '1//en' });
+      const d = deps(due, yt, { [CHANNELS.es]: '1//es', [CHANNELS.en]: '1//en' });
       const waits: number[] = [];
       const published = d.deps.published;
       Object.assign(d.deps, {
@@ -253,6 +261,18 @@ describe('the publish job', () => {
       expect(d.marks).toEqual(['a video000001', 'b video000002', 'c1 video000003', 'c2 video000004', 'c3 video000005', 'c4 video000006', 'c5 video000007']);
       // It waited until 15 s past the oldest one's 24 hours, about a minute, not for the whole day.
       expect(waits.reduce((a, b) => a + b, 0)).toBeLessThan(2 * 60_000);
+      expect(clock() - start).toBeLessThan(3 * 60_000);
+    });
+
+    it('tries the channel again when its day-old uploads all left its 24 hours while the other languages went up', async () => {
+      // 2026-12-17: Spanish came first in the order, a few seconds before the ten uploads of the day before were a day old.
+      // Twelve English and French uploads later, none of them was left in Spanish's 24 hours, and the run ended at once.
+      const english = Array.from({ length: 12 }, (_, i) => en(`e${i}`));
+      const { d, yt, clock } = setUp(10_000, 10, 10, 1_000, [es('c1'), es('c2'), es('c3'), ...english]);
+      expect(await publishTutorials(d.deps, fresh())).toMatchObject({ published: 15, failed: 0, channelsFull: 1, outOfQuota: false });
+      expect(d.marks.slice(-3)).toEqual(['c1 video000013', 'c2 video000014', 'c3 video000015']);
+      // One refused Spanish upload, then the three, within a minute of the last English one.
+      expect(yt.calls.filter((c) => c === 'POST /upload/youtube/v3/videos')).toHaveLength(16);
       expect(clock() - start).toBeLessThan(3 * 60_000);
     });
 
