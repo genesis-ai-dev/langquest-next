@@ -1024,10 +1024,15 @@ or `--logs <source> name=value ...` (the issue manager runs its copy at
 `/srv/agent/tools/prod-read.mjs`). A relay that the job starts before you
 passes each read to the read gate as agent_reader
 (`docs/production-reads.md`): every table claude_reader reads, but no
-personal data. `public.events` has no `payload` and `public.profiles` no
-name for it: read `masked.events` for the payloads, and `masked.feedback`,
-`masked.join_requests` and `masked.content_reports` for what people typed,
-with emails, phone numbers and IP addresses taken out. `masked.slow_statements`
+personal data and no people's work. `public.events` has no `payload`, the
+snapshot rows no `json` or `piece`, `passage_lines` no `json` and
+`public.profiles` no name: read the ids, types, times and counts of the same
+rows, and `masked.feedback` and `masked.roadmap_notes` for what people sent,
+with emails, phone numbers and IP addresses taken out. People's work is closed
+to every read-only login
+(`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`): when a cause
+lies in one event's content, write a test with your own data or say what a
+developer should read. `masked.slow_statements`
 and `masked.connections` show slow statements, waits and locks. Ask for counts and
 groups, not long lists of rows. An answer
 with an error names the problem (a column that is not there, a table
