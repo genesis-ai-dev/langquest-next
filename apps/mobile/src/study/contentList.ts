@@ -12,8 +12,8 @@ import { noteExpected } from '../diagnostics/report';
 import { cachedDoc, heldDoc, loadDocs } from '../library/docStore';
 import { BibleError } from '../sources/bibleBrain';
 import {
-  askedItems, bibleBrainBooks, bibleBrainSizes, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
-  type ListAsk, type ListPart, type PassagePlace
+  askedItems, bibleBrainBooks, bibleBrainSizes, docPassages, listParts, type AskedDoc, type AskedItem, type BibleBrainBook, type BibleBrainKept, type BibleBrainSize,
+  type ListAsk, type ListPart
 } from './contentListModel';
 
 /** What is still to fetch of a document this phone holds: loaded when a list first counts one, not with the app. */
@@ -73,19 +73,17 @@ export async function readAskedItems(ask: Omit<ListAsk, 'get'>, deps: Pick<ListD
 /**
  * What is still to fetch of each of these documents; null for one whose size cannot be had now. `about`: by document,
  * the types whose size is the server's average of a file the document on this phone gives no size (`heldDocSize`).
+ * `named`: by document on this phone, every file the passages take, here or not, so a type whose files have all come
+ * keeps its row (`listParts`).
  */
 export async function sizesToFetch(
   asked: readonly AskedDoc[], deps: ListDeps
-): Promise<{ sizes: Map<string, DocumentSize | null>; about: Map<string, ReadonlySet<string>> }> {
+): Promise<{ sizes: Map<string, DocumentSize | null>; about: Map<string, ReadonlySet<string>>; named: Map<string, DocumentSize> }> {
   // Each document once: its files count only for the passages where every ask of it says so.
-  const passages = new Map<string, PassagePlace[] | null>();
-  for (const d of asked) {
-    const was = passages.get(d.hash);
-    if (!d.passages || was === null) passages.set(d.hash, null);
-    else passages.set(d.hash, [...(was ?? []), ...d.passages]);
-  }
+  const passages = docPassages(asked);
   const out = new Map<string, DocumentSize | null>();
   const about = new Map<string, ReadonlySet<string>>();
+  const named = new Map<string, DocumentSize>();
   const ask: string[] = [];
   const held = new Map<string, { doc: LibraryDoc; only: Set<string> | null }>();
   let model: Awaited<ReturnType<typeof loadHeldSize>> | undefined;
@@ -98,9 +96,10 @@ export async function sizesToFetch(
     const only = places ? passageFiles(doc, places) : null;
     const { size } = heldDocSize(doc, deps.have, only);
     out.set(hash, size);
+    named.set(hash, heldDocSize(doc, () => false, only).size);
     if (size.files.some((p) => p.unsized > 0)) { held.set(hash, { doc, only }); ask.push(hash); }
   }
-  if (!deps.online) return { sizes: out, about };
+  if (!deps.online) return { sizes: out, about, named };
   for (let i = 0; i < ask.length; i += SIZES_PAGE) {
     try {
       const { data, error } = await deps.sizes(deps.orgId, ask.slice(i, i + SIZES_PAGE));
@@ -115,7 +114,7 @@ export async function sizesToFetch(
       }
     } catch (e) { noteExpected('content list: sizes', e); }
   }
-  return { sizes: out, about };
+  return { sizes: out, about, named };
 }
 
 /**
@@ -146,6 +145,6 @@ export async function bibleBrainSizesFor(items: readonly AskedItem[], deps: Pick
 /** The list's parts for a request: each item's share of each type, with what is still to fetch. */
 export async function requestParts(ask: Omit<ListAsk, 'get'>, deps: ListDeps): Promise<ListPart[]> {
   const items = await readAskedItems(ask, deps);
-  const [{ sizes, about }, size] = await Promise.all([sizesToFetch(items.flatMap((i) => i.docs), deps), bibleBrainSizesFor(items, deps)]);
-  return listParts(items, sizes, { kept: deps.kept, size }, about);
+  const [{ sizes, about, named }, size] = await Promise.all([sizesToFetch(items.flatMap((i) => i.docs), deps), bibleBrainSizesFor(items, deps)]);
+  return listParts(items, sizes, { kept: deps.kept, size }, about, named);
 }

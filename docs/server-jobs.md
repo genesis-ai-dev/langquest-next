@@ -95,7 +95,9 @@ support cost, data integrity, evolvability, elasticity per tenant, cost.
 - **One image**, `apps/web/jobs/Dockerfile`: Node 24 and one bundle per
   job (`projections.mjs`, `v2.mjs`, `canary.mjs`, `reconcile.mjs`, `publish.mjs`, `intake.mjs`), built by `scripts/build-jobs.mjs`
   before every deploy and before `wrangler dev`. No npm package is
-  installed: the dependency tree is never beside the service key. Its
+  installed: the dependency tree is never beside the service key. Its base
+  image is named by tag and digest, so a moved tag never reaches the key;
+  Dependabot moves both (decisions.md 247, amended 2026-12-14). Its
   system packages are psql, which the import reads people's names with,
   and ffmpeg, which converts v2's MP3 and WebM files to M4A (decisions.md
   94, amended 2026-10-24).

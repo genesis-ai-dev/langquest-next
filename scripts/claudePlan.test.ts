@@ -55,3 +55,26 @@ describe('the Claude plan reading (claude-plan.mjs)', () => {
     expect(readFileSync(new URL('./claude-plan.mjs', import.meta.url), 'utf8')).not.toMatch(/args[^\n]*OAUTH/);
   });
 });
+
+// claude-plan.mjs and claude-usage.mjs import each other. A dynamic import of claude-usage.mjs inside main()
+// once waited for this file's own top-level await, so every hourly reading stopped with exit 13 (12-16).
+describe('the script, run as the workflow runs it', () => {
+  it('reads the plan and notes its tokens, with a stand-in for Claude Code', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const bin = mkdtempSync(join(tmpdir(), 'plan-'));
+    const lines = [
+      { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { seven_day: { utilization: 0.4, resetsAt: 1797800000 }, five_hour: { utilization: 0.2, resetsAt: 1797500000 } } } },
+      { type: 'result', num_turns: 1, duration_ms: 900, modelUsage: { 'claude-haiku-5-5': { inputTokens: 10, outputTokens: 5, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0.001 } } },
+    ];
+    writeFileSync(join(bin, 'npx'), `#!/bin/sh\ncat <<'END'\n${lines.map((l) => JSON.stringify(l)).join('\n')}\nEND\n`);
+    chmodSync(join(bin, 'npx'), 0o755);
+    const out = execFileSync(process.execPath, ['scripts/claude-plan.mjs'], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_CODE_OAUTH_TOKEN: 'stand-in' }, encoding: 'utf8', timeout: 20_000,
+    });
+    expect(out).toContain('::notice title=Claude usage::');
+    expect(out).toContain('::notice title=Claude plan::{"week":{"used":0.4');
+  });
+});

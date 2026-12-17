@@ -180,6 +180,23 @@ describe('what is still to fetch of each', () => {
     ]);
   });
 
+  // Carl, 2026-12-16: once a kept book's download had brought everything, its "What it includes" had no Bible audio or
+  // Videos row, so it listed less than the download had, and neither could be turned off.
+  it('keeps a type whose files have all come, as on this device', () => {
+    const here = new Map<string, DocumentSize | null>([[H('g'), size('bible-text', 0)], [H('x'), size('guides', 0)], [H('y'), size('guides', 0)], [H('a'), size('helps', 0)]]);
+    const named = new Map<string, DocumentSize>([[H('g'), sizes.get(H('g'))!], [H('x'), sizes.get(H('x'))!], [H('y'), sizes.get(H('y'))!], [H('a'), sizes.get(H('a'))!]]);
+    const nothing = { bytes: 0, files: 0, unsized: 0 };
+    expect(listParts(items, here, {}, new Map(), named).map((p) => [p.type, p.itemId, p.size])).toEqual([
+      ['bible-text', 'bsb', nothing], ['bible-audio', 'bsb', nothing], ['guides', 'fia', nothing], ['videos', 'fia', nothing], ['helps', 'notes', nothing]
+    ]);
+    const rows = listRows(listParts(items, here, {}, new Map(), named), NO_CHOICE, () => true);
+    expect(rows.map((r) => [r.key, rowSizeWords(r)])).toEqual([
+      ['bible-text', 'On this device'], ['bible-audio', 'On this device'], ['guides', 'On this device'], ['helps', 'On this device'], ['videos', 'On this device']
+    ]);
+    // A Bible's recordings of chapters the passages are not in are not the item's here, as before.
+    expect(listParts([{ ...items[0]!, docs: [{ hash: H('g'), chapters: [7] }] }], here, {}, new Map(), named).map((p) => p.type)).toEqual(['bible-text']);
+  });
+
   it('says no size where a document\'s could not be had, and at least where only some could', () => {
     const parts = listParts(items, new Map([...sizes, [H('y'), null], [H('a'), null]]));
     expect(parts.find((p) => p.type === 'helps')!.size).toBeNull();
@@ -449,6 +466,29 @@ describe("the list from a teammate's phone", () => {
     expect(rows.find((r) => r.key === 'guides')!.fixed).toBeUndefined();
     expect(rowSizeWords(rows.find((r) => r.key === 'guides')!, 'Sam')).toBe('Size not known yet');
     expect(listTotal(rows)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  // Carl, 2026-12-16: FIA's guides and key words name no sizes, and a part of them the phone held read as one it has none of.
+  it('reads files that phone holds of no known size as some of it, never none', () => {
+    const unsized = (files: number, bytes = 0, more = 0): Partial<ListPart> => ({ size: { bytes, files: files + more, unsized: files } });
+    const parts = fromTeammate([part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2, MB, 1))], [part('guides', 'fia', 0, unsized(3)), part('helps', 'n', 0, unsized(2))]);
+    expect(parts.map((p) => [p.itemId, p.there, p.thereAtLeast])).toEqual([['fia', 0, true], ['n', 0, true]]);
+    const rows = listRows(parts, NO_CHOICE, all);
+    expect(rows.filter((r) => r.fixed)).toEqual([]);
+    expect(rows.map((r) => rowSizeWords(r, 'Sam'))).toEqual(['Size not known yet', 'Size not known yet']);
+    expect(listTotal(rows)).toEqual({ bytes: 0, atLeast: true });
+    // Some of known size: that size, and the total says it is at least that.
+    const some = listRows(fromTeammate([part('helps', 'n', 0, unsized(2, MB, 1))], [part('helps', 'n', 0, unsized(1, MB, 1))]), NO_CHOICE, all);
+    expect(rowSizeWords(some[0]!, 'Sam')).toBe('1 MB');
+    expect(listTotal(some)).toEqual({ bytes: MB, atLeast: true });
+  });
+
+  it('says what is still to fetch of a part whose holdings that phone never said, with its switch', () => {
+    const rows = listRows(fromTeammate([part('guides', 'fia', 35 * MB)], [part('guides', 'fia', 0, { size: null })]), NO_CHOICE, all);
+    expect(rows[0]).toMatchObject({ on: true, bytes: 35 * MB });
+    expect(rows[0]!.there).toBeUndefined();
+    expect(rowSizeWords(rows[0]!, 'Sam')).toBe('35 MB');
+    expect(listTotal(rows)).toEqual({ bytes: 35 * MB, atLeast: false });
   });
 
   it('leaves a list from the server as it was', () => {

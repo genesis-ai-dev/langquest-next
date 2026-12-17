@@ -228,13 +228,54 @@ const cut = (s, n) => String(s ?? '').slice(0, n);
 /** A Linear issue's words for Claude: title, description, state, labels and the newest comments, cut. */
 async function issueWords(gql, id) {
   const data = await gql(`query($id: String!) { issue(id: $id) { identifier title description createdAt url state { name type } labels { nodes { name } }
-    comments(first: 30, orderBy: createdAt) { nodes { body createdAt } } } }`, { id }).catch(() => null);
+    comments(first: 30, orderBy: createdAt) { nodes { body createdAt } } attachments { nodes { url } } } }`, { id }).catch(() => null);
   const i = data?.issue;
   if (!i) return null;
   return {
     title: cut(i.title, 300), description: cut(i.description, 4000), createdAt: i.createdAt, state: i.state?.name ?? '', closed: ['completed', 'canceled'].includes(i.state?.type),
-    labels: (i.labels?.nodes ?? []).map((l) => l.name), comments: (i.comments?.nodes ?? []).slice(-30).map((c) => ({ at: c.createdAt, body: cut(c.body, 800) }))
+    labels: (i.labels?.nodes ?? []).map((l) => l.name), comments: (i.comments?.nodes ?? []).slice(-30).map((c) => ({ at: c.createdAt, body: cut(c.body, 800) })),
+    prs: [...new Set((i.attachments?.nodes ?? []).map((a) => Number(/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/.exec(a.url ?? '')?.[1])).filter((n) => n > 0))]
   };
+}
+
+// ---- prove once, before the merge (docs/decisions/2026-12-17-prove-once-before-the-merge.md) -----------------
+
+/** How long a held check waits before the next look: the fix's merge brings its own check sooner. */
+export const HOLD_HOURS = 24;
+/** The fix team's branch of an issue (scripts/user-issues-fix.mjs fixBranch). */
+const fixBranchOf = (item) => `user-issue/${String(item).toLowerCase()}`;
+
+/**
+ * A recheck (no pull request) of an item whose fix waits for its merge is held: the fix job's proof already says
+ * the problem is there, and a look now finds "still a problem" again (LAN-418: 1.18 million tokens for that). The
+ * pull request that holds it, or null. `linked`: the item's pull requests, { pr, open }.
+ */
+export function holdFor(check, linked) {
+  if (check?.pr) return null;
+  return (Array.isArray(linked) ? linked : []).find((l) => l && l.open === true)?.pr ?? null;
+}
+
+/**
+ * The proof the fix job wrote before the merge, when the merged pull request is the team's own fix of this item:
+ * its branch is the item's, and its body has the proof ("**Proof:** ..." of user-issues-fix.mjs fixBody). Then the
+ * check confirms with records only. Null otherwise: the check proves it in full.
+ */
+export function provenBefore(item, pull) {
+  if (!pull || pull.head?.ref !== fixBranchOf(item)) return null;
+  const m = /\*\*Proof:\*\*\s*([^\n]+)/.exec(String(pull.body ?? ''));
+  return m ? cut(m[1].trim(), 600) : null;
+}
+
+/** One pull request from GitHub, or null when it cannot be read (the check then goes on as before). */
+async function pullOf(pr) {
+  const token = process.env.GH_TOKEN;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY ?? 'genesis-ai-dev/langquest-next'}/pulls/${Number(pr)}`,
+      { headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function take(dir, opt) {
@@ -250,6 +291,15 @@ async function take(dir, opt) {
       const words = gql ? await issueWords(gql, c.item) : null;
       c.words = words;
       c.closed = !!words?.closed;
+      if (!c.closed && !c.pr) {
+        const linked = [];
+        for (const pr of (words?.prs ?? []).filter((n) => !mergeOf(n)).slice(0, 5)) linked.push({ pr, open: (await pullOf(pr))?.state === 'open' });
+        c.held = holdFor(c, linked);
+      }
+      if (!c.closed && c.pr) {
+        const before = provenBefore(c.item, await pullOf(c.pr));
+        if (before) c.fixProof = before;
+      }
     } else {
       others ??= otherItems(await door('GET', '?items=1').catch(() => ({})));
       const found = others.find((i) => i.item === c.item) ?? null;
@@ -257,11 +307,22 @@ async function take(dir, opt) {
       c.closed = !found;
     }
   }
+  // The held checks wait for their fix's merge, with no try counted, and no Claude looks at them now.
+  const held = checks.filter((c) => !c.closed && c.held);
+  if (held.length) {
+    const at = new Date(Date.now() + HOLD_HOURS * 3600_000).toISOString();
+    await door('POST', '?done=1', { runUrl: runUrl(), checks: held.map((c) => ({ id: c.id, finding: 'wait', held: true, checkAt: at,
+      missing: `The fix in pull request ${c.held} waits for its merge. Its own proof says the problem is still there; the check after its merge proves the fix.` })) });
+    console.log(`held ${held.length} checks while their fix waits for its merge: ${held.map((c) => `${c.item} (PR ${c.held})`).join(', ')}`);
+  }
+  const look = checks.filter((c) => !c.held);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'checks.json'), JSON.stringify(checks.filter((c) => !c.closed), null, 2));
-  writeFileSync(join(dir, 'taken.json'), JSON.stringify(checks.map((c) => ({ id: c.id, item: c.item, pr: c.pr, tries: c.tries, closed: c.closed, merge: c.merge })), null, 2));
-  console.log(`took ${checks.length} checks: ${checks.map((c) => `${ISSUE.test(c.item) ? c.item : c.item.split(':')[0]}${c.pr ? ` PR ${c.pr}` : ''}${c.closed ? ' (closed)' : ''}`).join(', ') || 'none'}`);
-  output({ n: checks.filter((c) => !c.closed).length, taken: checks.length });
+  writeFileSync(join(dir, 'checks.json'), JSON.stringify(look.filter((c) => !c.closed), null, 2));
+  writeFileSync(join(dir, 'taken.json'), JSON.stringify(look.map((c) => ({ id: c.id, item: c.item, pr: c.pr, tries: c.tries, closed: c.closed, merge: c.merge })), null, 2));
+  console.log(`took ${look.length} checks: ${look.map((c) => `${ISSUE.test(c.item) ? c.item : c.item.split(':')[0]}${c.pr ? ` PR ${c.pr}` : ''}${c.closed ? ' (closed)' : c.fixProof ? ' (proven before the merge)' : ''}`).join(', ') || 'none'}`);
+  // The items, for the note of the session's tokens (scripts/claude-usage.mjs): ids only, as the line above.
+  const items = look.filter((c) => !c.closed).map((c) => (ISSUE.test(c.item) ? c.item : c.item.split(':')[0])).join(' ');
+  output({ n: look.filter((c) => !c.closed).length, taken: look.length, items });
 }
 
 async function apply(dir, opt) {

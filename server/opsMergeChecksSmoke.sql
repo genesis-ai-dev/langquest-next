@@ -43,6 +43,16 @@ begin
   perform public.ops_merge_checks_done(jsonb_build_object('runUrl', run, 'checks', jsonb_build_array(jsonb_build_object('id', id2, 'finding', 'wait', 'missing', 'Still too few phones.'))));
   assert (select finding from ops.merge_checks where id = id2) = 'unproven', 'the last wait is unproven';
 
+  -- A check held while the item's fix waits for its merge counts no try (migration 20261217053000_plan_tries_stop.sql).
+  update ops.merge_checks set finding = null, tries = 0, check_at = now(), taken_at = null where id = id1;
+  perform public.ops_merge_checks_done(jsonb_build_object('runUrl', run, 'checks', jsonb_build_array(jsonb_build_object('id', id1, 'finding', 'wait', 'held', true, 'missing', 'The fix waits for its merge.'))));
+  assert (select tries = 0 and finding = 'wait' from ops.merge_checks where id = id1), 'a held check counts no try';
+  -- A merge that did not fix an item hands a stopped plan back once: a new fact.
+  insert into ops.user_issue_plans (issue, next, next_at, tries) values ('LAN-9001', 'Read the upload records.', 'infinity', 3);
+  perform public.ops_merge_checks_done(jsonb_build_object('runUrl', run, 'checks', jsonb_build_array(jsonb_build_object('id', id1, 'finding', 'still', 'proof', 'Uploads still fail: 12 since the merge.'))));
+  assert (select next_at <= now() from ops.user_issue_plans where issue = 'LAN-9001'), 'a stopped plan comes back after a merge that did not fix it';
+  update ops.merge_checks set finding = 'fixed', proof = '0 of 412 uploads failed since the update.' where id = id1;
+
   -- An admin's recheck of an item whose last one ended starts again.
   n := public.ops_merge_checks_new(jsonb_build_object('runUrl', run, 'checks', jsonb_build_array(jsonb_build_object('item', 'tutorial:0e000000-0000-4000-8000-000000000001'))));
   assert n = 1 and (select finding from ops.merge_checks where id = id3) is null, 'a recheck that ended starts again';

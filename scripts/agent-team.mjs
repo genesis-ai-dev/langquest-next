@@ -118,8 +118,13 @@ export function verdictOf(raw) {
 export const NEXT_LIMITS = { do: PLAN_TEXT.next, steps: PLAN_TEXT.steps };
 /** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
 export const NEXT_HOURS = { min: 0.25, max: 168 };
-/** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */
-export const PLAN_TRIES = 10;
+/**
+ * After this many tries to prove the cause (each a hand-back of the issue to the fix jobs; a try from an admin's
+ * instruction does not count) the watch stops handing it back on a timer: a new fact starts the next try (the
+ * failure comes back, a merge may change it, an instruction). server/userIssues.ts PLAN_TRIES;
+ * docs/decisions/2026-12-17-prove-once-before-the-merge.md.
+ */
+export const PLAN_TRIES = 3;
 /** The file of the manager's own test, beside fix.json: the job `check` runs it on main, and the next try reads what it printed. */
 export const PROBE_TEST = 'probe.test.ts';
 /** Where the probe may run: a folder of tests the repository's vitest reads. */

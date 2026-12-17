@@ -277,7 +277,11 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   `supabase/config.toml`); the browser jobs pull, which was faster than
   loading the archive (decision 164). The
   repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, when set,
-  sign in to Docker Hub for a higher limit; nothing requires them.
+  sign in to Docker Hub for a higher limit; nothing requires them. Every job
+  that pulls Docker Hub's images first points the runner's Docker at
+  Google's copy of Docker Hub, `mirror.gcr.io`, and restarts it, so that
+  wrangler's build reads it too (`scripts/ci-docker-images.sh mirror`;
+  `ui-web` runs it as its own step, before anything starts a container).
 - **The job container.** `wrangler dev` builds the job container's image when
   Playwright starts it. Every shard waited 51 s for that (the median,
   2026-12-10), most of it for system packages to install. `ui-web` builds

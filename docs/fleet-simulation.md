@@ -335,10 +335,17 @@ The first runs with the app's sessions on every phone:
   touches it; a property test holds the answer equal to the lines'
   (`incrementalViews.test.ts`). In `normalDay` at 3,000 passages for two
   days, work lists took 17 s of CPU instead of 53 s and offline counts 6.8 s
-  instead of 10, every count the same. A list still walks the language after
-  each change, at about a third of the cost: the file plan
-  (`collectRefs`, about half of what is left), the passages a person worked
-  in (`workedBy`) and the record indexes' copy of their maps.
+  instead of 10, every count the same. The rest of a list was cut the same
+  day: the file plan and each person's worked-in passages are kept between
+  changes and patched from the change log
+  (`docs/decisions/2026-12-16-the-file-plan-is-patched-from-the-change-log.md`).
+  One list after one event takes 0.51 ms at 10,000 passages instead of
+  11.7, and in the same `normalDay` work lists take 3.8 s of CPU instead of
+  21.6 (on a later `main`), every count the same. In `normalDay-131` (131
+  phones for a week), with the cut before it, work lists take 59 s of CPU
+  instead of 1,813 and offline counts 221 s instead of 355, every count as
+  in `fleet-baselines.md`. What is left grows with the language: the record
+  indexes copy the maps a change edits.
 - **The organization stream costs nearly as many pulls as the language.**
   Every phone's `OrgSession` polls on its own scheduler: in `normalDay`
   20,977 organization syncs against 24,976 of the language, for 21 events.
