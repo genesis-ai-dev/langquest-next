@@ -19,7 +19,7 @@ interface EventRow {
 /**
  * What the database answers, before any RPC runs, to an access token whose
  * sign-in the server has ended (`request_session_live`, migration
- * 20261213150000).
+ * 20261217010100).
  */
 const SIGN_IN_ENDED = 'LQ002';
 
