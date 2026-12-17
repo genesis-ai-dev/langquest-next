@@ -125,6 +125,11 @@ export function linearClient(key, fetchImpl = fetch) {
       const data = await gql(`query($id: String!) { issue(id: $id) { id identifier url title description } }`, { id: identifier });
       return data.issue;
     },
+    /** The links on an issue (its pull requests among them), as URLs. */
+    async links(identifier) {
+      const data = await gql(`query($id: String!) { issue(id: $id) { attachments { nodes { url } } } }`, { id: identifier });
+      return (data.issue?.attachments?.nodes ?? []).map((a) => a.url);
+    },
     /** A link on an issue (a draft fix's pull request), shown with its title. */
     async attach(issueId, url, title) {
       await gql(`mutation($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }`, { input: { issueId, url, title } });

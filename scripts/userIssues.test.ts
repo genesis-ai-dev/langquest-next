@@ -11,7 +11,7 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, linkedPulls, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
 import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
@@ -739,6 +739,10 @@ describe('a draft fix for each new issue', () => {
     expect(provedRecord('LAN-9', { merged: 1101 }, checkFix({ summary: 'S', card }))).toBeNull();
     expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), ended: true })).toBeNull();
     expect(provedRecord('LAN-9', {}, checkFix({ summary: 'S', card: provedCard }))).toBeNull();
+    // Another pull request fixed it while the draft fix was closed (2026-12-17, LAN-387): the issue's links name it.
+    expect(linkedPulls(['https://github.com/genesis-ai-dev/langquest-next/pull/942', 'https://github.com/genesis-ai-dev/langquest-next/pull/975', 'https://github.com/genesis-ai-dev/langquest-next/pull/975/files', 'https://github.com/other/repo/pull/2000', 'https://linear.app/x', null], 942)).toEqual([975]);
+    expect(linkedPulls(['https://github.com/genesis-ai-dev/langquest-next/pull/12', 'https://github.com/genesis-ai-dev/langquest-next/pull/30'])).toEqual([30, 12]);
+    expect(linkedPulls(undefined)).toEqual([]);
     expect(checkFix({ summary: 'S', answer: ' I moved the wait.  \r\n\n\n\n1. Ask a@b.org ' }).answer).toBe('I moved the wait.\n\n1. Ask [address]');
     expect(checkFix({ summary: 'S', answer: 'x'.repeat(2000) }).answer).toHaveLength(FIX_LIMITS.answer);
     expect(checkFix({ noFix: 'Needs a store build.' }).noFix).toBe('Needs a store build.');
