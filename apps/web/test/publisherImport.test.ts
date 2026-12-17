@@ -441,7 +441,7 @@ describe('publisher import steps: unfoldingWord Translation Notes, Words and Que
   });
 });
 
-function fakeUbs(opts: { pictures?: boolean } = {}) {
+function fakeUbs(opts: { pictures?: boolean; many?: number; manyFile?: (n: number) => string } = {}) {
   const asked: string[] = [];
   const picture = (id: string, ref: number, title: string, file: string, verses: string[]) => ({
     content_id: id, reference_id: ref, title, media_type: 'Image', index_reference: title.toLowerCase(),
@@ -480,6 +480,20 @@ function fakeUbs(opts: { pictures?: boolean } = {}) {
       edition('UBSFaunaLexicon', 'zhs', 1), edition('UWTranslationWords', 'xyz', 3)
     ].concat(opts.pictures ? [edition('UBSImages', 'eng', 3), edition('UBSImages', 'fra', 2)] : []) }
   };
+  if (opts.many) {
+    // As many English pictures as a test asks for, `p<n>.jpg` (n from 1) unless it names another file, each on a verse of its own in Genesis, in their order.
+    const n = opts.many;
+    const ids = Array.from({ length: n }, (_, i) => i + 1);
+    Object.assign(files, {
+      'BibleAquifer/UBSImages/main/eng/metadata.json': {
+        scripture_burrito: { ingredients: { 'json/001.content.json': {} } },
+        article_metadata: Object.fromEntries(ids.map((i) => [`c${i}`, { reference_id: 5000 + i, localizations: {} }]))
+      },
+      'BibleAquifer/UBSImages/main/eng/json/001.content.json': ids.map((i) =>
+        picture(`c${i}`, 5000 + i, `Picture ${i}`, opts.manyFile?.(i) ?? `p${i}.jpg`, [`01${String(1 + Math.floor((i - 1) / 20)).padStart(3, '0')}${String(1 + ((i - 1) % 20)).padStart(3, '0')}`]))
+    });
+    (files[AQUIFER_CATALOG] as { editions: unknown[] }).editions.push(edition('UBSImages', 'eng', n));
+  }
   const fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     asked.push(url);
@@ -601,6 +615,78 @@ describe('publisher import steps: the United Bible Societies\' lexicons', () => 
     expect(rowsOf('EXO', 'Coriander Seeds').every((x) => x.pictureFile === undefined && x.picture === `${MEDIA}coriander.jpg`)).toBe(true);
     const eng = db.bodies.get(steps.at(-1)!.cursor.items!.at(-1)!.docHash);
     expect(JSON.parse(eng!)).toMatchObject({ format: 'helps@1', kind: 'pictures', language: 'eng', pictures: 3 });
+  });
+
+  // LAN-504: production's set is 1,054 pictures, 40 a step, over a day of schedules that UBS's server makes wait.
+  it('copies a set larger than a step over many steps, waits when the source is busy, and loses or repeats no picture', async () => {
+    // 81: the last step of copies has one picture left, the edge where a count one off loses it.
+    const N = 81, BUSY = 45, NOT_A_PICTURE = 10, TOO_LARGE = 20, EMPTY = 30, GONE = 50, LARGE_UNSAID = 70;
+    const db = fakeDb(null);
+    const ubs = fakeUbs({ many: N, manyFile: (i) => (i === NOT_A_PICTURE ? `p${i}.tif` : `p${i}.jpg`) });
+    const MEDIA = 'https://cdn.aquifer.bible/aquifer-content/resources/Media/';
+    const asks = new Map<number, number>();
+    const pictureAsks: number[] = [];
+    let busy = 0;
+    const fetchAll = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (!url.startsWith(MEDIA)) return ubs.fetch(input);
+      const i = Number(/p(\d+)\.\w+$/.exec(url)![1]);
+      pictureAsks.push(i);
+      asks.set(i, (asks.get(i) ?? 0) + 1);
+      // UBS's server is busy once, at the 45th picture: the second step of copies stops after four.
+      if (i === BUSY && busy++ === 0) return new Response('slow down', { status: 429 });
+      if (i === GONE) return new Response('gone', { status: 404 });
+      if (i === EMPTY) return new Response(new Uint8Array(0), { status: 200 });
+      if (i === TOO_LARGE) return new Response(new TextEncoder().encode('big'), { status: 200, headers: { 'content-length': '12000001' } });
+      if (i === LARGE_UNSAID) return new Response(new Uint8Array(12_000_001), { status: 200 });
+      return new Response(new TextEncoder().encode(`bytes of picture ${i}`), { status: 200 });
+    }) as typeof globalThis.fetch;
+    const keptFiles: string[] = [];
+    const deps = { fetch: fetchAll, keepFile: async (_org: string, hash: string) => { keptFiles.push(hash); } };
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng'] } });
+    const steps: OpenRun[] = [];
+    let waits = 0;
+    while (r) {
+      const step: OpenRun = r;
+      try {
+        r = await importStep(db.sb, deps, step);
+        if (r) steps.push(r);
+      } catch (e) {
+        // The run as the database keeps it, taken up again after its wait.
+        expect(String(e)).toMatch(/HTTP 429/);
+        const saved = db.last('import_run_save')!;
+        expect(saved['p_lease_seconds']).toBe(RATE_LIMIT_WAIT_SECONDS);
+        r = { ...step, cursor: saved['p_cursor'] as OpenRun['cursor'] };
+        waits++;
+      }
+    }
+    expect(waits).toBe(1);
+    // The copies' steps: 40, then 40 again from where the busy step began, then the last one; then the set is built.
+    const copying = steps.filter((s) => s.cursor.pictureFiles);
+    expect(copying.map((s) => Object.keys(s.cursor.pictureFiles!).length)).toEqual([40, 80, N, N]);
+    expect(copying.map((s) => !!s.cursor.picturesCopied)).toEqual([false, false, true, true]);
+    // Each picture once in the run's list: a copy, or its address alone when it could not be copied.
+    const files = copying.at(-1)!.cursor.pictureFiles!;
+    const bad = new Set([NOT_A_PICTURE, TOO_LARGE, EMPTY, GONE, LARGE_UNSAID]);
+    for (let i = 1; i <= N; i++) {
+      const bytes = `bytes of picture ${i}`;
+      expect(files[String(5000 + i)], `picture ${i}`).toEqual(bad.has(i) ? ['', '', 0] : [sha(bytes), 'jpg', bytes.length]);
+    }
+    // Only the four the busy step copied before the 429, and the 45th, are asked for twice; one not a picture never.
+    expect([...asks].filter(([, n]) => n > 1).map(([i]) => i)).toEqual([41, 42, 43, 44, 45]);
+    expect(asks.has(NOT_A_PICTURE)).toBe(false);
+    expect(new Set(pictureAsks).size).toBe(N - 1);
+    expect(keptFiles).toHaveLength(N - bad.size + 4);
+    expect(new Set(keptFiles).size).toBe(N - bad.size);
+    // English's set names each copy beside its address, and keeps the address of each picture it could not copy.
+    const eng = steps.at(-1)!.cursor.items!.at(-1)!;
+    expect(eng).toMatchObject({ itemId: 'ubs-images.eng', count: N });
+    const set = JSON.parse(db.bodies.get(eng.docHash)!) as { books: { doc: string }[] };
+    type Row = { id: string; picture: string; pictureFile?: { hash: string } };
+    const rows = set.books.flatMap((b) => (JSON.parse(db.bodies.get(b.doc)!) as { rows: Row[] }).rows);
+    expect(rows).toHaveLength(N);
+    expect(rows.filter((x) => x.pictureFile).map((x) => x.pictureFile!.hash).sort()).toEqual([...new Set(keptFiles)].sort());
+    expect(rows.filter((x) => !x.pictureFile).map((x) => Number(x.id.split('@')[0]) - 5000).sort((a, b) => a - b)).toEqual([...bad].sort((a, b) => a - b));
   });
 
   it('takes no more steps in a schedule once it has asked for its share of files', async () => {
