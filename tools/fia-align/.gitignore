@@ -1,0 +1,4 @@
+# What pip and pytest make here (they were once committed by mistake).
+build/
+*.egg-info/
+__pycache__/

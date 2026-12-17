@@ -7,13 +7,17 @@ name = "fia-align"
 version = "1.0.0"
 description = "Verse-level timings (timing@1 JSON) for Bible audio via MMS_FA CTC forced alignment"
 readme = "README.md"
-requires-python = ">=3.9"
-# torch/torchaudio are pinned: the aligner was validated on 2.8.0, and torchaudio 2.9
-# removed APIs (we no longer use forced_align, but keep the pin until 2.9+ is tested).
+requires-python = ">=3.10"
+# torch/torchaudio are pinned, and move together (.github/actions/fia-align installs
+# the same two). torch 2.13.0 is the first without the security advisories 2.8.0 had.
+# torchaudio 2.11.1 is torchaudio's last release: pure Python, for any torch >= 2.11.
+# It still has wav2vec2_model and MMS_FA, all the aligner takes from it (forced_align,
+# removed in 2.9, is fia_align/viterbi.py). After moving either, run the proof
+# (.github/workflows/timings.yml, what: proof) against FCBH's timestamps.
 dependencies = [
     "numpy>=1.24,<3",
-    "torch==2.8.0",
-    "torchaudio==2.8.0",
+    "torch==2.13.0",
+    "torchaudio==2.11.1",
 ]
 
 [project.optional-dependencies]

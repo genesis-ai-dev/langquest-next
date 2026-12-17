@@ -56,6 +56,9 @@ apps/mobile/modules/*/android/.cxx/
 apps/mobile/modules/*/ios/**/.build/
 apps/mobile/modules/*/ios/**/.swiftpm/
 apps/mobile/modules/*/ios/**/Package.resolved
+tools/fia-align/build/
+tools/fia-align/*.egg-info/
+tools/fia-align/**/__pycache__/
 
 # .easignore replaces .gitignore for uploads, so secrets are listed again.
 # Builds get their variables from EAS environments (npm run env:eas -- push <env>),
