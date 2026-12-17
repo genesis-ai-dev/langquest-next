@@ -34,16 +34,33 @@ Beside them:
   thresholds for `packages/core` and `packages/sync`, which are pure and
   must stay near fully covered. The mobile screen models (`apps/mobile/src/**/model.ts`,
   `*Model.ts`) have a threshold of 88% lines (90% measured on 2026-10-15). CI fails under the threshold. On 2026-10-15 core was at 97% lines (85% branches) and sync at 97% (87%); thresholds are 95 and 95 lines, 83 and 85 branches, about two points under what is measured, so a gain is kept. Raise them when coverage rises.
-- **Mutation testing** (`npm run test:mutation`): Stryker over `packages/core`,
+- **Mutation testing** (`npm run test:mutation`): Stryker over `packages/core` and `packages/sync`,
   nightly. Coverage says a line ran; mutation says a test would notice it
   changing. Core holds the invariants, so it gets both. Baseline on 2026-10-14: 52.5%
   over all of `packages/core/src` (5,598 killed, 2,124 survived, 2,937 with no test reaching them), 7 minutes on
-  7 workers; `reducer.ts` 77.2%, `passage.ts` 60.8%. The Stryker vitest runner needs the two workarounds in
-  `vitest.stryker.config.ts` until it supports vitest 5. By 2026-10-23 core had 20,158 mutants, hours of work
+  7 workers; `reducer.ts` 77.2%, `passage.ts` 60.8%. By 2026-10-23 core had 20,158 mutants, hours of work
   on a CI runner, so the nightly runs it in four shards of core's files, dealt by what each costs, each with
   four workers and its own incremental file, and merges their reports into one score
   (`scripts/mutation-shards.mjs`, decision 167). On a laptop on 2026-10-26 the whole run took 31 minutes,
   `passage.ts` and `validate.ts` about ten each, and scored 56.6%. `npm run test:mutation` still runs all of core at once, on a laptop.
+  From 2026-11-11 to 2026-12-04 every night scored 0% and passed: a shim in `vitest.stryker.config.ts` that
+  Stryker's vitest runner 10.0 needed made 10.1's test filters match nothing, so no mutant ran a test. The
+  shim is gone, and the merged score now fails the night when no mutant was killed or when it is under
+  `thresholds.break` in `stryker.config.json` (68%). On 2026-12-04 a whole run on a laptop scored 71.86%
+  (13,269 of 18,540 mutants killed, 3,647 survived, 1,570 with no test reaching them) in 42 minutes;
+  `reducer.ts` 78.8%, `validate.ts` 73.1%, `passage.ts` 68.5%. Raise the floor when the score rises.
+  From 2026-12-15 (2026-12-15-mutation-runs-over-sync-and-says-its-score) core's floor is 72% (nights had
+  scored 73.3% to 74.2%), and `packages/sync` runs too (`npm run test:mutation:sync`,
+  `stryker.sync.config.json`): sync's own tests, less those that need the local stack or child processes and
+  the fleet, over `packages/sync/src`. A whole run on a laptop scored 72.4% (15,429 of 22,176 mutants killed,
+  5,166 survived, 873 with no test reaching them) in 2 h 32 min; its floor is 68%, and it runs at night in
+  eight shards, `syncClient.ts` alone in one. The ops dashboard's line for the night says each package's
+  score, its change since the last night that scored it, its floor, and the files that fell 5 points or more
+  (`Detail:`). Core code tested only from sync or the apps shows as a gap here: give it a core test. A mutant
+  no test can kill (it means the same, or it cannot be reached) is marked on the line above it with
+  `// Stryker disable next-line <mutators>: <why>`, but only when a run without the mark shows every mutant
+  of those kinds on the line surviving, since the mark covers them all; one that is only slower, not wrong,
+  is not marked.
 - **Manual and device tests**: the specs in `docs/ui-test-suite` marked
   `Manual` or `Device`. A release candidate gets a run sheet
   (`docs/ui-test-suite/run-sheets/`), committed with its results.
@@ -83,6 +100,14 @@ Ask, in order:
 
 A test that could be in a lower layer is moved there in review.
 
+A phone's start-up is one that looks like layer 5 and is not. A phone opens
+its three databases, its file store and its first language at once, on two
+connections to each database file. The web build never shows how those
+connections wait on each other, because its driver runs one statement at a
+time. `apps/mobile/test/phoneStart.test.ts` runs the app's own start-up code
+on SQLite files in node, so a lock one connection holds against another fails
+there in seconds, not on the nightly phones (the sign-in hang of 2026-12-04).
+
 ## End-to-end rules (layers 4 and 5)
 
 These keep the suite fast enough to run and stable enough to trust.
@@ -92,7 +117,10 @@ These keep the suite fast enough to run and stable enough to trust.
   `UI_TARGET=dev` runs it on Metro for working on a test against live code.
 - **Signals, not sleeps.** A test waits on something it can observe: a
   locator, the device log, or the test-state probe the app exposes in test
-  builds (`__langquestTestState`: sync idle, pending count, last pull).
+  builds (`__langquestTestState`: sync idle, pending count, writes the
+  screen shows that are still being saved, last pull). "Nothing left to
+  send" (`expectSent`) waits for both: a tap redraws before its write is in
+  the log, and a page closed then loses the write (LAN-434).
   `page.waitForTimeout` is forbidden; the hygiene test fails on one unless
   the line carries `// sleep: <why nothing observable exists>`.
 - **Ask for the pass, do not wait for the clock.** A test that needs what
@@ -162,7 +190,9 @@ These keep the suite fast enough to run and stable enough to trust.
   (`--shards N`) and on a Release test build (`npm run test:ui:build`).
   The runner skips the flows a run cannot hold and prints which: flows
   tagged `voice` without `--voice` or `--mic`, `android-only` flows on iOS,
-  `wrapped` flows without `--wrapped`. A skipped flow is not a finding.
+  `wrapped` flows without `--wrapped`, and `quarantine` flows (the phones'
+  quarantine, with the issue beside the tag) without `--quarantine`. A
+  skipped flow is not a finding; the night's report lists it as not run.
 - **A driver that stops costs no flow its result.** Maestro drives a phone
   through a driver it starts there, and one start of Maestro never starts a
   second driver: when the driver stops, the flow it stopped at and every
@@ -175,19 +205,39 @@ These keep the suite fast enough to run and stable enough to trust.
   stops at twice keeps "no result", so the flows after it get theirs. The
   flow the driver stopped at starts again on what its first run did on the
   test server, and its Linear issue says so when it then fails.
+- **A phone flow taps what is in the middle of the screen, once it is
+  still.** While a page longer than the screen is at its top, the down arrow
+  (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
+  row there lands on the arrow, which scrolls the page instead. Maestro taps
+  an element's middle, so a flow brings up a row before tapping it
+  (`scrollUntilVisible` with `centerElement: true`). A page's last row can
+  never reach the middle, and a centring scroll gives up on it with the row
+  in plain view (Sign out on the iPhone, 2026-12-10), so for that row a flow
+  scrolls to what is under it instead (`running-build`). A tap aimed at a screen that
+  is still coming in can be lost, so after opening a screen a flow waits
+  (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
+  not what shows for a moment: a tap can wait out a whole 9-second clip, so
+  Pause may be gone before the flow looks. On the iPhone, Maestro reading
+  the screen keeps SpringBoard busy, and a link the flow opened reaches the
+  app only when SpringBoard is free, so after the iPhone's Open box
+  `common/open-link.yaml` waits 5 seconds without looking: the phones' one
+  fixed wait, with its reason on the line, as decision 102 asks. The iPhone
+  reaches its test server through a public tunnel, where a request can drop, so
+  `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
+  says it is not connected.
 
 ## What runs where
 
 | When | What | Budget |
 | --- | --- | --- |
-| Pre-push hook | typecheck, lint, `npm test`, worker bundle parity; none of it when `npm run guardrails` passed on the commit's files (`scripts/guardrails-passed.mjs`) | about 3 min, or under a second after guardrails |
+| Pre-push hook | typecheck, lint, `npm test`, Edge Function bundle parity (`npm run build:edge`); none of it when `npm run guardrails` passed on the commit's files (`scripts/guardrails-passed.mjs`) | about 3 min, or under a second after guardrails |
 | `npm run guardrails` | the CI `checks` job here; `--web` adds the export and its budget, `--all` the server and `ui-web` jobs | |
-| PR (CI `checks`) | typecheck, lint, server calls, worker bundle parity | under 10 min |
+| PR (CI `checks`) | typecheck, lint, server calls, Edge Function bundle parity | under 10 min |
 | PR (CI `unit`, `coverage`) | `npm test` in three shards dealt by weight (`scripts/unit-shards.ts`), then the coverage thresholds on the merged report | under 10 min |
-| PR (CI `server`) | `db:test`, `test:integration` | under 15 min |
+| PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
-| Nightly (CI) | the whole web suite, `@quarantine` apart; fleet `normalDay`; Stryker on core | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
+| Nightly (CI) | the whole web suite, `@quarantine` apart; the fleet guard (`normalDay`, `membership`, `orgWeek` held to `scripts/fleet/expected.json`); Stryker on core and sync | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
 | Nightly (CI, `phone-tests`) | every Maestro flow but `voice`, on an Android emulator and an iPhone simulator; a PR that changes the workflow or its scripts runs the `smoke` flows | not blocking; each failure filed in Linear under LAN-210 with its screen (`scripts/phone-tests.mjs`); the ops dashboard's Nightly tests part shows the night (decisions 208, 209) |
 | `npm run ship` | typecheck, then `@p0` web tests on the local stack (`SHIP_UNTESTED=1` skips, loudly) | |
 | Store release | full web suite, every Maestro flow on both phones, the run sheet | |
@@ -215,13 +265,37 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   pulls per IP address, which a hosted runner shares. A start the registry
   turned away is retried (`scripts/ci-retry-pull.sh`), and the Supabase CLI
   falls back to the same images on `ghcr.io`. `server` and the nightly jobs
-  also restore the images from `actions/cache` and save them when the cache
-  was not an exact hit (`.github/actions/docker-images`,
+  also restore the images from `actions/cache`, and on main save them when
+  the cache was not an exact hit (`.github/actions/docker-images`,
   `scripts/ci-docker-images.sh`; the key is the Supabase CLI version and
   `supabase/config.toml`); the browser jobs pull, which was faster than
   loading the archive (decision 164). The
   repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, when set,
-  sign in to Docker Hub for a higher limit; nothing requires them.
+  sign in to Docker Hub for a higher limit; nothing requires them. Every job
+  that pulls Docker Hub's images first points the runner's Docker at
+  Google's copy of Docker Hub, `mirror.gcr.io`, and restarts it, so that
+  wrangler's build reads it too (`scripts/ci-docker-images.sh mirror`;
+  `ui-web` runs it as its own step, before anything starts a container).
+- **The job container.** `wrangler dev` builds the job container's image when
+  Playwright starts it. Every shard waited 51 s for that (the median,
+  2026-12-10), most of it for system packages to install. `ui-web` builds
+  that part ahead, in the background beside the stack
+  (`scripts/ci-docker-images.sh layers`); Docker keeps the layers, so
+  wrangler finds them done.
+- **Downloads.** The browsers come from a cache, of another runner image when
+  this one's has none yet, and from the network when those do not start
+  (`.github/actions/playwright`). A Gradle plugin or the Android NDK that did
+  not come is asked for again (`scripts/ci-retry-download.sh`). A page that
+  lost a file of the app's code because the runner's network changed under it
+  is loaded again (`loadApp`, `e2e/ui/support.ts`).
+- **Cache space.** A repository's caches may take 10 GB; past that GitHub
+  drops the oldest. One that a pull request saves is read by that pull request
+  alone, so the big ones (images, browsers, Gradle's, Xcode's) are saved on
+  main only. `android-native` reads the Gradle cache that the nightly phone
+  tests save, and `ios-native` what Xcode compiled in the nightly run.
+- **Copies.** A copy onto a release branch runs `checks`, `unit`, `coverage`
+  and, when its files need it, `ui-web`: that branch ships only the phone
+  app's JavaScript (decision 155, amended 2026-12-11).
 - **Ports.** The stack's ports (54420 to 54429) lie in the range Linux hands
   out to outbound connections, and a start pulling a dozen images could
   find one taken ("address already in use", run 39490187431). Each job
@@ -229,6 +303,11 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   the retry script retries that error too.
 - **Load.** Each UI job logs `nproc` and `free -m` and samples `vmstat` and the
   busiest processes (`scripts/ci-load.sh`) into its results artifact.
+- **The bundle budget fails one job.** Only `web-smoke`'s production export
+  holds the JavaScript budget in CI; the `ui-web` shards build the smaller
+  development export with `NO_WEB_BUDGET=1`, so a bundle over it fails one
+  job, and the shards still say whether the tests pass (decision 150,
+  amended 2026-12-04).
 - **Concurrency.** A pull request or push run is cancelled by a newer one for
   the same ref; the scheduled and manual runs are a group of their own and
   neither cancel nor are cancelled.
@@ -238,10 +317,10 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
 | Layer | Command |
 | --- | --- |
 | 1 and 3 | `npm test` (about 10 s); `npm run test:coverage` with the thresholds |
-| 2 | `npm run db:test`, `npm run test:integration`, `npm run fleet -- normalDay` (Docker, local stack) |
+| 2 | `npm run db:test`, `npm run test:integration` (Docker, local stack); `npm run fleet:guard` (no stack) |
 | 4 | `npm run db:start`, then `npm run test:ui:web`; one file: `npm run test:ui:web -- e2e/ui/<file>` |
 | 5 | `npm run test:ui:build -- --platform ios --device <simulator udid>` (Android: `--platform android --device <AVD name>`), then `npm run test:ui:phone` (`-- --platform android`) |
-| Beside them | `npm run lint`, `npm run test:web-smoke` (web smoke), `npm run test:mutation` |
+| Beside them | `npm run lint`, `npm run test:web-smoke` (web smoke), `npm run test:mutation`, `npm run test:mutation:sync` |
 
 Two things these leave behind can pass for current:
 
@@ -276,7 +355,9 @@ the machine, and two parts of it belong to the checkout that started them:
 ## Adding a test
 
 - Layer 1 to 3: beside the code's existing tests, titled with the spec ID
-  when it implements one.
+  when it implements one. They run in UTC on every machine
+  (`vitest.config.ts` sets `TZ`), as on CI and in cloud threads. A test of
+  a local date or time is a test of UTC's.
 - Layer 4: a `test('ID title @p0', …)` in the area's spec file, using the
   helpers in `e2e/ui/support.ts`. Run the file alone first:
   `npm run test:ui:web -- e2e/ui/<file>`.

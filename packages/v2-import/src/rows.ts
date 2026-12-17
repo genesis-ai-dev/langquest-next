@@ -9,7 +9,7 @@
  * `metadata` columns hold JSON text, sometimes encoded twice (`metadataOf`).
  */
 
-export type V2Template = 'unstructured' | 'bible' | 'fia';
+type V2Template = 'unstructured' | 'bible' | 'fia';
 
 export interface V2ProjectRow {
   id: string;

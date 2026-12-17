@@ -7,7 +7,11 @@ import { levelOf, NETWORK, referenceFailure, serverRefusal } from '../src/refere
 import { BibleError } from '../src/sources/bibleBrain';
 
 // The diagnostics module reads the device (expo, react-native); a failure it cannot name is said as its label here.
-vi.mock('../src/diagnostics/report', () => ({ failureMessage: (where: string) => `unexpected: ${where}` }));
+const notes: [string, string, string | undefined][] = [];
+vi.mock('../src/diagnostics/report', () => ({
+  failureMessage: (where: string) => `unexpected: ${where}`,
+  noteExpected: (where: string, e: unknown, code?: string) => { notes.push([where, e instanceof Error ? e.name : typeof e, code]); }
+}));
 
 describe('the level a reference screen changes things at', () => {
   it('is the language in its params when that is the open language, else the organization', () => {
@@ -29,6 +33,20 @@ describe('what a reference failure says', () => {
     expect(referenceFailure('x', new CommandError('network'))).not.toBe(t('common.notConnected'));
     expect(referenceFailure('x', new BibleError('network is busy', 'unavailable'))).toBe('network is busy');
     expect(referenceFailure('where', new Error('boom'))).toBe('unexpected: where');
+  });
+
+  it('notes no connection and Bible Brain\'s answers once, by their kind; a command\'s refusal and a fault are not notes', () => {
+    notes.length = 0;
+    referenceFailure('bible detail', new Error('Network request failed'));
+    referenceFailure('bible detail', new BibleError('not set up', 'unavailable', 503));
+    referenceFailure('add bible brain source', new BibleError('signed out', 'signed_out', 401));
+    referenceFailure('x', new CommandError('no'));
+    referenceFailure('x', new Error('boom'));
+    expect(notes).toEqual([
+      ['bible detail', 'Error', 'offline'],
+      ['bible detail', 'BibleError', 'unavailable'],
+      ['add bible brain source', 'BibleError', 'signed_out']
+    ]);
   });
 
   it('turns a server refusal into the person\'s words', () => {

@@ -27,13 +27,14 @@ const SMOKES = [
   'server/smoke.sql',
   'server/library-smoke.sql',
   'server/diag-smoke.sql',
+  'server/jobRunsSmoke.sql',
   'server/delete-account-smoke.sql',
   'server/feedback-smoke.sql',
   'server/opsDashboardSmoke.sql',
-  'server/dailyTotalsSmoke.sql', 'server/opsDetailSmoke.sql', 'server/opsCountsSmoke.sql', 'server/releaseLineSmoke.sql',
+  'server/dailyTotalsSmoke.sql', 'server/opsDetailSmoke.sql', 'server/opsCountsSmoke.sql', 'server/opsUploadsSmoke.sql', 'server/releaseLineSmoke.sql',
   'server/opsActionsSmoke.sql',
-  'server/tutorialsSmoke.sql', 'server/tutorialFixInAppSmoke.sql', 'server/tutorialFixedElsewhereSmoke.sql',
-  'server/userIssuesSmoke.sql', 'server/opsLinesSmoke.sql', 'server/opsCardRecordSmoke.sql', 'server/cardQuestionsSmoke.sql', 'server/opsLineResolvesSmoke.sql', 'server/issueClaimsSmoke.sql', 'server/issueStepsSmoke.sql',
+  'server/tutorialsSmoke.sql', 'server/tutorialFixInAppSmoke.sql', 'server/tutorialFixedElsewhereSmoke.sql', 'server/tutorialProblemsSmoke.sql',
+  'server/userIssuesSmoke.sql', 'server/opsLinesSmoke.sql', 'server/opsCardRecordSmoke.sql', 'server/cardQuestionsSmoke.sql', 'server/opsLineResolvesSmoke.sql', 'server/opsMergeChecksSmoke.sql', 'server/issueClaimsSmoke.sql', 'server/issueStepsSmoke.sql', 'server/claudeSessionsSmoke.sql',
   'server/moderation-smoke.sql',
   'server/inviteKeysSmoke.sql',
   'server/passwordResetSmoke.sql',
@@ -43,9 +44,13 @@ const SMOKES = [
   'server/grantsSmoke.sql',
   'server/globalViewerSmoke.sql',
   'server/orgVerificationSmoke.sql',
+  'server/languoidRequestsSmoke.sql',
   'server/publisherImportSmoke.sql',
   'server/libraryMoveSmoke.sql',
   'server/externalValuesSmoke.sql',
+  'server/apiAdminSmoke.sql',
+  'server/orgRemovedSmoke.sql',
+  'server/languageRemovedSmoke.sql',
   'server/receivedTimesSmoke.sql',
   'server/notificationsSmoke.sql',
   'server/concurrentAppendSmoke.sql',
@@ -56,8 +61,10 @@ const SMOKES = [
   'server/nearbyJoinSmoke.sql',
   'server/surfaceSmoke.sql',
   'server/snapshotPurgeSmoke.sql',
+  'server/versionFloorSmoke.sql',
   'server/cronSmoke.sql',
-  'server/claudeReadersSmoke.sql'
+  'server/claudeReadersSmoke.sql',
+  'server/sessionLiveSmoke.sql'
 ];
 /** Smokes that need something a reset leaves out, set up first: the cron jobs exist only where the Vault secrets do. */
 const PREPARE = {

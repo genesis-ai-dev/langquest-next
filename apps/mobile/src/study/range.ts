@@ -1,10 +1,9 @@
 // Which verses a unit covers, read from its label ("Luke 15:11-32",
-// "Genesis 1:1-2:3", "Luke 15") and core's `unitPlace` for the book. Study
-// guides and passage text are matched to units by book and verse overlap
-// (STUDY-1, STUDY-5), so a chapter unit, a FIA pericope and a hand-added
-// passage all find the same material. Pure: no I/O.
-import { unitPlace, type LanguageState } from '@langquest-next/core';
-import { latinDigits } from '../ui/textMatch';
+// "Genesis 1:1-2:3", "Luke 15") by core's `unitLabelVerses`. Study guides
+// and passage text are matched to units by book and verse overlap (STUDY-1,
+// STUDY-5), so a chapter unit, a FIA pericope and a hand-added passage all
+// find the same material. Pure: no I/O.
+import { parseVerseSpan, unitLabelVerses, type LanguageState } from '@langquest-next/core';
 
 export interface VerseRange {
   /** Core's book id ("gen", "luk", "joh"). */
@@ -14,25 +13,10 @@ export interface VerseRange {
   end: { chapter: number; verse: number | null };
 }
 
-const RANGE = /^(\d+)(?::(\d+))?(?:\s*[–-]\s*(?:(\d+):)?(\d+))?$/;
-
-/** "15:11-32", "1:1-2:3", "15", "14-16" (chapters), "15:11" after the book's name; null when it is not a reference. */
+/** "15:11-32", "1:1-2:3", "15", "14-16" (chapters), "15:11" after the book's name, as core reads them; null when it is not a reference. */
 export function parseRange(book: string, ref: string): VerseRange | null {
-  const m = RANGE.exec(latinDigits(ref).trim());
-  if (!m) return null;
-  const c1 = Number(m[1]);
-  if (m[2] === undefined) {
-    // Whole chapters: "15" or "14-16".
-    if (m[3] !== undefined) return null;
-    const c2 = m[4] !== undefined ? Number(m[4]) : c1;
-    return c2 < c1 ? null : { book, start: { chapter: c1, verse: 1 }, end: { chapter: c2, verse: null } };
-  }
-  const v1 = Number(m[2]);
-  if (m[4] === undefined) return { book, start: { chapter: c1, verse: v1 }, end: { chapter: c1, verse: v1 } };
-  const c2 = m[3] !== undefined ? Number(m[3]) : c1;
-  const v2 = Number(m[4]);
-  if (c2 < c1 || (c2 === c1 && v2 < v1)) return null;
-  return { book, start: { chapter: c1, verse: v1 }, end: { chapter: c2, verse: v2 } };
+  const span = parseVerseSpan(ref);
+  return span ? { book, ...span } : null;
 }
 
 const cache = new Map<string, VerseRange | null>();
@@ -42,11 +26,8 @@ export function unitRange(state: LanguageState, unitId: string): VerseRange | nu
   const label = state.units[unitId]?.label ?? '';
   const key = `${unitId}\u0000${label}`;
   if (cache.has(key)) return cache.get(key)!;
-  const place = unitPlace(state, unitId);
-  let out: VerseRange | null = null;
-  if (place.bookId && label.startsWith(`${place.bookLabel} `)) {
-    out = parseRange(place.bookId, label.slice(place.bookLabel.length + 1));
-  }
+  const read = unitLabelVerses(state, unitId);
+  const out = read ? { book: read.bookId, ...read.span } : null;
   cache.set(key, out);
   return out;
 }

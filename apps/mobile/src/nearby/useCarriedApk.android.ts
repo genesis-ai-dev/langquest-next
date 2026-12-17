@@ -125,6 +125,8 @@ export function useCarriedApk(): CarriedApkHandle {
       keepApkKeptUnder(needed).catch((e: unknown) => noteExpected('carried apk: keep kept under', e));
       setChecked({ result, name, keep: 'kept' });
     } catch (e) {
+      // Shown on the screen, and counted with the module's code, so a phone that cannot keep the file is seen (2026-12-04).
+      noteExpected('carried apk: keep file', e, nearbyCodeOf(e) ?? undefined);
       setChecked({ result, name, keep: keepResultOf(nearbyCodeOf(e)) });
     }
   }, [needed, whyNot, native]);

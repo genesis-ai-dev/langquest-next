@@ -748,9 +748,9 @@ Steps:
 3. The other phone comes online and uploads the parts. Stay in the workspace.
 
 Expected:
-- Step 1 opens the draft with its two parts, and at the top of the recorder a banner "Part of this recording is not on this device yet" with "It cannot be changed or sent from here until this device is online and has it. To record without it, open Versions and history on the passage and choose New version."
+- Step 1 opens the draft with its two parts, and at the top of the recorder a banner "Part of this recording is not on this device yet" with "It cannot be changed or sent from here until this device is online and has it. To record without it, tap New version." and a "New version" button (REC-064).
 - The red Record button and Done are off. Undo and Redo, deleting, moving, inserting, recording over a part, verse labels and Clean up are off too; parts that are on the device still play, and the reference half works (checked by hand; the automated test checks Record and Done).
-- After step 2 the banner reads "It has not been uploaded yet from the device it was made on, so it cannot be changed or sent from here. To record without it, open Versions and history on the passage and choose New version.", and it stays locked.
+- After step 2 the banner reads "You recorded it on another device, and it has not been uploaded from there yet. Open LangQuest on that device while it is online, and it comes here by itself. Until then it cannot be changed or sent from here. To record without it, tap New version.", since the parts are TRANS's own (amended 2026-11-25), and it stays locked.
 - After step 3, without leaving the workspace, the banner goes and Record and Done come on, with the same two parts.
 - Nothing is written while it is locked.
 
@@ -769,6 +769,44 @@ Expected:
 - Step 1 opens "New draft" with no banner, and Record is on: an empty draft has no part to hear.
 - Step 2 publishes "Version 1 published." as REC-033 does, and nothing locks on the way.
 - After step 3 nothing waits to upload and nothing is refused.
+- Versions and history shows the draft that cannot be heard with its "Done" dimmed; a tap on it says "Part of this recording is not on this device yet" and opens nothing (checked by hand).
+
+### REC-064 A locked draft's banner starts a new version there, empty
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-11-25 (LAN-317, `docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md`, amended): the lock banner's own button starts the new version, instead of sending the person to Versions and history.
+
+Preconditions:
+- A passage nobody else has recorded, with TREV's Version 1 of two parts published from a phone that has not been online since: its events reached the server, its parts did not.
+- TRANS's device is up to date and online.
+
+Steps:
+1. Open the passage, "Versions and history", and "Edit" on Version 1 (TRANS has no draft of it, so the workspace starts from Version 1's parts).
+2. In the banner, tap "New version".
+3. Record a part, tap "Done", say what changed, then "Done, don't ask anyone".
+
+Expected:
+- Step 1 shows the two parts, locked, with "It has not been uploaded yet from the device it was made on, so it cannot be changed or sent from here. It comes here once that device is online. To record without it, tap New version." (the parts are TREV's, so it does not say they are on another device of TRANS's).
+- After step 2 the workspace is empty, with no banner, and Record is on.
+- Step 3 publishes "Version 2 published." with the one part said.
+- The button is off while something just said is still being kept.
+
+### REC-065 Clean up with no connection says that it needs one
+Roles: TRANS · Priority: P1 · Platforms: Web · Run: Auto
+
+LAN-333: a browser fetches Clean up's code, runtime and model the first time a tab cleans a part (decision 179). A translator lost the connection after the tab opened, and Clean up showed "Something went wrong" on each part.
+
+Preconditions:
+- Luke 13:1-9, called P-NEW below, in its own world (`06-recording-clean-up.spec.ts`). The tab has not cleaned a part yet.
+
+Steps:
+1. Open P-NEW, tap "Record", record two parts and tap "Done".
+2. Take the browser offline.
+3. Tap "More for these parts", then "Clean up".
+
+Expected:
+- Each part says "Clean up needs a connection the first time. Try again when you have one.", and none says "Something went wrong".
+- The app reports no fault: the failure is noted as expected.
 
 ---
 
@@ -839,7 +877,7 @@ Expected:
 - "Earlier" lists Version 2 and Version 1, with "What changed in Version 2".
 - On a passage with nothing recorded (P-Q4 before REC-030), "Earlier" is not offered.
 
-Decided (2026-10-13), the docs were stale: decision 71's amendment of 2026-10-08 names the workspace's chips (Bible, Guide, Key words, Notes and Earlier) as the agreed design, so the chips are right and `docs/ux/screen-path.md`'s "Help (key terms, study, notes, history)" tray is out of date. `src/recording/WorkspaceTray.tsx` (the old Help tray) and its `recording.tray.*` words are used by no screen and can go. In the fixture world P-NEW has no FIA guide (no Study step), so "Guide" is not offered there; the web run then checks the other four and notes the precondition.
+Decided (2026-10-13), the docs were stale: decision 71's amendment of 2026-10-08 names the workspace's chips (Bible, Guide, Key words, Notes and Earlier) as the agreed design, so the chips are right and `docs/ux/screen-path.md`'s "Help (key terms, study, notes, history)" tray is out of date. The old Help tray (`src/recording/WorkspaceTray.tsx`) and its `recording.tray.*` words, which no screen used, are gone. In the fixture world P-NEW has no FIA guide (no Study step), so "Guide" is not offered there; the web run then checks the other four and notes the precondition.
 
 ### REC-039 Notes from the workspace
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -955,7 +993,7 @@ Expected:
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android · Run: Auto
 
 Preconditions:
-- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, uses P-T after REC-023 and records up to five parts first.)
+- P-Q3's draft has at least five parts, with no labels after Part 2. (The phone flow, `flows/REC-043.yaml`, slides over P-DRAFT's two parts.)
 
 Steps:
 1. Press on Part 3's space and slide down to Part 5's space without lifting.
@@ -964,6 +1002,8 @@ Expected:
 - No toast shows; one Undo takes back the whole slide.
 - Parts 3 to 5 take the next verses in order.
 - A space that cannot take a verse (every verse is used) shakes when tapped and changes nothing.
+
+Fixed (2026-12-10): on a phone the slide never started, because the app read where the finger went down before React Native had noted it. It reads the touch itself now, and the pane stays still under the finger, so the rows stay where they were measured (`verseParts.tsx`). The phone flow had needed a microphone signal, so no run had shown it.
 
 ### REC-044 A verse left for later, then tap its place and record
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

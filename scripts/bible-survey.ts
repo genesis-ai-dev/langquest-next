@@ -21,10 +21,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chooseFilesets, coverage, versesOf, type DbpFileset, type Testaments } from '../apps/web/worker/bible';
-import {
-  chapterKey, chaptersToRead, fits, lastVerseOf, lastVersesOf, SYSTEMS, verdict,
-  type Difference, type LastVerses, type System, type Verdict
-} from './bibleSurvey';
+import { fits, lastVersesOf, SYSTEMS, type Difference, type LastVerses, type System } from '../server/bibleNumberings';
+import { chapterKey, chaptersToRead, lastVerseOf, verdict, type Verdict } from './bibleSurvey';
 
 const VERSIFICATIONS = fileURLToPath(new URL('../library/versifications/', import.meta.url));
 

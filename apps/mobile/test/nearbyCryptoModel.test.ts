@@ -1,8 +1,10 @@
-import { createHash, diffieHellman, createPrivateKey, createPublicKey, hkdfSync, randomBytes } from 'node:crypto';
+import { createHash, decapsulate, diffieHellman, encapsulate, createPrivateKey, createPublicKey, hkdfSync, randomBytes } from 'node:crypto';
 import {
   base64urlDecode, base64urlEncode, checkChain, discoveryKeyAt, eventDigest, isBase64url, nearbyBytes, newcomerProfileId
 } from '@langquest-next/core/nearby';
-import { attemptKeysOf, checkOpeningI, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf, type NearbyCrypto } from '@langquest-next/sync/nearby';
+import {
+  attemptKeysOf, checkOpeningI, checkOpeningR, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOfI, sessionKeysOfR, type NearbyCrypto
+} from '@langquest-next/sync/nearby';
 import { fakeSigner } from '../../../packages/sync/src/testing/memoryNearbyLink';
 import * as v from '../../../packages/core/test/nearbyVectors';
 import { base64url, fromBase64url, nobleSha256, nobleVerify, phoneCryptoOf, publicKeyOf, signWith } from '../src/nearby/nearbyCryptoModel';
@@ -10,8 +12,8 @@ import { base64url, fromBase64url, nobleSha256, nobleVerify, phoneCryptoOf, publ
 /**
  * The phone's nearby cryptography (src/nearby/nearbyCryptoModel.ts) against core's golden
  * vectors (packages/core/test/nearbyVectors.ts, made with Python's hashlib and Node's
- * Ed25519, not with the code they check), against the RFCs where core has none, and
- * against Node's own X25519 and HKDF, which the fleet's doubles use.
+ * Ed25519, not with the code they check), against the RFCs where core has none, against
+ * Node's own X25519 and HKDF, which the fleet's doubles use, and against OpenSSL's ML-KEM-768.
  */
 
 const fromHex = (h: string) => new Uint8Array(Buffer.from(h, 'hex'));
@@ -109,22 +111,30 @@ describe('SHA-256, against the golden vectors', () => {
 
 describe('HMAC, HKDF and X25519', () => {
   it('makes both openings of the golden vectors', () => {
-    const { kOpen, salt, nonceI, ephI, nonceR, ephR, i, r } = v.OPENING;
+    const { kOpen, salt, nonceI, ek, ephI, nonceR, cipherText, ephR } = v.OPENING;
     const unused = new Uint8Array(32);
-    const made = makeOpeningI(phone, fromHex(kOpen), fromHex(salt), { nonce: fromHex(nonceI), eph: { secret: unused, public: fromHex(ephI) } });
-    expect(hex(made.bytes)).toBe(i);
-    expect(checkOpeningI(phone, fromHex(kOpen), fromHex(salt), made.bytes)).toEqual({ nonce: fromHex(nonceI), eph: fromHex(ephI) });
-    const reply = makeOpeningR(phone, fromHex(kOpen), fromHex(salt), made.bytes, { nonce: fromHex(nonceR), eph: { secret: unused, public: fromHex(ephR) } });
-    expect(hex(reply.bytes)).toBe(r);
+    // The phone's HMAC and HKDF with the vector's draws, so the bytes are the layout's alone; its ML-KEM-768 is below.
+    const drawing = (draws: Uint8Array[]): NearbyCrypto => ({
+      ...phone,
+      randomBytes: () => draws.shift()!,
+      x25519Pair: () => ({ secret: unused, public: fromHex(ephI) }),
+      mlkem768: { ...phone.mlkem768, pair: () => ({ secret: unused, public: fromHex(ek) }), encapsulate: () => ({ cipherText: fromHex(cipherText), sharedSecret: unused }) }
+    });
+    const made = makeOpeningI(drawing([fromHex(nonceI)]), fromHex(kOpen), fromHex(salt));
+    expect([hex(phone.sha256(made.bytes)), hex(made.bytes.slice(-48))]).toEqual([v.OPENING.iSha256, v.OPENING.iTail]);
+    expect(checkOpeningI(phone, fromHex(kOpen), fromHex(salt), made.bytes)?.ek).toEqual(fromHex(ek));
+    const reply = makeOpeningR(drawing([unused]), fromHex(kOpen), fromHex(salt), made.bytes, fromHex(ek), { nonce: fromHex(nonceR), eph: { secret: unused, public: fromHex(ephR) } });
+    expect([hex(phone.sha256(reply.bytes)), hex(reply.bytes.slice(-48))]).toEqual([v.OPENING.rSha256, v.OPENING.rTail]);
+    expect(checkOpeningR(phone, fromHex(kOpen), fromHex(salt), made.bytes, reply.bytes)?.cipherText).toEqual(fromHex(cipherText));
   });
 
   it('HKDF-SHA256 gives RFC 5869\'s third test case, and Node\'s answers', () => {
     expect(hex(phone.hkdfSha256(fromHex('0b'.repeat(22)), new Uint8Array(0), '', 42)))
       .toBe('8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8');
     const kSess = new Uint8Array(32).fill(3);
-    expect(hex(openingKeyOf(phone, kSess))).toBe(Buffer.from(hkdfSync('sha256', kSess, new Uint8Array(0), 'lq-nearby-open-v1', 32)).toString('hex'));
-    expect(hex(phone.hkdfSha256(kSess, fromHex('aa'.repeat(32)), 'lq-nearby-keys-v1', 128)))
-      .toBe(Buffer.from(hkdfSync('sha256', kSess, fromHex('aa'.repeat(32)), 'lq-nearby-keys-v1', 128)).toString('hex'));
+    expect(hex(openingKeyOf(phone, kSess))).toBe(v.OPENING.kOpenOf03);
+    expect(hex(phone.hkdfSha256(kSess, fromHex('aa'.repeat(32)), 'lq-nearby-keys-x25519mlkem768-v1', 128)))
+      .toBe(Buffer.from(hkdfSync('sha256', kSess, fromHex('aa'.repeat(32)), 'lq-nearby-keys-x25519mlkem768-v1', 128)).toString('hex'));
     // A Wi-Fi attempt's keys, as the golden vector has them.
     const { wifi, attempts } = v.ATTEMPT_KEYS;
     for (const a of attempts) {
@@ -154,23 +164,69 @@ describe('HMAC, HKDF and X25519', () => {
     expect(hex(phone.x25519(pair.secret, nodePublic))).toBe(Buffer.from(theirs).toString('hex'));
   });
 
-  it('opens the same session keys as a fleet phone on the other side', () => {
-    const fleet = fakeSigner('other side');
-    const kOpen = openingKeyOf(phone, new Uint8Array(32).fill(4));
-    const salt = new Uint8Array([1, 2, 3]);
-    const oi = makeOpeningI(phone, kOpen, salt);
-    const or = makeOpeningR(fleet, kOpen, salt, oi.bytes);
-    const t = { ephI: oi.eph, ephR: or.eph, nonceI: oi.nonce, nonceR: or.nonce };
-    const kSess = new Uint8Array(32).fill(4);
-    const mine = sessionKeysOf(phone, kSess, { secret: oi.secret }, { eph: or.eph }, t);
-    const theirs = sessionKeysOf(fleet, kSess, { secret: or.secret }, { eph: oi.eph }, t);
-    expect(mine).not.toBeNull();
-    expect(mine).toEqual(theirs);
-  });
-
   it('hashes as Node does', () => {
     const bytes = random(1000);
     expect(hex(phone.sha256(bytes))).toBe(createHash('sha256').update(bytes).digest('hex'));
     expect(phone.randomBytes(7).length).toBe(7);
+  });
+});
+
+// The phone's ML-KEM-768 is `@noble/post-quantum` 0.7.1 (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md).
+// OpenSSL 3.5's (FIPS 203), in Node, is the other side here: the same key from the same seed, and each opens what the other closed.
+describe('ML-KEM-768, against OpenSSL', () => {
+  /** The phone's crypto, keeping every draw of its random bytes. */
+  const drawing = () => {
+    const draws: Uint8Array[] = [];
+    const crypto: NearbyCrypto = phoneCryptoOf(SEED, (n) => { const out = random(n); draws.push(out); return out; });
+    return { crypto, draws };
+  };
+  const opensslKeyOf = (seed: Uint8Array) => createPrivateKey({ key: Buffer.from(seed), format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
+
+  it('makes the key OpenSSL makes from the same 64-byte seed', () => {
+    for (let n = 0; n < 4; n++) {
+      const { crypto, draws } = drawing();
+      const pair = crypto.mlkem768.pair();
+      expect(draws.map((d) => d.length)).toEqual([64]);
+      expect([pair.public.length, pair.secret.length]).toEqual([1184, 2400]);
+      expect(hex(pair.public)).toBe(Buffer.from(createPublicKey(opensslKeyOf(draws[0]!)).export({ format: 'jwk' }).pub as string, 'base64url').toString('hex'));
+    }
+  });
+
+  it('opens what OpenSSL encapsulates to it, and OpenSSL opens what it encapsulates', () => {
+    const { crypto, draws } = drawing();
+    const pair = crypto.mlkem768.pair();
+    const key = opensslKeyOf(draws[0]!);
+    for (let n = 0; n < 4; n++) {
+      const sent = encapsulate(createPublicKey(key));
+      expect(hex(crypto.mlkem768.decapsulate(new Uint8Array(sent.ciphertext), pair.secret))).toBe(Buffer.from(sent.sharedKey).toString('hex'));
+      const mine = crypto.mlkem768.encapsulate(pair.public, random(32));
+      expect(hex(mine.sharedSecret)).toBe(Buffer.from(decapsulate(key, Buffer.from(mine.cipherText))).toString('hex'));
+    }
+  });
+
+  it('refuses keys, ciphertexts and coins of the wrong length', () => {
+    const { crypto } = drawing();
+    const pair = crypto.mlkem768.pair();
+    expect(() => crypto.mlkem768.encapsulate(pair.public.slice(1), random(32))).toThrow();
+    expect(() => crypto.mlkem768.encapsulate(pair.public, random(31))).toThrow();
+    expect(() => crypto.mlkem768.decapsulate(random(1087), pair.secret)).toThrow();
+    expect(() => crypto.mlkem768.decapsulate(random(1088), pair.secret.slice(1))).toThrow();
+  });
+
+  it('opens the same session keys as a fleet phone on the other side, either way round', () => {
+    const fleet = fakeSigner('other side');
+    const kSess = new Uint8Array(32).fill(4);
+    const salt = new Uint8Array([1, 2, 3]);
+    for (const [i, r] of [[phone, fleet], [fleet, phone]] as const) {
+      const kOpen = openingKeyOf(i, kSess);
+      const oi = makeOpeningI(i, kOpen, salt);
+      const seenI = checkOpeningI(r, kOpen, salt, oi.bytes)!;
+      const or = makeOpeningR(r, kOpen, salt, oi.bytes, seenI.ek);
+      const seenR = checkOpeningR(i, kOpen, salt, oi.bytes, or.bytes)!;
+      const mine = sessionKeysOfI(i, kSess, oi, seenR);
+      const theirs = sessionKeysOfR(r, kSess, or, seenI);
+      expect(mine).not.toBeNull();
+      expect(mine).toEqual(theirs);
+    }
   });
 });

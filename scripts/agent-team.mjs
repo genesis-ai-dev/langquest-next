@@ -9,7 +9,7 @@
 // starts workers and gives a verdict with its change; a reviewer reads only
 // the change; then `gate` below decides, in code, whether the change merges
 // without a person or waits for a developer. No agent can change this file
-// (scripts/user-issues.mjs FIX_REFUSED), and the mode is a file on main.
+// (scripts/user-issues-fix.mjs FIX_REFUSED), and the mode is a file on main.
 //
 //   node scripts/agent-team.mjs review-needed <dir>
 //                                        writes yes=true|false to GITHUB_OUTPUT: whether the reviewer must read
@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkVet, runUrl } from './tutorial-review.mjs';
+import { PLAN_TEXT } from './watch-model.mjs';
 
 export { checkVet };
 
@@ -49,7 +50,17 @@ export const LABELS = { merge: 'agent-merge', waits: 'agent-waits' };
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const said = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
-const cut = (t, max) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+/**
+ * A text cut to the most characters its column keeps. A card shows the words, so the cut ends at the last whole
+ * sentence that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in it is
+ * cut in a word. card-words.mjs tells Claude to shorten a line before it gets here.
+ */
+export function cut(t, max) {
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? '].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
+}
 
 /** The mode the file names; anything odd or missing is `ask`, so a broken file never merges. */
 export function modeOf(text) {
@@ -103,12 +114,17 @@ export function verdictOf(raw) {
 
 // ---- when the cause is not proven yet ------------------------------------------------------------
 
-/** The longest of a plan's words (server/userIssues.ts PLAN_TEXT holds the same numbers). */
-export const NEXT_LIMITS = { do: 300, steps: 600 };
+/** The longest of a plan's words (scripts/watch-model.mjs PLAN_TEXT, which server/userIssues.ts checks against). */
+export const NEXT_LIMITS = { do: PLAN_TEXT.next, steps: PLAN_TEXT.steps };
 /** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
 export const NEXT_HOURS = { min: 0.25, max: 168 };
-/** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */
-export const PLAN_TRIES = 10;
+/**
+ * After this many tries to prove the cause (each a hand-back of the issue to the fix jobs; a try from an admin's
+ * instruction does not count) the watch stops handing it back on a timer: a new fact starts the next try (the
+ * failure comes back, a merge may change it, an instruction). server/userIssues.ts PLAN_TRIES;
+ * docs/decisions/2026-12-17-prove-once-before-the-merge.md.
+ */
+export const PLAN_TRIES = 3;
 /** The file of the manager's own test, beside fix.json: the job `check` runs it on main, and the next try reads what it printed. */
 export const PROBE_TEST = 'probe.test.ts';
 /** Where the probe may run: a folder of tests the repository's vitest reads. */
@@ -124,7 +140,7 @@ export const READS_LIMITS = { count: 6, sql: 1500 };
  * job's token (claude-code-action removes it), and the gate is what holds a read to reading.
  */
 /** A log the plan reads: `--logs <source> name=value ...` (prod-read.mjs, docs/production-reads.md "Logs"). */
-export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 
 export function readsOf(raw) {
   if (!Array.isArray(raw)) return [];
@@ -273,7 +289,7 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
   if (!app) return wait('app', 'The job has no token of LangQuest\'s GitHub App, which opens a pull request that merges.');
   // A developer's own word: the draft fix they read merges as it is. The paths a draft fix may never
   // change were refused before this, and guardrails still hold the merge.
-  if (approved) return { merge: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
+  if (approved) return { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
   // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
   if (claimed) return wait('claimed', CLAIMED_WHY);
   const asked = askFirst || verdict.askFirst === true;
@@ -313,15 +329,67 @@ export function reviewNeeded(input) {
 /** The hidden line that marks a pull request of the team that merges without a person. */
 export const MERGE_MARK = '<!-- agent-team: merges without a person -->';
 
+/**
+ * The hidden line, right after MERGE_MARK, that marks one a developer said to merge on the ops dashboard
+ * ("merge it" on the issue's card). A claim on its issue does not stop it (claimStops).
+ */
+export const APPROVED_MARK = '<!-- agent-team: a developer said to merge it -->';
+
 /** The first lines of the pull request's body: what happens to it, and why. */
 export function decisionLines(decision) {
   return decision.merge
-    ? [MERGE_MARK, `**This pull request merges without a person when its checks pass** (docs/agent-team.md). ${decision.why}`, '', 'To stop it, make it a draft or close it.']
+    ? [MERGE_MARK, ...(decision.approved ? [APPROVED_MARK] : []), `**This pull request merges without a person when its checks pass** (docs/agent-team.md). ${decision.why}`, '', 'To stop it, make it a draft or close it.']
     : [`**It waits for a developer.** ${decision.why}`];
+}
+
+/**
+ * Whether a claim on its issue stops a pull request of the team that merges (the job `follow`): it does,
+ * unless a developer said to merge it. Then it merges by a person's word, not on its own
+ * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). The mark counts only as the
+ * body's second line, where decisionLines writes it: Claude's words come further down, and an agent's
+ * word alone decides nothing.
+ */
+export function claimStops(body, claimed) {
+  if (claimed !== true) return false;
+  const [first, second] = String(body ?? '').split(/\r?\n/, 2).map((line) => line.trim());
+  return !(first === MERGE_MARK && second === APPROVED_MARK);
 }
 
 /** Claude tries this many times to get a pull request of the team into main; then it waits for a developer. */
 export const TRIES = 3;
+/**
+ * The gate's reasons a new fix is written again for, before it waits for a developer: a test or typecheck
+ * fails, the change has no test that proves the cause, or the reviewer refuses it. Claude writes it again with
+ * the reasons, up to TRIES tries in all (Caleb Koster, 2026-12-11: a team that finds an issue keeps going until
+ * it is fixed, or it tried 3 times; docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md).
+ */
+export const RETRY_REASONS = ['checks', 'cause', 'reviewer'];
+const RETRY_MARK = /^Claude writes the fix again \(try (\d+) of \d+\)/;
+
+/** Which try of a new fix this run was: the issue's last plan names the try it asked for, else the first. */
+export function fixTryOf(plan) {
+  const m = RETRY_MARK.exec(String(plan?.next ?? ''));
+  return m ? Math.min(Number(m[1]), 99) : 1;
+}
+
+/**
+ * The next step of a new fix the gate refused for one of RETRY_REASONS, as a plan (nextOf's shape): the watch
+ * hands the issue back at the next run, and the manager writes the fix again with `why`. Null when the fix
+ * waits for a developer now: it merges, another reason holds it, a developer is in it (an instruction, a claim,
+ * a fix that did not get into main), or this was the TRIES-th try. Only a fix the manager judged its own to
+ * merge (`fix`) is written again for the reviewer or the proof; a failing check is fixed for any verdict.
+ */
+export function retryOf({ decision, verdict = null, instructed = false, claimed = false, repair = false, tryNo = 1 }) {
+  if (decision.merge || !RETRY_REASONS.includes(decision.reason) || instructed || claimed || repair) return null;
+  if (decision.reason !== 'checks' && verdict?.verdict !== 'fix') return null;
+  if (tryNo >= TRIES) return null;
+  const what = { checks: 'a check failed', cause: 'the change had no test that proves the cause', reviewer: 'the reviewer refused it' }[decision.reason];
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the last try did not merge, because ${what}.`,
+    steps: cut(said(decision.why), NEXT_LIMITS.steps), inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
 /** At most this many pull requests a run go back to the fix team for a change. */
 export const REPAIR_MAX = 2;
 /**
@@ -547,7 +615,7 @@ function autoMergeAs(pr, token) {
 
 /** The body of a pull request that now waits for a developer: the merge line and its mark out, the reason in. */
 export function waitingBody(body, why) {
-  return String(body ?? '').replace(MERGE_MARK, '').replace(/\*\*This pull request merges without a person[^\n]*\n\nTo stop it[^\n]*/, `**It waits for a developer.** ${why}`);
+  return String(body ?? '').replace(APPROVED_MARK, '').replace(MERGE_MARK, '').replace(/\*\*This pull request merges without a person[^\n]*\n\nTo stop it[^\n]*/, `**It waits for a developer.** ${why}`);
 }
 
 /** A pull request of the team made a draft that waits for a developer, with labels and body. False when GitHub refused. */
@@ -582,9 +650,10 @@ async function follow() {
     const full = await github('GET', `/pulls/${listed.number}`);
     const p = full.status === 200 ? full.json : listed;
     // A developer claimed the issue after the fix was opened: it stops merging by itself and waits for them.
+    // One a developer said to merge goes on: the claim never undoes their own "merge it" (claimStops).
     // An answer that does not come leaves the pull request as it is until the next run.
     const notes = await call('GET', undefined, `?notes=${issue}`).catch(() => null);
-    if (notes?.claimed === true) {
+    if (claimStops(p.body, notes?.claimed)) {
       const why = CLAIMED_WHY;
       if (!(await toWaiting(p, why))) {
         console.log(`::warning::PR ${p.number}: GitHub did not make it a draft`);

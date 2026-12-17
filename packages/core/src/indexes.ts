@@ -99,11 +99,6 @@ export function indexesOf(state: LanguageState): Indexes {
   return idx;
 }
 
-/** Books of the language waiting to be broken up (`Indexes.waiting`), as unit ids. */
-export function booksWaiting(state: LanguageState, idx: Indexes = buildIndexes(state)): string[] {
-  return idx.waiting;
-}
-
 /** The passages a language works on (`Indexes.passages`). */
 export function languagePassages(state: LanguageState, idx: Indexes = buildIndexes(state)): string[] {
   return idx.passages;

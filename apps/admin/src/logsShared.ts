@@ -5,7 +5,7 @@
 
 /** Lines one answer holds at most; the newest are kept, where the failure usually is. */
 export const LOGS_MAX_LINES = 2_000;
-export const LOGS_MAX_LINE = 2_000;
+const LOGS_MAX_LINE = 2_000;
 export const LOGS_MAX_MINUTES = 24 * 60;
 
 /** `first`: the lines are the first of the answer (`head`), not the newest (`tail`). */
@@ -75,12 +75,26 @@ export const need = (token: string | undefined, name: string, what: string): str
 };
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
+/**
+ * The status the log gate answers when a provider refuses a read. A read of
+ * something that is not there or not well formed (a GitHub run or job id
+ * that does not exist, a job log GitHub no longer keeps, a query the
+ * provider rejects) is the reader's mistake, so it keeps the provider's 4xx.
+ * A refused key (401, 403), a rate limit (429) or a failure of the provider
+ * (5xx) is the gate's trouble: 502. The Worker counts every 5xx of the ops
+ * dashboard as a server error, and an agent's read of a missing run was 7
+ * of them a day (LAN-327).
+ */
+export function upstreamStatus(status: number): number {
+  return [400, 404, 410, 422].includes(status) ? status : 502;
+}
+
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, 502);
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, upstreamStatus(res.status));
   }
   return (await res.json()) as T;
 }

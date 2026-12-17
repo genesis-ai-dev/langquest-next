@@ -61,6 +61,35 @@ class FindCodecTest {
     assertArrayEquals(salt, alone.salt)
   }
 
+  // 2026-11-30: an iPhone cannot send a scan response, so it sends the same 16 bytes as its name.
+  @Test fun anIPhonesNameCarriesItsScanResponseAndReadsAsAMatch() {
+    val scan = find.getInt("responseKey")
+    val id = Bytes.unhex(find.getJSONArray("adverts").getJSONObject(scan).getString("id"))
+    val response = Bytes.unhex(find.getString("response"))
+    val unmasked = find.getJSONObject("unmasked")
+    val name = FindCodec.nameOf(response)
+    assertEquals(FindCodec.NAME_CHARS, name.length)
+    assertArrayEquals(response, FindCodec.responseOf(name))
+    val heard = FindMatcher(keys).hear(listOf(id), false, name)
+    assertTrue(heard is Heard.Match)
+    heard as Heard.Match
+    assertTrue(heard.viaName)
+    assertEquals(scan, heard.scan)
+    assertArrayEquals(salt, heard.salt)
+    assertEquals(unmasked.getString("r"), Bytes.hex(heard.response.r))
+    assertEquals(unmasked.getString("tag"), Bytes.hex(heard.response.tag))
+    assertEquals(unmasked.getString("summary"), Bytes.hex(heard.response.summary))
+    assertEquals(unmasked.getString("echo"), Bytes.hex(heard.response.echo))
+    // The response in a second UUID, as an Android sends it: not by name.
+    assertTrue(!(FindMatcher(keys).hear(listOf(id, response), false) as Heard.Match).viaName)
+    // A name cut short, or any other name: the advert alone, as before names carried responses.
+    for (other in listOf(name.take(10), "Carl's iPhone", Bytes.b64url(ByteArray(16)))) {
+      assertTrue(FindMatcher(keys).hear(listOf(id), false, other) is Heard.Advert)
+    }
+    // A response in a second UUID and a name besides: no phone sends both.
+    assertNull(FindMatcher(keys).hear(listOf(id, response), false, name))
+  }
+
   @Test fun theScanResponseIsMadeAsTheVectorsSay() {
     val scan = find.getInt("responseKey")
     val made = FindCodec.scanResponse(keys[scan], salt, Bytes.unhex(find.getString("r")), Bytes.unhex(find.getString("payload")))

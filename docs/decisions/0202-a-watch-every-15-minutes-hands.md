@@ -215,3 +215,9 @@ incoming diagnostics, saw the gaps, and chose to close all of them
   the ops dashboard shows it (`user-issues-waiting`).
 New issues are filed with no one assigned: the team has more than one
 developer, and any of them takes an issue.
+
+Amended (2026-12-04, the admin who claimed LAN-350): a kind of a failure the
+app handles and counts (`expected`) keeps its people when its issue closes,
+and comes back only when more people hit it after the fix than before; the
+other families stay as "Back only after the fix" says
+(`docs/decisions/2026-12-04-a-handled-failure-comes-back-only-with-more-people.md`).

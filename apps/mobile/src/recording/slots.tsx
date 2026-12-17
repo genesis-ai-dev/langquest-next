@@ -32,7 +32,7 @@ import { touches } from '../ui/touches';
  */
 export const EDGE = 24; // target.min / 2
 /** The grip's width, at a part's right end. */
-export const GRIP = 48; // target.min
+const GRIP = 48; // target.min
 
 /**
  * A gap a part can be recorded into, numbered as the part will be: a pill

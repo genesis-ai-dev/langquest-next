@@ -1,16 +1,14 @@
 // What the reference screens do: the level a change is made at, asking for timings and
 // publishing them, and what a failure says (reference/useReference.ts holds the hooks).
 import { CommandError, type LibraryDoc, type LibraryItemView, type SourceDoc, type VersificationDoc } from '@langquest-next/core';
-import { commandErrorText } from '../i18n/coreText';
-import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { cachedDoc, hashOf, keepNewDoc, loadDocs } from '../library/docStore';
 import type { SharedItem } from '../library/model';
 import type { useLibrary } from '../library/useLibrary';
 import * as server from '../server/reference';
-import { BibleError, type BibleDetail } from '../sources/bibleBrainAdmin';
+import type { BibleDetail } from '../sources/bibleBrainAdmin';
 import { bibleBrainDescription } from './biblesModel';
-import { referenceFailure, serverRefusal } from './failureModel';
+import { serverRefusal } from './failureModel';
 import { biblebrainItemId, sourceFromBible } from './model';
 import { timingPublication, type TimingPublication, type TimingResultRow } from '@langquest-next/core';
 
@@ -18,7 +16,7 @@ import { timingPublication, type TimingPublication, type TimingResultRow } from 
  * The hash of this organization's versification with `code` ("eng"): one
  * it has, else LangQuest's, followed now so documents may depend on it.
  */
-export async function versificationHash(lib: ReturnType<typeof useLibrary>, code: string, shared: SharedItem[]): Promise<string> {
+async function versificationHash(lib: ReturnType<typeof useLibrary>, code: string, shared: SharedItem[]): Promise<string> {
   const own = lib.items('versification').filter((v) => v.current && !v.archived);
   const docs = await loadDocs(lib.orgId, own.map((v) => v.current)).catch(() => new Map<string, LibraryDoc>());
   const hit = own.find((v) => (docs.get(v.current!) as VersificationDoc | undefined)?.code === code);

@@ -2,7 +2,8 @@
 // counts that tick, the last result, the files here. It is not React state of
 // the hook that opens the stream, so a tick redraws only the screens that show
 // it (useSyncStatus.ts) and not every mounted screen through `ctx`.
-import type { PassageUploads, SentEntry } from '@langquest-next/sync';
+import type { OfflineSummary, UnitOffline } from '@langquest-next/core';
+import { NO_WORK, type PassageUploads, type SentEntry, type WaitingWork } from '@langquest-next/sync';
 
 /** What changes during a sync or a transfer, for the language that is open. */
 export interface LanguageSyncStatus {
@@ -10,12 +11,10 @@ export interface LanguageSyncStatus {
   pending: number;
   /** The last sync's outcome, for the sync screen. */
   lastSync: string;
-  /** This person's recordings waiting to go up (not a teammate's, which sign-out does not wait for) and audio waiting to come down, and the highest each has been since the queue was last empty. */
+  /** This person's recordings waiting to go up (not a teammate's, which sign-out does not wait for) and audio waiting to come down. */
   pendingUp: number;
   pendingDown: number;
-  peakUp: number;
-  peakDown: number;
-  /** Teammates' recordings here the server has not confirmed: the Sync screen's "Holding N for teammates" (docs/nearby-sync-plan.md 5.8). Android only; 0 elsewhere. */
+  /** Teammates' recordings here the server has not confirmed: Share nearby's "Holding for teammates" (docs/nearby-sync-plan.md 5.8). Android only; 0 elsewhere. */
   holding: number;
   /** Audio files on this phone now; a new set only when the session publishes (about twice a second at most). */
   present: ReadonlySet<string>;
@@ -25,19 +24,31 @@ export interface LanguageSyncStatus {
   /** Passages with a file going up or coming down this moment: "Uploading" and moving downloads are said only then. */
   uploading: ReadonlySet<string>;
   downloading: ReadonlySet<string>;
+  /** What waits to upload as people count their work, by passage (waitingWork.ts): what the icon and Uploads count. */
+  work: WaitingWork;
+  /**
+   * The passages kept offline and how much of each one's audio is here, and
+   * the whole scope at a glance; null until first counted. Counted from the
+   * phone's table after changes (decisions.md 143), and again and again while
+   * files come down: read them with useKeptOffline.ts.
+   */
+  keptOffline: ReadonlyMap<string, UnitOffline> | null;
+  offlineSummary: OfflineSummary | null;
 }
 
 /** What the screens see: the open language's, and the organization's events not yet sent. */
 export interface SyncStatus extends LanguageSyncStatus {
   orgPending: number;
+  /** The organization's waiting changes as things done, one each. */
+  orgWork: number;
 }
 
 const NO_FILES: ReadonlySet<string> = new Set();
 const NO_UPLOADS: ReadonlyMap<string, PassageUploads> = new Map();
 
 export const NO_LANGUAGE_STATUS: LanguageSyncStatus = {
-  pending: 0, lastSync: 'never', pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0, present: NO_FILES, uploads: NO_UPLOADS, sent: [],
-  uploading: NO_FILES, downloading: NO_FILES
+  pending: 0, lastSync: 'never', pendingUp: 0, pendingDown: 0, holding: 0, present: NO_FILES, uploads: NO_UPLOADS, sent: [],
+  uploading: NO_FILES, downloading: NO_FILES, work: NO_WORK, keptOffline: null, offlineSummary: null
 };
 
 /** One value that changes, and who wants to hear when it does. */
@@ -70,4 +81,4 @@ export class StatusStore<T extends object> {
 }
 
 export type LanguageStatusStore = StatusStore<LanguageSyncStatus>;
-export type OrgStatusStore = StatusStore<{ pending: number }>;
+export type OrgStatusStore = StatusStore<{ pending: number; work: number }>;

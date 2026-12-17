@@ -54,6 +54,9 @@ describe('verse ranges', () => {
     expect(parseRange('12:9b-20', luke)).toEqual({ from: { c: 12, v: 9 }, to: { c: 12, v: 20 } });
     expect(parseRange('99', luke)).toBeNull();
     expect(parseRange('Luke', luke)).toBeNull();
+    // From the start of a chapter into the next: it read all of chapter 16 before core read it (2026-12-10).
+    expect(parseRange('15-16:3', luke)).toEqual({ from: { c: 15, v: 1 }, to: { c: 16, v: 3 } });
+    expect(parseRange('15.11-32', luke)).toEqual({ from: { c: 15, v: 11 }, to: { c: 15, v: 32 } });
   });
 
   it('reads a unit label against its book', () => {

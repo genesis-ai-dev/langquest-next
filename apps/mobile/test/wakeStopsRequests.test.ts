@@ -4,15 +4,18 @@ import { answerWithin, ANSWER_WITHIN_MS, NETWORK_CHANGED, stopRequestsInFlight }
 const networkListeners = vi.hoisted(() => [] as ((s: { isConnected?: boolean; isInternetReachable?: boolean }) => void)[]);
 
 vi.mock('react-native', () => ({
-  AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) },
   Platform: { OS: 'android' }
 }));
 vi.mock('expo-network', () => ({
   addNetworkStateListener: (l: (typeof networkListeners)[number]) => {
     networkListeners.push(l);
     return { remove: () => { networkListeners.splice(networkListeners.indexOf(l), 1); } };
-  }
+  },
+  // The state read again (src/sync/osNetwork.ts) never answers here: only the events below say anything.
+  getNetworkStateAsync: () => new Promise(() => {})
 }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
 
 const { onWake } = await import('../src/sync/wake');
 

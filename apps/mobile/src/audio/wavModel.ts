@@ -3,7 +3,7 @@
 // its box is when the session is left (LAN-82). Pure: wavCut.ts does the
 // reading and writing.
 
-export interface WavFormat { rate: number; channels: number; bits: number }
+interface WavFormat { rate: number; channels: number; bits: number }
 
 /** The format a 44-byte header names, or null when it is not a PCM WAV this app writes. */
 export function readWavHeader(bytes: Uint8Array): WavFormat | null {

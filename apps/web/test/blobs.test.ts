@@ -192,6 +192,22 @@ describe('blob reads', () => {
     expect(past.status).toBe(416);
   });
 
+  it('a reader gets the file itself with their own token, in one request, which no browser keeps', async () => {
+    const w = world();
+    await put(w.deps, key, audio, 'tok-lead');
+    const get = (token?: string, range?: string) => handleBlobs(new Request(`${ORIGIN}/api/blobs/${key}`, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(range ? { range } : {}) } }), w.deps);
+    const whole = await get('tok-viewer');
+    expect(whole.status).toBe(200);
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(audio);
+    // Kept by the browser under its address, it would answer whoever signs in there next, without asking.
+    expect(whole.headers.get('cache-control')).toBe('private, no-store');
+    expect((await get('tok-viewer', 'bytes=0-3')).status).toBe(206);
+    expect((await get()).status).toBe(401);
+    expect((await get('tok-stranger')).status).toBe(401);
+    w.deps.mayUse = async () => false;
+    expect((await get('tok-viewer')).status).toBe(403);
+  });
+
   it('a link expires, and cannot be moved to another file', async () => {
     let now = 1_800_000_000_000;
     const { deps } = world({ now: () => now });
@@ -227,6 +243,87 @@ describe('blob reads', () => {
   });
 });
 
+describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md)', () => {
+  const map = new TextEncoder().encode('a FIA map, as JPEG bytes');
+  const h = sha(map);
+  const mine = `org1/_org/${h}.jpg`;
+  const theirs = `langquest/_org/${h}.jpg`;
+  // tok-lead is a member of org1, so may read anything under org1; LangQuest's copy only when a
+  // document org1 may read names the hash (`namesIt`), as _library_media_readable answers.
+  function library(namesIt: boolean) {
+    const { bucket, deps } = world();
+    const asked: string[] = [];
+    deps.mayUse = async (k, profileId, write) => {
+      asked.push(k);
+      if (write || profileId !== 'lead') return false;
+      return k.startsWith('org1/') || (k === theirs && namesIt);
+    };
+    return { bucket, deps, asked };
+  }
+
+  it("a link for a guide file not kept under the organization asked serves LangQuest's copy", async () => {
+    // Why: a phone asks for a followed guide's file under its own organization (guideFileFetch.ts).
+    const { deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${theirs}?expires=`)).toBe(true);
+    expect(new Uint8Array(await (await handleBlobs(new Request(url), deps)).arrayBuffer())).toEqual(map);
+    const direct = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    expect(direct.status).toBe(200);
+    expect(new Uint8Array(await direct.arrayBuffer())).toEqual(map);
+  });
+
+  it("membership of the organization asked never opens LangQuest's files: only a document naming the hash does", async () => {
+    const { deps } = library(false);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${mine}?expires=`)).toBe(true);
+    expect((await handleBlobs(new Request(url), deps)).status).toBe(404);
+    const direct = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    expect(direct.status).toBe(404);
+  });
+
+  it("the organization's own copy comes first, and LangQuest's is never asked about", async () => {
+    const { deps, asked } = library(true);
+    await put(deps, mine, map, SERVICE);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${mine}?expires=`)).toBe(true);
+    expect(asked).not.toContain(theirs);
+  });
+
+  it('asks its questions two at a time, so a guide file takes two steps and not four', async () => {
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    // What was asked while the one before it was still waiting is the same step.
+    const steps: string[][] = [];
+    let waiting = 0;
+    const asks = <A extends [string, ...unknown[]], T>(what: string, ask: (...args: A) => Promise<T>) => async (...args: A): Promise<T> => {
+      if (waiting === 0) steps.push([]);
+      steps.at(-1)!.push(`${what} ${args[0] === mine ? 'mine' : 'theirs'}`);
+      waiting += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      waiting -= 1;
+      return ask(...args);
+    };
+    deps.mayUse = asks('may', deps.mayUse);
+    bucket.head = asks('head', bucket.head.bind(bucket));
+    await linkFor(deps, mine);
+    expect(steps).toEqual([['may mine', 'head mine'], ['head theirs', 'may theirs']]);
+  });
+
+  it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
+    const { deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const service = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: `Bearer ${SERVICE}` } }), deps);
+    expect(service.status).toBe(404);
+    // A recording in a language stream is not looked for under LangQuest.
+    await put(deps, `langquest/L1/${hash}.wav`, audio, SERVICE);
+    const { url } = await linkFor(deps, key);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${key}?expires=`)).toBe(true);
+  });
+});
+
 describe('the service paths (the reconciler, the copy from Supabase)', () => {
   it('lists, reads and removes with the service key, and nobody else may', async () => {
     const { deps } = world();
@@ -256,7 +353,7 @@ describe('the service paths (the reconciler, the copy from Supabase)', () => {
 describe('through the API router', () => {
   it('routes /api/blobs and /api/blob-urls, and lets a local web app PUT', async () => {
     const { deps } = world();
-    const api = { profileOf: deps.profileOf, reports: async () => null, blobs: deps };
+    const api = { profileOf: deps.profileOf, orgsOf: async () => [], reports: async () => null, blobs: deps };
     const res = await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`, {
       method: 'PUT', body: audio, headers: { authorization: 'Bearer tok-lead', 'content-length': String(audio.byteLength), origin: 'http://localhost:8091' }
     }), api);
@@ -265,7 +362,7 @@ describe('through the API router', () => {
     const pre = await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`, { method: 'OPTIONS', headers: { origin: 'http://localhost:8091' } }), api);
     expect(pre.headers.get('access-control-allow-methods')).toContain('PUT');
     expect((await handleApi(new Request(`${ORIGIN}/api/blob-urls/${key}`, { headers: { authorization: 'Bearer tok-lead' } }), api)).status).toBe(200);
-    expect((await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`), { profileOf: deps.profileOf, reports: async () => null })).status).toBe(503);
+    expect((await handleApi(new Request(`${ORIGIN}/api/blobs/${key}`), { profileOf: deps.profileOf, orgsOf: async () => [], reports: async () => null })).status).toBe(503);
   });
 });
 

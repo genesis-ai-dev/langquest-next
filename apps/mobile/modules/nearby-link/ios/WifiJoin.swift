@@ -10,10 +10,15 @@ import NetworkExtension
  * of the app only (`joinOnce`). It then connects over Wi-Fi alone to the network's gateway, which is
  * the Android, at the port its `host` message named. On close or `stopAll` the configuration is
  * removed, so the phone leaves that network. Blocking calls, run on a background thread.
+ *
+ * The person's own no to the prompt is `NO_PERMISSION`, apart from a network that would not be
+ * joined (`JOIN_FAILED`), so that JavaScript need not ask the same person again at once.
  */
 enum WifiJoin {
   /** Joins `ssid` and connects to its gateway on `port`; the link's end calls the second value to leave. */
-  static func join(ssid: String, passphrase: String?, security: String?, port: Int, deadlineMs: Int64, stopped: @escaping () -> Bool) throws -> (NetTransport, () -> Void) {
+  static func join(
+    ssid: String, passphrase: String?, security: String?, port: Int, deadlineMs: Int64, deadAfterMs: Int64, stopped: @escaping () -> Bool
+  ) throws -> (NetTransport, () -> Void) {
     let deadline = nowMs() + deadlineMs
     let config: NEHotspotConfiguration
     if let passphrase, security != "open" {
@@ -35,11 +40,12 @@ enum WifiJoin {
         case .alreadyAssociated?: applied.complete(())
         case .invalidSSID?, .invalidWPAPassphrase?, .invalidWEPPassphrase?, .invalid?:
           applied.fail(NearbyError(NearbyCode.BAD_ARGUMENT, "a network name or passphrase the iPhone will not take"))
+        case .userDenied?: applied.fail(NearbyError(NearbyCode.NO_PERMISSION, "the person did not join the network"))
         default: applied.fail(NearbyError(NearbyCode.JOIN_FAILED, "the network was not joined"))
         }
       }
       try applied.get(ms: max(1, deadline - nowMs()), timeout: NearbyCode.JOIN_TIMEOUT)
-      let transport = try NetLinks.connectBy(deadline, { gateways(of: ssid, until: deadline, port: port) }, NetLinks.tcp(wifiOnly: true), stopped: stopped)
+      let transport = try NetLinks.connectBy(deadline, { gateways(of: ssid, until: deadline, port: port) }, NetLinks.tcp(wifiOnly: true, deadAfterMs: deadAfterMs), stopped: stopped)
       return (transport, leave)
     } catch {
       leave()

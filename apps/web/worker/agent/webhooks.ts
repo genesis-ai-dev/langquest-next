@@ -1,4 +1,4 @@
-import { buildIndexes, derivePassage, passageWork, approvedVersion, type LanguageState } from '@langquest-next/core';
+import { approvedVersion, derivePassage, indexesOf, passageWork, type Indexes, type LanguageState } from '@langquest-next/core';
 import type { ApiStatus } from './view';
 import { inSlices, type LanguageRecords } from '../languageRecords';
 
@@ -46,7 +46,7 @@ export const DELIVERIES_KEPT = 100;
 
 export const SECRET_PREFIX = 'whsec_';
 
-export interface WebhookInput {
+interface WebhookInput {
   url: string;
   events: WebhookEvent[];
   languageIds: string[] | null;
@@ -55,7 +55,7 @@ export interface WebhookInput {
 type Refused = { status: number; code: string; error: string };
 
 /** An https address with a name, not an address literal: a webhook must reach a server the app runs, not this network. */
-export function webhookUrlError(raw: unknown): string | null {
+function webhookUrlError(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 2000) return 'url must be an https address of at most 2000 characters.';
   let u: URL;
   try {
@@ -107,7 +107,7 @@ export async function signature(secret: string, unixSeconds: number, body: strin
 // ---- what a language shows, and how it changed --------------------------------------
 
 /** One passage as far as changes go: what the passage list shows of it, without counts and links. */
-export interface PassageMark {
+interface PassageMark {
   /** label, order, parentUnitId, kind and path: a change is unit.updated. */
   unit: [string, string, string | null, string, string];
   take: string | null;
@@ -135,23 +135,26 @@ function pathKey(state: LanguageState, unitId: string): string {
 
 /** Every passage the list shows, by unit id. */
 export function digestOf(state: LanguageState): Digest {
-  return digestOfPassages(state, buildIndexes(state).passages);
+  const idx = indexesOf(state);
+  return digestOfPassages(state, idx.passages, idx);
 }
 
 /**
  * The same, read a slice of passages at a time from the object's records of
  * the language (decisions.md 147), so a Bible-size language is never whole
- * in memory while its changes are looked for.
+ * in memory while its changes are looked for. The index is made once, from what
+ * the whole language shares: it sorts every unit, so making it again for each
+ * slice took 18 seconds on a language of 31,000.
  */
 export async function digestOfRecords(records: LanguageRecords): Promise<Digest> {
   const out: Digest = {};
-  for await (const { unitIds, state } of inSlices(records)) Object.assign(out, digestOfPassages(state, unitIds));
+  const idx = indexesOf(records.shared);
+  for await (const { unitIds, state } of inSlices(records)) Object.assign(out, digestOfPassages(state, unitIds, idx));
   return out;
 }
 
 /** These passages' marks, from a state that holds their records. */
-function digestOfPassages(state: LanguageState, unitIds: readonly string[]): Digest {
-  const idx = buildIndexes(state);
+function digestOfPassages(state: LanguageState, unitIds: readonly string[], idx: Indexes): Digest {
   const out: Digest = {};
   for (const unitId of unitIds) {
     const u = state.units[unitId]!;
@@ -173,7 +176,7 @@ function digestOfPassages(state: LanguageState, unitIds: readonly string[]): Dig
   return out;
 }
 
-export interface Change {
+interface Change {
   type: ChangeType;
   unitId: string;
 }

@@ -74,7 +74,9 @@ export function useOpenOrganization(actorId: string, signedIn: boolean, localOrg
         listFailures.forget(key);
         recordAuth('org_list', 'ok', { n: { attempt: failures + 1, ms: since(started) } });
       }
-      const first = (data as { org_id: string }[] | null)?.[0];
+      // A removed organization opens only when it is the only one (decision 2026-12-03, an admin removes an organization).
+      const listed = (data as { org_id: string; removed_by?: string | null }[] | null) ?? [];
+      const first = listed.find((o) => !o.removed_by) ?? listed[0];
       if (!active || chosen.current) return;
       // The server's own list is empty: a new account, in no organization yet.
       setNoOrganizations(!first);

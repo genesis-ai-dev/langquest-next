@@ -4,7 +4,7 @@ import { keepPushToken } from '../notifications/notifications';
 import { openLock, restoreSession } from '../server/lock';
 import { takeBackHandOver } from '../sync/handOver';
 
-export type SignBackIn = { kind: 'ok' } | { kind: 'none' } | { kind: 'wrong' } | { kind: 'wait'; ms: number };
+type SignBackIn = { kind: 'ok' } | { kind: 'none' } | { kind: 'wrong' } | { kind: 'wait'; ms: number };
 
 /**
  * Sign back in from the lock on this phone, with no connection

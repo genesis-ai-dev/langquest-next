@@ -89,7 +89,7 @@ declares:
 | admin Worker (production only) | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
 | Hyperdrive `langquest-next-diag` (production only) | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
 | Hyperdrive `langquest-next-read-claude` and `langquest-next-read-agent` (production only) | `CLAUDE_READ_DATABASE_URL` and `AGENT_READ_DATABASE_URL`, the read gate's logins, made the same way (bindings `READ_CLAUDE` and `READ_AGENT`, `docs/production-reads.md`) |
-| GitHub Actions secrets of this repository (production only) | `GEMINI_API_KEY` when the file has it, for the nightly filming of the tutorial videos (`.github/workflows/tutorials.yml`, `docs/tutorial-videos.md`); `CLAUDE_CODE_OAUTH_TOKEN` when it has it, a Claude plan's sign-in for the nightly look at the videos' feedback (`.github/workflows/tutorial-review.yml`, `docs/tutorial-videos.md` "Feedback") and the watch for user issues (`.github/workflows/user-issues.yml`, `docs/diagnostics.md`). The watch also uses the `LINEAR_API_KEY` repository secret that `linear-sync.yml` uses, which this script does not place. Never a production key (`scripts/workflows.test.ts`); needs `gh` signed in |
+| GitHub Actions secrets of this repository (production only) | `GEMINI_API_KEY` when the file has it, for the nightly filming of the tutorial videos (`.github/workflows/tutorials.yml`, `docs/tutorial-videos.md`); `CLAUDE_CODE_OAUTH_TOKEN` when it has it, a Claude plan's sign-in for the nightly look at the videos' feedback (`.github/workflows/tutorial-review.yml`, `docs/tutorial-videos.md` "Feedback") and the watch for user issues (`.github/workflows/user-issues.yml`, `docs/diagnostics.md`). `LINEAR_API_KEY` when it has it, the app's Worker's key, for every workflow that reads or changes Linear (`linear-sync.yml`, the watch, `card-questions.yml`, `phone-tests.yml`, `tutorials.yml` and the nightly test runs that file their failures): until the file has one, the secret set there by hand stays; once it has one, applying replaces it, and the workflows act in Linear as that key's account (`docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md`). Never a production key (`scripts/workflows.test.ts`); needs `gh` signed in |
 | EAS's `production` environment (production only) | `APP_STORE_REVIEW_KEY`, `PLAY_REVIEW_KEY`, `APK_R2_ACCESS_KEY_ID` and `APK_R2_SECRET_ACCESS_KEY` when the file has them, as variables with secret visibility, which only EAS's jobs and builds can read: the App Review and Play review steps of the EAS workflows, and the carried build's (The App Store key, The Play key and The carried build, below). Needs `eas` signed in (`npx eas login`) |
 | Edge Function secrets | `INVITE_RELAY_SECRET`, `PUSH_DELIVERY_SECRET` (once `PROJECTION_WORKER_SECRET`, which this unsets), `INVITE_RELAY_URL` (public, derived from the Worker's name) |
 | Vault | `langquest_project_url`, `langquest_push_delivery_secret`; with `WEBHOOK_POKE_SECRET`, also `langquest_webhook_poke_secret` and `langquest_dashboard_url` (public, the app's Worker's route) |
@@ -148,6 +148,14 @@ change on `main`: anything more means the hosted project was changed in its
 dashboard, and the repository file is put right first (`infrastructure-as-code`).
 The first push turns on authenticator codes (`[auth.mfa.totp]`), which
 Global Viewers need (docs/global-viewers.md).
+
+The first push with Supabase CLI 3 (from 2026-12-09) may also show phone
+confirmations (`[auth.sms] enable_confirmations`) turning off: CLI 2 pushed
+that setting the wrong way round. Sign-in by SMS is off (`[auth.sms]
+enabled = false`), so that change touches nobody. CLI 3 also lets a shell
+variable named for a setting (`SUPABASE_AUTH_SITE_URL` and the like) win
+over `config.toml`, and pushes it: check `env | grep ^SUPABASE_` shows
+nothing but `SUPABASE_ACCESS_TOKEN` before you push.
 
 `npm run secrets` compares Supabase values by digest. Worker secrets cannot be
 read back, so it only checks that they exist, and sets them again on every
@@ -446,7 +454,11 @@ npx eas-cli workflow:run .eas/workflows/refresh-carried.yml --git-branch main --
 ```
 
 This uploads the checkout, so `git status` must be clean and `git rev-parse
-HEAD` must be `origin/main`. Not these:
+HEAD` must be `origin/main`. The upload holds the tracked source, about 70 MB:
+`.easignore` leaves out everything a `.gitignore` keeps out of git
+(`scripts/easUpload.test.ts`). Before 2026-12-16 it did not, and a working
+checkout's local Worker state and UI test results made it over EAS's 2 GB.
+Not these:
 
 - `--ref main`: eas-cli turns it into a commit with `git rev-parse` on the
   laptop, so a local `main` that is behind builds old code, and EAS lists
@@ -481,10 +493,10 @@ GitHub.
    guardrails `checks` passing):
    `git push origin main:develop && gh repo edit --default-branch develop`.
 2. **Supabase.** Create the persistent branch:
-   `npx supabase branches create develop --persistent --git-branch develop --project-ref xymxnebdwtbkfxlbylch`
+   `npx supabase branches create develop --persistent --git-branch develop --remote=xymxnebdwtbkfxlbylch`
    (its compute is billed). It starts with the migrations and no data.
 3. **Public settings,** with the branch's ref and anon key
-   (`npx supabase projects api-keys --project-ref <ref>`):
+   (`npx supabase projects api-keys --remote=<ref>`):
    - `[remotes.preview]` with `project_id = "<ref>"` in `supabase/config.toml`
    - `"vars": { "SUPABASE_URL": "https://<ref>.supabase.co" }` in `env.preview`
      of `apps/web/wrangler.jsonc`

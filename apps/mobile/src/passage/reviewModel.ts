@@ -7,11 +7,12 @@ import {
   keyTermLinksFor, questionsForKind, reviewGrid,
   type KindDef, type PassageNote, type PassageState, type RequestView, type ReviewView, type Version
 } from '@langquest-next/core';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { currentLocale, t } from '../i18n';
 import { commaList, feedbackSource, versionTitle } from './passageView';
 import type { PassageView } from './passageView';
 import { answeredQuestions, type NameFn } from './recordTextModel';
+import type { Unheard } from '../audio/clipReachModel';
 
 // ---- one review (REC-10) --------------------------------------------------------------
 
@@ -24,7 +25,7 @@ export function reviewFor(p: PassageState, reviewId: string | undefined): Review
 /** How a review's outcome card is coloured: made content, a good verdict, or a verdict that asks for changes. */
 export type OutcomeTone = 'made' | 'good' | 'amber';
 
-export interface ReviewDetailModel {
+interface ReviewDetailModel {
   /** The check, with its one name (decision 91). */
   kind: KindDef;
   /** What the check makes (a back translation), when it makes something. */
@@ -97,6 +98,21 @@ export function feedbackIsEmpty(review: Pick<ReviewView, 'comment' | 'commentBlo
   return !review.comment && !review.commentBlobHash && !review.artifacts?.length;
 }
 
+/** What the feedback says aloud: its voice note, and what the review captured (a retelling, a session's recording). */
+export function feedbackSounds(review: Pick<ReviewView, 'commentBlobHash' | 'artifacts'>): string[] {
+  return [...(review.commentBlobHash ? [review.commentBlobHash] : []), ...(review.artifacts ?? []).map((c) => c.hash)];
+}
+
+/**
+ * Why "Keep it, say why" waits, or null when it need not (LAN-317,
+ * docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md):
+ * feedback said only aloud is heard before the version is kept as it is,
+ * while typed words can be read. `why` is why its sounds cannot be heard here.
+ */
+export function keepWaits(review: Pick<ReviewView, 'comment'>, why: Unheard | null): Unheard | null {
+  return review.comment?.trim() ? null : why;
+}
+
 /** The translator's answer: "Tom revised it · 2 days ago" or "Tom kept it · …". */
 export function responseLine(response: NonNullable<ReviewView['response']>, name: NameFn, when: string): string {
   return `${response.decision === 'revised' ? t('passage.review.revisedIt', { name: name(response.by) }) : t('passage.review.keptIt', { name: name(response.by) })} · ${when}`;
@@ -120,7 +136,7 @@ export function versionName(p: PassageState, v: Pick<Version, 'n' | 'takeId'>): 
   return p.deletedVersions.some((x) => x.takeId === v.takeId) ? t('passage.record.entry.versionDeleted', { n: v.n }) : versionTitle(v.n);
 }
 
-export interface VersionDetailModel {
+interface VersionDetailModel {
   title: string;
   /** Reviews this version heard. */
   reviews: ReviewView[];
@@ -166,9 +182,9 @@ export function notesSummary(notes: PassageNote[], authored: (by: string | undef
 
 // ---- the reviews grid (REC-8) ---------------------------------------------------------
 
-export type GridRows = ReturnType<typeof reviewGrid>;
+type GridRows = ReturnType<typeof reviewGrid>;
 
-export interface GridModel {
+interface GridModel {
   rows: GridRows;
   /** Checks set aside, and checks asked and waiting: shown in the newest version's row. */
   skipped: Set<string>;
@@ -189,7 +205,7 @@ export function gridModel(p: PassageState, kindIds: string[], kind: (id: string)
 }
 
 /** What one cell of the grid draws. */
-export type GridCell =
+type GridCell =
   | { id: 'review'; review: ReviewView; count: number; produced: boolean }
   | { id: 'skipped' }
   | { id: 'asked' }

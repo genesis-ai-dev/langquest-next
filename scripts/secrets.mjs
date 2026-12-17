@@ -53,7 +53,9 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * YOUTUBE_CLIENT_SECRET are the OAuth client the tutorial channels are connected with and
  * published to (docs/tutorial-videos.md), for the app's Worker and its job. The comments job
  * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY, a Linear personal
- * API key, is how the app's Worker and its comments job file an accepted code change in Linear.
+ * API key, is how the app's Worker and its comments job file an accepted code change in Linear and
+ * the ops dashboard closes an issue there; production's goes to GitHub too, for every workflow that
+ * reads or changes Linear (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
  * CLAUDE_CODE_OAUTH_TOKEN signs Claude's nightly look at the videos' feedback
  * (.github/workflows/tutorial-review.yml) and the nightly filming's frame check (tutorials.yml,
  * e2e/tutorials/frame-check.ts) in to a Claude plan: made by `claude setup-token`,
@@ -247,11 +249,15 @@ export function destinations(environment, values, ref, serviceRoleKey) {
       ? Object.fromEntries(Object.entries(HYPERDRIVES).filter(([, h]) => values[h.key]).map(([binding, h]) => [binding, { connectionString: values[h.key] }]))
       : null,
     // The nightly filming's voice and frame check (.github/workflows/tutorials.yml), Claude's nightly look at
-    // the videos' feedback (tutorial-review.yml) and the survey of Bible Brain's numberings (bible-survey.yml).
+    // the videos' feedback (tutorial-review.yml), the survey of Bible Brain's numberings (bible-survey.yml),
+    // and Linear for linear-sync.yml, the watch and the rest that file or move issues there.
     // Never a production key: scripts/workflows.test.ts.
     github: environment === 'production' ? {
       ...(values.GEMINI_API_KEY ? { GEMINI_API_KEY: values.GEMINI_API_KEY } : {}),
       ...(values.BIBLE_BRAIN_ACCESS_KEY ? { BIBLE_BRAIN_ACCESS_KEY: values.BIBLE_BRAIN_ACCESS_KEY } : {}),
+      // The same key as the app's Worker, so both act in Linear as one account
+      // (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
+      ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
       ...(values.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: values.CLAUDE_CODE_OAUTH_TOKEN } : {}),
       // The agent team's own Claude token (docs/agent-team.md), from an account billed to the organization.
       ...(values.AGENT_TEAM_CLAUDE_TOKEN ? { AGENT_TEAM_CLAUDE_TOKEN: values.AGENT_TEAM_CLAUDE_TOKEN } : {})
@@ -348,11 +354,12 @@ function withTempFile(name, content, fn) {
 /** Rows from `db query` JSON: a plain array, or `{ rows }` when the CLI thinks an agent is running it. */
 export const queryRows = (output) => (Array.isArray(output) ? output : output?.rows ?? []);
 
-// `db query` reaches a hosted project only as the linked one; main() checks
-// the link is the target before anything runs. `--agent no` keeps its output
-// the same whoever runs it.
+// main() checks the linked project is the target before anything runs.
+// `--yes`: the Supabase CLI asks before any change to a hosted project, and
+// cannot ask here, where its output is read; the person answered this
+// script's own question. `--agent no` keeps its output the same whoever runs it.
 const query = (ref, sql) => withTempFile('q.sql', sql, (file) => queryRows(JSON.parse(
-  run('supabase', ['db', 'query', '--linked', '--project-ref', ref, '--output-format', 'json', '--agent', 'no', '-f', file]))));
+  run('supabase', ['db', 'query', '--output-format', 'json', '--agent', 'no', '-f', file, `--remote=${ref}`, '--yes']))));
 
 /**
  * What a failed `wrangler secret list` means: 'absent' when it says the Worker
@@ -438,7 +445,7 @@ function setEasSecret(environment, name, value) {
 }
 
 function hostedState(environment, ref, wanted) {
-  const listed = JSON.parse(run('supabase', ['secrets', 'list', '--project-ref', ref, '-o', 'json']));
+  const listed = JSON.parse(run('supabase', ['secrets', 'list', `--remote=${ref}`, '-o', 'json']));
   const functionDigests = Object.fromEntries(listed.map((s) => [s.name, s.value ?? s.digest]));
   const vaultDigests = Object.fromEntries(
     query(ref, vaultDigestSql(Object.keys(wanted.vault))).map((r) => [r.name, r.digest]));
@@ -636,7 +643,7 @@ async function main() {
     console.error(`x the linked Supabase project is ${linked ?? 'none'}, not ${environment}'s ${ref}. Run: npx supabase link --project-ref ${ref}`);
     process.exit(1);
   }
-  const keys = JSON.parse(run('supabase', ['projects', 'api-keys', '--project-ref', ref, '-o', 'json']));
+  const keys = JSON.parse(run('supabase', ['projects', 'api-keys', `--remote=${ref}`, '-o', 'json']));
   const serviceRoleKey = keys.find((k) => k.name === 'service_role')?.api_key;
   if (!serviceRoleKey) {
     console.error(`x project ${ref} reported no service_role key`);
@@ -666,9 +673,9 @@ async function main() {
   for (const [name, value] of Object.entries(wanted.github)) setGithubSecret(name, value);
   for (const [name, value] of Object.entries(wanted.eas)) setEasSecret(environment, name, value);
   withTempFile('functions.env', Object.entries(wanted.functions).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join('\n') + '\n',
-    (f) => run('supabase', ['secrets', 'set', '--project-ref', ref, '--env-file', f]));
+    (f) => run('supabase', ['secrets', 'set', '--yes', `--remote=${ref}`, '--env-file', f]));
   // --yes: the CLI asks before unsetting, and with no answer it unsets nothing yet exits 0 (2026-10-20).
-  if (hosted.retired.length) run('supabase', ['secrets', 'unset', '--yes', '--project-ref', ref, ...hosted.retired]);
+  if (hosted.retired.length) run('supabase', ['secrets', 'unset', '--yes', `--remote=${ref}`, ...hosted.retired]);
   query(ref, vaultSql(wanted.vault));
   // The migration ran before Vault had these on a new project, so it
   // scheduled nothing; it unschedules by name first, so running it again is safe.

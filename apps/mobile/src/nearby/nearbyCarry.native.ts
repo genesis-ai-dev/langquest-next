@@ -7,6 +7,7 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 import { readChains } from './nearbyPhone.native';
 import { nearbyNamesOf } from './nearbyRun.native';
 import { NEARBY_OPEN_FRESH_MS } from './nearbyRunModel';
+import { lastSessionKey, lastSessionsAfter, lastSessionsKept, parseLastSessions, sessionOutcomeOf, type LastSession, type SessionEndLike } from './lastSessionModel';
 import type { QuietFacts } from './quietUntilModel';
 import { onlyOnThisPhone, wallOf, type CarryFacts } from './readyToCarryModel';
 
@@ -56,6 +57,28 @@ export async function onlyHereOf(language: NearbyLanguage, orgId: string, langua
   return onlyOnThisPhone(mine.map((ref) => ref.hash), holdings, key?.publicKey ?? null);
 }
 
+/**
+ * Notes how a session with a teammate ended (`nearbyLast`, docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md):
+ * on Share nearby and while LangQuest is open, never on a phone with a cover, which the caller checks.
+ * A teammate busy with someone else, or one this phone never learned, notes nothing.
+ */
+export async function noteLastSession(language: NearbyLanguage, orgId: string, languageId: string, report: SessionEndLike, nowMs = Date.now()): Promise<void> {
+  const outcome = sessionOutcomeOf(report);
+  if (!outcome) return;
+  const key = lastSessionKey(orgId, languageId);
+  const next = lastSessionsAfter(parseLastSessions(await language.client.nearbyMeta(key)), outcome, nowMs);
+  await language.client.writeNearbyMeta({ [key]: JSON.stringify(next) });
+}
+
+/** Each teammate's last session, by person, with every time older than 14 days forgotten here and in the store. */
+export async function lastSessionsOf(language: NearbyLanguage, orgId: string, languageId: string, nowMs = Date.now()): Promise<ReadonlyMap<string, LastSession>> {
+  const key = lastSessionKey(orgId, languageId);
+  const all = parseLastSessions(await language.client.nearbyMeta(key));
+  const kept = lastSessionsKept(all, nowMs);
+  if (JSON.stringify(kept) !== JSON.stringify(all)) await language.client.writeNearbyMeta({ [key]: JSON.stringify(kept) });
+  return new Map(kept.map((e) => [e.profileId, e]));
+}
+
 /** Whose certificate a holdings entry carries: its first link's person, as the door checked it on the way in. */
 function holderOf(chain: readonly unknown[]): string | null {
   const first = chain[0] as { kind?: unknown; body?: { profileId?: unknown } } | undefined;
@@ -63,7 +86,7 @@ function holderOf(chain: readonly unknown[]): string | null {
 }
 
 /**
- * The Teammates fold's dates while LangQuest is open (docs/nearby-sync-plan.md 15.8,
+ * Share nearby's Teammates list's dates while LangQuest is open (docs/nearby-sync-plan.md 15.8,
  * `quietUntilOf`): this person's certificate for the organization, each teammate's as their
  * holdings entry carries it, and the days met on Share nearby. Reading the days forgets any past
  * the window, as Hello would; nothing else is written.

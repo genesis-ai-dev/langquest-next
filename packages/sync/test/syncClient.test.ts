@@ -1,7 +1,7 @@
 import { HlcClock, isHlc, ORG_STREAM, REDUCER_VERSION, derivePassage, emptyLanguageState, foldLanguage, type LanguageState, type OrgState } from '@langquest-next/core';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
 import { MemoryStore } from '../src/memoryStore';
-import { LANGUAGE_MATERIALIZER, SyncClient, type Materializer } from '../src/syncClient';
+import { LANGUAGE_MATERIALIZER, PUSH_BATCH_BYTES, SyncClient, type Materializer } from '../src/syncClient';
 import { ORG_MATERIALIZER } from '../src/orgSession';
 import { FakeServer } from '../src/testing/fakeServer';
 import { EventTooLargeError, rejectCodeOf, type Transport, type WriteBatch } from '../src/types';
@@ -34,6 +34,30 @@ describe('SyncClient', () => {
     await client.append('v1.UnitAdded', unit(1, 'Luke 1'));
     expect(client.getState().units['u1']?.label).toBe('Luke 1');
     expect(await client.pendingCount()).toBe(1);
+  });
+
+  it('reads each unsent event from the log once, however often they are asked for', async () => {
+    // Why: they are counted after every change, so someone weeks offline read and parsed every one again for each recording.
+    const server = new FakeServer();
+    const { client, store } = device(server, 'dA', 'lead', { t: 0 });
+    const read: string[][] = [];
+    const getMany = store.getMany.bind(store);
+    store.getMany = async (ids) => { read.push([...ids].sort()); return getMany(ids); };
+    await client.load();
+    const labels = async () => (await client.ownPending()).map((e) => (e.payload as { label: string }).label).sort();
+    await client.append('v1.UnitAdded', unit(1));
+    await client.append('v1.UnitAdded', unit(2));
+    expect(await labels()).toEqual(['P1', 'P2']);
+    expect(await labels()).toEqual(['P1', 'P2']);
+    await client.append('v1.UnitAdded', unit(3));
+    expect(await labels()).toEqual(['P1', 'P2', 'P3']);
+    expect(read.map((ids) => ids.length)).toEqual([2, 1]);
+    // Sent: no longer waiting. A new one is read alone.
+    await client.sync();
+    expect(await labels()).toEqual([]);
+    await client.append('v1.UnitAdded', unit(4));
+    expect(await labels()).toEqual(['P4']);
+    expect(read.map((ids) => ids.length)).toEqual([2, 1, 1]);
   });
 
   it('refuses an event bigger than the server takes before recording it', async () => {
@@ -253,6 +277,30 @@ describe('SyncClient push batching (PLAN.md section 2: small deltas succeed)', (
     expect(server.log.length).toBe(450);
     expect(server.appendCalls).toBe(3);
     expect(await client.pendingCount()).toBe(0);
+  });
+
+  it('big events go up in batches a slow link can send, in order, and none is left out', async () => {
+    // Why: 200 events of long feedback are some hundreds of kilobytes, more than a slow link sends before the call's
+    // time is up, so the same batch was sent again for ever.
+    const server = new FakeServer();
+    const { client } = await backlog(server, 3, 200);
+    for (let i = 0; i < 12; i++) await client.append('v1.UnitAdded', { ...unit(100 + i), label: 'x'.repeat(20_000) });
+    // One too big to share a batch goes alone.
+    await client.append('v1.UnitAdded', { ...unit(200), label: 'x'.repeat(60_000) });
+    const sizes: number[] = [];
+    const append = server.transportFor().append;
+    const sent: string[] = [];
+    (client as unknown as { opts: { transport: { append: typeof append } } }).opts.transport.append = async (events) => {
+      sizes.push(JSON.stringify(events).length);
+      sent.push(...events.map((e) => e.id));
+      return append(events);
+    };
+    while ((await client.push()).more) { /* the next slice */ }
+    expect(await client.pendingCount()).toBe(0);
+    expect(sent).toHaveLength(16);
+    expect(new Set(sent).size).toBe(16);
+    expect(Math.max(...sizes)).toBeLessThan(PUSH_BATCH_BYTES + 1000);
+    expect(sizes.length).toBeGreaterThan(4);
   });
 
   it('one sync pushes a bounded number of batches, reports more, and still pulls', async () => {
@@ -1418,6 +1466,46 @@ describe('SyncClient single writer', () => {
     expect(client.saving).toBe(0);
     expect(seen.at(-1)).toMatchObject({ label: 'Luke 1', saving: 0 });
     expect((await store.pending('org1', 'p1')).length).toBe(1);
+  });
+
+  it('saved() waits for every write queued so far, and not for one queued after it (an update restart, LAN-458)', async () => {
+    // Why: the update line restarted the app while a reviewer's approval was shown but its write still waited behind
+    // other writes; after the restart the approval was gone. The restart waits for `saved()` first.
+    const gates: (() => void)[] = [];
+    const store = new MemoryStore();
+    const base = MemoryStore.prototype.commit;
+    let n = 0;
+    const client = new SyncClient({ orgId: 'org1', streamId: 'p1', actorId: 'lead', deviceId: 'dA', store, transport: new FakeServer().transportFor(), newId: () => `dA-${++n}` });
+    await client.load();
+    store.commit = async (b) => { await new Promise<void>((r) => gates.push(r)); await base.call(store, b); };
+    void client.append('v1.UnitAdded', unit(1));
+    void client.append('v1.UnitAdded', unit(2));
+    let saved = false;
+    const waited = client.saved().then(() => { saved = true; });
+    void client.append('v1.UnitAdded', unit(3));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick();
+    gates.shift()!();
+    await tick();
+    expect(saved).toBe(false);
+    gates.shift()!();
+    await waited;
+    expect((await store.pending('org1', 'p1')).length).toBe(2);
+    // The third write, queued after the wait began, is still held.
+    expect(client.saving).toBe(1);
+    gates.shift()!();
+    await client.saved();
+    expect(client.saving).toBe(0);
+  });
+
+  it('saved() resolves when a queued write fails, so a restart is never held for good', async () => {
+    const store = new MemoryStore();
+    const client = new SyncClient({ orgId: 'org1', streamId: 'p1', actorId: 'lead', deviceId: 'dA', store, transport: new FakeServer().transportFor() });
+    await client.load();
+    store.commit = async () => { throw new Error('disk full'); };
+    const failed = client.append('v1.UnitAdded', unit(1)).catch(() => 'failed');
+    await client.saved();
+    expect(await failed).toBe('failed');
   });
 
   it('local writes are serialized: two overlapping appends commit in order', async () => {

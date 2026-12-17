@@ -30,6 +30,19 @@ appId: com.frontierrnd.langquestnext
 - extendedWaitUntil:
     notVisible: "Signing in…"
     timeout: 60000
+# The iPhone reaches its test server through a public tunnel, where a request
+# can drop on the way (SYNC-015, run of 2026-12-08): Sign In again, as a person
+# would. A server that stays out of reach still fails the flow.
+- repeat:
+    while:
+      visible: "Not connected\\. Try again when you are online\\."
+    times: 2
+    commands:
+      - tapOn:
+          id: "primary-action"
+      - extendedWaitUntil:
+          notVisible: "Signing in…"
+          timeout: 60000
 # iOS offers to keep the password in the system's keychain: say no, it covers the screen.
 # On a simulator's first sign-in the box took 20 s to show, and while it shows
 # Maestro reads only the box (run 11, 2026-11-12): wait for it.

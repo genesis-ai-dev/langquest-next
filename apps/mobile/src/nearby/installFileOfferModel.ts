@@ -20,13 +20,31 @@ import type { ApkCheck, ApkGet, ApkStep, KeepResult } from './carriedApkModel';
  *   file, there since 2026-11-20 whatever the phone held, said LangQuest lacked the newest file
  *   just after the browser handed it over. Also null until the step is read.
  */
-export type ApkOffer = 'get' | 'choose' | 'newer' | 'again' | null;
+type ApkOffer = 'get' | 'choose' | 'newer' | 'again' | null;
 
 export function apkOffer(o: { step: ApkStep | null; get: ApkGet; behind: boolean; checked: { result: ApkCheck; keep?: KeepResult } | null }): ApkOffer {
   if (o.step === null) return null;
   if (o.step !== 'done') return o.step;
   if (o.behind && o.get === 'ready') return 'newer';
   return o.checked && checkFailed(o.checked) ? 'again' : null;
+}
+
+/**
+ * How Download the install file shows a file in hand (step `done`; Carl, 2026-11-30):
+ * - `ready`, green: nothing newer is known.
+ * - `newer`, amber: a newer file is known (`behind`) and can be downloaded now (`get` ready). The
+ *   file in hand still works, but the newer one may hold fixes the new person needs, so it is the
+ *   one to take: a green "Ready" beside a plain line about it read as nothing to do.
+ * - `newerLater`, amber: the same while it cannot be downloaded now (offline): the next time the
+ *   phone has internet.
+ * Null before a file is in hand.
+ */
+type ApkHeldLook = 'ready' | 'newer' | 'newerLater' | null;
+
+export function apkHeldLook(o: { step: ApkStep | null; behind: boolean; get: ApkGet }): ApkHeldLook {
+  if (o.step !== 'done') return null;
+  if (!o.behind) return 'ready';
+  return o.get === 'ready' ? 'newer' : 'newerLater';
 }
 
 /**

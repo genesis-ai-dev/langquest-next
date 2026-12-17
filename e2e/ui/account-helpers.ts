@@ -39,7 +39,9 @@ export interface NewAccount { key: AccountKey; id: string; email: string; passwo
  * the Welcome seen. `role` makes it a member of ORG at LANG-A by an invite
  * ADMIN issues and it redeems (decision 75); without one it belongs nowhere.
  * `lookedAfter` makes it as `join` does (decision 59): a sign-in name's
- * address and no password of its own, so redeeming records ADMIN as its steward.
+ * address, no password of its own and `app_metadata.managed`, which is what
+ * makes it looked-after to the server (is_managed_account, migration
+ * 20261016080000), so redeeming records ADMIN as its steward.
  */
 export async function newAccount(world: UiWorld, n: number, role?: 'translator', opts: { lookedAfter?: boolean } = {}): Promise<{ world: UiWorld; who: NewAccount }> {
   const s = localServer();
@@ -48,7 +50,9 @@ export async function newAccount(world: UiWorld, n: number, role?: 'translator',
   const email = signInName ? `${signInName}@people.langquest.org` : `ui-${world.run}-new${n}-${randomBytes(2).toString('hex')}@example.org`;
   const password = randomBytes(12).toString('hex');
   const name = `New Person ${n}`;
-  const made = await admin.auth.admin.createUser({ email, password, email_confirm: true, ...(signInName ? { user_metadata: { has_password: false } } : {}) });
+  const made = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, ...(signInName ? { user_metadata: { has_password: false }, app_metadata: { managed: true } } : {})
+  });
   if (made.error || !made.data.user) throw new Error(`NEW-${n}: ${made.error?.message ?? 'not made'}`);
   const sb = createClient(s.url, s.anon, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await sb.auth.signInWithPassword({ email, password });

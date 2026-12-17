@@ -72,6 +72,7 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | REV-020 | Verdict headings for each kind | iOS, Android, Web | | |
 | REV-025 | A phone call while recording feedback | iOS, Android | | |
 | REV-026 | Voice answers and notes sound right | iOS, Android | | |
+| REV-051 | Alone in the organization, finishing a recording checks it | iOS, Android, Web | | |
 | REV-033 | A reviewer who cannot ask is not offered to ask | iOS, Android, Web | | |
 | REV-047 | One review screen answers feedback; the older footer is unreachable | iOS, Android, Web | | |
 
@@ -103,7 +104,7 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | ID | Title | Platforms | Result | Notes |
 | --- | --- | --- | --- | --- |
 | ACCT-002 | Me's name falls back to the email, then to "You" | iOS, Android, Web | | |
-| ACCT-007 | Notifications can be turned on | iOS, Android | | |
+| ACCT-007 | Notifications can be turned on and off | iOS, Android | | |
 | ACCT-009 | Notifications offline | iOS, Android | | |
 | ACCT-012 | Send diagnostics is on by default and can be turned off | iOS, Android, Web | | |
 | ACCT-014 | The Testing section shows only to testers on a local build | iOS, Android, Web | | |
@@ -116,13 +117,12 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | ACCT-039 | Signing back in on the same phone takes the work back | iOS, Android | | |
 | ACCT-042 | An account the server refuses can sign out | iOS, Android, Web | | |
 | ACCT-043 | Sign out offline after turning on notifications | iOS, Android | | |
-| ACCT-047 | One tap deletes the account, and the work stays without a name | iOS, Android, Web | | |
+| ACCT-047 | Deleting the account keeps the work without a name | iOS, Android, Web | | |
 
 ## 12. Sync and offline (SYNC)
 
 | ID | Title | Platforms | Result | Notes |
 | --- | --- | --- | --- | --- |
-| SYNC-004 | The event count and the build line | iOS, Android, Web | | |
 | SYNC-006 | An app too old to sync says so | iOS, Android, Web | | |
 | SYNC-013 | Two devices publish the same passage offline and agree | iOS, Android, Web | | |
 | SYNC-017 | The Sync screen lists what is always here and what needs a connection | iOS, Android, Web | | |
@@ -133,7 +133,8 @@ Result: pass, fail or n.a. Put the reason for any fail or n.a. in Notes.
 | SYNC-028 | Storage that will not open says so | iOS, Android | | |
 | SYNC-029 | A new update downloads and restarts on a tap | iOS, Android | | |
 | SYNC-030 | The update banner offline | iOS, Android | | |
-| SYNC-031 | A failed update says why | iOS, Android | | |
+| SYNC-031 | A failed update says nothing on screen | iOS, Android | | |
+| SYNC-035 | The day to update by, and the days before the minimum version stops downloads | iOS, Android | | |
 
 ## 13. Moderation (MOD)
 

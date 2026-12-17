@@ -8,8 +8,11 @@
 # Durable Object (apps/web/worker/jobs.ts) starts a job by naming its bundle
 # as the entrypoint and passes the database URL and key as environment.
 # The Node version is the repository's .node-version, held equal by
-# scripts/toolchain.test.ts (decisions.md 247).
-FROM node:24.22.3-slim
+# scripts/toolchain.test.ts (decisions.md 247). The digest after it is the
+# image that tag named when it was pinned: a tag its publisher moves cannot
+# reach a container that holds the database key. Dependabot (docker, weekly)
+# moves the tag and the digest together.
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY dist/ ./

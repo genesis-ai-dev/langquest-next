@@ -10,7 +10,7 @@ import type { LetInCopyReady } from './letInModel';
  */
 
 /** The flag a feature is granted under (`org_features`, decision 53 as amended). */
-export const NEARBY_FEATURE = 'nearby';
+const NEARBY_FEATURE = 'nearby';
 
 /** A certificate refreshes once a day (5.5). */
 export const ASK_EVERY_MS = 86_400_000;
@@ -27,12 +27,14 @@ export function nearbyOrgsOf(features: Readonly<Record<string, readonly string[]
   return new Set(Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org));
 }
 
-/** The flag for sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6), which works only with `nearby` on too. */
-export const NEARBY_OPEN_FEATURE = 'nearby_open';
-
-/** The organizations of mine whose phones share while LangQuest is open: `nearby_open` and `nearby` both on. */
+/**
+ * The organizations of mine whose phones share while LangQuest is open: every one with `nearby` on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); the `nearby_open` the server once
+ * granted apart is read no more. Letting someone in offline also needs `nearby_join` (letInModel.ts,
+ * docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
+ */
 export function nearbyOpenOrgsOf(features: Readonly<Record<string, readonly string[]>>): string[] {
-  return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE) && f.includes(NEARBY_OPEN_FEATURE)).map(([org]) => org).sort();
+  return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org).sort();
 }
 
 /**
@@ -50,9 +52,15 @@ export function parseOpenOrgs(raw: string | null | undefined): Set<string> {
   }
 }
 
-/** "Share while LangQuest is open" as pressed (`nearbyOpen`), else on (docs/nearby-sync-plan.md 15.14). */
+/**
+ * The Share nearby switch as pressed (`nearbyOpen`), else off: a phone starts off until someone
+ * turns it on, or until a teammate lets its person in offline, which turns it on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Before that decision the key held
+ * "Share while LangQuest is open", which counted as on until pressed off: only a phone where
+ * someone pressed it on stays on.
+ */
 export function openSwitchOf(pressed: string | null | undefined): boolean {
-  return pressed !== 'false';
+  return pressed === 'true';
 }
 
 // ---- the Worker's public keys --------------------------------------------------------
@@ -129,7 +137,7 @@ export function findKeysForOrgs(held: FindKeys, orgsOn: ReadonlySet<string>): Fi
 }
 
 /** One discovery key in a certificate answer. */
-export interface AnsweredFindKey {
+interface AnsweredFindKey {
   orgId: string;
   languageId: string;
   gen: number;
@@ -166,7 +174,7 @@ export interface SignedText {
   sig: string;
 }
 
-export type CertificateAnswer =
+type CertificateAnswer =
   | { revoked: true }
   | { revoked: false; chains: { orgId: string; chain: unknown[] }[]; discoveryKeys: AnsweredFindKey[]; revocations: SignedText[]; passes: HeldPass[] };
 
@@ -255,7 +263,7 @@ const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isSa
 const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 /** A pass's shape, as core's `isJoinPass` reads it; the signature is the caller's to check. */
-export function passShapeOf(v: unknown): PassShape | null {
+function passShapeOf(v: unknown): PassShape | null {
   if (!isObject(v) || v['kind'] !== 'pass@1' || !isId(v['kid']) || typeof v['sig'] !== 'string' || !isObject(v['body'])) return null;
   const { passId, orgId, languageId, inviter, inviterKey, roles, maxUses, expiresAt } = v['body'];
   if (!isId(passId) || !isId(orgId) || !isId(languageId) || !isId(inviter) || !isKey32(inviterKey) || !isTime(maxUses) || !isTime(expiresAt)) return null;
@@ -294,6 +302,15 @@ export function passesForOrgs(held: readonly HeldPass[], orgs: ReadonlySet<strin
  */
 export function passesFor(held: readonly HeldPass[], orgId: string, languageId: string): PassShape[] {
   return held.filter((p) => p.orgId === orgId && p.languageId === languageId).map((p) => p.pass);
+}
+
+/**
+ * The organization's other languages this person holds a pass for, besides the open one, each once.
+ * Let someone in lets the new person into the open language only, so with any of these it says how
+ * to choose another (2026-12-11).
+ */
+export function passLanguagesBesides(held: readonly HeldPass[], orgId: string, languageId: string): string[] {
+  return [...new Set(held.filter((p) => p.orgId === orgId && p.languageId !== languageId).map((p) => p.languageId))];
 }
 
 /**
@@ -373,11 +390,6 @@ export function copyReadAgain(copy: LetInCopyReady | null | undefined): boolean 
   return copy?.ok !== true;
 }
 
-/** This person's pass for one language at `now`, or null: what Let someone in offers (14.1, 3). */
-export function passFor(held: readonly HeldPass[], orgId: string, languageId: string, now: number): PassShape | null {
-  return passInEffect(passesFor(held, orgId, languageId), now);
-}
-
 // ---- when to ask -----------------------------------------------------------------------
 
 /** `nearbyCertAsked:<profileId>`: when this person last had an answer, and their membership then in each organization. */
@@ -428,7 +440,7 @@ export interface AskFacts {
   languageWithoutKey: boolean;
 }
 
-export type AskReason = 'first' | 'day' | 'membership' | 'revoked' | 'noChain' | 'language';
+type AskReason = 'first' | 'day' | 'membership' | 'revoked' | 'noChain' | 'language';
 
 /**
  * Whether to ask for a certificate now, and why (5.12): only while an organization of theirs
@@ -464,17 +476,22 @@ export function languagesToName(held: FindKeys, orgId: string, opened: readonly 
 export type HoldChoice = { hold: true } | { hold: false; reviewWindow: number };
 
 /** Open-for-review passages a phone with the row off takes, as a starting guess (5.6). */
-export const REVIEW_WINDOW = 5;
+const REVIEW_WINDOW = 5;
 
-/** With nothing pressed, a phone holds teammates' recordings, unless it wears a disguise (Carl's answer 14). */
-export function holdByDefault(worn: boolean): boolean {
+/**
+ * Whether this phone holds teammates' recordings: always, unless it wears a cover
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md). There is no row to turn it off: the Share nearby switch
+ * is that choice, since a phone that shares holds its teammates' work. A phone with a cover still shares after a press
+ * (decision 231) and holds what it needs, as decision 227 chose by default for it. A `nearbyHold` pressed before is no
+ * longer read (decision 227, superseded in part).
+ */
+export function holdsTeammates(worn: boolean): boolean {
   return !worn;
 }
 
-/** `nearbyHold` as pressed, or the default: a pressed choice stays, whatever the disguise does later. */
-export function holdChoiceOf(pressed: string | null | undefined, worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
-  const hold = pressed === 'true' ? true : pressed === 'false' ? false : holdByDefault(worn);
-  return hold ? { hold: true } : { hold: false, reviewWindow };
+/** What a language's nearby files hold by (`holdsTeammates`): under a cover, its needed files and a few passages open for review, no backups. */
+export function holdChoiceOf(worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
+  return holdsTeammates(worn) ? { hold: true } : { hold: false, reviewWindow };
 }
 
 // ---- whether the radios may run (docs/nearby-sync-plan.md 5.8) ----------------------------
@@ -504,9 +521,9 @@ export function radiosMayRun(g: RadiosGate): boolean {
 
 /** What the quiet mode's gate reads. `worn` comes from `useAppCovered`, so this file names no cover. */
 export interface OpenGate {
-  /** The organization has `nearby_open` and `nearby` on, as the phone last heard. */
+  /** The organization has `nearby` on, as the phone last heard. */
   feature: boolean;
-  /** The person has not turned "Share while LangQuest is open" off. */
+  /** The Share nearby switch is on. */
   switchOn: boolean;
   /** Every permission Share nearby needs was already granted: the mode never asks. */
   granted: boolean;
@@ -520,7 +537,10 @@ export interface OpenGate {
   locked: boolean;
   /** LangQuest is in front with the screen on (`AppState` is `active`). */
   active: boolean;
-  /** The language is offline; unknown is not offline. */
+  /**
+   * The language is offline (unknown is not offline), or the room already running may go on a
+   * while online (`offlineForSharing`): a moment of signal at a meetup does not cut a session.
+   */
   offline: boolean;
   /**
    * Recording or playing with no room running: the mode waits to start. A room already running is
@@ -538,6 +558,37 @@ export interface OpenGate {
 /** Whether the radios run quietly for the open language now. Every start asks it again after each await. */
 export function openMayRun(g: OpenGate): boolean {
   return g.feature && g.switchOn && g.granted && g.radiosOn && g.offered && !g.worn && !g.locked && g.active && g.offline && !g.busy && !g.screenOpen && !g.resting && g.ready;
+}
+
+/**
+ * How long a room already running goes on after the language comes online: a phone with one bar
+ * of signal at a meetup flips between online and offline, and a session under way finishes
+ * whatever the time (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Online nothing
+ * new starts: the switch shares only while the phone has no internet.
+ */
+export const NEARBY_ONLINE_GRACE_MS = 60_000;
+
+/**
+ * Whether the quiet room's radio timing carries on from one run to the next (2026-11-30,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md as amended): while the switch stays on
+ * and the language offline, a run stopped because LangQuest went to the background, the screen
+ * locked, a screen took the radios or a rest began leaves its timing for the next, so a person who
+ * flips in and out of the app does not scan all the time each time they come back. The switch
+ * turned off, or the language online (by its own reading, not the minute's grace), drops it, so
+ * turning the switch on or losing the internet begins a meetup.
+ */
+export function timingCarriesOn(f: { switchOn: boolean; offline: boolean }): boolean {
+  return f.switchOn && f.offline;
+}
+
+/**
+ * Whether the quiet room's gate reads the language as offline (`OpenGate.offline`): while it is,
+ * and online only for a room already running, during a session or within
+ * `NEARBY_ONLINE_GRACE_MS` of coming online. `onlineForMs` is null while offline.
+ */
+export function offlineForSharing(f: { running: boolean; session: boolean; onlineForMs: number | null }): boolean {
+  if (f.onlineForMs === null) return true;
+  return f.running && (f.session || f.onlineForMs < NEARBY_ONLINE_GRACE_MS);
 }
 
 /**

@@ -7,6 +7,7 @@ import type { OrgHandle } from '../sync/useOrg';
 import { useSyncStatus } from '../sync/useSyncStatus';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { flushOutbox, loadDocs } from './docStore';
+import { uploadRefusal } from './failureModel';
 import { behindLibrary } from './model';
 
 /**
@@ -67,7 +68,9 @@ export function useLibraryUpload(orgId: string, pulled: boolean): void {
   useEffect(() => {
     if (!pulled) return;
     void flushOutbox(orgId).catch((e: unknown) => {
-      if (e instanceof Error && /network|fetch/i.test(e.message)) noteExpected('library upload', e);
+      // Offline or refused is expected (failureModel.ts); anything else is a fault, as on publishing.
+      const refused = uploadRefusal(e);
+      if (refused) noteExpected('library upload', e, refused);
       else reportError('library upload', e);
     });
   }, [orgId, pulled, orgPending]);

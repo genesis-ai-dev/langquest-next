@@ -136,7 +136,7 @@ describe('nearby sync, last 7 days', () => {
   it('counts organizations, phones, how often Share nearby ran and synced with a teammate, and marks only what wants a look', () => {
     const v = logic.nearbyView(week)!;
     expect(v.map((f) => [f.n, f.label, Boolean(f.warn)])).toEqual([
-      [2, 'organizations with nearby, 1 sharing while open', false], [4, 'phones used it', false],
+      [2, 'organizations with nearby', false], [4, 'phones used it', false],
       [4, 'times Share nearby ran, 75% synced with a teammate', false], [10, 'times it ran while open, 40% synced with a teammate', false],
       [2, 'sessions did not finish', false], [2, 'teammates turned away past the two weeks', true],
       [0, 'revoked phones turned away', false], [0, 'carried events refused', false]

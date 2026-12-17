@@ -3,11 +3,14 @@ import { emptyOrgState, type EventPayloads, type OrgEventType, type OrgState } f
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore } from '../storage/store';
+import { keepSaves } from '../storage/savesBeforeRestart';
 import { trackSync } from './syncActivity';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
+import { lastHeardAt } from '../server/sessionSafeFetch';
 import { serverTransport } from './serverTransport';
 import { diagnostics, flushDiagnostics } from '../diagnostics/diagnostics';
+import { noteExpected, reportError } from '../diagnostics/report';
 import { watchLocalStore } from './storeProbe';
 import { StatusStore, type OrgStatusStore } from './syncStatusStore';
 
@@ -40,7 +43,7 @@ export interface OrgHandle {
   client: () => SyncClient<OrgState> | null;
 }
 
-const NOTHING_YET: OrgStatus = { pending: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
+const NOTHING_YET: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
 
 /**
  * The organization stream on this device (decision 63): roles,
@@ -54,7 +57,10 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const sessionRef = useRef<OrgSession | null>(null);
   const [state, setState] = useState<OrgState | null>(null);
   const [status, setStatus] = useState<OrgStatus>(NOTHING_YET);
-  const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0 }), []);
+  const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0, work: 0 }), []);
+  // A stream that would not open (the store, the device id) goes to the error boundary with its id,
+  // rather than "Opening the organization" for ever with nothing said.
+  const [openFailed, setOpenFailed] = useState<Error | null>(null);
 
   // Back on screen or back online: sync now rather than at the end of a backoff.
   useEffect(() => onWake(() => sessionRef.current?.wake()), []);
@@ -65,12 +71,13 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     if (!orgId) {
       setState(emptyOrgState());
       setStatus({ ...NOTHING_YET, settled: true });
-      syncStatus.set({ pending: 0 });
+      syncStatus.set({ pending: 0, work: 0 });
       return;
     }
     let cancelled = false;
     let opened: OrgSession | null = null;
     let stop = () => {};
+    let stopSaves = () => {};
     watchLocalStore();
     (async () => {
       const store = await getStore();
@@ -78,7 +85,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
       const session = await OrgSession.open({
         orgId, actorId, deviceId, store,
         transport: serverTransport(),
-        client: { newId: () => Crypto.randomUUID(), diag: diagnostics },
+        client: { newId: () => Crypto.randomUUID(), diag: diagnostics, heardAt: lastHeardAt },
         aroundSync: trackSync,
         // A phone that never opens a language still delivers its diagnostics.
         onSettled: () => { void flushDiagnostics().catch(() => {}); }
@@ -86,18 +93,26 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
       if (cancelled) { session.close(); return; }
       opened = session;
       sessionRef.current = session;
+      // The app's own restarts wait for the organization's writes too (LAN-458).
+      stopSaves = keepSaves(session.client);
       // A new object on every change to the fold; its fields are the fold's own (OrgHandle.state).
       stop = session.subscribe((what) => {
         if (what === 'state') setState({ ...session.state });
         const now = session.status;
         setStatus((prev) => (prev.live === now.live && prev.pulled === now.pulled && prev.settled === now.settled && prev.membershipEpoch === now.membershipEpoch ? prev : now));
-        syncStatus.set({ pending: now.pending });
+        syncStatus.set({ pending: now.pending, work: now.work });
       });
       session.start();
-    })();
+    })().catch((e: unknown) => {
+      // Left meanwhile (a sign-out closing the store, another organization): nothing waits on it.
+      if (cancelled) { noteExpected('open organization stream', e); return; }
+      reportError('open organization stream', e);
+      setOpenFailed(e instanceof Error ? e : new Error('open organization stream failed'));
+    });
     return () => {
       cancelled = true;
       stop();
+      stopSaves();
       opened?.close();
       sessionRef.current = null;
     };
@@ -110,8 +125,11 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);
   const { live, pulled, settled, membershipEpoch } = status;
-  return useMemo(
+  const handle = useMemo(
     () => ({ state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client }),
     [state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client]
   );
+  // To the nearest error boundary, which says so with an id to read to support.
+  if (openFailed) throw openFailed;
+  return handle;
 }

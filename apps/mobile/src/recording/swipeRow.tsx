@@ -18,7 +18,7 @@ import { C, radius } from '../ui/theme';
 import { alwaysLtr } from '../ui/alwaysLtr';
 
 /** How far an open row stands aside: the bin's width. */
-export const BIN = 72;
+const BIN = 72;
 /** Past this, a let-go row stays open on its bin. */
 const OPENS = 40;
 /** The swipe starts once a finger has gone this far sideways, and further sideways than up or down. */

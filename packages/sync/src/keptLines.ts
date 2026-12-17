@@ -1,5 +1,5 @@
 import {
-  derivePassage, eventPassage, indexesOf, languageLines, passageInMemory, passageLine, stateRevision, withoutParts,
+  derivePassage, eventPassage, indexesOf, languageLines, LINES_VERSION, passageInMemory, passageLine, stateRevision, withoutParts,
   type AnyEvent, type LanguageState, type PassageLine, type PassageLines, type PassageOf
 } from '@langquest-next/core';
 import { KeptLanguage, LINE, PART_KINDS, RECORD_KINDS } from './keptLanguage';
@@ -10,7 +10,7 @@ const LINES_PER_BATCH = 25;
 
 /** What is still to work out, kept beside the checkpoint so a pruned log never leaves a line behind. */
 interface Owed {
-  /** The build and settings the kept lines were worked out under (`KeptLines.stamp`); absent when no line was ever kept. */
+  /** The `LINES_VERSION` and settings the kept lines were worked out under (`KeptLines.stamp`); absent when no line was ever kept. */
   settings?: string;
   /** Every line is owed (no lines yet, or the settings changed). */
   all: boolean;
@@ -28,7 +28,8 @@ interface Owed {
  * from that passage's rows and memory, so it cannot disagree with the
  * passage's screen. An event marks its passage's line owed; a change to
  * the flow, its kinds or the teams marks every line owed, and so does a new
- * build of the app, whose code may read a passage differently. What is owed is
+ * `LINES_VERSION`, whose code reads a passage differently: an update that
+ * leaves it alone opens on the lines the phone has. What is owed is
  * written beside each checkpoint, since the checkpoint prunes the events
  * that would otherwise say so after a restart.
  */
@@ -53,15 +54,15 @@ export class KeptLines {
     /** Writes go through the sync client's single writer. */
     private readonly commit: (batch: WriteBatch) => Promise<void>,
     private readonly live: () => LanguageState,
-    /** The app's build: lines kept by another build are all owed. */
-    private readonly appBuild = ''
+    /** A name for this launch, in development only: lines kept by another are all owed, so changed code is seen at once. */
+    private readonly launch = ''
   ) {
     this.current = this.makeView();
   }
 
-  /** What every line was worked out under: this build, and the settings every line depends on. */
+  /** What every line was worked out under: the code's `LINES_VERSION`, and the settings every line depends on. */
   private stamp(state: LanguageState): string {
-    return `${this.appBuild}|${settingsStamp(state)}`;
+    return `${LINES_VERSION}${this.launch}|${settingsStamp(state)}`;
   }
 
   /** The key the owed lines are kept under, beside the checkpoint. */
@@ -121,12 +122,13 @@ export class KeptLines {
   /**
    * A first download from the server's cut (decisions.md 147): its lines
    * are every passage's until that passage's rows arrive. Answers what is
-   * written beside the checkpoint: nothing owed, under the shared part's
-   * settings, so a later change to them owes every filled passage's line.
+   * written beside the checkpoint and those lines: nothing owed, under the
+   * shared part's settings, so a later change to them owes every filled
+   * passage's line. Memory keeps the lines it has until `open` reads these
+   * back after that commit: taken first, a failed write left the lists
+   * reading the server's lines over the phone's own work.
    */
-  adopt(lines: readonly PassageLine[], shared: LanguageState): Record<string, string> {
-    this.lines.clear();
-    for (const l of lines) this.lines.set(l.unitId, l);
+  adopt(shared: LanguageState): Record<string, string> {
     this.dirty.clear();
     this.unplaced = [];
     this.all = false;
@@ -188,17 +190,20 @@ export class KeptLines {
     const live = this.live();
     const stamp = this.stamp(live);
     let units: string[];
-    if (this.all || stamp !== this.settings) {
+    const every = this.all || stamp !== this.settings;
+    if (every) {
+      const all = new Set([...this.lines.keys(), ...await this.store.keptUnits(this.orgId, this.streamId, PART_KINDS), ...languageLines(live).worked()]);
       this.all = false;
       this.dirty.clear();
       this.unplaced = [];
-      const every = new Set([...this.lines.keys(), ...await this.store.keptUnits(this.orgId, this.streamId, PART_KINDS), ...languageLines(live).worked()]);
       // A passage not filled in keeps the server's line: what the phone holds of it is only part of its record.
-      units = [...every].filter((u) => this.kept.isFilled(u));
+      units = [...all].filter((u) => this.kept.isFilled(u));
     } else {
       const unplaced = this.unplaced;
       this.unplaced = [];
-      for (const u of await this.kept.passagesOf(live, unplaced)) this.dirty.add(u);
+      // Owed again when finding their passages on disk fails, as after a failed write below.
+      const placed = await this.kept.passagesOf(live, unplaced).catch((err: unknown) => { this.unplaced.push(...unplaced); throw err; });
+      for (const u of placed) this.dirty.add(u);
       units = [...this.dirty].filter((u) => this.kept.isFilled(u));
       this.kept.want([...this.dirty].filter((u) => !this.kept.isFilled(u)));
       this.dirty.clear();
@@ -209,23 +214,27 @@ export class KeptLines {
       const whole = languageLines(live);
       const fresh = await this.work(live, units.filter((u) => !this.kept.isWhole(u)), this.streamId);
       for (const u of units) if (this.kept.isWhole(u)) fresh.set(u, whole.get(u));
-      const rows: KeptRecord[] = [];
-      let changed = false;
+      // Held aside until the write lands: a line set in memory before a failed write
+      // matched on the next try, so its row was skipped and the disk kept the old line.
+      const next = new Map<string, PassageLine>();
       for (const [u, line] of fresh) {
         const was = this.lines.get(u);
         if (was && JSON.stringify(was) === JSON.stringify(line)) continue;
-        this.lines.set(u, line);
-        rows.push(lineRow(line));
-        changed = true;
+        next.set(u, line);
       }
+      const rows = [...next.values()].map(lineRow);
       this.settings = stamp;
       for (const u of units) this.inFlight.delete(u);
       await this.commit({ meta: this.owed(), ...(rows.length ? { kept: { orgId: this.orgId, streamId: this.streamId, upsert: rows } } : {}) });
+      for (const [u, line] of next) this.lines.set(u, line);
+      const changed = next.size > 0;
       if (changed || settingsStamp(live) !== this.defaults.settings) this.current = this.makeView();
       return changed;
     } catch (err) {
-      // Owed again; the next change tries once more.
+      // Owed again; the next change tries once more. A run over every line cleared what else was
+      // owed (passages not placed yet among them), so every line is owed again.
       for (const u of units) { this.inFlight.delete(u); this.dirty.add(u); }
+      if (every) this.all = true;
       throw err;
     }
   }
@@ -256,7 +265,11 @@ export class KeptLines {
     return out;
   }
 
-  /** Lines for a fresh snapshot, written under the stream its rows wait in until its checkpoint switches them in. */
+  /**
+   * Lines for a fresh snapshot, written under the stream its rows wait in until its checkpoint switches them in.
+   * Memory keeps the lines it has until `open` reads these back after the switch: let go of first, a switch that
+   * failed to write left every list reading each passage as having nothing on its record.
+   */
   async build(lite: LanguageState, streamId: string): Promise<Record<string, string>> {
     const units = await this.store.keptUnits(this.orgId, streamId, PART_KINDS);
     const rows: KeptRecord[] = [];
@@ -269,7 +282,6 @@ export class KeptLines {
     }
     // What the switch writes beside the checkpoint: nothing owed.
     const owed: Owed = { settings: this.stamp(lite), all: false, dirty: [], unplaced: [] };
-    this.lines.clear();
     this.dirty.clear();
     this.unplaced = [];
     this.all = false;
@@ -315,7 +327,7 @@ export function lineRow(line: PassageLine): KeptRecord {
  * and kinds, which steps take shared links, and the review teams. A change
  * here owes every line.
  */
-export function settingsStamp(state: LanguageState): string {
+function settingsStamp(state: LanguageState): string {
   const revision = stateRevision(state);
   const hit = stamps.get(state);
   if (hit && hit.revision === revision) return hit.stamp;

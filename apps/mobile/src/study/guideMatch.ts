@@ -6,11 +6,11 @@
 // so guides numbered in English land on passages a team numbers another way.
 // Pure: documents in, a choice out.
 import {
-  libraryUnitRange, mediaFileOf, parseRef, sharedVerses, studyEntriesFor, unitPrefixFor, usfmOf, versesInChapter,
+  materialReach, mediaFileOf, passageVerseRange, studyEntriesFor,
   type CollectionDoc, type LibraryDoc, type MediaFileKind, type MediaRef, type LanguageState, type StudyDoc, type StudyDoc2, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import type { GlossaryEntry, GuideOrigin, StudyFile, StudyGuide, StudyMediaKind } from './guides';
-import { unitRange } from './range';
+import { sameLanguage } from '../reference/languageCodesModel';
 
 /** A document that may hold guides: an item this organization has, or one another shares. `key` names it in guide ids. */
 export interface GuideSource {
@@ -46,7 +46,7 @@ const secondsFor = (text: string) => Math.max(30, Math.round(text.length / 15));
  */
 export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phone?: boolean; origin?: GuideOrigin } = {}): StudyGuide {
   const phone = opts.phone ?? false;
-  const common = { id, pattern: doc.pattern, about: doc.about, source: doc.source, passage: doc.title, ...(opts.origin ? { origin: opts.origin } : {}) };
+  const common = { id, pattern: doc.pattern, about: doc.about, source: doc.source, passage: doc.title, ...(doc.language ? { language: doc.language } : {}), ...(opts.origin ? { origin: opts.origin } : {}) };
   if (doc.format === 'study@1') {
     return {
       ...common,
@@ -78,9 +78,13 @@ export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phon
         media: r.media.map((m) => {
           const file = mediaFile(m.file, fileKindOf(m.kind), phone);
           const noPhoneCopy = m.kind === 'video' && !!m.file.hash && !m.file.lowHash;
+          // A film's still picture, length and phone copy's size (FIA's films name these beside their address).
+          const film = m.kind === 'video'
+            ? { ...(m.file.poster ? { poster: m.file.poster } : {}), ...(m.file.seconds ? { seconds: m.file.seconds } : {}), ...(m.file.lowBytes ? { bytes: m.file.lowBytes } : {}) }
+            : {};
           return {
             id: m.id, kind: m.kind, title: m.title, caption: m.caption,
-            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {})
+            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {}), ...film
           };
         })
       } : {})
@@ -98,48 +102,25 @@ export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phon
 /** A guide id from where it lives; never ':' (study mark keys are ':'-separated). */
 const guideId = (source: string, ref: string) => `${source}~${ref}`.replace(/[:\s]/g, '.');
 
-/** The passage's verses and the versification they are in (null when its template names none). */
+/** The passage's verses and the versification they are in (null when its template names none, or for an older unit, read from its label). */
 export function passageVerses(state: LanguageState, unitId: string, get: Get): { range: VerseRange; versification: VersificationDoc | null } | null {
   const sel = state.template?.value;
   const template = sel?.docHash ? (get(sel.docHash) as TemplateDoc | null) : null;
   const v11n = template?.bible ? (get(template.bible.versification) as VersificationDoc | null) : null;
-  const lib = libraryUnitRange(unitId, v11n ? (b, c) => versesInChapter(v11n, b, c) : undefined);
-  if (lib) return { range: lib, versification: v11n };
-  // Older units: verses from the label (range.ts), the book as a USFM code.
-  const old = unitRange(state, unitId);
-  if (!old) return null;
-  return { range: { book: usfmOf(old.book), start: old.start, end: { chapter: old.end.chapter, verse: old.end.verse ?? 999 } }, versification: null };
-}
-
-/** Is this unit the template node a link names, or inside it? */
-function inNode(unitId: string, link: { template: string; node: string }): boolean {
-  const at = `${unitPrefixFor(link.template)}/${link.node}`;
-  return unitId === at || unitId.startsWith(`${at}.`);
+  return passageVerseRange(state, unitId, v11n);
 }
 
 /** Placed by template node: always a better match than any verse overlap. */
 const NODE_MATCH = 100_000;
 
 /**
- * How well a `study@2` guide fits a passage: verses shared through its ref
- * or verse links (in its versification, or the passage's when it names
- * none), or NODE_MATCH when one of its links names the passage's part of a
- * template. 0 when it does not apply.
+ * How well a `study@2` guide fits a passage (core `materialReach`): the
+ * verses it shares through its ref or verse links, or NODE_MATCH when one of
+ * its links names the passage's part of a template. 0 when it does not apply.
  */
 export function study2Fit(passage: { unitId?: string; range: VerseRange | null; versification: VersificationDoc | null }, doc: StudyDoc2, get: Get): number {
-  const own = doc.versification ? (get(doc.versification) as VersificationDoc | null) : null;
-  const overlap = (ref: string) => {
-    const v11n = own ?? passage.versification;
-    const r = parseRef(ref);
-    if (!passage.range || !v11n || !r) return 0;
-    return sharedVerses({ doc: passage.versification ?? v11n, range: passage.range }, { doc: v11n, range: r });
-  };
-  let best = doc.ref ? overlap(doc.ref) : 0;
-  for (const link of doc.links ?? []) {
-    if ('node' in link) { if (passage.unitId && inNode(passage.unitId, link)) return NODE_MATCH; continue; }
-    best = Math.max(best, overlap(link.ref));
-  }
-  return best;
+  const reach = materialReach(passage, doc, get);
+  return reach.node ? NODE_MATCH : reach.shared;
 }
 
 /**
@@ -155,10 +136,13 @@ export function bestGuide(
   passage: { unitId?: string; range: VerseRange | null; versification: VersificationDoc | null },
   groups: GuideSource[][],
   get: Get,
-  language = 'eng'
+  language: string | readonly string[] = 'eng'
 ): { id: string; hash: string; shared: number; source: GuideSource } | null {
-  type Pick = { id: string; hash: string; shared: number; mine: boolean; source: GuideSource };
-  const better = (a: Pick, b: Pick | null) => !b || (a.mine !== b.mine ? a.mine : a.shared > b.shared);
+  // The languages to prefer, first best (Caleb, 2026-12-08): a guide in an earlier one wins over one that covers more.
+  const prefs = typeof language === 'string' ? [language] : language;
+  const rankOf = (l: string | undefined) => { const i = prefs.findIndex((p) => sameLanguage(p, l)); return i < 0 ? prefs.length : i; };
+  type Pick = { id: string; hash: string; shared: number; mine: number; source: GuideSource };
+  const better = (a: Pick, b: Pick | null) => !b || (a.mine !== b.mine ? a.mine < b.mine : a.shared > b.shared);
   for (const group of groups) {
     let best: Pick | null = null;
     for (const s of group) {
@@ -168,18 +152,17 @@ export function bestGuide(
         const v11n = get(doc.versification) as VersificationDoc | null;
         if (!v11n || !passage.range) continue;
         const top = studyEntriesFor({ range: passage.range, versification: passage.versification ?? v11n }, { doc: doc as CollectionDoc, versification: v11n })[0];
-        const pick = top ? { id: guideId(s.key, top.entry.ref), hash: top.entry.doc, shared: top.shared, mine: (doc as CollectionDoc).language === language, source: s } : null;
+        const pick = top ? { id: guideId(s.key, top.entry.ref), hash: top.entry.doc, shared: top.shared, mine: rankOf((doc as CollectionDoc).language), source: s } : null;
         if (pick && better(pick, best)) best = pick;
       } else if (doc.format === 'study@1') {
-        const v11n = get(doc.versification) as VersificationDoc | null;
-        const r = parseRef(doc.ref);
-        if (!v11n || !r || !passage.range) continue;
-        const n = sharedVerses({ doc: passage.versification ?? v11n, range: passage.range }, { doc: v11n, range: r });
-        const pick = { id: guideId(s.key, doc.ref), hash: s.hash, shared: n, mine: doc.language === language, source: s };
+        // A study@1 guide is read in its own numbering: one not loaded yet waits for it.
+        if (!get(doc.versification)) continue;
+        const n = materialReach(passage, doc, get).shared;
+        const pick = { id: guideId(s.key, doc.ref), hash: s.hash, shared: n, mine: rankOf(doc.language), source: s };
         if (n > 0 && better(pick, best)) best = pick;
       } else if (doc.format === 'study@2') {
         const n = study2Fit(passage, doc, get);
-        const pick = { id: guideId(s.key, doc.ref ?? 'guide'), hash: s.hash, shared: n, mine: doc.language === language, source: s };
+        const pick = { id: guideId(s.key, doc.ref ?? 'guide'), hash: s.hash, shared: n, mine: rankOf(doc.language), source: s };
         if (n > 0 && better(pick, best)) best = pick;
       }
     }

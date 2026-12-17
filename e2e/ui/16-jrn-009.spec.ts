@@ -16,7 +16,7 @@ test('JRN-009 Organization admin switches to the organization where they transla
   await tab(page, 'me').click();
   await button(page, /^Switch Organization/).click();
   await button(page, w.org2Name).click();
-  // The blank "Opening your organization" view, then My Work.
+  // The "Opening your organization" spinner, then My Work.
   await expect(page.getByText('Opening your organization').or(page.getByLabel('Opening your organization')).first()).toBeAttached({ timeout: 10_000 }).catch(() => {});
   await expect(text(page, 'My Work')).toBeVisible({ timeout: 60_000 });
 

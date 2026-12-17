@@ -11,7 +11,7 @@ import { markTerms } from '../src/recording/workspaceModel';
 import {
   chosenItemIds, guideTermWord, keyWordList, listsReaching, ownTermId, ownWordOf, shortName, splitOwn, wordForms, wordOfTermId, wordsOnPassage, type KeyWordList
 } from '../src/keyTerms/listsModel';
-import { keyWordResults, linkedPassages, listChips, listWordOf, meaningParagraphs, plainMeaning, searchLists } from '../src/keyTerms/searchModel';
+import { keyWordResults, linkedPassages, listChips, listWordOf, meaningParagraphs, plainMeaning } from '../src/keyTerms/searchModel';
 import { helpCards } from '../src/reference/passagesModel';
 import { latestVoice, reviewCounts, reviewWords } from '../src/keyTerms/reviewWordsModel';
 
@@ -187,6 +187,7 @@ describe('a word’s meaning and links', () => {
   it('reads the full meaning without markdown', () => {
     expect(plainMeaning('God has [mercy](#t91) on **all** of __them__.')).toBe('God has mercy on all of them.');
     expect(plainMeaning(undefined)).toBe('');
+    expect(plainMeaning('## Definition:\n\nAaron was Moses’ older brother.')).toBe('Definition:\n\nAaron was Moses’ older brother.');
   });
 
   it('splits the full meaning into paragraphs, linking only the list’s own words', () => {
@@ -199,6 +200,15 @@ describe('a word’s meaning and links', () => {
     expect(meaningParagraphs('', ids)).toEqual([]);
   });
 
+  it('reads a heading of the meaning (unfoldingWord\'s "## Definition:") as a bold line, not its marks', () => {
+    const paras = meaningParagraphs('## Definition:\n\nAaron was Moses’ older brother.\n\n### **Translation** suggestions', new Set());
+    expect(paras).toEqual([
+      [{ type: 'bold', text: 'Definition:' }],
+      [{ type: 'text', text: 'Aaron was Moses’ older brother.' }],
+      [{ type: 'bold', text: 'Translation suggestions' }]
+    ]);
+  });
+
   it('counts the passages a word is linked to, and their books', () => {
     expect(linkedPassages(WORDS[0]!)).toEqual({ count: 2, books: ['LUK'] });
     expect(linkedPassages({ links: [{ ref: 'LUK 4:24' }, { ref: 'MAT 13:57' }, { template: 'fia', node: 'x' }] })).toEqual({ count: 3, books: ['LUK', 'MAT'] });
@@ -206,18 +216,7 @@ describe('a word’s meaning and links', () => {
   });
 });
 
-describe('searching the lists', () => {
-  it('finds by the word, then the short meaning, then the full meaning; words that start with it first', () => {
-    const got = searchLists([fia], 'proph');
-    expect(got.map((x) => [x.word.term, x.by])).toEqual([
-      ['prophecy', 'word'], ['prophesy', 'word'], ['prophet', 'word'], ['Elijah', 'gloss'], ['Isaiah', 'gloss'], ['Moses', 'meaning']
-    ]);
-    const lord = keyWordList('l', 'L', listDoc([w('a', 'landlord', ''), w('b', 'Lord', '')]))!;
-    expect(searchLists([lord], 'lord').map((x) => x.word.term)).toEqual(['Lord', 'landlord']);
-    expect(searchLists([fia], 'purify').map((x) => x.word.id)).toEqual(['t25']);
-    expect(searchLists([fia], '  ')).toEqual([]);
-  });
-
+describe('the lists', () => {
   it('names each list’s chip by its short name, or its full name when two share one', () => {
     expect(listChips([fia, teamList])).toEqual([{ id: 'fia-eng', label: 'FIA' }, { id: 'lib-words', label: 'Our team words' }]);
     expect(listChips([fia, french]).map((c) => c.label)).toEqual(['FIA key words (English)', 'Mots clés FIA (français)']);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceDoc, TimingDoc, UsedReference } from '@langquest-next/core';
 import { BibleBrainClient, BibleError, CACHE_PREFIX, type BibleDetail, type JsonCache } from '../src/sources/bibleBrain';
 import {
-  bibleNotOnDevice, chipMarks, emptyBibleText, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
+  bibleNotOnDevice, biblesByEveryCode, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
   unitCoordinates, usedItems, type SourceOption
 } from '../src/sources/model';
 
@@ -130,7 +130,35 @@ describe('version chips', () => {
     expect(chipMarks({ text: true, audio: true, offlineAllowed: true, textOnPhone: true, audioOnPhone: true })).toEqual(['offline ✓']);
     expect(chipMarks({ text: true, audio: true, offlineAllowed: false, textOnPhone: true, audioOnPhone: false })).toEqual(['audio streams']);
     expect(chipMarks({ text: true, audio: true, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['needs connection']);
-    expect(chipMarks({ text: false, audio: false, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['no audio', 'needs connection']);
+    // A Bible with nothing for the passage's book (a New Testament Bible on Exodus, LAN-381): a connection gives nothing more.
+    expect(chipMarks({ text: false, audio: false, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['nothing for this passage']);
+  });
+
+  it('say what each Bible holds, by testament, so a New Testament Bible is not chosen for Exodus (LAN-381)', () => {
+    expect(mediaLine({ text: {}, audio: { NT: 'SWAHNVN2DA' } })).toBe('Audio only · New Testament only');
+    expect(mediaLine({ text: {}, audio: { OT: 'SWHBTKO1DA' } })).toBe('Audio only · Old Testament only');
+    expect(mediaLine({ text: { OT: true, NT: true }, audio: { OT: true, NT: true } })).toBe('Text and audio · whole Bible');
+    expect(mediaLine({ text: { OT: true, NT: true }, audio: { NT: true } })).toBe('Text · whole Bible. Audio · New Testament only');
+    expect(mediaLine({ text: { NT: true }, audio: {} })).toBe('Text only · New Testament only');
+    expect(mediaLine({ text: {}, audio: {} })).toBe('Nothing to read or hear yet');
+  });
+
+  it("merge one language's lists under each of its codes, each Bible once", () => {
+    const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
+    expect(mergeBibles([[], [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')], [b('SWHSUV', 'swh')]]).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+  });
+
+  it("ask for a language's Bibles under each of its codes, so Swahili written swa finds the swh Bibles (LAN-398)", async () => {
+    const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
+    const held: Record<string, ReturnType<typeof b>[]> = { swa: [], swh: [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')] };
+    const asked: string[] = [];
+    const ask = (code: string) => { asked.push(code); return Promise.resolve(held[code] ?? []); };
+    expect((await biblesByEveryCode('swa', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    expect(asked).toEqual(['swa', 'swh']);
+    expect((await biblesByEveryCode('SWH', ask)).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    asked.length = 0;
+    expect(await biblesByEveryCode('eng', ask)).toEqual([]);
+    expect(asked).toEqual(['eng']);
   });
 
   it('put recommended sources first, one per item', () => {
@@ -138,6 +166,17 @@ describe('version chips', () => {
       ({ itemId, from, abbreviation, name: abbreviation, kind: 'library', language: 'eng' });
     const ordered = orderOptions([o('mine1', 'mine', 'AAA'), o('bsb', 'organization', 'BSB'), o('lang', 'language', 'ZZZ'), o('bsb', 'mine', 'BSB'), o('b', 'builtin', 'WEB')]);
     expect(ordered.map((x) => `${x.itemId}:${x.from}`)).toEqual(['lang:language', 'bsb:organization', 'mine1:mine', 'b:builtin']);
+  });
+
+  it('offer a team that chose no Bible LangQuest’s own shared ones first, then Bible Aquifer’s, a whole Bible before a few books', () => {
+    const o = (itemId: string, from: SourceOption['from'], abbreviation: string, books: number): SourceOption =>
+      ({ itemId, from, abbreviation, name: abbreviation, kind: 'library', language: 'hin', doc: { books: Array.from({ length: books }, () => ({ book: 'GEN', doc: 'h' })) } as unknown as SourceOption['doc'] });
+    const ordered = orderOptions([
+      o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'shared', 'GLTH', 29), o('sub.langquest.aquifer-bible.hin.indianrevisedversion', 'shared', 'IRV', 66),
+      o('sub.langquest.langquest.source.hinohc', 'shared', 'OHCV', 66), o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'language', 'GLTH', 29)
+    ]);
+    expect(ordered.map((x) => x.abbreviation)).toEqual(['GLTH', 'OHCV', 'IRV']);
+    expect(ordered[0]!.from).toBe('language');
   });
 
   it('read filesets by testament: New Testament audio only means no audio for Genesis', () => {
@@ -235,6 +274,40 @@ describe('BibleBrainClient', () => {
     // Offline later still: the last answer.
     now = 50 * 60 * 60 * 1000;
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
+  });
+
+  it('asks again a week after a chapter had no verse timings, since the batch run may have made some', async () => {
+    let now = 0;
+    const cache = memoryCache();
+    const none = fakeWorker({ 'timestamps/X/MRK/1': { status: 404, body: { error: 'none' } } });
+    expect(await new BibleBrainClient(server(none.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    const rows = [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 3.2 }];
+    const timed = fakeWorker({ 'timestamps/X/MRK/1': { status: 200, body: { rows } } });
+    // Within the week: "none" as kept, no request.
+    now = 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    expect(timed.calls).toHaveLength(0);
+    // Offline a week later: still none, no error.
+    now = 8 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toBeNull();
+    // Connected: the new timings, kept for good.
+    expect(await new BibleBrainClient(server(timed.f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
+    now = 100 * 24 * 60 * 60 * 1000;
+    expect(await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).timestamps('X', 'MRK', 1)).toEqual(rows);
+  });
+
+  it('a body that stops coming is no connection, not a bad answer', async () => {
+    // The app's time limit stops a body that stops coming (`answerWithin`) with "Network request failed".
+    const f = (async () => {
+      const res = new Response('{}', { status: 200 });
+      Object.defineProperty(res, 'json', { value: () => Promise.reject(new TypeError('Network request failed: no answer in time')) });
+      return res;
+    }) as unknown as typeof fetch;
+    const c = new BibleBrainClient(server(f), memoryCache());
+    await expect(c.audio('ENGWEBN2DA', 'ACT', 20, { offline: true })).rejects.toMatchObject({ kind: 'offline' });
+    // A body that is not JSON is still a bad answer.
+    const notJson = (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch;
+    await expect(new BibleBrainClient(server(notJson), memoryCache()).audio('ENGWEBN2DA', 'ACT', 20)).rejects.toMatchObject({ kind: 'failed' });
   });
 
   it('never asks without a session, and asks for an offline audio link explicitly', async () => {

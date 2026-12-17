@@ -6,7 +6,7 @@ import {
 import { handleApi, type ApiDeps } from '../worker/api';
 import type { RpcAnswer } from '../worker/nearby';
 import { subtleSha256, subtleVerify } from '../worker/nearbyKeys';
-import { accountFromChain, checkJoinChain, handleJoin, JOIN_PATH, refusalStatus, type CheckedJoin, type JoinDeps } from '../worker/nearbyJoin';
+import { accountFromChain, checkJoinChain, handleJoin, JOIN_PATH, type CheckedJoin, type JoinDeps } from '../worker/nearbyJoin';
 import { routeClass } from '../worker/requestTally';
 import { CHAIN, CHAIN_INVITER_KEY, CHAIN_MADE, CHAIN_MADE_AT, CHAIN_ROOT_KEY, NEWCOMER_ID, NEWCOMER_SALT, PROFILE, PUBLIC_KEY } from '../../../packages/core/test/nearbyVectors';
 
@@ -403,10 +403,5 @@ describe('accountFromChain and the chain it takes', () => {
     });
     expect(await accountFromChain((checked as { checked: CheckedJoin }).checked, deps, { relay: true })).toMatchObject({ kind: 'in' });
     expect(fns(w)).toEqual(['state']);
-  });
-
-  it('reads each refusal as the word the app knows', () => {
-    expect(['pass expired', 'invite expired', 'pass already used', 'invite already used', 'joining offline is off for this organization', 'invite not found', 'pass role retired']
-      .map(refusalStatus)).toEqual(['expired', 'expired', 'used', 'used', 'off', 'not_found', 'retired']);
   });
 });

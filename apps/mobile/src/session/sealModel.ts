@@ -38,7 +38,7 @@ export type Random = (n: number) => Uint8Array;
  * patterns fall in any case; what holds them is the Keychain or Keystore
  * and the waits after wrong guesses. Stored per wrap, so it can change.
  */
-export const ITERATIONS = 10_000;
+const ITERATIONS = 10_000;
 
 export function newDataKey(random: Random): string {
   return bytesToHex(random(32));

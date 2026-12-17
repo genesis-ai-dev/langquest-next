@@ -8,10 +8,10 @@ import {
 } from '@langquest-next/core';
 import { coverage, coverageSummary, itemReaches } from '../src/reference/coverage';
 import {
-  biblebrainItemId, orgLevelCan, recActions, recLabel, recState, recUndo, recWrite, sourceFacts,
+  biblebrainItemId, orgLevelCan, recActions, recLabel, recState, recWrite, sourceFacts,
   sourceFromBible, sourceSummary, testamentLines, timingsNeeded, type Level
 } from '../src/reference/model';
-import { timingPublication, type TimingResultRow } from '@langquest-next/core';
+import { timingPublication, USFM_BOOKS, type TimingResultRow } from '@langquest-next/core';
 import { guideOffer, offeredGuideSources } from '../src/reference/offered';
 import type { BibleDetail } from '../src/sources/bibleBrain';
 
@@ -65,12 +65,10 @@ describe('recommendations at a level', () => {
     expect([recLabel(o, atOrg), recActions(o, atOrg)[0]!.id]).toEqual(['Recommended', 'stop']);
   });
 
-  it('writes the org event at the organization and the language event in a language, and undoes to what was there', () => {
+  it('writes the org event at the organization and the language event in a language', () => {
     expect(recWrite(atOrg, 'web', 'recommend')).toEqual({ to: 'org', type: 'v1.ReferenceRecommended', payload: { itemId: 'web', recommended: true } });
     expect(recWrite(atLane, 'bsb', 'hide')).toEqual({ to: 'language', languageId: 'L1', type: 'v1.ReferenceSet', payload: { itemId: 'bsb', state: 'hidden' } });
     expect(recWrite(atLane, 'fia', 'inherit').payload).toEqual({ itemId: 'fia', state: 'inherit' });
-    expect(recUndo(recState(orgState.recommendations, language, atLane, 'fia'), atLane, 'fia').payload).toEqual({ itemId: 'fia', state: 'hidden' });
-    expect(recUndo(recState(orgState.recommendations, language, atOrg, 'web'), atOrg, 'web').payload).toEqual({ itemId: 'web', recommended: false });
   });
 
   it('counts only organization-wide memberships for organization recommendations', () => {
@@ -115,9 +113,16 @@ describe('a Bible Brain Bible as a source', () => {
     const doc = sourceFromBible(detail, ENG);
     const facts = sourceFacts(doc, () => null, detail);
     expect(testamentLines(facts).map((l) => `${l.testament}: ${l.line}`)).toEqual([
-      'OT: Text only, no audio', 'NT: Text and audio · no verse timings'
+      'OT: Text only, no audio · 1 book', 'NT: Text and audio · 2 books · no verse timings'
     ]);
-    expect(sourceSummary(facts)).toBe('Text whole Bible · audio NT · no timings · offline');
+    // Three books are not the whole Bible.
+    expect(sourceSummary(facts)).toBe('Text OT NT · 3 books · audio NT · no timings · offline');
+    const whole = sourceFromBible({ ...detail, books: USFM_BOOKS.slice(0, 66).map((book, i) => ({ book, name: book, chapters: 1, testament: i < 39 ? 'OT' : 'NT' })) }, ENG);
+    expect(sourceSummary(sourceFacts(whole, () => null, detail))).toMatch(/^Text whole Bible · audio NT · /);
+    // A licence the credit already names shows once; one it does not name shows on its own line.
+    expect(facts.copyright).toEqual(['© Alliance biblique', '℗ Hosanna']);
+    expect(sourceFacts({ ...doc, copyright: { text: '© 2019 BCS, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0' }, () => null, detail).copyright).toEqual(['© 2019 BCS, CC BY-SA 4.0']);
+    expect(sourceFacts({ ...doc, license: 'CC BY 4.0' }, () => null, detail).copyright).toEqual(['© Alliance biblique', '℗ Hosanna', 'CC BY 4.0']);
     const need = timingsNeeded(doc, facts, detail);
     expect(need.requests).toEqual([{ testament: 'NT', bibleId: 'FRNPDC', audioFileset: 'FRNPDCN1DA', textFileset: 'FRNPDCN_ET', books: ['MAT', 'MRK'] }]);
     expect(need.reason).toBeNull();

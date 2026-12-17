@@ -1,6 +1,7 @@
 import { diagConnection, withDiag, type Query } from '../db';
 import { getJson, ok, type Alert, type Section } from '../section';
 import { expoSection } from './expo';
+import { githubHeaders, githubRepoUrl } from './githubApi';
 
 /**
  * Release health (docs/ops-dashboard-plan.md 5.7): one 14-day timeline of
@@ -12,7 +13,7 @@ import { expoSection } from './expo';
  */
 
 /** `pr` and `title` are a merge commit's pull request and that pull request's title, when GitHub wrote them in the commit ("Merge pull request #504 from …", then the title; or "Title (#504)"). */
-export interface TimelineEvent { at: string; kind: 'merge' | 'deploy' | 'update'; text: string; pr?: number; title?: string }
+interface TimelineEvent { at: string; kind: 'merge' | 'deploy' | 'update'; text: string; pr?: number; title?: string }
 
 /** The pull request a commit on main merged, from its message, or nothing when the message names none. */
 export function mergedPull(message: string): { pr: number; title: string } | null {
@@ -35,7 +36,7 @@ type Env = {
   ADMIN_CLOUDFLARE_TOKEN?: string; CLOUDFLARE_ACCOUNT_ID: string; CLOUDFLARE_WORKERS: string; ADMIN_EXPO_TOKEN?: string; EXPO_PROJECT_ID: string;
 };
 
-export const ERRORS_BY_DAY_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
+const ERRORS_BY_DAY_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by x.day), '[]'::jsonb) as v from (
   select to_char(date_trunc('day', received_at), 'YYYY-MM-DD') as day, count(*) as errors,
          count(*) filter (where t->>'fatal' = 'yes') as crashes, count(distinct install_id) as installs
   from diag.records where kind = 'error' and received_at > now() - interval '14 days' group by 1) x`;
@@ -75,11 +76,8 @@ export async function releasesSection(env: Env, fetcher: typeof fetch = fetch, n
   const notes: string[] = [];
   const note = (e: unknown) => { notes.push(e instanceof Error ? e.message : String(e)); };
   const since = new Date(now - 14 * 86_400_000).toISOString();
-  const gh = {
-    accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'langquest-next-admin',
-    ...(env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${env.ADMIN_GITHUB_TOKEN}` } : {})
-  };
-  const api = `https://api.github.com/repos/${env.GITHUB_REPO}`;
+  const gh = githubHeaders(env);
+  const api = githubRepoUrl(env);
 
   const merges = getJson<{ sha: string; commit: { message: string; committer?: { date?: string } | null }; parents: unknown[] }[]>(fetcher,
     `${api}/commits?sha=main&since=${since}&per_page=100`, { headers: gh }, 'GitHub commits')

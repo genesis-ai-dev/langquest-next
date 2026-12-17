@@ -13,7 +13,7 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Ico, Sheet } from '../ui/kit';
-import { checkName } from '../admin/adminModel';
+import { checkName } from '../flows/kindsModel';
 import { summaryLine } from '../reviewing/capture';
 import { replyNoting } from '../reviewing/notesModel';
 import { NotesUnder, NotingSheet, type Noting } from '../reviewing/notesOn';

@@ -1,0 +1,27 @@
+{
+  // The tests of server/ code that never import the Worker: checked as server/ is, with Node's types
+  // (server/tsconfig.json). Every other test here is the Worker's (tsconfig.json), with Cloudflare's.
+  "extends": "../../../server/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vitest/globals"]
+  },
+  "include": [],
+  "files": [
+    "aquiferBibles.test.ts",
+    "aquiferDict.test.ts",
+    "aquiferNotes.test.ts",
+    "aquiferUbs.test.ts",
+    "aquiferUw.test.ts",
+    "arrivals.test.ts",
+    "ebible.test.ts",
+    "fakeLanguoids.ts",
+    "fiaAquifer.test.ts",
+    "foldCanary.test.ts",
+    "languoidLink.test.ts",
+    "publisherImport.test.ts",
+    "tutorialComments.test.ts",
+    "tutorialIntake.test.ts",
+    "tutorialPublisher.test.ts",
+    "youtube.test.ts"
+  ]
+}

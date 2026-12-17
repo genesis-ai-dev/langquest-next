@@ -139,13 +139,13 @@ export const WORDS: Record<UiLanguage, { otherChannels: string; replacedBy: stri
  * What Connect asks Google for: to upload, and to manage what was uploaded
  * (playlists, the old version's line, the channel's list of the others).
  */
-export const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
+const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
 
 /** Where Google sends the person back (the OAuth client's redirect address, docs/tutorial-videos.md). */
 export const CALLBACK_PATH = '/ops/api/youtube/callback';
 
 /** How long a Connect may take, from the press to Google sending the person back. */
-export const STATE_MS = 15 * 60_000;
+const STATE_MS = 15 * 60_000;
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -271,7 +271,7 @@ export async function revoke(fetcher: Fetch, token: string): Promise<void> {
 }
 
 interface Section { id: string; snippet: { type: string; title?: string; position: number }; contentDetails?: { channels?: string[]; playlists?: string[] } }
-interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
+export interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
 
 /**
  * The most channels one row of the other channels holds. A channel's home page
@@ -289,32 +289,34 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * A channel's home page (decisions.md 191), laid out as BibleProject and other
  * channels lay out theirs: under the trailer, the other LangQuest channels in
  * the fewest even rows of at most CHANNEL_ROW, then a row for each of the channel's playlists in HOME_ORDER,
- * everyone's first. Only the rows that differ are put or taken away, so a
- * channel already laid out costs 2 units of the day's 10,000; each row put
- * or taken away costs 50. A playlist with no video yet has no row until it
- * has one. Rows people added by hand in Studio give way to these.
+ * everyone's first. Only the rows that differ are put or taken away; each
+ * row put or taken away costs 50 of the day's 10,000 units. A playlist with
+ * no video yet has no row until it has one. Rows people added by hand in
+ * Studio give way to these. The publish job calls it only when the rows are
+ * not the ones last put (`homeOf`): YouTube answers rows otherwise than they
+ * were put, and every row of every channel was put again each night. `seen`
+ * hears why each row is put.
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, rows?: Row[], seen?: (why: string) => void): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
     .sort((a, b) => a.snippet.position - b.snippet.position);
-  const lists = await playlistsOf(fetcher, token);
-  const want: Row[] = [
-    ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
-      .map((ids): Row => ({ type: 'multipleChannels', title: WORDS[language].otherChannels, ids })),
-    ...HOME_ORDER.flatMap((who): Row[] => {
-      const id = lists.get(PLAYLISTS[language][who]);
-      return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
-    })
-  ];
-  const same = (row: Row, section: Section, position: number) =>
-    section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
-    JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
+  const want = rows ?? await homeRows(fetcher, token, language);
+  const ids = (section: Section) => (section.snippet.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? [];
+  /** Why a row on the channel is not the one wanted, in a few words, or null when it is. */
+  const differs = (row: Row, section: Section, position: number): string | null =>
+    section.snippet.type !== row.type ? `type ${section.snippet.type}, not ${row.type}`
+    : section.snippet.position !== position ? `position ${String(section.snippet.position)}, not ${position}`
+    : row.title !== undefined && section.snippet.title !== row.title ? `title ${JSON.stringify(section.snippet.title ?? null)}`
+    : JSON.stringify(ids(section)) !== JSON.stringify(row.ids) ? `${ids(section).length} ids, not ${row.ids.length}${ids(section).length === row.ids.length ? ' (other order or others)' : ''}`
+    : null;
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section && same(row, section, position)) continue;
+    const why = row && section ? differs(row, section, position) : row ? 'missing' : 'not wanted';
+    if (why === null) continue;
+    seen?.(`${language} row ${position}: ${why}`);
     if (!row) {
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
       continue;
@@ -328,6 +330,29 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
     made ||= !section;
   }
   return made ? 'made' : 'updated';
+}
+
+/** The rows a channel's home page should have now (`setHome`): reads its playlists, a unit or two. */
+export async function homeRows(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<Row[]> {
+  const lists = await playlistsOf(fetcher, token);
+  return [
+    ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
+      .map((ids): Row => ({ type: 'multipleChannels', title: WORDS[language].otherChannels, ids })),
+    ...HOME_ORDER.flatMap((who): Row[] => {
+      const id = lists.get(PLAYLISTS[language][who]);
+      return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
+    })
+  ];
+}
+
+/**
+ * The home page's rows as one hash. The database keeps the last one put on the
+ * channel, so the publish job lays a channel's home page out again only when
+ * its rows change (a new playlist), not every night (decision 191, amended
+ * 2026-12-16).
+ */
+export async function homeOf(rows: Row[]): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', text.encode(JSON.stringify(rows))));
 }
 
 // ---- The channel itself ---------------------------------------------------------------------------
@@ -408,7 +433,7 @@ export async function brandChannel(fetcher: Fetch, token: string, language: Chan
 }
 
 /** At most this many held comments are counted on a channel; more read as this many. */
-export const HELD_MAX = 500;
+const HELD_MAX = 500;
 
 /**
  * How many comments on the channel's videos YouTube holds for a person to
@@ -441,7 +466,7 @@ export interface VideoComment {
 }
 
 /** At most this many comments are read from a channel in a run, newest first. */
-export const COMMENTS_MAX = 500;
+const COMMENTS_MAX = 500;
 
 /**
  * The comments people can see on the channel's videos (not those held for
@@ -482,7 +507,7 @@ export async function newComments(fetcher: Fetch, token: string, channelId: stri
  */
 export const TRAILER = 'trailer';
 
-export interface NewVideo {
+interface NewVideo {
   title: string;
   description: string;
   language: ChannelLanguage;
@@ -558,7 +583,7 @@ export async function playlistFor(fetcher: Fetch, token: string, title: string, 
 }
 
 /** One entry of a playlist: its own id, the video in it, and its place from 0. */
-export interface Entry { id: string; videoId: string; position: number }
+interface Entry { id: string; videoId: string; position: number }
 
 /** A playlist's entries in order. A unit for each 50. */
 export async function entriesOf(fetcher: Fetch, token: string, playlistId: string): Promise<Entry[]> {

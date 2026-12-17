@@ -285,3 +285,42 @@ the bin, the divider, reference chips not chosen, the Bible pane while
 recording) are quiet (`HelpQuiet` in `helpBadge.tsx`): dim and unnumbered,
 and a tap on one still explains it, as rows that do not speak for their list
 do. The recording screen numbers 7 parts (REC-059).
+
+Amended (2026-12-01, Carl Sauder): More settings is gone, and Me holds every
+setting itself. Carl found that More settings listed things that could just
+as well be on Me. That ends "Me stays uncluttered" above (2026-10-08 and
+2026-10-14). On one screen, two cards were
+about the account: Me's name row and More settings' profile card. They are
+now one card at the top, with the picture, name, email (or "No email yet")
+and role and organization, and for a looked-after account who can help them
+sign in on a new device. It opens Edit Profile, renamed Edit Account. Then
+come, in the order Carl chose: How LangQuest works, Sync and offline,
+Language, and Notifications on a phone; Switch Organization, now for everyone
+with an account, since it also starts a new one ("‹org› (active)" for someone
+in several, "‹org› · or start a new one" for someone in one); This device
+(App icon on Android, Lock the app on a phone, Send diagnostics, and Blocked
+people once someone is blocked); A phone of mine was lost or taken; Sign out;
+and last, the running build, moved from the foot of Sync and offline's
+details. Delete account moved to the foot of Edit Account, as a quiet grey
+link under the name, email and password. Carl chose that over a link under
+Sign out on Me, or a row beside it. Its screen still asks twice, and Cancel
+returns to Edit Account. Store rules (decisions.md 46) still
+hold: the deletion page, the privacy page and the Play declarations now say
+Me → your name (Edit Account) → Delete account. Edit Account's button is
+Save. Someone let in offline still has Remove me from this phone in place of
+Sign out, and no Delete account. `settings_more` and its edges left
+`flow.ts`. `profile_edit → delete_account` replaced `settings_home →
+delete_account`.
+
+Amended (2026-12-03, Caleb Koster): "Who is listening?" can be said aloud
+too (LAN-374). Caleb asked for a record button there, since an oral reviewer
+may not type. The sheet has a record button over the Where box, as Ask for
+review has over its directions; in Already happened it is in the same sheet,
+for who reviewed it or how many listened. The clip is the review's last
+recording, after the retelling, and `place` names it as an answer said aloud
+is named: "Said aloud · 0:09 · recording 3", or the typed words followed by
+"(said aloud · ...)". No new event or field. The review on the record shows
+the typed words as a badge and the clip as its own play row; lines that name
+who listened ("3 listeners at ...") keep only the typed words. A check that
+makes content (a back translation) has no record button there, since its
+event keeps no recordings of the review.

@@ -1,4 +1,4 @@
-import { createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman, hkdfSync, sign as edSign, verify as edVerify } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, createPublicKey, decapsulate as kemDecapsulate, diffieHellman, encapsulate as kemEncapsulate, hkdfSync, sign as edSign, verify as edVerify } from 'node:crypto';
 import { type AnyEvent, type Privilege } from '@langquest-next/core';
 import {
   attestationText, base64urlEncode, bytesToHex, eventDigest, linkText, NEARBY_CERTIFICATE_MS, nearbyBytes, signJoinPass, utf8Encode, type Attestation, type ChainLink, type ChainOrg, type JoinPass, type WorkerLink
@@ -9,8 +9,8 @@ import type { Message } from '../nearbyWire';
 import { OfflineError } from '../types';
 
 /**
- * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519 under
- * `node:crypto`, keyed from a name so that a run is deterministic, and a Worker that
+ * Doubles for nearby sync (docs/nearby-sync-plan.md 5.12): real Ed25519, X25519 and ML-KEM-768
+ * under `node:crypto`, keyed from a name so that a run is deterministic, and a Worker that
  * issues certificates and attestations. Node only: nothing here reaches a phone.
  */
 
@@ -19,6 +19,7 @@ const ED25519_PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');
 const X25519_PKCS8 = Buffer.from('302e020100300506032b656e04220420', 'hex');
 const privateKey = (prefix: Buffer, seed: Uint8Array) => createPrivateKey({ key: Buffer.concat([prefix, seed]), format: 'der', type: 'pkcs8' });
 const bytesOf = (b: Buffer | ArrayBuffer) => new Uint8Array(b as ArrayBuffer);
+const mlkemKeyOf = (seed: Uint8Array) => createPrivateKey({ key: Buffer.from(seed), format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
 
 export const fakeSha256 = (bytes: Uint8Array): Uint8Array => bytesOf(createHash('sha256').update(bytes).digest());
 
@@ -57,6 +58,22 @@ export function fakeSigner(installId: string): NearbyCrypto {
       privateKey: privateKey(X25519_PKCS8, mine),
       publicKey: createPublicKey({ key: { kty: 'OKP', crv: 'X25519', x: base64urlEncode(theirs) }, format: 'jwk' })
     })),
+    // Node's own ML-KEM-768, so this file still imports only Node (decision 104). A key pair comes
+    // from a 64-byte seed `randomBytes` draws, the same key the phone makes from that seed, and the
+    // seed is the `secret` only this decapsulate reads. Node draws an encapsulation's randomness
+    // itself: the opening still draws its coins here, so every later draw stays where it was, but a
+    // ciphertext, and so a session's keys, differ from run to run.
+    mlkem768: {
+      pair: () => {
+        const seed = randomBytes(64);
+        return { secret: seed, public: bytesOf(createPublicKey(mlkemKeyOf(seed)).export({ format: 'raw-public' })) };
+      },
+      encapsulate: (publicKey) => {
+        const sent = kemEncapsulate(createPublicKey({ key: Buffer.from(publicKey), format: 'raw-public', asymmetricKeyType: 'ml-kem-768' }));
+        return { cipherText: bytesOf(sent.ciphertext), sharedSecret: bytesOf(sent.sharedKey) };
+      },
+      decapsulate: (cipherText, seed) => bytesOf(kemDecapsulate(mlkemKeyOf(seed), Buffer.from(cipherText)))
+    },
     randomBytes
   };
 }
@@ -126,6 +143,12 @@ export interface MemoryNearbyPairOptions {
   files?: MemoryFiles;
   /** Changes a file's bytes on the way, as a lying sender would. */
   alterFile?: (bytes: Uint8Array) => Uint8Array;
+  /**
+   * A file larger than the receiving end's `maxBytes`: that end refuses it at once, and its sender hears the refusal this
+   * long after and its `sendFile` fails, as a phone's does when the other's cancel comes between pieces of the file.
+   * Absent, the send ends as if the file went.
+   */
+  refusalHeardAfterMs?: number;
 }
 
 export interface MemoryNearbyPair {
@@ -143,6 +166,13 @@ export interface MemoryNearbyPair {
 }
 
 type Frame = { bytes: Uint8Array; key: string };
+
+/** A file refused with the code a phone's radio gives (`nearbyCodeOf` reads it, 2026-12-02). */
+class MemoryFileError extends Error {
+  constructor(readonly code: 'FILE_TOO_BIG' | 'FILE_REFUSED') {
+    super(code);
+  }
+}
 
 /** One direction. */
 class Direction {
@@ -213,8 +243,10 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       }
       const moved = o.alterFile ? o.alterFile(bytes) : bytes;
       if (moved.length > t.receive.maxBytes) {
-        t.receive.reject(new Error('too big'));
-        t.send.resolve();
+        t.receive.reject(new MemoryFileError('FILE_TOO_BIG'));
+        const { send } = t;
+        if (o.refusalHeardAfterMs === undefined) send.resolve();
+        else o.time.setTimeout(() => send.reject(new MemoryFileError('FILE_REFUSED')), o.refusalHeardAfterMs);
         return;
       }
       files.set(t.receive.stagingUri, new Uint8Array(moved));
@@ -362,6 +394,13 @@ type HostKind = 'wifi-direct' | 'hotspot' | 'awdl';
 export interface MemoryRadioKnobs {
   /** An Android on older native code: an advert heard alone, with no scan response, goes nowhere (phase 5). */
   noAdvertAlone?: boolean;
+  /**
+   * An iPhone whose name does not carry its scan response whole (cut short, or older code): listeners hear its advert
+   * alone, as before names carried responses (2026-11-30).
+   */
+  noName?: boolean;
+  /** A phone that cannot read an iPhone's name (older native code): it hears an iPhone by its advert alone. */
+  noNameRead?: boolean;
   /** `host` rejects for these kinds. */
   hostFails?: HostKind[];
   /** `join` never brings the link up for these kinds, so only the deadline moves on. */
@@ -468,9 +507,13 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
   const hear = (listener: MemoryRadioState, advert: MemoryAdvert) => {
     if (!listener.find || listener.scanHeld || listener.radio.name === advert.peer) return;
     const scan = listener.find.scanKeys.findIndex((k) => sameKey(k, advert.kFind));
-    // An iPhone's advert goes out with no scan response (phase 5): a listener matches it by the advert alone.
-    const alone = radios.get(advert.peer)?.caps.scanResponse === false;
-    if (scan >= 0 && alone) {
+    // An iPhone sends no scan response: its name carries it (2026-11-30), heard whole and marked `viaName`, or, a name
+    // not come whole, a listener matches it by the advert alone (phase 5).
+    const advertiser = radios.get(advert.peer);
+    const alone = advertiser?.caps.scanResponse === false;
+    if (scan >= 0 && alone && !advertiser?.knobs.noName && !listener.knobs.noNameRead) {
+      for (const h of listener.found) h({ ...seenOf(advert, scan), viaName: true });
+    } else if (scan >= 0 && alone) {
       if (!listener.knobs.noAdvertAlone) for (const h of listener.advert) h({ peer: advert.peer, salt: advert.salt, connectable: true, rssi: -50, scan });
     } else if (scan >= 0) for (const h of listener.found) h(seenOf(advert, scan));
     else for (const h of listener.formSalt) h(advert.salt, -50);

@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, openSignedOut, primary, screenText, syncNow, tab, test,
   text, useWorld, waitForApp
 } from './support';
-import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
+import { closeSheet, addBareLanguage, contentTemplate, eachBook, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, guideSetRow, languageChecks, languagePage, orgHome, listingOf, openAsIn, orgRefused, publiclyListed, referenceLibrary, referenceMaterial, reviewFlows, setup, switchNamed } from './setup-helpers';
 
 const world = useWorld();
 
@@ -84,7 +84,6 @@ test('SETUP-003 Rename the organization', async ({ page }) => {
   const trans = await deviceFor(page.context().browser()!, w, 'TRANS');
   await syncNow(trans.page);
   await tab(trans.page, 'me').click();
-  await text(trans.page, 'More settings').click();
   await expect.poll(async () => { await syncNow(trans.page); return screenText(trans.page); }, { timeout: 30_000 }).toContain(renamed);
   await trans.context.close();
 
@@ -406,16 +405,17 @@ test('SETUP-026 What will help them: FIA\'s language', async ({ page }) => {
   await referenceMaterial(page);
   await expectOnScreen(page, 'Reference material', 'FIA study guides');
   // The guide set's row: its switch opens the language sheet.
-  await text(page, 'FIA study guides').click();
-  await expectOnScreen(page, 'Which language should FIA be in?', 'It comes in 5 languages. Choose the one Alpha\'s team reads best.', 'Keep English', 'Don\'t offer FIA');
+  await guideSetRow(page, 'FIA study guides').click();
+  // Several languages may be ticked (decision 84, amended 2026-12-08): each person reads the one they know.
+  await expectOnScreen(page, 'Which languages should FIA be in?', 'It comes in 5 languages. Tick each one Alpha\'s team knows.', 'Keep English', 'Don\'t offer FIA');
   await text(page, 'French').click();
-  await text(page, 'Use French').click();
-  await expectToast(page, 'FIA study guides are now in French');
+  await text(page, /^Use English and French/).click();
+  await expectToast(page, 'FIA study guides are now in English and French');
   await expectSent(page, w);
-  // Back to English.
-  await text(page, 'FIA study guides').click();
-  await text(page, 'English').click();
-  await text(page, 'Use English').click();
+  // Back to English alone.
+  await guideSetRow(page, 'FIA study guides').click();
+  await text(page, 'French').click();
+  await text(page, /^Use English/).click();
   await expectToast(page, 'FIA study guides are now in English');
   await expectSent(page, w);
   await expectNothingRefused(page, w);

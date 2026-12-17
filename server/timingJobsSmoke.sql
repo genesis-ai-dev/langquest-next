@@ -178,4 +178,109 @@ do $$ begin
 end $$;
 reset role;
 
+-- 8. The batch run (docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md),
+-- through the Worker's /api/timing-jobs: the service role's alone.
+do $$ declare f text; begin
+  foreach f in array array['timing_jobs_add_batch(jsonb)', 'timing_job_save(uuid,jsonb)', 'timing_job_release(uuid)',
+                           'bible_brain_timing(text,text,int)', 'bible_brain_timed_filesets()', 'timing_batch_status()',
+                           'timing_samples()', 'timing_review_set(text,text,text,int,text,text)'] loop
+    if has_function_privilege('authenticated', 'public.' || f, 'execute') then raise exception 'signed-in people may run %', f; end if;
+    if has_function_privilege('anon', 'public.' || f, 'execute') then raise exception 'anon may run %', f; end if;
+    if not has_function_privilege('service_role', 'public.' || f, 'execute') then raise exception 'the service role may not run %', f; end if;
+  end loop;
+end $$;
+do $$ begin
+  if not has_function_privilege('diag_reader', 'diag.ops_timings()', 'execute') then raise exception 'the ops dashboard cannot read the timings'; end if;
+  if has_function_privilege('authenticated', 'diag.ops_timings()', 'execute') then raise exception 'signed-in people may read the dashboard''s timings'; end if;
+end $$;
+set role service_role;
+select set_config('request.jwt.claim.sub', '', true);
+do $$ declare n int; v jsonb; b jsonb; begin
+  -- New jobs, once: the same recording and books again adds nothing.
+  n := public.timing_jobs_add_batch('[
+    {"bibleId":"AAAWBT","audioFileset":"AAAWBTN1DA","textFileset":"AAAWBTN_ET","books":["MAT","MRK"]},
+    {"bibleId":"ENGBER","audioFileset":"ENGBERO1DA","textFileset":"ENGBERO_ET","books":["GEN"],"publishItem":"langquest.source.bsb"}]'::jsonb);
+  if n <> 2 then raise exception 'two new batch jobs, got %', n; end if;
+  if public.timing_jobs_add_batch('[{"bibleId":"AAAWBT","audioFileset":"AAAWBTN1DA","textFileset":"AAAWBTN_ET","books":["MRK"]}]'::jsonb) <> 0 then
+    raise exception 'a recording and book already queued is not queued again';
+  end if;
+  begin
+    perform public.timing_jobs_add_batch('[{"bibleId":"AAAWBT","audioFileset":"AAAWBTN1DA","textFileset":"AAAWBTN_ET","books":["MAT"],"publishItem":"tm-org.item1"}]'::jsonb);
+    raise exception 'a batch job publishes only into LangQuest''s sources';
+  exception when sqlstate '22023' then null;
+  end;
+  if (select publish_org || ' ' || publish_item || ' ' || org_id || ' ' || item_id from public.timing_jobs where audio_fileset = 'ENGBERO1DA')
+     <> 'langquest langquest.source.bsb langquest langquest.source.bsb' then raise exception 'an edition''s job publishes to its item'; end if;
+  if (select item_id || ' ' || requested_by from public.timing_jobs where audio_fileset = 'AAAWBTN1DA') <> 'biblebrain.AAAWBT timings-batch' then
+    raise exception 'a batch job is LangQuest''s, for the Bible Brain Bible';
+  end if;
+
+  -- A person's job waits first; the batch's go in the order planned.
+  insert into public.timing_jobs (org_id, item_id, requested_by, bible_id, audio_fileset, books, requested_at)
+    values ('tm-org', 'item3', '52000000-0000-0000-0000-00000000000a', 'ENGWEB', 'ENGWEBN2DA', array['MAT'], now() + interval '1 hour');
+  if public.timing_job_claim('batch-1')->>'audio_fileset' <> 'ENGWEBN2DA' then raise exception 'a person''s job goes before the batch''s'; end if;
+  v := public.timing_job_claim('batch-2');
+  if v->>'audio_fileset' <> 'AAAWBTN1DA' or v->'saved' <> '[]'::jsonb then raise exception 'the first batch job, with nothing saved, got %', v; end if;
+
+  -- Chapters are saved as they come, the claim stays fresh, and a let-go job is taken again with what it saved.
+  if public.timing_job_save((v->>'job_id')::uuid, '[{"format":"timing@1","book":"MAT","chapter":1,"check":{"ok":true},"introEndMs":900,"segments":[{"verseStart":1,"startMs":900}]},{"format":"timing@1","book":"MAT","chapter":2,"check":{"ok":false}}]'::jsonb) <> 2 then
+    raise exception 'two chapters saved';
+  end if;
+  begin
+    perform public.timing_job_save((v->>'job_id')::uuid, '[{"format":"nope","book":"MAT","chapter":3}]'::jsonb);
+    raise exception 'a result that is not timing@1 must be refused';
+  exception when sqlstate '22023' then null;
+  end;
+  perform public.timing_job_release((v->>'job_id')::uuid);
+  b := public.timing_job_claim('batch-3');
+  if b->>'job_id' <> v->>'job_id' or b->'saved' <> '["MAT 1", "MAT 2"]'::jsonb then raise exception 'a let-go job comes back with its chapters, got %', b; end if;
+
+  -- What the Worker serves: passing chapters only, and a recording counts as timed once its jobs ended.
+  if public.bible_brain_timing('AAAWBTN1DA', 'MAT', 1)->'segments'->0->>'startMs' <> '900' then raise exception 'a passing chapter is served'; end if;
+  if public.bible_brain_timing('AAAWBTN1DA', 'MAT', 2) is not null then raise exception 'a chapter that failed its check is not served'; end if;
+  if exists (select 1 from public.bible_brain_timed_filesets() f where f = 'AAAWBTN1DA') then raise exception 'not timed while its job is open'; end if;
+  perform public.timing_job_finish((v->>'job_id')::uuid, '[]'::jsonb, null);
+  if not exists (select 1 from public.bible_brain_timed_filesets() f where f = 'AAAWBTN1DA') then raise exception 'timed once its job ended'; end if;
+  if (select count(*) from public.timing_job_results where job_id = (v->>'job_id')::uuid) <> 2 then raise exception 'finishing keeps the saved chapters'; end if;
+  begin
+    perform public.timing_job_save((v->>'job_id')::uuid, '[]'::jsonb);
+    raise exception 'a finished job takes no more chapters';
+  exception when sqlstate '22023' then null;
+  end;
+  if (public.timing_batch_status()->>'chaptersPassed')::int <> 1 or (public.timing_batch_status()->>'finished')::int < 1 then
+    raise exception 'the status counts the batch, got %', public.timing_batch_status();
+  end if;
+
+  -- One sample for each language, from the plan's language, and a verdict kept per person, the last one shown.
+  update public.timing_jobs set language = 'aaa', bible_name = 'Aaa Bible' where audio_fileset = 'AAAWBTN1DA';
+  b := public.timing_samples();
+  if jsonb_array_length(b) <> 1 or b->0->>'language' <> 'aaa' or b->0->>'bibleName' <> 'Aaa Bible' or b->0->>'book' <> 'MAT' or b->0->>'chapter' <> '1'
+     or (b->0->>'passed')::int <> 1 or (b->0->>'failed')::int <> 1 or b->0->'segments'->0->>'startMs' <> '900' or b->0->'verdict' <> 'null'::jsonb then
+    raise exception 'one sample for each language, got %', b;
+  end if;
+  perform public.timing_review_set('p1', 'AAAWBTN1DA', 'MAT', 1, 'close', 'verse 1 late');
+  perform public.timing_review_set('p1', 'AAAWBTN1DA', 'MAT', 1, 'good', '');
+  if public.timing_samples()->0->'verdict'->>'verdict' <> 'good' or public.timing_samples()->0->'verdict'->'note' <> 'null'::jsonb then
+    raise exception 'a person''s second verdict replaces the first, got %', public.timing_samples()->0;
+  end if;
+  begin
+    perform public.timing_review_set('p1', 'AAAWBTN1DA', 'MAT', 1, 'great', '');
+    raise exception 'only good, close or off';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+
+-- The ops dashboard's Verse timings page, as its reader: counts, the chapters left from each open job's books, and the verdicts.
+grant diag_reader to postgres;
+set local role diag_reader;
+do $$ declare b jsonb := diag.ops_timings(); begin
+  if (b->'jobs'->>'total')::int <> 2 or (b->'jobs'->>'finished')::int <> 1 or (b->'jobs'->>'waiting')::int <> 1
+     or (b->'chapters'->>'passed')::int <> 1 or (b->'chapters'->>'failed')::int <> 1 or (b->>'remaining')::int <> 50
+     or (b->>'lastHour')::int <> 2 or (b->'reviews'->>'good')::int <> 1 or b->>'languages' <> '2' then
+    raise exception 'the dashboard''s timings, got %', b;
+  end if;
+end $$;
+reset role;
+
 rollback;

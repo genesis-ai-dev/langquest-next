@@ -9,7 +9,7 @@ import type { LocalPerson } from './localPersonModel';
  */
 
 /** The join route's answer (apps/web/worker/nearbyJoin.ts), as the phone reads it. */
-export type JoinAnswer =
+type JoinAnswer =
   | { kind: 'in'; orgId: string; signInName: string; session?: { access_token: string; refresh_token: string } }
   /** 410: the person and their work stay; `status` says why (`expired`, `used`, `off`, `not_found`, `retired`, `taken`, `deleted`, `chain`, `proof`). */
   | { kind: 'refused'; status: string; error: string }
@@ -44,7 +44,7 @@ export function joinAnswerOf(status: number, body: unknown): JoinAnswer | null {
  * - `otherAccount`: someone else's session is here. Nothing is sent for either of them.
  * - `none`: no local person, a copy not whole yet, or first contact is over.
  */
-export type FirstContactStep = 'none' | 'join' | 'adopt' | 'certificate' | 'stopped' | 'otherAccount';
+type FirstContactStep = 'none' | 'join' | 'adopt' | 'certificate' | 'stopped' | 'otherAccount';
 
 export function firstContactStep(p: LocalPerson | null | undefined, serverAs: string | null, withToken = false): FirstContactStep {
   if (!p || p.stage === 'asking' || p.stage === 'filling' || p.stage === 'done') return 'none';

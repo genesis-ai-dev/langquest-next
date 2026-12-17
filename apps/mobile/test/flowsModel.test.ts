@@ -3,11 +3,7 @@
 // and what using a flow writes.
 import { describe, expect, it } from 'vitest';
 import { deriveFlow, type FlowDoc, type KindDef } from '@langquest-next/core';
-import {
-  addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor,
-  withAddedKinds
-} from '../src/flows/model';
-import { draftFromDoc, type DraftStep } from '../src/config/model';
+import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds, draftFromDoc, type DraftStep } from '../src/flows/model';
 import { language } from './configFixtures';
 
 const kind = (id: string, extra: Partial<KindDef> = {}): KindDef => ({ id, name: id.toUpperCase(), description: '', usualReviewer: '', ...extra });
@@ -151,6 +147,24 @@ describe('who usually does a step', () => {
     expect(usuallyFor(p.state(), kinds, (id) => `Name of ${id}`)(['peer'])).toBe('A peer · Name of akol');
     p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'deng', member: true });
     expect(usuallyFor(p.state(), kinds, (id) => id)(['peer'])).toBe('Elders');
+  });
+
+  it('names who does each check of a step, as its title names each check (decision 91)', () => {
+    const both = [kind('peer', { usualReviewer: 'Another translator' }), kind('bt', { usualReviewer: 'A bilingual speaker' })];
+    const p = language();
+    expect(usuallyFor(p.state(), both, (id) => id)(['peer', 'bt'])).toBe('Another translator and a bilingual speaker');
+    // The group that takes the back translation is named for it, and the peer check keeps its own.
+    p.add('v1.ReviewTeamDefined', { teamId: 'tm1', name: 'Elders' });
+    p.add('v1.ReviewTeamKindSet', { teamId: 'tm1', kindId: 'bt' });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'akol', member: true });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm1', profileId: 'deng', member: true });
+    expect(usuallyFor(p.state(), both, (id) => id)(['peer', 'bt'])).toBe('Another translator and Elders');
+    // Each check's group is found, not only the first that takes one of them.
+    p.add('v1.ReviewTeamDefined', { teamId: 'tm2', name: 'Translators' });
+    p.add('v1.ReviewTeamKindSet', { teamId: 'tm2', kindId: 'peer' });
+    p.add('v1.ReviewTeamMemberSet', { teamId: 'tm2', profileId: 'mary', member: true });
+    expect(usuallyFor(p.state(), both, (id) => `Name of ${id}`)(['peer', 'bt'])).toBe('Another translator · Name of mary and Elders');
+    expect(usuallyFor(p.state(), both, (id) => id)([])).toBe('Anyone the team asks');
   });
 });
 

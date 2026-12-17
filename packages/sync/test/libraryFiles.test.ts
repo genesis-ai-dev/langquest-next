@@ -1,8 +1,9 @@
 import { canonicalJson, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { bytesToHex, nearbyDocHeadOf, utf8Encode } from '@langquest-next/core/nearby';
+import { bytesToHex, nearbyDocHeadOf, utf8Encode, type WantedFile } from '@langquest-next/core/nearby';
 import type { NearbyDocs, NearbyLibrary } from '../src/nearbyCopy';
-import { LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
-import { parseMessage } from '../src/nearbyWire';
+import { nearbyLibraryKeyOf } from '../src/nearbyKeep';
+import { LIB_HELD_SIZES_ABILITY, LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySessionTypes';
+import { encodeMessage, parseMessage } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { STORES, teammate, type Teammate } from './nearbyFixtures';
@@ -152,6 +153,50 @@ describe.each(STORES)('library files between two members, on the %s store', (_na
     expect(rb.files.noRoom).toBe(false);
   });
 
+  // Carl, 2026-12-02: a phone let in offline failed 258 of its teammate's library files, and a later session 228 and then
+  // ended in a protocol error, with 15 GB free. The room for library files no kept passage needs was nearly used, so each
+  // was bigger than the room left: the radio refused each, and the teammate's no to the last came after the files step.
+  describe('a library file bigger than the room left for it', () => {
+    async function refusedEach(tooBig: (f: WantedFile) => Promise<boolean>) {
+      const a = await testPhone(server, make(), ana, shelf);
+      const b = await testPhone(server, make(), sam, shelf);
+      const pictures = ['one', 'two'].map((n) => { const x = fileHash(n); shelf.set(`${ana.deviceId}/${x}`, bytesOf(n)); a.files.here.add(x); return x; });
+      const guide = guideNaming(...pictures);
+      withLibraryFiles(a, shelf, new Set());
+      withLibraryFiles(b, shelf, new Set());
+      // Less room left than either picture takes.
+      const fetchFile = b.files.fetchFile.bind(b.files);
+      b.files.fetchFile = async (f) => (f.group === 'reference' ? { ...(await fetchFile(f))!, maxBytes: 4 } : fetchFile(f));
+      const told: string[] = [];
+      b.files.tooBig = async (f) => { told.push(f.hash); return tooBig(f); };
+      // As a phone's radio does, the teammate hears each refusal a moment later and answers the ask no.
+      const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct', refusalHeardAfterMs: 20 });
+      const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+        sessionFor(a, 'i', pair.a, time, { library: libraryOf(guide) }).run(),
+        sessionFor(b, 'r', pair.b, time, { library: libraryOf(guide) }).run());
+      return { ra, rb, told, pictures };
+    }
+
+    it('waits for room, as one that found none does, and the teammate\'s no that comes after the files step ends nothing', async () => {
+      const { ra, rb, told, pictures } = await refusedEach(async () => true);
+      expect(rb.ended).toEqual({ how: 'done' });
+      expect(ra.ended).toEqual({ how: 'done' });
+      expect(told).toEqual([...pictures].sort());
+      expect(rb.libraryFiles).toMatchObject({ theirs: 2, got: 0, short: 2 });
+      expect(rb.files.failed).toBe(0);
+      // The teammate heard each refusal and answered each ask no.
+      expect(ra.files.answeredNo).toBe(2);
+    });
+
+    it('is a failed file when it is over the most any file may be, and the session still ends done', async () => {
+      const { ra, rb } = await refusedEach(async () => false);
+      expect(rb.ended).toEqual({ how: 'done' });
+      expect(ra.ended).toEqual({ how: 'done' });
+      expect(rb.libraryFiles).toMatchObject({ got: 0, short: 0 });
+      expect(rb.files.failed).toBe(2);
+    });
+  });
+
   it('a source\'s chapter audio comes last, after backups', async () => {
     const a = await testPhone(server, make(), ana, shelf);
     const b = await testPhone(server, make(), sam, shelf);
@@ -256,6 +301,97 @@ describe.each(STORES)('FIA\'s files named by address, on the %s store', (_name, 
     const said = pair.sent.a.frames.map((f) => parseMessage(f)).find((m) => m.kind === 'message' && m.message.t === 'lib-held');
     expect(said?.kind === 'message' && said.message.t === 'lib-held' && said.message.files).toEqual([key]);
     expect(pair.sent.a.frames.some((f) => new TextDecoder().decode(f).includes('fia.bible'))).toBe(false);
+    // Each keeps what the other said it held, under its install key, by the start of each key (2026-12-01): B, which
+    // lacked the file, kept A's word that A holds it, and A kept B's word that B held none.
+    expect(await b.keep.libraryHeld!()).toEqual([{ key: ana.key, files: [nearbyLibraryKeyOf(key)], at: expect.any(Number) as number }]);
+    expect((await a.keep.libraryHeld!())[0]).toMatchObject({ key: sam.key, files: [] });
+  });
+
+  // Carl, 2026-12-16: a newcomer let in offline could size none of a guide's or key words' files a teammate's phone held,
+  // as FIA names them without a size and the newcomer never asked the server. Each phone says each file's size beside it.
+  describe("each library file's size beside it (`lib-held-sizes`)", () => {
+    const url = 'https://fia.bible/audio/mrk1-step1.mp3';
+    async function meet(o: { older?: boolean } = {}) {
+      const a = await testPhone(server, make(), ana, shelf);
+      const b = await testPhone(server, make(), sam, shelf);
+      shelf.set(`${ana.deviceId}/study:${url}`, new TextEncoder().encode('step audio'));
+      const picture = fileHash('one');
+      shelf.set(`${ana.deviceId}/${picture}`, bytesOf('one'));
+      a.files.here.add(picture);
+      withLibraryFiles(a, shelf, new Set());
+      withLibraryFiles(b, shelf, new Set());
+      withStudyFolder(a, shelf, new Set([url]));
+      withStudyFolder(b, shelf, new Set());
+      // As the phone's file index and study folder say them: what is here only.
+      for (const p of [a, b]) {
+        p.files.reference!.sizes = async (hashes) => new Map(hashes.filter((x) => p.files.here.has(x)).map((x) => [x, 2_000_000]));
+        p.files.reference!.links!.sizes = async (urls) => new Map(urls.filter((u) => shelf.has(`${p.who.deviceId}/study:${u}`)).map((u) => [u, 300_000]));
+      }
+      const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+      if (o.older) {
+        // Sam's phone is on a build from before `lib-held-sizes`: its Hello does not name it.
+        const send = pair.b.send.bind(pair.b);
+        pair.b.send = async (bytes) => {
+          const m = parseMessage(bytes);
+          return send(m.kind === 'message' && m.message.t === 'hello' ? encodeMessage({ ...m.message, can: m.message.can.filter((c) => c !== LIB_HELD_SIZES_ABILITY) }) : bytes);
+        };
+      }
+      const library = () => libraryOf(fiaGuide(url), guideNaming(picture));
+      const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+        sessionFor(a, 'i', pair.a, time, { library: library() }).run(), sessionFor(b, 'r', pair.b, time, { library: library() }).run());
+      expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+      const libHeld = (frames: readonly Uint8Array[]) => frames.map((f) => parseMessage(f)).flatMap((m) => (m.kind === 'message' && m.message.t === 'lib-held' ? [m.message] : []));
+      return { a, b, picture, key: bytesToHex(fakeSha256(utf8Encode(url))), sent: { a: libHeld(pair.sent.a.frames), b: libHeld(pair.sent.b.frames) } };
+    }
+
+    it('a phone says the size of each file it holds, and the other keeps them with its list', async () => {
+      const { a, b, picture, key, sent } = await meet();
+      const files = [picture, key].sort();
+      expect(sent.a).toEqual([{ t: 'lib-held', files, more: false, sizes: files.map((f) => (f === key ? 300_000 : 2_000_000)) }]);
+      const kept = await b.keep.libraryHeld!();
+      expect(kept).toEqual([{ key: ana.key, files: files.map(nearbyLibraryKeyOf), sizes: files.map((f) => (f === key ? 300_000 : 2_000_000)), at: expect.any(Number) as number }]);
+      // Sam's phone held none of them: it said no sizes, and Ana's phone keeps none.
+      expect(sent.b).toEqual([{ t: 'lib-held', files: [], more: false }]);
+      expect((await a.keep.libraryHeld!())[0]?.sizes).toBeUndefined();
+    });
+
+    it('a phone from before it is sent no sizes, and keeps the list as before', async () => {
+      const { b, sent } = await meet({ older: true });
+      expect(sent.a[0]?.sizes).toBeUndefined();
+      expect((await b.keep.libraryHeld!())[0]?.sizes).toBeUndefined();
+      expect((await b.keep.libraryHeld!())[0]?.files).toHaveLength(2);
+    });
+  });
+
+  // 2026-12-01: a newcomer let in offline waited on every passage for FIA files its source refuses, which no teammate
+  // can bring. A phone says which addresses its source refused, and the other stops waiting for them.
+  it('a phone says which addresses its source refused, and the other takes its word for those its own documents name', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    const gone = 'https://fia.bible/audio/mrk1-step2.mp3';
+    const other = 'https://fia.bible/audio/luk1-step1.mp3';
+    withLibraryFiles(a, shelf, new Set());
+    withLibraryFiles(b, shelf, new Set());
+    withStudyFolder(a, shelf, new Set());
+    withStudyFolder(b, shelf, new Set());
+    const at = 1_764_600_000_000;
+    a.files.reference!.links!.refused = async (urls) => [gone, other].filter((u) => urls.includes(u)).map((url) => ({ url, at }));
+    const noted: { url: string; at: number }[] = [];
+    b.files.reference!.links!.noteRefused = async (list) => { noted.push(...list); };
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: libraryOf(fiaGuide('https://fia.bible/audio/mrk1-step1.mp3', gone)) }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: libraryOf(fiaGuide('https://fia.bible/audio/mrk1-step1.mp3', gone)) }).run());
+    expect(ra.ended).toEqual({ how: 'done' });
+    expect(rb.ended).toEqual({ how: 'done' });
+    // Only what both phones' documents name, by key on the wire, never the address itself.
+    expect(noted).toEqual([{ url: gone, at }]);
+    const said = pair.sent.a.frames.map((f) => parseMessage(f)).find((m) => m.kind === 'message' && m.message.t === 'lib-held');
+    expect(said?.kind === 'message' && said.message.t === 'lib-held' && said.message.refused).toEqual([[bytesToHex(fakeSha256(utf8Encode(gone))), at]]);
+    expect(pair.sent.a.frames.some((f) => new TextDecoder().decode(f).includes('fia.bible'))).toBe(false);
+    // A phone whose study folder kept no refusals sends none.
+    const bSaid = pair.sent.b.frames.map((f) => parseMessage(f)).find((m) => m.kind === 'message' && m.message.t === 'lib-held');
+    expect(bSaid?.kind === 'message' && bSaid.message.t === 'lib-held' && bSaid.message.refused).toBeUndefined();
   });
 
   it('a phone that keeps no study folder lists no address and is asked for none', async () => {

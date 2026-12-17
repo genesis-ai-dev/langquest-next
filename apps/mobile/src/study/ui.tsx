@@ -4,8 +4,8 @@
 // STUDY-5, STUDY-7, ADR-019. Audio follows audioSession.ts: starting one
 // player stops every other, and playback sets the session to play mode.
 import type { PassageNote } from '@langquest-next/core';
-import { createElement, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Image, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../ui/text';
 import { openContentLink } from '../ui/share';
 import { AudioClip } from '../audio/audioClip';
@@ -16,15 +16,18 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { isStoredFormat } from '../storage/storedFormat';
 import { Field, HelpInfo, Ico, NoteCard, PrimaryBtn, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { when, type PassageView } from '../passage/passageView';
+import { when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
-import { C, space, type as T } from '../ui/theme';
-import { VoiceNote } from '../audio/voiceNote';
+import { C, space } from '../ui/theme';
+import { VoiceNote } from '../recording/voiceNote';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
+import { VideoPlayer } from './lazyVideoPlayer';
+import { PictureZoom } from './lazyPictureZoom';
 import type { StudyStepStatus } from './progress';
 import { inlineParts, isCallout, isQuestion, studySections, type StudySection } from './text';
 import { shownClock, mediaKindLabel, CALLOUT_LOOK, calloutLabel } from './studyText';
@@ -105,28 +108,6 @@ export function AudioBar(props: { audio: StudyAudio; label: string; sub?: string
 }
 
 // ---- layout pieces -------------------------------------------------------------------
-
-/** Study material or the passage: two views of one screen, so switching never loses your place. */
-export function ViewSwitch<T extends string>(props: { views: { id: T; label: string; icon: IconName }[]; active: T; onChange: (v: T) => void }) {
-  return (
-    <View style={styles.switchWrap}>
-      <View style={styles.switch} accessibilityRole="tablist">
-        {/* help-each: each tab shows a different view */}
-        {props.views.map((v) => {
-          const on = props.active === v.id;
-          return (
-            // help-ignore: no screen shows this switch today; give it a line (useHelpSpot) when one does
-            <Pressable key={v.id} onPress={() => props.onChange(v.id)} accessibilityRole="tab" {...a11yState({ selected: on }, 'tab')}
-              style={({ pressed }) => [styles.switchTab, on && styles.switchOn, pressed && styles.pressed]}>
-              <Ico name={v.icon} size={16} color={on ? C.primary : C.muted} />
-              <Text style={[txt.sm, { fontWeight: '700', color: on ? C.dark : C.muted }]} numberOfLines={1}>{v.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
 
 /** A step's mark: its number, a tinted ring once someone added to it, a green check when finished. */
 export function StepMark(props: { status: StudyStepStatus; size?: number }) {
@@ -212,23 +193,35 @@ export function ContributeSheet(props: {
 
 const MEDIA_ICON: Record<StudyMediaKind, IconName> = { map: 'map', photo: 'camera', illustration: 'media', video: 'video' };
 
-/** The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline. */
-function MediaImage(props: { item: StudyMedia; orgId?: string | null }) {
+/** A film plays where it is (VideoPlayer: the phone's player, or the browser's); anything else is a picture. */
+function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
+  const it = props.item;
+  if (it.kind === 'video') {
+    return <VideoPlayer orgId={props.orgId} title={it.title}
+      film={{ ...(it.url ? { url: it.url } : {}), ...(it.file ? { hash: it.file.hash, format: it.file.format } : {}), ...(it.poster ? { poster: it.poster } : {}), ...(it.seconds ? { seconds: it.seconds } : {}) }} />;
+  }
+  return <PictureImage {...props} />;
+}
+
+/**
+ * The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline.
+ * `whole` shows all of it, not cut to fit. `zoom`: a tap opens it on the whole screen, to pinch and drag (PictureZoom.tsx).
+ */
+function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
   // Told when a study file arrives, so a picture that came while the guide is open shows without reopening it.
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const it = props.item;
   const { uri, waiting } = useStudyFileUri(props.orgId, it.file, it.url);
-  // A kept copy of a picture known only by its address plays from the phone (studyFiles.ts); a stored file is already local.
-  const shown = it.file ? uri : studyUri(uri);
+  // A picture shown from its address shows the phone's copy kept by that address when there is one (studyFiles.ts):
+  // one known only by its address, or one whose stored file could not come; a stored file is already local.
+  const shown = uri === it.url ? studyUri(uri) : uri;
   const [failedFor, setFailedFor] = useState<string | undefined>();
+  const [open, setOpen] = useState(false);
+  const zoomLabel = t('study.media.zoomOpen', { title: it.title });
+  const spot = useHelpSpot(zoomLabel, t('study.media.zoomOpenHelp'), () => setOpen(true));
   const failed = failedNow(failedFor, shown);
-  // A film kept as a file plays in the browser; phones have no player for it yet, so they say so.
-  const film = it.kind === 'video' && !!it.file;
-  if (film && uri && Platform.OS === 'web') {
-    return createElement('video', { src: uri, controls: true, preload: 'metadata', 'aria-label': it.title, style: { width: '100%', aspectRatio: '16 / 9', backgroundColor: '#000', display: 'block' } });
-  }
-  if (!uri || failed || film) {
-    const why = film ? t('study.media.filmsOnWeb') : waiting ? t('common.loading') : uri ? t('study.media.notLoaded') : mediaKindLabel(it.kind);
+  if (!uri || failed) {
+    const why = waiting ? t('common.loading') : uri ? t('study.media.notLoaded') : mediaKindLabel(it.kind);
     return (
       <View style={styles.standIn} accessibilityLabel={t('study.media.standIn', { kind: mediaKindLabel(it.kind), title: it.title })}>
         <Ico name={MEDIA_ICON[it.kind]} size={40} color={C.faint} />
@@ -236,11 +229,37 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null }) {
       </View>
     );
   }
-  return <Image source={{ uri: shown }} accessibilityLabel={it.title} onError={() => setFailedFor(shown)}
-    resizeMode={it.kind === 'map' ? 'contain' : 'cover'} style={styles.image} />;
+  const image = <Image source={{ uri: shown }} accessibilityLabel={it.title} onError={() => setFailedFor(shown)}
+    resizeMode={it.kind === 'map' || props.whole ? 'contain' : 'cover'} style={styles.image} />;
+  if (!props.zoom) return image;
+  return (
+    <>
+      <Pressable testID="picture-zoom-open" onPress={spot.onPress} accessibilityRole="imagebutton" accessibilityLabel={zoomLabel}
+        style={({ pressed }) => pressed && styles.pressed}>
+        {image}
+        <HelpBadge spot={spot} />
+      </Pressable>
+      {open && shown ? <PictureZoom uri={shown} title={it.title} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }
 
-/** A set of pictures or a map, full width. A map opens full size. */
+/**
+ * A picture on verses (UBS's), full width and whole; a stand-in while it cannot load. From the phone's copy when the
+ * set names LangQuest's copy of it and it is here or can be fetched (docs/offline-content-plan.md section 8), else
+ * from its web address, as every such picture was before 2026-12-11.
+ */
+export function AddressPicture(props: { url: string; title: string; file?: { hash: string; format: string } | undefined; orgId?: string | null | undefined }) {
+  const format = props.file?.format === 'jpeg' ? 'jpg' : props.file?.format;
+  const file = props.file && isStoredFormat(format) ? { hash: props.file.hash, format } : undefined;
+  return (
+    <View style={styles.imageWrap}>
+      <MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url, ...(file ? { file } : {}) }} orgId={props.orgId} whole zoom />
+    </View>
+  );
+}
+
+/** A set of pictures or a map, full width. A tap opens a picture on the whole screen, to zoom; a map opens full size. */
 export function MediaSheet(props: { resource: StudyResource; source: string; orgId?: string | null; onClose: () => void }) {
   const items = props.resource.media ?? [];
   const kinds = [...new Set(items.map((i) => mediaKindLabel(i.kind)))].join(t('study.listSeparator'));
@@ -255,7 +274,7 @@ export function MediaSheet(props: { resource: StudyResource; source: string; org
             {item.kind === 'map' && item.url ? (
               <MapFullSize item={item} url={item.url} orgId={props.orgId} />
             ) : (
-              <View style={styles.imageWrap}><MediaImage item={item} orgId={props.orgId} /></View>
+              <View style={styles.imageWrap}><MediaImage item={item} orgId={props.orgId} zoom /></View>
             )}
             {item.caption || (items.length > 1 && item.title) ? (
               <Text style={txt.smMuted}>
@@ -336,7 +355,7 @@ function Inline(props: { text: string; onOpenRef?: (ref: string) => void }): Rea
 }
 
 /** One section of a step's text, drawn the same on the step screen and in the guide editor's preview. */
-export function SectionBody(props: { section: StudySection; onOpenRef?: (ref: string) => void }) {
+function SectionBody(props: { section: StudySection; onOpenRef?: (ref: string) => void }) {
   const sec = props.section;
   const inline = <Inline text={sec.text} {...(props.onOpenRef ? { onOpenRef: props.onOpenRef } : {})} />;
   if (isCallout(sec.kind)) {

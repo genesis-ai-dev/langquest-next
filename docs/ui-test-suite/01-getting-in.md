@@ -116,7 +116,7 @@ Expected:
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions (in addition to the global ones):
-- KEPT has set a password in Edit Profile. Their sign-in name (for example `kept-123`) is in the tester's notes.
+- KEPT has set a password in Edit Account. Their sign-in name (for example `kept-123`) is in the tester's notes.
 - KEPT is signed out on this device.
 
 Steps:
@@ -230,7 +230,7 @@ Steps:
 Expected:
 - "Terms & Privacy" opens.
 - It has four cards, in this order:
-  - "Terms of Use", with "Updated 2026-09-30". Its text says "You must be 18 or older."
+  - "Terms of Use", with "Updated 2026-12-08". Its text says "You must be 18 or older." and "You are responsible for following the license of each one you use."
   - "Not allowed", with "Do not record, write or share:" and nine bullets. The first starts "Hate:" and the last starts "Trying to break into LangQuest".
   - "Reporting and blocking". It says "We act on them within 24 hours." and gives admin@frontierrnd.com.
   - "Privacy Policy", with "Read the full privacy policy".
@@ -496,7 +496,7 @@ Expected:
 - As soon as the link is pasted, the field clears, the card shows "Invite for Test Person", and the button reads "Scan a different code".
 - Step 3 opens the welcome as in AUTH-025.
 - Step 4 opens My Work, with Work, Map and Me tabs.
-- Me → More settings shows "No email yet" for this account, never its managed address (decisions.md 59).
+- Me's account card shows "No email yet" for this account, never its managed address (decisions.md 59).
 
 ### AUTH-027 A bare invite code can be typed or pasted
 Roles: GUEST · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -916,7 +916,7 @@ Steps:
 1. Device 2: Manage → Members → KEPT → "Help Kept sign in on a new device" → "Help them sign in". Leave "Their old device is lost or stolen" off. The code shows.
 2. Device 1: tap "Scan a code" and scan the code (Auto: open its `/signin` link).
 3. Device 1: tap "Sign in".
-4. Device 1: Me → More settings.
+4. Device 1: tap "Me".
 
 Expected:
 - Device 2 shows "Sign-in code for {KEPT's name}" and says it works once, for one hour.
@@ -926,7 +926,7 @@ Expected:
   - "Sign in" and "Cancel". No invite card or camera.
 - Step 3: the button reads "Signing in…". Then KEPT's My Work opens. No password or name was typed.
 - The toast "Signed in with {COORD's name}'s help" shows.
-- Step 4: "Signed in on this device with {COORD's name}'s help · {today's date}".
+- Step 4: Me's account card says "Signed in on this device with {COORD's name}'s help · {today's date}".
 - KEPT's earlier device stays signed in.
 
 Fixed (2026-10-13): the sign-in toast is shown just before the app restarts as the new account, and may never be seen. Verify on a device.
@@ -1074,7 +1074,7 @@ Steps:
 4. Sign out, and sign in with the new password; then try the old one.
 
 Expected:
-- Step 1: "New Password", a password field and "Confirm password" (placeholder "Re-enter password"; typed twice, as on Create Account and Edit Profile, LAN-304), "Sign in" (disabled), and the terms line.
+- Step 1: "New Password", a password field and "Confirm password" (placeholder "Re-enter password"; typed twice, as on Create Account and Edit Account, LAN-304), "Sign in" (disabled), and the terms line.
 - Step 2: "The password needs 6 or more characters." while it is short; "Passwords do not match." and "Sign in" still disabled while the two differ; then "Sign in" is enabled. The first eye shows the password, not the confirmation, and its label becomes "Hide password".
 - Step 3: "Join your team" opens, signed in. The link is gone from the address bar.
 - Step 4: the new password signs in; the old one says "Wrong email, sign-in name or password."
@@ -1219,7 +1219,7 @@ Preconditions (in addition to the global ones):
   Second Org.
 
 Steps:
-1. Me → "More settings" → "Switch Organization".
+1. Me → "Switch Organization".
 2. Tap "Scan their code" and paste the invite.
 3. Tap "Join as {name}".
 

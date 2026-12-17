@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { forgetSignIns } from '../src/auth';
-import { handle } from '../src/index';
+import { handle, smallReads } from '../src/index';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
 import { START_LOGIC } from '../src/pageStart';
@@ -113,7 +113,7 @@ describe('the Overview, what needs you first', () => {
     expect(logic.claudeWork({ issues, notes, fixes, tries }, now).map((i) => [i.issue, i.state, i.pr])).toEqual([
       ['LAN-1', 'working', null], ['LAN-2', 'review', 590], ['LAN-3', 'stopped', null], ['LAN-4', 'queued', null], ['LAN-5', 'merging', 600],
       ['LAN-6', 'working', null], ['LAN-7', 'noanswer', null], ['LAN-8', 'person', null], ['LAN-9', 'working', null]]);
-    expect(logic.claudeWork({ issues: [open('LAN-5')] })[0].state).toBe('queued');
+    expect(logic.claudeWork({ issues: [open('LAN-5')] })[0]!.state).toBe('queued');
     // Linear's state stays on the row, and Claude's reason comes with it.
     const three = logic.claudeWork({ issues, fixes }, now);
     expect(three.find((i) => i.issue === 'LAN-8')?.linear).toBe('In Progress');
@@ -122,7 +122,9 @@ describe('the Overview, what needs you first', () => {
     const plan = { next: 'Run a probe of the sync.', steps: null, nextAt: '2026-11-21T23:00:00Z', tries: 1, at: '2026-11-21T10:00:00Z' };
     const proving = logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan } } }, now)[0];
     expect(proving).toMatchObject({ state: 'proving', why: 'Next: Run a probe of the sync.', nextAt: '2026-11-21T23:00:00Z' });
-    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 10 } } } }, now)[0]?.state).toBe('proving');
+    // After its third try the plan stops (docs/decisions/2026-12-17-prove-once-before-the-merge.md): a developer decides.
+    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 2 } } } }, now)[0]?.state).toBe('proving');
+    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 3 } } } }, now)[0]?.state).toBe('stopped');
     // A record with no plan (Claude found no bug, or needs a choice) waits for a developer, with Claude's reason.
     expect(logic.claudeWork({ issues: [open('LAN-3')], fixes }, now)[0]?.state).toBe('stopped');
   });
@@ -152,7 +154,7 @@ describe('the Overview, what needs you first', () => {
     ];
     // An issue Claude works on now is not in line; one from the research that the dashboard does not list still is.
     expect(logic.claudeLine({ order }, w).map((i) => [i.issue, i.place, i.of])).toEqual([['LAN-9', 1, 4], ['LAN-5', 2, 4], ['LAN-7', 3, 4], ['LAN-3', 4, 4]]);
-    expect(logic.claudeLine({ order }, w)[0].whyFirst).toBe('High · 12 people · 3 kinds · 40 times');
+    expect(logic.claudeLine({ order }, w)[0]!.whyFirst).toBe('High · 12 people · 3 kinds · 40 times');
     expect(logic.whyInOrder(order[3])).toBe('Medium · 2 places with the same mistake');
     expect(logic.whyInOrder({ sent: true, priority: 2 })).toBe('A person sent it · High');
     expect(logic.whyInOrder({ back: true, priority: 4 })).toBe('The failure came back · Low');
@@ -285,7 +287,7 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
     expect((await get(`/ops/api/nothing/detail?metric=errors&${day}`)).status).toBe(404);
     const bad = await get(`/ops/api/clients/detail?metric=nothing&${day}`);
     expect(bad.status).toBe(400);
-    expect((await bad.json()).error).toContain('errors');
+    expect((await bad.json<{ error: string }>()).error).toContain('errors');
     expect((await get('/ops/api/clients/detail?metric=errors&from=2026-01-01T00:00:00Z&to=2026-11-17T00:00:00Z')).status).toBe(400);
     vi.unstubAllGlobals();
   });
@@ -307,5 +309,20 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
     expect((await get('/ops/api/glance', 'stale')).status).toBe(401);
     expect((await get(`/ops/api/clients/detail?metric=errors&${day}`, 'stale')).status).toBe(401);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('GET /ops/api/start: the small reads in one call', () => {
+  it('gives each by name, asked as the person signed in, and leaves out one that fails', async () => {
+    const asked: [string, unknown][] = [];
+    const query = (async (text: string, params?: unknown) => {
+      asked.push([text, params]);
+      if (text.includes('ops_nav_counts')) throw Object.assign(new Error('function does not exist'), { code: '42883' });
+      return text.includes('ops_line_resolves') ? null : { from: text };
+    }) as never;
+    const d = await smallReads(query, 'person-1');
+    expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
+    expect(d.resolves).toBeNull();
+    expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
   });
 });

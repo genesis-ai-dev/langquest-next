@@ -14,7 +14,7 @@
  */
 export const RUN_REPO = 'genesis-ai-dev/langquest-next';
 /** The only workflows the Worker starts. */
-export const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml'] as const;
+const RUN_WORKFLOWS = ['user-issues.yml', 'card-questions.yml'] as const;
 export type RunWorkflow = (typeof RUN_WORKFLOWS)[number];
 /** What happened: started, no token here, GitHub's HTTP status when it refused, or no answer. */
 export type RunStart = 'started' | 'no_token' | `refused_${number}` | 'error';

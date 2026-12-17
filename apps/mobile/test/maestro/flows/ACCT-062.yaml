@@ -1,0 +1,68 @@
+# ACCT-062, help mode's play button (docs/ui-test-suite/11-account-and-settings.md):
+# on My Work, the ? and then the play button open "Watch how" with the
+# fixture's video, and the sheet stays open; after its ✕, the ? turns help
+# mode on again and it stays on. On Android (2026-12-01) the sheet closed as
+# it opened, and each ? after that turned help mode off at once.
+appId: com.frontierrnd.langquestnext
+name: "ACCT-062 Help mode's play button lists the screen's videos"
+tags:
+  - acct
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      EMAIL: ${TRANS_EMAIL}
+      PASSWORD: ${TRANS_PASSWORD}
+- runFlow: ../common/welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-work"
+    timeout: 60000
+- tapOn:
+    id: "tab-work"
+- tapOn:
+    id: "header-help"
+- extendedWaitUntil:
+    visible:
+      id: "help-video"
+    timeout: 20000
+- takeScreenshot: ACCT-062-1-help-on
+# 1. The play button opens Watch how, with My Work's video.
+- tapOn:
+    id: "help-video"
+- extendedWaitUntil:
+    visible:
+      id: "help-video-use-the-help"
+    timeout: 10000
+- assertVisible: "Watch how"
+# 2. It stays open.
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "help-video-use-the-help"
+- assertNotVisible:
+    id: "help-feedback"
+- takeScreenshot: ACCT-062-2-watch-how
+# 3. ✕ closes it; the ? turns help mode on again, and it stays on.
+- tapOn:
+    id: "sheet-close"
+- extendedWaitUntil:
+    notVisible:
+      id: "help-video-use-the-help"
+    timeout: 10000
+- tapOn:
+    id: "header-help"
+- extendedWaitUntil:
+    visible:
+      id: "help-feedback"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: "help-feedback"
+- assertVisible:
+    id: "help-video"
+- assertNotVisible:
+    id: "help-video-use-the-help"
+- takeScreenshot: ACCT-062-3-help-on-again

@@ -1,0 +1,10 @@
+{
+  // The ops dashboard's tests, checked as its Worker is (../tsconfig.json), with Node's types for what the
+  // tests themselves read.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "node", "vitest/globals"],
+    "allowJs": true
+  },
+  "include": ["."]
+}

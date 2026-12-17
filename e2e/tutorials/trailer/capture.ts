@@ -146,15 +146,15 @@ async function fail(page: Page, step: string, error: unknown): Promise<never> {
     await sleep(2500);
   });
   await step('offline', async () => {
-    const kept = () => ({ bar: id(page, 'upload-bar'), group: button(page, /^Parts 1–3, 3 parts · /), last: page.getByRole('button', { name: /^Part 3, (no verse yet|Verses? )/ }).locator('visible=true').first() });
+    const kept = () => ({ cloud: id(page, 'sync-indicator'), group: button(page, /^Parts 1–3, 3 parts · /), last: page.getByRole('button', { name: /^Part 3, (no verse yet|Verses? )/ }).locator('visible=true').first() });
     await look(page, 'offline');
     await mark(page, take, 'offline', kept());
     await sleep(2500);
     await context.setOffline(false);
     await mark(page, take, 'online', kept());
-    await words(page, 'All uploaded').waitFor({ timeout: 60_000 });
+    // The sync cloud says Live with no number once nothing waits to upload.
+    await page.getByRole('button', { name: /^Live$/ }).locator('visible=true').first().waitFor({ timeout: 60_000 });
     await mark(page, take, 'uploaded', kept());
-    // "All uploaded" stays until the next screen (decisions.md 166).
     await sleep(1500);
   });
   // 4 Heard: finished, and the Peer check team asked.

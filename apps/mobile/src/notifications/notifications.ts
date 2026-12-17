@@ -1,12 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { pushPermission, requestPushToken } from './push';
+import { pushPermission, requestPushToken, setAppBadge } from './push';
 import * as server from '../server/notifications';
+import { RpcError } from '../session/authOutcome';
+
+/** Who wants to know when this phone's notifications turn on: the app icon's number (useAppIconBadge.ios.ts). */
+const turnedOn = new Set<() => void>();
+export function onNotificationsOn(listener: () => void): () => void {
+  turnedOn.add(listener);
+  return () => { turnedOn.delete(listener); };
+}
 
 export async function enableNotifications(): Promise<void> {
   const token = await requestPushToken();
   const { error } = await server.registerPushToken(token);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
   await AsyncStorage.setItem('push-token', token);
+  for (const listener of turnedOn) listener();
 }
 /** On when this phone's token is registered and the phone still allows them; blocked when only the phone's settings can turn them on. */
 export async function notificationStanding(): Promise<{ on: boolean; blocked: boolean }> {
@@ -27,6 +36,7 @@ export async function tryUnregisterNotifications(): Promise<boolean> {
   const { error } = await server.unregisterPushToken(token);
   if (error) return false;
   await AsyncStorage.removeItem('push-token');
+  await setAppBadge(0);
   return true;
 }
 /**
@@ -40,8 +50,22 @@ export async function handOverPushToken(): Promise<string | undefined> {
   if (!token) return undefined;
   const { error } = await server.unregisterPushToken(token);
   await AsyncStorage.removeItem('push-token');
+  await setAppBadge(0);
   return error ? token : undefined;
 }
+/**
+ * The bell's number on the app icon, and on the server for the next alert to
+ * this phone (docs/decisions/2026-12-16-the-app-icon-shows-the-bells-number.md).
+ * With notifications off here the icon has no number. True once the server
+ * has it, so the same number is not sent again.
+ */
+export async function showBellOnIcon(count: number): Promise<boolean> {
+  const token = await AsyncStorage.getItem('push-token');
+  await setAppBadge(token ? count : 0);
+  if (!token) return true;
+  return !(await server.setPushBadge(token, count)).error;
+}
+
 /**
  * Back in from the lock before the courier disconnected this phone's
  * notifications (decisions.md 168): they still come here, so the phone
@@ -62,7 +86,7 @@ export interface RemoteNotification {
  * learns a row went away from that inactive row, so a copy not refreshed
  * for 25 days starts over from the active rows instead.
  */
-export const INBOX_COPY_MAX_AGE_MS = 25 * 24 * 60 * 60 * 1000;
+const INBOX_COPY_MAX_AGE_MS = 25 * 24 * 60 * 60 * 1000;
 
 /** Persist each cursor with its rows, so a restart cannot skip a page. */
 export async function refreshInbox(actorId: string): Promise<RemoteNotification[]> {
@@ -75,7 +99,7 @@ export async function refreshInbox(actorId: string): Promise<RemoteNotification[
   const rows = new Map(cached.rows.map((row) => [row.id, row]));
   for (let page = 0; page < 10; page++) {
     const { data, error } = await server.notificationsAfter(actorId, cached.cursor, 100);
-    if (error) throw new Error(error.message);
+    if (error) throw new RpcError(error);
     for (const row of (data ?? []) as RemoteNotification[]) {
       if (row.active) rows.set(row.id, row); else rows.delete(row.id);
       cached.cursor = Math.max(cached.cursor, row.seq);
