@@ -25,6 +25,7 @@ import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
 import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { MERGE_CHECK_CSS, MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from './pageMergeChecks';
 import { HOLD_CSS } from './pageHold';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
@@ -38,15 +39,23 @@ import { UPLOADS_CSS, UPLOADS_LOGIC, UPLOADS_SCRIPT } from './pageUploads';
 import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
+import { IL_CSS, IL_LOGIC, IL_SCRIPT } from './pageIssueLine';
+import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from './pageFlow';
+import { LN_CSS, LN_LOGIC, LN_SCRIPT } from './pageLine';
+import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
+import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
+import { UL_CSS, UL_LOGIC, UL_SCRIPT } from './pageLineUploads';
+import { YT_CSS, YT_LOGIC, YT_SCRIPT } from './pageYouTubeUse';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 
 /** The style element's parts, in order: the page's own first, then each part's. */
 export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
-  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
+  SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
-  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS
+  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
+  LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS
 ];
 
 /** A comment line in the script that says what the parts under it are. */
@@ -81,8 +90,18 @@ export const SCRIPT_PARTS: readonly string[] = [
   RESOLVE_LOGIC, RESOLVE_SCRIPT,
   heading('what each PR and LAN number is about, in a box over it (pageRefs.ts)'),
   REF_LOGIC, REF_SCRIPT,
+  heading('the line "After the merge" on a card: what the after-merge check found (pageMergeChecks.ts)'),
+  MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT,
   heading('the cards of the User issues page and of a tutorial video\'s questions (pageIssues.ts)'),
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
+  heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
+  IL_LOGIC, IL_SCRIPT,
+  heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),
+  FLOW_LOGIC, FLOW_SCRIPT,
+  heading('one timeline for the Research, Tutorial videos and Uploads pages, and a card over it (pageLine.ts and each page\'s pageLine*.ts)'),
+  LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
+  heading('the Tutorial videos page\'s tab YouTube use: what Google allows each day and what went up (pageYouTubeUse.ts)'),
+  YT_LOGIC, YT_SCRIPT,
   heading('the Research page (pageResearch.ts): the team\'s report, its map and week, and what it found'),
   constant('RESEARCH_TEAM', RESEARCH_TEAM),
   RESEARCH_LOGIC, RESEARCH_SCRIPT, ROADMAP_LOGIC, ROADMAP_SCRIPT,

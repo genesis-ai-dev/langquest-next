@@ -199,6 +199,22 @@ export async function axeSerious(page: Page): Promise<AxeFinding[]> {
 }
 
 /** The element with keyboard focus: its name, and whether a focus ring shows on it. */
+/**
+ * Controls inside another control on the page now, as "inner in outer" (axe's nested-interactive): a screen reader
+ * reads the outer one with what is inside it, and never reaches the inner one alone. Works on any page; axe needs
+ * one made with browser.newContext().
+ */
+export async function nestedControls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sel = '[role=button],[role=link],[role=switch],[role=checkbox],[role=radio],[role=tab],[role=menuitem],button,a[href]';
+    const name = (el: Element) => (el.getAttribute('aria-label') || (el as HTMLElement).innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return [...document.querySelectorAll(sel)].flatMap((el) => {
+      const outer = el.parentElement?.closest(sel);
+      return outer ? [`${name(el)} in ${name(outer)}`] : [];
+    });
+  });
+}
+
 export async function focused(page: Page): Promise<{ name: string; role: string; ring: boolean; testId: string | null } | null> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;

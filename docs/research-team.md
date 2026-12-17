@@ -50,6 +50,7 @@ flowchart LR
 | A topic's lead | Opus | Plans: gives each scout of its topic a part and a focus (5 minutes). After the scouts, checks each claim (opens each place and each page), decides, and writes the topic's report (12 minutes). |
 | A scout | The topic's model | Answers one part of its topic from the facts, the code and public web pages, and writes its notes early and often. |
 | The editor | Opus | Joins the topics' reports into the day's report: the headline, the summary, one line for each topic. It may join items that are one thing; code puts back any item it leaves out (8 minutes). |
+| The last reader | Opus | Writes again the title, "What it means for people" and the choices of each item whose words do not start from the people (`scripts/card-words.mjs` `researchItemProblems`, docs/card-words.md). It changes no fact, decision or code part; code keeps its words only when they break the standard less (6 minutes, after the editor and after the twins lead). |
 | Code (`scripts/agent-research.mjs report`) | none | Checks the report: a place must be a file of main, a link must be `https`, a recommended item with neither becomes `watch`. Files the Linear issues. Tells the Worker. Only counts reach the public log. |
 
 The whole team step has 58 minutes; the workflow step stops it at 65.

@@ -412,6 +412,46 @@ describe('a first download by fill (decisions.md 147)', () => {
     expect(await store.keptById('org1', 'p1', 'recording', ['r-w2'])).toHaveLength(0);
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage([...server.stream('org1', 'p1')], emptyLanguageState())));
   });
+
+  it('a switch to the server\'s cut that fails to write leaves the lists on the language the phone holds, its own work in them', async () => {
+    // Why: the server's lines went into memory before the write that switches to its cut. When that write failed (a full
+    // disk), the lists read the server's lines over the phone's own unsent work until the next try landed.
+    const server = new FakeServer();
+    server.serverCut = true;
+    const lead = await language(server, 10);
+    server.makeSnapshot('org1', 'p1');
+    let failNext = false;
+    const store = new Proxy(makeStore(), { get: (t, k) => {
+      const v = (t as unknown as Record<string | symbol, unknown>)[k];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: Parameters<EventStore['commit']>[0]) => {
+        if (failNext && batch.prune && batch.kept?.clear) { failNext = false; throw new Error('database or disk is full'); }
+        return t.commit(batch);
+      };
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, fillBudgetMs: 0, store });
+    await client.load();
+    await settle(client);
+    const units = unitsOf(10);
+    await client.append('v1.RecordingAdded', { recordingId: 'mine', unitId: 'u05', kind: 'target', cards: [{ hash: 'mine', durationMs: 5 }] });
+    await client.settleLines();
+    expect(client.passageLines().get('u05').worked).toBe(true);
+    const target = server.log.find((e) => e.type === 'v1.RecordingAdded' && e.payload.recordingId === 'r-w2')!;
+    await lead.client.append('v1.Redacted', { eventId: target.id });
+    await lead.client.sync();
+    server.makeSnapshot('org1', 'p1');
+    failNext = true;
+    await expect(client.pull()).rejects.toThrow('database or disk is full');
+    expect(failNext).toBe(false);
+    const held = languageLines(await whole(client, store));
+    expect(units.map((u) => plain(client.passageLines().get(u)))).toEqual(units.map((u) => plain(held.get(u))));
+    expect(client.passageLines().get('u05').worked).toBe(true);
+    // The next try lands.
+    await settle(client);
+    const truth = foldLanguage([...server.stream('org1', 'p1')], emptyLanguageState());
+    expect(comparable(await whole(client, store))).toEqual(comparable(truth));
+    expect(units.map((u) => plain(client.passageLines().get(u)))).toEqual(units.map((u) => plain(languageLines(truth).get(u))));
+  });
 });
 
 describe('a small language (decisions.md 147)', () => {
@@ -503,6 +543,40 @@ describe('a server without the cut (decisions.md 147)', () => {
     expect(server.chunkCalls).toBeGreaterThan(0);
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage([...server.stream('org1', 'p1')], emptyLanguageState())));
     expect(server.log.some((e) => e.type === 'v1.NoteAdded' && e.payload.noteId === 'unsent')).toBe(true);
+  });
+
+  it('a language whose drop failed to write is dropped again at the next step, and no passage reads as filled meanwhile', async () => {
+    // Why: memory forgot the fill before the write that drops the checkpoint. When that write failed (a full disk),
+    // memory said nothing was left to fill while the disk still held the checkpoint: no step met the gone cut again,
+    // and the passages still to fill read as filled, with no rows, until the language was opened again.
+    const server = new FakeServer();
+    server.serverCut = true;
+    await language(server, 12);
+    server.makeSnapshot('org1', 'p1');
+    let failNext = false;
+    const store = new Proxy(makeStore(), { get: (t, k) => {
+      const v = (t as unknown as Record<string | symbol, unknown>)[k];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: Parameters<EventStore['commit']>[0]) => {
+        if (failNext && batch.cursor?.seq === 0 && batch.kept?.clear) { failNext = false; throw new Error('database or disk is full'); }
+        return t.commit(batch);
+      };
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, fillBudgetMs: 0, store });
+    await client.load();
+    await client.sync();
+    await client.fillSome(0);
+    const waiting = unitsOf(12).filter((u) => !client.isFilled(u));
+    expect(waiting.length).toBeGreaterThan(0);
+    server.dropCuts();
+    failNext = true;
+    await expect(client.fillSome(0)).rejects.toThrow('database or disk is full');
+    expect(waiting.filter((u) => client.isFilled(u))).toEqual([]);
+    expect(client.fillProgress()).not.toBeNull();
+    await settle(client);
+    expect(client.fillProgress()).toBeNull();
+    expect(server.chunkCalls).toBeGreaterThan(0);
+    expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage([...server.stream('org1', 'p1')], emptyLanguageState())));
   });
 });
 

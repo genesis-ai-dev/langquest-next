@@ -446,6 +446,45 @@ Expected:
   it has the file, then "Install file got"; while files come down it says
   those instead, still in amber.
 
+### SYNC-036 What your passages take along: the person's own choice, for offline
+Roles: VIEW · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Under Ready for offline, the types of reference material the person's own
+passages (asked of them, or worked on) download for offline with, and a
+sheet to change them. The choice is kept on the device, and the next book's
+download list starts from it (`docs/offline-content-plan.md` section 2,
+`docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md`).
+Only the types the admins offer are listed (SETUP-089). The web test is in
+`e2e/ui/12-offline-content.spec.ts`.
+
+Preconditions (in addition to the global ones):
+- As MAP-037: Alpha recommends a Bible kept in the organization's library.
+- Alpha's switches as they start: Videos off in the language, every other
+  type on.
+
+Steps:
+1. VIEW: Me → Sync and offline. Open "Ready for offline" and read "What your
+   passages take along".
+2. Tap "Change what comes" and read the sheet.
+3. Turn "Bible text" and "Notes and dictionaries" off. Close the sheet.
+4. Reload the page (a phone: close the app and open it). Open Ready for
+   offline again.
+5. On Alpha's map, open Luke and tap "Download".
+
+Expected:
+- Step 1: "Passages you work on download for offline with: Bible text, Bible
+  audio, Study guides and Notes and dictionaries."
+- Step 2: the sheet says what downloads by itself and ends "Online, all of
+  it still opens."; a switch for each of the four types, all on, and none for
+  Videos; no sizes. Under them: "A book you already downloaded keeps its own
+  list. Change it on the book."
+- Step 3: "Passages you work on download for offline with: Bible audio and
+  Study guides."
+- Step 4: the same words.
+- Step 5: "Bible text" in the sheet's list starts off.
+
+---
+
 ### SYNC-018 Work refused after removal is kept and shown
 Roles: TRANS, COORD · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto (web; phones by hand)
 

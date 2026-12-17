@@ -231,7 +231,7 @@ final class LinkSession {
   /** Into `staging` (a `.part` name in the app's folders); the size and SHA-256 once it is whole. */
   func receiveFile(_ transferId: String, _ staging: URL, maxBytes: Int64, minFreeBytes: Int64) throws -> PartWriter.Result {
     try sealedOnly()
-    let writer = try PartWriter(staging, roots: roots, maxBytes: maxBytes, minFreeBytes: minFreeBytes, freeBytes: freeBytes)
+    let writer = try PartWriter(staging, roots: roots, maxBytes: maxBytes, minFreeBytes: minFreeBytes, freeBytes: freeBytes, freeEvery: tune.freeCheckBytes)
     let held = Incoming(writer)
     state.lock()
     if ended.get != nil {
