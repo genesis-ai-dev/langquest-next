@@ -17,3 +17,4 @@ export function useLocalPerson(): LocalPerson | null | undefined {
   }, []);
   return person;
 }
+

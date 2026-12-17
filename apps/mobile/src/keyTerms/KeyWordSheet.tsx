@@ -6,7 +6,8 @@
 // and Add to our key words for someone who may edit them. FIA's study
 // guides open the same sheet for a word the team's list holds, and a team's
 // word made from a list shows the list's meaning on its page (`FromList`).
-import { keyTermsFor, languageName, type KeyWordDoc } from '@langquest-next/core';
+import { keyTermsFor, languageName, sourceLineCredit, type KeyWordDoc } from '@langquest-next/core';
+import { LicenceLine } from '../sources/LicenceSheet';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -156,7 +157,7 @@ export function KeyWordSheet(props: {
       ) : null}
       {props.onPage ? <LinkBtn label={t('keyTerms.sheet.everyPassage')} help={t('keyTerms.sheet.everyPassageHelp')} style={{ alignSelf: 'flex-start' }} onPress={() => props.onPage!(word)} /> : null}
       <KeyWordMeaning list={list} word={word} onWord={(w) => setTrail([...trail, w])} />
-      {list.source ? <Text style={txt.xs}>{list.source}</Text> : null}
+      {list.source ? <LicenceLine credit={sourceLineCredit(list.source)} fallback={list.source} /> : null}
       {mine ? <Text style={[txt.xsStrong, { color: C.primary }]}>{t('keyTerms.sheet.ours', { language })}</Text> : null}
     </Sheet>
   );

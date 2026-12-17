@@ -10,9 +10,10 @@ import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearb
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
 import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
 import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
+import { PLATFORM_TIMERS, schedulerTimers, workerTimers, type SessionTimers } from './sessionTimers';
 import { SyncScheduler } from './syncScheduler';
 import { DOWNLOAD_DEFAULTS, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
-import type { EventStore, SyncInspection, Transport } from './types';
+import { NoRoomError, type EventStore, type SyncInspection, type Transport } from './types';
 
 /** The files a language's recordings are kept in on this device: the phone's blob store, a fake in tests. */
 export interface LocalFiles {
@@ -41,6 +42,8 @@ export interface LocalFiles {
   reclaim(lists: readonly (readonly { hash: string; format: string }[])[], limits: { minFreeBytes: number; maxTotalBytes: number; uncapped?: ReadonlySet<string> }): unknown;
   /** Would `reclaim` free anything now? Asked first, so a phone with room to spare works out no list. Left out: always ask. */
   short?(limits: { minFreeBytes: number; maxTotalBytes: number }): boolean;
+  /** Free space on the device now, all of it; null where it cannot say (a browser). A download that cannot fit is not fetched. Left out: never asked. */
+  freeBytes?(): number | null;
   onChange(listener: () => void): () => void;
 }
 
@@ -153,9 +156,18 @@ export interface LanguageSessionOptions {
   /** Recording and local saves come first: transfers and checkpoints wait while this is true. */
   isDeferred?: () => boolean;
   /** Passed to the SyncClient. `nearby` only from the Android app (`nearbyClient`, docs/nearby-sync-plan.md 5.12). */
-  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs' | 'heardAt'>;
+  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs' | 'heardAt' | 'materializer' | 'checkpointEvery'>;
+  /**
+   * The clock and timers the session, its scheduler and its workers wait on: the platform's when
+   * absent. The fleet gives simulated ones (docs/fleet-simulation.md).
+   */
+  timers?: SessionTimers;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
+  /** Wraps every list of files a worker works out to move: the fleet counts them and their CPU. */
+  aroundWork?: (which: 'upload' | 'download', run: () => Promise<BlobRef[]>) => Promise<BlobRef[]>;
+  /** Wraps every count of what is kept offline (the marks and Settings' summary): the fleet counts them and their CPU. */
+  aroundCount?: (run: () => Promise<void>) => Promise<void>;
   /**
    * A moment to send diagnostics: a sync the server answered left nothing
    * of this person's to send, and every upload waiting has been tried at
@@ -239,22 +251,24 @@ export class LanguageSession {
   private closed = false;
   /** Which files to send, fetch or free, from memory and, for a language kept on disk, the phone's table. */
   private readonly plan: LanguageFiles;
-  private recountAt: ReturnType<typeof setTimeout> | undefined;
+  private recountAt: unknown;
   /** The upload worker's last work list: what `probe` reports for a language kept on disk. */
   private lastUnsent: BlobRef[] = [];
   /** Files sent this session that the server has not confirmed yet: uploaded, though still on the upload list. */
   private readonly sentFiles = new Set<string>();
   /** Each passage's most recordings waiting since its queue was last empty. */
   private readonly upPeaks = new Map<string, number>();
-  private sentSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private sentSaveTimer: unknown = null;
   /** Trailing timers: the file set shown to screens, and reclaim after file changes. */
-  private presentTimer: ReturnType<typeof setTimeout> | null = null;
-  private reclaimTimer: ReturnType<typeof setTimeout> | null = null;
+  private presentTimer: unknown = null;
+  private reclaimTimer: unknown = null;
   private lastReclaim = -Infinity;
   /** The file set last published, to skip a copy when nothing changed since. */
   private publishedVersion: number | undefined;
   /** Teammates' files from nearby phones: Android only, null everywhere else. */
   private readonly near: NearbyFilesPart | null;
+  /** The clock and timers it waits on (`LanguageSessionOptions.timers`). */
+  private readonly t: SessionTimers;
 
   static async open(o: LanguageSessionOptions): Promise<LanguageSession> {
     // The person's offline scope fills in first, after what a screen asks for (decisions.md 61, 147).
@@ -297,6 +311,7 @@ export class LanguageSession {
   private constructor(
     private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[]
   ) {
+    this.t = o.timers ?? PLATFORM_TIMERS;
     this.current = {
       revision: client.publishedRevision, pending: 0, refusedEvents: 0, lastSync: 'never',
       online: null, tooOld: false, refused: null, pulled: false, live: false,
@@ -317,9 +332,11 @@ export class LanguageSession {
       holding: (holding) => this.set({ holding }),
       nudge: () => this.up.nudge()
     }) ?? null;
+    const around = (which: 'upload' | 'download', run: () => Promise<BlobRef[]>) => (o.aroundWork ? o.aroundWork(which, run) : run());
     const common = {
       isOnline: () => this.current.online !== false,
       isPulling: () => this.pulling,
+      ...workerTimers(this.t),
       ...(o.isDeferred ? { isDeferred: o.isDeferred } : {}),
       ...(o.budget ? { budget: o.budget } : {}),
       // Upload size from disk; download size from the server's confirmation.
@@ -329,13 +346,13 @@ export class LanguageSession {
       ...UPLOAD_DEFAULTS,
       ...common,
       // Size from the confirmation versus the file here: a mismatch reopens the upload.
-      work: async () => {
+      work: () => around('upload', async () => {
         const all = await plan.upload(this.here(), files.sizes());
         const list = this.near ? this.near.uploadable(all) : all;
         this.lastUnsent = list;
         this.countUploads();
         return list;
-      },
+      }),
       transfer: async (ref) => {
         await this.moving('uploading', ref, () => o.upload(ref));
         this.sentFiles.add(ref.hash);
@@ -352,13 +369,24 @@ export class LanguageSession {
       ...common,
       // Rule 10: by scope, never the whole language. Scope is the actor's
       // own units plus what they explicitly chose to keep offline.
-      work: async () => plan.download(this.here(), await this.scope()),
-      transfer: (ref) => this.moving('downloading', ref, () => o.download(ref)),
+      work: () => around('download', async () => plan.download(this.here(), await this.scope())),
+      transfer: (ref) => {
+        // A file that cannot fit is not fetched: on a phone its bytes came before the write failed, at every
+        // retry. It waits on the backoff ladder like any failure, and is counted for field diagnostics.
+        const free = files.freeBytes?.() ?? null;
+        const size = plan.sizeOf(ref.hash);
+        if (free !== null && size !== undefined && size > free) {
+          o.client?.diag?.expected('download', 'NoRoomError', undefined, { orgId: o.orgId, streamId: o.languageId });
+          return Promise.reject(new NoRoomError(`no room for ${ref.hash}: ${size} bytes, ${free} free`));
+        }
+        return this.moving('downloading', ref, () => o.download(ref));
+      },
       onChange: (n) => this.set({ pendingDown: n })
     });
     // Sync on a poke from the server, after a local append, and on a
     // fallback poll that backs off while offline.
     this.scheduler = new SyncScheduler({
+      ...schedulerTimers(this.t),
       ...o.scheduler,
       run: async () => { const { more } = await this.sync(); return { offline: this.current.online === false, more }; }
     });
@@ -401,15 +429,15 @@ export class LanguageSession {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    if (this.recountAt) clearTimeout(this.recountAt);
+    if (this.recountAt) this.t.clearTimeout(this.recountAt);
     for (const stop of this.stops.splice(0)) stop();
     this.up.stop();
     this.down.stop();
     this.near?.stop();
     this.scheduler.stop();
-    if (this.presentTimer) clearTimeout(this.presentTimer);
-    if (this.reclaimTimer) clearTimeout(this.reclaimTimer);
-    if (this.sentSaveTimer) { clearTimeout(this.sentSaveTimer); this.sentSaveTimer = null; void this.saveSent(); }
+    if (this.presentTimer) this.t.clearTimeout(this.presentTimer);
+    if (this.reclaimTimer) this.t.clearTimeout(this.reclaimTimer);
+    if (this.sentSaveTimer) { this.t.clearTimeout(this.sentSaveTimer); this.sentSaveTimer = null; void this.saveSent(); }
     this.presentTimer = this.reclaimTimer = null;
     this.listeners.clear();
   }
@@ -463,7 +491,7 @@ export class LanguageSession {
               ? 'up to date'
               : `pushed ${r.pushed}, pulled ${r.pulled}, rejected ${r.rejected}`
       });
-      if (!r.offline) o.onAnswered?.(o.client?.now?.() ?? Date.now());
+      if (!r.offline) o.onAnswered?.(o.client?.now?.() ?? this.t.now());
       // Confirmations may have come: a backup the server holds goes now, and with the row off, what need not be kept.
       if (!r.offline) await this.near?.afterSync();
       // Diagnostics go after this device's own work has had its turn: the
@@ -523,18 +551,20 @@ export class LanguageSession {
     await this.written();
   }
 
-  /** Many events, one store transaction. */
-  async appendMany<T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]): Promise<void> {
-    if (items.length === 0) return;
-    await this.client.appendMany<EventType>([...this.formatsFor(items), ...items]);
+  /** Many events, one store transaction. Answers the events written. */
+  async appendMany<T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]): Promise<AnyEvent[]> {
+    if (items.length === 0) return [];
+    const events = await this.client.appendMany<EventType>([...this.formatsFor(items), ...items]);
     await this.written();
+    return events;
   }
 
-  /** A command's events (core `commands()`), one store transaction, with the command's stable ids. */
-  async run(specs: EventSpec[]): Promise<void> {
-    if (specs.length === 0) return;
-    await this.client.appendMany<EventType>([...this.formatsFor(specs), ...specs]);
+  /** A command's events (core `commands()`), one store transaction, with the command's stable ids. Answers the events written. */
+  async run(specs: EventSpec[]): Promise<AnyEvent[]> {
+    if (specs.length === 0) return [];
+    const events = await this.client.appendMany<EventType>([...this.formatsFor(specs), ...specs]);
     await this.written();
+    return events;
   }
 
   /**
@@ -575,7 +605,7 @@ export class LanguageSession {
   async offlineCost(unitIds: readonly string[]): Promise<{ files: number; bytes: number; freeable: number; here: number }> {
     const present = this.here();
     const cost = await this.plan.cost(unitIds, present);
-    const scope = await this.scope();
+    const scope = new Set(await this.scope());
     for (const unitId of unitIds) scope.add(unitId);
     const sizes = this.o.files.sizes();
     const freeable = (await this.plan.evictable(present, scope, sizes)).reduce((bytes, ref) => bytes + (sizes.get(ref.hash) ?? 0), 0);
@@ -712,7 +742,7 @@ export class LanguageSession {
    */
   probe(): { uploadsWaiting: number; oldestUnsentMin?: number; wantedStuckMin?: number } {
     const unsent = this.client.keptRecords() ? this.lastUnsent : uploadWorkOf(filePlanOf(this.client.getState()), this.here(), this.o.files.sizes());
-    const now = this.o.client?.now?.() ?? Date.now();
+    const now = this.o.client?.now?.() ?? this.t.now();
     const minutes = (ms: number) => Math.max(0, Math.round(ms / 60_000));
     const out: { uploadsWaiting: number; oldestUnsentMin?: number; wantedStuckMin?: number } = { uploadsWaiting: unsent.length };
     if (unsent.length > 0) {
@@ -735,16 +765,25 @@ export class LanguageSession {
     return this.o.files.presentView?.() ?? this.o.files.snapshot();
   }
 
-  /** The passages kept offline: this person's own and asked-of, and the ones they chose. */
-  private async scope(): Promise<Set<string>> {
-    const scope = await this.plan.scope(this.o.actorId);
-    for (const u of this.current.keptUnits) scope.add(u);
+  /** The last scope given and what it was made of, so the file lists ask with the same Set while it holds (`forScope`). */
+  private lastScope: { mine: ReadonlySet<string>; chosen: ReadonlySet<string>; scope: ReadonlySet<string> } | null = null;
+
+  /** The passages kept offline: this person's own and asked-of, and the ones they chose; the same Set while none of them changes. */
+  private async scope(): Promise<ReadonlySet<string>> {
+    const mine = await this.plan.scope(this.o.actorId);
+    const chosen = this.current.keptUnits;
+    if (chosen.size === 0) return mine;
+    const last = this.lastScope;
+    if (last && last.mine === mine && last.chosen === chosen) return last.scope;
+    const scope = new Set(mine);
+    for (const u of chosen) scope.add(u);
+    this.lastScope = { mine, chosen, scope };
     return scope;
   }
 
   private async reclaim(): Promise<void> {
     const files = this.o.files;
-    this.lastReclaim = Date.now();
+    this.lastReclaim = this.t.now();
     try {
       // With room to spare there is nothing to free, and the list costs a plan of every file here, twice a second while files come down.
       if (files.short?.(this.o.limits) === false) return;
@@ -777,10 +816,15 @@ export class LanguageSession {
   private recount(): void {
     if (this.closed || this.recountAt) return;
     if (this.counting) { this.countAgain = true; return; }
-    this.recountAt = setTimeout(() => {
+    this.recountAt = this.t.setTimeout(() => {
       this.recountAt = undefined;
+      // A publish that changed nothing the count reads (a write reaching disk) has nothing to count: three in
+      // four were such, each a pass over the whole language (docs/fleet-simulation.md, 2026-12-15).
+      const from = this.countInputs();
+      if (this.countedFrom?.every((x, i) => x === from[i])) return;
       this.counting = true;
-      void this.countOffline().catch(() => { /* counted again after the next change */ }).finally(() => {
+      const count = () => this.countOffline();
+      void (this.o.aroundCount ? this.o.aroundCount(count) : count()).then(() => { this.countedFrom = from; }).catch(() => { /* counted again after the next change */ }).finally(() => {
         this.counting = false;
         if (!this.countAgain) return;
         this.countAgain = false;
@@ -791,6 +835,23 @@ export class LanguageSession {
 
   private counting = false;
   private countAgain = false;
+  /** What the last offline count read, as `countInputs` gives it; null until one finished. */
+  private countedFrom: readonly unknown[] | null = null;
+
+  /**
+   * Everything `countOffline` reads: the fold, by its revision (the reducer changes the state in
+   * place, so each event it takes moves the revision, not the object) and by the object (a refold
+   * replaces it); the files here and the passages kept; a language kept on disk's lines (worked out
+   * after its fold); and how far its first download is. A write reaching disk changes none of them.
+   */
+  private countInputs(): readonly unknown[] {
+    const fill = this.current.fill;
+    return [
+      this.client.publishedRevision, this.client.getState(), this.current.present, this.current.keptUnits,
+      this.client.keptRecords() ? this.client.passageLines() : null,
+      fill ? `${fill.filled}/${fill.total}` : null
+    ];
+  }
 
   /** What did not change stays the same object, so only what shows a passage whose count moved is drawn again. */
   private async countOffline(): Promise<void> {
@@ -819,15 +880,15 @@ export class LanguageSession {
    */
   private reclaimSoon(): void {
     if (this.closed || this.reclaimTimer) return;
-    const wait = this.lastReclaim + FILE_NEWS_MS - Date.now();
+    const wait = this.lastReclaim + FILE_NEWS_MS - this.t.now();
     if (wait <= 0) { void this.reclaim(); return; }
-    this.reclaimTimer = setTimeout(() => { this.reclaimTimer = null; if (!this.closed) void this.reclaim(); }, wait);
+    this.reclaimTimer = this.t.setTimeout(() => { this.reclaimTimer = null; if (!this.closed) void this.reclaim(); }, wait);
   }
 
   /** Tell screens which files are here, once per window. */
   private presentSoon(): void {
     if (this.closed || this.presentTimer) return;
-    this.presentTimer = setTimeout(() => {
+    this.presentTimer = this.t.setTimeout(() => {
       this.presentTimer = null;
       const version = this.o.files.version;
       if (version !== undefined && version === this.publishedVersion) return;
@@ -893,7 +954,7 @@ export class LanguageSession {
       if (left > 0) counts.set(unit, left);
       else counts.delete(unit);
       // A passage's next file is usually right behind: it has stopped only once none came.
-      if (left <= 0) setTimeout(() => this.tellMoving(way), MOVING_STOPPED_MS);
+      if (left <= 0) this.t.setTimeout(() => this.tellMoving(way), MOVING_STOPPED_MS);
     }
   }
 
@@ -934,9 +995,9 @@ export class LanguageSession {
 
   private noteSent(sent: { unitId: string | null; files?: number; changes?: number }): void {
     if (this.closed) return;
-    this.set({ sent: noteSent(this.current.sent, { at: Date.now(), ...sent }) });
+    this.set({ sent: noteSent(this.current.sent, { at: this.t.now(), ...sent }) });
     if (this.sentSaveTimer) return;
-    this.sentSaveTimer = setTimeout(() => { this.sentSaveTimer = null; void this.saveSent(); }, SENT_SAVE_MS);
+    this.sentSaveTimer = this.t.setTimeout(() => { this.sentSaveTimer = null; void this.saveSent(); }, SENT_SAVE_MS);
   }
 
   private async saveSent(): Promise<void> {

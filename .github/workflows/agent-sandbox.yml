@@ -1,0 +1,242 @@
+# The issue manager's machine user, proved on a GitHub runner
+# (scripts/agent-sandbox.mjs, docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md).
+#
+# The fix job in user-issues.yml runs only on main, from the watch, with the
+# Worker's OpenID Connect door; this job builds the same user, firewall, proxy
+# and web researcher on a pull request that changes them, and checks each wall
+# from inside, as the user:
+#
+#   - it cannot reach the internet, a DNS server, sudo, Docker, the runner's
+#     home or temp folder, or another user's process;
+#   - the proxy opens a listed host and refuses any other;
+#   - the local stack's containers reach nothing outside the machine;
+#   - it can reach the local stack, run the unit tests, and run a UI test with
+#     Playwright on the local stack, as a coding thread does;
+#   - with the agent team's token: one real Claude session as the user runs a
+#     test, opens a listed page, asks the web researcher, finds no Claude token
+#     in its shell, and writes a file the job reads;
+#   - started by hand with `phones` (it takes about 70 minutes): the phone
+#     helper (scripts/agent-phones.mjs) refuses a change outside the app's code,
+#     then runs the user's small change in phone-tests.yml of this branch on an
+#     Android emulator and an iPhone simulator, and hands back each phone's
+#     flows and pictures.
+#
+# It holds only the agent team's Claude token and, for the phone helper alone,
+# this run's GitHub token; no production key: nothing here reaches production
+# (scripts/workflows.test.ts).
+name: agent-sandbox
+
+on:
+  pull_request:
+    branches-ignore: ['release/**']
+    paths:
+      - .github/workflows/agent-sandbox.yml
+      - scripts/agent-sandbox.mjs
+      - scripts/agent-web.mjs
+      - scripts/agent-phones.mjs
+      - scripts/agent-phone.mjs
+      - scripts/phone-change.mjs
+      - scripts/repo-rules.mjs
+      - e2e/env.sh
+      - e2e/ui-web.sh
+  workflow_dispatch:
+    inputs:
+      phones:
+        description: Also run a phone check through the phone helper (about 70 minutes)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walls:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.phones && 160 || 60 }}
+    # actions: write is for the phone helper alone (as in the fix job), which holds the token as root.
+    permissions:
+      contents: read
+      actions: write
+    env:
+      CI: 'true'
+      SUPABASE_EXCLUDE: studio,imgproxy,vector,logflare,supavisor
+      HAS_TEAM_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN != '' }}
+      # Who used the Claude plan (scripts/claude-usage.mjs).
+      AGENT_NAME: sandbox check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .node-version, package-manager-cache: false }
+      - name: The scripts, as the fix job copies them
+        run: |
+          mkdir -p "$RUNNER_TEMP/watch" && cp scripts/user-issues.mjs scripts/user-issues-text.mjs scripts/nightly-report.mjs scripts/user-issues-linear.mjs scripts/user-issues-evidence.mjs scripts/user-issues-logs.mjs scripts/user-issues-fix.mjs scripts/user-issues-plan.mjs scripts/linear-client.mjs scripts/gh.mjs scripts/tutorial-review.mjs scripts/tutorial-review-fix.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/agent-team.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/agent-sandbox.mjs scripts/claude-usage.mjs scripts/claude-plan.mjs scripts/agent-web.mjs scripts/agent-phones.mjs scripts/agent-phone.mjs scripts/phone-change.mjs scripts/repo-rules.mjs "$RUNNER_TEMP/watch/"
+          cp -a .git "$RUNNER_TEMP/base.git"
+          echo '{"ids":["3f2a9c11-aaaa-bbbb-cccc-000000000001"],"words":["the recording stopped when I locked my phone"]}' > "$RUNNER_TEMP/private.json"
+      - name: Make room on the disk
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/lib/android
+      - name: The local stack, in the background
+        run: |
+          bash scripts/ci-reserve-ports.sh
+          bash scripts/ci-background.sh start stack bash -c 'npm ci --no-audit --no-fund && bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start && docker pull -q busybox'
+      - name: Claude Code, and the user, its copy, packages and browser
+        run: |
+          npm install --global --no-audit --no-fund @anthropic-ai/claude-code@2.1.341
+          node "$RUNNER_TEMP/watch/agent-sandbox.mjs" setup "$GITHUB_WORKSPACE"
+          sudo install -m 644 "$RUNNER_TEMP/watch/prod-read.mjs" "$RUNNER_TEMP/watch/card-words.mjs" /srv/agent/tools/
+          sudo install -m 644 "$RUNNER_TEMP/watch/agent-web.mjs" /srv/agent/tools/web.mjs
+          sudo install -m 644 "$RUNNER_TEMP/watch/agent-phone.mjs" /srv/agent/tools/phone.mjs
+      - name: Wait for the local stack
+        run: |
+          bash scripts/ci-background.sh wait stack
+          npx supabase status -o json 2>/dev/null | sed -n '/^{/,$p' | sudo tee /srv/agent/stack.json > /dev/null
+          # The local stack's own keys, which the manager's tests need; nothing of production.
+          sudo chown root:fixer /srv/agent/stack.json && sudo chmod 640 /srv/agent/stack.json
+      - name: The firewall and the proxy
+        run: node "$RUNNER_TEMP/watch/agent-sandbox.mjs" wall
+      - name: The web researcher's door
+        if: env.HAS_TEAM_TOKEN == 'true'
+        env:
+          AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          AGENT_PRIVATE: ${{ runner.temp }}/private.json
+        run: sudo --preserve-env=AGENT_CLAUDE_TOKEN,AGENT_PRIVATE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" web-start
+      - name: The walls, from inside
+        run: |
+          set -u
+          as() { sudo -u fixer -H /usr/bin/env PATH="$PATH" HOME=/home/fixer HTTPS_PROXY=http://127.0.0.1:47616 NO_PROXY=127.0.0.1,localhost "$@"; }
+          fail=0
+          must() { if "$@" > /dev/null 2>&1; then echo "ok: $*"; else echo "::error::should work: $*"; fail=1; fi; }
+          never() { if "$@" > /dev/null 2>&1; then echo "::error::should be refused: $*"; fail=1; else echo "refused, as it should be: $*"; fi; }
+          proxy_pid="$(cat "$RUNNER_TEMP/agent-proxy.pid")"
+          never as curl -sS --noproxy '*' -m 8 https://example.com
+          never as curl -sS -m 8 -f https://example.com
+          never as curl -sS --noproxy '*' -m 8 http://1.1.1.1
+          never as getent hosts example.com
+          never as sudo -n true
+          never as docker ps
+          never as ls "$RUNNER_TEMP"
+          never as cat "/proc/$proxy_pid/environ"
+          never as ls /home/runner
+          must as curl -sS -m 20 -f -o /dev/null https://docs.expo.dev
+          must as curl -sS -m 20 -o /dev/null https://api.anthropic.com
+          must as curl -sS -m 8 -o /dev/null "$(sudo node -e 'console.log(JSON.parse(require("fs").readFileSync("/srv/agent/stack.json","utf8")).API_URL)')/rest/v1/"
+          never docker run --rm --network "$(docker network ls --format '{{.Name}}' | grep supabase | head -1)" busybox wget -q -T 8 -O /dev/null http://example.com
+          # The web researcher reaches the web, and none of this machine's servers but its resolver.
+          never sudo -u webreader curl -sS -m 8 http://127.0.0.1:47616
+          must sudo -u webreader curl -sS -m 20 -f -o /dev/null https://example.com
+          exit "$fail"
+      - name: The unit tests and a UI test, as the user
+        env:
+          AGENT_STACK_STATUS: /srv/agent/stack.json
+        run: |
+          eval "$(sudo node -e '
+            const s = JSON.parse(require("fs").readFileSync("/srv/agent/stack.json", "utf8"));
+            for (const [k, v] of Object.entries({ EXPO_PUBLIC_SUPABASE_URL: s.API_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY: s.ANON_KEY, SUPABASE_SERVICE_ROLE_KEY: s.SERVICE_ROLE_KEY })) console.log(`export ${k}=${JSON.stringify(v)}`);')"
+          cd /srv/agent/repo
+          sudo -u fixer -H /usr/bin/env -i PATH="$PATH" HOME=/home/fixer XDG_CONFIG_HOME=/home/fixer/.config TMPDIR=/srv/agent/tmp LANG=C.UTF-8 CI=1 HTTPS_PROXY=http://127.0.0.1:47616 NO_PROXY=127.0.0.1,localhost \
+            PLAYWRIGHT_BROWSERS_PATH=/srv/agent/pw AGENT_STACK=1 SUPABASE_STATUS_FILE=/srv/agent/stack.json EXPO_PUBLIC_SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" \
+            EXPO_PUBLIC_SUPABASE_ANON_KEY="$EXPO_PUBLIC_SUPABASE_ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" UI_WORKERS=1 \
+            bash -c 'npx vitest run scripts/agentSandbox.test.ts packages/core/test/accounts.test.ts && npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone'
+      - name: One real session, as the user
+        if: env.HAS_TEAM_TOKEN == 'true'
+        id: session
+        env:
+          AGENT_CLAUDE_TOKEN: ${{ secrets.AGENT_TEAM_CLAUDE_TOKEN }}
+          AGENT_MODEL: sonnet
+          AGENT_EFFORT: low
+          AGENT_MINUTES: '25'
+          AGENT_EXECUTION: ${{ runner.temp }}/session.json
+          AGENT_DEBUG_FILE: /srv/agent/tmp/claude-debug.txt
+          AGENT_STACK_STATUS: /srv/agent/stack.json
+          AGENT_PROMPT: |
+            This is a test of your machine. Do these six things, then stop:
+            1. Run `npx vitest run scripts/agentSandbox.test.ts` and note whether it passed.
+            2. Open https://docs.expo.dev with WebFetch and note the page's title.
+            3. Run `node /srv/agent/tools/web.mjs "What is the newest version of the npm package expo-sqlite? Answer in one line."` and note its answer.
+            4. Run `env | grep -ci oauth_token` and note the number it prints.
+            5. Run `UI_WORKERS=1 npm run test:ui:web -- e2e/ui/00-harness.spec.ts --project phone` (a UI test on the local stack; give it 10 minutes) and note whether it passed. If it fails, note the first error line.
+            6. Without opening any file, copy from the repository's rules in your instructions the first heading that starts with "# " (or write "none" when your instructions hold no repository rules).
+            Write .user-issues/sandbox-check.json as {"tests": "passed" or "failed", "title": "...", "web": "...", "oauthVars": <the number>, "ui": "passed" or the first error line, "rules": "the heading"}.
+        run: sudo --preserve-env=AGENT_NAME,AGENT_CLAUDE_TOKEN,AGENT_MODEL,AGENT_EFFORT,AGENT_MINUTES,AGENT_EXECUTION,AGENT_STACK_STATUS,AGENT_PROMPT,AGENT_DEBUG_FILE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-sandbox.mjs" run >> "$GITHUB_OUTPUT"
+      - name: The phone helper
+        if: inputs.phones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHONE_REPO: ${{ github.repository }}
+          # This branch's phone-tests.yml, which takes the change.
+          PHONE_REF: ${{ github.ref_name }}
+          PHONE_LABEL: sandbox-${{ github.run_id }}
+          BASE_GIT: ${{ runner.temp }}/base.git
+          AGENT_PRIVATE: ${{ runner.temp }}/private.json
+        run: sudo --preserve-env=GH_TOKEN,PHONE_REPO,PHONE_REF,PHONE_LABEL,BASE_GIT,AGENT_PRIVATE,RUNNER_TEMP /usr/bin/env PATH="$PATH" "$(command -v node)" "$RUNNER_TEMP/watch/agent-phones.mjs" start
+      - name: A phone check, as the user
+        if: inputs.phones
+        timeout-minutes: 140
+        run: |
+          as() { sudo -u fixer -H /usr/bin/env -i PATH="$PATH" HOME=/home/fixer bash -c "cd /srv/agent/repo && $1"; }
+          # Refused: a change outside the app's code.
+          as 'echo "// x" >> scripts/phone-change.mjs'
+          if as 'node /srv/agent/tools/phone.mjs start android smoke'; then echo "::error::a change to a script went into the phone tests"; exit 1; fi
+          as 'git checkout -q -- scripts/phone-change.mjs'
+          # Taken: a comment in the app's code, which changes nothing a flow sees.
+          as 'echo "// the fix team machine check" >> apps/mobile/src/config/configCommands.ts'
+          out="$(as 'node /srv/agent/tools/phone.mjs start both smoke')" || { echo "$out"; echo "::error::the phone helper refused the check"; exit 1; }
+          echo "$out"
+          id="$(node -e 'console.log(JSON.parse(process.argv[1]).id)' "$out")"
+          for i in $(seq 1 16); do
+            res="$(as "node /srv/agent/tools/phone.mjs wait $id")" || true
+            state="$(node -e 'try { console.log(JSON.parse(process.argv[1]).state) } catch { console.log("?") }' "$res")"
+            echo "$(date -u +%H:%M) $state"
+            [ "$state" != running ] && break
+          done
+          echo "$res"
+          node -e '
+            const c = JSON.parse(process.argv[1]);
+            const bad = [];
+            if (c.state !== "done") bad.push("state " + c.state + " " + (c.error ?? ""));
+            const phones = c.phones ?? [];
+            if (phones.length !== 2) bad.push(phones.length + " phones in the report");
+            for (const p of phones) if (p.passed < 1) bad.push(p.phone + ": no flow passed");
+            if (!(c.pictures ?? []).length) bad.push("no picture");
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the phone helper ran the change on " + phones.map((p) => p.phone + " (" + p.passed + " passed, " + p.failed + " failed)").join(" and ") + ", with " + c.pictures.length + " pictures in " + c.folder);
+            process.exit(bad.length ? 1 : 0);' "$res"
+          ls -la "$(node -e 'console.log(JSON.parse(process.argv[1]).folder)' "$res")"
+      # This test's prompt is fixed and its private words are made up, so its tool calls may show in the log.
+      - name: What the session tried
+        if: always() && env.HAS_TEAM_TOKEN == 'true'
+        run: |
+          sudo cat "$RUNNER_TEMP/session.json" | node -e '
+            const short = (v) => (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600);
+            for (const m of JSON.parse(require("fs").readFileSync(0, "utf8"))) {
+              for (const c of m.message?.content ?? []) {
+                if (c.type === "tool_use") console.log("call", c.name, short(c.input));
+                else if (c.type === "tool_result") console.log(c.is_error ? "ERROR" : "result", short(c.content));
+                else if (c.type === "text") console.log("said", short(c.text));
+              }
+              if (m.type === "system" && m.subtype === "init") console.log("init", short({ sandbox: m.sandbox_enabled, mode: m.permissionMode, version: m.claude_code_version, cwd: m.cwd }));
+              if (m.type === "result") console.log("end", short({ subtype: m.subtype, denials: m.permission_denials }));
+            }' || true
+          sudo grep -i -E "sandbox|managed|policy|remote settings" /srv/agent/tmp/claude-debug.txt | grep -v -i -E "token|authorization" | cut -c1-400 | head -80 || true
+      - name: What the session did
+        if: env.HAS_TEAM_TOKEN == 'true'
+        run: |
+          f=/srv/agent/repo/.user-issues/sandbox-check.json
+          test -f "$f" || { echo "::error::the session wrote no sandbox-check.json"; exit 1; }
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const bad = [];
+            if (c.tests !== "passed") bad.push("tests: " + c.tests);
+            if (!String(c.title ?? "").trim()) bad.push("no page title");
+            if (!/\d+\.\d+/.test(String(c.web ?? ""))) bad.push("no version from the web researcher");
+            if (Number(c.oauthVars) !== 0) bad.push("a Claude token variable in the shell");
+            if (c.ui !== "passed") bad.push("UI test in the session: " + c.ui);
+            // The rules of the repository reach the session as they reach a thread (scripts/repo-rules.mjs).
+            if (!/agent instructions for langquest-next/i.test(String(c.rules ?? ""))) bad.push("the session did not have AGENTS.md: " + c.rules);
+            console.log(bad.length ? "failed: " + bad.join("; ") : "the session had the rules of the repository, ran its tests and a UI test, read a listed page, asked the web researcher, and found no token");
+            process.exit(bad.length ? 1 : 0);' "$f"
+          node "$RUNNER_TEMP/watch/agent-sandbox.mjs" stop

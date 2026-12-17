@@ -24,7 +24,8 @@ import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { RequestBanner } from '../reviewing/parts';
 import { openContentLink } from '../ui/share';
-import { copyrightLine } from '../sources/sourceText';
+import { creditText, DBP_TERMS, optionCredit } from '../sources/licence';
+import { CopyrightButton } from '../sources/LicenceSheet';
 import { emptyBibleText, type VerseRow } from '../sources/model';
 import { saveNote } from '../study/studyActions';
 import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
@@ -53,7 +54,6 @@ import { ownTermId, shortName, wordOfTermId, type KeyWordList, type WordHere } f
 import { a11yState } from '../ui/a11yModel';
 import { useFollowVerse } from './useFollowVerse';
 
-const DBP_TERMS = 'https://www.faithcomesbyhearing.com/bible-brain/license';
 
 // ---- the Bible --------------------------------------------------------------------------
 
@@ -91,6 +91,10 @@ export function BiblePane(props: {
   const count = (row: VerseRow) => verseNotes.filter((n) => on(n, row)).length;
   const abbr = option?.abbreviation ?? '';
   const many = bible.passage.options.length > 1;
+  // Who owns the Bible and its licence (LAN-2): one short line under the last verse, and the details behind a © beside its name.
+  const sourceCredit = useMemo(() => (option && option.kind !== 'builtin' ? optionCredit(option, src?.copyright) : null), [option, src?.copyright]);
+  const credit = creditText(sourceCredit);
+  const copyrightBtn = sourceCredit ? <CopyrightButton name={option?.name ?? abbr} credit={sourceCredit} /> : null;
   const note = () => {
     player.pause();
     const verse = props.selected ?? player.current?.key;
@@ -124,16 +128,17 @@ export function BiblePane(props: {
       {hear ? (
         <MiniPlayer title={v.title} sub={bible.line()} playing={player.playing} available={bible.hasAudio && !player.loading} none={!bible.hasAudio && !bible.passage.notOnDevice && !bible.audioAbsent}
           onToggle={player.toggle} onBack10={() => player.skip(-10)} backDisabled={!player.started}
-          under={many ? (
+          under={many || copyrightBtn ? (
             <View style={styles.under}>
-              <BiblePick label={abbr} onPress={() => setPicking(true)} />
-              <Text style={[txt.smMuted, { flexGrow: 1, flexShrink: 1 }]}>{bible.audioAbsent ? t('recording.player.notOnDeviceYet') : bible.time()}</Text>
+              {many ? <BiblePick label={abbr} onPress={() => setPicking(true)} /> : null}
+              {copyrightBtn}
+              <Text style={[txt.smMuted, { flexGrow: 1, flexShrink: 1 }]}>{!many ? bible.line() : bible.audioAbsent ? t('recording.player.notOnDeviceYet') : bible.time()}</Text>
             </View>
           ) : undefined}
           {...(props.canNote ? { onNote: note } : {})}
           {...(player.error ? { error: player.error } : {})} />
       ) : many ? (
-        <View style={styles.under}><BiblePick label={abbr} onPress={() => setPicking(true)} /></View>
+        <View style={styles.under}><BiblePick label={abbr} onPress={() => setPicking(true)} />{copyrightBtn}</View>
       ) : null}
     </>
   );
@@ -190,7 +195,7 @@ export function BiblePane(props: {
         <View style={{ gap: 2, paddingHorizontal: space.xs }}>
           {option.kind === 'builtin' ? <Text style={txt.xs}>{t('sources.reader.builtIn')}</Text>
             : option.sharedBy ? <Text style={txt.xs}>{t('sources.reader.sharedBy', { org: option.sharedBy })}</Text> : null}
-          {copyrightLine(src.copyright) ? <Text style={txt.xs}>{t('sources.reader.copyright', { abbr, line: copyrightLine(src.copyright) })}</Text> : null}
+          {credit ? <Text style={txt.xs}>{t('sources.reader.copyright', { abbr, line: credit })}</Text> : null}
           {src.bibleBrain ? <LinkBtn label={t('sources.reader.terms')} style={{ alignSelf: 'flex-start' }} accessibilityLabel={t('sources.reader.termsLabel')} help={t('sources.reader.termsHelp')} onPress={() => openContentLink(DBP_TERMS)} /> : null}
           {props.onMoreBibles && !many && read ? <LinkBtn label={t('reference.bible.otherBibles')} style={{ alignSelf: 'flex-start' }} help={t('reference.bible.moreBiblesSub')} onPress={props.onMoreBibles} /> : null}
         </View>

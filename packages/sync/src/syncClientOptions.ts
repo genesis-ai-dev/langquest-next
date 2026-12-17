@@ -159,4 +159,6 @@ export interface SyncClientOptions<S = LanguageState> {
   fillPageRows?: number;
   /** The kept checkpoint format this build writes; a test sets an older one to play a build from before. */
   keptFormat?: number;
+  /** The pause between two writes that delete hidden kept rows (`SWEEP_PAUSE_MS`); a test sets 0. */
+  sweepPauseMs?: number;
 }

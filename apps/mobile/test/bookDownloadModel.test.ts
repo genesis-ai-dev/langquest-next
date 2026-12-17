@@ -7,9 +7,17 @@ import type { KeptOffline } from '../src/sync/offlineText';
 // a newcomer let in offline tapped Download on Matthew and read "Waiting for a teammate's phone · 0 of 28" for good, with
 // nothing to say whether anything was moving, what could never come, or whether it had worked.
 
-const kept = (over: Partial<KeptOffline>): KeptOffline => ({
-  reason: 'chosen', audio: 4, here: 1, toFetch: 3, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 2, studyTotal: 3, studyUnknown: false,
-  refHere: 0, refTotal: 1, refUnknown: false, ...over
+const NONE = { here: 0, total: 0 };
+/** A passage's counts: its study files a guide's unless `studyBy` says otherwise. */
+const kept = (over: Partial<KeptOffline>): KeptOffline => {
+  const u = {
+    reason: 'chosen' as const, audio: 4, here: 1, toFetch: 3, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 2, studyTotal: 3, studyUnknown: false,
+    refHere: 0, refTotal: 1, refUnknown: false, textHere: 0, textTotal: 0, textUnknown: false, ...over
+  };
+  return { ...u, studyBy: over.studyBy ?? { guides: { here: u.studyHere, total: u.studyTotal }, helps: NONE, videos: NONE } };
+};
+const types = (over: Partial<Record<string, { here: number; total: number }>>) => ({
+  'bible-text': NONE, 'bible-audio': NONE, guides: NONE, helps: NONE, videos: NONE, ...over
 });
 
 const server = (over: Partial<ServerDownload> = {}): ServerDownload => ({
@@ -60,9 +68,31 @@ describe("a download's parts", () => {
       ['MAT.2', kept({ audio: 2, here: 2, studyHere: 1, studyTotal: 1, refHere: 1, refTotal: 1, studyRefused: 2, refUnavailable: 1 })]
     ]);
     const parts = downloadPartsOf(['MAT.1', 'MAT.2'], counted);
-    expect(parts).toEqual({ recordings: { here: 3, total: 6 }, study: { here: 3, total: 4 }, reference: { here: 1, total: 2 }, cannot: 3, ready: 0, count: 2 });
+    expect(parts).toEqual({
+      recordings: { here: 3, total: 6 }, types: types({ guides: { here: 3, total: 4 }, 'bible-audio': { here: 1, total: 2 } }), cannot: 3, ready: 0, count: 2
+    });
     expect(parts !== 'checking' && partsTotal(parts)).toEqual({ here: 7, total: 12 });
     expect(partsComplete(parts)).toBe(false);
+  });
+
+  // Carl, 2026-12-16: the sheet that runs showed three parts of its own ("Study pictures and audio" held a guide's
+  // files, the key words' recordings and the films), where the sheet that asked showed the team's recordings and five
+  // types; and Bible text, which that sheet sized, was not counted at all.
+  it("counts by the types of the sheet that asked: a Bible's text and audio, guides, notes and dictionaries, videos", () => {
+    const counted = new Map([
+      ['MAT.1', kept({
+        textHere: 1, textTotal: 2, textUnavailable: 1, refHere: 2, refTotal: 3, studyHere: 3, studyTotal: 6,
+        studyBy: { guides: { here: 1, total: 2 }, helps: { here: 2, total: 3 }, videos: { here: 0, total: 1 } }
+      })],
+      ['MAT.2', kept({ textHere: 2, textTotal: 2, studyBy: { guides: NONE, helps: { here: 1, total: 1 }, videos: NONE }, studyHere: 1, studyTotal: 1 })]
+    ]);
+    const parts = downloadPartsOf(['MAT.1', 'MAT.2'], counted);
+    expect(parts !== 'checking' && parts.types).toEqual({
+      'bible-text': { here: 3, total: 4 }, 'bible-audio': { here: 2, total: 4 }, guides: { here: 1, total: 2 }, helps: { here: 3, total: 4 }, videos: { here: 0, total: 1 }
+    });
+    // Bible Brain's text that cannot come now is named with the rest.
+    expect(parts !== 'checking' && parts.cannot).toBe(1);
+    expect(parts !== 'checking' && partsTotal(parts)).toEqual({ here: 11, total: 23 });
   });
 
   // Done means all that can come: a study file its source refused, or Bible Brain audio offline, is named, not missing.

@@ -54,7 +54,7 @@ function readsSaid(r) {
   return listSaid(parts);
 }
 /** Where the watch found a kind of problem, by its family (server/userIssues.ts FAMILIES). */
-const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.' };
+const FAMILY_SAID = { feedback: 'A person sent it from help mode.', job: 'A server job reported it.', worker: 'The web traffic showed it.', ops: 'The ops dashboard showed it.', nightly: 'A nightly test failed on a test phone or browser.', found: 'Claude found it while it answered a question or did other work.' };
 const MODEL_SAID = { opus: 'Opus', sonnet: 'Sonnet' };
 /** What a fix record says the team did (ops.user_issue_fixes: decision, reason, verdict). */
 function fixStepSaid(d) {
@@ -62,9 +62,36 @@ function fixStepSaid(d) {
   if (d.decision === 'waits') return d.reason === 'instruction' ? 'wrote the fix. It waits for your yes, as you asked'
     : d.reason === 'claimed' ? 'wrote the fix as a suggestion for the developer who claimed the issue'
     : d.reason === 'stalled' ? 'tried 3 times to get the fix into main. It waits for a developer' : 'wrote the fix. A developer must read it first';
-  if (d.reason === 'app') return 'wrote a fix. GitHub did not let the workflow open its pull request, so Claude tries again';
+  // Reason app: the workflow, not Claude, stopped the fix (GitHub refused it, or a step lost it): never the verdict's words,
+  // which can be an older try's (LAN-385, 2026-12-14: "found that a person must decide" for a fix the workflow lost).
+  if (d.reason === 'app') return 'wrote a fix, but the system lost it before it made a pull request. Claude tries again';
+  if (d.reason === 'paths') return 'wrote a fix that also changed files a fix may not change. Claude writes it again';
   if (!d.verdict) return 'ended the try with no result. It tries again';
   return { not_a_bug: 'found that it is not a bug', unconfirmed: 'did not prove the cause yet', decision: 'found that a person must decide' }[d.verdict] || 'made no change';
+}
+/**
+ * Whether the fix of a fix step is proven, and how (migration 20261215223000 adds proven, pictures and proved to the
+ * step): Claude's words, the pictures before and after, or the test that fails without the fix. '' for a step from
+ * before that migration, which does not hold it, and for a step with no change. A fix of a cause that is not proven
+ * (no causeProof, migration 20261215235900) is not proven either: its test shows only what the change does.
+ */
+function fixProofSaid(d) {
+  if (!('proved' in d) || !/^wrote the fix/.test(fixStepSaid(d))) return '';
+  if (d.reason === 'checks' || d.reason === 'cause') return 'Fix not proven: ' + (d.proven || 'no test shows that it works.');
+  if (!d.causeProof) return 'Fix not proven: the cause is not proven, so nothing shows yet that the change ends the problem.';
+  if (d.notProven) return 'Fix not proven: ' + d.notProven;
+  if (d.proven) return 'Fix proven: ' + d.proven;
+  if (d.pictures) return 'Fix proven: the pictures show the screen before the fix and with it.';
+  return d.proved ? 'Fix proven: a test fails without the fix and passes with it.' : 'Fix not proven: no test shows that it works.';
+}
+/**
+ * The cause of a fix step: proven only when the manager wrote how it proved it (causeProof, fix.json card.causeProof,
+ * migration 20261215235900). A step from before that holds none, so it never says that the cause was proven
+ * (Caleb Koster, 2026-12-15, on LAN-322: the steps said "proved the cause" under a cause that began "Not proven").
+ */
+function causeSaid(d) {
+  if (!d.cause) return '';
+  return d.causeProof ? 'Cause, proven: ' + d.cause + ' The proof: ' + d.causeProof : 'Cause, not proven: ' + d.cause;
 }
 /** Hours after which a try with no later step shows that no result came back (the fix jobs take at most about 2.5). */
 const TRY_HOURS = 4;
@@ -98,7 +125,11 @@ function stepSaid(s, issue) {
   }
   if (s.kind === 'fix') {
     const who = MODEL_SAID[d.model] ? 'Issue manager: ' + MODEL_SAID[d.model] + (d.effort ? ', ' + d.effort + ' effort' : '') + '.' : '';
-    return { ...x, said: fixStepSaid(d), sub: [d.cause ? 'Cause: ' + d.cause : '', who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
+    // A fix whose cause Claude proved: the step says so, and whether it proved the fix, and how (Caleb Koster,
+    // 2026-12-15, on LAN-378: the steps said "started a try" and then only "wrote the fix"). Proved only with the
+    // manager's proof of the cause (causeSaid), never from a cause alone (LAN-322).
+    const said = fixStepSaid(d), proved = d.cause && d.causeProof && /^wrote the fix/.test(said) ? 'proved the cause and ' + said : said;
+    return { ...x, said: proved, sub: [causeSaid(d), fixProofSaid(d), who].filter(Boolean).join(' '), look: d.decision === 'merge' ? 'done' : '' };
   }
   if (s.kind === 'merged') return { ...x, who: '', said: 'Pull request ' + (s.pr || '') + ' merged. It fixes ' + issue + '.', look: 'done' };
   if (s.kind === 'state') return { ...x, who: '', said: issue + ' is ' + (d.state || 'changed') + ' in Linear.' };
@@ -161,12 +192,16 @@ function tlineHtml(list) {
       (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</span></li>';
   }).join('') + '</ol>';
 }
-/** An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now. */
-function timelineHtml(entries, turn) {
+/**
+ * An issue's steps on its card: the newest few at a glance, the earlier ones behind one tap, and whose turn it is now.
+ * With the issue, the button that shows the agents' lanes and their tokens (pageFlow.ts), and the lanes while open.
+ */
+function timelineHtml(entries, turn, issue) {
   if (!entries.length) return '';
   const cut = entries.length > STEPS_ALL ? entries.length - STEPS_SHOWN : 0, early = entries.slice(0, cut), late = entries.slice(cut);
+  const lanes = issue && typeof flowHtml === 'function';
   return '<section class="isteps"><div class="shead"><span class="rh">Steps</span>' +
-    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + '</div>' +
+    (turn ? '<span class="ipill ' + esc(turn[1] || '') + '">Now: ' + esc(turn[0]) + '</span>' : '') + (lanes ? flowHtml(issue) : '') + '</div>' + (lanes ? flowBody(issue) : '') +
     (early.length ? '<details><summary>Show ' + early.length + ' earlier step' + (early.length === 1 ? '' : 's') + '</summary>' + tlineHtml(early) + '</details>' : '') +
     tlineHtml(late) + '</section>';
 }

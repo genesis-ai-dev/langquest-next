@@ -16,7 +16,8 @@
 import type { Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { commands, derivePassage } from '@langquest-next/core';
-import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, primary, screenText, test, text } from './support';
+import { button, byId, deviceEvents, expect, expectSent, expectStill, expectSyncIdle, field, languageOnDevice, primary, screenText, test, text } from './support';
+import { projectionPass } from './pass-helpers';
 import { recordButton, publishButton, recordParts } from './06-recording-helpers';
 import { GLOSSARY_WORD, offerStudyWorld, OWN_BIBLE } from './study-helpers';
 import { act, device, langAs, open, openLabel, openRecord, recordedFor, sawToast, uploadVoice, useRunWorld, visible } from './reviewing-helpers';
@@ -278,9 +279,20 @@ test('STUDY-008 A note at a moment of the spoken step', async ({ page }) => {
 });
 
 test('STUDY-009 The study without a connection', async ({ page, context }) => {
+  // The language comes as the server's snapshot and then its first download, as on the nightly runner, where the
+  // Worker's pass has written the snapshot (decisions.md 147): a pass now, and each page of the download held a
+  // moment, as a loaded runner holds it.
+  await projectionPass();
+  await page.route('**/rpc/get_snapshot_rows', async (route) => {
+    await new Promise((r) => setTimeout(r, 3_000));
+    await route.continue().catch(() => undefined);
+  });
   await open(page, world(), 'TRANS');
   // The app has opened LANG-A (My Work shows) but never opened this study.
   await expect(text(page, 'Next for you')).toBeVisible();
+  // My Work shows before the first download ends: offline, a passage it has not reached opens as
+  // "Not on this device yet", with no record (nightly runs of 2026-12-14 and 15, LAN-446).
+  await languageOnDevice(page);
   await context.setOffline(true);
   await openRecord(page, world(), 'P-SUBMITTED');
   // A guide that exists but never came to this device must not be called missing.
@@ -615,7 +627,9 @@ test('STUDY-028 The Bible chip in the workspace', async ({ page }) => {
   await expect(text(page, 'Alpha key word')).toBeVisible();
   await byId(page, 'header-back').click();
   await tabChip(page, 'Bible').click();
-  expect(await screenText(page)).toMatch(/BSB: /);
+  // The end of the pane: the carried BSB says it is built in. Since LAN-2's short credit
+  // (decision 2026-12-15) it has no "BSB: " line; STUDY-031 sees a library Bible's credit. LAN-461.
+  await expect(text(page, 'Built-in text, a last resort until your organization recommends Bibles.')).toBeVisible();
 });
 
 test('STUDY-029 Choose a Bible', async ({ page }) => {
@@ -704,7 +718,8 @@ test('STUDY-031 Add to My Bibles, then Remove', async ({ page }) => {
   await sawToast(page, `${OWN_BIBLE} added to My Bibles`);
   await tabChip(page, 'Bible').click();
   // It has Luke 15's text, so it now stands in for the built-in BSB: the Bible chip shows it, and "Other Bibles" leads to More Bibles.
-  await expect(text(page, `${OWN_BIBLE}: Written for the UI tests.`)).toBeVisible();
+  // Its credit is its owner in a few words, without the notice's full stop (LAN-2's short credit). LAN-462.
+  await expect(text(page, `${OWN_BIBLE}: Written for the UI tests`)).toBeVisible();
   await expect(button(page, 'Bible: BSB. Choose another')).toHaveCount(0);
   await button(page, 'Other Bibles').click();
   await expect(text(page, 'My Bible')).toBeVisible();
@@ -786,4 +801,26 @@ test('STUDY-037 A word the team adds comes first, also when the Bible text lacks
   await button(page, 'Play your word for mercy').click();
   await expect(button(page, 'Pause your word for mercy')).toBeVisible();
   await expectSent(page, world());
+});
+
+test('STUDY-038 Two taps on Study open the study once, with no message', async ({ page }) => {
+  const CANNOT_OPEN = "That can't be opened from here.";
+  await open(page, world(), 'TRANS');
+  const toasts = () => page.evaluate(() => (window as unknown as { __uiToasts?: string[] }).__uiToasts ?? []);
+  // Both taps land on the row before the study is drawn, as on a phone, where the second tap reaches the
+  // passage that is still on the glass (LAN-378): two clicks in one turn of the page, before it draws again.
+  const tapTwice = (row: ReturnType<typeof button>) => row.evaluate((el) => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await openRecord(page, world(), 'P-SUBMITTED');
+  await tapTwice(studyRow(page));
+  await expect(stepBar(page, 1)).toBeVisible();
+  expect(await toasts()).not.toContain(CANNOT_OPEN);
+  // One study on the passage: ✕ leads back to the passage record.
+  await byId(page, 'header-close').click();
+  await expect(studyRow(page)).toBeVisible();
+  // The main button "Study" of a passage not started, the same way.
+  await openLabel(page, JOHN);
+  await expect(primary(page)).toHaveText('Study');
+  await tapTwice(primary(page));
+  await expect(button(page, /^Step 1 of \d+: /)).toBeVisible();
+  expect(await toasts()).not.toContain(CANNOT_OPEN);
 });

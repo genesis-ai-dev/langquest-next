@@ -13,8 +13,9 @@
  *   coverage is not cut off by its first short contact.
  * - `due`: below the version that becomes the minimum within a week. A bar
  *   says to update by that day, and it cannot be dismissed.
- * - `available`: an older version than the newest live one, and the person
- *   has not dismissed that newest one. When a coming minimum passes this
+ * - `available`: an older version than the newest live one. The bar has no
+ *   close button (docs/decisions/2026-12-15-one-update-bar-at-a-time.md).
+ *   When a coming minimum passes this
  *   version, the bar says the day (`updateBy`), from the first time the phone
  *   hears of it.
  * - `none`: up to date, or nothing known yet.
@@ -40,7 +41,7 @@ export interface PlatformVersions {
 
 export type Offer = 'none' | 'available' | 'due' | 'grace' | 'required';
 
-/** How long before the minimum rises past a phone's version the bar with the day cannot be dismissed. */
+/** How long before the minimum rises past a phone's version the bar says the day. */
 export const DUE_NOTICE_MS = 7 * 24 * 60 * 60_000;
 
 /** On how many days a phone below the minimum reaches the server before its downloads stop. */
@@ -100,16 +101,25 @@ export function updateBy(running: string | null, versions: PlatformVersions | nu
  * What a phone running `running` should show at `now`, having been told it is below the minimum on `daysBelow`
  * days. A version it cannot read is never stopped.
  */
-export function offerFor(input: { running: string | null; versions: PlatformVersions | null; dismissed: string | null; now: number; daysBelow: number }): Offer {
-  const { running, versions, dismissed, now } = input;
+export function offerFor(input: { running: string | null; versions: PlatformVersions | null; now: number; daysBelow: number }): Offer {
+  const { running, versions, now } = input;
   if (!versions || !versionParts(running)) return 'none';
   if (belowMinimum(running, versions)) return input.daysBelow >= GRACE_DAYS ? 'required' : 'grace';
   const by = updateBy(running, versions);
   if (by !== null && by - now <= DUE_NOTICE_MS) return 'due';
   if (!versions.version || !versionParts(versions.version)) return 'none';
   if (compareVersions(running!, versions.version) >= 0) return 'none';
-  if (dismissed && compareVersions(dismissed, versions.version) >= 0) return 'none';
   return 'available';
+}
+
+/**
+ * Whether the small update inside the app (UpdateBanner.tsx) shows its line. Only when no store
+ * bar shows: two bars about updates, one above the other, confuse people, and the store version is
+ * the one that brings everything. No store bar has a close button, so the line waits until the
+ * person updates from the store (docs/decisions/2026-12-15-one-update-bar-at-a-time.md).
+ */
+export function showsUpdateLine(offer: Offer): boolean {
+  return offer === 'none';
 }
 
 /** The store page where the person gets the newest version. */

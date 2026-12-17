@@ -4,7 +4,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { browserStateFor, clientAs, localServer, send, signIn } from './fixture';
-import { back, byId, deviceEvents, expect, primary, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
+import { back, byId, deviceEvents, expect, primary, savingNow, screenText, tab, text, waitForApp, type AccountKey, type UiWorld } from './support';
 
 const visible = (l: Locator) => l.locator('visible=true');
 
@@ -124,7 +124,7 @@ export function switchNamed(page: Page, name: string | RegExp): Locator {
 
 /** Wait until this device has sent everything it wrote to the organization's stream (G10.3). */
 export async function expectOrgSent(page: Page, world: UiWorld, timeoutMs = 30_000): Promise<void> {
-  await expect.poll(async () => (await deviceEvents(page, world.orgId, '_org')).filter((r) => r.status === 'pending').length,
+  await expect.poll(async () => (await savingNow(page)) || (await deviceEvents(page, world.orgId, '_org')).filter((r) => r.status === 'pending').length,
     { timeout: timeoutMs, message: 'organization events waiting to upload' }).toBe(0);
 }
 

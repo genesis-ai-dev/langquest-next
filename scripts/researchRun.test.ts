@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { codeMap, codeMapMarkdown, quotedStems, stemOf } from './research-codemap.mjs';
 import { checkSystem, editorSystem, planSystem, scoutPrompt, scoutSystem } from './research-prompts.mjs';
-import { fixChange, limiter, minutesFor, readAgentJson, scoutsOf, TOOLS, topicReport, withAllItems } from './research-run.mjs';
+import { fixChange, limiter, minutesFor, readAgentJson, scoutsOf, TOOLS, topicReport, withAllItems, withMendedWords, wordsToMend } from './research-run.mjs';
 import { DIFF_MAX, diffText, fixesOf, MAX_TWINS_SCOUTS, TWINS_LEAD, TWINS_MINUTES, TWINS_SCOUT, TWINS_TOOLS, twinsCheckPrompt, twinsCheckSystem, twinsPlanSystem, twinsScoutPrompt, twinsScoutSystem, twinsScouts } from './research-twins.mjs';
 import { BEATS, EDITOR, LEAD, TEAM_MINUTES } from './research-team.mjs';
 
@@ -168,7 +168,8 @@ describe('the twins team', () => {
   });
 
   it('gives no session the web, a shell or the Agent tool, and fits its roles inside the step', () => {
-    expect(TWINS_TOOLS).toEqual(['Read', 'Glob', 'Grep', 'Write']);
+    // No web; its shell runs only the production read and the Linear read (Caleb Koster, 2026-12-15).
+    expect(TWINS_TOOLS).toEqual(['Read', 'Glob', 'Grep', 'Write', 'Bash(node /srv/research/tools/prod-read.mjs:*)', 'Bash(node /srv/research/tools/linear.mjs:*)']);
     expect(TWINS_LEAD.plan.minutes + TWINS_SCOUT.sonnet.minutes + TWINS_LEAD.check.minutes).toBeLessThanOrEqual(TWINS_MINUTES);
     // The step's 42 minutes hold the search and the script's own work around it.
     expect(TWINS_MINUTES).toBeLessThan(42);
@@ -188,5 +189,36 @@ describe('the twins team', () => {
     expect(prompt).toContain('the whole repository');
     expect(twinsCheckPrompt({ out, scouts: 0, missing: [] })).toContain('do the search yourself');
     expect(twinsCheckPrompt({ out, scouts: 3, missing: [2] })).toContain('these scouts left no notes: 2');
+  });
+});
+
+describe('the words of the day are mended from the people (docs/card-words.md)', () => {
+  const lan448 = {
+    tag: 'job-base-image-node-tag-not-digest', decision: 'recommend', action: 'ask', found: 'apps/web/jobs/Dockerfile:12 starts from node:24.23.0-slim by tag.',
+    title: 'The server job image starts from a Node image tag that its publisher can change',
+    why: 'If the tag points to bad code, the next merge to main runs that code next to the database key.',
+    ask: { why: 'A digest pin changes the deploy image.', choices: [{ label: 'Pin the Node image to its digest', then: 'The fix team adds the digest.' }, { label: 'Keep the tag', then: 'Nothing changes.' }] }
+  };
+  const fine = { tag: 'fine-item', decision: 'recommend', title: 'Translators lose a recording when the phone restarts', why: 'Let\'s say a translator records 30 verses offline. The phone restarts, and the last verse is gone.', found: 'x' };
+
+  it('lists only the items whose words break the standard', () => {
+    const todo = wordsToMend([lan448, fine]);
+    expect(todo.items.map((i) => i.tag)).toEqual(['job-base-image-node-tag-not-digest']);
+    expect(todo.problems.every((p) => p.startsWith('job-base-image-node-tag-not-digest.'))).toBe(true);
+  });
+
+  it('takes the new words of title, why and ask only, and only when they are better', () => {
+    const words = { items: [{ tag: lan448.tag, decision: 'reject', found: 'changed', title: 'A stranger who changes an outside system could read and change every team\'s translation work',
+      why: 'Let\'s say a person who wants to do harm changes the Node system that our server jobs start from. Each day translators record passages, and the server jobs keep that work.',
+      ask: { why: 'A fixed version keeps out a changed copy of Node.', choices: [{ label: 'Fix the Node version', then: 'The server jobs run only the copy of Node that the team checked.' }, { label: 'Keep the version name only', then: 'The server jobs take each new copy of Node at the next merge.' }, { label: 'a third', then: 'x' }] } },
+    { tag: 'fine-item', title: 'It is bad.' }] };
+    const got = withMendedWords([lan448, fine], words);
+    expect(got.mended).toBe(1);
+    expect(got.items[0].title).toMatch(/^A stranger/);
+    expect(got.items[0].decision).toBe('recommend');
+    expect(got.items[0].found).toBe(lan448.found);
+    expect(got.items[0].ask.choices).toHaveLength(2);
+    expect(got.items[1]).toBe(fine);
+    expect(withMendedWords([lan448], null)).toEqual({ items: [lan448], mended: 0 });
   });
 });
