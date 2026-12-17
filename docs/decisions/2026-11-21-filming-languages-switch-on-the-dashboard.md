@@ -32,3 +32,10 @@ request.
 Reverse if: the filming must not depend on the Worker (then go back to the
 workflow's list), or turning a language on should film at once (then the
 Worker needs a way to start the workflow).
+
+Amended (2026-12-17, Caleb Koster): every language is filmed each night
+again, Tagalog too (migration `*_film_all_languages.sql`; the workflow's
+fallback list has all 16). The 12 other languages had only their films of
+2026-11-01 on YouTube, 4 or 5 of the 51 videos missing in each, and
+Tagalog none. Caleb: get the videos out in all the languages, with the
+problems the films may still have. The switches still turn a language off.

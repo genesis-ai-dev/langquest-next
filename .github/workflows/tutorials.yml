@@ -71,11 +71,13 @@ env:
   # From 2026-11-21 the ops dashboard's switches choose the languages (each
   # language's "Film each night", ops.tutorial_filming), read from the Worker
   # with this run's OIDC token; this list is filmed only when that answer
-  # does not come (a run off main, the Worker down).
+  # does not come (a run off main, the Worker down). From 2026-12-17 every
+  # language is filmed again (Caleb: "get content out there in all our
+  # languages").
   # A line is said by Gemini's batch voice, on its paid tier, the first time
   # it is filmed; the release keeps each language's voice
   # (voice-<language>.tgz), so it is never paid twice.
-  NIGHTLY_LANGUAGES: en,fr,es
+  NIGHTLY_LANGUAGES: en,fr,es,pt,ar,sw,ha,am,hi,bn,ne,id,th,my,zh-Hans,tl
 
 jobs:
   languages:
