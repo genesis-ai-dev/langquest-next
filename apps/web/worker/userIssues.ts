@@ -1,4 +1,4 @@
-import { evidenceAsked, LookedError, parseLooked, PLAN_TRIES, parseSavedLogs, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, groupOf, LookedError, parseLooked, parseNoteSteps, parseStrategy, type StrategySent, parseThreadNote, type ThreadNote, PLAN_TRIES, parseSavedLogs, type NoteSteps, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
@@ -29,6 +29,12 @@ import type { GithubRun, OidcRule } from './githubOidc';
  * `notes` what the run did with each
  * (docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md).
  *
+ * `POST ?note=1` is a note from a developer's Claude thread
+ * (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md): only
+ * fix-team-note.yml, run by hand (`workflow_dispatch`) from main, sends one, and
+ * it is kept as a note of the login that started the run, which the fix team
+ * takes as an admin's.
+ *
  * `GET ?research=1` is what the research team's lead reads one time each day
  * (docs/agent-team.md "The research team"): the watch's issues and the record
  * of each fix in Claude's own words, and the items of earlier runs. A POST's
@@ -44,6 +50,15 @@ export const USER_ISSUES_PATH = '/api/user-issues';
 export const USER_ISSUES_RULE: OidcRule = {
   audience: 'https://next.langquest.org/api/user-issues',
   workflowRef: `${REPOSITORY}/.github/workflows/user-issues.yml@refs/heads/main`
+};
+/**
+ * The workflow a developer's Claude thread dispatches to send a note (scripts/fix-team.mjs note): it may only
+ * `POST ?note=1`. A workflow of its own, so the note never waits behind a long fix run of user-issues.yml, nor is
+ * cancelled by the next scheduled watch in the same concurrency group.
+ */
+export const FIX_NOTE_RULE: OidcRule = {
+  audience: USER_ISSUES_RULE.audience,
+  workflowRef: `${REPOSITORY}/.github/workflows/fix-team-note.yml@refs/heads/main`
 };
 /** What one run sends back is a few kilobytes; 200 kinds with notes fit well under this. */
 const USER_ISSUES_MAX_BYTES = 512 * 1024;
@@ -63,18 +78,30 @@ export interface UserIssuesDeps {
   logs(issue: string): Promise<(SavedLog & { at: string; runUrl: string | null })[]>;
   /** Keeps the logs a run read; returns how many kinds were kept. */
   logsSaved(saved: SavedLogs): Promise<number>;
+  /** Keeps the steps Claude chose for an issue's notes in this run; returns how many notes got them. */
+  noteSteps(steps: NoteSteps): Promise<number>;
+  /** Keeps the strategist's plan (ops_user_issue_strategy_add); false before its migration. */
+  strategy(sent: StrategySent): Promise<boolean>;
+  /** Keeps a developer's Claude thread's note on an issue; returns its id, `not_found` or `full`. */
+  threadNote(note: ThreadNote, login: string): Promise<string>;
   looked(looked: Looked): Promise<{ looked: number; grew: number; closed?: number; reopened?: number; taken?: number; answered?: number; fixes?: number; research?: number; handed?: number; tried?: number }>;
   record(run: JobRun): Promise<void>;
   now(): number;
 }
+
+/** A GitHub login, as GitHub allows it. */
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
 
 export async function handleUserIssues(request: Request, deps: UserIssuesDeps): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'POST') return json(405, { error: 'Only GET and POST are supported.' });
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const run = token ? await deps.verify(token, USER_ISSUES_RULE).catch(() => null) : null;
-  if (!run) return json(401, { error: `Only ${USER_ISSUES_RULE.workflowRef} gets in, with its GitHub OIDC token.` });
+  // A thread's note comes from fix-team-note.yml, and that workflow may send nothing else.
+  const noting = request.method === 'POST' && new URL(request.url).searchParams.get('note') === '1';
+  const rule = noting ? FIX_NOTE_RULE : USER_ISSUES_RULE;
+  const run = token ? await deps.verify(token, rule).catch(() => null) : null;
+  if (!run) return json(401, { error: `Only ${rule.workflowRef} gets in, with its GitHub OIDC token.` });
   const started = deps.now();
 
   if (request.method === 'GET') {
@@ -119,6 +146,44 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
     }
     if (!saved.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
     return json(200, { saved: saved.logs.length ? await deps.logsSaved(saved) : 0 });
+  }
+  // The strategist's plan of the issues that wait for the fix team (scripts/user-issues-plan.mjs).
+  if (new URL(request.url).searchParams.get('strategy') === '1') {
+    let sent: StrategySent;
+    try {
+      sent = parseStrategy(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!sent.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    return json(200, { kept: await deps.strategy(sent) });
+  }
+  // The steps Claude chose for an admin's message, while it works (scripts/user-issues-steps.mjs).
+  if (new URL(request.url).searchParams.get('steps') === '1') {
+    let steps: NoteSteps;
+    try {
+      steps = parseNoteSteps(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!steps.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    return json(200, { kept: await deps.noteSteps(steps) });
+  }
+  // A developer's Claude thread tells the fix team what to do (docs/decisions/2026-12-14-a-claude-thread-steers-the-fix-team.md):
+  // only a run started by hand, and the note is of the login that started it.
+  if (noting) {
+    if (run.eventName !== 'workflow_dispatch' || !LOGIN.test(run.actor ?? '')) return json(403, { error: 'Only a run started by hand sends a note.' });
+    let note: ThreadNote;
+    try {
+      note = parseThreadNote(JSON.parse(text));
+    } catch (e) {
+      return json(400, { error: e instanceof LookedError ? e.message : 'not JSON' });
+    }
+    if (!note.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
+    const id = await deps.threadNote(note, run.actor as string);
+    if (id === 'not_found') return json(404, { error: 'The watch does not know this issue.' });
+    if (id === 'full') return json(409, { error: 'Three notes on this issue wait already.' });
+    return json(200, { id });
   }
   let looked: Looked;
   try {
@@ -195,7 +260,10 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // "The logs of the moment"). Before its migration is there, none.
       const back = await serviceClient(env).rpc('ops_user_issue_back', { p_lines: lines });
       if (back.error) console.error(`ops_user_issue_back: ${back.error.code ?? 'unknown'}`);
-      return { ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
+      // The strategist's newest plan, for the watch to know whether it needs a new one. Before its migration is there, none.
+      const strategy = await serviceClient(env).rpc('ops_user_issue_strategy');
+      if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
+      return { ...(strategy.error ? {} : { strategy: strategy.data ?? null }), ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
     },
     logs: async (issue) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_of', { p_issue: issue });
@@ -206,6 +274,29 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_saved', { p: saved });
       if (error) throw new Error(`ops_user_issue_logs_saved: ${error.message}`);
       return Number(data) || 0;
+    },
+    noteSteps: async (steps) => {
+      // Before its migration is there, the steps are not kept: the card shows the run's stages, as before.
+      const { data, error } = await serviceClient(env).rpc('ops_user_issue_note_steps', { p: steps });
+      if (error) {
+        console.error(`ops_user_issue_note_steps: ${error.code ?? 'unknown'}`);
+        return 0;
+      }
+      return Number(data) || 0;
+    },
+    strategy: async (sent) => {
+      const { error } = await serviceClient(env).rpc('ops_user_issue_strategy_add', { p: sent });
+      if (error) {
+        // Before its migration is there, the plan is not kept: the order stays as before.
+        if (error.code === 'PGRST202' || error.code === '42883') return false;
+        throw new DbError('ops_user_issue_strategy_add', error.code, `ops_user_issue_strategy_add: ${error.message}`);
+      }
+      return true;
+    },
+    threadNote: async (note, login) => {
+      const { data, error } = await serviceClient(env).rpc('ops_user_issue_instruct_thread', { p_issue: note.issue, p_text: note.text, p_login: login });
+      if (error) throw new Error(`ops_user_issue_instruct_thread: ${error.message}`);
+      return String(data);
     },
     research: async () => {
       const { data, error } = await serviceClient(env).rpc('ops_research_context');
@@ -224,7 +315,11 @@ export function userIssuesDeps(env: Env, verify: UserIssuesDeps['verify']): User
       // How the admins decide: the rules learned from their answers, and their last instructions. Before its migration is there, none.
       const choices = await serviceClient(env).rpc('ops_agent_choices');
       if (choices.error) console.error(`ops_agent_choices: ${choices.error.code ?? 'unknown'}`);
-      return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }) };
+      // The issue's group in the strategist's plan: the manager proves whether its fix takes the others away too.
+      const strategy = await serviceClient(env).rpc('ops_user_issue_strategy');
+      if (strategy.error) console.error(`ops_user_issue_strategy: ${strategy.error.code ?? 'unknown'}`);
+      const group = strategy.error ? null : groupOf(strategy.data, issue, Date.now());
+      return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }), ...(group ? { group } : {}) };
     },
     media: async (id) => {
       const { data, error } = await serviceClient(env).rpc('ops_user_issue_media', { p_id: id });

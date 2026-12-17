@@ -18,7 +18,7 @@ An item is one of six kinds:
 | --- | --- | --- |
 | `template` | `template@1`, `template@2` (a Bible broken up book by book, decision 74) | Manage Content Templates |
 | `flow` | `flow@1` | Manage Review Flows |
-| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172), `helps@1` with a `helpBook@1` per book (notes on verses, `docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`), `dictionary@1` with its `dictionaryPart@1` articles and a `dictionaryBook@1` index per book (dictionaries, lexicons and videos, `docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`) | Manage Reference Material (guides: Write a guide) |
+| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172), `helps@1` with a `helpBook@1` per book (notes on verses, `docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`; a picture's row may name LangQuest's copy of it by hash, `pictureFile`, beside its address, since 2026-12-11), `dictionary@1` with its `dictionaryPart@1` articles and a `dictionaryBook@1` index per book (dictionaries, lexicons and videos, `docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`) | Manage Reference Material (guides: Write a guide) |
 | `versification` | `versification@1` (Copenhagen Alliance JSON) | Manage Content Templates |
 | `names` | `names@1` (a language's names for the Bible's books, decision 193) | Manage Content Templates |
 | `labels` | `labels@1` (what an organization's items are called in one language, decision 195) | Manage Org Structure |
@@ -209,8 +209,10 @@ MIT, from versification-tool).
 
 Tables (no direct access; only the functions below): `library_items`,
 `library_versions`, `library_subscriptions` (projections of the events, kept
-by `_apply_org_event`), `library_documents` (hash, format, body, deps) and
-`library_document_access` (which organization may read which document).
+by `_apply_org_event`), `library_documents` (hash, format, body, deps),
+`library_document_access` (which organization may read which document) and
+`library_document_sizes` (how much each document brings with it, by type:
+`docs/reference-material.md`, Sizes).
 
 | Function | Who | What |
 | --- | --- | --- |
@@ -222,6 +224,8 @@ by `_apply_org_event`), `library_documents` (hash, format, body, deps) and
 | `library_adopt(p_org, p_source_org, p_source_item, p_hash)` | a member of `p_org` who manages that kind | gives `p_org` access to one version of a shared item and its deps |
 | `library_updates(p_org)` | a member of `p_org` | each active subscription's newest available version |
 | `library_move_targets`, `library_move_offer`, `library_moves_for`, `library_move_withdraw`, `library_move_decline`, `library_move_accept` | someone who manages the item's kind at that organization | moving an item to another organization (decisions.md 175) |
+| `library_sizes(p_org, p_hashes) → (hash, v, sizes)` | a member of `p_org` | the sizes of documents `p_org` may read, for those worked out; at most 2,000 a call |
+| `library_documents_unsized` / `library_document_sizes_put` | service role only | the pass that works sizes out (`server/librarySizes.ts`) |
 | `library_seed_document` / `library_seed_events` | service role only | how `scripts/library-seed.ts` publishes the LangQuest organization |
 
 ## Content in this repository

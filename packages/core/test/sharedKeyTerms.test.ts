@@ -5,7 +5,7 @@ import { referencedBlobs } from '../src/blobs';
 import { filesNamedBy } from '../src/nearbyFilesNamed';
 import { foldLanguage } from '../src/reducer';
 import {
-  inOrgRow, keyTermRows, languageLinksOf, linkNotesOf, pairRowId, rowNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend
+  inOrgRow, keyTermRows, languageLinksOf, linkNotesOf, pairRowId, rowNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsLinked, sharedRecordingsToSend
 } from '../src/sharedKeyTerms';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { validateEvent } from '../src/validate';
@@ -273,6 +273,32 @@ describe('key words in rows', () => {
     // Joining again changes nothing.
     expect(commands(lang).joinKeyTermRow({ commandId: 'c3', rowId: 'r-vow', termIds: ['kt-emuuma'], joined: true })).toEqual([]);
     expect(rowNotesOf(s.sharedKeyTerms, lang.sharedLinks, 'r-vow').map((x) => [x.text, x.org])).toEqual([['A promise made to God', true]]);
+  });
+
+  // docs/offline-content-plan.md section 8: a phone that keeps a language's passages keeps these, so the word plays offline.
+  it('a language\'s linked shared words\' recordings are those of the rows its own words are in, each once', () => {
+    const HA = 'a'.repeat(64);
+    const HB = 'e'.repeat(64);
+    const HC = 'f'.repeat(64);
+    const s = foldOrg([
+      ...kab,
+      org('q1', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-vow', blobHash: HB, format: 'm4a', durationMs: 900 }, clock(20)),
+      org('q2', 'v1.OrgKeyTermRecordingSet', { termId: 'swh-nadhiri', blobHash: HA, format: 'wav', durationMs: 900 }, clock(21)),
+      org('q3', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-oath', blobHash: HC, format: 'm4a', durationMs: 900 }, clock(22)),
+      org('q4', 'v1.OrgKeyTermRecordingSet', { termId: 'swh-kiapo', blobHash: '', format: 'm4a', durationMs: 0 }, clock(23))
+    ], emptyOrgState()).sharedKeyTerms;
+    // No word of the language is in a row yet: nothing.
+    expect(sharedRecordingsLinked(s, base().sharedLinks, ['kt-emuuma'])).toEqual([]);
+    const lang = foldLanguage(commands(base()).joinKeyTermRow({ commandId: 'c1', rowId: 'r-vow', termIds: ['kt-emuuma'], joined: true }).map((e) => at(e)), base());
+    // In the vow row only: its two shared words' recordings, sorted by hash; the oath row's stays out.
+    expect(sharedRecordingsLinked(s, lang.sharedLinks, ['kt-emuuma'])).toEqual([{ hash: HA, format: 'wav' }, { hash: HB, format: 'm4a' }]);
+    // A word the language does not have, or no organization words at all: nothing.
+    expect(sharedRecordingsLinked(s, lang.sharedLinks, ['kt-other'])).toEqual([]);
+    expect(sharedRecordingsLinked(undefined, lang.sharedLinks, ['kt-emuuma'])).toEqual([]);
+    expect(sharedRecordingsLinked(s, lang.sharedLinks, [])).toEqual([]);
+    // In both rows: the oath row's one recording too (kiapo's was taken off).
+    const both = foldLanguage(commands(lang).joinKeyTermRow({ commandId: 'c2', rowId: 'r-oath', termIds: ['kt-emuuma'], joined: true }).map((e) => at(e)), lang);
+    expect(sharedRecordingsLinked(s, both.sharedLinks, ['kt-emuuma']).map((f) => f.hash)).toEqual([HA, HB, HC]);
   });
 
   it('the later say of the two streams stands for one word in one row', () => {

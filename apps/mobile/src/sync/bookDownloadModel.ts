@@ -1,3 +1,4 @@
+import { CONTENT_TYPES, type ContentTypeId } from '@langquest-next/core';
 import type { KeptOffline } from './offlineText';
 
 /**
@@ -42,52 +43,57 @@ export function serverDownloadNow(d: ServerDownload, now: number, o: { complete:
 
 export const serverDownloadRuns = (d: ServerDownload | null): boolean => !!d && d.phase !== 'done';
 
-/** How much of each kind of file is here, for the sheet: recordings, study pictures and audio, reference audio. */
+/** Here of all, of one part. */
+export interface PartCount { here: number; total: number }
+
+/**
+ * How much of each part is here, for the sheet: the team's recordings and each type of the download's list, as the
+ * sheet that asked showed them (docs/decisions/2026-12-16-a-downloads-sheet-counts-by-the-lists-types.md), counted in
+ * files: a Bible's text by book (a library Bible's) or by chapter (Bible Brain's), a Bible's audio by chapter.
+ */
 export interface DownloadParts {
-  recordings: { here: number; total: number };
-  study: { here: number; total: number };
-  reference: { here: number; total: number };
+  recordings: PartCount;
+  types: Record<ContentTypeId, PartCount>;
   /**
    * Files that cannot come to this phone now, and are left out of the totals: study files their source refused, and
-   * reference audio that cannot be downloaded now (offline Bible Brain audio, a failed link) or has no room kept for it.
-   * Each passage names its own.
+   * reference audio and Bible text that cannot be downloaded now (offline Bible Brain's, a failed link) or reference
+   * audio that has no room kept for it. Each passage names its own.
    */
   cannot: number;
   /**
-   * The passages ready, of all: each by its own count, which waits until its study guide and reference audio are worked
-   * out (decisions.md 166). Done is every passage ready, never only the files counted so far: a book just kept counted
-   * 0 of 0 files, and was called done before its guides were looked up (the emulator, 2026-12-01).
+   * The passages ready, of all: each by its own count, which waits until its study guide, reference audio and Bible
+   * text are worked out (decisions.md 166). Done is every passage ready, never only the files counted so far: a book
+   * just kept counted 0 of 0 files, and was called done before its guides were looked up (the emulator, 2026-12-01).
    */
   ready: number;
   count: number;
 }
 
+const none = (): PartCount => ({ here: 0, total: 0 });
+const add = (to: PartCount, here: number, total: number) => { to.here += Math.min(here, total); to.total += total; };
+
 /** The parts of these passages, from each one's own counts; 'checking' while a passage just kept is not counted yet. */
 export function downloadPartsOf(unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>): DownloadParts | 'checking' {
-  const parts: DownloadParts = {
-    recordings: { here: 0, total: 0 }, study: { here: 0, total: 0 }, reference: { here: 0, total: 0 }, cannot: 0, ready: 0, count: unitIds.length
-  };
+  const types = Object.fromEntries(CONTENT_TYPES.map((c) => [c.id, none()])) as Record<ContentTypeId, PartCount>;
+  const parts: DownloadParts = { recordings: none(), types, cannot: 0, ready: 0, count: unitIds.length };
   for (const unitId of unitIds) {
     const u = counted.get(unitId);
     if (!u?.reason) return 'checking';
     if (u.ready) parts.ready += 1;
-    parts.recordings.here += Math.min(u.here, u.audio);
-    parts.recordings.total += u.audio;
-    parts.study.here += Math.min(u.studyHere, u.studyTotal);
-    parts.study.total += u.studyTotal;
-    parts.reference.here += Math.min(u.refHere, u.refTotal);
-    parts.reference.total += u.refTotal;
-    parts.cannot += (u.studyRefused ?? 0) + (u.refUnavailable ?? 0) + (u.refFull ?? 0);
+    add(parts.recordings, u.here, u.audio);
+    add(types['bible-text'], u.textHere, u.textTotal);
+    add(types['bible-audio'], u.refHere, u.refTotal);
+    for (const type of ['guides', 'helps', 'videos'] as const) add(types[type], u.studyBy[type].here, u.studyBy[type].total);
+    parts.cannot += (u.studyRefused ?? 0) + (u.refUnavailable ?? 0) + (u.refFull ?? 0) + (u.textUnavailable ?? 0);
   }
   return parts;
 }
 
 /** All of the parts together: the sheet's large count and its bar. */
-export function partsTotal(p: DownloadParts): { here: number; total: number } {
-  return {
-    here: p.recordings.here + p.study.here + p.reference.here,
-    total: p.recordings.total + p.study.total + p.reference.total
-  };
+export function partsTotal(p: DownloadParts): PartCount {
+  const all = { ...p.recordings };
+  for (const c of Object.values(p.types)) { all.here += c.here; all.total += c.total; }
+  return all;
 }
 
 /** Every passage is ready: every file that can come is here, and each passage's guide and reference audio are worked out. */

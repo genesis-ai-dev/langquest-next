@@ -441,6 +441,8 @@ function drawBody(g) {
   if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
     wirePictures();
     if (g.parts.includes('tutorials')) layoutTimelines();
+    // The User issues page's timeline, and a card open over it (pageIssueLine.ts).
+    if (g.parts.includes('userissues')) ilAfterDraw();
     annotate($('body-' + g.id));
   }
 }
@@ -633,6 +635,8 @@ async function load(fresh) {
     loadSmall(),
     // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
     rlineLoad(fresh),
+    // Every step of each user issue, only while the User issues page shows its timeline (pageIssueLine.ts).
+    ilLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })

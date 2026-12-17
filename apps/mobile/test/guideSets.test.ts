@@ -7,7 +7,7 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chooseSetLanguages, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chooseSetLanguages, chosenGuideLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
 import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage, languageLabel } from '../src/reference/languages';
 import { helpsSummary } from '../src/admin/adminModel';
@@ -224,6 +224,22 @@ describe('a guide set in several languages', () => {
     // FIA from another organization is another set: it stays.
     const theirs = { ...src(eng), origin: 'someone' };
     expect(chosenOnly([[src(fra)], [theirs]], get)).toEqual([[src(fra)], [theirs]]);
+  });
+
+  it('names the guide set languages a passage’s team chose, so a passage none of them has a guide for can say so (LAN-383)', () => {
+    const { docs, eng, fra } = library();
+    const get = (h: string) => docs[h] ?? null;
+    const src = (it: LibraryItemView) => ({ key: it.itemId, hash: it.current!, origin: 'langquest' });
+    const note = { key: 'note', hash: H('3'), origin: '' };
+    expect(chosenGuideLanguage([note, src(fra)], get)).toEqual({ pattern: 'FIA', languages: ['fra'] });
+    expect(chosenGuideLanguage([src(eng)], get)).toEqual({ pattern: 'FIA', languages: ['eng'] });
+    // A team may choose several languages of one set (decision 84): each is named, once.
+    expect(chosenGuideLanguage([src(fra), note, src(eng), src(fra)], get)).toEqual({ pattern: 'FIA', languages: ['fra', 'eng'] });
+    // Nothing chosen, or only material that is no guide set: nothing to say.
+    expect(chosenGuideLanguage([], get)).toBeNull();
+    expect(chosenGuideLanguage([note], get)).toBeNull();
+    // A document not loaded yet says nothing either.
+    expect(chosenGuideLanguage([{ key: 'x', hash: H('9'), origin: 'langquest' }], get)).toBeNull();
   });
 });
 

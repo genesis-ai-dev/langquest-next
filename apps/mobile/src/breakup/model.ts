@@ -176,7 +176,7 @@ export function countLine(doc: TemplateDoc, v11n: VersificationDoc | null): stri
 }
 
 /** "2,376 passages" in the language showing, for the words LangQuest's ways use for their pieces (breakupWays). */
-function partWordCount(word: string, count: number): string | null {
+export function partWordCount(word: string, count: number): string | null {
   switch (word) {
     case 'passage': return t('breakup.count.passage', { count });
     case 'chapter': return t('breakup.count.chapter', { count });

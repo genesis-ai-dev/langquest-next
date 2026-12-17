@@ -11,6 +11,7 @@ import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { flushDrafts } from '../drafts/flushDrafts';
 import { keepOpenPage } from '../shell/reopen';
+import { waitForSaves } from '../storage/savesBeforeRestart';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
@@ -20,10 +21,15 @@ import { keepOpenPage } from '../shell/reopen';
  * why, and the next return to the app looks again.
  *
  * Its restart opens the app again on the page it was on, with what was being
- * typed (shell/reopen.ts, drafts/flushDrafts.ts).
+ * typed (shell/reopen.ts, drafts/flushDrafts.ts), and with each tap the screen
+ * already showed written first (storage/savesBeforeRestart.ts).
  *
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
+ *
+ * While a bar for a newer store version shows (`hidden`, `showsUpdateLine`), this line waits
+ * under it, until the person updates from the store: one bar about updates at a time. Its looks
+ * and its counts of failures go on.
  *
  * It also re-checks when the app comes back to the foreground: a device that
  * lives in a pocket between sessions may go days without a cold start.
@@ -36,7 +42,7 @@ import { keepOpenPage } from '../shell/reopen';
  * `checkAutomatically` `ON_LOAD`) waits for nothing until a store build carries
  * `NEVER` (updatesHeldModel.ts, `updatesLookByThemselves`).
  */
-export function UpdateBanner() {
+export function UpdateBanner(props: { hidden?: boolean }) {
   const u = Updates.useUpdates();
   const status = updateStatus(u);
   const pending = u.isUpdatePending;
@@ -66,17 +72,19 @@ export function UpdateBanner() {
   }, [check, pending]);
 
   const recording = useIsRecording();
-  // The restart keeps the page and what is being typed first, so the app comes back where the person was (shell/reopen.ts).
+  // The restart keeps the page and what is being typed first, so the app comes back where the person was (shell/reopen.ts),
+  // and waits for the writes of a tap just before it, which the screen already shows (LAN-458).
   const onPress = useCallback(() => {
     if (status?.action !== 'restart' || isRecording()) return;
     void (async () => {
       await flushDrafts();
+      await waitForSaves();
       await keepOpenPage();
       await Updates.reloadAsync();
     })().catch((e: unknown) => noteExpected('update reload', e));
   }, [status?.action]);
 
-  if (!status) return null;
+  if (!status || props.hidden) return null;
   const ready = status.kind === 'ready' && !recording;
   const body = (
     <View style={[styles.banner, ready ? styles.ready : styles.quiet]}>

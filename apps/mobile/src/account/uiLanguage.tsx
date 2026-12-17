@@ -15,6 +15,7 @@ import { Ico, Row, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target } from '../ui/theme';
 import { choiceChangesLanguage } from '../i18n/uiLanguageChoice';
+import { waitForSaves } from '../storage/savesBeforeRestart';
 
 /** The language's name in the language showing: "Arabic", "Árabe", "阿拉伯语". */
 function nameHere(code: UiLanguage): string {
@@ -50,8 +51,8 @@ function LanguageSheet(props: { visible: boolean; onClose: () => void }) {
       return;
     }
     setChanging(true);
-    // Let the sheet say so before the app restarts.
-    setTimeout(() => chooseLanguage(code), 50);
+    // Let the sheet say so before the app restarts, and keep each tap the screens already show (LAN-458).
+    setTimeout(() => void waitForSaves().then(() => chooseLanguage(code)), 50);
   };
   const follow = Platform.OS === 'web' ? t('uiLanguage.browserLanguage') : t('uiLanguage.phoneLanguage');
   return (

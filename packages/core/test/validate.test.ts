@@ -159,3 +159,123 @@ describe('idAuthor', () => {
     }));
   });
 });
+
+describe('each payload rule refuses its bad input, for its reason', () => {
+  // Why: the SQL twin (validate_payload) must say the same (PLAN.md invariant 11), and a rule no
+  // test sends bad input to can change, or stop refusing, unseen. The nightly mutation run listed
+  // these as reached by no test (docs/testing.md, mutation). Each row: a payload the rule takes,
+  // then changes to it that it must refuse, each with the reason it gives.
+  const envelope = buildOrgFixture()[0]!;
+  const check = (type: string, payload: Record<string, unknown>) => validateEvent({ ...envelope, type, payload } as never);
+  const HASH = 'a'.repeat(64);
+  const rules: [type: string, valid: Record<string, unknown>, refused: [change: Record<string, unknown>, reason: string][]][] = [
+    ['v1.RecordingAdded', { recordingId: 'r1', unitId: 'u1', kind: 'source', cards: [{ hash: 'h1', durationMs: 1000, atMs: 0 }] }, [
+      [{ cards: ['h1'] }, 'cards entries must be objects'],
+      [{ cards: [{ durationMs: 1000 }] }, 'cards entries need a hash'],
+      [{ cards: [{ hash: '', durationMs: 1000 }] }, 'cards entries need a hash'],
+      [{ cards: [{ hash: 'h1' }] }, 'cards entries need durationMs'],
+      [{ cards: [{ hash: 'h1', durationMs: 1000, atMs: -1 }] }, 'cards atMs must be a whole number of milliseconds'],
+      [{ cards: [{ hash: 'h1', durationMs: 1000, atMs: 1.5 }] }, 'cards atMs must be a whole number of milliseconds']
+    ]],
+    ['v1.ReviewKindDefined', { kindId: 'k1', name: 'Community check', withholdsContext: true }, [
+      [{ withholdsContext: 'yes' }, 'withholdsContext must be a boolean']
+    ]],
+    ['v1.LibraryVersionPublished', { itemId: 'org.item-1_a', kind: 'template', docHash: HASH }, [
+      [{ itemId: 'an item' }, 'itemId may use letters, digits, . _ and - only'],
+      [{ itemId: '-item' }, 'itemId may use letters, digits, . _ and - only'],
+      [{ itemId: 'x'.repeat(122) }, 'itemId may use letters, digits, . _ and - only']
+    ]],
+    ['v1.ReviewRecorded', { reviewId: 'v1', takeId: 't1', kindId: 'k1', outcome: 'looks_good', via: 'app', answers: { q1: 'yes' }, skipped: {} }, [
+      [{ answers: { q1: 3 } }, 'answers must map ids to strings'],
+      [{ answers: ['yes'] }, 'answers must map ids to strings'],
+      [{ skipped: 'q1' }, 'skipped must map ids to strings'],
+      [{ people: -1 }, 'people must be a number'],
+      [{ people: '3' }, 'people must be a number'],
+      [{ outcome: 'recorded' }, 'recorded needs artifacts'],
+      [{ outcome: 'recorded', artifacts: [] }, 'recorded needs artifacts']
+    ]],
+    ['v1.DepartureRecorded', { departureId: 'd1', unitId: 'u1', reason: 'Checked by the elders', type: 'keep', reviewId: 'v1' }, [
+      [{ reviewId: undefined }, 'keep needs reviewId'],
+      [{ type: 'skip' }, 'skip needs kindId'],
+      [{ type: 'override' }, 'override needs stepId']
+    ]],
+    ['v1.ClusterNamed', { clusterId: 'east-1_a', name: 'East' }, [
+      [{ clusterId: '-east' }, 'clusterId may use letters, digits, _ and - only'],
+      [{ clusterId: 'east.1' }, 'clusterId may use letters, digits, _ and - only']
+    ]],
+    ['v1.LanguageCodeSet', { languageId: 'L1', code: 'x'.repeat(40), languoidId: null }, [
+      [{ code: 'x'.repeat(41) }, 'code must be at most 40 characters']
+    ]],
+    ['v1.LanguageTargetSet', { languageId: 'L1', scope: 'nt', startDate: '2026-01-01', targetDate: '2026-01-02' }, [
+      [{ targetDate: '2026-01-01' }, 'targetDate must be after startDate'],
+      [{ targetDate: '2025-12-31' }, 'targetDate must be after startDate']
+    ]],
+    ['v1.LibraryItemDefined', { itemId: 'i1', kind: 'material', name: 'Guide', description: '', copiedFrom: { orgId: 'o2', orgName: 'Other', itemId: 'i9', docHash: HASH } }, [
+      [{ copiedFrom: { orgId: 'o2', orgName: 'Other', itemId: 'i9' } }, 'copiedFrom needs orgId, orgName, itemId and a docHash'],
+      [{ copiedFrom: { orgId: 'o2', orgName: '', itemId: 'i9', docHash: HASH } }, 'copiedFrom needs orgId, orgName, itemId and a docHash'],
+      [{ copiedFrom: { orgId: 'o2', orgName: 'Other', docHash: HASH } }, 'copiedFrom needs orgId, orgName, itemId and a docHash'],
+      [{ copiedFrom: 'o2' }, 'copiedFrom needs orgId, orgName, itemId and a docHash']
+    ]],
+    ['v1.TemplateSelected', { itemId: 't1', unitPrefix: 'MAT', docHash: HASH, books: ['MAT', '1JN'] }, [
+      [{ unitPrefix: 'M T' }, 'unitPrefix may not contain / or spaces'],
+      [{ unitPrefix: 'M/T' }, 'unitPrefix may not contain / or spaces'],
+      [{ books: ['mat'] }, 'books must be USFM book codes']
+    ]],
+    ['v1.BookNamesSelected', { itemId: 'n1', language: 'pt-br', docHash: HASH, names: { MAT: 'Mateus' } }, [
+      [{ language: 'Portuguese' }, 'language must be a language code'],
+      [{ language: 'p' }, 'language must be a language code'],
+      [{ names: { MAT: '' } }, 'names must map USFM book codes to names']
+    ]],
+    ['v1.FlowSelected', { flowId: 'flow-1', docHash: HASH }, [
+      [{ flowId: 'a flow' }, 'flowId may not contain /, @ or spaces'],
+      [{ flowId: 'a/flow' }, 'flowId may not contain /, @ or spaces'],
+      [{ flowId: 'a@flow' }, 'flowId may not contain /, @ or spaces'],
+      [{ docHash: 'abc' }, 'docHash must be a SHA-256 hex digest']
+    ]],
+    // Sixty characters, as SQL length() counts them: an emoji is one, though JavaScript counts two.
+    ['v1.VersionReleased', { takeId: 't1', channel: '😀'.repeat(60), live: true }, [
+      [{ channel: 'x'.repeat(61) }, 'channel must be at most 60 characters']
+    ]],
+    ['v1.RequestMade', { requestId: 'q1', unitId: 'u1', what: 'record', profileId: 'p1',
+      questions: [{ id: 'a', text: 'Clear?', type: 'rating', required: true }, { id: 'b', text: 'Natural?', type: 'yesno' }, { id: 'c', text: 'Notes', type: 'text' }] }, [
+      [{ questions: [{ id: 'a', text: 'Clear?', type: 'essay' }] }, 'questions must be id, text, type'],
+      [{ questions: [{ id: 'a', text: 'Clear?', type: 'rating', required: 'yes' }] }, 'questions must be id, text, type'],
+      [{ questions: [{ id: '', text: 'Clear?', type: 'rating' }] }, 'questions must be id, text, type'],
+      [{ questions: 'Clear?' }, 'questions must be id, text, type'],
+      [{ profileId: undefined, guest: { name: 'Ana', channel: 'email', contact: 'ana@example.org' } }, 'guest needs name, channel, contact'],
+      [{ profileId: undefined, guest: { name: 'Ana', channel: 'sms' } }, 'guest needs name, channel, contact']
+    ]],
+    ['v1.ReferenceLanguageSet', { language: 'eng' }, [
+      [{ language: 'English' }, 'language must be a language code']
+    ]],
+    ['v1.ReferenceLanguageAdded', { language: 'zh-hans', added: true }, [
+      [{ language: 'e' }, 'language must be a language code'],
+      [{ added: 'yes' }, 'added must be a boolean']
+    ]],
+    ['v1.ReferencesUsed', { unitId: 'u1', takeId: 't1', items: [{ itemId: 'i1', name: 'Notes', kind: 'note', opened: false, docHash: HASH, ref: 'MAT 1:1' }] }, [
+      [{ items: ['i1'] }, 'items must be objects'],
+      [{ items: [{ itemId: 'i1', name: 'Notes', kind: 'video', opened: false }] }, 'item kind must be one of source, guide, note, questions'],
+      [{ items: [{ itemId: 'i1', name: 'Notes', kind: 'note', opened: 'no' }] }, 'opened must be a boolean'],
+      [{ items: [{ itemId: 'i1', name: 'Notes', kind: 'note', opened: false, docHash: 1 }] }, 'docHash must be a string'],
+      [{ items: [{ itemId: 'i1', name: 'Notes', kind: 'note', opened: false, copyright: {} }] }, 'copyright must be a string']
+    ]],
+    ['v1.NoteAdded', { noteId: 'n1', unitId: 'u1', text: 'Check verse 3', anchor: { kind: 'passage' } }, [
+      [{ anchor: { kind: 'version' } }, 'anchor.takeId required'],
+      [{ anchor: { kind: 'verse', verse: '' } }, 'anchor.verse required'],
+      [{ anchor: { kind: 'study', guideId: 'g1' } }, 'anchor.guideId and stepId required'],
+      [{ anchor: { kind: 'study', stepId: 's1' } }, 'anchor.guideId and stepId required'],
+      [{ anchor: { kind: 'term' } }, 'anchor.termId required']
+    ]]
+  ];
+
+  it.each(rules)('%s', (type, valid, refused) => {
+    expect(check(type, valid)).toBeNull();
+    for (const [change, reason] of refused) expect(check(type, { ...valid, ...change }), JSON.stringify(change)).toBe(reason);
+  });
+
+  it('takes each kind of note anchor with what it needs', () => {
+    for (const anchor of [{ kind: 'version', takeId: 't1' }, { kind: 'verse', verse: '3' }, { kind: 'study', guideId: 'g1', stepId: 's1' }, { kind: 'term', termId: 'T1' }]) {
+      expect(check('v1.NoteAdded', { noteId: 'n1', unitId: 'u1', text: 'Check', anchor }), anchor.kind).toBeNull();
+    }
+  });
+});
