@@ -389,6 +389,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
 }
 
 /**
+ * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
+ * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
+ * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its
+ * card still said "not proven". Null when the answer proved nothing (the card stays as it was).
+ */
+export function provedRecord(issue, { open = null, merged = null }, fix = {}, plan = {}, vet = null, pictures = null) {
+  const card = fix?.card;
+  if (fix?.ended || !card || !(card.causeProof || card.proven)) return null;
+  if (merged) return fixRecord(issue, { decision: 'merge', why: `The fix is on main: pull request ${merged} merged.`, pr: merged }, fix, plan, vet, pictures);
+  if (!open) return null;
+  const reason = ['decision', 'not_a_bug'].includes(fix.verdict) ? fix.verdict : 'review';
+  return fixRecord(issue, { decision: 'waits', reason, why: 'The draft fix did not change. It waits for a developer to read it.', pr: open }, fix, plan, vet, pictures);
+}
+
+/**
  * What the manager does next on an issue whose cause it did not prove yet, for the Worker (server/userIssues.ts
  * PlanRecord): `next: null` removes the plan, when the verdict is not `unconfirmed` and names no next step.
  * `probe` is what the manager's own test printed on main, in the local test world, its last PLAN_TEXT.probe characters (scripts/watch-model.mjs).

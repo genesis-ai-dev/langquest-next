@@ -52,6 +52,8 @@ export const LN_CSS = String.raw`
 .ln-end { position: absolute; top: -2px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; background: var(--green); }
 .ln-end.ln-no { background: var(--grey); }
 .ln-go { position: absolute; top: -1px; width: 0; height: 0; border: 7px solid transparent; border-left: 8px solid var(--ink2); }
+.ln-now { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 7px; font-size: 11px; line-height: 15px; font-weight: 700; vertical-align: top; color: #fff; }
+.ln-now.ln-now-end { background: var(--green); } .ln-now.ln-now-no { background: var(--grey); }
 .ln-view.ln-dim .ln-bar { opacity: .25; } .ln-view.ln-dim .ln-bar.ln-on { opacity: 1; }
 .ln-bar.ln-on .ln-track { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 7px; }
 .ln-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; font-size: 13.5px; color: var(--ink2); align-items: center; }
@@ -89,6 +91,22 @@ function lnParts(moments, ends, now) {
   if (cur === null) return { segs: [], start: now, end: null, endAs: null, now: null };
   if (end === null) segs.push({ s: at, e: Math.max(now, at), st: cur });
   return { segs, start: segs.length ? segs[0].s : at, end, endAs, now: endAs || cur };
+}
+/**
+ * The pill at the start of a bar's name that says its state now (Caleb 12-16: after Fix it, a new state showed only
+ * in a thin part at the bar's end, too thin to see at one week): the words of the state or the end, the pill's class,
+ * and, for a state, the colour variable of its class (a spec's lnc- class names its colour variable; the pill is
+ * solid, not striped). Null for a page of day boxes, and for a state the spec has no words for.
+ */
+function lnNowPill(spec, x) {
+  if (spec.cells) return null;
+  if (x.end !== null && x.endAs) {
+    const e = (spec.ends || {})[x.endAs];
+    return e ? { text: e[1], cls: 'ln-now ' + (e[2] ? 'ln-now-no' : 'ln-now-end'), colour: null } : null;
+  }
+  const st = (spec.states || {})[x.now];
+  if (!st || !st[0]) return null;
+  return { text: st[0], cls: 'ln-now' + (st[1] ? ' ' + st[1] : ''), colour: st[1] ? 'var(--' + st[1] + ')' : null };
 }
 /**
  * The rows: the things by start, each in the first row whose last thing ended at least gap before it starts;
@@ -203,6 +221,9 @@ function lnDraw(key) {
     b.setAttribute('aria-label', (x.tag ? x.tag + ': ' : '') + x.title + (nowSaid ? '. ' + nowSaid : ''));
     const lab = lnPlace(lnEl('span', 'ln-lab'), 0, null, Math.max(room, 0), null);
     if (x.tag) lab.appendChild(lnEl('b', '', x.tag));
+    // Its state now, before its name, so it shows at every zoom (the label stays at the screen's left).
+    const pill = lnNowPill(s, x);
+    if (pill) { const pe = lnEl('span', pill.cls, pill.text); if (pill.colour) pe.style.background = pill.colour; lab.appendChild(pe); }
     lab.appendChild(document.createTextNode(x.title));
     b.appendChild(lab);
     x.lab = lab; x.left = left; x.room = room;
@@ -217,7 +238,12 @@ function lnDraw(key) {
       track.appendChild(e);
     });
     if (x.end !== null && s.ends[x.endAs]) track.appendChild(lnPlace(lnEl('span', 'ln-end' + (s.ends[x.endAs][2] ? ' ln-no' : ''), s.ends[x.endAs][0]), bw - 8, null, null, null));
-    else if (x.end === null && !s.cells) track.appendChild(lnPlace(lnEl('span', 'ln-go'), bw + 2, null, null, null));
+    else if (x.end === null && !s.cells) {
+      // The arrow of a bar that goes on has the colour of its state now.
+      const go = lnPlace(lnEl('span', 'ln-go'), bw + 2, null, null, null);
+      if (pill && pill.colour) go.style.borderLeftColor = pill.colour;
+      track.appendChild(go);
+    }
     b.appendChild(track);
     can.appendChild(b);
   }
