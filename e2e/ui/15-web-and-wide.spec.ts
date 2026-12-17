@@ -11,7 +11,7 @@ import {
   back, button, byId, expect, expectToast, field, languageArrived, openAs, openSignedOut, primary, screenText, tab, tabsShown, test, text, useWorld, waitForApp,
   type AccountKey, type UiWorld
 } from './support';
-import { browserStateFor } from './fixture';
+import { browserStateFor, signIn } from './fixture';
 import { inviteRole } from './people-helpers';
 import { expectParts } from './06-recording-helpers';
 import { addNote, caughtUp, deviceAs, openRecord, openSync, quietReloads, setOffline, SYNC_CLEAR, syncChip, toTab } from './sync-helpers';
@@ -60,9 +60,13 @@ async function openFromMyWork(page: Page, label: string): Promise<void> {
  * reloads finds it gone (openAs seeds on every load).
  */
 async function openAsOnce(page: Page, w: UiWorld, who: AccountKey): Promise<void> {
+  // A sign-in of its own: the tests that open this way sign out, which ends the sign-in on the server, and the
+  // database refuses an ended one at once (decision 118, amended 2026-12-13). The world's shared sign-in would
+  // leave every later test of this file signed in but refused, never catching up (LAN-511).
+  const { session } = await signIn(w, who);
   await page.goto('/');
   await page.waitForLoadState('domcontentloaded');
-  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who));
+  await page.evaluate((entries) => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, browserStateFor(w, who, 'A', session));
   await page.goto('/');
   await waitForApp(page);
 }
