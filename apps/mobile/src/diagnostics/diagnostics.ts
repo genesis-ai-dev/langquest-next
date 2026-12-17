@@ -194,7 +194,7 @@ let closing = false;
  * (docs/diagnostics.md). On the web, when the page is hidden or put away.
  * Also tells the recorder while the app is in the background (on the web, a
  * hidden tab), which a browser may slow or freeze for minutes, so a sync
- * that spans it does not read as slow (LAN-322).
+ * (LAN-322) or a transfer (LAN-439) that spans it does not read as slow.
  * Once, at start (shell/wiring.ts).
  */
 export function closeTalliesWhenHidden(): void {
@@ -221,7 +221,8 @@ export interface TransferTimings {
  * or not. Rethrows so the caller's backoff still applies. `src` defaults to
  * `lang`, a language's own upload and download lists; guide media, hand-over,
  * streamed play, source audio, help and study files name theirs. Answers
- * what `run` answered.
+ * what `run` answered. The time the app was off the screen meanwhile is left
+ * out of `ms`: a phone asleep or a hidden tab is nobody's wait (LAN-439).
  */
 export async function timedTransfer<T extends number | { bytes: number }>(
   dir: 'up' | 'down',
@@ -230,13 +231,14 @@ export async function timedTransfer<T extends number | { bytes: number }>(
 ): Promise<T> {
   const started = Date.now();
   const timings: TransferTimings = {};
+  const shownMs = () => Math.max(0, Date.now() - started - diagnostics.awayMs(started));
   try {
     const result = await run(timings);
     const bytes = typeof result === 'number' ? result : result.bytes;
-    diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: Date.now() - started });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: shownMs() });
     return result;
   } catch (e) {
-    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classifyTransferFailure(e, { unrenewed: true }) });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: shownMs(), failure: classifyTransferFailure(e, { unrenewed: true }) });
     throw e;
   }
 }

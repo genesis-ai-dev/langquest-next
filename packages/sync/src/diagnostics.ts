@@ -119,7 +119,9 @@ export const DIAG_SCHEMA = {
    * Worker gives a meaning to have their own field (401/403 auth, 404,
    * 413 too large, 422 bad digest), the rest stay `failHttp4xx`. `failGone`:
    * the file to upload was no longer on the device. `failUnrenewed`: the
-   * sign-in could not be renewed, so the request never went out.
+   * sign-in could not be renewed, so the request never went out. `ms` and
+   * `maxMs` leave out the time the app was off the screen (`awayMs`), when
+   * the system may stop the app and nobody waits for the file.
    */
   transfer: {
     n: ['count', 'bytes', 'ms', 'maxMs', 'signMs', 'fetchMs', 'verifyMs', 'failOffline', 'failHttp4xx', 'failHttp5xx', 'failHash', 'failDisk', 'failOther',
