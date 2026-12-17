@@ -24,6 +24,11 @@ describe('the organization screens\' refusals, in words', () => {
     expect(sendFailure(502, 'something_else')).toBe(t('org.invite.emailFailed'));
   });
 
+  it('a person past the day\'s invite emails is told to share the code or wait, not "try again" (LAN-459)', () => {
+    expect(sendFailure(429, 'too_many')).toBe(t('org.invite.emailTooMany'));
+    expect(t('org.invite.emailTooMany')).not.toBe('org.invite.emailTooMany');
+  });
+
   it('a sign-in code the server would not make', () => {
     expect(signInFailure(new Error('not allowed to help'))).toBe(t('org.signIn.notAllowed'));
     expect(signInFailure(new Error('fetch failed'))).toBe(t('common.tryWhenConnected'));

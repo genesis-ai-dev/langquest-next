@@ -1,7 +1,8 @@
 import type { OrgStub } from './http';
 import type { Answer } from './org';
 import { canRead, canReadSettings, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
-import { ADMIN_OPS, opAllowed, PATH_PARAMS, pathParams } from './adminOps';
+import { ADMIN_OPS, MAX_ADMIN_BODY_BYTES, opAllowed, PATH_PARAMS, pathParams } from './adminOps';
+import { textUpTo } from '../requestBody';
 import { adminSchemas } from './adminSchemas';
 import { MAX_NOTES } from './reviewNotes';
 import {
@@ -280,7 +281,10 @@ export async function handleMcp(request: Request, grant: Grant, org: OrgStub, _u
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: HEADERS });
   let parsed: unknown;
   try {
-    parsed = await request.json();
+    // An admin tool's input can carry a library document, so the admin routes' limit holds here too.
+    const text = await textUpTo(request, MAX_ADMIN_BODY_BYTES);
+    if (text === null) return new Response(JSON.stringify(error(null, -32600, 'A request can be at most 6 MB.')), { status: 413, headers: HEADERS });
+    parsed = JSON.parse(text);
   } catch {
     return new Response(JSON.stringify(error(null, -32700, 'Parse error.')), { status: 400, headers: HEADERS });
   }

@@ -447,6 +447,36 @@ Object.assign(RENDER, {
       { h: 'Read', v: () => d.run ? '<a href="' + esc(d.run.url) + '" target="_blank" rel="noopener">' + when(p.readAt || d.run.at) + '</a>' : 'never' }], [d]) +
       '<p>' + esc(p.said) + (p.runsOut ? ' At this speed it runs out ' + esc(new Date(p.runsOut).toLocaleString()) + '.' : '') + '</p>' +
       '<p class="muted">The automatic jobs and the agent team use this plan. A reading every hour.</p>';
+  },
+  // The batch run of verse timings (sources/timings.ts, timings.yml): how far it is and about when it ends, at the pace of the last 6 hours.
+  timings(d) {
+    const done = d.chapters.passed + d.chapters.failed, all = done + d.remaining;
+    const share = all ? Math.round(done / all * 1000) / 10 : 0;
+    const days = !d.remaining ? 0 : d.perHour > 0 ? d.remaining / d.perHour / 24 : null;
+    const end = days === null ? 'no pace yet' : days === 0 ? 'done' : 'about ' + new Date(Date.now() + days * 86400000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+    const r = d.reviews || {}, checked = (r.good || 0) + (r.close || 0) + (r.off || 0);
+    let h = '<div class="stats">' +
+      stat(share + '%', 'of chapters timed', '', num(done) + ' of about ' + num(all)) +
+      stat(days === null ? '–' : days === 0 ? 'done' : (days < 2 ? Math.round(days * 24) + ' h' : Math.round(days) + ' days'), 'left at this pace', '', end) +
+      stat(num(d.perHour), 'chapters an hour', d.jobs.running && !d.lastHour ? 'warn' : '', num(d.lastHour) + ' in the last hour') +
+      stat(num(d.chapters.passed), 'chapters passed the check', d.chapters.failed ? '' : 'good', num(d.chapters.failed) + ' failed it') +
+      stat(num(d.jobs.running), 'aligners at work', '', num(d.jobs.waiting) + ' jobs wait') +
+      stat(num(d.jobs.finished), 'jobs finished', d.jobs.failed ? 'warn' : '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
+      stat(num(d.languagesDone) + ' of ' + num(d.languages), 'languages complete', '', num(d.bibles) + ' Bibles') +
+      stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
+    // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
+    h += '<svg class="tmbar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="' + share + '% of chapters timed"><rect class="tmbg" width="1000" height="14" rx="7"/><rect class="tmfg" width="' + Math.round(Math.min(100, share) * 10) + '" height="14" rx="7"/></svg>';
+    const top = Math.max(1, ...d.days.map((x) => x.n));
+    if (d.days.length) h += '<h3>Chapters timed each day</h3><svg class="tmdays" viewBox="0 0 ' + (d.days.length * 40) + ' 84" role="img" aria-label="Chapters timed each day">' + d.days.map((x, i) => {
+      const bh = Math.max(2, Math.round(x.n / top * 60));
+      return '<g><title>' + esc(x.day) + ': ' + num(x.n) + ' chapters</title><rect x="' + (i * 40 + 11) + '" y="' + (64 - bh) + '" width="18" height="' + bh + '" rx="2"/><text x="' + (i * 40 + 20) + '" y="80">' + esc(x.day.slice(5)) + '</text></g>';
+    }).join('') + '</svg>';
+    h += '<p class="tmlinks"><a class="button" href="/timings-review">Check samples by ear</a> <a href="https://github.com/genesis-ai-dev/langquest-next/actions/workflows/timings.yml" target="_blank" rel="noopener">The runs on GitHub</a></p>';
+    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3>' + table([
+      { h: 'Bible', v: (j) => esc(j.bibleName || j.bibleId) + '<br><small>' + esc(j.language) + ' · ' + esc(j.fileset) + ' · ' + num(j.books) + ' books</small>' },
+      { h: 'Why', v: (j) => esc(j.error) }, { h: 'When', v: (j) => j.at ? when(j.at) : '–' }
+    ], d.failedJobs);
+    return h + '<p class="muted">The end date assumes the pace of the last 6 hours. GitHub starts the aligners each hour while jobs wait, and adds new Bibles each Monday.</p>';
   }
 });
 `;

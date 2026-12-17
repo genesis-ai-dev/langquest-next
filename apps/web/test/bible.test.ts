@@ -1,5 +1,7 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, rowsOfTiming, versesOf, type BibleDeps, type OwnTimings, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { RequestTally, timeRequest } from '../worker/requestTally';
+import { routeRows, workerAlerts } from '../../admin/src/sources/ops';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -141,14 +143,14 @@ class MemoryCache implements ResponseCache {
 /** Every body any test saw, to check none names the key. */
 const seen: string[] = [];
 
-function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
+function setup(opts: { key?: string | undefined; cache?: MemoryCache; ownTimings?: OwnTimings } = {}) {
   const up = bibleBrain();
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
     orgsOf: async () => [],
     reports: async () => null,
-    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
+    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW, ...(opts.ownTimings ? { ownTimings: opts.ownTimings } : {}) }
   };
   const call = async (path: string, token: string | null = 'good', init: { origin?: string; method?: string } = {}) => {
     const headers: Record<string, string> = {};
@@ -378,6 +380,34 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/timestamps/NOPE/GEN/1')).status).toBe(404);
   });
 
+  it('answers our own timings in FCBH\'s shape when FCBH has none, and says a Bible we timed has timings', async () => {
+    const asked: string[] = [];
+    const ownTimings: OwnTimings = {
+      chapter: async (fs, book, ch) => {
+        asked.push(`${fs} ${book} ${ch}`);
+        return fs === 'ENGWEBN2DA' && book === 'MAT' && ch === 1
+          ? { introEndMs: 1500, segments: [{ verseStart: 1, startMs: 1500 }, { verseStart: 2, startMs: 7250 }, { verseStart: 4, startMs: 12_000 }] }
+          : null;
+      },
+      filesets: async () => ['ENGESVN1DA']
+    };
+    const { call } = setup({ ownTimings });
+    // FCBH's own come first, and ours are not asked for.
+    expect((await call('/api/bible/timestamps/ENGESVO1DA/GEN/1')).body.rows).toHaveLength(3);
+    expect(asked).toEqual([]);
+    expect((await call('/api/bible/timestamps/ENGWEBN2DA/MAT/1')).body).toEqual({ rows: [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 1.5 }, { verse: 2, seconds: 7.25 }, { verse: 4, seconds: 12 }] });
+    expect((await call('/api/bible/timestamps/NOPE/GEN/1')).status).toBe(404);
+    expect(asked).toEqual(['ENGWEBN2DA MAT 1', 'NOPE GEN 1']);
+    const esv = (await call('/api/bible/bibles?lang=eng')).body.bibles.find((b: { bibleId: string }) => b.bibleId === 'ENGESV');
+    expect(esv.timestamps).toEqual({ OT: true, NT: true });
+  });
+
+  it('turns a timing@1 into verse starts, and nothing into none', () => {
+    expect(rowsOfTiming(null)).toBeNull();
+    expect(rowsOfTiming({ segments: [] })).toBeNull();
+    expect(rowsOfTiming({ segments: [{ verseStart: 1, startMs: 999.6 }] })).toEqual([{ verse: 0, seconds: 0 }, { verse: 1, seconds: 1 }]);
+  });
+
   it('caches under its own URLs without the token: a day for text, a few hours for audio, and probes /download once per fileset', async () => {
     const cache = new MemoryCache();
     const first = setup({ cache });
@@ -431,6 +461,67 @@ describe('the Bible routes', () => {
     expect(res.body).toEqual({ sample: { chapter: 1, verses: 3, bytes: new TextEncoder().encode(JSON.stringify(verses)).length } });
     expect((await call('/api/bible/sizes/text/ENGESVO_ET/EXO')).status).toBe(404);
     expect((await call('/api/bible/sizes/video/ENGESVO_ET/GEN')).status).toBe(404);
+  });
+
+  it('says when a request waits on Bible Brain, and not when the cache answers it (LAN-382)', async () => {
+    const up = bibleBrain();
+    const cache = new MemoryCache();
+    let waits = 0;
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache, now: () => NOW, upstream: () => { waits++; } }
+    };
+    const get = async (path: string) => {
+      const before = waits;
+      const res = await handleApi(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), deps);
+      seen.push(await res.text());
+      return { status: res.status, waited: waits > before };
+    };
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/bibles?lang=eng')).toEqual({ status: 200, waited: false });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/text/ENGESVO_ET/GEN/1')).toEqual({ status: 200, waited: false });
+    // A search of the survey's list never calls Bible Brain.
+    expect(await get('/api/bible/numbered?q=ENGKJV')).toEqual({ status: 200, waited: false });
+    // A book's recording sizes wait on Bible Brain once, then come from the cache for a week.
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: true });
+    expect(await get('/api/bible/sizes/audio/ENGESVO1DA/GEN')).toEqual({ status: 200, waited: false });
+    // A file comes from Bible Brain's file host each time, even with its link in the cache.
+    await get('/api/bible/audio/ENGESVO1DA/GEN/1');
+    expect(await get('/api/bible/file/ENGESVO1DA/GEN/1')).toEqual({ status: 200, waited: true });
+  });
+
+  /**
+   * A day of Bible requests through the Worker's timing (index.ts `fetch`, requestTally.ts `timeRequest`), its
+   * tally and the ops dashboard's warning, on a clock that only Bible Brain and the cache move: 60 requests
+   * for 6 answers, each answer asked for 10 times.
+   */
+  async function bibleDay(o: { bibleBrainMs: number; cacheMs: number }) {
+    let clock = NOW;
+    const up = bibleBrain();
+    const store = new MemoryCache();
+    const cache: ResponseCache = { match: async (r) => { clock += o.cacheMs; return store.match(r); }, put: (r, res) => store.put(r, res) };
+    const fetch: NonNullable<BibleDeps['fetch']> = async (u, i) => { clock += o.bibleBrainMs; return up.fetch(u, i); };
+    const tally = new RequestTally(() => clock, 0);
+    const paths = ['/api/bible/bibles?lang=eng', '/api/bible/bibles/ENGESV', '/api/bible/text/ENGESVO_ET/GEN/1', '/api/bible/text/ENGESVO_ET/GEN/2', '/api/bible/text/ENGESVN_ET/MAT/1', '/api/bible/timestamps/ENGESVO1DA/GEN/1'];
+    for (let i = 0; i < 60; i++) {
+      const request = new Request(`https://next.langquest.org${paths[i % paths.length]}`, { headers: { authorization: 'Bearer good' } });
+      const res = await timeRequest(tally, request.method, new URL(request.url).pathname, (bibleBrainCalled) => handleApi(request, {
+        profileOf: async (t) => (t === 'good' ? 'p1' : null), orgsOf: async () => [], reports: async () => null,
+        bible: { key: KEY, fetch, cache, now: () => NOW, upstream: bibleBrainCalled }
+      }), () => clock);
+      expect(res.status).toBe(200);
+      seen.push(await res.text());
+    }
+    return workerAlerts(routeRows(tally.take()?.n ?? {})).map((a) => a.text);
+  }
+
+  it('warns of slow Bible requests only when our server is slow, not when Bible Brain is (LAN-382)', async () => {
+    // Bible Brain takes 1.5 s a call, as in production; our cache answers at once. The 6 first requests wait on
+    // Bible Brain, 10.0% of 60: on main the dashboard said "bible" was slow.
+    expect(await bibleDay({ bibleBrainMs: 1_500, cacheMs: 0 })).toEqual([]);
+    // A slow cache is our server being slow: the 54 answers from it still warn, under "bible".
+    expect(await bibleDay({ bibleBrainMs: 0, cacheMs: 1_200 })).toEqual(['bible: 100.0% of 54 timed requests took a second or more in the last day.']);
   });
 
   it('lets a local development origin call it, and nobody else', async () => {

@@ -205,6 +205,8 @@ export const KINDS = {
   'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
   'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
+  'timings-stalled': { part: 'timings', title: 'Verse timing jobs wait, but nothing is timed', recheck: { everyMin: 60 } },
+  'timings-jobs-failed': { part: 'timings', title: 'Verse timing jobs ended with an error', recheck: LIVE },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }

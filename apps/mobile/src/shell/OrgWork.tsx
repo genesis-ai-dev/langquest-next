@@ -54,6 +54,7 @@ import { useActions } from './useActions';
 import { useAppLockSignOut } from './useAppLockSignOut';
 import { useDetails } from './useDetails';
 import { useInbox } from '../account/useInbox';
+import { useAppIconBadge } from '../notifications/useAppIconBadge';
 import { useIncoming } from './useIncoming';
 import { useNav } from './useNav';
 import { useNavActions } from './useNavActions';
@@ -146,6 +147,8 @@ export function OrgWork(props: Who & {
     return people[id] ?? viewedNames[id] ?? t(lower ? 'shell.person.someoneInSentence' : 'shell.person.someone');
   }, [people, viewedNames, props.actorId]);
   const inbox = useInbox({ language, actorId: props.actorId, orgId: props.orgId, session, blocks, signedIn: props.serverSession });
+  // The bell's number on the app icon too (iPhone).
+  useAppIconBadge(inbox.unread);
 
   const { goFrom, go, openPassage, openTask } = useNavActions({ nav, session, toast, remember });
   useRouting({

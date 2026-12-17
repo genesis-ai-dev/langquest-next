@@ -87,6 +87,25 @@ describe('SupabaseTransport error classification', () => {
     expect(rpcs).toBe(2);
   });
 
+  it('a sign-in the server ended is renewed at once, so Supabase Auth can refuse it', async () => {
+    // Why: LAN-442. A phone reported lost and signed out from another kept
+    // syncing with its old access token for up to an hour. The database now
+    // answers LQ002 for it; the transport asks Auth at once, and a refused
+    // renewal leaves the work queued, not a server fault. The whole path
+    // runs against the local stack in integration.test.ts.
+    let renewals = 0;
+    let rpcs = 0;
+    const client = {
+      auth: { refreshSession: async () => { renewals += 1; return { data: { session: null }, error: { name: 'AuthApiError', code: 'refresh_token_not_found' } }; } },
+      rpc: async () => { rpcs += 1; return { data: null, error: { code: 'LQ002', message: 'sign-in ended' } }; }
+    } as unknown as SupabaseClient;
+    const err = await new SupabaseTransport(client).append([]).catch((e: unknown) => e);
+    expect(renewals).toBe(1);
+    expect(rpcs).toBe(2);
+    // Not a server fault and not a refusal of membership: the work stays queued.
+    expect(err).toBeInstanceOf(UnrenewedError);
+  });
+
   it('any other failure keeps the server code, or the HTTP status', async () => {
     const timeout = await failingWith({ code: '57014', message: 'canceling statement' }).pull('org1', 'p1', 0, 1).catch((e: unknown) => e);
     expect(timeout).toBeInstanceOf(ServerError);

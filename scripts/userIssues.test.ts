@@ -11,9 +11,9 @@ import {
   buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardText, cardInLinear, WATCH_SAW, onMainNow, newFixCommit,
   lessonOf, choicesOf, CHOICES, notMerging, dropMergeClaims, groupFor
 } from './user-issues.mjs';
-import { againComment, leftOutSaid, LOST_NOFIX, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
+import { againComment, leftOutSaid, LOST_NOFIX, provedRecord, lostAgainOf, lostSaid, partsLeftOut, refusalSaid, refusedAgainOf } from './user-issues-fix.mjs';
 import { fixTryOf } from './agent-team.mjs';
-import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, nightlyNoResult } from './user-issues-text.mjs';
+import { agentFamily, agentIssueLooked, agentIssuesToAdd, AGENT_ISSUES_MAX, failedTwice, nightlyNoResult } from './user-issues-text.mjs';
 import { cardWordProblems } from './card-words.mjs';
 import { FAMILIES, FOUND_LABEL, ISSUE_LABEL as LABEL, ISSUE_PREFIX as PREFIX, isClosedState as isClosed, KEY, LESSON_MAX, maskLogLine as maskLine, PLAN_TEXT } from './watch-model.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
@@ -88,7 +88,8 @@ describe('user-issues.mjs', () => {
     expect(perms('watch')).toEqual(['contents: read', 'id-token: write']);
     // The OpenID Connect token fetches what came with the issue, in the step before Claude, as in the watch job.
     // actions: write only for the phone helper, which holds the token as root (scripts/agent-phones.mjs).
-    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write']);
+    // pull-requests: read for the step before Claude that lists the open pull requests (othersWork).
+    expect(perms('fix')).toEqual(['contents: read', 'id-token: write', 'actions: write', 'pull-requests: read']);
     expect(perms('check')).toEqual(['contents: read']);
     // The push job also tells the Worker Claude's answer to an admin's instruction, by the same door as the watch job.
     expect(perms('open')).toEqual(['contents: write', 'pull-requests: write', 'id-token: write']);
@@ -730,6 +731,14 @@ describe('a draft fix for each new issue', () => {
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
     expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');
     expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S' }))).not.toHaveProperty('card');
+    // An answer that proved the cause or the fix and changed nothing reaches the card too (2026-12-16, LAN-414).
+    const provedCard = { ...card, causeProof: 'A test fails one save, as the phone did.', proven: 'The test passes with the fix.' };
+    expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'fix' })).toMatchObject({ decision: 'merge', pr: 1101, card: { causeProof: provedCard.causeProof, proven: provedCard.proven } });
+    expect(provedRecord('LAN-9', { open: 1090 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'fix' })).toMatchObject({ decision: 'waits', reason: 'review', pr: 1090 });
+    expect(provedRecord('LAN-9', { open: 1100 }, { ...checkFix({ summary: 'S', card: provedCard }), verdict: 'decision' })).toMatchObject({ decision: 'waits', reason: 'decision', pr: 1100 });
+    expect(provedRecord('LAN-9', { merged: 1101 }, checkFix({ summary: 'S', card }))).toBeNull();
+    expect(provedRecord('LAN-9', { merged: 1101 }, { ...checkFix({ summary: 'S', card: provedCard }), ended: true })).toBeNull();
+    expect(provedRecord('LAN-9', {}, checkFix({ summary: 'S', card: provedCard }))).toBeNull();
     expect(checkFix({ summary: 'S', answer: ' I moved the wait.  \r\n\n\n\n1. Ask a@b.org ' }).answer).toBe('I moved the wait.\n\n1. Ask [address]');
     expect(checkFix({ summary: 'S', answer: 'x'.repeat(2000) }).answer).toHaveLength(FIX_LIMITS.answer);
     expect(checkFix({ noFix: 'Needs a store build.' }).noFix).toBe('Needs a store build.');
@@ -1361,6 +1370,19 @@ describe('issues other agents found (docs/agent-team.md "Issues other agents fou
     const older = issue('LAN-372', 'Nightly: P0 Sign out with work waiting hands it over [iPhone simulator]', { createdAt: '2026-12-01T00:00:00Z' });
     expect(agentIssuesToAdd([flow, older], []).map((i) => i.identifier)).toEqual(['LAN-372', 'LAN-434']);
     expect(agentIssuesToAdd([flow, older], [{ issue: 'LAN-434', state: 'Backlog', closed: false }]).map((i) => i.identifier)).toEqual(['LAN-372']);
+  });
+
+  it('waits for the next night: takes a failure only when it is older than a night and did not pass since', () => {
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    const fresh = issue('LAN-800', 'Nightly: F-1 a flow [phone]', { createdAt: '2026-12-17T09:00:00Z' });
+    const again = issue('LAN-801', 'Nightly: F-2 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: [] });
+    const passed = issue('LAN-802', 'Nightly: F-3 a flow [phone]', { createdAt: '2026-12-16T09:00:00Z', comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1'] });
+    const back = issue('LAN-803', 'Nightly: F-4 a flow [phone]', { createdAt: '2026-12-14T09:00:00Z',
+      comments: ['Nightly passed · abc1234 · https://github.com/x/actions/runs/1', 'Nightly failed · def5678 · https://github.com/x/actions/runs/2'] });
+    expect([fresh, again, passed, back].map((i) => failedTwice(i, now))).toEqual([false, true, false, true]);
+    expect(agentIssuesToAdd([fresh, again, passed, back], [], now).map((i) => i.identifier)).toEqual(['LAN-803', 'LAN-801']);
+    // An issue Claude found elsewhere does not wait.
+    expect(agentIssuesToAdd([issue('LAN-804', 'A bug', { createdAt: '2026-12-17T11:00:00Z', labels: [FOUND_LABEL] })], [], now)).toHaveLength(1);
   });
 
   it('leaves out a whole run, a tutorial film job, a closed issue and one a developer works on', () => {

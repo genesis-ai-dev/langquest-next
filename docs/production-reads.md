@@ -22,9 +22,9 @@ Migration `20261121194800_claude_readers.sql` makes them;
 | | claude_reader | agent_reader |
 |---|---|---|
 | Who | cloud threads, a laptop | the agent teams (`user-issues.yml` and `card-questions.yml` on main) |
-| Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; what people typed through the views of `masked` |
-| Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault` | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
-| Typed text | whole | `masked.events` (payloads), `masked.feedback`, `masked.join_requests`, `masked.content_reports`, `masked.roadmap_notes`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
+| Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; feedback and roadmap notes through the views of `masked` |
+| Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault`; people's work (below) | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
+| Typed text | feedback and roadmap notes, whole | `masked.feedback`, `masked.roadmap_notes`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
 
@@ -36,11 +36,25 @@ secret column revokes it there, and the smoke test fails on a readable column
 whose name looks like a secret or an email until it does.
 
 The agent teams read everything but personal data (a person's name, email,
-phone number, IP address, picture, voice and screenshot): Caleb chose that
-on 2026-11-24, though their logs are public (the repository is) and they
-read what strangers write
+phone number, IP address, picture, voice and screenshot) and people's work:
+Caleb chose the first on 2026-11-24, though their logs are public (the
+repository is) and they read what strangers write
 (`docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`).
 Migration `20261124223000_agent_reader_all_but_personal.sql` makes it so.
+
+Neither login reads people's work: what a translator, reviewer or admin
+typed or made in an organization, only feedback and diagnostics, as the
+privacy policy's section 4 says (Caleb Koster's choice on 2026-12-16, LAN-427;
+`docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`). Closed to
+both: `public.events.payload`, `snapshot_units.json`,
+`snapshot_units_staged.json`, `snapshot_chunks.piece`, `snapshots.state`,
+`passage_lines.json`, `join_requests.message` and `content_reports.details`
+(migration `20261217150000_claude_reads_no_work.sql`). The ids, types,
+actors, sequence numbers, times and counts of those rows stay readable. A
+new table that holds work revokes that column from both logins in its own
+migration, and the smoke test fails on a readable column named `payload`,
+`json` or `piece`. A change that opens work to either login changes the
+privacy policy and `docs/play-store-declarations.md` in the same change.
 A table made later is readable by agent_reader too; a migration that adds a
 personal column revokes it there, and the smoke test fails on a readable
 column whose name looks like one.
@@ -301,11 +315,12 @@ Any one of these stops it:
 ## What is left
 
 - A key that leaks lets its holder read what its login reads until it is
-  rotated or stopped: for `CLAUDE_READ_TOKEN`, names and what people wrote.
-- An agent team's output is public. It reads partners' work (what people
-  typed, with emails and numbers taken out); a stranger's text could lead it
-  to repeat that in a public place. A name typed into a note is not taken
-  out.
+  rotated or stopped: for `CLAUDE_READ_TOKEN`, names and feedback, not
+  people's work.
+- An agent team's output is public. It reads feedback (what people sent,
+  with emails and numbers taken out); a stranger's text could lead it to
+  repeat that in a public place. A name typed into feedback is not taken
+  out. It no longer reads partners' work (2026-12-16).
 - A statement can still be heavy for 15 s. Five connections and 60
   statements a minute bound how much of the database it takes.
 - With a direct connection (not through the gate), a session can turn

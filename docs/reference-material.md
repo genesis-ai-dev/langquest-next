@@ -275,7 +275,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   documents first (four rounds at most). `listParts` sums the sizes by item
   and type, from the server's table for documents the phone lacks and with
   `documentSizeOf` for those it holds, leaving out the files already here.
-  `listRows` makes the rows: a type with one item is one row, a type with
+  A type an item has files of for the passages keeps its row once all of
+  them are here, and says "On this device": before 2026-12-16 a kept book's
+  "What it includes" dropped Bible audio and Videos once they had come, so
+  it listed less than its download had and neither could be turned off
+  (Carl, 2026-12-16). `listRows` makes the rows: a type with one item is one row, a type with
   several a row each under it, videos always one row, and only the types
   the admins offer. A type's own row says what its items switched on come
   to, and with none on, what turning it on adds. A type with several items
@@ -359,7 +363,11 @@ several items, by item (`docs/offline-content-plan.md`, section 2;
   under it. A wide screen always shows it
   (`apps/mobile/src/sync/offline.tsx` `GroupOfflineBar`). Removing asks the sources to free the Bible
   recordings no kept passage on the phone wants any more (`askToFree`,
-  `keysToFree`); nothing is freed unasked. Guide files and videos that no
+  `keysToFree`); nothing is freed unasked. Stop keeping, a book's or a
+  passage's, asks nothing: what it lets go, Bible recordings too, stays
+  until the device needs room, as its sheet says. Freeing them there made a
+  book downloaded again fetch its Bible audio again (Carl, 2026-12-16).
+  Guide files and videos that no
   kept passage needs are cleared by the rule they already had
   (`docs/blobs.md`, Cache eviction).
 - **Sync and offline** shows the remembered choice and changes it
@@ -395,7 +403,11 @@ A row then says its size when Sam's phone has all of it, "Sam's phone has
 60 MB of 85 MB" when it has part, "Not on Sam's phone" with no switch when
 it has none, and "Needs a connection" for what a licence keeps from passing
 between phones (Bible Brain's text and recordings). Files Sam's phone holds
-whose size nothing here says (FIA's guides and key words name none) are some
+whose size nothing here says (FIA's guides and key words name none) take
+the size Sam's phone said each is on it, beside its `lib-held`
+(`lib-held-sizes`, `docs/nearby-sync-plan.md` 5.12; Carl, 2026-12-16: a
+newcomer let in offline never asked the server, so it could size none of
+them). One Sam's phone said no size of, as an older build says none, is some
 of it, never none: the row keeps its switch and says its size is not known
 yet (Carl, 2026-12-16). A part nothing here can size (the
 two phones met only over Bluetooth) keeps its switch and says "Size not
@@ -569,7 +581,7 @@ organization), JSON. `503 {"error"}` when the Worker has no
 | `/api/bible/bibles/:bibleId` | `{ bible: BibleDetail }` |
 | `/api/bible/text/:filesetId/:book/:chapter` | `{ verses: [[verseStart, verseEnd, text], …] }` |
 | `/api/bible/audio/:filesetId/:book/:chapter` | `{ url, durationMs?, bytes?, expiresAt, offline }` (a signed MP3 link without the key; through `/download` when `offline`) |
-| `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`, 404 when FCBH has none |
+| `/api/bible/timestamps/:filesetId/:book/:chapter` | `{ rows: [{ verse, seconds }] }`: FCBH's, or when FCBH has none, the passing chapter LangQuest's batch run made ("Timing jobs", below); 404 when neither has one |
 | `/api/bible/file/:filesetId/:book/:chapter` | the MP3 itself, for a browser to keep (decisions.md 201): only when `/download` allows the fileset (403 otherwise), streamed through and never cached |
 | `/api/bible/sizes/audio/:filesetId/:book` | `{ chapters: [{ chapter, bytes }] }`: each chapter's recording size, the first file FCBH's `/download/{fileset}/{book}` lists for it (one call, kept a week); a file with no size is left out. 403 when `/download` refuses the fileset, 404 when it has nothing of the book |
 | `/api/bible/sizes/text/:filesetId/:book` | `{ sample: { chapter, verses, bytes } }`: the book's first chapter as the `text` route answers it, in UTF-8 bytes, and its verses, for a list to say each chapter's size about |
@@ -630,6 +642,46 @@ with `check.ok` from its proportion test. An admin's app then publishes the
 passing ones (`timing_job_results`): each becomes a `timing@1` in the
 library, its book's `sourceBook@1` gets the hash, and the source item gets a
 new version, so subscribers follow it like any other update.
+
+### The batch run
+
+Every Bible Brain recording FCBH has no timestamps for is timed by a batch
+run in GitHub Actions (`.github/workflows/timings.yml`,
+docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md):
+
+- **Plan** (each Monday, and by hand): `scripts/timings-plan.ts` reads every
+  Bible, picks its recordings as the Worker does (`chooseFilesets`), leaves
+  out those FCBH timed and those `/download/list` does not allow for our
+  key, and queues one job for each New Testament and four for each Old
+  (`scripts/timingsPlan.ts`, groups of about 250 chapters), New Testaments
+  first. A batch job is LangQuest's (`org_id` `langquest`, item
+  `biblebrain.<bibleId>`, asked by `timings-batch`); one for LangQuest's own
+  editions (`langquest.source.*`) also publishes into that item, as above.
+  The queue never takes the same recording and books twice
+  (`timing_jobs_add_batch`).
+- **Align** (each hour while jobs wait): up to 16 runners (`TIMINGS_RUNNERS`)
+  run `scripts/timings/runner.py` with fia-align (`tools/fia-align`, moved
+  here from genesis-ai-dev/fia). Each claims a job (a
+  person's request first), saves each chapter's `timing@1` as it is made
+  (`timing_job_save`), and ends the job; near its time limit it lets go
+  (`timing_job_release`), and the next run's claim gets the chapters saved
+  so far and goes on. Bible Brain calls are paced, three seconds apart for
+  each runner, since the app shares the key.
+- **Door**: the runs reach the queue only through the Worker's
+  `/api/timing-jobs` (`apps/web/worker/timingJobs.ts`), which lets in
+  `timings.yml` on main by its OIDC token; GitHub holds no production key.
+  `GET` says how far the queue is (`timing_batch_status`).
+- **Phones**: the Worker's `/timestamps` route answers our passing chapters
+  in FCBH's shape when FCBH has none (`bible_brain_timing`), and a Bible's
+  `timestamps` is true for a recording whose jobs all ended
+  (`bible_brain_timed_filesets`). A phone keeps the answer like FCBH's, and
+  asks again a week after a chapter had none (`bibleBrain.ts`).
+- **Checking by ear**: `/timings-review` (`timingReviewPage.ts`) lists one
+  sample chapter for each language (`timing_samples`: Mark 1, John 3, Luke 2
+  or Genesis 1 when timed, else the first chapter timed). A Global Viewer
+  plays it, sees each verse light up at its timing, and says good, close or
+  off (`/api/timing-review`, `timing_reviews`). Open it from a tab signed in
+  to the ops dashboard.
 
 ## Guide editor
 

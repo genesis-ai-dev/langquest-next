@@ -180,6 +180,23 @@ describe('what is still to fetch of each', () => {
     ]);
   });
 
+  // Carl, 2026-12-16: once a kept book's download had brought everything, its "What it includes" had no Bible audio or
+  // Videos row, so it listed less than the download had, and neither could be turned off.
+  it('keeps a type whose files have all come, as on this device', () => {
+    const here = new Map<string, DocumentSize | null>([[H('g'), size('bible-text', 0)], [H('x'), size('guides', 0)], [H('y'), size('guides', 0)], [H('a'), size('helps', 0)]]);
+    const named = new Map<string, DocumentSize>([[H('g'), sizes.get(H('g'))!], [H('x'), sizes.get(H('x'))!], [H('y'), sizes.get(H('y'))!], [H('a'), sizes.get(H('a'))!]]);
+    const nothing = { bytes: 0, files: 0, unsized: 0 };
+    expect(listParts(items, here, {}, new Map(), named).map((p) => [p.type, p.itemId, p.size])).toEqual([
+      ['bible-text', 'bsb', nothing], ['bible-audio', 'bsb', nothing], ['guides', 'fia', nothing], ['videos', 'fia', nothing], ['helps', 'notes', nothing]
+    ]);
+    const rows = listRows(listParts(items, here, {}, new Map(), named), NO_CHOICE, () => true);
+    expect(rows.map((r) => [r.key, rowSizeWords(r)])).toEqual([
+      ['bible-text', 'On this device'], ['bible-audio', 'On this device'], ['guides', 'On this device'], ['helps', 'On this device'], ['videos', 'On this device']
+    ]);
+    // A Bible's recordings of chapters the passages are not in are not the item's here, as before.
+    expect(listParts([{ ...items[0]!, docs: [{ hash: H('g'), chapters: [7] }] }], here, {}, new Map(), named).map((p) => p.type)).toEqual(['bible-text']);
+  });
+
   it('says no size where a document\'s could not be had, and at least where only some could', () => {
     const parts = listParts(items, new Map([...sizes, [H('y'), null], [H('a'), null]]));
     expect(parts.find((p) => p.type === 'helps')!.size).toBeNull();
