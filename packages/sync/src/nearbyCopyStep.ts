@@ -1,10 +1,10 @@
 import { LINES_VERSION, REDUCER_VERSION } from '@langquest-next/core';
 import { labelKeysOf } from '@langquest-next/core/nearby';
 import {
-  CopyRefused, docsLackingOf, docsListOf, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy,
+  CopyRefused, docsLackingOf, docsListOf, LibraryDocsSender, StartingCopySender, takeDocSizes, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy,
   type CopyAsker, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyListedDocs, type StartingCopyTarget
 } from './nearbyCopy';
-import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, NEARBY_TOP_UP_PIPE_CHARS } from './nearbySessionTypes';
+import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, COPY_SHARED_ABILITY, DOC_SIZES_ABILITY, DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY, NEARBY_TOP_UP_PIPE_CHARS } from './nearbySessionTypes';
 import { SayBye, type NearbyStepWire } from './nearbyStep';
 import type { Message } from './nearbyWire';
 import { OfflineError } from './types';
@@ -48,7 +48,7 @@ export class NearbyCopyStep {
     const opt = this.wire.opt();
     const { report } = this.wire;
     const granted = !opt.join || report.join?.granted === true;
-    const docsOnly = ask.part === 'held' || ask.part === 'doc' || ask.part === 'labels' || ask.part === 'shared';
+    const docsOnly = ask.part === 'held' || ask.part === 'doc' || ask.part === 'labels' || ask.part === 'shared' || ask.part === 'sizes';
     let answer: Awaited<ReturnType<StartingCopySender['answer']>>;
     if (!granted) answer = 'not-allowed';
     else if (docsOnly && opt.library && !opt.join) {
@@ -109,7 +109,12 @@ export class NearbyCopyStep {
       try {
         while (this.awaiting.length > 0) {
           const m = await this.wire.takeLink();
-          if (m.t === 'copy-part' || m.t === 'copy-no') this.awaiting.shift()!.resolve(m);
+          if (m.t === 'copy-part' || m.t === 'copy-no') {
+            // Counted as the inviter counts what it sent (`serveCopy`), and the screen told: it heard the part arrive
+            // before it was counted.
+            if (m.t === 'copy-part') { this.wire.report.copyTaken.parts += 1; this.wire.moved(); }
+            this.awaiting.shift()!.resolve(m);
+          }
           // One Have comes per session: a second while a newcomer waits on a part is a teammate filling its memory (security review, 2026-11-10).
           else if (m.t === 'have' && !this.wire.opt().join && !this.wire.stash.some((x) => x.t === 'have')) this.wire.stash.push(m);
           // Documents after the events: a teammate that lacked none may say it is done while this phone still asks (review P4).
@@ -210,6 +215,22 @@ export class NearbyCopyStep {
     const taken = { ...docs, ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {}) };
     if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.wire.report.topUp = addTaken(before, taken);
     if (taken.kept > 0 || labels > 0 || shared > 0) this.wire.report.changed = true;
+    // Last, over a link that moves files: the sizes of what this phone left out, for its download's list (`doc-sizes`).
+    if (part !== 'setup') await this.askSizes();
+  }
+
+  /**
+   * The sizes this phone lacks for a download's list (docs/offline-content-plan.md section 6), asked only when both
+   * phones name `doc-sizes` and the link moves files: an answer for a publisher's guides is hundreds of KB, which the
+   * Bluetooth pipe would spend a session on.
+   */
+  private async askSizes(): Promise<void> {
+    const library = this.wire.opt().library;
+    const key = this.wire.report.peer?.installKey;
+    if (!library?.sizes || !key || !this.wire.link().canMoveFiles) return;
+    if (!this.wire.myCan().includes(DOC_SIZES_ABILITY) || !this.wire.theirHello()?.can.includes(DOC_SIZES_ABILITY)) return;
+    const answered = await takeDocSizes(this.copyAsker(), library, key, (work) => this.wire.local(work));
+    if (answered > 0) this.wire.report.sizesAsked = answered;
   }
 
   /**

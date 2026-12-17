@@ -19,11 +19,18 @@ export interface FixPr {
   mergedAt: string | null;
   /** Linear issues its title or body names. */
   issues: string[];
+  /** An open pull request that is a draft. */
+  draft?: boolean;
+  /**
+   * An open pull request that cannot merge because it conflicts with main (GitHub's mergeable_state "dirty"). A card
+   * then says so, never that it merges when its checks pass (LAN-295's card, 2026-12-16).
+   */
+  conflict?: boolean;
 }
 
 interface Fixes { repo: string; since: string; prs: FixPr[] }
 
-interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string } }
+interface Pull { number: number; title: string; html_url: string; state: string; merged_at: string | null; updated_at: string; body: string | null; base?: { ref: string }; draft?: boolean }
 
 /** How far back a merged fix counts: a line fixed longer ago that still shows is a new problem. */
 export const FIX_DAYS = 14;
@@ -48,7 +55,7 @@ export function fixPrs(pulls: Pull[], now = Date.now()): FixPr[] {
     if (merged && Date.parse(p.merged_at!) < since) return [];
     const issues = namedIssues(p.title, p.body);
     if (!issues.length) return [];
-    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues }];
+    return [{ number: p.number, title: p.title.slice(0, 200), url: p.html_url, state: merged ? 'merged' : 'open', mergedAt: p.merged_at, issues, ...(!merged && p.draft ? { draft: true } : {}) }];
   });
 }
 
@@ -61,5 +68,23 @@ export async function fixesSection(env: GitHubEnv, fetcher: typeof fetch = fetch
     pulls.push(...got);
     if (got.length < 100 || Date.parse(got[got.length - 1]!.updated_at) < since) break;
   }
-  return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs: fixPrs(pulls, now) });
+  const prs = fixPrs(pulls, now);
+  await withConflicts(prs, (n) => gh<{ mergeable_state?: string }>(`/pulls/${n}`, 'GitHub pull request'));
+  return ok({ repo: env.GITHUB_REPO, since: new Date(since).toISOString(), prs });
+}
+
+/** The most open pull requests whose merge state the page reads: each is one more request to GitHub. */
+export const CONFLICT_READS = 12;
+/**
+ * Marks each open pull request that conflicts with main (mergeable_state "dirty"), the newest updated first, at most
+ * CONFLICT_READS. The list of pull requests does not hold that state, so each is read on its own; one that fails to
+ * read stays unmarked.
+ */
+export async function withConflicts(prs: FixPr[], read: (n: number) => Promise<{ mergeable_state?: string }>): Promise<void> {
+  const open = prs.filter((p) => p.state === 'open').slice(0, CONFLICT_READS);
+  await Promise.all(open.map(async (p) => {
+    try {
+      if ((await read(p.number)).mergeable_state === 'dirty') p.conflict = true;
+    } catch { /* unread: the card says what it knows */ }
+  }));
 }

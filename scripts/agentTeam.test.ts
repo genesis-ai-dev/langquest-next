@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, APPROVED_MARK, causeProven, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
+  ACTS, APPROVED_MARK, causeProven, cut, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
   ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, RETRY_REASONS, retryOf, fixTryOf, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
@@ -30,6 +30,15 @@ describe('the mode', () => {
   it('is a file no draft fix may change, nor the rule itself', async () => {
     const { fixRefusal } = await import('./user-issues.mjs');
     for (const p of [MODE_FILE, 'scripts/agent-team.mjs', '.github/workflows/user-issues.yml']) expect(fixRefusal([p], 10), p).toMatch(/which a draft fix may not$/);
+  });
+});
+
+describe('a text cut to its column', () => {
+  it('ends at the last whole sentence that fits, never in a word', () => {
+    expect(cut('Short.', 600)).toBe('Short.');
+    expect(cut('One two three. Four five six. Seven eight nine.', 35)).toBe('One two three. Four five six.');
+    expect(cut('x'.repeat(50), 20)).toBe(`${'x'.repeat(19)}…`);
+    expect(cut('A. ' + 'y'.repeat(40), 20)).toBe(`A. ${'y'.repeat(16)}…`);
   });
 });
 
@@ -112,9 +121,9 @@ describe('how the manager\'s run ended', () => {
 
   it('goes on in the same session, once, when the manager wrote no fix.json, and never stops the patch step', () => {
     const yml = read('.github/workflows/user-issues.yml');
-    expect(yml).toContain('run: node "$RUNNER_TEMP/watch/agent-team.mjs" run-end "$OUT" .user-issues/fix.json >> "$GITHUB_OUTPUT"');
+    expect(yml).toContain('run: node "$RUNNER_TEMP/watch/agent-team.mjs" run-end "$OUT" /srv/agent/repo/.user-issues/fix.json >> "$GITHUB_OUTPUT"');
     expect(yml).toContain("if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}");
-    expect(yml).toContain('claude_args: --resume ${{ steps.manager.outputs.session_id }} --model ${{ env.FIX_MODEL }}');
+    expect(yml).toContain('AGENT_RESUME: ${{ steps.manager.outputs.session_id }}');
     const step = yml.slice(yml.indexOf('- name: The manager writes its verdict'), yml.indexOf('- name: The change, as a patch'));
     expect(step).toContain('continue-on-error: true');
     expect(yml).toContain('each with run_in_background: false, and wait for each answer');

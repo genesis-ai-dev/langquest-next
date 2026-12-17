@@ -24,7 +24,10 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, rmSync, w
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BEATS, EDITOR, LEAD, MAX_PARTS, TEAM_MINUTES } from './research-team.mjs';
-import { checkPrompt, checkSystem, editorPrompt, editorSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
+import { checkPrompt, checkSystem, editorPrompt, editorSystem, mendPrompt, mendSystem, planPrompt, planSystem, scoutPrompt, scoutSystem, topicDir } from './research-prompts.mjs';
+import { researchItemProblems } from './card-words.mjs';
+import { annotation, recordOf, sumRecords } from './claude-usage.mjs';
+import { repoRules } from './repo-rules.mjs';
 import { diffText, fixesOf, TWINS_LEAD, TWINS_MINUTES, TWINS_SCOUT, TWINS_TOOLS, twinsCheckPrompt, twinsCheckSystem, twinsPlanPrompt, twinsPlanSystem, twinsScoutPrompt, twinsScoutSystem, twinsScouts } from './research-twins.mjs';
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -97,6 +100,43 @@ export function withAllItems(editor, topics) {
 // ------------------------------------------------------------------------------------------ sessions
 
 const log = (...a) => console.log(...a);
+/** The session that mends the items' words (docs/card-words.md, "Start from the people"). Read the code, write its file. */
+export const MEND = { model: 'opus', effort: 'medium', minutes: 6, tools: ['Read', 'Glob', 'Grep', 'Write'] };
+
+/** The items whose words break the standard, and each problem as "<tag>.<field>: what to do". */
+export function wordsToMend(items) {
+  const list = (Array.isArray(items) ? items : []).filter(isObj);
+  const problems = list.flatMap((i) => researchItemProblems(i));
+  const tags = new Set(problems.map((p) => p.slice(0, p.indexOf('.'))));
+  return { items: list.filter((i) => tags.has(String(i.tag))), problems };
+}
+
+/**
+ * The items with the words the mend session wrote: only `title`, `why` and the words of `ask` (its choices stay in
+ * their order and number), and only where the new words break the standard less. Returns the items and how many
+ * took new words.
+ */
+export function withMendedWords(items, mended) {
+  const by = new Map((isObj(mended) && Array.isArray(mended.items) ? mended.items : []).filter((m) => isObj(m) && typeof m.tag === 'string').map((m) => [m.tag, m]));
+  let n = 0;
+  const out = (Array.isArray(items) ? items : []).map((it) => {
+    const m = isObj(it) ? by.get(it.tag) : null;
+    if (!m) return it;
+    const next = { ...it };
+    if (clip(m.title, 200)) next.title = clip(m.title, 200);
+    if (clip(m.why, 600)) next.why = clip(m.why, 600);
+    if (isObj(it.ask) && isObj(m.ask) && Array.isArray(it.ask.choices)) {
+      const own = Array.isArray(m.ask.choices) ? m.ask.choices : [];
+      next.ask = { ...it.ask, why: clip(m.ask.why, 600) || it.ask.why,
+        choices: it.ask.choices.map((c, i) => (isObj(c) && isObj(own[i]) ? { ...c, label: clip(own[i].label, 80) || c.label, then: clip(own[i].then, 200) || c.then } : c)) };
+    }
+    if (researchItemProblems(next).length >= researchItemProblems(it).length) return it;
+    n += 1;
+    return next;
+  });
+  return { items: out, mended: n };
+}
+
 /** The tools a session got, said once in the log (the CLI can leave one out). */
 let toolsSaid = false;
 
@@ -117,22 +157,37 @@ export function limiter(max) {
 }
 
 /**
+ * The session's system prompt after the repository's rules, which a coding thread reads at start and
+ * `--setting-sources ''` leaves out (scripts/repo-rules.mjs).
+ */
+export function withRules(system, work) {
+  const rules = repoRules(work);
+  return rules ? `${rules}\n\n---\n\n${system}` : system;
+}
+
+/**
  * One Claude session, as the agents' user when there is one. Resolves { ok, timedOut, minutes, turns }. A session
  * past its minutes gets SIGTERM, and SIGKILL 20 seconds later.
  */
 function claudeSession({ env, model, effort, system, prompt, minutes, label, tools = TOOLS }) {
   const { token, bin, user, work, out } = env;
+  // `--tools` takes the tools' names; a shell rule (`Bash(node ...:*)`) allows only those commands of the shell.
+  const names = [...new Set(tools.map((t) => t.replace(/\(.*$/, '')))];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', model, '--fallback-model', FALLBACK[model] ?? 'sonnet',
-    '--tools', tools.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
-    '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', system];
-  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8' };
+    '--tools', names.join(','), '--allowedTools', ...tools, '--add-dir', out, '--permission-mode', 'dontAsk', '--setting-sources', '',
+    '--strict-mcp-config', '--no-session-persistence', '--effort', effort, '--append-system-prompt', withRules(system, work)];
+  // The read relay's address, only for a session whose shell may read production (the twins team's).
+  const relay = tools.some((t) => t.includes('prod-read.mjs')) && process.env.PROD_READ_RELAY ? { PROD_READ_RELAY: process.env.PROD_READ_RELAY } : {};
+  const vars = { CLAUDE_CODE_OAUTH_TOKEN: token, DISABLE_AUTOUPDATER: '1', CI: '1', LANG: 'C.UTF-8', ...relay };
   const [cmd, cmdArgs, opts] = user
-    ? ['sudo', ['--preserve-env=CLAUDE_CODE_OAUTH_TOKEN,DISABLE_AUTOUPDATER,CI,LANG', '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
+    ? ['sudo', [`--preserve-env=${Object.keys(vars).join(',')}`, '-u', user, '-H', '/usr/bin/env', `PATH=${process.env.PATH}`, `HOME=/home/${user}`, `XDG_CONFIG_HOME=/home/${user}/.config`, bin, ...args], { cwd: work, env: { PATH: process.env.PATH, ...vars } }]
     : [bin, args, { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME, ...vars } }];
   const started = Date.now();
   return new Promise((done) => {
     const child = spawn(cmd, cmdArgs, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Only what counts the session's tokens and the plan's share (scripts/claude-usage.mjs), never its words.
     let buf = '', result = null, err = '', timedOut = false, tools = 0;
+    const counted = [];
     child.stdout.on('data', (chunk) => {
       buf += chunk;
       let i;
@@ -142,6 +197,10 @@ function claudeSession({ env, model, effort, system, prompt, minutes, label, too
         try {
           const e = JSON.parse(line);
           if (e.type === 'result') result = e;
+          if (e.type === 'result') counted.push({ type: 'result', modelUsage: e.modelUsage, usage: e.usage, total_cost_usd: e.total_cost_usd, num_turns: e.num_turns, duration_ms: e.duration_ms });
+          else if (e.type === 'assistant' && e.message?.usage) counted.push({ type: 'assistant', message: { id: e.message.id, model: e.message.model, usage: e.message.usage } });
+          else if (e.type === 'system' && e.subtype === 'init') counted.push({ type: 'system', subtype: 'init', model: e.model });
+          else if (line.includes('rate_limit_info')) counted.push(e);
           if (e.type === 'system' && e.subtype === 'init' && !toolsSaid) toolsSaid = !!log(`the sessions' tools: ${(e.tools ?? []).join(', ')}`) || true;
           if (e.type === 'assistant') for (const c of e.message?.content ?? []) if (c.type === 'tool_use') tools += 1;
         } catch {
@@ -163,7 +222,8 @@ function claudeSession({ env, model, effort, system, prompt, minutes, label, too
       const ok = code === 0 && !!result && !result.is_error;
       // Only the code and a count: the words of a session stay out of this public log.
       if (!ok && !timedOut) log(`[${label}] ended with code ${code}${err ? ` (${err.split('\n').filter(Boolean).at(-1)?.slice(0, 160) ?? ''})` : ''}`);
-      done({ ok, timedOut, minutes: Math.round(((Date.now() - started) / 60_000) * 10) / 10, turns: Number(result?.num_turns ?? 0) || 0, tools });
+      done({ ok, timedOut, minutes: Math.round(((Date.now() - started) / 60_000) * 10) / 10, turns: Number(result?.num_turns ?? 0) || 0, tools,
+        used: recordOf({ agent: 'research team', task: label, messages: counted }) });
     });
     child.on('error', (e) => {
       clearTimeout(timer);
@@ -213,6 +273,39 @@ function prepare({ out, user }, folders, files) {
       copyFileSync(from, to);
     }
   }
+}
+
+/** A file of this script's, put in the agents' folder for them to read. */
+function give({ user }, from, to) {
+  if (user) spawnSync('sudo', ['install', '-D', '-o', user, '-m', '644', from, to]);
+  else {
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(from, to);
+  }
+}
+
+/**
+ * The items of a report with their words mended: one session writes again the items whose words break the
+ * standard (wordsToMend), with `minutes`. The report as it was when nothing breaks it, or no time is left.
+ */
+async function mend({ env, dir, items, minutes, label }) {
+  const todo = wordsToMend(items);
+  if (!todo.problems.length) {
+    log(`${label}: the items' words keep the standard`);
+    return { items, usage: null };
+  }
+  if (minutes < 3) {
+    log(`::warning::${label}: ${todo.problems.length} lines of ${todo.items.length} items break the word standard, and no time is left to mend them`);
+    return { items, usage: null };
+  }
+  const file = join(dir, 'mend.json');
+  writeFileSync(file, JSON.stringify({ items: todo.items, problems: todo.problems }, null, 2));
+  give(env, file, join(env.out, 'mend.json'));
+  const r = await claudeSession({ env, model: MEND.model, effort: MEND.effort, tools: MEND.tools, system: mendSystem({ out: env.out, minutes }), prompt: mendPrompt({ out: env.out, count: todo.items.length }), minutes, label });
+  const got = withMendedWords(items, readAgentJson(join(env.out, 'words.json')));
+  const left = wordsToMend(got.items).problems.length;
+  log(`${label}: ${todo.problems.length} lines of ${todo.items.length} items broke the word standard; ${got.mended} items took new words; ${left} lines still break it`);
+  return { items: got.items, usage: { role: 'words', beat: null, model: MEND.model, ...r } };
 }
 
 async function team(dir) {
@@ -267,7 +360,6 @@ async function team(dir) {
     return { model: EDITOR.model, effort: EDITOR.effort, system: editorSystem({ out, minutes }), prompt: editorPrompt({ out, beats, missing }), minutes, label: 'editor' };
   });
   usage.push({ role: 'editor', beat: null, model: EDITOR.model, ...ed });
-  if (env.user) spawnSync('sudo', ['pkill', '-KILL', '-u', env.user]);
 
   // What the team wrote, for the report step: each topic's report and the day's report.
   mkdirSync(join(dir, 'scouts'), { recursive: true });
@@ -279,6 +371,13 @@ async function team(dir) {
     if (t) writeFileSync(join(dir, 'scouts', `${b}.json`), JSON.stringify(t));
   }
   const day = withAllItems(readAgentJson(join(out, 'report.json')), topics);
+  // Every item starts from the people: the words that break the standard are written again (docs/card-words.md).
+  if (day) {
+    const m = await mend({ env, dir, items: day.report.items, minutes: Math.min(MEND.minutes, TEAM_MINUTES + 5 - used()), label: 'the words of the day' });
+    day.report.items = m.items;
+    if (m.usage) usage.push(m.usage);
+  }
+  if (env.user) spawnSync('sudo', ['pkill', '-KILL', '-u', env.user]);
   if (day) {
     writeFileSync(join(dir, 'report.json'), JSON.stringify(day.report));
     if (day.back) log(`${day.back} items the editor left out went back into the report`);
@@ -287,6 +386,7 @@ async function team(dir) {
   writeFileSync(join(dir, 'usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
   // Only counts reach this public log.
   for (const u of usage) log(`${u.role}${u.beat ? ` ${u.beat}` : ''}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  noteUsage('research team', usage);
   log(`the topic teams took ${wall} minutes; ${topics.filter(([, t]) => t?.lead === 'ok').length} of ${beats.length} topic reports checked by their lead; editor ${day ? 'ok' : 'failed'}`);
 }
 
@@ -353,6 +453,12 @@ async function twins(dir) {
   const check = await run({ model: TWINS_LEAD.model, effort: TWINS_LEAD.check.effort, system: twinsCheckSystem({ out, minutes }), prompt: twinsCheckPrompt({ out, scouts: scouts.length, missing }), minutes, label: 'twins lead' });
   const report = readAgentJson(join(out, 'report.json'));
   usage.push({ role: 'check', model: TWINS_LEAD.model, ...check, ok: check.ok || !!report });
+  // Every item starts from the people: the words that break the standard are written again (docs/card-words.md).
+  if (report && Array.isArray(report.items)) {
+    const m = await mend({ env: { ...env }, dir, items: report.items, minutes: Math.min(MEND.minutes, TWINS_MINUTES + 3 - used()), label: 'the words of the twins' });
+    report.items = m.items;
+    if (m.usage) usage.push(m.usage);
+  }
   if (env.user) spawnSync('sudo', ['pkill', '-KILL', '-u', env.user]);
   // The report, for the report step; the agents' folder goes, so the topic teams with the web never read facts.json.
   if (report) writeFileSync(join(dir, 'report.json'), JSON.stringify(report));
@@ -364,7 +470,17 @@ async function twins(dir) {
   writeFileSync(join(dir, 'twins-usage.json'), JSON.stringify({ minutes: wall, turns: usage.reduce((n, u) => n + (u.turns || 0), 0), usage }));
   // Only counts reach this public log.
   for (const u of usage) log(`twins ${u.role}: ${u.model}, ${u.minutes} min, ${u.turns} turns, ${u.tools} tools${u.ok ? '' : u.timedOut ? ', time limit' : ', failed'}`);
+  noteUsage('research twins', usage);
   log(`the twins search took ${wall} minutes; ${scouts.length - missing.length} of ${scouts.length} scouts left notes; report ${report ? 'written' : 'missing'}`);
+}
+
+/** One annotation "Claude usage" for all the sessions of a step: their sum, and each role's own tokens. */
+function noteUsage(agent, usage) {
+  const records = usage.map((u) => u.used).filter((r) => r && r.tokens != null);
+  const sum = sumRecords(records);
+  if (!sum) return log('the sessions left no count of their tokens');
+  const roles = usage.filter((u) => u.used?.tokens != null).map((u) => ({ role: u.role, beat: u.beat ?? null, model: u.model, tokens: u.used.tokens, usd: u.used.usd, exact: u.used.exact }));
+  log(annotation({ v: 1, agent, task: null, sessions: records.length, ...sum, roles, plan: null }));
 }
 
 const COMMANDS = { team, twins };

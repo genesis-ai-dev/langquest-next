@@ -2,9 +2,10 @@
  * Claude's work on an admin's instruction, live on the card
  * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). Under the
  * admin's words, in the place where Claude's answer comes: that Claude got
- * them and when, then each stage of the run as it happens (Claude reads your
- * words, finds the cause and changes the code, the tests, the pictures, the
- * second Claude, the pull request), the stage that runs with the step it is
+ * them and when, what Claude reads them as, then each step as it happens:
+ * the steps Claude chose for the message (a question gets an answer, a change
+ * gets a change), then those of the workflow that work for it (the tests, the
+ * pictures, the second Claude, the pull request), the stage that runs with the step it is
  * at and a clock that counts, and a link to the run on GitHub. The page reads
  * the run's stages each 10 seconds while a card on the page waits for Claude
  * (/ops/api/run, sources/claudeRun.ts), and changes only that part of the
@@ -27,6 +28,8 @@ export const LIVE_CSS = String.raw`
 .ilive li.running { color: var(--ink); font-weight: 600; } .ilive li.running i { border-color: var(--primary); border-right-color: transparent; animation: busy .9s linear infinite; }
 .ilive li.failed { color: var(--red); } .ilive li.failed i { border-color: var(--red); background: var(--red); }
 .ilive li.skipped { text-decoration: line-through; text-decoration-color: var(--line); }
+.ilive li.left i { border-style: dashed; }
+.ilive .lkind { margin: 0; font-weight: 600; color: var(--ink); }
 .ilive li small { grid-column: 2 / span 2; font-weight: 400; color: var(--ink2); font-size: 12.5px; }
 .ilive li time { font-variant-numeric: tabular-nums; font-weight: 400; white-space: nowrap; font-size: 12.5px; }
 .ilive .lfoot { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--muted); }
@@ -37,9 +40,15 @@ export const LIVE_CSS = String.raw`
 
 /** Pure: apps/admin/test/live.test.ts runs these with new Function. */
 export const LIVE_LOGIC = String.raw`
-/** The stages of the agent team's run on one issue, in words (sources/claudeRun.ts STAGE_KEYS). */
-const LIVE_STAGES = { watch: 'Claude reads your words', fix: 'Claude finds the cause and changes the code', check: 'The tests run on the change',
+/**
+ * The stages of the agent team's run on one issue, in words (sources/claudeRun.ts STAGE_KEYS). The manager's
+ * stage gives way to the steps Claude chose for the message once it wrote them
+ * (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md); the stages after it show only
+ * when they work for the message: a question has no change to test, picture, read or open.
+ */
+const LIVE_STAGES = { watch: 'Claude gets your words', fix: 'Claude reads your words and chooses the steps', check: 'The tests run on the change',
   picture: 'Pictures of the screen, before and after', vet: 'A second Claude reads the change', open: 'The pull request opens' };
+const LIVE_AFTER = ['check', 'picture', 'vet', 'open'];
 /** A time span in minutes and seconds: "45 s", "3 min 05 s", "1 h 02 min". */
 function spanSaid(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -67,17 +76,34 @@ function liveWanted(n, now) {
  * the answer is on its way.
  */
 function liveSaid(n, started, run, nextWatch) {
-  const stages = run && run.run ? run.stages.map((s) => ({ ...s, words: LIVE_STAGES[s.key] || s.key })) : [];
+  const all = run && run.run ? run.stages : [];
+  const plan = run && run.run && run.plan && Array.isArray(run.plan.steps) && run.plan.steps.length ? run.plan : null;
+  const fix = all.find((s) => s.key === 'fix');
+  const fixEnded = !!fix && (fix.state === 'done' || fix.state === 'failed' || fix.state === 'skipped');
+  const stages = [];
+  for (const s of all) {
+    if (s.key === 'fix' && plan) {
+      // Claude's own steps. When its job ended, a step it left open did not run on: it shows so, never as done.
+      for (const p of plan.steps) {
+        const open = p.state === 'running' || p.state === 'waiting';
+        stages.push({ key: 'claude', words: p.words, state: fixEnded && open ? (fix.state === 'failed' && p.state === 'running' ? 'failed' : 'left') : p.state, startedAt: null, endedAt: null, now: null });
+      }
+      continue;
+    }
+    if (LIVE_AFTER.includes(s.key) && s.state !== 'running' && s.state !== 'done' && s.state !== 'failed') continue;
+    stages.push({ ...s, words: LIVE_STAGES[s.key] || s.key });
+  }
   const ran = stages.filter((s) => s.state !== 'waiting');
   const failed = stages.find((s) => s.state === 'failed');
   const ended = !!(run && run.run && run.run.status === 'completed');
   let now;
   if (!run || !run.run) now = started || n.state === 'working' ? 'Claude\'s run starts. This takes about a minute.' : 'Claude reads them at the next run of the watch, ' + nextWatch + '.';
-  else if (failed) now = 'A stage failed: ' + failed.words.toLowerCase() + '. Claude tries again at the next run of the watch, ' + nextWatch + '.';
+  else if (failed) now = 'A step failed: ' + failed.words.toLowerCase() + '. Claude tries again at the next run of the watch, ' + nextWatch + '.';
   else if (ended) now = 'The run ended. Claude\'s answer shows here in a moment.';
   else if (!ran.length) now = 'Claude\'s run waits for a free machine on GitHub.';
   else now = 'Claude works on it now.';
-  return { head: 'Claude got your words', now, stages, ended, failed: !!failed };
+  const kind = plan && plan.kind ? 'Claude reads this as ' + plan.kind.replace(/[.!?]+$/, '') + '.' : '';
+  return { head: 'Claude got your words', kind, now, stages, ended, failed: !!failed };
 }
 `;
 
@@ -103,6 +129,7 @@ function liveInner(n, s, got) {
     (x.startedAt && (x.state === 'done' || x.state === 'running' || x.state === 'failed') ? ticking(x.startedAt, x.endedAt) : '<time></time>') +
     (x.state === 'running' && x.now ? '<small>Now: ' + esc(x.now) + '</small>' : '') + '</li>';
   return '<p class="lgot">' + CHECK_SVG + '<span>' + esc(s.head) + ' · ' + esc(sendClock(Date.parse(n.at))) + '</span></p>' +
+    (s.kind ? '<p class="lkind">' + esc(s.kind) + '</p>' : '') +
     '<p class="lnow">' + esc(s.now) + (run && !s.ended ? ' ' + ticking(run.createdAt) : '') + '</p>' +
     (s.stages.length ? '<ol aria-label="What Claude does">' + s.stages.map(row).join('') + '</ol>' : '') +
     '<p class="lfoot">' + (run ? outLink(run.url, 'Watch the run on GitHub') : '') +

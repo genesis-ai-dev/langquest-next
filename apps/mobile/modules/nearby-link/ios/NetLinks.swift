@@ -77,7 +77,8 @@ final class NetTransport: Transport {
     while n < count && !chunks.isEmpty {
       let c = chunks[0]
       let take = min(count - n, c.count - head)
-      for i in 0..<take { buffer[offset + n + i] = c[head + i] }
+      // One copy of the run, not a byte at a time: a file's megabytes all pass through here.
+      buffer.replaceSubrange((offset + n)..<(offset + n + take), with: c[head..<(head + take)])
       n += take
       head += take
       if head == c.count {
@@ -124,11 +125,23 @@ final class NetTransport: Transport {
 
 /** TCP over Network framework, the ways the links ask for it. */
 enum NetLinks {
-  /** No delay and keepalive, as `tune(socket)` sets them on Android. */
-  static func tcp(peerToPeer: Bool = false, wifiOnly: Bool = false) -> NWParameters {
+  /**
+   * No delay and keepalive, as `tune(socket)` sets them on Android. With `deadAfterMs` (`LinkTunables`), a phone that
+   * went (out of range, switched off) ends the link within about that long, as `keepAliveWithin` does there: keepalive
+   * asks while the link is quiet, and bytes sent that are never acknowledged drop it after as long. Neither ends a link
+   * whose other phone is only slow to read, since that phone still answers. At 0 the system's own times stay.
+   */
+  static func tcp(peerToPeer: Bool = false, wifiOnly: Bool = false, deadAfterMs: Int64 = 0) -> NWParameters {
     let tcp = NWProtocolTCP.Options()
     tcp.noDelay = true
     tcp.enableKeepalive = true
+    if deadAfterMs > 0 {
+      let seconds = Int(min(max(deadAfterMs / 1000, 3), 3_600))
+      tcp.keepaliveIdle = max(1, seconds / 3)
+      tcp.keepaliveInterval = max(1, seconds / 6)
+      tcp.keepaliveCount = 4
+      tcp.connectionDropTime = seconds
+    }
     let p = NWParameters(tls: nil, tcp: tcp)
     p.includePeerToPeer = peerToPeer
     if wifiOnly { p.requiredInterfaceType = .wifi }
@@ -187,6 +200,8 @@ enum NetLinks {
         } catch let missed as Missed {
           last = missed.error ?? last
         }
+        // Local Network access is off: no later try would be let through, so the attempt ends now.
+        if refused(last) { throw NearbyError(NearbyCode.NO_PERMISSION, "Local Network access is off") }
         if nowMs() >= deadline { break }
       }
       pause(300)

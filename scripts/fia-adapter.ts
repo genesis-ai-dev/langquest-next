@@ -236,7 +236,7 @@ export function fiaFilmFile(url: string, filmOf: FiaFilmOf): StudyFilmFile {
 export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf, filmOf: FiaFilmOf = () => undefined): StudyDoc2 {
   const ref = (url: string, seconds?: number): MediaRef => {
     const f = fileOf(url);
-    return { url, ...(f ? { hash: f.hash, format: f.format } : {}), ...(seconds !== undefined ? { seconds } : {}) };
+    return { url, ...(f ? { hash: f.hash, format: f.format, ...(f.bytes ? { bytes: f.bytes } : {}) } : {}), ...(seconds !== undefined ? { seconds } : {}) };
   };
   const film = (url: string) => fiaFilmFile(url, filmOf);
   return withDeps<StudyDoc2>({

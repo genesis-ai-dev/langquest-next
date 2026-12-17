@@ -14,3 +14,7 @@ export async function pushPermission(): Promise<'granted' | 'blocked' | 'ask'> {
 export function onNotificationOpened(_open: () => void): () => void {
   return () => {};
 }
+
+export async function setAppBadge(_n: number): Promise<boolean> {
+  return false;
+}

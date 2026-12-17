@@ -1,5 +1,6 @@
 import { INVITE_REFUSALS, MANAGED_DOMAIN, makeSignInName } from '../_shared/accounts.ts';
 import { headers, reply, serviceClient, signInAs } from '../_shared/session.ts';
+import { jsonUpTo } from '../_shared/requestBody.ts';
 
 /**
  * Join by invite as a new person, with no email and no password
@@ -28,7 +29,7 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
   let token: unknown, requestId: unknown, typedName: unknown;
-  try { ({ token, requestId, name: typedName } = await request.json()); } catch { return reply({ error: 'Invalid request' }, 400); }
+  try { ({ token, requestId, name: typedName } = await jsonUpTo(request)); } catch { return reply({ error: 'Invalid request' }, 400); }
   if (typeof token !== 'string' || !/^[0-9a-f]{32,128}$/i.test(token)) return reply({ error: 'invite not found' }, 410);
   if (typeof requestId !== 'string' || !UUID.test(requestId)) return reply({ error: 'Invalid request' }, 400);
   const service = serviceClient();

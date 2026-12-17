@@ -36,6 +36,9 @@ export interface AdminOp {
   wholeOrg?: boolean;
 }
 
+/** A request body bigger than this is refused before it is read: a library document is at most 4 MB, and JSON spacing is allowed for. */
+export const MAX_ADMIN_BODY_BYTES = 6 * 1024 * 1024;
+
 export const PATH_PARAMS: Readonly<Record<string, string>> = {
   languageId: 'A languageId from GET /languages.',
   itemId: 'An itemId from GET /library.',

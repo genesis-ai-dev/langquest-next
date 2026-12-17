@@ -185,9 +185,9 @@ export class MemoryStore implements AgentStore {
     for (let i = this.grants.length - 1; i >= 0; i -= 1) if (this.grants[i]!.expiresAt < before) this.grants.splice(i, 1);
   }
   async orgsOf(profileId: string) { return this.orgs.get(profileId) ?? []; }
-  readonly links: (ReviewLink & { codeHash: string })[] = [];
+  readonly links: (ReviewLink & { codeHash: string; voiceNotes: number })[] = [];
   async insertLink(l: Omit<ReviewLink, 'id' | 'createdAt' | 'revokedAt'> & { codeHash: string }) {
-    const row = { ...l, id: `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`, createdAt: new Date(T0).toISOString(), revokedAt: null };
+    const row = { ...l, id: `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`, createdAt: new Date(T0).toISOString(), revokedAt: null, voiceNotes: 0 };
     this.links.push(row);
     return row;
   }
@@ -196,6 +196,12 @@ export class MemoryStore implements AgentStore {
   async linkById(id: string) { return this.links.find((l) => l.id === id) ?? null; }
   async openLinkCount(orgId: string, profileId: string, now: string) {
     return this.links.filter((l) => l.orgId === orgId && l.createdBy === profileId && !l.revokedAt && l.expiresAt > now).length;
+  }
+  async spendLinkVoiceNote(id: string, max: number) {
+    const l = this.links.find((x) => x.id === id);
+    if (!l || l.voiceNotes >= max) return false;
+    l.voiceNotes += 1;
+    return true;
   }
   async revokeLink(id: string) {
     const l = this.links.find((x) => x.id === id && !x.revokedAt);

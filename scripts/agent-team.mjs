@@ -50,7 +50,17 @@ export const LABELS = { merge: 'agent-merge', waits: 'agent-waits' };
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const said = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
-const cut = (t, max) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+/**
+ * A text cut to the most characters its column keeps. A card shows the words, so the cut ends at the last whole
+ * sentence that fits, never in a word (LAN-380's card ended "3. Keep…"); only a text with no sentence end in it is
+ * cut in a word. card-words.mjs tells Claude to shorten a line before it gets here.
+ */
+export function cut(t, max) {
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const end = Math.max(...['. ', '! ', '? '].map((m) => head.lastIndexOf(m)));
+  return end >= max / 3 ? head.slice(0, end + 1) : `${t.slice(0, max - 1)}…`;
+}
 
 /** The mode the file names; anything odd or missing is `ask`, so a broken file never merges. */
 export function modeOf(text) {
@@ -108,8 +118,13 @@ export function verdictOf(raw) {
 export const NEXT_LIMITS = { do: PLAN_TEXT.next, steps: PLAN_TEXT.steps };
 /** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
 export const NEXT_HOURS = { min: 0.25, max: 168 };
-/** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */
-export const PLAN_TRIES = 10;
+/**
+ * After this many tries to prove the cause (each a hand-back of the issue to the fix jobs; a try from an admin's
+ * instruction does not count) the watch stops handing it back on a timer: a new fact starts the next try (the
+ * failure comes back, a merge may change it, an instruction). server/userIssues.ts PLAN_TRIES;
+ * docs/decisions/2026-12-17-prove-once-before-the-merge.md.
+ */
+export const PLAN_TRIES = 3;
 /** The file of the manager's own test, beside fix.json: the job `check` runs it on main, and the next try reads what it printed. */
 export const PROBE_TEST = 'probe.test.ts';
 /** Where the probe may run: a folder of tests the repository's vitest reads. */

@@ -124,6 +124,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReferenceSet':
       variants.push({ ...p, state: 'pinned' });
       break;
+    case 'v1.ContentTypeOffered':
+    case 'v1.OrgContentTypeOffered':
+      variants.push({ ...p, type: '' }, { ...p, type: 'Bible Audio' }, { ...p, type: '__proto__' }, { ...p, type: 'x'.repeat(33) }, { ...p, type: 5 }, { ...p, offered: 'yes' }, { type: 'videos' }, {});
+      break;
     case 'v1.VideoDownloadsSet':
       variants.push({ ...p, downloads: 'sometimes' }, { ...p, downloads: true }, {});
       break;

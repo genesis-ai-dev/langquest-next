@@ -58,3 +58,17 @@ shows the local person's card in its place, and Sign out reached from a
 scanner says the phone is finishing setting up. A join left while the
 inviter decides keeps no grant, and the join's session stops with the
 screen, so no local person is written once someone has signed in.
+
+Amended (2026-12-16, Carl Sauder): the record holds the phone only from the
+grant until first contact is over (`holdsPhone`: `filling`, `ready`,
+`joined`), and a `done` record goes as soon as its person's session leaves
+the phone: they sign out, delete their account, or the server ends it
+(`recordLeftBehind`, checked at every start too). Before this, Sign In,
+password sign-in and the lock's way back counted every granted record, so in
+Carl's test a newcomer who deleted their account after first contact left
+the phone with Sign In offering only "Go on joining" and Join refusing
+because the phone held someone's work, each sending to the other, with no
+way out short of clearing the app's storage. A `done` person has an account
+like anyone's, and their overlay counts only while they are signed in, so
+the record has nothing left to do once their session goes (plan 14.1, 6
+"The record goes").

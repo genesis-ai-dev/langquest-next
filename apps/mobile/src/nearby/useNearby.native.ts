@@ -161,7 +161,12 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') { setOnScreen(true); refresh(); return; }
       if (state === 'inactive') return;
-      if (!wornRef.current && (askingForNearby() || radio?.joiningHotspot())) return;
+      if (!wornRef.current && askingForNearby()) return;
+      if (!wornRef.current && radio?.joiningHotspot()) {
+        // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.
+        void radio.whenJoinsEnd().then(() => { if (AppState.currentState === 'background') setOnScreen(false); });
+        return;
+      }
       setOnScreen(false);
     });
     return () => sub.remove();
@@ -385,10 +390,12 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       if (card.t === 'connect') { sharingTap(card.tag, tapCoversAll); return; }
       if (card.t === 'recordings' && card.who === 'settings') { void openNearbySettings(); return; }
       if (card.t === 'recordings' && card.who === 'there') return;
+      // Their own tap: an iPhone that said no to joining a teammate's Wi-Fi may be asked again.
+      radio?.forgetDeclined();
       startShareRun(card.t, cardKeys(card));
     },
     stopShare: () => endShareRun()
-  }), [worn, askPermissions, tapCoversAll, granted, askLocalNet]);
+  }), [worn, askPermissions, tapCoversAll, granted, askLocalNet, radio]);
 
   const members = useMemo(() => [...languagePeople(org.state, languageId).keys()], [org.state, languageId]);
   const carry = useMemo(() => readyToCarryOf({

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { useLibraryDocs } from '../library/useLibrary';
-import { chosenOnly } from '../reference/guideSets';
+import { chosenGuideLanguage, chosenOnly, type ChosenGuideLanguage } from '../reference/guideSets';
 import { teamLanguage } from '../reference/languages';
 import { useKnownLanguages } from '../account/useKnownLanguages';
 import { uniqueCodes } from '../reference/knownModel';
@@ -22,12 +22,16 @@ export function useStudyGuide(ctx: Ctx, unitId: string | null | undefined): Stud
  * The same, with what it waits for (`guideWait`), so a screen can say a guide
  * may still come. The passage is open, so its guide is read before what is
  * read in the background: every kept passage's guides, every Bible others share.
+ *
+ * `missing`: when the passage has no guide, the guide set's languages its
+ * team chose, none of which has one for it; the passage's path says so
+ * (LAN-383). Null while its guides are looked up, or when no set is chosen.
  */
-export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { guide: StudyGuide | null; wait: GuideWait } {
+export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { guide: StudyGuide | null; wait: GuideWait; missing: ChosenGuideLanguage | null } {
   const ids = useMemo(() => (unitId ? [unitId] : []), [unitId]);
   const set = useStudyGuideSet(ctx, ids, { first: true });
   const guide = set.guides.get(unitId ?? '') ?? null;
-  return { guide, wait: unitId ? guideWait({ lookedUp: set.lookedUp.has(unitId), failed: set.failed }) : null };
+  return { guide, wait: unitId ? guideWait({ lookedUp: set.lookedUp.has(unitId), failed: set.failed }) : null, missing: set.missing.get(unitId ?? '') ?? null };
 }
 
 /**
@@ -46,10 +50,16 @@ export function usePassageGuide(ctx: Ctx, unitId: string | null | undefined): { 
  * (StudyPrefetch.tsx), since it looks up every passage a person keeps and a
  * sync changes the language many times a second. `first`: these passages are
  * on screen, so their documents wait behind no longer read (`loadDocs`).
+ * `entries: false`: only which guide each passage has is wanted (`chosen`), so
+ * the guides' own documents are not read: a download's list asks their sizes
+ * of the server and fetches none of them (study/useContentList.ts).
+ *
+ * `chosen`: each passage's guide, by its document and the item or shared set
+ * it is from.
  */
 export function useStudyGuideSet(
-  ctx: Ctx, unitIds: readonly string[], how: { state?: LanguageState | null; first?: boolean } = {}
-): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; failed: boolean } {
+  ctx: Ctx, unitIds: readonly string[], how: { state?: LanguageState | null; first?: boolean; entries?: boolean } = {}
+): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; failed: boolean; chosen: Map<string, { hash: string; item: string }>; missing: Map<string, ChosenGuideLanguage> } {
   const state = how.state === undefined ? ctx.language.state : how.state;
   const first = how.first ?? false;
   const orgId = ctx.language.orgId;
@@ -105,7 +115,7 @@ export function useStudyGuideSet(
   }, [state, unitIds, offered, get, reads]);
 
   // The chosen guides' own documents (a collection's entries) load on demand.
-  const entry = useLibraryDocs(orgId, [...choices.values()].map((c) => c.hash), { again: online, first });
+  const entry = useLibraryDocs(orgId, how.entries === false ? [] : [...choices.values()].map((c) => c.hash), { again: online, first });
   const entryGet = entry.get;
   const guides = useMemo(() => {
     const out = new Map<string, StudyGuide>();
@@ -127,5 +137,17 @@ export function useStudyGuideSet(
     chosen: new Map([...choices].map(([unitId, c]) => [unitId, c.hash]))
   }), [unitIds, guides, sel?.docHash, offeredRead, entryRead, offered, choices]);
   const failed = !!offeredDocs.error || !!entry.error;
-  return useMemo(() => ({ guides, lookedUp: known, failed }), [guides, known, failed]);
+  const chosenGuides = useMemo(() => new Map([...choices].map(([unitId, c]) => [unitId, { hash: c.hash, item: c.source.key }])), [choices]);
+  // A passage looked up with no guide, where the team chose languages of a guide set: none of them has one for it (LAN-383).
+  const missing = useMemo(() => {
+    const out = new Map<string, ChosenGuideLanguage>();
+    for (const unitId of unitIds) {
+      const o = offered.get(unitId);
+      if (!o || !known.has(unitId) || choices.has(unitId)) continue;
+      const chosen = chosenGuideLanguage(o.recommended, get);
+      if (chosen) out.set(unitId, chosen);
+    }
+    return out;
+  }, [unitIds, offered, known, choices, get]);
+  return useMemo(() => ({ guides, lookedUp: known, failed, chosen: chosenGuides, missing }), [guides, known, failed, chosenGuides, missing]);
 }
