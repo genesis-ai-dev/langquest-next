@@ -18,13 +18,17 @@ case "$command" in
   start)
     shift 2
     [ "$#" -gt 0 ] || { echo "usage: ci-background.sh start <name> <command...>" >&2; exit 2; }
-    rm -f "$dir/$name.exit"
-    nohup bash -c '"$@" > "$0.log" 2>&1; echo $? > "$0.exit"' "$dir/$name" "$@" > /dev/null 2>&1 &
+    rm -f "$dir/$name.exit" "$dir/$name.exit.part"
+    # The code is written aside and renamed into place, so the file a wait
+    # looks for is never there before the code is in it (run 50099556083).
+    nohup bash -c '"$@" > "$0.log" 2>&1; echo $? > "$0.exit.part"; mv "$0.exit.part" "$0.exit"' "$dir/$name" "$@" > /dev/null 2>&1 &
     echo "started $name in the background"
     ;;
   wait)
     start=$SECONDS
-    while [ ! -f "$dir/$name.exit" ]; do sleep 2; done
+    # Until the file holds a code: one made but not yet written ended a wait
+    # with "exit: : numeric argument required" though the setup had passed.
+    until grep -qE '^[0-9]+$' "$dir/$name.exit" 2>/dev/null; do sleep 2; done
     cat "$dir/$name.log"
     echo "$name ended $((SECONDS - start)) s after this step began waiting"
     exit "$(cat "$dir/$name.exit")"
