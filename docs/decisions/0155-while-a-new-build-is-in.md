@@ -299,3 +299,34 @@ than the branch is not on it, and the decision log's test failed every copy
 whose machinery cited one: 26 copies failed `unit` from 2026-11-18 to 11-22
 on `release-copy-conflict.yml`'s citation of the decision of 2026-11-20,
 until the branch moved. A decision is a doc, and no phone build holds it.
+
+Amended (2026-12-11, Carl Sauder): the public build's version is the newest
+that the store has shown, not its latest answer. Apple's lookup answers from
+servers that do not agree for a day or more after a release. From 2026-12-09
+15:29 to 12-10 21:28 UTC it gave 2026.1202.1958, 2026.1208.1924 and
+2026.1208.2327 by turns, and each turn back made `servesAnother` delete
+`release/ios` and start it again, 17 times where 2 were due. Each start made a
+catch-up copy with its checks, a Claude run and phone tests, about a third of
+the runner minutes of those days, and while the branch served the older build
+the public one got no fixes. Now each newer version that a store shows gets a
+tag, `live/<platform>/<version>`, and an older answer later counts for nothing
+(`liveOf`). A store that cannot be read still keeps the branch. If a version
+is ever remembered that is not public (a rollout Google Play halted, a page
+read wrong), delete its tag.
+
+Amended (2026-12-11, Carl Sauder): a copy runs only what its update to phones
+can break: `checks`, `unit`, `coverage`, and `ui-web` when its files need it
+(`RELEASE_JOBS`, `scripts/ci-scope.mjs`). In the 36 hours to 2026-12-11, 35 of
+59 copies ran every job, both native builds included (18 minutes against 7),
+and copies took half of all runner minutes. 38% of their runs failed, against
+4% of other pull requests', and 11 of the 13 `web-smoke` failures were the web
+size budget, on copies whose web app is never deployed. A release branch ships
+the phone app's JavaScript and nothing else, so the web build, the server and
+the native code of a copy reach no one; a native change that slipped into one
+would move its fingerprint and its update would reach no phone, which the
+native builds do not catch either. An empty copy, one that waits for Claude,
+runs no browser job until it has files. `MACHINERY` now takes `ci-scope.mjs`,
+`ci-tested.mjs` and their tests from main, so a branch that started before
+this follows it. The phone tests' smoke run no longer starts on a copy. Reverse
+if: an update from a release branch breaks in a way that one of those jobs
+would have caught.

@@ -13,8 +13,8 @@
 //   only, which needs no SharedArrayBuffer, and isolation would block study
 //   images from other sites and is not the same in Safari.
 // - Hashed bundles never change, so they are cached for good, and so are the
-//   word catalogs in /i18n, which the app asks for with the build's id
-//   (?v=, catalogs.web.ts) so a new build fetches new words; the page and
+//   word catalogs in /i18n, which the app asks for with the words' id
+//   (?v=, catalogs.web.ts) so new words are fetched; the page and
 //   version.json are always checked.
 // - The ETEN Summit page (public/eten/, decisions.md 196) may frame YouTube's
 //   no-cookie player and nothing else: its block detaches the policy above

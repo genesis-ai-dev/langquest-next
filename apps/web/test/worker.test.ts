@@ -324,25 +324,43 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
-  it('renders again when the day turns or the organization changes, reading the inputs and never the stream', async () => {
+  it('renders again when the day turns or the language is renamed, from the inputs it has, and reads only the ones that moved', async () => {
+    // Why: every organization event, and each new day, read every language's inputs again while a phone waited.
     const log = orgLog();
-    const { source, reads } = withInputs(log, ['din', 'nus']);
+    const { source, reads, store } = withInputs(log, ['din', 'nus']);
     const cache = new MemoryCache();
     let now = at;
     const folder = new OrgFolder(source, ORG, cache, () => now);
     await folder.reportsFor('admin');
     expect(reads()).toBe(2);
-    now += 61_000;
-    await folder.reportsFor('admin');
-    expect(reads()).toBe(2);
     log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
     expect(report(await folder.reportsFor('admin', true)).name).toBe('Thuɔŋjäŋ');
-    expect(reads()).toBe(4);
     now += 86_400_000;
-    const tomorrow = await folder.reportsFor('admin');
-    expect(reads()).toBe(6);
+    // Read back from the cache, as after the object was let go.
+    const tomorrow = await new OrgFolder(source, ORG, cache, () => now).reportsFor('admin');
+    expect(report(tomorrow).name).toBe('Thuɔŋjäŋ');
     expect(report(tomorrow).activity.at(-1)!.weekStart <= '2026-10-20').toBe(true);
+    expect(reads()).toBe(2);
+    log.add('din', 'v1.UnitAdded', unit('d2'));
+    store('din');
+    expect(report(await folder.reportsFor('admin', true)).progress.total).toBe(2);
+    expect(reads()).toBe(3);
     expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('leaves every report as it is when the organization changes in another way', async () => {
+    const log = orgLog();
+    const { source, reads } = withInputs(log, ['din', 'nus']);
+    const cache = new MemoryCache();
+    const folder = new OrgFolder(source, ORG, cache, () => at);
+    const before = await folder.reportsFor('admin');
+    const written = new Map([...cache.data].filter(([key]) => key !== 'org'));
+    log.add('_org', 'v1.LanguageCountrySet', { languageId: 'nus', country: 'ET' });
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Thok Naath' });
+    const after = await folder.reportsFor('admin', true);
+    expect(reads()).toBe(2);
+    expect(cache.data.get('summary:din')).toBe(written.get('summary:din'));
+    expect(after!.rows.find((r) => r.languageId === 'din')).toEqual(before!.rows.find((r) => r.languageId === 'din'));
   });
 
   it('a catch-up folds a small language whose stored inputs are behind, and a plain read after it keeps the newer figures', async () => {

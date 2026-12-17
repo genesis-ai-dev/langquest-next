@@ -447,7 +447,11 @@ export function useRecorder(onCard: RecorderCardHandler, target?: JournalTarget,
         await MicrophoneEnergy.configureVAD(await vadConfig());
         stage = 'start';
         await setSessionAudioMode({ allowsRecording: true, playsInSilentMode: true });
-        if (!mounted.current) return;
+        if (!mounted.current) {
+          // Left while the mode was set: back to playing only, as manualDown's finally does.
+          await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true }).catch((err: unknown) => fail('stop', err));
+          return;
+        }
         await MicrophoneEnergy.startEnergyDetection();
         claimVad(self);
         stage = 'vad';

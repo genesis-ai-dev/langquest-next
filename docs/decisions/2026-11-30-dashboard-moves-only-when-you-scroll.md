@@ -39,3 +39,14 @@ After the change, in the same five cases, the card read moved 0 px.
 
 Reverse if: an anchor pulls the page back from a scroll the person made, or a
 list must show a new order at once (then show a mark that the order changed).
+
+Amended (2026-12-15, Caleb Koster): a window over the page holds the page
+still too. Scrolling in an issue's card on the timeline (a modal dialog)
+also scrolled the User issues page behind it, once the card reached its end,
+and the wheel over the dark area around the window scrolled the page as
+well. Caleb said it is a bug. While a modal dialog is open the page does not
+scroll (`html:has(dialog:modal)` in `apps/admin/src/pageBase.ts`, which keeps
+the room of the scroll bar so nothing moves sideways), and a scroll at the
+end of a dialog, a side panel or a box over the page stops there
+(`overscroll-behavior: contain`). The page is where it was when the window
+closes.

@@ -28,14 +28,14 @@
 // This file draws; the fingers on the waveform and the player of a box are
 // useLiveParts.ts, and where each box, × and + sits is livePartsModel.ts.
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Animated, Easing, PixelRatio, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Ico } from '../ui/kit';
 import { C, radius, type as T, withAlpha } from '../ui/theme';
 import {
-  addSpots, boxEdges, boxKey, clampFrames, dropSpot, LIVE_BARS, liveBars, liveBoxes, liveClip, liveGaps, liveHeight, MARK_SIZE, SILENCE_INSET, SILENCE_X_ROOM, visibleWidth,
+  addSpots, boxEdges, boxKey, clampFrames, dropSpot, framesPerBar, LIVE_BARS, liveBars, liveBoxes, liveClip, liveGaps, liveHeight, MARK_SIZE, SILENCE_INSET, SILENCE_X_ROOM, visibleWidth,
   type LiveBar, type LiveBox, type LiveGap, type LiveState
 } from './livePartsModel';
 import { useBoxPlayer, useLiveGestures } from './useLiveParts';
@@ -100,7 +100,7 @@ export function LiveParts(props: {
   }, [editing]);
   const player = useBoxPlayer(editing);
   const ink = TONES[props.tone];
-  const bars = liveBars(s, frames, end, !editing);
+  const bars = size.w ? liveBars(s, frames, end, !editing) : [];
   const boxes = size.w ? liveBoxes(s, frames, end, !editing) : [];
   const bw = size.w / frames;
   const adds = editing && !s.silence && size.w ? addSpots(liveGaps(s), end - frames, bw, size) : [];
@@ -140,10 +140,14 @@ export function LiveParts(props: {
           <Text style={[styles.pillText, { color: b.silence ? (b.open ? ink.silenceOpen : ink.silence) : b.open ? ink.pillOpenText : ink.pillText }]} maxFontSizeMultiplier={1.3}>{formatNumber(b.n)}</Text>
         </View>
       ))}
+      {/* A bar stays at its own moment and the row of them moves: as the window follows what is heard, only the newest bars are drawn. */}
       <View style={[touches.none, styles.bars]}>
-        {bars.map((bar, i) => (
-          <BarSlot key={i} level={percent(bar.db)} quiet={bar.quiet === null ? null : percent(bar.quiet)} color={ink.bar[bar.kind]} band={ink.band} />
-        ))}
+        <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: PixelRatio.roundToNearestPixel((frames - end) * bw) }] }]}>
+          {bars.map((bar) => (
+            <BarSlot key={bar.from} left={bar.from * bw} width={framesPerBar(frames) * bw}
+              level={percent(bar.db)} quiet={bar.quiet === null ? null : percent(bar.quiet)} color={ink.bar[bar.kind]} band={ink.band} />
+          ))}
+        </View>
       </View>
       {editing ? boxes.filter((b) => !b.silence).map((b) => <BoxTools key={`tools-${b.index}`} box={b} bw={bw} size={size} ink={ink} />) : null}
       {silenceXs.map((b) => <BoxTools key={`tools-${boxKey(b)}`} box={b} bw={bw} size={size} ink={ink} />)}
@@ -178,9 +182,9 @@ export function LiveParts(props: {
 const percent = (db: number) => Math.round(liveHeight(db) * 100);
 
 /** One bar of the waveform; props are plain values so a bar that looks the same as before is skipped. */
-const BarSlot = memo(function BarSlot(props: { level: number; quiet: number | null; color: string; band: string }) {
+const BarSlot = memo(function BarSlot(props: { left: number; width: number; level: number; quiet: number | null; color: string; band: string }) {
   return (
-    <View style={styles.slot}>
+    <View style={[styles.slot, { left: props.left, width: props.width }]}>
       {props.quiet !== null ? <View style={[styles.band, { height: `${props.quiet}%`, backgroundColor: props.band }]} /> : null}
       <View style={[styles.bar, { height: `${Math.max(2, props.level)}%`, backgroundColor: props.color }]} />
     </View>
@@ -284,8 +288,8 @@ const styles = StyleSheet.create({
   silencePill: { backgroundColor: 'transparent', borderWidth: 1.5 },
   pill: { position: 'absolute', top: 3, minWidth: PILL, minHeight: PILL, borderRadius: 5, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontSize: T.xs, fontWeight: '800', lineHeight: 16 },
-  bars: { position: 'absolute', left: 0, right: 0, top: PILL + 6, bottom: 4, flexDirection: 'row' },
-  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bars: { position: 'absolute', left: 0, right: 0, top: PILL + 6, bottom: 4, overflow: 'hidden' },
+  slot: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   band: { position: 'absolute', left: 0, right: 0 },
   bar: { width: '70%', borderRadius: 1 },
   seam: { position: 'absolute', top: PILL + 6, bottom: 4, width: 0, borderLeftWidth: 1, borderStyle: 'dashed' },

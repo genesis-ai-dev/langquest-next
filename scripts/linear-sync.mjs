@@ -332,6 +332,33 @@ export function linearApi(key, fetchImpl = fetch) {
       }
       return out;
     },
+    /** The team's id and the id of its label `name`, made when missing (as the watch makes its own label). */
+    async teamLabel(name, description) {
+      const data = await gql(`query($key: String!, $label: String!) {
+        teams(filter: { key: { eq: $key } }) { nodes { id } }
+        issueLabels(filter: { name: { eq: $label } }) { nodes { id team { key } } } }`, { key: TEAM_KEY, label: name });
+      const teamId = data.teams.nodes[0]?.id;
+      if (!teamId) throw new Error(`Linear: no team ${TEAM_KEY}`);
+      let labelId = data.issueLabels.nodes.find((l) => !l.team || l.team.key === TEAM_KEY)?.id;
+      if (!labelId) {
+        const made = await gql(`mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { issueLabel { id } } }`,
+          { input: { teamId, name, color: '#9B51E0', description } });
+        labelId = made.issueLabelCreate.issueLabel.id;
+      }
+      return { teamId, labelId };
+    },
+    /** The open issue of the team with this title, or null. */
+    async openByTitle(title) {
+      const data = await gql(`query($key: String!, $title: String!) { issues(first: 1, filter: {
+        team: { key: { eq: $key } }, title: { eqIgnoreCase: $title }, state: { type: { nin: ["completed", "canceled"] } } }) {
+        nodes { identifier url } } }`, { key: TEAM_KEY, title });
+      return data.issues.nodes[0] ?? null;
+    },
+    /** A new issue: its identifier and link. */
+    async create(input) {
+      const data = await gql(`mutation($input: IssueCreateInput!) { issueCreate(input: $input) { issue { identifier url } } }`, { input });
+      return data.issueCreate.issue;
+    },
     /** A link on the issue, as Linear's own pull request links: shown at the top of the issue. */
     async link(issueId, url, title) {
       await gql(`mutation($issueId: String!, $url: String!, $title: String) {
@@ -351,7 +378,10 @@ export function dryApi() {
     setState: async (issue, name) => say('move', issue.identifier, 'to', name),
     update: async (id, input) => say('update', id, JSON.stringify(input)),
     openIssues: async () => [],
-    link: async (id, url) => say('link on', id, '|', url)
+    link: async (id, url) => say('link on', id, '|', url),
+    teamLabel: async (name) => ({ teamId: 'team', labelId: name }),
+    openByTitle: async () => null,
+    create: async (input) => { say('create', input.title); return { identifier: 'LAN-0', url: '' }; }
   };
 }
 

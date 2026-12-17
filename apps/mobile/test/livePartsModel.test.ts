@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clampFrames, FRAME_PUBLISH_MS, framePublishDue, LIVE_BARS, LIVE_COLUMNS, MAX_LIVE_FRAMES, MIN_LIVE_FRAMES, MIN_PART_FRAMES, liveBars, liveBoxes, liveChunkDone, liveDrop, liveEdge,
+  clampFrames, FRAME_PUBLISH_MS, framePublishDue, LIVE_BARS, LIVE_COLUMNS, MAX_LIVE_FRAMES, MIN_LIVE_FRAMES, MIN_PART_FRAMES, framesPerBar, liveBars, liveBoxes, liveChunkDone, liveDrop, liveEdge,
   liveClip, liveEdgeRange, liveFrame, liveKept, liveKeptCount, liveNext, livePartEnd, livePartStart, liveSeam, liveSilenceSwitch, liveStart, MIN_SILENCE_MS, type LiveState,
   keepRoomNow, liveAdd, liveDropSilence, liveGaps, liveNumbered, ROOM_KEPT_MS, boxEdges, dropSpot, hitTest, MARK_SIZE
 } from '../src/recording/livePartsModel';
@@ -72,6 +72,23 @@ describe('the live waveform (livePartsModel.ts)', () => {
     expect(s.count).toBe(2000);
     expect(liveBars(s)).toHaveLength(LIVE_BARS);
     expect(liveBars(s, LIVE_BARS, 200, false)).toHaveLength(LIVE_BARS);
+  });
+
+  it('a bar keeps its frames as the window moves on, zoomed in or out, so only the newest are drawn', () => {
+    for (const shown of [LIVE_BARS, 300, MAX_LIVE_FRAMES]) {
+      const per = framesPerBar(shown);
+      let s = say(liveStart(1), 'c1', 20, 900);
+      for (let tick = 0; tick < 12; tick++) {
+        const before = liveBars(s, shown);
+        expect(before.every((b) => b.from % per === 0)).toBe(true);
+        expect(before.length).toBeLessThanOrEqual(LIVE_COLUMNS + 1);
+        s = feed(s, frames(2, -52));
+        const after = liveBars(s, shown);
+        const was = new Map(before.slice(0, -1).map((b) => [b.from, b]));
+        for (const b of after) if (was.has(b.from)) expect(b).toEqual(was.get(b.from));
+        expect(after.filter((b) => !was.has(b.from)).length).toBeLessThanOrEqual(3);
+      }
+    }
   });
 
   it('never starts a box inside the last one, or before recording carried on', () => {

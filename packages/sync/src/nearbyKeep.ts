@@ -62,6 +62,11 @@ export interface NearbyUnitsHeld {
 export interface NearbyLibraryHeld {
   key: string;
   files: string[];
+  /**
+   * Beside each of `files`, its size on that phone, 0 where it did not say (`lib-held-sizes`, 2026-12-16): what a
+   * download's list from that phone says of files their documents name without a size. Absent where it said none.
+   */
+  sizes?: number[];
   at: number;
 }
 
@@ -195,7 +200,8 @@ const isUnitsHeld = (u: unknown): u is NearbyUnitsHeld => {
 
 const isLibraryHeld = (u: unknown): u is NearbyLibraryHeld => {
   const r = u as Partial<NearbyLibraryHeld> | null;
-  return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string');
+  return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string')
+    && (r.sizes === undefined || (Array.isArray(r.sizes) && r.sizes.length === r.files.length && r.sizes.every((n) => Number.isSafeInteger(n) && n >= 0)));
 };
 
 const isPeer = (p: unknown): p is NearbyPeerRecord => {
@@ -317,7 +323,16 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
     libraryHeld: allLibrary,
     async noteLibraryHeld(record) {
       const rest = (await allLibrary()).filter((u) => u.key !== record.key);
-      const line: NearbyLibraryHeld = { key: record.key, files: [...new Set(record.files.map(nearbyLibraryKeyOf))].sort(), at: record.at };
+      // By the start of each key; of two files that share it, the larger's size, which only overstates a little.
+      const sized = new Map<string, number>();
+      record.files.forEach((f, i) => {
+        const k = nearbyLibraryKeyOf(f);
+        const n = record.sizes?.[i];
+        sized.set(k, Math.max(sized.get(k) ?? 0, typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0));
+      });
+      const files = [...sized.keys()].sort();
+      const sizes = files.map((k) => sized.get(k)!);
+      const line: NearbyLibraryHeld = { key: record.key, files, ...(sizes.some((n) => n > 0) ? { sizes } : {}), at: record.at };
       await meta.writeNearbyMeta({ [libraryKey]: JSON.stringify([...rest, line].slice(-NEARBY_LIBRARY_KEPT)) });
     },
     async noteLetIn(passId, profileId, max) {

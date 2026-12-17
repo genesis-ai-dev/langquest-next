@@ -14,7 +14,7 @@
  * that its chapters' last verses fit (decision 198's survey, on the whole
  * text). Pure: JSON in, documents out.
  */
-import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
+import { withDeps, type SourceBookDoc, type SourceDoc, type TimingDoc } from '@langquest-next/core';
 import { fits, lastVersesOf, SYSTEMS, type Difference, type LastVerses, type System } from './bibleNumberings';
 import { BOOKS, type AquiferArticle } from './fiaAquifer';
 
@@ -142,6 +142,67 @@ export function chapterAudio(timing: unknown): Map<number, { url: string; durati
     out.set(chapter, { url, ...(endMs > 0 ? { durationMs: endMs } : {}) });
   }
   return out;
+}
+
+/** One chapter's recording and where each verse starts and ends in it, as a book's timing file marks them. */
+export interface ChapterTimes {
+  url: string;
+  segments: { verseStart: number; verseEnd: number; startMs: number; endMs: number }[];
+}
+
+const msOf = (h: string, m: string, s: string) => Math.round(((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000);
+
+/**
+ * Each chapter's verse times in one book's timing file: a group a chapter,
+ * its MP3 on Aquifer's server, a record a verse or a run of verses
+ * ("RUT 1:1", "RUT 1:2-3") with its start and end ("000:00:08.000 -->
+ * 000:00:24.000"). A record of another book or chapter, or whose times do
+ * not read, is left out; a chapter with none is left out.
+ */
+export function chapterTimes(timing: unknown, book: string): Map<number, ChapterTimes> {
+  const out = new Map<number, ChapterTimes>();
+  const groups = (timing as { groups?: unknown } | null)?.groups;
+  if (!Array.isArray(groups)) return out;
+  for (const g of groups as { documents?: { docid?: unknown }[]; records?: { references?: unknown[][] }[] }[]) {
+    const url = g.documents?.find((d) => typeof d.docid === 'string' && d.docid.startsWith('https://'))?.docid as string | undefined;
+    if (!url || !/^https:\/\/cdn\.aquifer\.bible\/\S+\.mp3$/.test(url)) continue;
+    let chapter: number | undefined;
+    const segments: ChapterTimes['segments'] = [];
+    for (const r of g.records ?? []) {
+      const [times, refs] = r.references ?? [];
+      const ref = /^([1-4A-Z]{3}) (\d+):(\d+)(?:-(\d+))?$/.exec(String(refs?.[0] ?? '').trim());
+      const t = /^(\d+):(\d+):(\d+(?:\.\d+)?)\s*-->\s*(\d+):(\d+):(\d+(?:\.\d+)?)$/.exec(String(times?.[0] ?? '').trim());
+      if (!ref || !t || ref[1] !== book) continue;
+      chapter ??= Number(ref[2]);
+      if (Number(ref[2]) !== chapter) continue;
+      const verseStart = Number(ref[3]);
+      const verseEnd = ref[4] ? Number(ref[4]) : verseStart;
+      const startMs = msOf(t[1]!, t[2]!, t[3]!);
+      const endMs = msOf(t[4]!, t[5]!, t[6]!);
+      if (verseStart < 1 || verseEnd < verseStart || endMs < startMs) continue;
+      segments.push({ verseStart, verseEnd, startMs, endMs });
+    }
+    if (chapter === undefined || !segments.length || out.has(chapter)) continue;
+    out.set(chapter, { url, segments: segments.sort((a, b) => a.startMs - b.startMs) });
+  }
+  return out;
+}
+
+/**
+ * A chapter's verse times as a library timing, named by its recording's
+ * SHA-256 and the Bible's numbering. Aquifer's times are marked by hand
+ * (whole seconds, in the main), so the timing says `manual`.
+ */
+export function timingDoc(book: string, chapter: number, versification: string, times: ChapterTimes,
+  audio: { sha256: string; durationMs: number; bytes: number }): TimingDoc {
+  return withDeps({
+    format: 'timing@1', book, chapter, versification,
+    audio: { sha256: audio.sha256, durationMs: audio.durationMs, bytes: audio.bytes, codec: 'mp3', source: { url: times.url } },
+    introEndMs: times.segments[0]?.startMs ?? 0,
+    segments: times.segments,
+    source: 'manual',
+    deps: []
+  });
 }
 
 /** The book a timing file is for: "audio/08RUTIRVHin.timing.json" is Ruth. */

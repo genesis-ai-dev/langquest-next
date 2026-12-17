@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 /**
  * The local Supabase that the seed scripts default to. Its keys come from
@@ -14,6 +15,10 @@ export const isLocalUrl = (url: string): boolean => /^https?:\/\/(127\.0\.0\.1|l
 let status: Record<string, string> | null = null;
 
 function localStatus(): Record<string, string> {
+  // The fix team's Claude has no Docker to ask (scripts/agent-sandbox.mjs): the step that started the stack
+  // wrote `supabase status -o json` to this file for it.
+  const file = process.env['SUPABASE_STATUS_FILE'];
+  if (file) return JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>;
   const r = spawnSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8' });
   const json = r.stdout.slice(r.stdout.indexOf('{'));
   if (r.status !== 0 || !json.startsWith('{')) {

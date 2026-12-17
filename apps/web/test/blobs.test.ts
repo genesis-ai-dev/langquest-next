@@ -192,6 +192,22 @@ describe('blob reads', () => {
     expect(past.status).toBe(416);
   });
 
+  it('a reader gets the file itself with their own token, in one request, which no browser keeps', async () => {
+    const w = world();
+    await put(w.deps, key, audio, 'tok-lead');
+    const get = (token?: string, range?: string) => handleBlobs(new Request(`${ORIGIN}/api/blobs/${key}`, { headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(range ? { range } : {}) } }), w.deps);
+    const whole = await get('tok-viewer');
+    expect(whole.status).toBe(200);
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(audio);
+    // Kept by the browser under its address, it would answer whoever signs in there next, without asking.
+    expect(whole.headers.get('cache-control')).toBe('private, no-store');
+    expect((await get('tok-viewer', 'bytes=0-3')).status).toBe(206);
+    expect((await get()).status).toBe(401);
+    expect((await get('tok-stranger')).status).toBe(401);
+    w.deps.mayUse = async () => false;
+    expect((await get('tok-viewer')).status).toBe(403);
+  });
+
   it('a link expires, and cannot be moved to another file', async () => {
     let now = 1_800_000_000_000;
     const { deps } = world({ now: () => now });
@@ -274,6 +290,26 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     const { url } = await linkFor(deps, mine);
     expect(url.startsWith(`${ORIGIN}/api/blobs/${mine}?expires=`)).toBe(true);
     expect(asked).not.toContain(theirs);
+  });
+
+  it('asks its questions two at a time, so a guide file takes two steps and not four', async () => {
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    // What was asked while the one before it was still waiting is the same step.
+    const steps: string[][] = [];
+    let waiting = 0;
+    const asks = <A extends [string, ...unknown[]], T>(what: string, ask: (...args: A) => Promise<T>) => async (...args: A): Promise<T> => {
+      if (waiting === 0) steps.push([]);
+      steps.at(-1)!.push(`${what} ${args[0] === mine ? 'mine' : 'theirs'}`);
+      waiting += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      waiting -= 1;
+      return ask(...args);
+    };
+    deps.mayUse = asks('may', deps.mayUse);
+    bucket.head = asks('head', bucket.head.bind(bucket));
+    await linkFor(deps, mine);
+    expect(steps).toEqual([['may mine', 'head mine'], ['head theirs', 'may theirs']]);
   });
 
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {

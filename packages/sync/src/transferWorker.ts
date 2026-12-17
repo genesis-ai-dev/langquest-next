@@ -127,7 +127,10 @@ export class TransferWorker {
     if (this.stopped) return;
     this.tickId = this.setTimer(() => {
       this.tickId = undefined;
-      this.requestPass(0);
+      // Offline a pass attempts nothing (rule 8) and counts what the last one counted: a change to the
+      // work asks for its own pass, and the way back online for another (trigger). A phone with no
+      // signal worked out its lists every minute for nothing (docs/fleet-simulation.md, 2026-12-15).
+      if (this.o.isOnline()) this.requestPass(0);
       this.scheduleTick();
     }, this.o.tickMs);
   }
@@ -187,6 +190,7 @@ export class TransferWorker {
     const now = this.now();
     const queue = list.filter((r) => (this.attempts.get(r.hash)?.nextAttemptAt ?? 0) <= now);
     let done = 0;
+    let tried = 0;
 
     const worker = async () => {
       for (;;) {
@@ -194,6 +198,7 @@ export class TransferWorker {
         if (this.stopped || !this.o.isOnline() || this.o.isPulling() || this.o.isDeferred?.()) return;
         const ref = queue.shift();
         if (!ref) return;
+        tried += 1;
         const bytes = Math.max(1, this.o.sizeOf?.(ref) ?? 1);
         try {
           if (this.o.budget) await this.o.budget.acquire(bytes);
@@ -222,8 +227,9 @@ export class TransferWorker {
     await Promise.all(Array.from({ length: Math.max(1, this.o.concurrency) }, worker));
     // A pull or a recording that began mid-batch left files waiting: the same.
     if (queue.length > 0 && !this.stopped && (this.o.isPulling() || this.o.isDeferred?.())) this.requestPass(Math.max(this.o.debounceMs, HELD_RETRY_MS));
-    // Re-derive at pass end so the published count is exact.
-    this.publish((await this.o.work()).length);
+    // Re-derive at pass end so the published count is exact. A pass that tried no file left the list
+    // as it found it: a change meanwhile asked for a pass of its own (`dirty`).
+    if (tried > 0) this.publish((await this.o.work()).length);
   }
 
   private publish(pending: number): void {

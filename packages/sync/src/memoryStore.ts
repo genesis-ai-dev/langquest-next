@@ -22,6 +22,8 @@ export class MemoryStore implements EventStore {
   private metas = new Map<string, string>();
   /** `${org}/${stream}` -> `${kind}:${id}` -> record. */
   private kept = new Map<string, Map<string, KeptRecord>>();
+  /** Rows a `clear` or `replaceFrom` hid, no longer any stream's, until `sweepKept` deletes them. */
+  private hidden: Map<string, KeptRecord>[] = [];
   /** `${org}/${stream}/${key}/${n}` -> row. */
   private nearbyBatches = new Map<string, NearbyBatchRow>();
   /** `${org}/${stream}/${lastSeq}` -> row. */
@@ -50,7 +52,13 @@ export class MemoryStore implements EventStore {
     if (batch.prune) await this.pruneNow(batch.prune.orgId, batch.prune.streamId, batch.prune.uptoSeq, batch.prune.claimable);
     if (batch.kept) {
       const key = `${batch.kept.orgId}/${batch.kept.streamId}`;
-      if (batch.kept.clear) this.kept.delete(key);
+      // Hidden, not deleted: `sweepKept` deletes them later, as the SQLite store does.
+      const hide = (k: string) => {
+        const rows = this.kept.get(k);
+        if (rows?.size) this.hidden.push(rows);
+        this.kept.delete(k);
+      };
+      if (batch.kept.clear || batch.kept.replaceFrom !== undefined) hide(key);
       if (batch.kept.replaceFrom !== undefined) {
         const from = `${batch.kept.orgId}/${batch.kept.replaceFrom}`;
         this.kept.set(key, this.kept.get(from) ?? new Map());
@@ -119,6 +127,22 @@ export class MemoryStore implements EventStore {
 
   async keptCount(orgId: string, streamId: string, kind: KeptKind): Promise<number> {
     return this.keptRows(orgId, streamId, [kind]).length;
+  }
+
+  async sweepKept(maxRows: number): Promise<number> {
+    return this.writer.run(async () => {
+      let n = 0;
+      while (n < maxRows && this.hidden.length > 0) {
+        const rows = this.hidden[0]!;
+        for (const k of rows.keys()) {
+          if (n >= maxRows) break;
+          rows.delete(k);
+          n += 1;
+        }
+        if (rows.size === 0) this.hidden.shift();
+      }
+      return n;
+    });
   }
 
   async put(local: LocalEvent): Promise<void> {
@@ -250,6 +274,10 @@ export class MemoryStore implements EventStore {
 
   async pendingCountBy(orgId: string, streamId: string, actorId: string): Promise<number> {
     return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).length;
+  }
+
+  async pendingIdsBy(orgId: string, streamId: string, actorId: string): Promise<string[]> {
+    return this.stream(orgId, streamId).filter((e) => e.status === 'pending' && e.event.actorId === actorId).map((e) => e.event.id);
   }
 
   async count(orgId: string, streamId: string): Promise<number> {

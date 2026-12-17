@@ -38,7 +38,8 @@ const problems = (where: string, text: string | undefined, max?: number) => (tex
 
 describe('the words on the Tutorial videos page\'s cards (docs/card-words.md)', () => {
   const b = board();
-  const kinds = new Set(b.admin.map((a) => a.kind));
+  // A held or failing film folds into the card of a suggestion that covers it (one card for each problem, 2026-12-16).
+  const kinds = new Set([...b.admin.map((a) => a.kind), ...b.admin.flatMap((a) => a.problem?.also.map((x) => x.kind) ?? [])]);
 
   it('builds a card of each kind this test reads', () => {
     for (const k of ['approve', 'fixFailed', 'held', 'fails', 'comment', 'screen', 'connect', 'paused'] as AdminItem['kind'][]) expect(kinds).toContain(k);

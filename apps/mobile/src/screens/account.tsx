@@ -390,7 +390,7 @@ function ago(hlc: string): string {
 export function SettingsHome(ctx: Ctx) {
   const s = ctx.session;
   const name = useOwnName(ctx);
-  const offline = useOfflineSummary(ctx);
+  const offline = useOfflineSummary();
   const orgs = useOrganizations(s.actorId).rows;
   const { orgName } = useAccountLine(ctx);
   const notify = useNotificationSwitch();

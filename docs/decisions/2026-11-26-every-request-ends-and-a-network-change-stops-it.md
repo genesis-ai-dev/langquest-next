@@ -80,3 +80,37 @@ it counts as failed until the app restarts, as a failed link does, so a host
 that is down cannot keep a download waiting for ever. A Bible Brain chapter
 that fails in any other way is named as one that cannot come now, so a
 book's download ends rather than waiting on it.
+
+Amended (2026-12-11, Carl Sauder): the limit is 2 minutes with nothing
+coming, not 2 minutes for the whole answer. A first download's head is half
+a megabyte in one answer (decision 147), four minutes at 2 KB a second: it
+was stopped at two and began again, so the language never opened. The app
+now reads an answer as it comes and the 2 minutes start again at each piece
+(`answerWithin`), so a dead connection still ends as soon as it did. Every
+request still ends: an answer may take 19 minutes at most, the time 4 MB
+takes at 4 KB a second. The sync package's backup waits on while anything
+comes from the server (`SyncClientOptions.heardAt`), 25 minutes at most. A
+request's limit grows by 1 second per 4 KB it sends, as a web file's did,
+and a push sends at most 64 KB of events at once, where 200 events of long
+feedback were some hundreds of kilobytes. A web download, left without a
+limit above, has had one since and keeps it.
+
+Amended (2026-12-16, Carl Sauder): the web's download of a source's audio
+through the Worker (a library Bible's chapter, or a Bible Brain chapter that
+may be kept) was left out, and still had no limit (LAN-343). The Sources
+pass fetches one chapter at a time and runs one pass at a time, so a chapter
+on a connection that died without an error kept every later chapter from
+coming until the tab was reloaded. It now goes through `limitedFetch` too
+(`apps/mobile/src/sources/throughWorker.ts`). The web's download of a
+recording has had its limit since 2026-12-04. Written by the agent team.
+
+Amended (2026-12-16, Carl Sauder): the web app's other calls to the Worker
+had no limit either, and each screen that made one waited for ever on a
+dead connection: Reports, the organization export (its Start stayed off),
+the DBL import, the tutorial links on the help page, and the list of help's
+recordings, which the app keeps for the run. They go through `limitedFetch`
+now: the reports server hands it to Reports, the export and the DBL import
+(`apps/mobile/src/reports/reportsServer.ts`), and the app's wiring to help
+mode, which cannot import it. Each reads the body of a refused answer, as a
+download of a file and a signed link now do too, so its limit ends with the
+answer and is not counted two minutes later as a request with no answer.

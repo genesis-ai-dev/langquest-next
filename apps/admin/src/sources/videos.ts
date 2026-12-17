@@ -5,6 +5,8 @@ import type { HeldFilm } from '../../../../server/tutorialIntakeModel';
 import { diagConnection, withDiag, type Query } from '../db';
 import { failed, ok, type Section } from '../section';
 import { filmingSection, type Filming } from './filming';
+import { changeLine, type LineChange } from './videoLine';
+import { youtubeUse, type YouTubeRun, type YouTubeUse } from './youtubeUse';
 import { fixesSection, type FixPr } from './fixes';
 import { githubApi, type GitHubEnv } from './githubApi';
 import { tutorialsOf, type CardRecord, type Feedback, type Tutorials } from './ops';
@@ -64,7 +66,11 @@ export interface StatusFile {
  * A suggestion's fix (server/tutorialFeedback.ts FIX_STATES): Claude writes it as a pull request that merges itself when
  * its checks pass (`open` until then), or finds the video already does it (`unneeded`).
  */
-interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null }
+/** `tries`: how many times Claude started the change (decisions.md 186, amended 2026-12-14: up to 3 on its own). */
+interface Fix { state: 'working' | 'open' | 'merged' | 'closed' | 'failed' | 'unneeded'; pr: number | null; at: string; run: string | null; note: string | null; tries?: number }
+/** A failed change Claude tries again by itself, as ops.tutorial_fix_retries says: its test film, checks, merge or job failed. */
+const RETRIES = 3;
+const RETRIED: readonly string[] = ['filmHeld', 'checksFailed', 'tooSlow', 'broke'];
 /** A suggestion with its fix; an admin's instruction is a suggestion of kind 'instruction', with the language of the film it is about. */
 /**
  * A pull request of its own fixed a change whose fix failed, and a film of the video came in after its merge
@@ -84,6 +90,8 @@ export interface VideosInput {
   nightly: string[] | null;
   /** The pull requests that name a Linear issue (sources/fixes.ts): where a fix in the app is on GitHub. */
   prs?: FixPr[] | null;
+  /** The runs of the jobs that spend YouTube's day (diag.ops_youtube_runs), for the tab YouTube use. */
+  runs?: YouTubeRun[] | null;
 }
 
 // ---- what it says -------------------------------------------------------------------------------
@@ -142,6 +150,8 @@ interface Watch { film: 'held' | 'langquest' | 'youtube'; label: string; links: 
 
 export interface AdminItem {
   kind: 'approve' | 'appFix' | 'fixFailed' | 'fixed' | 'held' | 'fails' | 'reply' | 'comment' | 'screen' | 'publish' | 'connect' | 'empty' | 'paused';
+  /** The suggestion the card is about (the timeline opens it). */
+  sid?: string;
   /** The problem, in a line. */
   title: string;
   /** What is wrong, as found. */
@@ -199,6 +209,38 @@ export interface AdminItem {
    * its change; `answer` is the team's newest answer to an instruction.
    */
   app?: { issue: string | null; stage: AppStage; pr: number | null; summary: string | null; answer: string | null; why: string | null; before: boolean; after: boolean; askFirst: boolean };
+  /**
+   * A video's problem as one card (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md): the
+   * card that leads it, with every other card about the same problem folded in. Set on each card about a video.
+   */
+  problem?: ProblemFacts;
+}
+
+/**
+ * What a problem's card says, in the order a person reads it: its Linear issue; what the video teaches; why it was
+ * filmed again; what went wrong, in each film it was seen in; and where its fix is, proven or not, and how.
+ */
+export interface ProblemFacts {
+  /** The suggestion that leads the problem, or `film:<video>` for a film that failed or was held before any look. */
+  key: string;
+  issue: string | null; issueUrl: string | null;
+  /** "How to choose the language LangQuest speaks to you in.", from the first line of its English description. */
+  teaches: string | null;
+  /** Why the film this card is about was made, in a sentence; null when no film says so. */
+  refilmed: string | null;
+  /** The app languages the problem was seen in, by code; `*` for a suggestion about the video in every language. */
+  languages: string[];
+  /** The problem in its own words (the suggestion that leads it), and the admin's instruction when the card is its fix. */
+  said: string; asked: string | null;
+  /** The other cards folded into this one: what each was, in which language (by code), and when. */
+  also: { kind: AdminItem['kind']; language: string | null; at: string | null; title: string }[];
+  /**
+   * A problem found in a film that stopped or was held, whose video was filmed again in that language after it was
+   * found, and the new film passed the frame check: the language and when. The problem may be gone; the card says so.
+   */
+  filmedAfter: { language: string; at: string } | null;
+  /** Where the fix is: its pull request, whether Claude proved it fixes the problem, and how. Null: no fix yet. */
+  fix: { pr: number; proven: boolean; how: string } | null;
 }
 
 interface WorkerItem {
@@ -235,6 +277,10 @@ export interface Videos {
   admin: AdminItem[];
   worker: WorkerItem[];
   changes: ChangeItem[];
+  /** Each change asked of a video, for the timeline (sources/videoLine.ts). */
+  line?: LineChange[];
+  /** Each of YouTube's days: what Google allows, what went up and why it stopped, and what waits (sources/youtubeUse.ts). */
+  youtube?: YouTubeUse;
   /** Whether each source answered: a list built without one says so on the page. */
   missing: string[];
   /** diag.ops_card_record('video'): who did what on each video's cards, and what Claude did; newest first. Absent before migration 20261121213000_ops_card_record.sql. */
@@ -401,6 +447,150 @@ export function nightlyLanguages(workflow: string): string[] | null {
 const LEVEL_ORDER: StateKey[] = ['fails', 'held', 'fixFailed', 'approve', 'fixing', 'merge', 'toFix', 'filming', 'tonight', 'slotted', 'comment', 'reply', 'publish', 'upload', 'new', 'paused', 'current'];
 
 /** The three lists, from what was read. Pure. */
+/** Why a film was made, as one plain sentence for a problem's card. */
+export function refilmSaid(why: Cause[] | null | undefined): string | null {
+  if (!why || !why.length) return null;
+  // At most three pull requests by name: the rest as a count (the film's own mark on the timeline lists them all).
+  const by = (r: Ref[]) => {
+    if (!r.length) return '';
+    const named = r.slice(0, 3).map((c) => (c.pr ? `PR ${c.pr}` : `change ${c.sha.slice(0, 7)}`)).join(', ');
+    return ` (${named}${r.length > 3 ? ` and ${r.length - 3} more` : ''})`;
+  };
+  const screens = (ids: string[]) => { const n = [...new Set(ids.map(screenName))]; return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] ?? ''; };
+  return why.map((c) => {
+    switch (c.kind) {
+      case 'new': return 'It was the first film of a new video.';
+      case 'asked': return 'An admin asked for a new film.';
+      case 'frame': return 'A change to the filming changed how every film looks.';
+      case 'script': return `Its script changed${by(c.changes)}.`;
+      case 'screen': return c.screens.length ? `A change to the app changed the words on the ${screens(c.screens)} ${c.screens.length > 1 ? 'screens' : 'screen'}${by(c.changes)}.` : `A change to the app changed a screen it shows${by(c.changes)}.`;
+    }
+  }).join(' ');
+}
+
+/** "Here's how to choose ..." from a video's description, as "How to choose ...". */
+export function teachesOf(about: string | null | undefined): string | null {
+  const t = (about ?? '').trim();
+  if (!t) return null;
+  return t.replace(/^here(?:'|’)s how\s+/i, 'How ').replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Which card leads a problem: the one that holds the answer (a fix that waits, a change not made, a suggestion), then a film's state. */
+const LEAD_ORDER: AdminItem['kind'][] = ['appFix', 'fixFailed', 'approve', 'held', 'fails', 'fixed'];
+/** The kinds of card that are about a problem of a video; the rest (a reply, a comment, a channel) stay as they are. */
+const PROBLEM_KINDS = new Set<AdminItem['kind']>(LEAD_ORDER);
+/** A merged fix is proven to fix its video when a test film from it passed the frame check: the rule since this time (decisions.md 186, amended 2026-12-14). */
+const TEST_FILM_SINCE = '2026-12-14T19:20:00Z';
+
+/**
+ * The cards about one problem of a video, as one card (docs/decisions/2026-12-16-one-card-and-one-issue-for-each-video-problem.md):
+ * a suggestion and those that repeat it (`problem`), an admin's instruction with the card it was sent from, and a
+ * film held or failing in a language a suggestion of that video covers. The card that holds the answer leads, and
+ * says the facts of the whole problem; the others leave the list and are named in its `also`.
+ */
+function groupProblems(admin: AdminItem[], suggestions: FixedSuggestion[], instructionFrom: Map<string, string>, status: Partial<Record<string, StatusFile>>,
+  videos: { tutorial: string; title: string; about?: string | null }[]): void {
+  const byId = new Map(suggestions.map((x) => [x.id, x]));
+  const leadOf = (id: string): string => {
+    const from = instructionFrom.get(id);
+    if (from) return leadOf(from);
+    const x = byId.get(id);
+    return x?.problem && byId.has(x.problem) ? x.problem : x?.problem ?? id;
+  };
+  const about = new Map(videos.map((v) => [v.tutorial, v.about ?? null]));
+  const groups = new Map<string, AdminItem[]>();
+  const keyOf = new Map<AdminItem, string>();
+  // Suggestions first: a film's card then joins the problem of a suggestion that covers its language.
+  for (const a of admin) if (a.tutorial && a.sid && PROBLEM_KINDS.has(a.kind)) keyOf.set(a, leadOf(a.sid));
+  for (const a of admin) {
+    if (!a.tutorial || a.sid || !PROBLEM_KINDS.has(a.kind)) continue;
+    const covering = [...keyOf.entries()].filter(([b]) => {
+      const lang = b.sid ? byId.get(b.sid)?.language ?? null : null;
+      return b.tutorial === a.tutorial && (lang === null || lang === a.language);
+    }).sort(([x], [y]) => Number((x.sid ? byId.get(x.sid)?.language : null) !== a.language) - Number((y.sid ? byId.get(y.sid)?.language : null) !== a.language)
+      || (y.at ?? '').localeCompare(x.at ?? ''))[0];
+    keyOf.set(a, covering ? covering[1] : `film:${a.tutorial}`);
+  }
+  for (const [a, k] of keyOf) groups.set(k, [...(groups.get(k) ?? []), a]);
+  for (const [key, items] of groups) {
+    items.sort((x, y) => Number(x.who !== 'you') - Number(y.who !== 'you') || LEAD_ORDER.indexOf(x.kind) - LEAD_ORDER.indexOf(y.kind)
+      || Number(!!x.sid && leadOf(x.sid) !== x.sid) - Number(!!y.sid && leadOf(y.sid) !== y.sid) || (y.at ?? '').localeCompare(x.at ?? ''));
+    const lead = items[0]!;
+    const members = items.flatMap((a) => (a.sid ? [byId.get(a.sid)] : [])).filter((x): x is FixedSuggestion => !!x);
+    const all = [...members, ...suggestions.filter((x) => x.id !== key && leadOf(x.id) === key && !members.includes(x)), ...(byId.has(key) && !members.some((m) => m.id === key) ? [byId.get(key)!] : [])];
+    const withIssue = all.find((x) => x.issue) ?? null;
+    const languages = [...new Set(items.flatMap((a) => {
+      const sg = a.sid ? byId.get(a.sid) : null;
+      return sg && sg.kind !== 'instruction' && !sg.language ? ['*'] : [a.language ?? 'en'];
+    }))];
+    const own = byId.get(key);
+    const mine = lead.sid ? byId.get(lead.sid) : null;
+    const asked = mine?.kind === 'instruction' ? mine.detail : null;
+    // A change not made, from an instruction, is named by the problem it answers, not by Claude's stop.
+    if (own && own.kind !== 'instruction' && lead.kind === 'fixFailed' && lead.video) lead.title = `${lead.video}: ${own.title}`;
+    const sv = lead.tutorial ? status[lead.language ?? 'en']?.videos.find((v) => v.tutorial === lead.tutorial) : null;
+    lead.problem = {
+      key, issue: withIssue?.issue ?? null, issueUrl: withIssue?.issueUrl ?? null,
+      teaches: teachesOf(lead.tutorial ? about.get(lead.tutorial) : null),
+      refilmed: refilmSaid(sv?.tonight === 'held' || sv?.tonight === 'failed' ? sv.why : sv?.film?.why ?? sv?.why),
+      // An instruction's title is the problem it answers; its words are the admin's.
+      languages, said: own ? (own.kind === 'instruction' ? own.title : own.detail) : lead.detail, asked,
+      also: items.slice(1).map((a) => ({ kind: a.kind, language: a.language ?? null, at: a.at, title: a.kind === 'held' || a.kind === 'fails' ? a.detail : a.title })),
+      fix: fixOf(lead, all),
+      filmedAfter: filmedAfter(all.length ? all : [], status)
+    };
+    // The folded cards' pictures and films go on the card that leads.
+    // With cards folded in: their pictures too, each once, at most three, so the card stays short.
+    if (items.length > 1) {
+      const pics = [...(lead.pictures ?? []), ...items.slice(1).flatMap((a) => a.pictures ?? [])];
+      const seen = new Set<string>();
+      const unique = pics.filter((p) => { const k = `${p.picture}:${p.n}:${p.caption}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
+      if (unique.length) lead.pictures = unique;
+    }
+    if (!lead.watch?.some((w) => w.film === 'held')) { const held = items.find((a) => a.watch?.some((w) => w.film === 'held')); if (held?.watch) lead.watch = held.watch; }
+    for (const a of items.slice(1)) admin.splice(admin.indexOf(a), 1);
+  }
+}
+
+/** Words that say a suggestion is about a film that stopped or was held by the frame check. */
+const FROM_A_STOP = /\b(held|stops?|stopped|was not filmed again)\b/i;
+/**
+ * The newest film, in a language of the problem, made after the problem was found in a film that stopped or was
+ * held, that the frame check passed (its night's state is not held or failed). Null when there is none.
+ */
+function filmedAfter(all: FixedSuggestion[], status: Partial<Record<string, StatusFile>>): ProblemFacts['filmedAfter'] {
+  // Still held or failing in one of its languages: the problem is not gone.
+  if (all.some((x) => x.tutorial && ['held', 'failed'].includes(status[x.language ?? 'en']?.videos.find((v) => v.tutorial === x.tutorial)?.tonight ?? ''))) return null;
+  let best: ProblemFacts['filmedAfter'] = null;
+  for (const x of all) {
+    if (!x.tutorial || x.decision || x.kind === 'instruction' || x.kind === 'code' || !FROM_A_STOP.test(`${x.title}\n${x.detail}`)) continue;
+    const language = x.language ?? 'en';
+    const sv = status[language]?.videos.find((v) => v.tutorial === x.tutorial);
+    const at = sv?.film?.filmedAt;
+    if (!sv || sv.tonight === 'held' || sv.tonight === 'failed' || !at || at <= x.madeAt) continue;
+    if (!best || at > best.at) best = { language, at };
+  }
+  return best;
+}
+
+/** Where a problem's fix is, and whether Claude proved it fixes the problem, and how; null with no fix yet. */
+function fixOf(lead: AdminItem, all: FixedSuggestion[]): ProblemFacts['fix'] {
+  if (lead.app?.pr) {
+    // The agent team's own answer that it changed nothing outweighs its pictures.
+    const nothing = /\b(changed no code|no change|wrote no change|already has)\b/i.test([lead.app.answer, lead.app.summary, lead.app.why].filter(Boolean).join(' '));
+    return { pr: lead.app.pr, proven: lead.app.after && !nothing,
+      how: nothing ? 'Not proven: the agent team says it changed nothing, because main may have the fix already. Read its answer before you merge.'
+        : lead.app.after ? 'The agent team showed the screen before and after its change, and the problem is gone after it.' : 'Not yet: the agent team has not shown the screen after its change. The new film after the merge shows it.' };
+  }
+  const by = all.find((x) => x.fixedBy)?.fixedBy;
+  if (by) return { pr: by.pr, proven: true, how: 'The video was filmed again after the merge, and the frame check found no problem in the new film.' };
+  const fix = all.map((x) => x.fix).find((f) => f?.pr && (f.state === 'open' || f.state === 'merged'));
+  if (fix?.pr && fix.state === 'merged') return { pr: fix.pr, proven: fix.at >= TEST_FILM_SINCE,
+    how: fix.at >= TEST_FILM_SINCE ? 'Before the merge, a test film from the change passed the frame check.' : 'Not proven: it merged before test films were made. The next film of the video shows it.' };
+  if (fix?.pr) return { pr: fix.pr, proven: false, how: 'Not yet: Claude films the video from the change as a test. It merges only when that film passes the frame check.' };
+  return null;
+}
+
 export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const { films, feedback, tutorials, status, filming, nightly } = input;
   const languages = Object.keys(CHANNELS) as ChannelLanguage[];
@@ -477,7 +667,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const where = s.tutorial ? { tutorial: s.tutorial, language: s.language ?? 'en' } : {};
     const pictures = s.pictures?.length ? { pictures: s.pictures } : {};
     const appFixable = s.kind === 'code' && !!s.tutorial;
-    if (!s.decision) admin.push({ kind: 'approve', title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
+    if (!s.decision) admin.push({ kind: 'approve', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.madeAt, who: 'you', ...where, suggestion: s, ...pictures,
       ...(appFixable ? { fixApp: s.id } : {}),
       next: FIXABLE.has(s.kind) && s.tutorial ? 'Accept, and Claude changes the video. The next night films it again. Nothing happens until you answer.'
         : appFixable ? 'Fix it: Claude changes the app. The fix merges by itself when it keeps the rules, and then the video is filmed again. Tick "Ask me before it merges" to see the change first. Only file in Linear: a person fixes it later. Nothing happens until you answer.'
@@ -488,7 +678,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
       const fixed = s.app!.fix;
       const why = appWhy(s.app!, app.stage);
       const link = app.pr ? pr(app.pr) : s.issueUrl ?? undefined;
-      admin.push({ kind: 'appFix', title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
+      admin.push({ kind: 'appFix', sid: s.id, title: `${on}${s.title}`, detail: s.detail, at: s.app!.askedAt, who: app.stage === 'yours' || app.stage === 'none' ? 'you' : 'claude',
         ...where, ...pictures, ...(link ? { link } : {}),
         app: { issue: s.issue, stage: app.stage, pr: app.pr, summary: fixed?.summary ?? null, answer: s.app!.notes.find((n) => n.answer)?.answer ?? null, why,
           before: !!fixed?.before, after: !!fixed?.beforeAfter, askFirst: !!s.app!.askFirst },
@@ -497,22 +687,24 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
     const fix = s.fix;
     // A change that failed and a pull request of its own fixed later: it says so, for a day, and waits on nobody.
     const fixedBy = fix?.state === 'failed' && !s.app ? s.fixedBy ?? null : null;
-    if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
+    if (fixedBy && s.tutorial && now - Date.parse(fixedBy.at) < APP_DONE_HOURS * 3600_000) admin.push({ kind: 'fixed', sid: s.id, title: `${on}Fixed by PR ${fixedBy.pr}, filmed again`,
       detail: `${s.kind === 'instruction' ? s.detail : s.title}\nFor the fix: pull request ${fixedBy.pr} ${fixedBy.file ? `changed ${fixedBy.file}, the file Claude named as the cause` : 'names this change'}.`, at: fixedBy.at, who: 'done', ...where, ...pictures, link: pr(fixedBy.pr),
       next: `Pull request ${fixedBy.pr} fixed the problem in the app. The filming made the video again, and the check found no problem. Nothing waits on you. This card goes away after a day.` });
     const yes = s.kind === 'instruction' ? `Your instruction: ${s.detail}` : s.clear ? `${s.title}. Claude found it clear and accepted it itself.` : `${s.title}. You accepted it.`;
-    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude's change merges itself when its checks pass (PR ${fix.pr})`, detail: `${yes} If a check fails, or it does not merge within a day, Claude closes it and asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
-    if (fix?.state === 'failed' && !s.app && !fixedBy) {
+    if (fix?.state === 'open' && fix.pr) worker.push({ when: 'now', kind: 'merging', title: `${on}Claude films its change as a test, then the change merges itself (PR ${fix.pr})`, detail: `${yes} The test film must pass the frame check, and the checks must pass. If one fails, Claude closes the change and tries again, up to 3 times. Then Claude asks you under Waits on you.`, at: fix.at, link: pr(fix.pr) });
+    const retrying = fix?.state === 'failed' && !s.app && !fixedBy && (fix.tries ?? RETRIES) < RETRIES && now - Date.parse(fix.at) < 3 * 24 * 3600_000 && /^why=/.test(fix.note ?? '') && RETRIED.includes(stoppedOf(fix.note).why);
+    if (retrying) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude tries the change again (try ${(fix!.tries ?? 0) + 1} of ${RETRIES})`, detail: `${yes} The last try stopped: ${stoppedOf(fix!.note).label.toLowerCase()}. Claude writes the change again with what the last try found.`, at: fix!.at, ...(fix!.pr ? { link: pr(fix!.pr) } : fix!.run ? { link: fix!.run } : {}) });
+    if (fix?.state === 'failed' && !s.app && !fixedBy && !retrying) {
       const stopped = stoppedOf(fix.note);
       const video = s.tutorial ? `the "${title(s.tutorial)}" video` : 'a video';
-      admin.push({ kind: 'fixFailed', title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
+      admin.push({ kind: 'fixFailed', sid: s.id, title: `Claude did not change ${video}: ${stopped.label.toLowerCase()}`, detail: s.kind === 'instruction' ? s.detail : s.title, at: fix.at, who: 'you', ...pictures,
         ...(fix.pr ? { link: pr(fix.pr) } : fix.run ? { link: fix.run } : {}), stopped,
         ...(s.tutorial ? { fixApp: s.id } : {}),
         about: `${s.kind === 'instruction' ? 'You told Claude to change' : s.clear ? 'Claude found a mistake in' : 'You accepted a change to'} ${video}${s.tutorial ? `, in ${langName(s.language ?? 'en')}` : ''}. Claude tried to make the change and stopped before the end.`,
         next: stopped.youCan, ...where, ...(s.tutorial ? { instruct: `Claude could not make the change "${s.title}" (${stopped.label}: ${fix.note ?? 'no reason given'}).`.slice(0, 2000), retry: `Try this change again: ${s.title}. ${s.detail}`.slice(0, 2000) } : {}) });
     }
-    if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, the pull request merges itself when its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
-    if (s.decision === 'accepted' && !fix && s.tutorial && FIXABLE.has(s.kind)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request that merges itself when its checks pass.`, at: s.decidedAt });
+    if (fix?.state === 'working') worker.push({ when: 'now', kind: 'fixing', title: `${on}Claude writes the change now`, detail: `${yes} When done, Claude films the change as a test. The pull request merges itself when that film and its checks pass.`, at: fix.at, ...(fix.run ? { link: fix.run } : {}) });
+    if (s.decision === 'accepted' && !fix && s.tutorial && FIXABLE.has(s.kind)) worker.push({ when: 'next', kind: 'toFix', title: `${on}Claude starts the change at its next fix run, within 30 minutes`, detail: `${yes} Claude makes it as a pull request, films it as a test, and the pull request merges itself when that film and its checks pass.`, at: s.decidedAt });
     if (fix && s.tutorial) changes.push({ at: fix.at, tutorial: s.tutorial, language: s.language ?? 'en', video: title(s.tutorial), change: s.kind === 'instruction' ? s.detail : s.title,
       by: s.kind === 'instruction' ? 'instruction' : s.clear ? 'claude' : 'admin', state: fix.state, pr: fixedBy?.pr ?? fix.pr, link: fixedBy ? pr(fixedBy.pr) : fix.pr ? pr(fix.pr) : fix.run, note: fix.state === 'failed' ? stoppedSaid(stoppedOf(fix.note)) : fix.note,
       pictures: s.pictures ?? [], after: s.after ?? [], ...(fixedBy ? { fixedBy } : {}) });
@@ -545,7 +737,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
         if (ap?.stage === 'checks') add({ key: 'merge', text: 'App fix waits on its checks', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (ap?.stage === 'merged' || ap?.stage === 'filming') add({ key: 'filming', text: 'App fix merged, filmed again now', level: 'info', ...(ap.pr ? { link: pr(ap.pr) } : {}) });
         if (sg.fix?.state === 'failed' && !sg.app && !sg.fixedBy) add({ key: 'fixFailed', text: 'Change not made', level: 'bad', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}) });
-        if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
+        if (sg.fix?.state === 'open') add({ key: 'merge', text: 'Change waits on its test film and checks', level: 'info', ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : {}) });
         if (sg.fix?.state === 'working') add({ key: 'fixing', text: 'Claude writes the change', level: 'info' });
         if (sg.decision === 'accepted' && !sg.fix && FIXABLE.has(sg.kind)) add({ key: 'toFix', text: sg.kind === 'instruction' ? 'Claude has your instruction' : sg.clear ? 'Clear fix, Claude starts it next' : 'Accepted, Claude starts the change next', level: 'info' });
         // A fix merged after the last night's status is filmed by the next night.
@@ -610,7 +802,7 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
           title: `${decided}: ${sg.title}`, lines: [...about, ...(sg.clear ? ['Claude checked that the video is wrong against the app and that there is one right fix, so no person was asked.'] : []), ...(sg.reason ? [`Why: ${sg.reason}`] : [])],
           links: sg.issueUrl ? [{ text: `Linear ${sg.issue}`, href: sg.issueUrl }] : [], films: [], ...shown
         } });
-        const fixState = sg.fix?.state === 'unneeded' ? 'no change needed' : sg.fix?.state === 'open' ? 'open, merges itself when checks pass' : sg.fix?.state;
+        const fixState = sg.fix?.state === 'unneeded' ? 'no change needed' : sg.fix?.state === 'open' ? 'open, merges itself when its test film and checks pass' : sg.fix?.state;
         if (sg.fix && recent(sg.fix.at)) marks.push({ at: sg.fix.at, kind: 'fix', cause: sg.fix.state, text: `Fix ${fixState}${sg.fix.pr ? ` (PR ${sg.fix.pr})` : ''}`, ...(sg.fix.pr ? { link: pr(sg.fix.pr) } : sg.fix.run ? { link: sg.fix.run } : {}), detail: {
           title: `Fix: ${fixState}`, lines: [sg.title, ...(sg.fix.state === 'failed' ? [stoppedSaid(stoppedOf(sg.fix.note)), ...(stoppedOf(sg.fix.note).technical ? [`Details: ${stoppedOf(sg.fix.note).technical}`] : [])]
             : sg.fix.note ? [`Why: ${sg.fix.note}`] : [])],
@@ -704,17 +896,22 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   const notes = [...inputs.values()].filter((i) => i.kind === 'note' && i.tutorial);
   const instructions = (feedback?.suggestions ?? []).filter((x) => x.kind === 'instruction' && x.tutorial);
   const after = (a: AdminItem, at: string) => !a.at || at >= a.at;
+  // Which card each instruction was sent from: the problem it answers.
+  const instructionFrom = new Map<string, string>();
   for (const a of admin) {
     if (!a.instruct || !a.tutorial) continue;
     const ins = instructions.filter((x) => x.tutorial === a.tutorial && (x.language ?? 'en') === (a.language ?? 'en') && after(a, x.madeAt)).sort((x, y) => y.madeAt.localeCompare(x.madeAt))[0];
+    if (ins && a.sid && ins.id !== a.sid) instructionFrom.set(ins.id, a.sid);
     const n = ins ? null : notes.filter((i) => i.tutorial === a.tutorial && after(a, i.at)).sort((x, y) => y.at.localeCompare(x.at))[0];
     // A fix that stopped says why in plain words in the talk; its technical note stays in the change's record.
     if (ins) a.instructed = { at: ins.madeAt, text: ins.detail, looked: true, fix: ins.fix ? { ...ins.fix, note: ins.fix.state === 'failed' ? stoppedSaid(stoppedOf(ins.fix.note)) : ins.fix.note } : null };
     else if (n) a.instructed = { at: n.at, text: n.text, looked: !!n.lookedAt, fix: null };
     if (a.instructed) a.who = 'claude';
   }
-  // A problem whose instruction became a fix that failed is said by that fix's own card.
-  for (let k = admin.length - 1; k >= 0; k--) if (admin[k]!.instructed?.fix?.state === 'failed') admin.splice(k, 1);
+  // A problem whose instruction became a fix that failed is said by that fix's own card, which joins its problem; a
+  // problem whose instruction ended with no change needed ("keep it as it is") is over.
+  for (let k = admin.length - 1; k >= 0; k--) if (admin[k]!.instructed?.fix?.state === 'failed' || admin[k]!.instructed?.fix?.state === 'unneeded') admin.splice(k, 1);
+  groupProblems(admin, feedback?.suggestions ?? [], instructionFrom, status, feedback?.videos ?? []);
   const ADMIN_ORDER: AdminItem['kind'][] = ['fails', 'held', 'fixFailed', 'approve', 'fixed', 'reply', 'comment', 'screen', 'connect', 'empty', 'publish', 'paused'];
   admin.sort((a, b) => Number(a.who !== 'you') - Number(b.who !== 'you') || ADMIN_ORDER.indexOf(a.kind) - ADMIN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''));
   worker.sort((a, b) => Number(a.when !== 'now') - Number(b.when !== 'now'));
@@ -729,9 +926,10 @@ export function videoBoard(input: VideosInput, now = Date.now()): Videos {
   ];
   return {
     languages: languages.map((l) => ({ language: l, nightly: isNightly(l), statusAt: status[l]?.at ?? null,
-      issues: new Set(admin.filter((a) => a.language === l && a.tutorial && a.who === 'you').map((a) => a.tutorial)).size
+      issues: new Set(admin.filter((a) => (a.language === l || !!a.problem?.languages.includes(l)) && a.tutorial && a.who === 'you').map((a) => a.tutorial)).size
         + admin.filter((a) => a.language === l && !a.tutorial && a.who === 'you').length })),
-    videos, admin, worker, changes, missing
+    videos, admin, worker, changes, missing, line: changeLine(feedback?.suggestions ?? [], films, input.prs, title, now),
+    youtube: youtubeUse(films, input.runs ?? null, title, now)
   };
 }
 
@@ -755,22 +953,24 @@ async function statusFile(env: GitHubEnv, language: string, fetcher: typeof fetc
   return body && Array.isArray(body.videos) ? body : null;
 }
 
-export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch): Promise<Section> {
+/** `fixes` is the page's own read of the pull requests (index.ts), so one load asks GitHub for them once. */
+export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetch, fixes: () => Promise<Section> = () => fixesSection(env, fetcher)): Promise<Section> {
   const gh = githubApi(env, fetcher);
   const db = (async () => {
     try {
       return await withDiag(diagConnection(env), async (query) => {
-        const [films, feedback, tutorials, records, switches] = await Promise.all([
+        const [films, feedback, tutorials, records, switches, runs] = await Promise.all([
           maybe<FilmRow[]>(query, 'select diag.ops_tutorial_films() as v'),
           maybe<VideosInput['feedback']>(query, 'select diag.ops_tutorial_feedback() as v'),
           maybe<Parameters<typeof tutorialsOf>[0]>(query, 'select diag.ops_tutorials() as v'),
           maybe<CardRecord[]>(query, "select diag.ops_card_record('video') as v"),
-          maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v')
+          maybe<FilmingSwitch[]>(query, 'select diag.ops_tutorial_filming() as v'),
+          maybe<YouTubeRun[]>(query, 'select diag.ops_youtube_runs() as v')
         ]);
-        return { films, feedback, tutorials, records, switches };
+        return { films, feedback, tutorials, records, switches, runs };
       });
     } catch {
-      return { films: null, feedback: null, tutorials: null, records: null, switches: null };
+      return { films: null, feedback: null, tutorials: null, records: null, switches: null, runs: null };
     }
   })();
   const workflow = gh<{ content: string }>('/contents/.github/workflows/tutorials.yml?ref=main', 'GitHub tutorials.yml')
@@ -778,13 +978,13 @@ export async function videosSection(env: VideosEnv, fetcher: typeof fetch = fetc
   const filming = filmingSection(env, fetcher).then((s) => (s.state === 'ok' ? s.data as Filming : null)).catch(() => null);
   const statuses = Promise.all(Object.keys(CHANNELS).map(async (l) => [l, await statusFile(env, l, fetcher)] as const));
   // Where each fix in the app is on GitHub (Fix it): without it a card still shows what the agent team recorded.
-  const prs = fixesSection(env, fetcher).then((s) => (s.state === 'ok' ? (s.data as { prs: FixPr[] }).prs : null)).catch(() => null);
+  const prs = fixes().then((s) => (s.state === 'ok' ? (s.data as { prs: FixPr[] }).prs : null)).catch(() => null);
   const [d, nightly, run, files, named] = await Promise.all([db, workflow, filming, statuses, prs]);
   if (!d.films && !d.feedback && !d.tutorials && !run) return failed('Could not read the database or GitHub for the tutorial videos.');
   const status: Partial<Record<string, StatusFile>> = {};
   for (const [l, f] of files) if (f) status[l] = f;
   // The dashboard's switches choose the languages; tutorials.yml's list only where the database has no switches yet.
   const chosen = Array.isArray(d.switches) ? d.switches.filter((x) => x.nightly).map((x) => x.language) : nightly;
-  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named });
+  const board = videoBoard({ films: d.films, feedback: d.feedback, tutorials: d.tutorials ? tutorialsOf(d.tutorials) : null, status, filming: run, nightly: chosen, prs: named, runs: d.runs });
   return ok(d.records ? { ...board, records: d.records } : board);
 }

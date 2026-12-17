@@ -595,6 +595,20 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(g.done).toEqual([`accepted ${SUGGESTION} null null by ${VIEWER}`]);
   });
 
+  it('keeps the issue a problem was filed under when it is accepted, and closes it when it is rejected (2026-12-16)', async () => {
+    const filed = (result: string, kind: string) => ({ result, kind, issue: 'LAN-600' });
+    const d = deps({ decideSuggestion: async (id, decision) => filed(decision, 'code') });
+    expect(await act(d, 'aal2', { kind: 'tutorial-suggestion', id: CODE, decision: 'accept' })).toEqual({ ok: true, result: 'accepted:LAN-600' });
+    expect(d.done).not.toContain(`file ${CODE}`);
+    const e = deps({ decideSuggestion: async (id, decision) => filed(decision, 'screen') });
+    expect(await act(e, 'aal2', { kind: 'tutorial-suggestion', id: SUGGESTION, decision: 'reject', reason: 'Not needed.' })).toEqual({ ok: true, result: 'rejected' });
+    expect(e.done).toContain('close LAN-600 canceled');
+    // With no issue, nothing closes.
+    const f = deps();
+    await act(f, 'aal2', { kind: 'tutorial-suggestion', id: SUGGESTION, decision: 'reject', reason: 'Not needed.' });
+    expect(f.done.filter((x) => x.startsWith('close'))).toEqual([]);
+  });
+
   it('takes Fix it on a suggestion, files it in Linear when it has no issue yet, and says why it refuses', async () => {
     expect(parseAction({ kind: 'tutorial-fix', id: CODE.toUpperCase() })).toEqual({ kind: 'tutorial-fix', id: CODE, askFirst: false });
     expect(parseAction({ kind: 'tutorial-fix', id: CODE, askFirst: true })).toEqual({ kind: 'tutorial-fix', id: CODE, askFirst: true });

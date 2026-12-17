@@ -1,7 +1,7 @@
 import { LINES_VERSION, ORG_STREAM, PERSON_ORG, REDUCER_VERSION, emptyLanguageState, foldLanguage, resume, type AnyEvent, type LanguageState, type PassageLine, type Snapshot } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseTransport } from './supabaseTransport';
-import { fetchSnapshot } from './snapshotFetch';
+import { fetchSnapshot, JOB_PIECES_IN_FLIGHT } from './snapshotFetch';
 import { listStreams } from './listStreams';
 import { cutRows, languageLinesOf, NO_UNIT, SHARED, sharedPart } from './serverCut';
 
@@ -93,7 +93,7 @@ async function snapshotOne(
   observe?: (snapshot: Snapshot) => Promise<void>,
   snapshotAgeMs?: (orgId: string, streamId: string) => number | null | undefined
 ): Promise<SnapshotResult> {
-  const existing = await fetchSnapshot(transport, orgId, streamId, REDUCER_VERSION);
+  const existing = await fetchSnapshot(transport, orgId, streamId, REDUCER_VERSION, { inFlight: JOB_PIECES_IN_FLIGHT });
   const tail = await pullAll(transport, orgId, streamId, existing?.serverSeq ?? 0, pageSize);
   if (tail.length === 0) {
     // Nothing new, but a snapshot from before the cut, or lines of another LINES_VERSION, get theirs (decisions.md 147).

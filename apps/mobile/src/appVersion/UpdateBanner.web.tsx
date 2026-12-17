@@ -7,7 +7,8 @@ import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { BUILD_ID } from '../build/webBuild';
 import { flushDrafts } from '../drafts/flushDrafts';
-import { keepPageForRestart } from '../shell/reopen';
+import { keepOpenPage } from '../shell/reopen';
+import { waitForSaves } from '../storage/savesBeforeRestart';
 
 /**
  * The web's update line (UpdateBanner.tsx is the phones', on expo-updates,
@@ -18,14 +19,16 @@ import { keepPageForRestart } from '../shell/reopen';
  */
 const HOUR = 3_600_000;
 
-/** The reload keeps the page and what is being typed first, as the phones' restart does (shell/reopen.ts). */
+/** The reload keeps the page and what is being typed first, and each tap's write, as the phones' restart does (shell/reopen.ts). */
 async function reloadKeepingPage(): Promise<void> {
   await flushDrafts();
-  await keepPageForRestart();
+  await waitForSaves();
+  await keepOpenPage();
   window.location.reload();
 }
 
-export function UpdateBanner() {
+/** `hidden` is the phones' (UpdateBanner.tsx): a browser has no store version, so nothing hides this line. */
+export function UpdateBanner(_props: { hidden?: boolean }) {
   const [newer, setNewer] = useState(false);
   useEffect(() => {
     if (!BUILD_ID) return;

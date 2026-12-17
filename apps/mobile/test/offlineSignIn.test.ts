@@ -1,7 +1,7 @@
 import { OfflineError, SupabaseTransport } from '@langquest-next/sync';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { accessTokenFresh, afterAuthEvent, savedSession } from '../src/session/authState';
-import { answerAtOnceWhileOffline, answerWithin, ANSWER_WITHIN_MS, isStoppedRequest, listenToRenewals, listenToStops, NETWORK_CHANGED, NO_ANSWER, NOT_RENEWED, renewalChanges, sessionSafeFetch, SLEPT_MS, stopRequestsInFlight, transferLimitMs, type RenewalChange, type RenewalWatch, type StopReason } from '../src/server/sessionSafeFetch';
+import { answerAtOnceWhileOffline, answerWithin, ANSWER_WITHIN_MS, isStoppedRequest, lastHeardAt, listenToRenewals, listenToStops, NETWORK_CHANGED, NO_ANSWER, NOT_RENEWED, renewalChanges, sessionSafeFetch, SLEPT_MS, stopRequestsInFlight, transferLimitMs, type RenewalChange, type RenewalWatch, type StopReason } from '../src/server/sessionSafeFetch';
 import { signOutThisDevice } from '../src/server/signOut';
 import { signOutChosen, takeRefusal } from '../src/session/signOutCause';
 
@@ -344,6 +344,83 @@ describe('a request that gets no answer (sessionSafeFetch.ts answerWithin)', () 
     await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
     expect(await outcome).toBeInstanceOf(OfflineError);
     expect(heard.stopped).toBe(true);
+  });
+
+  /** An answer whose body the test sends a piece at a time. */
+  function dribbling(): { network: Network; send: (bytes: Uint8Array | string) => void; end: () => void; cut: (message: string) => void } {
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({ start(c) { body = c; } });
+    return {
+      network: async () => new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } }),
+      send: (bytes) => body.enqueue(typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes),
+      end: () => body.close(),
+      cut: (message) => body.error(new Error(message))
+    };
+  }
+  const answerTo = (network: Network) => new SupabaseTransport(phone(now() + 3600, network).client).pull('org1', 'L-1', 0, 500).then((r) => r as unknown, (e: unknown) => e);
+
+  it('an answer that keeps coming is not stopped, however slow the link, and reads whole', async () => {
+    // Why: a first download's head is half a megabyte in one answer. At 2 KB a second that is four minutes; stopped
+    // at two, it began again, and the language never opened.
+    const slow = dribbling();
+    const outcome = answerWithin(slow.network as typeof fetch, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/get_snapshot_head').then((r) => r.json() as unknown, (e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(0);
+    slow.send('["sl');
+    for (let i = 0; i < 4; i++) {
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS - 1000);
+      slow.send('o');
+    }
+    // A letter of two bytes, cut between them by the network.
+    const letter = new TextEncoder().encode('w é"]');
+    slow.send(letter.slice(0, 3));
+    await vi.advanceTimersByTimeAsync(1000);
+    slow.send(letter.slice(3));
+    slow.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await outcome).toEqual(['sloooow é']);
+  });
+
+  it('one that stops coming part-way fails in time, counted from what last came', async () => {
+    const slow = dribbling();
+    const outcome = answerTo(slow.network);
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 3; i++) {
+      slow.send('[');
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS - 1000);
+    }
+    expect(lastHeardAt()).toBe(Date.now() - ANSWER_WITHIN_MS + 1000);
+    expect(await Promise.race([outcome, Promise.resolve('waiting')])).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await outcome).toBeInstanceOf(OfflineError);
+  });
+
+  it('one that never ends is stopped all the same', async () => {
+    const slow = dribbling();
+    const outcome = answerTo(slow.network);
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 25; i++) {
+      try { slow.send(' '); } catch { /* stopped: nothing takes it */ }
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    expect(await Promise.race([outcome, Promise.resolve('waiting')])).toBeInstanceOf(OfflineError);
+  });
+
+  it('one the link cut reads as offline, whatever words the platform has for it', async () => {
+    const slow = dribbling();
+    const outcome = answerTo(slow.network);
+    await vi.advanceTimersByTimeAsync(0);
+    slow.send('[');
+    slow.cut('Premature EOF');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await outcome).toBeInstanceOf(OfflineError);
+  });
+
+  it('a request that sends much waits for its answer as long as sending takes on a slow link', async () => {
+    const answer = answerWithin(silent({ stopped: false }) as typeof fetch, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/append_events', { method: 'POST', body: 'x'.repeat(64 * 1024) }).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS + 15_000);
+    expect(await Promise.race([answer, Promise.resolve('waiting')])).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(isStoppedRequest(await answer)).toBe(true);
   });
 
   it('a request that answered in time is not stopped later, and nothing is told', async () => {

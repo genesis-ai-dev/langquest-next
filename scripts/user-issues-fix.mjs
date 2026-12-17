@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { ask as askGate, LOGS_URL, parseArgs as readArgs, post as postGate } from './prod-read.mjs';
 import { EMAIL, ISSUE_PREFIX, LESSON_MAX, PLAN_TEXT } from './watch-model.mjs';
-import { decisionLines, planNext, readsOf, REPAIR_MAX, verdictOf } from './agent-team.mjs';
+import { decisionLines, planNext, readsOf, REPAIR_MAX, TRIES, verdictOf } from './agent-team.mjs';
 import { cut, isObj, ISSUE_ID, LIMITS, lines, linesOf, redact, text, WATCH_SAW } from './user-issues-text.mjs';
 import { SYNC_STATUSES } from './user-issues-linear.mjs';
 
@@ -27,7 +27,7 @@ export const FIX_MAX = 3;
  * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
  * scripts/userIssues.test.ts holds every copied file to it.
  */
-export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay)\.(mjs|d\.mts)$/;
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-(team|run|topics|prompts|codemap|twins)|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay|agent-sandbox|agent-web|fix-team|agent-phones?|agent-linear|phone-change|repo-rules|claude-usage|claude-plan|nightly-report)\.(mjs|d\.mts)$/;
 /**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
@@ -39,7 +39,40 @@ export const FIX_REFUSED = [
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
 ];
-export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000 };
+/**
+ * The empty files Claude Code's own command sandbox leaves where it keeps commands from writing a file that is not
+ * there (.env files, .npmrc, lockfiles, .gitmodules). agent-sandbox.mjs removes those at the top of the folder after
+ * a session; this catches any left in another folder. Only an empty new file of one of these names is such a file.
+ */
+export const SANDBOX_STUB = /^(\.env(\..+)?|\.gitmodules|\.gitconfig|\.npmrc|\.yarnrc|\.yarnrc\.yml|bunfig\.toml|pnpm-lock\.yaml|yarn\.lock|\.bashrc|\.bash_profile|\.zshrc|\.zprofile|\.profile|\.ripgreprc|\.mcp\.json)$/;
+
+/**
+ * Of what Claude changed ({ path, status: A, M, D..., size }), the parts the patch leaves out, so a stray file never
+ * costs the whole fix (LAN-385, 2026-12-14: an empty .env.development the sandbox left made the job refuse a good
+ * fix). `stubs`: the sandbox's empty files, left out with no word. `refused`: a change to a path a fix may never
+ * change (FIX_REFUSED); it never lands, the rest of the fix goes on, and the card says what was left out. A path
+ * that is odd (absolute, `..`, a control character) is not here: fixRefusal still refuses the whole fix for it.
+ */
+export function partsLeftOut(changes) {
+  const stubs = [];
+  const refused = [];
+  for (const c of Array.isArray(changes) ? changes : []) {
+    const path = String(c?.path ?? '');
+    if (!path || path.startsWith('/') || /["\\\x00-\x1f]/.test(path) || path.split('/').includes('..')) continue;
+    if (c.status === 'A' && c.size === 0 && SANDBOX_STUB.test(path.split('/').pop() ?? '')) stubs.push(path);
+    else if (FIX_REFUSED.some((r) => r.test(path))) refused.push(path);
+  }
+  return { stubs, refused };
+}
+
+/** The card's words for the parts left out: by the kind of file, never its path (docs/card-words.md). */
+export function leftOutSaid(refused) {
+  if (!refused.length) return '';
+  const kinds = [...new Set(refused.map(fileKind))];
+  return `The system kept Claude's fix but left out ${refused.length > 1 ? 'some changes' : 'one change'}. ${kinds.map((k) => `Claude changed ${k}.`).join(' ')} Claude may not change such files.`;
+}
+
+export const FIX_LIMITS = { files: 30, bytes: 300_000, summary: 3000, tests: 1000, noFix: 1000, answer: 1000, offer: 300 };
 /** The checks the job with no key ran, as it may say them; anything else is "not run". */
 const CHECK_RESULTS = ['passed', 'failed', 'none'];
 export const REPO = 'genesis-ai-dev/langquest-next';
@@ -63,6 +96,74 @@ export function fixRefusal(paths, bytes) {
   if (paths.length > FIX_LIMITS.files) return `it changes ${paths.length} files, more than ${FIX_LIMITS.files}`;
   if (bytes > FIX_LIMITS.bytes) return `it is ${Math.round(bytes / 1000)} KB, more than ${FIX_LIMITS.bytes / 1000}`;
   return null;
+}
+
+/**
+ * What the card says when the workflow did not keep the fix Claude wrote, for a person who did not watch the run
+ * (docs/card-words.md; Caleb Koster, 2026-12-14: "what sandbox? ... Why is the throwing out of empty files removing
+ * the fix?"). It says that a fix was written, that no pull request came of it, why in a person's words, and what
+ * happens next. The workflow's own words (`refused the draft fix: ...`) stay in the run's log.
+ */
+export function refusalSaid(reason, again = false) {
+  const r = String(reason ?? '').replace(/^refused the draft fix: /, '').trim();
+  const file = /^it changes (\S+), which a draft fix may not$/.exec(r)?.[1];
+  const why = file
+    ? `The fix also changed ${fileKind(file)}. Claude may not change such a file, so the system did not keep any part of the fix.`
+    : /^it changes nothing$/.test(r) ? 'The fix changed no file.'
+    : /^it changes \d+ files/.test(r) ? `The fix changed too many files for one fix (${r.replace(/^it changes /, '')}).`
+    : /^it is \d+ KB/.test(r) ? `The fix was too big for one fix (${r.replace(/^it is /, '')}).`
+    : 'The system did not keep the fix.';
+  const next = again ? 'Claude now writes the fix again by itself, with this reason, in the next 15 minutes.' : 'Send a new message on this card to make Claude write the fix again.';
+  return `Claude wrote a fix, but no pull request was made. ${why} ${next}`;
+}
+
+/**
+ * The card's words for a try whose work the workflow lost after Claude wrote it: the fix job stopped before it saved
+ * the change, or a later step could not save it on GitHub (LAN-385, 2026-12-14: lost three times, and the card said
+ * "a person must decide" and "Claude wrote no answer"). It was not Claude's mistake, and nobody must act.
+ */
+export function lostSaid(again) {
+  return `Claude worked on the fix, but the system lost Claude's work. No pull request was made. Claude did nothing wrong. ${again ? 'Claude now writes the fix again by itself, in the next 15 minutes.' : 'Claude tried 3 times. Send a new message on this card to make Claude try again.'}`;
+}
+
+/** The next step of a try whose work the workflow lost (lostSaid): Claude writes the fix again, up to TRIES tries. */
+export function lostAgainOf(tryNo = 1) {
+  if (tryNo >= TRIES) return null;
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the workflow lost the last fix before it made a pull request.`,
+    steps: 'Write the same change again. The last try was not wrong: a step of the workflow failed after it.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
+/** The fix job's result when it stopped before it saved Claude's change (fixLost): it says so, and names the instructions it took. */
+export const LOST_NOFIX = 'The fix job stopped before it saved Claude\'s change.';
+
+/**
+ * The next step of a fix the workflow did not keep (fixPaths refused it): the watch hands the issue back at its next
+ * run, and the manager writes the fix again with the reason, up to TRIES tries, as for a check that failed (retryOf).
+ * Before, a refused fix waited for an admin's new message (LAN-385, 2026-12-14). Null after the TRIES-th try.
+ */
+export function refusedAgainOf(reason, tryNo = 1) {
+  if (tryNo >= TRIES) return null;
+  const r = String(reason ?? '').replace(/^refused the draft fix: /, '').trim().slice(0, 300);
+  return {
+    do: `Claude writes the fix again (try ${tryNo + 1} of ${TRIES}): the workflow did not keep the last fix, because ${r}.`,
+    steps: 'Change only the files that a fix may change, and keep the fix small. Do not add or change files that the fix does not need.',
+    inHours: 0.25, probeAt: null, reads: []
+  };
+}
+
+/** A file a fix may not change, by what it does for a person: the card names no file (docs/card-words.md). */
+function fileKind(file) {
+  const name = file.split('/').pop() ?? '';
+  if (/^\.env/.test(name)) return 'a settings file of the app';
+  if (file.startsWith('.github/')) return 'a file of the automatic jobs on GitHub';
+  if (/^(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|\.npmrc)$/.test(name)) return 'the list of packages that the app uses';
+  if (/^(\.agents|\.claude|\.hermes)\//.test(file) || /^(AGENTS|CLAUDE)\.md$/.test(file)) return 'the instructions for Claude';
+  if (WATCH_SCRIPTS.test(file)) return 'the programs of Claude\'s own fix team';
+  if (/\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i.test(file)) return 'a picture or a recording';
+  return 'a file that controls how the app is built, tested or released';
 }
 
 /** At most this many changes to an issue in Linear from one instruction, and their words' lengths. */
@@ -106,7 +207,17 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), offer: offerOf(o.offer), ended: o.ended === true };
+}
+
+/**
+ * A change Claude's answer found and did not make (`offer` in fix.json; 2026-12-14): one line, addresses out, cut
+ * to FIX_LIMITS.offer. The card shows "Make this change" under the answer; the admin's tap sends it back as an
+ * instruction (docs/decisions/2026-12-14-claude-chooses-the-steps-for-each-message.md).
+ */
+export function offerOf(raw) {
+  const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
+  return one ? cut(one, FIX_LIMITS.offer).replace(/@/g, ' at ') : null;
 }
 
 /**
@@ -145,13 +256,21 @@ export function choicesOf(raw) {
  */
 export function cardOf(raw) {
   if (!isObj(raw)) return null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw) };
+  const also = cut(redact(text(raw.also)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // How Claude knows the fix works, in plain words (2026-12-15, LAN-378): the card's "Fix · proven" line.
+  const proven = cut(redact(text(raw.proven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // How Claude proved the cause (2026-12-15, LAN-322): the card says "Cause · proven" only with it.
+  const causeProof = cut(redact(text(raw.causeProof)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  // What the fix's test does not prove (LAN-378): the card says "Fix · not proven" with it.
+  const notProven = cut(redact(text(raw.notProven)).replace(/\s+/g, ' ').trim(), LIMITS.line) || null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw), ...(causeProof ? { causeProof } : {}), ...(proven ? { proven } : {}), ...(notProven ? { notProven } : {}), ...(also ? { also } : {}) };
   return card.problem && card.solution ? card : null;
 }
 
 /** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
 export function cardText(card) {
-  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['The fix', card.solution]]
+  return [['Who and where', card.context], ['What is wrong', card.problem], [card.causeProof ? 'The cause (proven)' : 'The cause (not proven yet)', card.known], ['How Claude proved the cause', card.causeProof],
+    ['Also found', card.also], ['The fix', card.solution], ['How Claude knows the fix works', card.proven], ['What the test does not prove', card.notProven]]
     .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
 }
 
@@ -211,6 +330,20 @@ export function noFixComment(reason, run, next = null, now = Date.now()) {
   const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
   return [`**The cause is not proven yet. Claude goes on.** ${reason}`, '', `**Next (at about ${at} UTC):** ${next.do}`, ...(next.steps ? ['', `The plan: ${next.steps}`] : []), '', `The watch for user issues: ${run}`].join('\n');
 }
+/**
+ * What the issue is told when the workflow did not keep Claude's fix (refusalSaid) or lost it (lostSaid): no
+ * "the cause is not proven" (noFixComment), which was not true then. `next` null: Claude tried TRIES times.
+ */
+export function againComment(said, run, next = null, now = Date.now()) {
+  if (!next) return [`**Claude's fix was not kept.** ${said}`, '', `The watch for user issues: ${run}`].join('\n');
+  const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return [`**Claude's fix was not kept. Claude writes it again.** ${said}`, '', `**Next (at about ${at} UTC):** ${next.do}`, '', `The watch for user issues: ${run}`].join('\n');
+}
+/** What the issue is told when a new fix did not pass the gate and Claude writes it again (agent-team.mjs retryOf). */
+export function retryComment(why, run, next, checks, now = Date.now()) {
+  const at = new Date(now + next.inHours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+  return [`**Claude's fix did not pass its checks yet. Claude writes it again.** ${why}`, '', `${said(checks.typecheck, 'Typecheck')}; ${said(checks.tests, 'tests')}.`, '', `**Next (at about ${at} UTC):** ${next.do}`, '', `The watch for user issues: ${run}`].join('\n');
+}
 export function branchComment(branch, run) {
   return [`**Claude wrote a draft fix**, on the branch \`${branch}\`, but GitHub did not let the workflow open its pull request.`, '', `[Open it](https://github.com/${REPO}/compare/main...${branch}?expand=1) as a draft, or turn on Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" (\`npm run github:rules -- --apply\`).`, '', `The watch for user issues: ${run}`].join('\n');
 }
@@ -253,6 +386,21 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
     ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
+}
+
+/**
+ * The record of an answer that proved the cause or the fix and changed nothing: the draft fix that waits (`open`),
+ * or the fix a person already merged (`merged`), with the manager's new card, so the card says what it proved.
+ * Before, such an answer reached only the note: on 2026-12-16 the manager proved LAN-414's merged fix, and its
+ * card still said "not proven". Null when the answer proved nothing (the card stays as it was).
+ */
+export function provedRecord(issue, { open = null, merged = null }, fix = {}, plan = {}, vet = null, pictures = null) {
+  const card = fix?.card;
+  if (fix?.ended || !card || !(card.causeProof || card.proven)) return null;
+  if (merged) return fixRecord(issue, { decision: 'merge', why: `The fix is on main: pull request ${merged} merged.`, pr: merged }, fix, plan, vet, pictures);
+  if (!open) return null;
+  const reason = ['decision', 'not_a_bug'].includes(fix.verdict) ? fix.verdict : 'review';
+  return fixRecord(issue, { decision: 'waits', reason, why: 'The draft fix did not change. It waits for a developer to read it.', pr: open }, fix, plan, vet, pictures);
 }
 
 /**
@@ -370,7 +518,20 @@ export const PRIORITY_NAMES = ['No priority', 'Urgent', 'High', 'Medium', 'Low']
  */
 export function orderToTake(order, fixes) {
   const rows = (Array.isArray(order) ? order : []).filter((o) => isObj(o) && ISSUE_ID.test(text(o.issue)));
-  const take = researchToTake(rows.map((o) => o.issue), fixes);
+  // The strategist's plan (scripts/user-issues-plan.mjs): one issue of a group and one of an area in a run, so two
+  // fixes do not change the same files, and none of a group while another of it is in work (`held`).
+  const groups = new Set(), areas = new Set(), kept = [];
+  // An issue this run takes already (a new one, an admin's instruction) holds its group and area first.
+  for (const o of [...rows.filter((r) => fixes.includes(r.issue)), ...rows.filter((r) => !fixes.includes(r.issue))]) {
+    if (o.held === true) continue;
+    const group = Number.isInteger(o.group) ? o.group : null;
+    const area = typeof o.area === 'string' ? o.area.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() || null : null;
+    if ((group !== null && groups.has(group)) || (area && areas.has(area))) continue;
+    kept.push(o.issue);
+    if (group !== null) groups.add(group);
+    if (area) areas.add(area);
+  }
+  const take = researchToTake(kept, fixes);
   const handed = take.filter((id) => rows.find((o) => o.issue === id)?.from === 'research');
   return { take, handed };
 }
