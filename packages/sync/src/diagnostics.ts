@@ -44,11 +44,15 @@ export const DIAG_SCHEMA = {
    * calls counted once (`CallClock`); the phone's own work meanwhile is not.
    * A repeated non-ok outcome with the same phase and code is recorded at
    * most once an hour; `repeats` counts the syncs of that kind left
-   * unrecorded since its last record.
+   * unrecorded since its last record. `awayMs`: how long the app was off
+   * the screen during the sync (a hidden browser tab, an app in the
+   * background), when the system may slow or stop the app; that time is
+   * left out of `ms` and its parts, so a sync nobody watched does not read
+   * as slow.
    */
   sync: {
     n: ['ms', 'pushNetMs', 'pullNetMs', 'applyMs', 'pushed', 'rejected', 'pulled', 'pages', 'pending', 'offlineMs',
-      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'repeats'],
+      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'repeats', 'awayMs'],
     t: {
       outcome: ['ok', 'offline', 'unrenewed', 'refused', 'too_old', 'error'], error: TOKEN, code: TOKEN,
       phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store', 'fill', 'deliver']
@@ -514,6 +518,9 @@ function placed(where: TallyWhere): { orgId?: string; streamId?: string } {
   return { ...(where.orgId ? { orgId: where.orgId } : {}), ...(where.streamId ? { streamId: where.streamId } : {}) };
 }
 
+/** Spells off the screen kept for `awayMs`: more than a sync's longest run can hold. */
+const MAX_AWAY_SPELLS = 64;
+
 /**
  * The recorder. One per app; the sync client, the transfer workers and the
  * error reporter all write through it.
@@ -527,6 +534,8 @@ export class Diagnostics {
   private writes: Promise<void> = Promise.resolve();
   private droppedSinceTaken = 0;
   private readonly more: Record<string, DiagSpec> = {};
+  /** The latest spells the app was off the screen, oldest first; `to` is null while it still is. */
+  private readonly aways: { from: number; to: number | null }[] = [];
 
   constructor(private readonly opts: DiagnosticsOptions) {
     this.now = opts.now ?? (() => Date.now());
@@ -548,6 +557,30 @@ export class Diagnostics {
 
   get isEnabled(): boolean {
     return this.enabled;
+  }
+
+  /**
+   * The app left the screen (`true`: a hidden browser tab, an app in the
+   * background) or came back (`false`). A browser may slow or freeze a
+   * hidden tab for minutes, and a phone stops a background app, so a sync
+   * that spans the spell was not slow: nobody waited for it (LAN-322).
+   */
+  away(gone: boolean): void {
+    const last = this.aways.at(-1);
+    const isAway = !!last && last.to === null;
+    if (gone === isAway) return;
+    const now = this.now();
+    if (!gone) { last!.to = now; return; }
+    this.aways.push({ from: now, to: null });
+    if (this.aways.length > MAX_AWAY_SPELLS) this.aways.shift();
+  }
+
+  /** Ms the app was off the screen from `since` to now, on this recorder's clock (the sync client's in the app: both `Date.now`). */
+  awayMs(since: number): number {
+    const now = this.now();
+    let ms = 0;
+    for (const spell of this.aways) ms += Math.max(0, Math.min(spell.to ?? now, now) - Math.max(spell.from, since));
+    return ms;
   }
 
   /** Kinds a platform adds beside `DIAG_SCHEMA` (Android's `nearby`); the server's allowlist holds them too. */
