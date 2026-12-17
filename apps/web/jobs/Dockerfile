@@ -12,7 +12,7 @@
 # image that tag named when it was pinned: a tag its publisher moves cannot
 # reach a container that holds the database key. Dependabot (docker, weekly)
 # moves the tag and the digest together.
-FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY dist/ ./

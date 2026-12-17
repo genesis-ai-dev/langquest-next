@@ -27,6 +27,16 @@ import { OfflineError } from './types';
  * unsent work, and another person's on a shared phone, are never among them.
  */
 
+/** Of these, each one's size where `sizeOf` knows it, and is more than nothing. */
+function sizesOf(keys: readonly string[], sizeOf: (key: string) => number | null | undefined): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const k of keys) {
+    const n = sizeOf(k);
+    if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0) out.set(k, n);
+  }
+  return out;
+}
+
 /** The app's half of a nearby file move (the `fetchFile` argument beside `upload` and `download`). The native write arrives with the radios. */
 export interface NearbyFetchFile {
   /** Where a nearby file lands: `<hash>.<format>.nearby.part`, its own name, because a download deletes any `.part` of the same name. Null for a name the store does not make. */
@@ -57,6 +67,8 @@ export interface NearbyStudyLinks {
   lacking(urls: readonly string[], o?: { join?: boolean }): string[];
   /** Where to read one to serve it. */
   serve(url: string): { uri: string; size: number } | null;
+  /** The size of the file here under this address; undefined when it is not here or cannot be read. */
+  sizeOf?(url: string): number | undefined;
   /** Where one lands, or null when it would leave too little room, or overrun the room kept for files no kept passage needs. */
   stage(url: string): { stagingUri: string; maxBytes: number; minFreeBytes: number } | null;
   /** It came: take it under its address, to be fetched again once online. */
@@ -105,6 +117,14 @@ export interface NearbyFilesPlatform {
    */
   sourceAudioWanted?(): ReadonlySet<string>;
   /**
+   * On a newcomer's join, the kinds of library file the person chose to bring (docs/offline-content-plan.md section 7):
+   * `guides` (a guide's pictures and recordings, by hash or by address), `bible-audio` (a source's chapters),
+   * `helps` (a key-word list's audio) and `videos` (a film's phone copy and still picture). A kind it says no to
+   * waits for the person's download list. Absent, the join takes every file of the work it was given, as before
+   * 2026-12-11.
+   */
+  joinIncludes?(): (type: 'guides' | 'bible-audio' | 'helps' | 'videos') => boolean;
+  /**
    * The team guide files this phone's kept passages need, by hash (the app's guide files ahead):
    * asked for before other library files, and the only ones a phone under a cover takes
    * (2026-11-24 review, item 20). Absent, none is known by passage.
@@ -144,7 +164,7 @@ export interface NearbyFilesPort {
   readonly client: Pick<SyncClient, 'getState' | 'passageLines' | 'nearbyMeta' | 'writeNearbyMeta'>;
   readonly plan: Pick<LanguageFiles, 'plan' | 'sizeOf'>;
   /** The passages kept offline: asked of this person, worked in, or chosen. */
-  scope(): Promise<Set<string>>;
+  scope(): Promise<ReadonlySet<string>>;
   /** Level 1 for the scope now: files the server still has that no kept passage needs, largest first. */
   level1(): Promise<{ hash: string; format: string }[]>;
   closed(): boolean;
@@ -667,8 +687,10 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private linksOf(links: NearbyStudyLinks): NonNullable<NonNullable<NearbyFileMoves['reference']>['links']> {
     return {
       held: async (urls) => links.held(urls),
-      lacking: async (urls, o) => links.lacking(urls, o),
+      // On a join, a guide's files by address come only when the person chose guides (`joinIncludes`).
+      lacking: async (urls, o) => (o?.join && this.platform.joinIncludes && !this.platform.joinIncludes()('guides') ? [] : links.lacking(urls, o)),
       serve: async (url) => links.serve(url),
+      ...(links.sizeOf ? { sizes: async (urls: readonly string[]) => sizesOf(urls, (u) => links.sizeOf!(u)) } : {}),
       ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
       ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
     };
@@ -819,20 +841,25 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const guides = this.platform.guideFilesWanted?.() ?? new Set<string>();
           // A new session works out the spare room again.
           this.spareLeft = undefined;
-          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it, and the
-          // work's files as its kept passages' (no spare room), since the app has not yet worked out what they need.
+          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it the person
+          // chose, and the work's files as its kept passages' (no spare room), since the app has not yet worked out what
+          // they need.
           if (o?.join) {
-            const missing = wanted.filter((f) => !present.has(f.hash));
+            // Only the kinds the person chose to bring (2026-12-11): the rest wait for their download's list.
+            const includes = this.platform.joinIncludes?.();
+            const typeOf = (f: LibraryFile) => (f.kind === 'source' ? 'bible-audio' : f.kind === 'words' ? 'helps' : f.kind === 'film' ? 'videos' : 'guides');
+            const missing = wanted.filter((f) => !present.has(f.hash) && (!includes || includes(typeOf(f))));
             this.joinWork = new Set(missing.filter((f) => f.kind !== 'words').map((f) => f.hash));
             return missing;
           }
           this.joinWork = null;
           // A guide's file only when a kept passage of this phone's needs it, on every phone (Carl, 2026-12-09: a phone
           // that keeps one book is not filled with the others' guides); a source's chapter only when one wants it; a
-          // key-word list's audio, which no passage names, within the spare room, and none under a cover, so a search
-          // finds no more than its own work asks for.
+          // key-word list's audio within the spare room, or as a kept passage's file when its download wants it
+          // (2026-12-11), and under a cover only then, so a search finds no more than its own work asks for. A film's
+          // phone copy and still picture (2026-12-11) only when a kept passage's download wants them, as a guide's file.
           const worn = this.platform.worn?.() === true;
-          const takes = (f: LibraryFile) => (f.kind === 'source' ? sources.has(f.hash) : f.kind === 'words' ? !worn : guides.has(f.hash));
+          const takes = (f: LibraryFile) => (f.kind === 'source' ? sources.has(f.hash) : f.kind === 'words' ? !worn || guides.has(f.hash) : guides.has(f.hash));
           const missing = wanted.filter((f) => !present.has(f.hash) && takes(f));
           // What kept passages' guides need first (2026-11-24 review, item 20).
           return [...missing.filter((f) => guides.has(f.hash)), ...missing.filter((f) => !guides.has(f.hash))];
@@ -848,6 +875,8 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const uri = fetchFile.uriOf({ hash: file.hash, format: files.formatOf(file.hash) ?? file.format });
           return uri ? { uri, size: files.sizeOf(file.hash) ?? 0 } : null;
         },
+        // Each held file's size from the language's file index, as `serve` says it (`lib-held-sizes`, 2026-12-16).
+        sizes: async (hashes) => sizesOf(hashes, (h) => files.sizeOf(h)),
         ...(this.platform.studyLinks ? { links: this.linksOf(this.platform.studyLinks) } : {})
       }
     };

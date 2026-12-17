@@ -21,6 +21,7 @@ import { linearIssues } from './linear';
 import { commentsCode, freshReport, tendComments } from './tutorialCommentsModel';
 import type { Suggestion } from './tutorialFeedback';
 import type { Channel } from './tutorialPublisher';
+import { countingFetcher, freshTally, tallyNumbers } from './youtubeUnits';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
@@ -50,8 +51,11 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-const fetcher = (input: string, init?: RequestInit) => fetch(input, init);
-const issues = linear ? linearIssues(fetcher, linear) : null;
+// The units of YouTube's day the run spends, for the dashboard (server/youtubeUnits.ts); Linear's calls are not counted.
+const tally = freshTally();
+const plainFetch = (input: string, init?: RequestInit) => fetch(input, init);
+const fetcher = countingFetcher(plainFetch, tally);
+const issues = linear ? linearIssues(plainFetch, linear) : null;
 const languageName = (code: string) => UI_LANGUAGES.find((l) => l.code === code)?.english ?? code;
 
 let error: unknown;
@@ -66,6 +70,9 @@ try {
     toFile: (limit) => rpc<Suggestion[]>('ops_suggestions_to_file', { p_limit: limit }),
     file: issues ? (title, description) => issues.create(title, description) : null,
     filed: (id, identifier, issueUrl) => rpc<void>('ops_suggestion_filed', { p_id: id, p_issue: identifier, p_url: issueUrl }),
+    toClose: () => rpc<string[]>('ops_problem_issues_to_close', {}),
+    close: issues ? (issue) => issues.close(issue, 'canceled') : null,
+    closed: (issue) => rpc<void>('ops_problem_issue_closed', { p_issue: issue }),
     stopping: () => stopping
   }, report, languageName);
 } catch (e) {
@@ -76,7 +83,7 @@ await record({
   job: 'tutorial_comments', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.read + report.filed === 0 ? 'error'
     : error !== undefined || stopping || report.firstError !== null ? 'partial' : 'ok',
-  n: { channels: report.channels, read: report.read, filed: report.filed, file_failed: report.fileFailed, unfiled: report.unfiled },
+  n: { channels: report.channels, read: report.read, filed: report.filed, file_failed: report.fileFailed, unfiled: report.unfiled, ...tallyNumbers(tally) },
   ...(errorClass ? { errorClass } : {})
 });
 console.log(`comments: ${report.read} new on ${report.channels} channels, ${report.filed} code changes filed in Linear (${report.fileFailed} failed${linear ? '' : `, ${report.unfiled} waiting for LINEAR_API_KEY`}), ${Math.round((Date.now() - started) / 1000)} s`);

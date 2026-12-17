@@ -5,7 +5,7 @@
 // `draftProblems` says, in plain words, what stops it being published.
 // Pure: no React, no storage.
 import {
-  CALLOUT_KINDS, isHash, isLicense, LICENSE_INFO, parseRef, validateDoc, withDeps,
+  CALLOUT_KINDS, isHash, isLicense, LICENSE_INFO, parseRef, validateDoc, withDeps, withoutAddresses,
   type CalloutKind, type MaterialLink, type MediaRef, type StudyDoc, type StudyDoc2
 } from '@langquest-next/core';
 import { licenseText } from '../i18n/coreText';
@@ -154,9 +154,10 @@ export function draftFromDoc(doc: StudyDoc | StudyDoc2, basis: { docHash: string
   // The adapter's own words in the guide (they can change them), so in the language showing.
   return {
     ...base,
-    source: t('guides.draft.adaptedSource', { org: basis.adapt.orgName, source: doc.source }),
+    source: t('guides.draft.adaptedSource', { org: withoutAddresses(basis.adapt.orgName), source: doc.source }),
     license: shareAlike ?? basis.adapt.license,
-    credit: t('guides.draft.adaptedCredit', { credit: creditOfSource(doc), org: basis.adapt.orgName }),
+    // A team's name, never an e-mail address, in a credit others read (LAN-2).
+    credit: t('guides.draft.adaptedCredit', { credit: creditOfSource(doc), org: withoutAddresses(basis.adapt.orgName) }),
     basis: { docHash: basis.docHash, adapted: true, ...(shareAlike ? { shareAlike } : {}), ...(noAdapt ? { noAdapt } : {}) }
   };
 }
@@ -296,7 +297,8 @@ function cleanMedia(m: MediaRef | undefined): MediaRef | undefined {
   if (!m || (!m.url && !m.hash)) return undefined;
   return {
     ...(m.url ? { url: m.url } : {}), ...(m.hash ? { hash: m.hash } : {}), ...(m.lowHash ? { lowHash: m.lowHash } : {}),
-    ...(m.format ? { format: m.format } : {}), ...(m.seconds !== undefined ? { seconds: Math.round(m.seconds) } : {})
+    ...(m.format ? { format: m.format } : {}), ...(m.seconds !== undefined ? { seconds: Math.round(m.seconds) } : {}),
+    ...(m.bytes !== undefined && Number.isInteger(m.bytes) && m.bytes > 0 ? { bytes: m.bytes } : {})
   };
 }
 

@@ -8,6 +8,7 @@ import { addressHash, newDataKey, openWrap, seal, unseal, withWrap, type Random 
 import { signingOutByChoice } from '../session/signOutCause';
 import { reportError } from '../diagnostics/report';
 import { localPersonIs, LOCAL_PERSON_KEY, parseLocalPerson } from '../session/localPersonModel';
+import { holdsPhone } from '../session/identityModel';
 import { findKeysKey } from './nearbySecrets';
 import { secureStorage } from './secureStorage';
 import { SESSION_KEY, supabase } from './supabase';
@@ -370,9 +371,9 @@ export function onUnlocked(listener: (session: Session) => void): () => void {
 export async function restoreSession(actorId: string, key: string, kept: string | null): Promise<boolean> {
   const session = await serial(async () => {
     if (await secureStorage.getItem(SESSION_KEY) !== null) throw new Error('Someone is signed in on this phone.');
-    // Someone let in offline holds this phone: nobody else comes back here until their record goes (docs/nearby-sync-plan.md 14.1, 5).
+    // Someone let in offline holds this phone: nobody else comes back here until their first contact is over (docs/nearby-sync-plan.md 14.1, 5).
     const local = parseLocalPerson(await secureStorage.getItem(LOCAL_PERSON_KEY));
-    if (local && local.stage !== 'asking' && local.profileId !== actorId) throw new Error('Someone let in offline works on this phone.');
+    if (holdsPhone(local) && local.profileId !== actorId) throw new Error('Someone let in offline works on this phone.');
     const raw = savedSession(kept) ? kept : unseal(key, await secureStorage.getItem(sessionFor(actorId)));
     const back = savedSession(raw);
     if (!raw || !back) return null;

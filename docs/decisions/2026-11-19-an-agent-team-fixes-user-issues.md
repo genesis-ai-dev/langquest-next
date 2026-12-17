@@ -94,3 +94,9 @@ an instruction on the card asks to see the change first
 Reason: Caleb wants the fix and the new film with no tap after his
 instruction, and the mode stays `ask` for the fixes the team starts by
 itself.
+
+Amended (2026-12-14, Caleb Koster): the issue manager has a shell, the tests,
+the local stack, the web search, a list of sites and a web researcher, as its
+own Linux user behind a firewall, and 150 minutes; it still holds no key but
+Claude's, and the jobs `check`, `vet` and `open` and the gate are unchanged
+(`docs/decisions/2026-12-14-the-fix-team-works-like-a-coding-thread.md`).

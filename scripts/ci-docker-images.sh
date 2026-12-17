@@ -10,14 +10,16 @@
 #   ci-docker-images.sh prefix       the start of that key, for a cache from an older config
 #   ci-docker-images.sh load         docker load what the cache restored, if anything
 #   ci-docker-images.sh save [jobs]  docker save what this job pulled, for the cache
-#   ci-docker-images.sh warm         pull what wrangler pulls for the job container, with retries
+#   ci-docker-images.sh mirror       send Docker Hub pulls through Google's copy of it (mirror.gcr.io)
+#   ci-docker-images.sh warm         the mirror, then pull what wrangler pulls for the job container, with retries
 #   ci-docker-images.sh layers       build the job container's image as far as its own code, so wrangler's build finds that done
 #
 # Needs node_modules (the Supabase CLI's version names its images). The images
 # are Docker's own file, so a cache holds nothing of ours: no source, no key.
 # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN, when set, sign in to Docker Hub first
 # (an authenticated pull has a much higher limit); without them everything
-# still works, anonymously.
+# still works, anonymously. The repository has neither secret (2026-12-16), so
+# load and warm first point the runner's Docker at mirror.gcr.io (mirror below).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -58,7 +60,51 @@ signin() {
   fi
 }
 
+# Docker Hub turned away every ui-web shard of the merge queue from 2026-12-16 19:38Z ("429 Too Many
+# Requests" from auth.docker.io for node:24.24.0-slim, run 49904410658): a GitHub-hosted runner shares its
+# address, and anonymous pulls are rationed by address. Google's copy of Docker Hub serves the same images
+# without that limit, as on the cloud machines (scripts/cloud-setup.sh). The daemon falls back to Docker Hub
+# for an image the mirror does not have.
+# docker pull reads registry-mirrors again on SIGHUP, but BuildKit (wrangler's build of the job container,
+# and layers below) only when dockerd starts, and it asks the registry for the base image's digest even
+# when the image is here (tried 2026-12-16, Docker 29.9.3, with Docker Hub blocked). So this restarts
+# dockerd, which stops containers: a job runs it before anything starts one (ui-web as its own step).
+# With containers running it only sends SIGHUP, which is enough for pulls.
+has_mirror() { docker info --format '{{json .RegistryConfig.Mirrors}}' 2> /dev/null | grep -q 'mirror\.gcr\.io'; }
+
+mirror() {
+  local sudo= conf=/etc/docker/daemon.json want='{"registry-mirrors": ["https://mirror.gcr.io"]}'
+  [ "$(id -u)" -eq 0 ] || sudo=sudo
+  if has_mirror; then
+    echo "Docker Hub pulls already go through mirror.gcr.io"
+    return 0
+  fi
+  $sudo mkdir -p /etc/docker
+  if $sudo test -s "$conf"; then
+    $sudo cat "$conf" | jq ". + $want" | $sudo tee "$conf.new" > /dev/null
+  else
+    echo "$want" | $sudo tee "$conf.new" > /dev/null
+  fi
+  $sudo mv "$conf.new" "$conf"
+  if [ -z "$(docker ps -q 2> /dev/null)" ] && command -v systemctl > /dev/null && systemctl is-active --quiet docker 2> /dev/null; then
+    $sudo systemctl restart docker
+  else
+    [ -z "$(docker ps -q 2> /dev/null)" ] || echo "::warning::containers are running, so Docker was not restarted: pulls use mirror.gcr.io, builds still ask Docker Hub"
+    $sudo pkill -HUP -x dockerd || true
+  fi
+  for _ in $(seq 1 30); do
+    if has_mirror; then
+      echo "Docker Hub pulls now go through mirror.gcr.io"
+      return 0
+    fi
+    sleep 1
+  done
+  # Not fatal: the pulls still go to Docker Hub, with retries, as before.
+  echo "::warning::Docker did not take mirror.gcr.io as its Docker Hub mirror; pulling from Docker Hub"
+}
+
 load() {
+  mirror
   if [ -s "$archive" ]; then
     zstd -dc "$archive" | docker load
   else
@@ -106,6 +152,7 @@ pull() {
 }
 
 warm() {
+  mirror
   signin
   local base egress
   base="$(base_image)"
@@ -129,8 +176,9 @@ case "${1:-}" in
   key) key "${2:-}" ;;
   prefix) prefix ;;
   load) load ;;
+  mirror) mirror ;;
   save) save "${2:-}" ;;
   warm) warm ;;
   layers) layers ;;
-  *) echo "usage: ci-docker-images.sh key|prefix|load|save|warm|layers" >&2; exit 2 ;;
+  *) echo "usage: ci-docker-images.sh key|prefix|load|save|mirror|warm|layers" >&2; exit 2 ;;
 esac

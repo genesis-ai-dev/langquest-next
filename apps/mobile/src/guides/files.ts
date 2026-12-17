@@ -118,14 +118,18 @@ export async function keepPicked(file: File, kind: PickKind): Promise<MediaRef> 
   if (kind === 'image') {
     // A picture already small and JPEG is its own phone copy.
     const low = format === 'jpg' && file.size < 120_000 ? original : await store.ingestBytes(await lowCopy(file), 'jpg');
-    return { hash: original.hash, lowHash: low.hash, format };
+    // The size of the copy a phone keeps, so a download can say how large the guide's files are (core contentSizes.ts).
+    return { hash: original.hash, lowHash: low.hash, format, ...sized(store.sizeOf(low.hash)) };
   }
   if (kind === 'audio') {
     const seconds = await audioSeconds(file);
-    return { hash: original.hash, format, ...(seconds !== undefined ? { seconds: Math.round(seconds) } : {}) };
+    return { hash: original.hash, format, ...(seconds !== undefined ? { seconds: Math.round(seconds) } : {}), ...sized(file.size) };
   }
-  return { hash: original.hash, format };
+  return { hash: original.hash, format, ...sized(file.size) };
 }
+
+/** A file's size as the document names it: a whole number of bytes above none, or nothing. */
+const sized = (bytes: number | undefined): { bytes?: number } => (bytes !== undefined && Number.isInteger(bytes) && bytes > 0 ? { bytes } : {});
 
 /** The media kind a picked picture becomes in the guide: a map in the map panel, else a photo. */
 export function mediaKindFor(kind: PickKind, panel: 'media' | 'map'): StudyMediaKind {

@@ -36,6 +36,7 @@ import { recordTarget } from '../moderation/reportTargets';
 import { clockMs, questionSource, YES_NO, yesNoLabel, type Stage, type StageId } from './capture';
 import { EarlierPane, VerseDot, VerseDots } from '../helps/reference';
 import { offersFor } from '../sources/model';
+import { creditText, optionCredit } from '../sources/licence';
 import { lift } from '../ui/shadow';
 import { usePassagePlayer } from '../sources/usePassagePlayer';
 import type { Usage } from '../sources/useUsage';
@@ -428,8 +429,9 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
               </HelpRow>
             );
           }) : <Text style={[txt.smMuted, styles.empty]}>{src?.loading || !src ? t('common.loading') : src.textProblem}</Text>}
-          {src && (src.copyright.text || src.copyright.audio) ? (
-            <Text style={txt.xs}>{option.abbreviation}: {src.copyright.text ?? src.copyright.audio}</Text>
+          {src && option.kind !== 'builtin' && creditText(optionCredit(option, src.copyright)) ? (
+            // Who owns the text and who owns the audio, and its licence, in one short line (LAN-2).
+            <Text style={txt.xs}>{t('sources.reader.copyright', { abbr: option.abbreviation, line: creditText(optionCredit(option, src.copyright)) })}</Text>
           ) : null}
         </View>
       ) : !passage.loading ? <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.findUnderMore')}</Text> : null}
