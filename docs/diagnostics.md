@@ -41,9 +41,9 @@ the app ran when it made it (`updateId`, none on the web), and the server
 files the record under that update, else under the delivery's. A record can
 wait on the phone past a restart into another update: a fatal error goes
 out on the next launch, which may run a newer update or a rolled-back one.
-Before 2026-12-12 every record took the update of the delivery that sent
+Before 2026-12-17 every record took the update of the delivery that sent
 it, so crashes and installs by update could name the next update (LAN-425,
-migration `20261212140000_diag_record_update.sql`).
+migration `20261217160100_diag_record_update.sql`).
 
 **Sign-in records on the ops dashboard:** the database gives each `auth`
 record one class (`diag.sign_in_class`, migration
