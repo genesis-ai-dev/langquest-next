@@ -1,5 +1,6 @@
 import type { EventEnvelope } from './events';
 import type { Hlc } from './hlc';
+import { CONTENT_TYPES, contentType, type ContentType, type ContentTypeId } from './contentTypes';
 import type { TimingDoc } from './libraryDocs';
 import type { Register } from './state';
 
@@ -47,6 +48,14 @@ export interface UsedReference {
 export interface ReferenceOrgEvents {
   /** The organization recommends (or stops recommending) one of its library items to every language. Register per item. */
   'v1.ReferenceRecommended': { itemId: string; recommended: boolean };
+  /**
+   * The organization offers a type of reference material to its languages' phones, or stops
+   * (docs/decisions/2026-12-11-reference-material-downloads-by-type-and-each-person-chooses.md):
+   * a type it does not offer is on nobody's download list, whatever a language says. `type`
+   * is a type's id (contentTypes.ts), a plain word so that a type added later needs no new
+   * event. Register per type; none written is offered.
+   */
+  'v1.OrgContentTypeOffered': { type: string; offered: boolean };
 }
 
 export interface ReferenceWorkEvents {
@@ -67,6 +76,13 @@ export interface ReferenceWorkEvents {
    * phone, on until they turn it off. Register.
    */
   'v1.VideoDownloadsSet': { downloads: VideoDownloads };
+  /**
+   * The language offers a type of reference material to its team's phones, or stops: it
+   * narrows what the organization offers (`v1.OrgContentTypeOffered`) and cannot widen it.
+   * Register per type; none written is the type's own start (`languageStartsOn`: every type
+   * but videos), and for videos what `v1.VideoDownloadsSet` said, which this takes the place of.
+   */
+  'v1.ContentTypeOffered': { type: string; offered: boolean };
   /** An admin places an item on one passage by hand, or hides a match there. Register per passage and item. */
   'v1.PassageReferenceLinked': { unitId: string; itemId: string; linked: boolean };
   /** What was in front of the person for a version (`takeId`) or a review (`reviewId`); exactly one of the two. Grow-only. */
@@ -97,6 +113,8 @@ export interface ReferenceState {
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
   /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (no phone downloads them, `videoDownloadsOf`), and in older snapshots. */
   videoDownloads?: Register<VideoDownloads>;
+  /** A type's id -> whether the language offers it (`v1.ContentTypeOffered`); absent until one is set, and in older snapshots. */
+  contentTypes?: Record<string, Register<boolean>>;
 }
 
 export function emptyReferenceState(): ReferenceState {
@@ -131,6 +149,11 @@ export function applyReferenceEvent(state: ReferenceState, e: EventEnvelope): vo
       if (later(state.videoDownloads, e)) state.videoDownloads = { value: p.downloads, hlc: e.hlc, eventId: e.id };
       break;
     }
+    case 'v1.ContentTypeOffered': {
+      const p = e.payload as ReferenceWorkEvents['v1.ContentTypeOffered'];
+      applyContentTypeOffered((state.contentTypes ??= {}), p, e);
+      break;
+    }
     case 'v1.PassageReferenceLinked': {
       const p = e.payload as ReferenceWorkEvents['v1.PassageReferenceLinked'];
       const links = (state.passageLinks[p.unitId] ??= {});
@@ -160,7 +183,65 @@ export function applyOrgRecommendation(recs: Record<string, Register<boolean>>, 
   if (later(recs[p.itemId], e)) recs[p.itemId] = { value: p.recommended, hlc: e.hlc, eventId: e.id };
 }
 
+const own = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
+
+/** One register per type. The id is an own key only: `constructor` is a word a type could be called. */
+function applyContentTypeOffered(types: Record<string, Register<boolean>>, p: { type: string; offered: boolean }, e: EventEnvelope): void {
+  const current = own(types, p.type) ? types[p.type] : undefined;
+  if (later(current, e)) types[p.type] = { value: p.offered, hlc: e.hlc, eventId: e.id };
+}
+
+/** Fold the organization's say on a type into `contentTypes` (OrgState). */
+export function applyOrgContentType(types: Record<string, Register<boolean>>, e: EventEnvelope): void {
+  applyContentTypeOffered(types, e.payload as ReferenceOrgEvents['v1.OrgContentTypeOffered'], e);
+}
+
 // ---- derivations ----------------------------------------------------------------
+
+type TypeSays = Record<string, Register<boolean>> | null | undefined;
+
+/** What was said for a type, or for the type it was split from (contentTypes.ts `from`), nearest first; undefined when nothing was. */
+function saidFor(says: TypeSays, type: ContentType): boolean | undefined {
+  let t: ContentType | null = type;
+  for (let n = 0; t && n < 8; n += 1) {
+    const r = says && own(says, t.id) ? says[t.id] : undefined;
+    if (r && typeof r.value === 'boolean') return r.value;
+    t = t.from === undefined ? null : contentType(t.from);
+  }
+  return undefined;
+}
+
+/** Where a type of reference material stands for a language: the organization's switch, the language's, and whether phones are offered it. */
+export interface ContentTypeSwitch {
+  id: ContentTypeId;
+  /** The organization offers it: on until its admin turns it off. */
+  organization: boolean;
+  /** The language's own switch, whatever the organization says. */
+  language: boolean;
+  /** On a person's download list: only when both are on. The organization limits and a language narrows. */
+  offered: boolean;
+}
+
+/**
+ * Each type's switches for one language, in the list's order
+ * (docs/offline-content-plan.md section 4). `org` is the organization's state, `language` the
+ * language's; either may be missing (a phone that has neither yet), and then says nothing.
+ * For videos, a language that has only the setting this replaces (`v1.VideoDownloadsSet`)
+ * reads `always` and `person` as on and `never` as off.
+ */
+export function contentTypeSwitches(org: { contentTypes?: TypeSays } | null | undefined, language: Pick<ReferenceState, 'contentTypes' | 'videoDownloads'> | null | undefined): ContentTypeSwitch[] {
+  return CONTENT_TYPES.map((type) => {
+    const organization = saidFor(org?.contentTypes, type) ?? true;
+    const before = type.id === 'videos' && language?.videoDownloads ? language.videoDownloads.value !== 'never' : undefined;
+    const lang = saidFor(language?.contentTypes, type) ?? before ?? type.languageStartsOn;
+    return { id: type.id, organization, language: lang, offered: organization && lang };
+  });
+}
+
+/** Is this type on a person's download list for the language? False for a type this build does not know. */
+export function contentTypeOffered(org: { contentTypes?: TypeSays } | null | undefined, language: Pick<ReferenceState, 'contentTypes' | 'videoDownloads'> | null | undefined, id: string): boolean {
+  return contentTypeSwitches(org, language).find((s) => s.id === id)?.offered ?? false;
+}
 
 export type RecommendationSource = 'organization' | 'language';
 

@@ -31,6 +31,17 @@ export function setHelpAudioReporting(to: NonNullable<typeof reporting>): void {
 const noteExpected: typeof NoteExpected = (where, error, code) => reporting?.noteExpected(where, error, code);
 const timedTransfer: typeof TimedTransfer = (dir, where, run) => reporting ? reporting.timedTransfer(dir, where, run) : run({});
 
+/**
+ * How help asks the Worker for a language's list. The app hands in its fetch held to the time limit
+ * (`limitedFetch`, shell/wiring.ts), which help mode, below src/server, cannot import. The list is
+ * kept for the run, so with a bare fetch one on a dead connection never came, and help said nothing
+ * in that language until a restart.
+ */
+let ask: (input: string) => Promise<Response> = (input) => fetch(input);
+export function setHelpAudioFetch(to: (input: string) => Promise<Response>): void {
+  ask = to;
+}
+
 const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || (Platform.OS === 'web' ? '' : null);
 
 /** The file name of a line's recording: the first 16 hex digits of SHA-256 over "<language>\n<words>". */
@@ -60,13 +71,16 @@ function recorded(language: string): Promise<Set<string>> {
       const key = `help-audio:${language}`; // i18n-ignore: storage key
       if (apiUrl !== null) {
         try {
-          const res = await fetch(`${apiUrl}/api/help-audio/${language}/index.json`);
+          const res = await ask(`${apiUrl}/api/help-audio/${language}/index.json`);
           if (res.ok) {
             const body = (await res.json()) as { lines?: unknown };
             const lines = Array.isArray(body.lines) ? body.lines.filter((h): h is string => typeof h === 'string') : [];
             await AsyncStorage.setItem(key, JSON.stringify(lines));
             return new Set(lines);
           }
+          // Read, so its limit ends now and is not counted later as a request that got no answer:
+          // a language nobody has recorded answers 404.
+          await res.text().catch(() => undefined);
         } catch (e) {
           noteExpected('help audio list', e);
         }

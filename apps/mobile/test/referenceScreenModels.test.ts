@@ -11,7 +11,7 @@ import type { LanguoidHit } from '../src/org/languoidModel';
 import { activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, KIND_FILTERS } from '../src/reference/guidesModel';
 import type { Reach } from '../src/reference/coverage';
 import {
-  addableHelps, addableLine, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, helpPreview, offeredAmong, ownGuideItem,
+  addableHelps, addableLine, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, helpPreview, noGuideLine, offeredAmong, ownGuideItem,
   passageLinkSpec, refIcon, studySteps, templateVersification, visibleNotes, whyLabel, writtenHelps
 } from '../src/reference/passagesModel';
 import { bookTimingLine, failReason, jobView, publicationLine, timedBookCount, timingsOffer } from '../src/reference/timingsModel';
@@ -360,6 +360,32 @@ describe('the helps on one passage', () => {
   it('finds no own guide when something here already has a study', () => {
     expect(ownGuideItem({ org: null, state, helps: helps([reach('g', 'guide')]), unitId: 'u', rows: [], get: () => null, reads: 'eng' })).toBeNull();
     expect(ownGuideItem({ org: null, state, helps: helps([]), unitId: 'u', rows: [], get: () => null, reads: 'eng' })).toBeNull();
+  });
+
+  it('says where a guide card would be that the guide language the team chose has none here (LAN-383)', () => {
+    let n = 0;
+    const ev = (streamId: string, type: string, payload: unknown) =>
+      ({ id: `g${++n}`, orgId: 'o', streamId, actorId: 'a', deviceId: 'd', hlc: `${String(n).padStart(15, '0')}:000000:d`, type, payload }) as AnyEvent;
+    const fia = (language: string, ref: string) => ({
+      format: 'collection@1', title: 'FIA study guides', description: '', language, pattern: 'FIA', versification: H('e'),
+      entries: [{ ref, title: 'A passage', doc: H('d') }], deps: []
+    }) as unknown as LibraryDoc;
+    const docs: Record<string, LibraryDoc> = { [H('a')]: fia('swa', 'LUK 1:1-4'), [H('b')]: fia('eng', 'EXO 1:1-7') };
+    const get = (h: string | null | undefined) => docs[h ?? ''] ?? null;
+    const org = foldOrg(['swa', 'eng'].flatMap((l) => [
+      ev('_org', 'v1.LibraryItemDefined', { itemId: `fia-${l}`, kind: 'material', name: `FIA (${l})`, description: '' }),
+      ev('_org', 'v1.LibraryVersionPublished', { itemId: `fia-${l}`, kind: 'material', docHash: H(l === 'swa' ? 'a' : 'b') })
+    ]));
+    // The team chose Swahili FIA (decision 84), so English FIA, which has Exodus, is left out.
+    const chose = foldLanguage([ev('L1', 'v1.ReferenceSet', { itemId: 'fia-swa', state: 'recommended' }), ev('L1', 'v1.ReferenceSet', { itemId: 'fia-eng', state: 'hidden' })]);
+    const exodus = { org, state: chose, unitId: 'EXO.1.1-7', get };
+    expect(noGuideLine({ ...exodus, helps: helps([]), ownGuide: null })).toBe('No FIA guide in Swahili for this passage');
+    // A guide shows here, or one from the organization's own library does: no line.
+    expect(noGuideLine({ ...exodus, helps: helps([reach('fia-swa', 'guide')]), ownGuide: null })).toBeNull();
+    expect(noGuideLine({ ...exodus, helps: helps([]), ownGuide: 'ours' })).toBeNull();
+    // No guide language chosen, or its document not here yet: no line either.
+    expect(noGuideLine({ ...exodus, state, helps: helps([]), ownGuide: null })).toBeNull();
+    expect(noGuideLine({ ...exodus, get: () => null, helps: helps([]), ownGuide: null })).toBeNull();
   });
 
   it('maps each guide to its study, skipping other kinds and unloaded items', () => {

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { File, UploadType } from 'expo-file-system';
+import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
 import type { BlobStore } from '../sync/blobs';
 import { hashOf, mimeOf, type StoredFile } from '../storage/storedFile';
@@ -76,6 +76,65 @@ export async function streamUrl(orgId: string, streamId: string, ref: StoredFile
   return url;
 }
 
+/** Files an iPhone fetched whole to play (`wholeFileUri`), by hash; the oldest go past HEARD_KEEP_BYTES. */
+const HEARD_DIR = Platform.OS === 'web' ? null : new Directory(Paths.cache, 'heard');
+const HEARD_KEEP_BYTES = 50 * 1024 * 1024;
+/** A fetch under way, so the part a run plays next and a tap on it share one request. */
+const fetching = new Map<string, Promise<string>>();
+
+/**
+ * A file the server has, fetched whole in one request with the person's own
+ * token and kept in the phone's cache, for an iPhone to play (LAN-323).
+ * Given a link, an iPhone's player reads a file in four or more requests,
+ * one after another (two bytes, then a read it drops, then the rest), and
+ * each waits for the server: streamed parts waited 5 and 7 seconds for
+ * sound, where a phone with Android waits under 1.5. Not kept as the
+ * language's file (it is outside what this phone keeps offline): the cache
+ * keeps it for the next play, and the phone may clear it. Tallied as a
+ * `stream` transfer of its bytes.
+ */
+export function wholeFileUri(orgId: string, streamId: string, ref: StoredFile): Promise<string> {
+  if (!HEARD_DIR) return streamUrl(orgId, streamId, ref);
+  const dir = HEARD_DIR;
+  const file = new File(dir, `${ref.hash}.${ref.format}`);
+  if (file.exists) return Promise.resolve(file.uri);
+  const going = fetching.get(ref.hash);
+  if (going) return going;
+  const job = timedTransfer('down', { orgId, streamId, src: 'stream' }, async (timings) => {
+    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+    const staged = new File(dir, `${ref.hash}.${ref.format}.part`);
+    if (staged.exists) staged.delete();
+    const started = Date.now();
+    await File.downloadFileAsync(`${api()}/api/blobs/${objectPath(orgId, streamId, ref)}`, staged, { headers: { Authorization: `Bearer ${await tokenOf(supabase)}` } });
+    timings.fetchMs = Date.now() - started;
+    const bytes = await staged.bytes();
+    const actual = await hashOf(bytes);
+    timings.verifyMs = Date.now() - started - timings.fetchMs;
+    if (actual !== ref.hash) {
+      staged.delete();
+      throw new Error(`hash mismatch for ${ref.hash}: got ${actual}`);
+    }
+    if (file.exists) staged.delete(); else staged.move(file);
+    trimHeard(dir, file);
+    return { bytes: bytes.byteLength, uri: file.uri };
+  }).then((got) => got.uri).finally(() => fetching.delete(ref.hash));
+  fetching.set(ref.hash, job);
+  return job;
+}
+
+/** The oldest whole files go while they come to more than HEARD_KEEP_BYTES; `added` stays. */
+function trimHeard(dir: Directory, added: File): void {
+  const files = dir.list().filter((f): f is File => f instanceof File && !f.name.endsWith('.part'));
+  let total = files.reduce((n, f) => n + (f.size ?? 0), 0);
+  if (total <= HEARD_KEEP_BYTES) return;
+  for (const f of files.sort((a, b) => (a.lastModified ?? 0) - (b.lastModified ?? 0))) {
+    if (total <= HEARD_KEEP_BYTES * 0.8) break;
+    if (f.uri === added.uri) continue;
+    total -= f.size ?? 0;
+    try { f.delete(); } catch { /* a file playing now goes next time */ }
+  }
+}
+
 /**
  * A link to read a file the server has, valid for ten minutes. The Worker asks the database whether
  * this person may read it. Held to the time limit (`limitedFetch`), so a link that never comes
@@ -85,7 +144,11 @@ async function signedUrl(orgId: string, streamId: string, ref: StoredFile): Prom
   const res = await limitedFetch(`${api()}/api/blob-urls/${objectPath(orgId, streamId, ref)}`, {
     headers: { Authorization: `Bearer ${await tokenOf(supabase)}` }
   });
-  if (!res.ok) throw new Error(`No link to the file (${res.status})`);
+  if (!res.ok) {
+    // Read, so its limit ends now and is not counted later as a request that got no answer.
+    await res.text().catch(() => undefined);
+    throw new Error(`No link to the file (${res.status})`);
+  }
   return `${api()}${((await res.json()) as { path: string }).path}`;
 }
 
@@ -146,7 +209,11 @@ async function uploadFromWeb(url: string, headers: Record<string, string>, ref: 
  */
 async function downloadOnWeb(url: string, headers: Record<string, string>, ref: StoredFile, store: BlobStore, timings: TransferTimings, lap: () => number): Promise<void> {
   const res = await limitedFetch(url, { headers });
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  if (!res.ok) {
+    // Read, so its limit ends now and is not counted later as a request that got no answer.
+    await res.text().catch(() => undefined);
+    throw new Error(`Download failed (${res.status})`);
+  }
   const bytes = new Uint8Array(await res.arrayBuffer());
   timings.fetchMs = lap();
   const actual = await hashOf(bytes);

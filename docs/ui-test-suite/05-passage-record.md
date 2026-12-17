@@ -1633,3 +1633,24 @@ Expected:
 Added (2026-12-11): docs/decisions/2026-12-11-a-new-version-may-go-to-any-check-again.md.
 
 Resets: none (a spare passage).
+
+### PASS-072 Ask someone to record from the Record step
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. Open an unstarted Luke passage nobody was asked to record.
+2. Tap "Ask someone" on the Record step.
+3. Pick KEPT ("Kept Person"). Tap "Ask Kept".
+
+Expected:
+- Step 1: the Record step shows "Ask someone" under its words, with an
+  empty face, as each check under "Then the team" shows its people.
+- Step 2: "Ask someone to record" opens.
+- Step 3: the app returns to the path. The Record step's line shows Kept
+  Person's face and name, and a tap on it opens "Ask someone to record"
+  again.
+- VIEW, who may not ask, does not see the line (unit test).
+
+Added (2026-12-16): docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md.
+
+Resets: none (a spare passage).

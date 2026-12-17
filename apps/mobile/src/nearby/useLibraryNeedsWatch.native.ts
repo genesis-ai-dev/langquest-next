@@ -24,7 +24,7 @@ export function useLibraryNeedsWatch(ctx: Ctx): void {
     const timer = setTimeout(() => {
       const counted = keptOfflineMap(audio);
       const workedOut = new Set([...counted].filter(([, u]) => u.reason && !u.studyUnknown && !u.refUnknown).map(([unitId]) => unitId));
-      void libraryNeedsOf(counted.keys()).then((needs) => nearbyLibraryNeedsAre(needs, workedOut)).catch((e: unknown) => noteExpected('nearby: library needs', e));
+      void libraryNeedsOf(counted.keys()).then((needs) => nearbyLibraryNeedsAre(needs.keys, workedOut, needs.parts)).catch((e: unknown) => noteExpected('nearby: library needs', e));
     }, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [audio, files]);

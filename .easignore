@@ -17,11 +17,60 @@ apps/mobile/android/
 supabase/.branches/
 supabase/.temp/
 
+# Everything else every .gitignore names, since .easignore replaces them: what a
+# laptop holds besides the source. The Worker's local state alone
+# (apps/web/.wrangler) made a carried build's upload 4.3 GB on 2026-12-16, over
+# EAS's 2 GB, and the UI tests' results (e2e/results) are as large again.
+# scripts/easUpload.test.ts holds every .gitignore line to a line here.
+.wrangler/
+e2e/results/
+e2e/fixtures/*.wav
+e2e/**/*.local.ts
+e2e/**/*.local.config.ts
+.vitest/
+.glance/
+.screenshots/
+/.preview/
+.stryker-tmp/
+stryker.log
+/reports/
+.listening-demo/
+/.old-sync/
+eval/key-terms/*/
+.cc-writes/
+.DS_Store
+apps/invite-email/worker-configuration.d.ts
+apps/web/.wrangler.dev.jsonc
+apps/admin/.wrangler.dev.jsonc
+apps/mobile/**/.expo/
+apps/mobile/**/web-build/
+apps/mobile/**/dist-sourcemaps/
+apps/mobile/**/expo-env.d.ts
+apps/mobile/**/.kotlin/
+apps/mobile/**/*.orig.*
+apps/mobile/**/.metro-health-check*
+apps/mobile/**/npm-debug.*
+apps/mobile/**/yarn-debug.*
+apps/mobile/**/yarn-error.*
+apps/mobile/modules/*/android/.cxx/
+apps/mobile/modules/*/ios/**/.build/
+apps/mobile/modules/*/ios/**/.swiftpm/
+apps/mobile/modules/*/ios/**/Package.resolved
+
 # .easignore replaces .gitignore for uploads, so secrets are listed again.
 # Builds get their variables from EAS environments (npm run env:eas -- push <env>),
 # not from these files; Expo would otherwise read the encrypted values.
 .env*
 !.env.example
+.dev.vars
+.dev.vars.*
+apps/mobile/credentials.json
+*.p12
+*.p8
+*.jks
+*.key
+*.pem
+*.mobileprovision
 
 # npm-style packing drops lockfiles by default; EAS runs `npm ci` at the
 # monorepo root, so the lockfile must be in the archive.

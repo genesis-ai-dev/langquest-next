@@ -55,10 +55,10 @@ describe('what a load asks the Worker for', async () => {
     };
     const results: Record<string, unknown> = {};
     const nothing = () => {};
-    const load = new Function('api', 'results', 'show', '$', 'refreshCharts', 'rlineLoad', 'rlineRedraw', 'renderStart', 'attention',
+    const load = new Function('api', 'results', 'show', '$', 'refreshCharts', 'rlineLoad', 'ilLoad', 'rlineRedraw', 'renderStart', 'attention',
       'takeNavHist', 'takeResolves', 'takeQuestions', 'takeMine', 'Date',
       `let loading = false, loadAgain = false, glanceData = null, fixData = null;\n${script}\nreturn load;`)(
-      answer, results, (id: string, s: unknown) => { results[id] = s; }, () => ({}), nothing, nothing, nothing, nothing, nothing,
+      answer, results, (id: string, s: unknown) => { results[id] = s; }, () => ({}), nothing, nothing, nothing, nothing, nothing, nothing,
       nothing, nothing, nothing, nothing, Object.assign(function () { return { toLocaleTimeString: () => '' }; }, { now, parse: Date.parse })) as (fresh: boolean) => Promise<void>;
     return async (fresh = false) => { calls.length = 0; await load(fresh); return calls.map((c) => c.replace('/ops/api/', '')); };
   }

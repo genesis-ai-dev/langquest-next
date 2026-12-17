@@ -37,3 +37,12 @@ are worth.
 - **The database checks a topic name's shape, not a list.** The Worker keeps
   the list, so a later topic needs no migration
   (`20261211170000_research_topic_names.sql`).
+
+Amended (2026-12-15, Caleb Koster): Caleb asked that the agents' rules and
+tools reach every agent. The twins team, which has no web, now reads
+production as agent_reader and Linear (queries only) through the same relay
+and Linear read as the fix team, so it proves with counts that a place
+touches people. The job stops both reads before the topic teams start: they
+read the open web, and no session with the open web reads production
+(`docs/production-reads.md`, "Reads while Claude runs"). The topic teams keep
+the facts the job reads for them before they start.

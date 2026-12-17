@@ -21,7 +21,7 @@ for attempt in 1 2 3 4; do
   "$@" 2>&1 | tee "$log"
   status="${PIPESTATUS[0]}"
   [ "$status" -eq 0 ] && exit 0
-  if [ "$attempt" -lt 4 ] && grep -qiE 'toomanyrequests|rate exceeded|data limit exceeded|TLS handshake timeout|unexpected EOF|connection reset by peer|address already in use' "$log"; then
+  if [ "$attempt" -lt 4 ] && grep -qiE 'toomanyrequests|too many requests|rate exceeded|data limit exceeded|TLS handshake timeout|unexpected EOF|connection reset by peer|address already in use' "$log"; then
     wait=$((15 * 2 ** attempt))
     echo "::warning::a registry refused or dropped a pull, or a port was taken (attempt $attempt of 4); trying again in ${wait}s: $*"
     # A failed supabase start can leave containers behind.

@@ -243,20 +243,20 @@ export function sessionOf(text) {
 
 /** The Linear issue of a recommended item: Claude's words about the code and public pages, nothing a person wrote. */
 export function teamItemDescription(item, run) {
+  // The people first: who it touches and what they would see or lose; the code last (docs/card-words.md,
+  // "Start from the people"; Caleb Koster, 2026-12-14).
   return [
-    `Found by the research team's scout for **${BEATS[item.beat]?.title ?? 'research'}** (docs/research-team.md).`,
-    '',
-    `**What:** ${item.found}`,
-    '',
-    `**Why:** ${item.why}`,
-    ...(item.package ? ['', `**Package:** \`${item.package}\`${item.from ? ` ${item.from}` : ''}${item.to ? ` → ${item.to}` : ''}`] : []),
+    `**What it means for people:** ${item.why}`,
     ...(item.deadline ? ['', `**Date that matters:** ${item.deadline}`] : []),
-    ...(item.places.length || item.links.length ? ['', '**Evidence:**', ...item.places.map((p) => `- \`${p}\``), ...item.links.map((l) => `- ${l}`)] : []),
     ...(item.ask ? ['', `**Your choice:** ${item.ask.why}`, ...item.ask.choices.map((c, n) => `${n + 1}. ${c.label}${c.then ? `: ${c.then}` : ''}`), '', 'Choose on the ops dashboard (Research), or tell Claude there.'] : []),
     '',
     `**Recommended:** ${item.action === 'fix' ? 'the fix team writes the change. Its rule decides whether it merges without a person or waits for a developer.' : 'the fix team looks at it first. When the repair needs your choice, its card asks you.'}`,
     '',
-    `[The run that found it](${run})`
+    `**What Claude found in the code:** ${item.found}`,
+    ...(item.package ? ['', `**Package:** \`${item.package}\`${item.from ? ` ${item.from}` : ''}${item.to ? ` → ${item.to}` : ''}`] : []),
+    ...(item.places.length || item.links.length ? ['', '**Evidence:**', ...item.places.map((p) => `- \`${p}\``), ...item.links.map((l) => `- ${l}`)] : []),
+    '',
+    `Found by the research team's scout for **${BEATS[item.beat]?.title ?? 'research'}** (docs/research-team.md). [The run that found it](${run})`
   ].join('\n');
 }
 

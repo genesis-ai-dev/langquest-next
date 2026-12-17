@@ -116,7 +116,10 @@ export function localServer(): Server {
   if (!env['EXPO_PUBLIC_SUPABASE_URL'] || !env['EXPO_PUBLIC_SUPABASE_ANON_KEY'] || !env['SUPABASE_SERVICE_ROLE_KEY']) {
     let out = '';
     try {
-      out = execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      // The fix team's machine (scripts/agent-sandbox.mjs) has no Docker; the stack's status waits in a file.
+      const file = env['SUPABASE_STATUS_FILE'];
+      out = file ? readFileSync(file, 'utf8')
+        : execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     } catch {
       throw new Error('The local Supabase is not running (npm run db:start).');
     }

@@ -3,6 +3,7 @@ import type { BlobRef } from '@langquest-next/core';
 import type { BlobStore } from './blobs';
 import type { RateMeter } from './rate';
 import type { TransferTimings } from '../diagnostics/diagnostics';
+import { keepSaves } from '../storage/savesBeforeRestart';
 
 /** What the phone brings to a language session: its store, files, transport and the app's own measuring. */
 export interface LanguagePlatform {
@@ -105,6 +106,8 @@ export async function openLanguage(
   const stops: (() => void)[] = [];
   const close = () => { for (const stop of stops) stop(); session.close(); };
   try {
+    // The app's own restarts wait for this language's writes, including those queued just before it closed (LAN-458).
+    stops.push(keepSaves(session.client));
     input.onOpen(session, files);
     const publish = () => input.onChange(session);
     stops.push(session.subscribe(publish));
