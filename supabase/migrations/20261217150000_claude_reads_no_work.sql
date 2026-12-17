@@ -2,7 +2,7 @@
 -- (docs/decisions/2026-12-16-claude-reads-no-work-of-people.md, LAN-427;
 -- docs/production-reads.md, "The two logins").
 --
--- An admin of the team chose on 2026-12-16 that Claude and the agents may
+-- Caleb Koster chose on 2026-12-16 that Claude and the agents may
 -- not read what people make or contribute in an organization: what they
 -- typed in their work, and the server's copies of it. Both read-only logins
 -- (claude_reader for cloud threads, agent_reader for the agent teams) keep

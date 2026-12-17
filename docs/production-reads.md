@@ -44,12 +44,12 @@ Migration `20261124223000_agent_reader_all_but_personal.sql` makes it so.
 
 Neither login reads people's work: what a translator, reviewer or admin
 typed or made in an organization, only feedback and diagnostics, as the
-privacy policy's section 4 says (an admin's choice on 2026-12-16, LAN-427;
+privacy policy's section 4 says (Caleb Koster's choice on 2026-12-16, LAN-427;
 `docs/decisions/2026-12-16-claude-reads-no-work-of-people.md`). Closed to
 both: `public.events.payload`, `snapshot_units.json`,
 `snapshot_units_staged.json`, `snapshot_chunks.piece`, `snapshots.state`,
 `passage_lines.json`, `join_requests.message` and `content_reports.details`
-(migration `20261216190000_claude_reads_no_work.sql`). The ids, types,
+(migration `20261217150000_claude_reads_no_work.sql`). The ids, types,
 actors, sequence numbers, times and counts of those rows stay readable. A
 new table that holds work revokes that column from both logins in its own
 migration, and the smoke test fails on a readable column named `payload`,

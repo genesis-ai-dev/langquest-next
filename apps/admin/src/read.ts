@@ -17,7 +17,7 @@ import { plainConnection } from './db';
  *   claude_reader reads but personal data, and feedback through the views
  *   of `masked` (migration 20261124223000). No key is stored in GitHub.
  * Neither reads people's work, only feedback and diagnostics (migration
- * 20261216190000, docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
+ * 20261217150000, docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
  *
  * The database holds both logins to reading (migration
  * 20261121194800_claude_readers.sql): neither has a grant to write. This

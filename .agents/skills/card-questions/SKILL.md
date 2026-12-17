@@ -64,8 +64,8 @@ day ...". Files and lines come last.
    there duplicates", read the real path (for files: `packages/sync`,
    `apps/web/worker/blobs.ts`, `apps/mobile/src`), and name the file and line.
 3. Check facts in production yourself, in this run, with the read gate, as
-   agent_reader: every table but personal data, and what people typed in
-   the views of schema `masked` (docs/production-reads.md).
+   agent_reader: every table but personal data and people's work, and
+   feedback in the views of schema `masked` (docs/production-reads.md).
    A relay that the job starts before you passes each read on.
    `node /home/runner/work/_temp/ask/prod-read.mjs "select ..."`
    Read a log the same way:

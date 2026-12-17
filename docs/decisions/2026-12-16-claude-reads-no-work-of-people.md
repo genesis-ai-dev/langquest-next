@@ -1,20 +1,20 @@
 # Claude reads no work of people in production, only feedback and diagnostics
 
-Date: 2026-12-16 · By: the admin who answered LAN-427 on the ops dashboard · Status: accepted
+Date: 2026-12-16 · By: Caleb Koster · Status: accepted
 
 Reason: Claude's research found (LAN-427) that the agent teams read what
 translators typed in their work (notes, review comments, names typed in
 them) through `masked.events`, while the privacy policy's section 4 and the
 Play answer say that Claude reads diagnostics and feedback. The card gave
-three ways: tell people more, let Claude read less, or wait. An admin chose
-on the card (2026-12-16) that Claude and any agent the team uses may not
+three ways: tell people more, let Claude read less, or wait. Caleb Koster
+chose on the card (2026-12-16) that Claude and any agent the team uses may not
 read people's creative or contributive work, only feedback and
 diagnostics, which should be all that a diagnosis needs. Supersedes in part
 `docs/decisions/2026-11-24-agents-read-everything-but-personal-data.md`:
 its line was personal data; the line is now people's work too, and for
 both read-only logins, because cloud threads are Claude as well.
 
-Chosen (migration `20261216190000_claude_reads_no_work.sql`,
+Chosen (migration `20261217150000_claude_reads_no_work.sql`,
 `docs/production-reads.md`):
 - **Neither claude_reader nor agent_reader reads the content of work**: an
   event's payload, the server's folded copies of a language (snapshot rows,
