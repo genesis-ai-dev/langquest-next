@@ -16,7 +16,7 @@ import { termsInText } from '../recording/workspaceModel';
 import { bestGuide } from '../study/guideMatch';
 import type { IconName } from '../ui/kit';
 import { coverage, type Reach, type ReachWhy } from './coverage';
-import { chosenOnly } from './guideSets';
+import { chosenGuideLanguage, chosenOnly, noGuideInLine } from './guideSets';
 import { docLanguage, languagesLine } from './languages';
 import { refKindLabel, sourceFacts, sourceSummary, type RefKind } from './model';
 import { offeredGuideSources } from './offered';
@@ -142,6 +142,18 @@ export function ownGuideItem(c: { org: OrgState | null; state: LanguageState; he
   const hit = bestGuide({ unitId: c.unitId, range: c.helps.range, versification: c.helps.versification }, [own], c.get, c.reads);
   const item = hit ? c.rows.find((r) => r.kind === 'guide' && r.it.current === hit.source.hash) : undefined;
   return item ? item.it.itemId : null;
+}
+
+/**
+ * With no guide here, where the team chose a guide set's languages: the line
+ * the passage's path shows, "No FIA guide in Swahili for this passage"
+ * (LAN-383). `chosenOnly` leaves the set's other languages out, so What helps
+ * says why it has no guide card. Null when a guide shows, or none was chosen.
+ */
+export function noGuideLine(c: { org: OrgState | null; state: LanguageState; helps: Helps; ownGuide: string | null; unitId: string; get: Get }): string | null {
+  if (c.ownGuide || c.helps.here.some((r) => r.kind === 'guide')) return null;
+  const o = offeredGuideSources(c.org?.library ?? {}, c.org?.recommendations, c.state, c.unitId);
+  return noGuideInLine(chosenGuideLanguage(o.recommended, (h) => c.get(h)));
 }
 
 /** Each guide's study for this passage (a collection's entry), by item id, to show its first step. */

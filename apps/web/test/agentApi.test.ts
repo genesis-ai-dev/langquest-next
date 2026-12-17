@@ -5,7 +5,7 @@ import { AgentOrg, SLOW_READ_MS, V2_RECHECK_MS } from '../worker/agent/org';
 import { WebhookDispatcher } from '../worker/agent/dispatch';
 import type { JobRun } from '../../../server/jobRuns';
 import { RETRY_AT_MS, signature } from '../worker/agent/webhooks';
-import { referenceOf } from '../worker/agent/view';
+import { LINK_MAX_REVIEWS, referenceOf } from '../worker/agent/view';
 import { partVersesOf } from '../worker/agent/reviewNotes';
 import { hashSecret } from '../worker/agent/tokens';
 import { sniffVoiceNote } from '../worker/agent/voice';
@@ -901,6 +901,24 @@ describe('review links', () => {
       expect((await call('PUT', `/api/v1/links/${code}/voice-note`, undefined, undefined, m4a(`clip-${i}`))).status).toBe(200);
     }
     expect((await call('PUT', `/api/v1/links/${code}/voice-note`, undefined, undefined, m4a('one-more'))).status).toBe(429);
+  });
+
+  it('takes as many voice clips in its whole life as the answers it takes, however the hours are spread', async () => {
+    const { call, advance, store } = setup();
+    const code = codeOf((await share(call, { counts: false })).body.url);
+    for (let i = 0; i < LINK_MAX_REVIEWS; i += 1) {
+      // A new hour every 100 clips, so only the link's whole-life count can stop it.
+      if (i > 0 && i % 100 === 0) advance(60 * 60 * 1000 + 1);
+      expect((await call('PUT', `/api/v1/links/${code}/voice-note`, undefined, undefined, m4a(`life-${i}`))).status).toBe(200);
+    }
+    advance(60 * 60 * 1000 + 1);
+    const over = await call('PUT', `/api/v1/links/${code}/voice-note`, undefined, undefined, m4a('one-too-many'));
+    expect(over.status).toBe(429);
+    expect(over.body).toMatchObject({ code: 'full' });
+    // Bytes that are no voice note do not use up the link's clips.
+    const other = codeOf((await share(call, { counts: false })).body.url);
+    expect((await call('PUT', `/api/v1/links/${other}/voice-note`, undefined, undefined, new Uint8Array(64))).status).toBe(415);
+    expect(store.links[1]!.voiceNotes).toBe(0);
   });
 
   it('takes a voice note phones can play, and nothing else', () => {

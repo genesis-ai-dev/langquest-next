@@ -6,8 +6,10 @@ import { deliverPushes, expoErrorCode, pushFailureClass, pushRunCounts, UNAUTHOR
  * and what it records. `recordFails` stands for a database where
  * record_notification_pushes does not exist yet.
  */
-function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean }) {
+function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens: Record<string, string[]>; recordFails?: boolean; badges?: Record<string, number> | null }) {
   const recorded: unknown[] = [];
+  // Each phone's number on its app icon (next_push_badge); null stands for a database without it yet.
+  const badges = o.badges === undefined ? {} as Record<string, number> : o.badges;
   const updates: { values: Record<string, unknown>; id: unknown }[] = [];
   const query = (table: string) => {
     const q: Record<string, unknown> = {};
@@ -36,8 +38,14 @@ function fakeService(o: { claimed: { id: string; profile_id: string }[]; tokens:
   };
   const service = {
     from: query,
-    rpc: async (name: string, args: { p_results?: unknown }) => {
+    rpc: async (name: string, args: { p_results?: unknown; p_token?: string }) => {
       if (name === 'claim_notification_pushes') return { data: o.claimed, error: null };
+      if (name === 'next_push_badge') {
+        if (!badges) return { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } };
+        const token = String(args.p_token);
+        badges[token] = (badges[token] ?? 0) + 1;
+        return { data: badges[token], error: null };
+      }
       if (name === 'record_notification_pushes') {
         if (o.recordFails) return { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } };
         recorded.push(...(args.p_results as unknown[]));
@@ -74,6 +82,29 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
       return to === 'ta' ? Response.json({ data: { status: 'ok', id: 't1' } }) : new Response('no', { status: 400 });
     });
     expect(updates).toEqual([{ values: { pushed_at: expect.any(String), push_lease_until: null }, id: 'n1' }]);
+  });
+});
+
+describe('an alert carries the number for the app icon (2026-12-16)', () => {
+  const sent = (bodies: Record<string, unknown>[]) => async (_url: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return Response.json({ data: { status: 'ok', id: `ticket-${bodies.length}` } });
+  };
+
+  it('is one more than the phone\'s bell, for each phone of the person', async () => {
+    const { service } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }, { id: 'n2', profile_id: 'a' }], tokens: { a: ['phone', 'tablet'] }, badges: { phone: 2 } });
+    const bodies: Record<string, unknown>[] = [];
+    await deliverPushes(service, sent(bodies));
+    expect(bodies.map((b) => [b['to'], b['badge']])).toEqual([['phone', 3], ['tablet', 1], ['phone', 4], ['tablet', 2]]);
+  });
+
+  it('goes without a number while the database has none, as before', async () => {
+    const { service } = fakeService({ claimed: [{ id: 'n1', profile_id: 'a' }], tokens: { a: ['phone'] }, badges: null });
+    const bodies: Record<string, unknown>[] = [];
+    const counts = await deliverPushes(service, sent(bodies));
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty('badge');
+    expect(counts).toMatchObject({ sent: 1, failed: 0 });
   });
 });
 
@@ -187,6 +218,8 @@ function pushStore(phones: Record<string, string[]>) {
     from,
     rpc: async (name: string, args: { p_results: { id: string; error: string | null }[] }) => {
       if (name === 'claim_notification_pushes') return { data: claimed, error: null };
+      // A database without the app icon's number yet: alerts go without it.
+      if (name === 'next_push_badge') return { data: null, error: { message: 'Could not find the function', code: 'PGRST202' } };
       recorded.push(...args.p_results);
       return { data: 1, error: null };
     }

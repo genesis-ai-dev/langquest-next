@@ -40,6 +40,7 @@ import { RLINE_CSS, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { IL_CSS, IL_LOGIC, IL_SCRIPT } from './pageIssueLine';
+import { FLOW_CSS, FLOW_LOGIC, FLOW_SCRIPT } from './pageFlow';
 import { LN_CSS, LN_LOGIC, LN_SCRIPT } from './pageLine';
 import { RSL_CSS, RSL_LOGIC, RSL_SCRIPT } from './pageLineResearch';
 import { VL_CSS, VL_LOGIC, VL_SCRIPT } from './pageLineVideos';
@@ -53,7 +54,7 @@ export const CSS_PARTS: readonly string[] = [
   BASE_CSS,
   SHELL_CSS, START_CSS, OVERVIEW_CSS, SYSMAP_CSS, FIX_CSS, RESOLVE_CSS, ISSUE_CSS, MERGE_CHECK_CSS, REPORT_CSS, RESEARCH_CSS, ROADMAP_CSS,
   CARD_CSS, HOLD_CSS, SUMMARY_CSS, BLOCKS_CSS, UPLOADS_CSS, WIDTH_CSS, LISTS_CSS, CODE_CSS, METERS_CSS, VIDEO_CSS, HOVER_CSS, REF_CSS,
-  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS,
+  SEND_CSS, STEPS_CSS, LIVE_CSS, ASK_CSS, MINE_CSS, LOADING_CSS, RLINE_CSS, RLERR_CSS, IL_CSS, FLOW_CSS,
   LN_CSS, RSL_CSS, VL_CSS, UL_CSS, YT_CSS
 ];
 
@@ -95,6 +96,8 @@ export const SCRIPT_PARTS: readonly string[] = [
   ISSUE_LOGIC, ISSUE_SCRIPT, REPORT_LOGIC, REPORT_SCRIPT,
   heading('the User issues page\'s timeline, and an issue\'s card over it (pageIssueLine.ts)'),
   IL_LOGIC, IL_SCRIPT,
+  heading('the agents\' lanes on a user issue\'s card, with each step\'s tokens (pageFlow.ts)'),
+  FLOW_LOGIC, FLOW_SCRIPT,
   heading('one timeline for the Research, Tutorial videos and Uploads pages, and a card over it (pageLine.ts and each page\'s pageLine*.ts)'),
   LN_LOGIC, LN_SCRIPT, RSL_LOGIC, RSL_SCRIPT, VL_LOGIC, VL_SCRIPT, UL_LOGIC, UL_SCRIPT,
   heading('the Tutorial videos page\'s tab YouTube use: what Google allows each day and what went up (pageYouTubeUse.ts)'),
