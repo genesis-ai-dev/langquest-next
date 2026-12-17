@@ -3,7 +3,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { foldLanguage, emptyLanguageState, ORG_STREAM, type AnyEvent } from '@langquest-next/core';
+import { BLOB_WAITS_MS } from '@langquest-next/sync/server';
 import { allEvents, writeExport, type ExportDeps } from '../../../server/orgExportJob';
+import { exportUploads } from '../../../server/orgExportUpload';
 import { Parts, ZipWriter } from '../../../server/orgExportZip';
 import { exportKey, handleOrgExports, KEEP_MS, LINK_MS, type ExportBucket, type ExportDeps as DoorDeps, type ExportRow, type ExportStore } from '../worker/orgExports';
 import { fixture, NOW } from '../../../packages/sync/test/orgExportFixture';
@@ -154,7 +156,7 @@ function door(over: Partial<DoorDeps> = {}) {
       method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
       ...(body === undefined ? {} : { body: body instanceof Uint8Array ? body : JSON.stringify(body) })
     }), deps);
-  return { call, rows, objects, uploads, tick: (ms: number) => { clock += ms; } };
+  return { call, rows, objects, uploads, tick: (ms: number) => { clock += ms; }, answer: (r: Request) => handleOrgExports(r, deps) };
 }
 
 describe('the export door', () => {
@@ -231,5 +233,67 @@ describe('the export door', () => {
     const list = (await (await d.call('GET', `/api/orgs/${ORG}/exports`, 'admin')).json()) as { exports: ExportRow[] };
     expect(list.exports[0]!.status).toBe('expired');
     expect(d.objects.size).toBe(0);
+  });
+});
+
+// ---- the job's upload through the door ----------------------------------------------
+
+describe('the job\'s upload steps (LAN-345: one failure that passes ended a whole export)', () => {
+  /** An export the job is making, its upload steps as the job sends them, and the waits they took. */
+  async function running(...script: ('door' | 'lost' | Response | Error)[]) {
+    const d = door();
+    await d.call('POST', `/api/orgs/${ORG}/exports`, 'admin');
+    const id = [...d.rows.keys()][0]!;
+    d.rows.get(id)!.status = 'running';
+    const sent: string[] = [];
+    // Each request takes the next reply: the door's own answer, the door's work with its answer lost
+    // on the way back, or a failure before the door; once the script ends, the door answers.
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      sent.push(new URL(url).searchParams.get('action')!);
+      const next = script.shift() ?? 'door';
+      if (next instanceof Error) throw next;
+      if (next instanceof Response) return next;
+      const res = await d.answer(new Request(url, init));
+      if (next === 'lost') throw new TypeError('fetch failed');
+      return res;
+    });
+    const waited: number[] = [];
+    const step = exportUploads('https://next.example/', SERVICE, { wait: async (ms) => { waited.push(ms); } });
+    return { d, id, sent, waited, step };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks create, a part and complete again after a failure that passes, and the zip is whole', async () => {
+    const r = await running(
+      new Response('{"error":"Files are not available just now."}', { status: 503 }), 'door',
+      new Response('error code: 1101', { status: 500 }), new TypeError('fetch failed'), 'lost', 'door',
+      new Response('busy', { status: 502 }), 'door'
+    );
+    const { uploadId } = (await (await r.step(r.id, 'action=create')).json()) as { uploadId: string };
+    const part = (await (await r.step(r.id, `action=part&n=1&uploadId=${uploadId}`, { body: new Uint8Array(5) })).json()) as { etag: string };
+    const done = (await (await r.step(r.id, `action=complete&uploadId=${uploadId}`, {
+      body: JSON.stringify([{ partNumber: 1, etag: part.etag }]), headers: { 'content-type': 'application/json' }
+    })).json()) as { size: number };
+    expect(done.size).toBe(10);
+    expect(r.sent).toEqual(['create', 'create', 'part', 'part', 'part', 'part', 'complete', 'complete']);
+    // The part whose answer was lost reached R2, and the same part number was sent again in its place.
+    expect(r.d.uploads).toEqual([`create ${exportKey(ORG, r.id)}`, 'part 1 5', 'part 1 5', 'complete 1']);
+    expect(r.waited).toEqual([BLOB_WAITS_MS[0], BLOB_WAITS_MS[0], BLOB_WAITS_MS[1], BLOB_WAITS_MS[2], BLOB_WAITS_MS[0]]);
+  });
+
+  it('is not asked again when the door refuses it, and an abort is asked once', async () => {
+    const r = await running(new Response('{"error":"That export is not running."}', { status: 409 }), new Response('down', { status: 502 }));
+    await expect(r.step(r.id, 'action=part&n=1&uploadId=u1', { body: new Uint8Array(5) })).rejects.toThrow('export upload action=part (409)');
+    await expect(r.step(r.id, 'action=abort&uploadId=u1')).rejects.toThrow('export upload action=abort (502): down');
+    expect(r.sent).toEqual(['part', 'abort']);
+    expect(r.waited).toEqual([]);
+  });
+
+  it('fails after about three minutes when the failure does not pass', async () => {
+    const r = await running(...Array.from({ length: BLOB_WAITS_MS.length + 1 }, () => new Response('down', { status: 502 })));
+    await expect(r.step(r.id, 'action=part&n=1&uploadId=u1', { body: new Uint8Array(5) })).rejects.toThrow('export upload action=part (502): down');
+    expect(r.sent).toHaveLength(BLOB_WAITS_MS.length + 1);
+    expect(r.waited).toEqual([...BLOB_WAITS_MS]);
+    expect(r.d.uploads).toEqual([]);
   });
 });

@@ -481,13 +481,14 @@ describe('the cards', () => {
     expect(logic.fixSaid(record({ decision: 'waits', reason: 'instruction', why: 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.' }), false).decision)
       .toEqual(['Claude wrote the fix that was asked for. It waits for a yes from the person who asked.', '']);
     expect(logic.fixSaid(none, false)).toEqual({ decision: ['The cause is not proven yet.', 'The cause is not proven.'], reasons: [], manager: 'sonnet, medium effort' });
-    // With a plan to prove the cause, Claude acts next, not a developer; after 10 tries it goes on once a day.
+    // With a plan to prove the cause, Claude acts next, not a developer; after 3 tries Claude stops, and the card waits on a
+    // person or a new fact (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
     const plan = { next: 'Run a probe of the sync.', steps: '1. Probe. 2. Fix.', nextAt: '2000-01-01T00:00:00Z', tries: 2, at: '2000-01-01T00:00:00Z' };
     expect(logic.issueWay(issue(), [], null, { ...none, plan })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause', level: 'claude', at: 3 });
-    expect(logic.issueWay(issue(), [], null, { ...none, plan: { ...plan, tries: 10 } })).toMatchObject({ tab: 'nofix', pill: 'Claude proves the cause' });
-    expect(logic.planSaid(plan, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude does it at the next run of the watch · try 2 · each 2 hours or more', steps: '1. Probe. 2. Fix.' });
+    expect(logic.issueWay(issue(), [], null, { ...none, plan: { ...plan, tries: 3 } })).toMatchObject({ tab: 'you', pill: 'Waits on you' });
+    expect(logic.planSaid(plan, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude does it at the next run of the watch · try 2 of 3 · each 2 hours or more', steps: '1. Probe. 2. Fix.' });
     expect(logic.planSaid({ ...plan, nextAt: '2001-01-01T05:00:00Z' }, Date.parse('2001-01-01T00:00:00Z'))?.when).toMatch(/^Claude does it at about /);
-    expect(logic.planSaid({ ...plan, tries: 10 }, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude does it at the next run of the watch · try 10 · once a day from now on', steps: '1. Probe. 2. Fix.' });
+    expect(logic.planSaid({ ...plan, tries: 3 }, Date.parse('2001-01-01T00:00:00Z'))).toEqual({ next: 'Run a probe of the sync.', when: 'Claude stopped after 3 tries. Claude tries again when the problem comes back, when a merge may change it, or when you send an instruction.', steps: '1. Probe. 2. Fix.' });
 
     draw.fixes({ state: 'ok', data: { prs: open } });
     const html = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record() }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
@@ -575,7 +576,7 @@ describe('the cards', () => {
     expect(waits).toContain('<b>The cause is not proven yet.</b> The cause is not proven.');
     const going = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': { ...none, plan: { next: 'Run a probe of the sync.', steps: '1. Probe.', nextAt: '2000-01-01T00:00:00Z', tries: 1, at: '2000-01-01T00:00:00Z' } } }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(going).toContain('<span class="ipill claude">Claude proves the cause</span>');
-    expect(going).toContain('<p class="inext"><b>Next:</b> Run a probe of the sync.<br><small class="muted">Claude does it at the next run of the watch · try 1 · each 2 hours or more</small></p>');
+    expect(going).toContain('<p class="inext"><b>Next:</b> Run a probe of the sync.<br><small class="muted">Claude does it at the next run of the watch · try 1 of 3 · each 2 hours or more</small></p>');
     expect(going).not.toContain('A developer decides');
     // Before the database keeps records, a card is as it was.
     expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toMatch(/What Claude did|data-shot/);

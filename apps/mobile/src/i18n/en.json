@@ -881,6 +881,7 @@
       "emailUnavailable": "This invite can no longer be sent. Make a new one.",
       "emailRetry": "The invite could not be sent. Try again.",
       "emailRefused": "This address cannot get email. Check it, or share the code or link.",
+      "emailTooMany": "You sent many invite emails today. Share the code or link, or try again tomorrow.",
       "byEmailHelp": "Sends the invite to their email address instead of showing a code.",
       "byNameHelp": "Makes a code with a name on it, for one person or a group."
     },

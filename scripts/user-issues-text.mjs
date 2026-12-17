@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { TEAM_KEY } from './linear-client.mjs';
 import { ADDRESSES, DIAGRAM, FOUND_LABEL, isClosedState, ISSUE_PREFIX, KEY } from './watch-model.mjs';
 import { planOf } from './agent-team.mjs';
+import { lastVerdict } from './nightly-report.mjs';
 
 /** How much of what Claude writes goes on; the rest is cut. */
 export const LIMITS = { title: 100, summary: 4000, cause: 6000, comment: 3000, note: 300, keys: 20, line: 300 };
@@ -348,13 +349,28 @@ export function agentFamily(issue) {
  * its own (`<family>:<issue>`), filed under its own issue, so the fix team takes it as it takes any other issue: once,
  * in the order. The oldest first, at most AGENT_ISSUES_MAX.
  */
-export function agentIssuesToAdd(linear, known) {
+export function agentIssuesToAdd(linear, known, now = Date.now()) {
   const named = new Set((Array.isArray(known) ? known : []).map((k) => k?.issue));
   return (Array.isArray(linear) ? linear : [])
     .filter((i) => i && ISSUE_ID.test(i.identifier ?? '') && agentFamily(i) && !named.has(i.identifier)
-      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType) && !WORKED.includes(i.state))
+      && !isClosedState(i.state) && !['completed', 'canceled'].includes(i.stateType) && !WORKED.includes(i.state)
+      && (agentFamily(i) !== 'nightly' || failedTwice(i, now)))
     .sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || a.identifier.localeCompare(b.identifier))
     .slice(0, AGENT_ISSUES_MAX);
+}
+
+/**
+ * A nightly failure waits for the next night before the fix team takes it (docs/decisions/2026-12-17-prove-once-before-the-merge.md):
+ * the next run is the test run again, at no cost of Claude. The issue's comments say how it went since it was
+ * opened (scripts/nightly-report.mjs: a failure that stays adds nothing, a turn is a comment). Taken when the
+ * issue is older than a night and its last turn is not "passed"; a flow that passed the next night failed for the
+ * test or the machine, not the app, and stays with the nightly tests.
+ */
+export const NIGHTLY_WAIT_MS = 20 * 3600_000;
+export function failedTwice(issue, now = Date.now()) {
+  const at = Date.parse(issue?.createdAt ?? '');
+  if (!Number.isFinite(at) || now - at < NIGHTLY_WAIT_MS) return false;
+  return lastVerdict(Array.isArray(issue?.comments) ? issue.comments.filter((c) => typeof c === 'string') : []) !== 'passed';
 }
 
 /**

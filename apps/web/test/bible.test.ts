@@ -1,5 +1,5 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, rowsOfTiming, versesOf, type BibleDeps, type OwnTimings, type DbpFileset, type ResponseCache } from '../worker/bible';
 import { RequestTally, timeRequest } from '../worker/requestTally';
 import { routeRows, workerAlerts } from '../../admin/src/sources/ops';
 
@@ -143,14 +143,14 @@ class MemoryCache implements ResponseCache {
 /** Every body any test saw, to check none names the key. */
 const seen: string[] = [];
 
-function setup(opts: { key?: string | undefined; cache?: MemoryCache } = {}) {
+function setup(opts: { key?: string | undefined; cache?: MemoryCache; ownTimings?: OwnTimings } = {}) {
   const up = bibleBrain();
   const cache = opts.cache ?? new MemoryCache();
   const deps: ApiDeps = {
     profileOf: async (t) => (t === 'good' ? 'p1' : null),
     orgsOf: async () => [],
     reports: async () => null,
-    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW }
+    bible: { key: 'key' in opts ? opts.key : KEY, fetch: up.fetch, cache, now: () => NOW, ...(opts.ownTimings ? { ownTimings: opts.ownTimings } : {}) }
   };
   const call = async (path: string, token: string | null = 'good', init: { origin?: string; method?: string } = {}) => {
     const headers: Record<string, string> = {};
@@ -378,6 +378,34 @@ describe('the Bible routes', () => {
     expect((await call('/api/bible/timestamps/ENGESVO1DA/GEN/1')).body).toEqual({ rows: [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 8.76 }, { verse: 2, seconds: 9.96 }] });
     expect((await call('/api/bible/timestamps/ENGBERO1DA/GEN/1')).status).toBe(404);
     expect((await call('/api/bible/timestamps/NOPE/GEN/1')).status).toBe(404);
+  });
+
+  it('answers our own timings in FCBH\'s shape when FCBH has none, and says a Bible we timed has timings', async () => {
+    const asked: string[] = [];
+    const ownTimings: OwnTimings = {
+      chapter: async (fs, book, ch) => {
+        asked.push(`${fs} ${book} ${ch}`);
+        return fs === 'ENGWEBN2DA' && book === 'MAT' && ch === 1
+          ? { introEndMs: 1500, segments: [{ verseStart: 1, startMs: 1500 }, { verseStart: 2, startMs: 7250 }, { verseStart: 4, startMs: 12_000 }] }
+          : null;
+      },
+      filesets: async () => ['ENGESVN1DA']
+    };
+    const { call } = setup({ ownTimings });
+    // FCBH's own come first, and ours are not asked for.
+    expect((await call('/api/bible/timestamps/ENGESVO1DA/GEN/1')).body.rows).toHaveLength(3);
+    expect(asked).toEqual([]);
+    expect((await call('/api/bible/timestamps/ENGWEBN2DA/MAT/1')).body).toEqual({ rows: [{ verse: 0, seconds: 0 }, { verse: 1, seconds: 1.5 }, { verse: 2, seconds: 7.25 }, { verse: 4, seconds: 12 }] });
+    expect((await call('/api/bible/timestamps/NOPE/GEN/1')).status).toBe(404);
+    expect(asked).toEqual(['ENGWEBN2DA MAT 1', 'NOPE GEN 1']);
+    const esv = (await call('/api/bible/bibles?lang=eng')).body.bibles.find((b: { bibleId: string }) => b.bibleId === 'ENGESV');
+    expect(esv.timestamps).toEqual({ OT: true, NT: true });
+  });
+
+  it('turns a timing@1 into verse starts, and nothing into none', () => {
+    expect(rowsOfTiming(null)).toBeNull();
+    expect(rowsOfTiming({ segments: [] })).toBeNull();
+    expect(rowsOfTiming({ segments: [{ verseStart: 1, startMs: 999.6 }] })).toEqual([{ verse: 0, seconds: 0 }, { verse: 1, seconds: 1 }]);
   });
 
   it('caches under its own URLs without the token: a day for text, a few hours for audio, and probes /download once per fileset', async () => {

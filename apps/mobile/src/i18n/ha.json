@@ -881,6 +881,7 @@
       "emailUnavailable": "Ba za a iya aika wannan gayyata yanzu ba. Ku yi sabuwa.",
       "emailRetry": "An kasa aika gayyatar. Ku sake gwadawa.",
       "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku raba lambar ko mahaɗin.",
+      "emailTooMany": "Kun aika imel ɗin gayyata da yawa yau. Ku raba lambar ko mahaɗin, ko ku sake gwadawa gobe.",
       "byEmailHelp": "Yana aika gayyatar zuwa adireshin imel ɗinsu maimakon nuna lamba.",
       "byNameHelp": "Yana yin lamba mai suna a kanta, don mutum ɗaya ko rukuni."
     },
