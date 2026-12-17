@@ -65,7 +65,7 @@ export const KINDS = {
   'job-failures': { part: 'jobs', title: 'A server job fails often', recheck: JOB_WINDOW },
   'job-partial': { part: 'jobs', title: 'A server job does only part of its work', recheck: JOB_WINDOW },
   'push-delivery-low': { part: 'jobs', title: 'Push delivery sends few of its notifications', recheck: JOB_WINDOW },
-  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE },
+  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE, unread: true },
   'job-over-limit': { part: 'container', title: 'A server job ran past its time limit', recheck: LIVE },
   'pg-cron-failed': { part: 'cron', title: 'A database job failed', recheck: DAY },
   'push-waiting': { part: 'push', title: 'Notifications wait to be pushed', recheck: { everyMin: 5 } },
