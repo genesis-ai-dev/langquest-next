@@ -100,15 +100,17 @@ do $$ declare v jsonb; begin
 end $$;
 reset role;
 -- A video whose last version went up less than 7 days ago waits while another waits (decision 180, amended
--- 2026-12-16): Spanish's first version goes before English's new one, whose old one went up today; English goes
--- first again once its last upload is 7 days old. Undone at the end, so the rest of the smoke sees what was.
+-- 2026-12-16 and 2026-12-17): Spanish's first version goes before English's new one, whose old one went up today,
+-- and still goes first once English's last upload is 7 days old. Undone at the end, so the rest of the smoke sees
+-- what was.
 do $$ declare v jsonb; begin
   perform public.ops_tutorials_approve(jsonb_build_array(jsonb_build_array('record-a-passage', 'es', repeat('b', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert jsonb_array_length(v) = 2 and v->0->>'language' = 'es' and v->1->>'language' = 'en', 'Spanish first, English replaced today waits: %', v;
+  -- A video with nothing up goes first even before a new version of one up 7 days ago or more (amended 2026-12-17).
   update ops.tutorial_videos set published_at = now() - interval '8 days' where youtube_id = 'dQw4w9WgXcQ';
   v := public.ops_tutorials_due(10);
-  assert v->0->>'language' = 'en' and v->1->>'language' = 'es', 'English first again after 7 days: %', v;
+  assert v->0->>'language' = 'es' and v->1->>'language' = 'en', format('the missing Spanish video still first: %s', v);
   raise exception 'undo-rested';
 exception when raise_exception then
   if sqlerrm <> 'undo-rested' then raise; end if;
