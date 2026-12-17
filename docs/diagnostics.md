@@ -109,7 +109,7 @@ under GDPR-style rules it is still personal data. What keeps it proportionate:
   deleted account's records said;
 - readable only by the `diag_reader` role and the database owner, never by
   the app's API roles;
-- the person can turn it off in Settings › App › Send diagnostics
+- the person can turn it off on Me › This device › Send diagnostics
   (`setDiagnosticsEnabled(false)` in `apps/mobile/src/diagnostics/diagnostics.ts`),
   which stops recording and sending and deletes what is waiting. The choice
   is kept on the phone (`diag:off`) and survives a restart.
