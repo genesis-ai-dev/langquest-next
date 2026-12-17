@@ -12,7 +12,7 @@ requires-python = ">=3.9"
 # removed APIs (we no longer use forced_align, but keep the pin until 2.9+ is tested).
 dependencies = [
     "numpy>=1.24,<3",
-    "torch==2.8.0",
+    "torch==2.13.0",
     "torchaudio==2.8.0",
 ]
 
