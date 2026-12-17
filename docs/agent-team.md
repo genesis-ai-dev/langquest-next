@@ -162,6 +162,13 @@ it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
 when its checks pass.
 
+An instruction can ask only for proof: "prove the cause and the fix". When
+the manager proves either and changes nothing, its card (with `causeProof`
+and `proven`) still goes to the issue's record, with the draft fix that
+waits, or with the pull request a person already merged (`provedRecord` in
+`scripts/user-issues-fix.mjs`). Before 2026-12-16 such a proof reached only
+the answer, and the card still said "not proven".
+
 An instruction can also change the issue in Linear: its status, priority
 or title, a comment, or the issue it duplicates. The manager decides from
 what the admin means, with no list of words, and writes the changes in

@@ -16,6 +16,9 @@
 // or, when there is no reading, a message that starts "No reading:".
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+// A static import: a dynamic one inside main() waits for this file's own top-level await, which
+// waits for main(), since claude-usage.mjs imports readingOf from here (exit 13, unsettled await).
+import { annotation as usageNote, messagesOf, recordOf } from './claude-usage.mjs';
 
 /** Pinned, as claude-code-action pins its own: a new release cannot change what this reads without a pull request. */
 export const CLAUDE_CODE = '@anthropic-ai/claude-code@2.1.325';
@@ -111,7 +114,6 @@ async function main() {
   const { reading, why, out } = await readPlan();
   // Its own few tokens too, as every Claude session of the agents notes them (scripts/claude-usage.mjs).
   if (out) {
-    const { annotation: usageNote, messagesOf, recordOf } = await import('./claude-usage.mjs');
     const used = recordOf({ agent: 'plan reading', messages: messagesOf(out) });
     if (used.tokens != null) console.log(usageNote(used));
   }
