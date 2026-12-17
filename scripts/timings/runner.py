@@ -110,6 +110,13 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
     done = sum(1 for b, chs in plan for c in chs if f"{b} {c}" in saved)
     passed = failed = 0
     errors: List[str] = []
+    absent: List[str] = []  # chapters the book list names and Bible Brain does not hold (404): not an error
+
+    def tally() -> str:
+        line = f"{passed} passed, {failed} failed the check, {len(errors)} errors"
+        if absent:
+            line += f", {len(absent)} not at the source ({', '.join(absent[:10])})"
+        return line
     batch: List[dict] = []
 
     def flush(note: str) -> None:
@@ -145,7 +152,8 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
                     done += len(chapters)
                     missing = True
                     break
-                errors.append(f"{book} {ch}: {e}")
+                absent.append(f"{book} {ch}")
+                log(f"{job['audio_fileset']} {book} {ch}: not at the source ({e})")
                 done += 1
                 continue
             except (AlignError, dbp.BibleBrainError, ValueError, RuntimeError) as e:
@@ -159,13 +167,14 @@ def run_job(job: dict, door: Door, client: dbp.BibleBrain, deadline: float) -> b
             log(f"{job['audio_fileset']} {book} {ch}: {doc['source']} {'ok' if ok else 'FAIL'} "
                 f"{doc['audio']['durationMs'] / 1000:.0f}s audio in {time.time() - t0:.0f}s")
             if len(batch) >= SAVE_EVERY:
-                flush(f"{book} {ch}: {passed} passed, {failed} failed the check, {len(errors)} errors")
+                flush(f"{book} {ch}: {tally()}")
         if missing:
             log(f"{job['audio_fileset']}: no {book}")
-    flush(f"done: {passed} passed, {failed} failed the check, {len(errors)} errors")
+    flush(f"done: {tally()}")
     error = None
     if passed + failed == 0 and not saved:
-        error = "no chapter could be timed" + (f" ({errors[0]})" if errors else "")
+        first = errors[0] if errors else f"{absent[0]}: not at the source" if absent else ""
+        error = "no chapter could be timed" + (f" ({first})" if first else "")
     elif errors:
         error = f"{len(errors)} chapters failed: " + "; ".join(errors[:10])
     door.call("finish", {"job": job_id, "error": error})
