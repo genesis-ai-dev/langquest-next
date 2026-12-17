@@ -67,7 +67,7 @@ describe('GitHub Actions workflows', () => {
     // claude-sessions.yml, each hour, holds only the GITHUB_TOKEN: it reads the
     // "Claude usage" notes of the agents' jobs and keeps them through the
     // Worker's /api/claude-sessions by its OIDC token; a late or dropped run is
-    // read by the next one (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+    // read by the next one (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     const scheduled = workflows.filter((w) => /^\s+schedule:\s*$/m.test(w.text)).map((w) => w.f).sort();
     expect(scheduled).toEqual(['card-questions.yml', 'claude-plan.yml', 'claude-sessions.yml', 'guardrails.yml', 'linear-sync.yml', 'phone-tests.yml', 'release-branches.yml', 'timings.yml', 'tutorial-review.yml', 'tutorials.yml', 'user-issues.yml', 'video-copies.yml']);
   });

@@ -4,7 +4,7 @@ import type { Env } from '../env';
 
 /**
  * One issue's flow through the agents, for the lanes on its card (pageFlow.ts,
- * docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md): every kept step, the research item that
+ * docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md): every kept step, the research item that
  * found it, its after-merge checks, the times of the instructions sent from its card, and the Claude sessions that
  * worked on it with their tokens, from diag.ops_issue_flow() as diag_reader. Facts, times and numbers; no words of a
  * person. Read only when an admin opens the lanes on a card.

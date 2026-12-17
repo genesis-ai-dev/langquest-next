@@ -1,5 +1,5 @@
 /**
- * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md):
+ * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
  * one lane for each agent and for the people and machines that hand work to them, each step a box from left to
  * right in the order it happened, an arrow from each box to the next with what passes, and on each box of a Claude
  * agent the tokens its session used. Caleb Koster, 2026-12-17: "for each and every issue, I should be able to look at

@@ -4,7 +4,7 @@ import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
  * The door that keeps the tokens of each Claude session of the agents (.github/workflows/claude-sessions.yml,
- * scripts/claude-sessions.mjs, docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md):
+ * scripts/claude-sessions.mjs, docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
  *
  *   POST /api/claude-sessions   { sessions }   the "Claude usage" notes of the agents' jobs (ops.claude_sessions)
  *

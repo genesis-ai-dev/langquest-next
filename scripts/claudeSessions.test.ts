@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sessionsOf, workflowName } from './claude-sessions.mjs';
 
-/** The copy of each job's "Claude usage" notes into the database (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md). */
+/** The copy of each job's "Claude usage" notes into the database (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md). */
 
 const JOB = { id: 61234, name: 'fix (LAN-508)', started_at: '2026-12-17T01:41:15Z', completed_at: '2026-12-17T01:46:27Z' };
 const note = (r: Record<string, unknown>) => ({ title: 'Claude usage', message: JSON.stringify({ v: 1, ...r }) });

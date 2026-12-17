@@ -1,6 +1,6 @@
 # The tokens of each Claude session of the agents, kept in the database each
-# hour, for the lanes on each issue card of the ops dashboard
-# (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+# hour, for the agents' drawing on each issue card of the ops dashboard
+# (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 # Each session leaves an annotation "Claude usage" on its own job
 # (scripts/claude-usage.mjs); scripts/claude-sessions.mjs reads the notes of
 # the last 3 hours' jobs of the Claude workflows with the GITHUB_TOKEN, and

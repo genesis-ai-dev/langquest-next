@@ -811,7 +811,7 @@ notes into `ops.claude_sessions` through the Worker's `/api/claude-sessions`
 further back). Each user issue's card then shows the agents in lanes, with
 the tokens of each step: the Steps section's "Show the agent lanes and
 tokens" (apps/admin/src/pageFlow.ts,
-docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 
 ## What it needs
 

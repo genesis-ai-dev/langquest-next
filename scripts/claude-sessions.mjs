@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Keeps the tokens of each Claude session of the agents in the database, for the lanes on each issue card
-// (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+// Keeps the tokens of each Claude session of the agents in the database, for the agents' drawing on each issue card
+// (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 //
 // Each session leaves an annotation "Claude usage" on its GitHub job (scripts/claude-usage.mjs). This script reads
 // the annotations of the jobs of the Claude workflows in a time, and sends them to the app Worker's door

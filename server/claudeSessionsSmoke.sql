@@ -1,5 +1,5 @@
 -- The tokens of each Claude session, and one issue's flow through the agents (migration
--- 20261217063000_claude_sessions.sql, docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md): the
+-- 20261217063000_claude_sessions.sql, docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md): the
 -- workflow keeps each session once and only its numbers change after, the LAN ids of its task are kept, diag_reader
 -- reads an issue's flow with the sessions that worked on it and each one's share, and nobody signed in reads or writes
 -- them. Run by `npm run db:test`. Every write rolls back.

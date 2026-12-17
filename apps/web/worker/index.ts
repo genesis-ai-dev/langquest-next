@@ -379,7 +379,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     mergeChecks: mergeChecksDeps(env, github),
     // The tokens of each Claude session of the agents, each hour from GitHub Actions (claudeSessions.ts,
-    // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+    // docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
     claudeSessions: claudeSessionsDeps(env, github),
     // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
     // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).

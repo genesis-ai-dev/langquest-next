@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOW_LOGIC } from '../src/pageFlow';
 
 /**
- * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md):
+ * The agents' lanes on a user issue's card (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
  * which lane each step and each Claude session goes in, what one box holds, and the tokens each box says.
  */
 

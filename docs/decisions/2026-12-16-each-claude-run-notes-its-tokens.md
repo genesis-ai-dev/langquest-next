@@ -19,5 +19,5 @@ a usage page per token or per key: then a table, or that page, holds them.
 
 Amended (2026-12-17, Caleb Koster): the dashboard now shows the counts on each issue card, so a table holds them too:
 `ops.claude_sessions`, copied from the annotations each hour by `.github/workflows/claude-sessions.yml`
-([2026-12-17-each-issue-card-shows-its-agents-in-lanes](./2026-12-17-each-issue-card-shows-its-agents-in-lanes.md)).
+([2026-12-17-each-issue-card-shows-its-agents-and-tokens](./2026-12-17-each-issue-card-shows-its-agents-and-tokens.md)).
 The annotation stays the place each session writes its count.

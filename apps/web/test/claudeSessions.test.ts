@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLAUDE_SESSIONS_RULE, handleClaudeSessions, parseSessions, SessionRefused, type ClaudeSessionsDeps } from '../worker/claudeSessions';
 
 /**
- * The door that keeps each Claude session's tokens (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md):
+ * The door that keeps each Claude session's tokens (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md):
  * who gets in, and what it may send. Names and numbers only: no link, no address, nothing a person wrote.
  */
 

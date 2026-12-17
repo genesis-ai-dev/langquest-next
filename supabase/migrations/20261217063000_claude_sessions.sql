@@ -1,5 +1,5 @@
 -- The tokens of each Claude session of the agents, kept, and each user issue's flow through the agents
--- (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-in-lanes.md).
+-- (docs/decisions/2026-12-17-each-issue-card-shows-its-agents-and-tokens.md).
 --
 -- Since PR 1282 each session leaves an annotation "Claude usage" on its GitHub job (scripts/claude-usage.mjs): the
 -- agent, its task (a LAN id, the items a proof took), and the tokens. GitHub keeps them with the run only, and the
@@ -9,7 +9,7 @@
 -- 1. ops.claude_sessions keeps the annotations: names and numbers only, never what Claude or a person wrote.
 --    .github/workflows/claude-sessions.yml copies them each hour through the Worker's door (/api/claude-sessions).
 -- 2. ops_claude_sessions_put() keeps a batch; the same job's session again changes nothing but its numbers.
--- 3. diag.ops_issue_flow(issue) gives one card everything its lanes need: every step, the research item that
+-- 3. diag.ops_issue_flow(issue) gives one card everything its drawing of the agents needs: every step, the research item that
 --    found it, its after-merge checks, the instructions sent from the card (times only), and the sessions that
 --    worked on it, each with how many items it worked on at the same time.
 
