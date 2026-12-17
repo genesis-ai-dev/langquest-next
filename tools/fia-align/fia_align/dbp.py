@@ -23,7 +23,7 @@ from urllib.request import Request, urlopen
 
 BASE = "https://4.dbt.io/api"
 KEY_NAMES = ("BIBLE_BRAIN_ACCESS_KEY", "DBP_API_KEY", "BIBLEBRAIN_API_KEY")
-USER_AGENT = "fia-align (+https://github.com/genesis-ai-dev/fia)"
+USER_AGENT = "fia-align (+https://github.com/genesis-ai-dev/langquest-next)"
 
 
 class BibleBrainError(RuntimeError):

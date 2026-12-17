@@ -1,7 +1,7 @@
 """One aligner of the batch run of verse timings (.github/workflows/timings.yml).
 
 Claims timing jobs through the app Worker's /api/timing-jobs (apps/web/worker/timingJobs.ts) with the
-job's GitHub OIDC token, times each chapter with fia-align (genesis-ai-dev/fia), saves each chapter's
+job's GitHub OIDC token, times each chapter with fia-align (tools/fia-align), saves each chapter's
 timing@1 as it is made, and ends the job. A chapter the job saved before is not done again. Near its
 time limit it lets go of its job, so the next run goes on from there. Audio is deleted after each
 chapter (fia-align does it); only timings leave the runner.
@@ -60,7 +60,9 @@ class Door:
         last: Exception = RuntimeError("no try")
         for attempt in range(6):
             req = Request(f"{API}?{action}=1", data=data, method="POST", headers={
-                "Authorization": f"Bearer {self.token()}", "Content-Type": "application/json"})
+                "Authorization": f"Bearer {self.token()}", "Content-Type": "application/json",
+                # Cloudflare refuses Python's own User-Agent (error 1010) in front of the Worker.
+                "User-Agent": dbp.USER_AGENT})
             try:
                 with urlopen(req, timeout=120) as r:
                     return json.loads(r.read() or b"{}").get(action)
