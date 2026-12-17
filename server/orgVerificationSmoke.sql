@@ -150,7 +150,7 @@ do $$ declare i int; v text; v_wrong text := lpad((((select code from smoke_code
 end $$;
 
 -- 7. Emails one person may make LangQuest send in a day (LAN-459,
--- 20261215150000_email_sends_per_person.sql): at most 50 invite emails and
+-- 20261217010300_email_sends_per_person.sql): at most 50 invite emails and
 -- blue check codes together, of which at most 10 codes, across every
 -- organization the person runs. One person who runs two organizations, and someone else.
 insert into auth.users (id, email, aud, role, raw_app_meta_data) values

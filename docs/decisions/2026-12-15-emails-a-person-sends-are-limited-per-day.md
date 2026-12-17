@@ -1,6 +1,6 @@
 # A person makes LangQuest send at most 50 emails a day to addresses they type, at most 10 of them blue check codes
 
-Date: 2026-12-15 · By: the developer who approves LAN-459 · Status: accepted
+Date: 2026-12-15 · By: Carl Sauder · Status: accepted
 
 Reason: invite emails (`supabase/functions/send-invite`) and blue check codes
 (`verify-org-email`, decision 173) go to addresses the signed-in person types,
@@ -14,7 +14,7 @@ organizations a day and 20 in all (`_org_creation_refusal`). A person who
 wants to do harm could spend the quota, so a reset or an invitation of another
 team would not arrive, and could send many strangers mail in LangQuest's name.
 
-So `email_sends` (`supabase/migrations/20261215150000_email_sends_per_person.sql`)
+So `email_sends` (`supabase/migrations/20261217010300_email_sends_per_person.sql`)
 keeps who sent which kind and when, for a day, never the address.
 `email_send_take` counts an invite email before send-invite asks the email
 service, and `org_verification_begin` counts a code beside the organization's
@@ -24,7 +24,7 @@ says to share the code or link, or to try again tomorrow
 (`org.invite.emailTooMany`). Forgot password keeps its own limits per address,
 per network address and for everyone.
 
-The numbers are a developer's choice; the research team found the gap
+The numbers are Carl Sauder's choice; the research team found the gap
 (LAN-459), and production sent 2 invite emails and no blue check codes in the
 30 days before. A limit for everyone together (a total of invite emails and
 codes a day, below the quota) is not in this: it would keep resets arriving
