@@ -471,7 +471,7 @@ test('WEB-018 TRANS A tab opened while an update\'s restart loads stays open', a
   await page.unrouteAll({ behavior: 'wait' });
   // Once the app has loaded, the page kept before the restart no longer wins: the person is still on Map.
   await languageArrived(page, 60_000);
-  await page.waitForTimeout(1_000);
+  await page.waitForTimeout(1_000); // sleep: proves a negative (the kept passage page does not come back); nothing to observe
   await expect(page.getByTestId('map-search').locator('visible=true').first()).toBeVisible();
   await expect(page.getByText('Something else?', { exact: true }).locator('visible=true')).toHaveCount(0);
   await expect.poll(() => path(page)).toBe('/map/language');
