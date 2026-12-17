@@ -18,7 +18,7 @@
 // - A passage nobody recorded: REV-050 (notes on the check's help, a key word, a reply).
 // - A passage of one chapter nobody recorded: REV-060 (a hold on a part, put on a verse, then on a key word).
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
-// - REV-073 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
+// - REV-074 (LAN-505): a passage nobody recorded, with TRANS's Version 1, reviewed across an update's restart.
 import type { Page } from '@playwright/test';
 import {
   back, button, byId, deviceEvents, expect, expectNothingRefused, expectSent, field, primary,
@@ -686,7 +686,7 @@ test('REV-024 Leaving a review keeps it; opening it again brings it back', async
   await expect(field(page, 'Or type it — what worked, what didn\'t')).toHaveValue('Too quiet at the start');
 });
 
-test('REV-073 Words typed just before an update\'s restart are kept with the review', async ({ page }) => {
+test('REV-074 Words typed just before an update\'s restart are kept with the review', async ({ page }) => {
   // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
   await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
   const w = world();

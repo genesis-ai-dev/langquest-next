@@ -566,7 +566,7 @@ Expected:
 
 Changed (2026-10-15, decision 127): "Leave without saving?" with "Keep reviewing" and "Leave" is gone; leaving keeps the review instead (`reviewing/reviewDraft.ts`). Still open: if the app is killed, voice notes and big-mic recordings are not resumed, because the recording journal only resumes parts that have a passage target (`src/recording/`, REC-023).
 
-### REV-073 Words typed just before an update's restart are kept with the review
+### REV-074 Words typed just before an update's restart are kept with the review
 Roles: REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 A review's draft is written a moment after each change (decision 127). The

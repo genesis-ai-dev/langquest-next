@@ -1,7 +1,7 @@
 // Why: before the app restarts for an update (UpdateBanner.tsx, UpdateBanner.web.tsx) and when it goes to the
 // background (shell/useKeepOpenPage.ts), every draft still waiting its moment is written at once (useDraft.ts,
 // useKeptForm.ts). Nothing tested that step, so one that stopped early, or one draft that could not be written,
-// would lose a reviewer's last words at the restart and no check would see it (LAN-505). The UI test REV-073 does
+// would lose a reviewer's last words at the restart and no check would see it (LAN-505). The UI test REV-074 does
 // the same through the review screen and the update line.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushDrafts, onFlush } from '../src/drafts/flushDrafts';
