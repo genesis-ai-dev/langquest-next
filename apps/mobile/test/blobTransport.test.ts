@@ -251,6 +251,26 @@ describe('blob transport', () => {
     }
   });
 
+  // Why: a refused answer's body was never read, so its limit fired 2 minutes later and the
+  // request was counted as one that got no answer.
+  it('a refused web download or link leaves no request waiting, so none is counted as one that got no answer', async () => {
+    const { downloadBlob, streamUrl } = await load('web');
+    const { listenToStops } = await import('../src/server/sessionSafeFetch');
+    const stops: string[] = [];
+    const unlisten = listenToStops((why) => stops.push(why));
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', async () => new Response('{"error":"Not stored."}', { status: 404 }));
+      await expect(downloadBlob('o', 'L1', ref, store as never)).rejects.toThrow('Download failed (404)');
+      await expect(streamUrl('o', 'L1', ref)).rejects.toThrow('No link to the file (404)');
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS + 1);
+      expect(stops).toEqual([]);
+    } finally {
+      unlisten();
+      vi.useRealTimers();
+    }
+  });
+
   it('a refusal is a refusal, and a server fault is worth retrying', async () => {
     const { UploadError } = await load('web');
     expect(new UploadError(405, '').refused).toBe(true);
