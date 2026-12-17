@@ -1,6 +1,8 @@
 // A list word's meaning read aloud (decision 172). A recording the list names
-// by hash is fetched into the blob store on the first tap, not before, to
-// spare field data, and plays from there; FIA's address beside it stands in
+// by hash plays from the blob store: it is there already when a kept
+// passage's download took it along (the words linked to its chapters,
+// wordFilesModel.ts, since 2026-12-11), else it is fetched on the first tap;
+// FIA's address beside it stands in
 // only when that copy cannot come, since FIA moves its files when it
 // publishes a new version
 // (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).

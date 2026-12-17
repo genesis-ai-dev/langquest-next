@@ -89,7 +89,7 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
   },
   'aquifer-dict': {
     source: 'BibleAquifer',
-    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes, the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) and the Video Bible Dictionary (FIA\'s films, with LangQuest\'s small copies for phones) from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon, VideoBibleDictionary), each a dictionary a language',
+    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes, the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) the Video Bible Dictionary (FIA\'s films, with LangQuest\'s small copies for phones) and Biblica\'s Key Terms from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon, VideoBibleDictionary, BiblicaStudyNotesKeyTerms), each a dictionary a language (Biblica\'s Key Terms a key-word list)',
     languages: Object.keys(DICT_LANGUAGES),
     langquestOnly: true
   },

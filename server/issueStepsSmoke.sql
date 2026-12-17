@@ -46,10 +46,20 @@ begin
   v := diag.ops_user_issue_steps();
   assert jsonb_array_length(v->'LAN-951') between 9 and 25, 'diag reads the issue''s steps';
   assert (v->'LAN-951'->0->>'at')::timestamptz >= (v->'LAN-951'->-1->>'at')::timestamptz, 'the newest first';
+
+  -- The User issues page's timeline (migration 20261215050000_ops_user_issue_line.sql): every step, the oldest first,
+  -- with the facts that decide a state and no words.
+  v := diag.ops_user_issue_line();
+  assert jsonb_array_length(v->'LAN-951') = (select count(*) from ops.user_issue_steps where issue = 'LAN-951'), 'the timeline has every step';
+  assert (v->'LAN-951'->0->>'at')::timestamptz <= (v->'LAN-951'->-1->>'at')::timestamptz, 'the oldest first';
+  assert exists (select 1 from jsonb_array_elements(v->'LAN-951') e where e->>'k' = 'fix' and e->>'dec' = 'merge' and (e->>'pr')::int = 951), 'with the fix''s decision and pull request';
+  assert exists (select 1 from jsonb_array_elements(v->'LAN-951') e where e->>'k' = 'state' and e->>'st' = 'Done'), 'and Linear''s states';
+  assert (v->'LAN-951')::text not like '%dropped the language%' and (v->'LAN-951')::text not like '%Read the downloads%', 'and none of Claude''s words';
 end $$;
 
 set local role diag_reader;
 select diag.ops_user_issue_steps() is not null as diag_reads;
+select diag.ops_user_issue_line() is not null as diag_reads_line;
 reset role;
 set local role authenticated;
 do $$ begin

@@ -12,8 +12,11 @@ export function useLabels(): Labels {
   return labelsNow(readerLanguage());
 }
 
-/** Read them once a session, for the organization signed in to (shell/SyncEffects.tsx). */
-export function useLabelsLoad(orgId: string): void {
+/**
+ * Read them once a session, for the organization signed in to
+ * (shell/SyncEffects.tsx); the server's only once there is a session to ask with.
+ */
+export function useLabelsLoad(orgId: string, signedIn: boolean): void {
   const language = readerLanguage();
-  useEffect(() => { void loadLabels(orgId, language); }, [orgId, language]);
+  useEffect(() => { void loadLabels(orgId, language, signedIn); }, [orgId, language, signedIn]);
 }

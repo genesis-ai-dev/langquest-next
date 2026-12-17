@@ -4,6 +4,7 @@ import { keptOfflineMap, referenceStanding, type OfflineOverview } from './offli
 import { useSyncStatus } from './useSyncStatus';
 import { onStudyFiles, studyRevision } from '../study/studyFiles';
 import { onReferenceFiles, referenceRevision } from './referenceCounts';
+import { bibleTextRevision, onBibleText } from './bibleTextCounts';
 import { onReferenceOrStudy } from './referenceNews';
 
 /**
@@ -25,11 +26,13 @@ export function useOfflineSummary(): OfflineOverview | null {
 /**
  * Re-render when a kept passage's reference material changes: a study file
  * arrives or the prefetcher learns a guide, or a chapter of reference audio
- * arrives or what is wanted of it is worked out.
+ * or Bible text arrives or what is wanted of it is worked out.
  */
 export function useReferenceRevision(): number {
   const study = useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
-  return study * 1_000_000 + useSyncExternalStore(onReferenceFiles, referenceRevision, referenceRevision);
+  const text = useSyncExternalStore(onBibleText, bibleTextRevision, bibleTextRevision);
+  // Each only grows, so the sum changes whenever any of them does.
+  return study * 1_000_000 + useSyncExternalStore(onReferenceFiles, referenceRevision, referenceRevision) + text;
 }
 
 /** Re-render when one passage's reference material changes, for a button on each row of a list. */

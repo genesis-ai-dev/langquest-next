@@ -102,7 +102,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Publishes template versions; languages move to them by themselves (library/follow.ts).
   template_editor: { emits:['v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySubscribed','v1.LibraryPinned'],reads:['library'],rpcs:['library_shared_items','library_get_documents','library_adopt','library_updates','library_put_document'] },
   // Library items (docs/library.md): the organization's, and what others share.
-  reference_home: { emits:['v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished'],
+  reference_home: { emits:['v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.OrgContentTypeOffered','v1.ContentTypeOffered'],
     reads:['materialsFor','library','recommendedFor'],rpcs:['library_shared_items','library_get_documents','library_adopt','library_put_document'] },
   // Reference material by level (docs/reference-material.md). Bible Brain is read through the Worker's /api/bible routes.
   reference_bibles: { emits:['v1.ReferenceRecommended','v1.ReferenceSet','v1.LibraryItemDefined','v1.LibraryVersionPublished','v1.LibrarySubscribed','v1.LibraryPinned'],
@@ -170,7 +170,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // chooses it), and a group invite code (as invite_qr issues it).
   get_ready: { emits:['v1.TemplateSelected','v1.UnitAdded','v1.UnitHidden','v1.FlowSelected','v1.FlowStepSet','v1.FlowStepRemoved','v1.ReviewKindDefined',
     'v1.ReferenceRecommended','v1.ReferenceSet','v1.ReferenceLanguageSet','v1.LibrarySubscribed','v1.LibraryPinned','v1.LibraryItemDefined','v1.LibraryVersionPublished',
-    'v1.VideoDownloadsSet'],
+    'v1.ContentTypeOffered'],
     reads:['library','recommendedFor','deriveFlow','org.roles','join_requests','bibleBrain'],
     rpcs:['issue_invite_v3','library_shared_items','library_get_documents','library_adopt','library_put_document','library_template_users','library_updates'] },
   // Breaking up a book (decision 74): the language's template moves to its next version, or to a copy split off for the

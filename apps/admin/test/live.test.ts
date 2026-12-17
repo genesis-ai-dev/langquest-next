@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 import { LIVE_LOGIC } from '../src/pageLive';
 import { REPORT_LOGIC, REPORT_SCRIPT } from '../src/pageReports';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
-import { pickRun, runAsk, runStages, stageOf } from '../src/sources/claudeRun';
+import { readFileSync } from 'node:fs';
+import { pickRun, planOf, runAsk, runStages, stageOf, WORK_STEPS } from '../src/sources/claudeRun';
 
 /** Claude's run live on a card (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). */
 type Row = Record<string, unknown>;
-interface Said { head: string; now: string; stages: { key: string; words: string; state: string }[]; ended: boolean; failed: boolean }
+interface Said { head: string; kind: string; now: string; stages: { key: string; words: string; state: string }[]; ended: boolean; failed: boolean }
 const logic = new Function(`${LIVE_LOGIC}; return { spanSaid, runIdOf, liveWanted, liveSaid };`)() as {
   spanSaid: (ms: number) => string;
   runIdOf: (url: unknown) => string | null;
@@ -44,6 +46,38 @@ describe('the run of an instruction, read from GitHub (sources/claudeRun.ts)', (
     // Once the run ended, a stage that never got a job was not needed; a job that failed says so.
     const ended = runStages([job('watch', 'completed', 'success'), job('fix (LAN-1)', 'completed', 'failure'), job('check (LAN-1)', 'completed', 'skipped')], 'LAN-1', true);
     expect(ended.map((s) => s.state)).toEqual(['done', 'failed', 'skipped', 'skipped', 'skipped', 'skipped']);
+  });
+
+  it('calls a stage not needed when its work step did not run: a message that changed no code', () => {
+    const skipped = (name: string) => step(name, 'completed', 'skipped');
+    const did = (name: string) => step(name, 'completed', 'success');
+    const question = runStages([
+      job('watch', 'completed', 'success'), job('fix (LAN-1)', 'completed', 'success'),
+      job('check (LAN-1)', 'completed', 'success', [did('Is there a patch, or a probe'), skipped('Typecheck'), skipped("The manager's probe")]),
+      job('picture (LAN-1)', 'completed', 'success', [did('Are there steps to a screen'), skipped('The screen without the change')]),
+      job('vet (LAN-1)', 'completed', 'success', [did('Is a review needed'), skipped('The reviewer reads the change')]),
+      job('open (LAN-1)', 'completed', 'success', [did('The gate, then the pull request, linked on the issue')])
+    ], 'LAN-1', true);
+    expect(question.map((s) => s.state)).toEqual(['done', 'done', 'skipped', 'skipped', 'skipped', 'skipped']);
+    const change = runStages([
+      job('check (LAN-1)', 'completed', 'success', [did('Typecheck')]), job('vet (LAN-1)', 'completed', 'success', [did('The reviewer reads the change')]),
+      job('open (LAN-1)', 'completed', 'success', [did('The gate, then the pull request, linked on the issue')])
+    ], 'LAN-1', true);
+    expect(change.map((s) => s.state)).toEqual(['skipped', 'skipped', 'done', 'skipped', 'done', 'done']);
+  });
+
+  it('names work steps the workflow has', () => {
+    const workflow = String(readFileSync('.github/workflows/user-issues.yml', 'utf8'));
+    const names = [...workflow.matchAll(/^\s+- name: (.+)$/gm)].map((m) => m[1]!.trim());
+    for (const re of Object.values(WORK_STEPS)) expect(names.some((x) => re!.test(x)), String(re)).toBe(true);
+    expect(names).toContain('Typecheck');
+  });
+
+  it('takes Claude\'s steps from the database only in their shape', () => {
+    expect(planOf(null)).toBeNull();
+    expect(planOf({ kind: 'a question', steps: [] })).toBeNull();
+    expect(planOf({ kind: 'a question', steps: [{ words: 'Answer', state: 'done' }, { words: 'x', state: 'maybe' }, 'no'], at: '2026-12-14T17:00:00Z' }))
+      .toEqual({ kind: 'a question', steps: [{ words: 'Answer', state: 'done' }], at: '2026-12-14T17:00:00Z' });
   });
 
   it('finds the run the Worker started for the send, not a scheduled one that began just before it', () => {
@@ -91,11 +125,34 @@ describe('what the card says while Claude works (pageLive.ts)', () => {
     expect(logic.liveSaid(n(), false, null, 'at about 5:15 AM').now).toBe('Claude reads them at the next run of the watch, at about 5:15 AM.');
     const working = logic.liveSaid(n(), true, run('in_progress', [{ key: 'watch', state: 'done' }, { key: 'fix', state: 'running', now: 'The issue manager writes a fix' }, { key: 'check', state: 'waiting' }]), '');
     expect(working.now).toBe('Claude works on it now.');
-    expect(working.stages.map((s) => s.words)).toEqual(['Claude reads your words', 'Claude finds the cause and changes the code', 'The tests run on the change']);
+    // Before Claude chose its steps: only that it reads the words; the stages after it wait out of view.
+    expect(working.stages.map((s) => s.words)).toEqual(['Claude gets your words', 'Claude reads your words and chooses the steps']);
     expect(logic.liveSaid(n(), true, run('queued', [{ key: 'watch', state: 'waiting' }]), '').now).toBe('Claude\'s run waits for a free machine on GitHub.');
     expect(logic.liveSaid(n(), true, run('completed', [{ key: 'watch', state: 'done' }]), '')).toMatchObject({ ended: true, now: 'The run ended. Claude\'s answer shows here in a moment.' });
     expect(logic.liveSaid(n(), true, run('in_progress', [{ key: 'fix', state: 'failed' }]), 'at about 5:30 AM').now)
-      .toBe('A stage failed: claude finds the cause and changes the code. Claude tries again at the next run of the watch, at about 5:30 AM.');
+      .toBe('A step failed: claude reads your words and chooses the steps. Claude tries again at the next run of the watch, at about 5:30 AM.');
+  });
+
+  it('shows the steps Claude chose for a question, and no code steps (LAN-385, 2026-12-14)', () => {
+    const plan = { kind: 'a question.', steps: [{ words: 'Read the code that deletes the old rows', state: 'done' }, { words: 'Answer the question', state: 'running' }] };
+    const asked = logic.liveSaid(n(), true, { ...run('in_progress', [{ key: 'watch', state: 'done' }, { key: 'fix', state: 'running' }, { key: 'check', state: 'waiting' },
+      { key: 'picture', state: 'waiting' }, { key: 'vet', state: 'waiting' }, { key: 'open', state: 'waiting' }]), plan }, '');
+    expect(asked.kind).toBe('Claude reads this as a question.');
+    expect(asked.stages.map((s) => [s.words, s.state])).toEqual([['Claude gets your words', 'done'], ['Read the code that deletes the old rows', 'done'], ['Answer the question', 'running']]);
+    // The run ended with no change: the stages after Claude's were not needed, and do not show.
+    const done = logic.liveSaid(n(), true, { ...run('completed', [{ key: 'watch', state: 'done' }, { key: 'fix', state: 'done' }, { key: 'check', state: 'skipped' }, { key: 'open', state: 'skipped' }]),
+      plan: { ...plan, steps: [plan.steps[0], { words: 'Answer the question', state: 'done' }] } }, '');
+    expect(done.stages.map((s) => s.words)).toEqual(['Claude gets your words', 'Read the code that deletes the old rows', 'Answer the question']);
+    // A change: the tests, the second Claude and the pull request show as they run.
+    const change = logic.liveSaid(n(), true, { ...run('in_progress', [{ key: 'watch', state: 'done' }, { key: 'fix', state: 'done' }, { key: 'check', state: 'done' }, { key: 'vet', state: 'running' }, { key: 'open', state: 'waiting' }]),
+      plan: { kind: 'a change to the draft fix', steps: [{ words: 'Change the wait in the model', state: 'done' }] } }, '');
+    expect(change.stages.map((s) => s.words)).toEqual(['Claude gets your words', 'Change the wait in the model', 'The tests run on the change', 'A second Claude reads the change']);
+    // A step Claude left open when its job ended is not shown as done; the one that ran when the job failed failed.
+    const left = logic.liveSaid(n(), true, { ...run('in_progress', [{ key: 'fix', state: 'done' }]), plan: { kind: null, steps: [{ words: 'Answer', state: 'running' }] } }, '');
+    expect(left.stages[0]).toMatchObject({ state: 'left' });
+    expect(left.kind).toBe('');
+    const broke = logic.liveSaid(n(), true, { ...run('in_progress', [{ key: 'fix', state: 'failed' }]), plan: { kind: null, steps: [{ words: 'Answer', state: 'running' }] } }, 'at 5');
+    expect(broke.now).toBe('A step failed: answer. Claude tries again at the next run of the watch, at 5.');
   });
 });
 
@@ -112,8 +169,13 @@ const draw = new Function(`
   const userIssuesData = () => udata;
   const claimTag = () => '', claimButton = () => '', closeButton = () => '';
   const mineClaims = () => null;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   ${REPORT_LOGIC}

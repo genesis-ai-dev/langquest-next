@@ -28,9 +28,21 @@ export class NearbyNativeError extends Error {
 interface NearbyRadioOptions {
   hostDeadlineMs: number;
   joinDeadlineMs: number;
+  /**
+   * How long an iPhone whose person said no to "wants to join Wi-Fi network" is not asked again. A session tries a
+   * teammate's Wi-Fi Direct group, then the group on any band, then their hotspot, and each asks; and the next session
+   * asks again. Until this has passed, or the person taps a card's button (`forgetDeclined`), a join that would ask ends
+   * at once as the no it was, and the session goes on over Bluetooth.
+   */
+  joinDeclinedMs: number;
+  /** How long after a join ends the app waits before it reads whether it is still in the background (`whenJoinsEnd`). */
+  joinSettleMs: number;
+  now: () => number;
 }
 
-const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, joinDeadlineMs: 25_000 };
+const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = {
+  hostDeadlineMs: 20_000, joinDeadlineMs: 25_000, joinDeclinedMs: 600_000, joinSettleMs: 2_000, now: () => Date.now()
+};
 
 /**
  * How a Bluetooth pipe sends (docs/nearby-sync-plan.md 5.12), from the store build that reads these on: with the short
@@ -40,6 +52,16 @@ const NEARBY_RADIO_DEFAULTS: NearbyRadioOptions = { hostDeadlineMs: 20_000, join
  */
 export const NEARBY_PIPE = { pipeLowLatency: true, pipeAckBytes: 16 * 1024 };
 
+/**
+ * What every link is told, from the store build that reads these on (docs/nearby-sync-plan.md 5.12): how a pipe sends,
+ * and two for Wi-Fi. `deadAfterMs`: a teammate who walked away or whose phone went off ends the link within about half
+ * a minute, where the system's own times left a file waiting out `fileStallMs`, ten minutes. An Android that is sending
+ * to a phone that went still waits on the system (a link sending is not asked whether the other is alive), and for it
+ * the stall clock is the limit as before. `freeCheckBytes`: a file being received asks the disk what it has free once
+ * each 4 MB, since on an iPhone the question costs more than the write (`PartWriter.swift`).
+ */
+export const NEARBY_LINKS = { ...NEARBY_PIPE, deadAfterMs: 30_000, freeCheckBytes: 4 * 1024 * 1024 };
+
 /** What the app reads beside sync's radio: the module's own facts and Find's errors. */
 export interface PhoneRadio extends NearbyRadio {
   /** Everything `capabilities()` says, with the two facts the screen's disabled row needs (`bluetoothLe`, `granted`). */
@@ -48,6 +70,13 @@ export interface PhoneRadio extends NearbyRadio {
   onFindError(hear: (code: NearbyNativeCode) => void): () => void;
   /** A join with a system dialog is under way (a hotspot, or any network on an iPhone): the dialog takes the app to the background, which is not leaving (5.8). */
   joiningHotspot(): boolean;
+  /**
+   * Once no such join is under way and the dialog has had time to go: the caller then reads whether the app is still in
+   * the background, which this time is leaving. Without it a person who left during a join was never seen to leave.
+   */
+  whenJoinsEnd(): Promise<void>;
+  /** The person asked for a share themself: an iPhone that said no to joining a network may be asked again (`joinDeclinedMs`). */
+  forgetDeclined(): void;
   // Give the app's group (docs/nearby-sync-plan.md 14.5), Android only, so a new phone that installed from it joins with
   // no third code. Each answers "none" in a build without it (an older binary under a newer update): Let someone in then
   // hosts a group of its own, as before.
@@ -174,6 +203,10 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
   /** Each link this phone holds, and the code it went down with, if it did. */
   const links = new Map<string, { down: NearbyNativeCode | null }>();
   let joining = 0;
+  /** What waits for every join with a dialog to end (`whenJoinsEnd`). */
+  let joinsEnded: (() => void)[] = [];
+  /** When this iPhone's person last said no to joining a network, or null. */
+  let declinedAt: number | null = null;
   /** Only an iPhone's module says `joinDirect`; the room reads the capabilities before any join. */
   let iphone = false;
   const read = async (): Promise<NativeCapabilities> => {
@@ -255,7 +288,7 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
     startFind: (args: { kFind: Uint8Array; scanKeys: Uint8Array[]; payload: Uint8Array; r: Uint8Array; tunables: FindTunables }) =>
       call(() => {
         // Every pipe comes of finding, so this comes before any. A phone that will not take it sends as before.
-        native.configureLinks({ ...NEARBY_PIPE }).catch(() => undefined);
+        native.configureLinks({ ...NEARBY_LINKS }).catch(() => undefined);
         return native.startFind(bytes(args.kFind), joinedKeys(args.scanKeys), bytes(args.payload), bytes(args.r), { ...args.tunables });
       }),
     updateFind: (args) => call(() => native.updateFind(bytes(args.payload), bytes(args.r))),
@@ -272,14 +305,32 @@ export function nearbyRadioOver(native: NearbyBinding, options: Partial<NearbyRa
     host: async (kind, opts) => hostedOf(await call(() => native.host(kind, hostOptionsOf(opts), o.hostDeadlineMs)), kind),
     join: async (kind, details) => {
       const asks = asksToJoin(kind, iphone);
+      // An iPhone answers its own person's no as NO_PERMISSION (`WifiJoin.swift`); an Android's hotspot dialog does not say.
+      const mayDecline = asks && iphone;
+      if (mayDecline && declinedAt !== null && o.now() - declinedAt < o.joinDeclinedMs) throw new NearbyNativeError('NO_PERMISSION');
       if (asks) joining += 1;
       try {
-        return linkOf(await call(() => native.join(kind, joinDetailsOf(details), o.joinDeadlineMs)), kind);
+        const link = linkOf(await call(() => native.join(kind, joinDetailsOf(details), o.joinDeadlineMs)), kind);
+        if (mayDecline) declinedAt = null;
+        return link;
+      } catch (error) {
+        if (mayDecline && error instanceof NearbyNativeError && error.code === 'NO_PERMISSION') declinedAt = o.now();
+        throw error;
       } finally {
         if (asks) joining -= 1;
+        if (joining === 0 && joinsEnded.length > 0) {
+          const waiting = joinsEnded;
+          joinsEnded = [];
+          for (const done of waiting) done();
+        }
       }
     },
     joiningHotspot: () => joining > 0,
+    whenJoinsEnd: async () => {
+      if (joining > 0) await new Promise<void>((done) => { joinsEnded.push(done); });
+      await new Promise<void>((done) => { setTimeout(done, o.joinSettleMs); });
+    },
+    forgetDeclined: () => { declinedAt = null; },
     stopAll: async () => {
       // Native closes every link; none of them takes another call.
       for (const held of links.values()) held.down ??= 'STOPPED';

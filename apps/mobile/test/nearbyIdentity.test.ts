@@ -354,6 +354,8 @@ describe('the nearby identity', () => {
     await store().setMeta('nearbyUnits:o1/L1', '[{"key":"k","units":["u1"],"at":1}]');
     // So do the library files each teammate's phone held (2026-12-01).
     await store().setMeta('nearbyLibHeld:o1/L1', '[{"key":"k","files":["0123456789abcdef"],"at":1}]');
+    await store().setMeta('nearbySizes:o1/L1', '{"k":{"at":1,"heads":{}}}');
+    await store().setMeta('nearbySizes:o1/L1/k', '{}');
     // When this phone last finished a session with each teammate says who was together and when (2026-11-30).
     await store().setMeta('nearbyLast:o1/L1', '[{"profileId":"p","okAt":1,"failedAt":null}]');
     await store().setMeta('deviceId', 'd1');
@@ -368,6 +370,8 @@ describe('the nearby identity', () => {
     expect(await store().meta('nearbyLetIn:o1/L1')).toBeUndefined();
     expect(await store().meta('nearbyUnits:o1/L1')).toBeUndefined();
     expect(await store().meta('nearbyLibHeld:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbySizes:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbySizes:o1/L1/k')).toBeUndefined();
     expect(await store().meta('nearbyLast:o1/L1')).toBeUndefined();
     expect(fake.secure.get('nearbyFindKeys:mary')).toBe('mary\'s, untouched');
     expect(await store().meta('deviceId')).toBe('d1');

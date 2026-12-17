@@ -173,10 +173,14 @@
       "noRoomSub": "Ondoa vitu ili kupata nafasi, kisha hifadhi tena.",
       "downloadFrom": "Pakua kutoka kwenye simu ya {{name}}",
       "downloadFromHelp": "Simu ya {{name}}, iliyo karibu, ina faili ambazo kitabu hiki hakina. Hii inazileta kwenye simu hii sasa, bila intaneti, simu hizo mbili zikiwa karibu.",
+      "listTitle": "Pakua {{what}} kutoka kwenye simu ya {{name}}?",
+      "listBody": "Rekodi zake zinatoka kwenye simu ya {{name}}, pamoja na nyenzo za marejeo unazojumuisha hapa.",
+      "listHelp": "Huhifadhi vifungu hivi kwenye simu hii na kuleta ulichojumuisha kutoka kwenye simu ya {{name}}, bila intaneti, simu zote mbili zikiwa karibu.",
       "keepClose": "Weka simu zote mbili karibu, LangQuest ikiwa wazi.",
-      "partialSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
+      "tapThereSub": "Faili hizi zinahitaji muunganisho wa kasi zaidi. Mwombe {{name}} aguse Shiriki rekodi kwenye simu yake, na uweke simu zote mbili karibu.",
+      "partialSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
       "doneBibleLaterSub": "Imehifadhiwa kutoka kwenye simu ya {{name}}. Sauti ya Biblia itakuja simu hii ikiwa mtandaoni: haiwezi kushirikiwa kati ya simu.",
-      "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",
+      "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} ilizokuwa nazo zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",
       "goneSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Leta simu karibu, kisha gusa Endelea.",
       "noRoomCountSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Pata nafasi kwanza, kisha gusa Endelea."
     },
@@ -234,6 +238,7 @@
       "rowHelp": "Hufungua Mruhusu mtu aingie, ambapo simu mpya isiyo na intaneti inajiunga na timu yako kupitia simu hii.",
       "intro": "Mtu mpya mwenye LangQuest kwenye simu yake anajiunga na timu yako kupitia simu hii, bila intaneti. Chagua jukumu lake, mwonyeshe msimbo, na umruhusu aingie picha zikifanana.",
       "needsApp": "Simu mpya inahitaji LangQuest iwe imesakinishwa kwanza.",
+      "otherLanguage": "Atajiunga na {{language}}. Ili umruhusu aingie lugha nyingine, kwanza badilisha hadi lugha hiyo kwenye Ramani.",
       "why": {
         "loading": "Inaangalia simu hii…",
         "notInBuild": "Simu za Android pekee ndizo zinaweza kumruhusu mtu aingie.",
@@ -552,9 +557,6 @@
       "continueHelp": "Inaendelea na faili ambazo bado hazipo.",
       "doneHelp": "Inafunga hii. Kilichofika kinabaki kwenye simu hii.",
       "parts": {
-        "recordings": "Rekodi",
-        "study": "Picha na sauti za kujifunza",
-        "reference": "Sauti ya marejeo",
         "count": "{{here, number}} kati ya {{total, number}}"
       },
       "cannot_one": "Faili {{count, number}} haiwezi kufika kwenye simu hii sasa",

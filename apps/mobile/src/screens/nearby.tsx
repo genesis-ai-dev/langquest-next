@@ -20,6 +20,7 @@
 // says it is not in this build. On an iPhone (section 7's phase 5) the joining and install file
 // hooks are their plain stubs, so A new person never shows, and words that would name Android or
 // the install file come from `phoneWords`. Loads the first time it is opened (lazyScreens.tsx).
+import { languageName } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { NearbyIntro } from '../nearby/NearbyIntro';
@@ -152,9 +153,13 @@ const LET_IN_END = {
  * and its LangQuest finds this phone by itself (docs/nearby-sync-plan.md 14.5).
  */
 export function LetSomeoneIn(ctx: Ctx) {
-  const { whyNot, roles, state, code, secondsLeft, worn, permit, actions, daysLeft, copyReady } = useLetIn(ctx);
+  const { whyNot, roles, state, code, secondsLeft, worn, permit, actions, daysLeft, copyReady, otherLanguages } = useLetIn(ctx);
   const apk = useCarriedApk();
   const { stage } = state;
+  // The new person joins the open language, and no other: its name is under the title, and where this phone can let
+  // people into another of the organization's languages, a line says how to choose it (2026-12-11).
+  const language = languageName(ctx.org.state, ctx.language.languageId);
+  const another = otherLanguages.some((id) => ctx.languages.some((l) => l.languageId === id));
   const books = useMemo(() => letInBooks(ctx.language.state, ctx.language.lines), [ctx.language.state, ctx.language.lines]);
   const ready = letInReady(state, books.length > 0);
   const running = stage.t === 'starting' || stage.t === 'showing' || stage.t === 'connected' || stage.t === 'copying';
@@ -180,10 +185,16 @@ export function LetSomeoneIn(ctx: Ctx) {
     footer = <GhostBtn label={t('nearby.letIn.another')} icon="plus" help={t('nearby.letIn.anotherHelp')} onPress={actions.newCode} />;
   }
   return (
-    <Screen header={<Header title={t('screens.let_someone_in')} onBack={ctx.back} />} footer={footer}>
+    <Screen header={<Header title={t('screens.let_someone_in')} sub={language} onBack={ctx.back} />} footer={footer}>
       <NearbyIntro icon="people" text={t('nearby.letIn.intro')}>
         {between ? (
           <>
+            {another ? (
+              <View style={styles.line}>
+                <Ico name="globe" size={20} color={C.muted} />
+                <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.letIn.otherLanguage', { language })}</Text>
+              </View>
+            ) : null}
             <View style={styles.line}>
               <Ico name="download" size={20} color={C.muted} />
               <Text style={[txt.sm, { flex: 1 }]}>{t('nearby.letIn.needsApp')}</Text>

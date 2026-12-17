@@ -125,7 +125,9 @@ Reports says "You are offline") and which runs the projection pass every
 minute in its job container (server Inbox rows, listings, snapshots; Docker
 must be running). Never plain `supabase start` (and whoever owns the
 database resets it with `npm run db:reset`): these also schedule push
-delivery and seed the library. If another session already serves :8787, `npm run dev` uses
+delivery, seed the library and work out its documents' sizes (without them
+a download's list says "Size not known yet": the local Worker never runs
+the ten-minute cron that sizes them on a hosted project). If another session already serves :8787, `npm run dev` uses
 it and returns. The iOS simulator never receives pushes. After pulling a branch that adds or renames an Edge
 Function, restart the local stack (`npx supabase stop && npx supabase
 start`, which keeps the database): the functions served are fixed when it
