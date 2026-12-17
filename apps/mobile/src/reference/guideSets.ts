@@ -9,8 +9,10 @@ import {
   guideSetOf, helpsSize, recommendedFor,
   type CollectionDoc, type DictionaryDoc, type HelpsDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
 } from '@langquest-next/core';
+import { t } from '../i18n';
+import { joinAnd } from '../i18n/format';
 import type { SharedItem } from '../library/model';
-import { sameLanguage } from './languages';
+import { languageLabel, sameLanguage } from './languages';
 
 /** "FIA study guides (English)" -> "FIA": the short name of a set of guides. */
 export function guideShortName(name: string): string {
@@ -216,4 +218,41 @@ export function chosenOnly<T extends Source>(groups: readonly T[][], get: (hash:
   const chosen = new Set(first.map(key).filter((k): k is string => !!k));
   if (!chosen.size) return groups.map((g) => [...g]);
   return [[...first], ...rest.map((g) => g.filter((s) => { const k = key(s); return !k || !chosen.has(k); }))];
+}
+
+/** The languages of a guide set that a passage's team chose: its method ("FIA") and its languages (["swa"]). */
+export interface ChosenGuideLanguage { pattern: string; languages: string[] }
+
+/**
+ * The guide set's languages the first group (recommended or linked to the
+ * passage) holds, or null when it holds none. `chosenOnly` leaves the set's
+ * other languages out, so a passage that none of them has a guide for gets
+ * none at all: the passage says so (LAN-383), not that it has no Study step.
+ * A team may choose several languages of one set (decision 84); each is named.
+ */
+export function chosenGuideLanguage<T extends Source>(first: readonly T[], get: (hash: string) => LibraryDoc | null): ChosenGuideLanguage | null {
+  let set: string | null = null;
+  let pattern = '';
+  const languages: string[] = [];
+  for (const s of first) {
+    const doc = get(s.hash);
+    // A collection with a method and a language is one language of a guide set (core `guideSetOf`).
+    if (doc?.format !== 'collection@1' || !doc.language) continue;
+    const key = setKeyOf(s.origin ?? '', doc);
+    if (!key || (set && key !== set)) continue;
+    if (!set) { set = key; pattern = patternOf(doc)!; }
+    if (!languages.includes(doc.language)) languages.push(doc.language);
+  }
+  return set ? { pattern, languages } : null;
+}
+
+/**
+ * The line that says none of the chosen languages of a guide set has a guide
+ * for the passage: "No FIA guide in Swahili for this passage", each chosen
+ * language named (LAN-383). The passage's path, the Study screen and What
+ * helps all say it. Null when no language was chosen.
+ */
+export function noGuideInLine(missing: { pattern: string; languages: readonly string[] } | null): string | null {
+  if (!missing?.languages.length) return null;
+  return t('passage.path.noStudyIn', { pattern: missing.pattern, language: joinAnd(missing.languages.map(languageLabel)) });
 }

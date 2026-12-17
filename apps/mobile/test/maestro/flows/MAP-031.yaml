@@ -20,7 +20,14 @@ tags:
     timeout: 60000
 - tapOn:
     id: "tab-map"
-- tapOn: "Luke.*"
+# My Work's rows are passages ("Luke 13:18–21 Record · …") and open one when tapped:
+# wait until the Map is drawn, then tap the book's own row ("Luke. 6 of 97 recorded…"),
+# never a row of a screen still on its way out (LAN-453).
+- extendedWaitUntil:
+    visible:
+      id: "map-search"
+    timeout: 60000
+- tapOn: "Luke\\..*"
 # Kept (asked of TRANS) and downloaded: each row's download button, and its spoken label, say so.
 - runFlow:
     file: ../common/show-passage.yaml
@@ -49,7 +56,11 @@ tags:
     visible: "Progress"
     timeout: 60000
 - tapOn: "Alpha:.*"
-- tapOn: "Luke.*"
+- extendedWaitUntil:
+    visible:
+      id: "map-search"
+    timeout: 60000
+- tapOn: "Luke\\..*"
 - runFlow:
     file: ../common/show-passage.yaml
     env:

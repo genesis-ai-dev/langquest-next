@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { Ctx } from './ctx';
+import type { Ctx, RecentPassage } from './ctx';
 import type { SplitSpec } from './panes';
 
 /**
@@ -9,6 +9,14 @@ import type { SplitSpec } from './panes';
  * below the top keeps its own params while another is pushed over it.
  */
 export const CtxContext = createContext<Ctx | null>(null);
+
+/**
+ * Passages this person opened lately, newest first (WORK-2). Opening one
+ * changes `list` and redraws nothing: a screen that lists them is the one
+ * being left, and is drawn again when it is come back to (stackHosts.tsx).
+ */
+export interface RecentPassages { list: readonly RecentPassage[] }
+export const RecentPassagesContext = createContext<RecentPassages>({ list: [] });
 
 /**
  * The stack entry whose screen is drawn in the list pane of a split

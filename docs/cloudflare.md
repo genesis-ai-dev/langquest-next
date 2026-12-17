@@ -170,6 +170,28 @@ Guardrails still typecheck (both Workers included) and test every pull
 request and every push to `develop` and `main`. Workers Builds does not wait
 for that job.
 
+## What each Worker uploads, and where it runs
+
+- **Minified.** The app's and the admin Worker set `minify`, so a new isolate
+  has about half as much to read before its first answer. With observability
+  on, a deploy uploads the source maps too, and a stack trace in the logs
+  still names our lines.
+- **Where.** A Worker runs in the data center nearest the person, but the
+  admin Worker runs in us-east-2 (`placement` in `apps/admin/wrangler.jsonc`),
+  beside the database it reads some seventy times a load
+  (`docs/decisions/2026-12-11-the-ops-dashboard-runs-beside-the-database.md`).
+
+## Answers the edge keeps (`worker/edgeCache.ts`)
+
+`cache-control: public` on a Worker's answer makes the browser keep it, but
+not Cloudflare: each person's first request ran the Worker and read R2 or the
+database. `/videos`, `/api/tutorial-links` and the help audio's lists now go
+through `edgeCached`, which keeps a 200 that says `public` in the data
+center's Cache API for as long as it says, under a name with no query in it.
+An answer made without its data (a list that could not be read) says
+`no-store` and is not kept. `/roadmap` is not kept, because staff edit it and
+look.
+
 ## Caches in a Worker isolate (`worker/isolateCache.ts`)
 
 A phone downloading a language's audio sends thousands of file requests, and

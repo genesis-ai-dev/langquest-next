@@ -11,7 +11,7 @@ import { alphaMembers, deviceAs, deviceForNew, issueInviteAs, newPerson, quietRe
 import { clientAs, send, signIn } from './fixture';
 import { caughtUp } from './sync-helpers';
 import {
-  back, button, deviceEvents, expect, expectSyncIdle, expectToast, openAs, primary, screenChanged, screenText, syncNow, tab, tabsShown, test, text, useWorld
+  back, button, deviceEvents, expect, expectSyncIdle, expectToast, languageOnDevice, openAs, primary, screenChanged, screenText, syncNow, tab, tabsShown, test, text, useWorld
 } from './support';
 
 const world = useWorld();
@@ -80,6 +80,8 @@ test('PEOPLE-046 A removed member\'s next sync is refused, and they are told', a
   // On the device means its cursors reach the server's. Not a count of rows in its log: a
   // device that adopts the server's snapshot of Alpha (decision 88) keeps only the events after it.
   await caughtUp(p, w, 'ADMIN', 'A');
+  // P-NEW's workspace opens offline: its rows are on the device once the first download ends (LAN-446).
+  await languageOnDevice(p);
   await p.context().setOffline(true);
   await openWorkspace(p, w, 'P-NEW');
   await recordParts(p, 1);

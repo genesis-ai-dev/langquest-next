@@ -7,17 +7,21 @@
 //    reload after a deploy (UpdateBanner.web.tsx).
 // 3. Source maps moved out of what is served, to dist-sourcemaps/: rebuild
 //    the commit a diagnostics record names to read a stack (docs/diagnostics.md).
-// 4. `_headers`, which the Worker's static assets serve with the files:
+// 4. The main file split in two (splitEntry.mjs), so a deploy changes the
+//    app's own code and not the libraries a browser already has.
+// 5. `_headers`, which the Worker's static assets serve with the files:
 //    a content security policy built from what the app loads, and caching.
 //
 // The Worker in apps/web serves dist/ (its wrangler.jsonc).
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { headersFor } from './webHeaders.mjs';
 import { mergeWords } from './mergeWords.cjs';
+import { named, splitEntry } from './splitEntry.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -48,13 +52,32 @@ const settings = Object.fromEntries(fs.readFileSync(path.join(app, `.env.${env}`
 const supabaseUrl = settings.EXPO_PUBLIC_SUPABASE_URL;
 if (!supabaseUrl) throw new Error(`.env.${env} has no EXPO_PUBLIC_SUPABASE_URL`);
 
+// The other languages' words, fetched by a browser when someone picks one
+// (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
+// sync's words (src/nearby/i18n) join each file, since the web bundles only
+// their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
+// Joined section by section (mergeWords.cjs): both hold words under "offline".
+// The app asks for them by the words' own id (EXPO_PUBLIC_WORDS_ID), not the
+// build's, so a deploy that changed no words leaves a browser the file it has.
+const catalogs = path.join(app, 'src/i18n');
+const nearbyWords = path.join(app, 'src/nearby/i18n');
+const wordFiles = fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json').sort().map((name) => {
+  const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
+  const nearby = path.join(nearbyWords, name);
+  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  return [name, JSON.stringify(words)];
+});
+const wordsId = createHash('md5').update(JSON.stringify(wordFiles)).digest('hex').slice(0, 12);
+
 fs.rmSync(dist, { recursive: true, force: true });
 fs.rmSync(maps, { recursive: true, force: true });
 execFileSync('npx', ['dotenvx', 'run', '-f', `.env.${env}`, '--strict', '--', 'npx', 'expo', 'export', '-p', 'web', '--output-dir', 'dist', '--source-maps', 'external', '--clear'], {
   cwd: app,
   stdio: 'inherit',
   env: {
-    ...process.env, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_BUILD_ID: build, NODE_ENV: 'production',
+    ...process.env, EXPO_NO_DOTENV: '1', EXPO_PUBLIC_BUILD_ID: build, EXPO_PUBLIC_WORDS_ID: wordsId, NODE_ENV: 'production',
+    // Modules numbered by their paths (metro.config.js).
+    WEB_EXPORT: '1',
     // The Worker that serves this build answers its /api too: always the page's own origin, whichever
     // address it was opened at (EXPO_PUBLIC_API_URL is for phones and Metro). dotenvx keeps a value already set.
     EXPO_PUBLIC_API_URL: '',
@@ -84,20 +107,8 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
   }
 }
 
-// The other languages' words, fetched by a browser when someone picks one
-// (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
-// sync's words (src/nearby/i18n) join each file, since the web bundles only
-// their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
-// Joined section by section (mergeWords.cjs): both hold words under "offline".
-const catalogs = path.join(app, 'src/i18n');
-const nearbyWords = path.join(app, 'src/nearby/i18n');
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
-for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
-  const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
-  const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
-  fs.writeFileSync(path.join(dist, 'i18n', name), JSON.stringify(words));
-}
+for (const [name, text] of wordFiles) fs.writeFileSync(path.join(dist, 'i18n', name), text);
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
@@ -111,6 +122,29 @@ for (const file of walk(dist).filter((f) => f.endsWith('.map'))) {
 for (const file of walk(dist).filter((f) => f.endsWith('.js'))) {
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\n\/\/# sourceMappingURL=.*$/m, ''));
 }
+
+// The main file in two. Both get a name from their own text: a browser keeps a
+// file under its name for good, so one name must never hold two texts.
+const page = path.join(dist, 'index.html');
+const pageHtml = fs.readFileSync(page, 'utf8');
+const mainTag = /<script src="(\/_expo\/static\/js\/web\/)(index-[0-9a-f]+\.js)" defer><\/script>/.exec(pageHtml);
+if (!mainTag) throw new Error('dist/index.html does not load the main file as it did: see splitEntry.mjs');
+const [, webJs, mainName] = mainTag;
+for (const file of walk(dist).filter((f) => f.endsWith('.js'))) {
+  if (fs.readFileSync(file, 'utf8').includes(mainName)) throw new Error(`${path.relative(dist, file)} loads the main file by its name, which the split changes`);
+}
+const mainFile = path.join(dist, webJs, mainName);
+const mainMap = path.join(maps, webJs, `${mainName}.map`);
+const split = splitEntry(fs.readFileSync(mainFile, 'utf8'), JSON.parse(fs.readFileSync(mainMap, 'utf8')));
+fs.rmSync(mainFile);
+fs.rmSync(mainMap);
+const loads = [['lasting', split.lasting], ['index', split.main]].map(([kind, { code, map }]) => {
+  const name = named(kind, code);
+  fs.writeFileSync(path.join(dist, webJs, name), code);
+  fs.writeFileSync(path.join(maps, webJs, `${name}.map`), JSON.stringify(map));
+  return `<script src="${webJs}${name}" defer></script>`;
+});
+fs.writeFileSync(page, pageHtml.replace(mainTag[0], loads.join('')));
 
 // Universal links and app links (appLinks.json): written once their IDs are filled in.
 const links = JSON.parse(fs.readFileSync(path.join(app, 'appLinks.json'), 'utf8'));
@@ -132,7 +166,7 @@ if (links.androidSha256.length) {
 if (!links.appleTeamId || !links.androidSha256.length) console.warn('appLinks.json is not filled in: links will open the web app on phones too.');
 
 const scriptBytes = walk(path.join(dist, '_expo')).filter((f) => f.endsWith('.js') && !f.includes('/worker-')).reduce((n, f) => n + fs.statSync(f).size, 0);
-const entryScripts = [...fs.readFileSync(path.join(dist, 'index.html'), 'utf8').matchAll(/<script[^>]*\ssrc="([^"]+\.js)"/g)].map((m) => m[1]);
+const entryScripts = [...fs.readFileSync(page, 'utf8').matchAll(/<script[^>]*\ssrc="([^"]+\.js)"/g)].map((m) => m[1]);
 if (entryScripts.length === 0) throw new Error('dist/index.html loads no script: the first-visit budget has nothing to measure');
 const entryBytes = entryScripts.reduce((n, src) => n + fs.statSync(path.join(dist, src)).size, 0);
 const mb = (n) => (n / 1048576).toFixed(2);
@@ -148,4 +182,4 @@ for (const [what, bytes, budget] of [['a first visit', entryBytes, FIRST_VISIT_B
 }
 
 fs.writeFileSync(path.join(dist, '_headers'), headersFor({ supabaseUrl }));
-console.log(`web build ${build} for ${env} in apps/mobile/dist: ${mb(entryBytes)} MB of JavaScript on a first visit, ${mb(scriptBytes)} MB in all (${moved} source maps kept in dist-sourcemaps/, not served)`);
+console.log(`web build ${build} for ${env} in apps/mobile/dist: ${mb(entryBytes)} MB of JavaScript on a first visit, ${mb(Buffer.byteLength(split.lasting.code))} of it in the file that lasts, ${mb(scriptBytes)} MB in all (${moved} source maps kept in dist-sourcemaps/, not served)`);

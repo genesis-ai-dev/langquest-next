@@ -14,6 +14,7 @@ import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './
 import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS } from './keptLanguage';
 import { KeptLines, lineRow } from './keptLines';
 import { CutGoneError, KeptFill, type FillRows } from './keptFill';
+import { sweepHiddenRows } from './keptSweep';
 import { MemoryStore } from './memoryStore';
 import type { KeptRecord } from './types';
 import { Checkpoints, CopyMark, KEPT_CHECKPOINT_FORMAT, SnapshotPieces } from './checkpoints';
@@ -58,6 +59,11 @@ const SNAPSHOT_PIECES_IN_FLIGHT = 3;
  * first sync ends, as before the cut (decisions.md 147).
  */
 const FILL_AT_ONCE_ROWS = 2_000;
+/**
+ * The most one append call sends, as JSON, beyond a first event of any size. 200 events of feedback or key terms are
+ * some hundreds of kilobytes, which a slow link cannot send before the call's time is up: it sent them again for ever.
+ */
+export const PUSH_BATCH_BYTES = 64 * 1024;
 /** How long after a change the passages' lines are worked out: once for a burst of events (a pull's pages), not per page. */
 const LINES_AFTER_MS = 150;
 /** What a sync that moved nothing reports. */
@@ -156,7 +162,7 @@ export class SyncClient<S = LanguageState> {
     this.opts = {
       ...opts,
       transport: withCallClock(
-        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where)),
+        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where), opts.heardAt),
         this.calls, callKind
       )
     };
@@ -230,11 +236,15 @@ export class SyncClient<S = LanguageState> {
         // Rows kept on disk belong to a checkpoint; with none here (a first download cut short, a
         // checkpoint dropped or from another reducer) they are not to be trusted.
         await this.commit({ kept: { ...this.stream(), clear: true }, meta: { [this.lines.owedKey()]: '', ...(this.fill?.clear() ?? {}) } });
+        this.fill?.forget();
       }
-      if (this.kept && this.lines && snapshot && holdsKept(snapshot.state)) {
+      if (this.kept && this.lines && snapshot && this.checkpoints.whole(snapshot.reducerVersion) && holdsKept(snapshot.state)) {
         // A checkpoint from before the language kept records on disk: move them there once, with a checkpoint without them.
-        // Every checkpoint keeps the entries whose passage cannot be found yet; with only those, there is nothing to move,
-        // and working out every line again on each open would cost a big language seconds.
+        // Only its tag says so. A kept checkpoint keeps the entries whose passage it could not find; one may be found now
+        // (a withdrawal whose review went to disk in the same write), and reading that one as the whole language replaced
+        // every kept row with it (2026-12-15). Such entries stay in memory until a checkpoint places them.
+        // A whole checkpoint with only unplaceable entries has nothing to move, and working out every line again on each
+        // open would cost a big language seconds.
         // It holds the whole language, so rows left on disk from before (a build rolled back and forward again) are
         // older than it: they are replaced, not combined in, in the same write as the checkpoint that leaves them out.
         const split = await this.kept.split(snapshot.state, { whole: true });
@@ -242,15 +252,37 @@ export class SyncClient<S = LanguageState> {
           snapshot.state = split.lite;
           this.lines.invalidate();
           await this.commit({ meta: { ...this.checkpoints.snapshotMeta(snapshot).meta, ...this.lines.owed(), ...(this.fill?.clear() ?? {}) }, kept: { ...this.stream(), clear: true, upsert: split.rows } });
+          this.fill?.forget();
         }
       }
       if (this.fill && snapshot && snapshot.reducerVersion !== this.checkpoints.version) {
         // A checkpoint a build without the fill wrote (a whole one, or a kept one of format 1) has every passage's rows:
         // what a fill of before says is still to come belongs to a checkpoint that build dropped (decisions.md 147).
         await this.commit({ meta: this.fill.clear() });
+        this.fill.forget();
       }
-      return this.foldLocal(snapshot, { started, readMs, staleSeq, reason });
+      const state = await this.foldLocal(snapshot, { started, readMs, staleSeq, reason });
+      this.sweepKept();
+      return state;
     });
+  }
+
+  private sweeping: Promise<number> = Promise.resolve(0);
+
+  /**
+   * Delete, in the background, the rows a `clear` or `replaceFrom` hid: the writes above only hide a language's
+   * old rows, and the store deletes them a few hundred a write, with a pause between, so neither this open nor
+   * any other save waits for them (LAN-385). Each load starts it, so a sweep cut short by a restart goes on.
+   */
+  private sweepKept(): void {
+    if (!this.kept) return;
+    this.sweeping = sweepHiddenRows(this.opts.store, { ...(this.opts.sweepPauseMs !== undefined ? { pauseMs: this.opts.sweepPauseMs } : {}) })
+      .catch((err: unknown) => { this.opts.diag?.expected('kept sweep', errorName(err), diagCodeOf(err), this.stream()); return 0; });
+  }
+
+  /** The sweep the last load started, ended: how many hidden rows it deleted (tests). */
+  keptSwept(): Promise<number> {
+    return this.sweeping;
   }
 
   /** The end of a load: fold the local log onto `snapshot` (or from empty), bring in what a language kept on disk needs, keep it, record it, publish. */
@@ -367,6 +399,15 @@ export class SyncClient<S = LanguageState> {
   }
 
   /**
+   * Resolves once every local write queued so far is on disk or failed (`WriteQueue.settled`). The screen shows a tap
+   * before its write lands, behind other writes that can take seconds: before the app restarts itself, it waits for
+   * this, or the tap is gone after the restart (LAN-458).
+   */
+  saved(): Promise<void> {
+    return this.writer.settled();
+  }
+
+  /**
    * Be told after every change to what a screen should show: a fold
    * revision (memory) and the number of writes still in flight (disk).
    * Listeners receive the live state; treat it as read-only.
@@ -479,7 +520,9 @@ export class SyncClient<S = LanguageState> {
    * partial. A redaction waiting on the old checkpoint waits no more: it is
    * gone, and `snapshotMinSeq` still turns away a snapshot from before it.
    * The rows a language keeps on disk and every line came from this
-   * checkpoint, so they go with it (decisions.md 143).
+   * checkpoint, so they go with it (decisions.md 143): hidden in this write,
+   * and deleted after it in the background (`sweepKept`), since deleting a
+   * big language's rows here held the open for seconds (LAN-385).
    */
   private async dropStaleCheckpoint(copyLost = false): Promise<void> {
     await this.commit({
@@ -491,6 +534,8 @@ export class SyncClient<S = LanguageState> {
       cursor: { orgId: this.opts.orgId, streamId: this.opts.streamId, seq: 0 },
       ...(this.kept ? { kept: { ...this.stream(), clear: true } } : {})
     });
+    // Forgotten only now: a fill forgotten before a write that failed left the checkpoint on disk with nothing to drop it again.
+    this.fill?.forget();
     this.copyMark.heldCopy(false);
   }
 
@@ -653,6 +698,7 @@ export class SyncClient<S = LanguageState> {
     await this.pieces.clearChunks(index);
     await this.storeWrite({ meta: { [this.pieces.chunkKey()]: '' } });
     await this.saveSnapshot(snap, { stateText, kept, meta: owed });
+    this.fill?.forget();
     // Rows written in place bypass the commits that say the table changed.
     this.kept?.changed();
     // Taken: the download's time, and the time writing it took on the phone, which a big language spends minutes on.
@@ -725,7 +771,7 @@ export class SyncClient<S = LanguageState> {
     // Pieces of a whole-snapshot download cut short are no use now.
     await this.pieces.dropChunks();
     await this.commit({
-      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...this.lines.adopt(serverLines, shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyMark.copyGone(head.serverSeq)) },
+      meta: { ...this.checkpoints.snapshotMeta(snap).meta, ...this.lines.adopt(shared), ...this.fill.begin({ ...head, lines }, this.elapsed()), ...(await this.copyMark.copyGone(head.serverSeq)) },
       cursor: { orgId, streamId, seq: head.serverSeq },
       prune: { orgId, streamId, uptoSeq: head.serverSeq },
       kept: { ...this.stream(), clear: true, upsert: serverLines.map(lineRow) }
@@ -890,6 +936,10 @@ export class SyncClient<S = LanguageState> {
       const split = await this.kept.split(state as unknown as LanguageState, { tailOnly: true });
       const chars = await this.saveSnapshot({ ...base, serverSeq: cursor, state: split.lite }, { kept: { ...this.stream(), upsert: split.rows }, meta: this.lines.owed(), own: true });
       this.kept.stored(split.placed);
+      // What was pulled is on disk now, though work is still to send: without this, a phone that cannot send holds all it pulls.
+      const live = this.state;
+      const now = this.revision;
+      if (await this.shedAroundUnsent()) await this.compactGuard(live as unknown as LanguageState, now);
       return { chars, path: 'slow' };
     }
     return { chars: await this.saveSnapshot({ ...base, serverSeq: cursor, state: state as unknown as LanguageState }, { own: true }), path: 'slow' };
@@ -904,6 +954,23 @@ export class SyncClient<S = LanguageState> {
   private claimablePrune(): { claimable?: NearbyClaimableBound } {
     const bound = this.nearbyPart?.claimable;
     return bound ? { claimable: bound } : {};
+  }
+
+  /**
+   * Memory lets go of passages not open while work is still to send: all
+   * but what the local log holds is on disk with the last checkpoint
+   * (`KeptLanguage.shedAround`). False when it let go of nothing, because
+   * something was being written or folded; the next time does it. The
+   * caller holds the stream's turn.
+   */
+  private async shedAroundUnsent(): Promise<boolean> {
+    const base = await this.checkpoints.localSnapshot();
+    // An event folded but not in the log yet would be taken for one on disk.
+    if (!this.kept || !base || this.foldOwed || this.writer.size !== 0) return false;
+    const live = this.state;
+    const revision = this.revision;
+    const { state: log } = await this.foldLog(base.state as unknown as S, { after: base.serverSeq });
+    return this.kept.shedAround(live as unknown as LanguageState, log as unknown as LanguageState, () => revision === this.revision && this.state === live);
   }
 
   /**
@@ -945,15 +1012,16 @@ export class SyncClient<S = LanguageState> {
       this.revision += 1;
       this.publish();
     }
-    // Memory lets go of passages only at a checkpoint, and one reading passage after passage may pull nothing to
-    // take one: a checkpoint when memory has taken in many, on the fast path only (nothing unconfirmed), which sheds.
-    // A nearby row sends a checkpoint down the slow path too, so it counts here, or each passage opened would run one for nothing.
+    // A pull lets go of passages at its checkpoint, and one reading passage after passage may pull nothing to take one:
+    // a checkpoint when memory has taken in many, which sheds. With anything unconfirmed (a nearby row too) there is
+    // nothing new to write, so memory lets go of what the last one wrote: someone offline with work to send reads on.
     if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.copyMark.holdsStartingCopy())) {
       const { store, orgId, streamId } = this.opts;
       const started = this.elapsed();
       await this.exclusive(async () => {
-        if (!this.kept?.holdsTooMany() || (await store.unconfirmedCount(orgId, streamId)) > 0) return;
-        await this.checkpoint(await store.cursor(orgId, streamId));
+        if (!this.kept?.holdsTooMany()) return;
+        if ((await store.unconfirmedCount(orgId, streamId)) > 0) await this.shedAroundUnsent();
+        else await this.checkpoint(await store.cursor(orgId, streamId));
       }).catch((err: unknown) => this.recordStepFailure(started, err, 'checkpoint')); // a disk error: the next pull's checkpoint lets go instead
     }
     // A passage whose rows are still on the server is filled in now, if the server can be reached (decisions.md 147).
@@ -1169,6 +1237,11 @@ export class SyncClient<S = LanguageState> {
         // An undo of a teammate's unsent set-aside waits for delivery (docs/nearby-sync-plan.md section 6).
         if (this.nearbyPart) batch = await this.nearbyPart.holdBack(batch);
         if (batch.length === 0) continue;
+        const fits = fitting(batch);
+        if (fits < batch.length) {
+          batch = batch.slice(0, fits);
+          afterHlc = batch[fits - 1]!.event.hlc;
+        }
         if (batches >= this.pushBatchesPerRun) {
           more = true;
           break;
@@ -1711,7 +1784,7 @@ export class SyncClient<S = LanguageState> {
       let kept: WriteBatch['kept'];
       if (copy.kept && this.lines && this.fill) {
         const lines = copy.kept.lines as unknown as PassageLine[];
-        meta = { ...meta, ...this.lines.adopt(lines, state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
+        meta = { ...meta, ...this.lines.adopt(state), ...this.fill.begin({ serverSeq: copy.serverSeq, units: copy.kept.units, lines: { seq: copy.serverSeq, lines } }, this.elapsed()) };
         kept = { ...this.stream(), clear: true, upsert: lines.map(lineRow) };
       }
       await this.pieces.dropChunks();
@@ -1887,6 +1960,8 @@ export class SyncClient<S = LanguageState> {
   /** The local log as the sync status screen shows it. */
   async inspect(): Promise<SyncInspection> {
     const { orgId, streamId } = this.opts;
+    // Read before the rows: when it is 0, every write queued before this call is in them.
+    const saving = this.writer.size;
     const [pending, rejected, nearby, total, cursor, checkpointSeq] = await Promise.all([
       this.opts.store.pending(orgId, streamId),
       this.opts.store.rejected(orgId, streamId),
@@ -1895,7 +1970,7 @@ export class SyncClient<S = LanguageState> {
       this.opts.store.cursor(orgId, streamId),
       this.checkpoints.checkpointSeq()
     ]);
-    return { pending, rejected, nearby, total, cursor, checkpointSeq };
+    return { pending, rejected, nearby, total, cursor, checkpointSeq, saving };
   }
 
   /**
@@ -1908,11 +1983,25 @@ export class SyncClient<S = LanguageState> {
     return this.opts.store.pendingCountBy(this.opts.orgId, this.opts.streamId, this.opts.actorId);
   }
 
-  /** The same events themselves: what the person's waiting work is made of (waitingWork.ts). */
+  /**
+   * The same events themselves: what the person's waiting work is made of (waitingWork.ts).
+   * Asked after every change, so each is read from the log and parsed once and then kept by its
+   * id while it waits: someone weeks offline has thousands, and each recording read them all.
+   */
   async ownPending(): Promise<AnyEvent[]> {
     const { store, orgId, streamId, actorId } = this.opts;
-    return (await store.pending(orgId, streamId)).filter((l) => l.event.actorId === actorId).map((l) => l.event);
+    const ids = await store.pendingIdsBy(orgId, streamId, actorId);
+    const unread = ids.filter((id) => !this.ownUnsent.has(id));
+    const read = new Map(unread.length ? (await store.getMany(unread)).map((l) => [l.event.id, l.event]) : []);
+    const now = new Map<string, AnyEvent>();
+    for (const id of ids) {
+      const event = this.ownUnsent.get(id) ?? read.get(id);
+      if (event) now.set(id, event);
+    }
+    this.ownUnsent = now;
+    return [...now.values()];
   }
+  private ownUnsent: ReadonlyMap<string, AnyEvent> = new Map();
 
   /** Events of this stream the server refused, kept in the log (invariant 1): what the person must be told about. */
   async refusedCount(): Promise<number> {
@@ -1984,4 +2073,14 @@ export class SyncClient<S = LanguageState> {
       pushNow: () => this.pushNow()
     };
   }
+}
+
+/** How many of these events, from the first, one append call sends: all that PUSH_BATCH_BYTES holds, and at least one. */
+function fitting(batch: readonly LocalEvent[]): number {
+  let bytes = 0;
+  for (let i = 0; i < batch.length; i++) {
+    bytes += JSON.stringify(batch[i]!.event).length;
+    if (bytes > PUSH_BATCH_BYTES) return Math.max(1, i);
+  }
+  return batch.length;
 }

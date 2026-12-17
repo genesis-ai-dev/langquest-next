@@ -2,7 +2,6 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NavigationContext, type RouteProp } from '@react-navigation/native';
 import { stopAudioPlayback } from '../audio/audioSession';
-import { HelpScopeContext } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { useListNames } from '../reference/useListNames';
 import { PassageNotHere } from '../sync/offline';
@@ -14,6 +13,7 @@ import type { Ctx } from './ctx';
 import { SCREEN_IDS, type ScreenId } from './flow';
 import type { StackParams } from './nav';
 import type { SplitSpec } from './panes';
+import { ScreenScope } from './ScreenScope';
 import { homeScreenFor } from './session';
 import { CtxContext, FooterReportContext, PaneKeyContext } from './stackContexts';
 import { usePassageReady } from './usePassageReady';
@@ -33,17 +33,17 @@ export interface StackHosts {
   PaneSlot: (props: PaneSlotProps) => React.JSX.Element;
 }
 
-/** Whether this stack screen is focused; outside the navigator (a split's list pane) it always shows. */
-function useFocusedSafe(): boolean {
+/** Draws the host again when its screen shows again after another was over it, so what it read as it was drawn is read afresh. */
+function useAgainOnReturn(): void {
   const navigation = useContext(NavigationContext);
-  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? false);
+  const [, again] = useState(0);
   useEffect(() => {
     if (!navigation) return;
-    const on = navigation.addListener('focus', () => setFocused(true));
-    const off = navigation.addListener('blur', () => setFocused(false));
-    return () => { on(); off(); };
+    let covered = false;
+    const off = navigation.addListener('blur', () => { covered = true; });
+    const on = navigation.addListener('focus', () => { if (covered) again((n) => n + 1); covered = false; });
+    return () => { off(); on(); };
   }, [navigation]);
-  return navigation ? focused : true;
 }
 
 /** The hosts for the app's screen table (`SCREENS` in App.tsx), made once when the app loads. */
@@ -52,7 +52,7 @@ export function stackHosts(screens: Record<ScreenId, (ctx: Ctx) => React.JSX.Ele
     const Screen = screens[id];
     function Host(props: HostProps) {
       const ctx = useContext(CtxContext);
-      const focused = useFocusedSafe();
+      useAgainOnReturn();
       // Playback belongs to the screen it started on: leaving it (another screen pushed over it, or a tab
       // switched away) stops whatever was playing. Popping back unmounts the screen, and its players with it.
       // Heard from the navigation event, not from a render: a screen being frozen may never draw its blur.
@@ -79,9 +79,7 @@ export function stackHosts(screens: Record<ScreenId, (ctx: Ctx) => React.JSX.Ele
           <ScreenBoundary screen={id} onBack={ctx.back} onHome={ctx.home}
             homeLabel={homeScreenFor(ctx.session) === 'my_work' ? t('shell.errors.goToMyWork') : t('shell.errors.goHome')}>
             {/* Help mode numbers only the showing screen's parts. */}
-            <HelpScopeContext.Provider value={focused}>
-              <Screen {...ctx} params={props.route.params ?? {}} />
-            </HelpScopeContext.Provider>
+            <ScreenScope><Screen {...ctx} params={props.route.params ?? {}} /></ScreenScope>
           </ScreenBoundary>
         </FooterHeightContext.Provider>
       );
@@ -102,8 +100,12 @@ export function stackHosts(screens: Record<ScreenId, (ctx: Ctx) => React.JSX.Ele
   }
 
   function PaneSlot(props: PaneSlotProps) {
-    const Host = hosts[props.route.screen];
-    const route = { key: props.route.key, name: props.route.screen, params: props.route.params } as HostProps['route'];
+    const { screen, key, params } = props.route;
+    // The same element as what is open beside it changes, which its rows hear of on their own (PaneSelectionContext).
+    const host = useMemo(() => {
+      const Host = hosts[screen];
+      return <Host route={{ key, name: screen, params } as HostProps['route']} />;
+    }, [screen, key, params]);
     return (
       <LayoutContext.Provider value={props.layout}>
         <PaneSelectionContext.Provider value={props.open}>
@@ -111,7 +113,7 @@ export function stackHosts(screens: Record<ScreenId, (ctx: Ctx) => React.JSX.Ele
             <View style={[styles.pane, { width: props.layout.contentWidth }]}>
               {/* The toast sits over the stack, so the list's footer does not move it. */}
               <FooterReportContext.Provider value={null}>
-                <Host route={route} />
+                {host}
               </FooterReportContext.Provider>
             </View>
           </CtxContext.Provider>

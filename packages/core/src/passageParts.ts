@@ -303,7 +303,7 @@ export function hangsOn(of: PassageOf | null): { kind: string; id: string } | nu
 }
 
 /** One entry of a map cut by passage, as a row: its key (at depth 2, `${key}\u001f${inner}`) and value. */
-interface PartEntry {
+export interface PartEntry {
   part: PassagePart;
   key: string;
   inner?: string;

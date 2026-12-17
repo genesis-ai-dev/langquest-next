@@ -4,7 +4,9 @@ description: >
   with job-images, the job container's base image from Docker Hub) between
   runs, so a registry's per-IP limit on anonymous pulls does not fail a job.
   Use it twice: phase restore before the job starts its stack, phase save as
-  the job's last step (it saves only when the restore was not an exact hit).
+  the job's last step (it saves only on main, and only when the restore was
+  not an exact hit: a pull request's own copy, 1.3 GB that no other run can
+  read, pushed main's out of the 10 GB that a repository's caches may take).
   Needs npm ci first. scripts/ci-docker-images.sh does the work. Used by the
   guardrails `server` job and the nightly jobs; the browser jobs pull instead,
   which was faster than loading the archive (decisions.md 164). Phase warm
@@ -67,7 +69,7 @@ runs:
       id: needed
       shell: bash
       run: |
-        if [ "$(cat "$RUNNER_TEMP/docker-images.hit" 2> /dev/null)" = true ]; then echo "save=false" >> "$GITHUB_OUTPUT"; else echo "save=true" >> "$GITHUB_OUTPUT"; fi
+        if [ "$GITHUB_REF" != refs/heads/main ] || [ "$(cat "$RUNNER_TEMP/docker-images.hit" 2> /dev/null)" = true ]; then echo "save=false" >> "$GITHUB_OUTPUT"; else echo "save=true" >> "$GITHUB_OUTPUT"; fi
     - name: Pack the images this job pulled
       if: inputs.phase == 'save' && steps.needed.outputs.save == 'true'
       id: pack

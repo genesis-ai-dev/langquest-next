@@ -9,7 +9,7 @@ const installLink = (id) => id ? '<button class="link" data-q="' + esc(id) + '">
 function silentPhones(q) {
   if (!q) return '<p class="muted">Could not read them (the database lacks diag.ops_quiet_accounts).</p>';
   const devices = (a) => Object.entries(a.devices || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => num(n) + ' ' + esc(k)).join(', ');
-  let h = '<p>' + num(q.count) + ' quiet for 3 days while another device of the same person reports.' +
+  let h = '<p>' + num(q.count) + ' sent no diagnostics for 3 days while their work still arrives and another device of the same person reports.' +
     (q.markedCount ? ' ' + num(q.markedCount) + ' more on accounts marked not an issue.' : '') + '</p>';
   if (q.accounts.length) {
     h += table([
@@ -241,7 +241,7 @@ Object.assign(RENDER, {
   },
   push(d) {
     const r = d.runs || {};
-    return '<div class="stats">' + stat(num(d.pending), 'waiting', d.pending ? 'warn' : '', oldest(d.oldestPendingAt)) + (d.inboxOnly === undefined ? '' : stat(num(d.inboxOnly), 'Inbox only, no push token', '', NOW)) +
+    return '<div class="stats">' + stat(num(d.pending), 'waiting', d.pending ? 'warn' : '', oldest(d.oldestPendingAt)) + (d.inboxOnly === undefined ? '' : stat(num(d.inboxOnly), 'Inbox only', '', NOW)) +
       stat(num(d.tokens), 'push tokens', '', NOW) + stat(num(d.membersWithoutToken), 'members without a token', '', NOW) + '</div>' +
       '<p class="muted">Push delivery, last 24 h: ' + esc(Object.entries(r).map(([k, v]) => k + ' ' + num(v)).join(' · ') || 'no runs') + '</p>' +
       '<h3>Failures, last 24 h</h3>' + table([{ h: 'Code', v: (e) => '<code>' + esc(e.code) + '</code>' }, { h: 'Count', n: true, v: (e) => num(e.n) }], d.errors24h);
@@ -428,8 +428,9 @@ Object.assign(RENDER, {
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
   nightly(d) {
     const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
-    const result = (s) => s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
-      : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>';
+    const said = (s) => s.detail ? '<br><small>' + esc(s.detail) + '</small>' : '';
+    const result = (s) => (s.broke ? '<span class="bad">broke: ' + esc(s.broke) + '</span>'
+      : '<span class="' + (s.failed ? 'warn' : 'good') + '">' + (s.ran !== null ? num(s.passed) + ' of ' + num(s.ran) + ' passed' : s.failed ? 'failed' : 'passed') + '</span>') + said(s);
     const rows = d.runs.flatMap((r) => r.run ? r.suites.map((s) => ({ r, s })) : [{ r, s: null }]);
     return table([
       { h: 'Suite', v: (x) => x.s ? esc(x.s.suite) + '<br><small>' + esc(x.r.title) + '</small>' : esc(x.r.title) },
@@ -446,6 +447,36 @@ Object.assign(RENDER, {
       { h: 'Read', v: () => d.run ? '<a href="' + esc(d.run.url) + '" target="_blank" rel="noopener">' + when(p.readAt || d.run.at) + '</a>' : 'never' }], [d]) +
       '<p>' + esc(p.said) + (p.runsOut ? ' At this speed it runs out ' + esc(new Date(p.runsOut).toLocaleString()) + '.' : '') + '</p>' +
       '<p class="muted">The automatic jobs and the agent team use this plan. A reading every hour.</p>';
+  },
+  // The batch run of verse timings (sources/timings.ts, timings.yml): how far it is and about when it ends, at the pace of the last 6 hours.
+  timings(d) {
+    const done = d.chapters.passed + d.chapters.failed, all = done + d.remaining;
+    const share = all ? Math.round(done / all * 1000) / 10 : 0;
+    const days = !d.remaining ? 0 : d.perHour > 0 ? d.remaining / d.perHour / 24 : null;
+    const end = days === null ? 'no pace yet' : days === 0 ? 'done' : 'about ' + new Date(Date.now() + days * 86400000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+    const r = d.reviews || {}, checked = (r.good || 0) + (r.close || 0) + (r.off || 0);
+    let h = '<div class="stats">' +
+      stat(share + '%', 'of chapters timed', '', num(done) + ' of about ' + num(all)) +
+      stat(days === null ? '–' : days === 0 ? 'done' : (days < 2 ? Math.round(days * 24) + ' h' : Math.round(days) + ' days'), 'left at this pace', '', end) +
+      stat(num(d.perHour), 'chapters an hour', d.jobs.running && !d.lastHour ? 'warn' : '', num(d.lastHour) + ' in the last hour') +
+      stat(num(d.chapters.passed), 'chapters passed the check', d.chapters.failed ? '' : 'good', num(d.chapters.failed) + ' failed it') +
+      stat(num(d.jobs.running), 'aligners at work', '', num(d.jobs.waiting) + ' jobs wait') +
+      stat(num(d.jobs.finished), 'jobs finished', d.jobs.failed ? 'warn' : '', num(d.jobs.failed) + ' failed, of ' + num(d.jobs.total)) +
+      stat(num(d.languagesDone) + ' of ' + num(d.languages), 'languages complete', '', num(d.bibles) + ' Bibles') +
+      stat(num(checked), 'samples checked by ear', r.off ? 'warn' : '', num(r.good || 0) + ' good, ' + num(r.close || 0) + ' close, ' + num(r.off || 0) + ' off') + '</div>';
+    // SVG, not a style attribute: the page's policy allows none (admin.test.ts).
+    h += '<svg class="tmbar" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="' + share + '% of chapters timed"><rect class="tmbg" width="1000" height="14" rx="7"/><rect class="tmfg" width="' + Math.round(Math.min(100, share) * 10) + '" height="14" rx="7"/></svg>';
+    const top = Math.max(1, ...d.days.map((x) => x.n));
+    if (d.days.length) h += '<h3>Chapters timed each day</h3><svg class="tmdays" viewBox="0 0 ' + (d.days.length * 40) + ' 84" role="img" aria-label="Chapters timed each day">' + d.days.map((x, i) => {
+      const bh = Math.max(2, Math.round(x.n / top * 60));
+      return '<g><title>' + esc(x.day) + ': ' + num(x.n) + ' chapters</title><rect x="' + (i * 40 + 11) + '" y="' + (64 - bh) + '" width="18" height="' + bh + '" rx="2"/><text x="' + (i * 40 + 20) + '" y="80">' + esc(x.day.slice(5)) + '</text></g>';
+    }).join('') + '</svg>';
+    h += '<p class="tmlinks"><a class="button" href="/timings-review">Check samples by ear</a> <a href="https://github.com/genesis-ai-dev/langquest-next/actions/workflows/timings.yml" target="_blank" rel="noopener">The runs on GitHub</a></p>';
+    if (d.failedJobs.length) h += '<h3>Jobs that failed</h3>' + table([
+      { h: 'Bible', v: (j) => esc(j.bibleName || j.bibleId) + '<br><small>' + esc(j.language) + ' · ' + esc(j.fileset) + ' · ' + num(j.books) + ' books</small>' },
+      { h: 'Why', v: (j) => esc(j.error) }, { h: 'When', v: (j) => j.at ? when(j.at) : '–' }
+    ], d.failedJobs);
+    return h + '<p class="muted">The end date assumes the pace of the last 6 hours. GitHub starts the aligners each hour while jobs wait, and adds new Bibles each Monday.</p>';
   }
 });
 `;

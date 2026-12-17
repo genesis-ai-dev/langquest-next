@@ -42,6 +42,34 @@ describe('a call to the server that never answers (requestLimit.ts)', () => {
     expect(late).toEqual(['pull']);
   });
 
+  it('waits on while something keeps coming from the server, and no longer', async () => {
+    // Why: a first download's one big answer takes minutes on a slow link. The app's own limit lets it come, and
+    // this one, under it, must not give it up meanwhile.
+    vi.useFakeTimers();
+    try {
+      let heard = 0;
+      const silent: Transport = { ...new FakeServer().transportFor(), pull: () => new Promise<never>(() => {}) };
+      const t = withRequestLimit(silent, 1000, () => {}, () => heard);
+      const outcome = t.pull('org1', 'luke', 0, 500).then(() => 'answered', (e: unknown) => e);
+      const now = () => Promise.race([outcome, Promise.resolve('waiting')]);
+      for (let i = 0; i < 20; i++) {
+        heard = Date.now();
+        await vi.advanceTimersByTimeAsync(900);
+      }
+      expect(await now()).toBe('waiting');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await now()).toBeInstanceOf(OfflineError);
+      // However much comes, a call ends.
+      const endless = t.pull('org1', 'luke', 0, 500).then(() => 'answered', (e: unknown) => e);
+      for (let i = 0; i < 30; i++) {
+        for (let j = 0; j < 75; j++) { heard = Date.now(); await vi.advanceTimersByTimeAsync(800); }
+      }
+      expect(await Promise.race([endless, Promise.resolve('waiting')])).toBeInstanceOf(OfflineError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a call that answers in time is passed on as it is, and so is one that answers at once', async () => {
     const late: string[] = [];
     const server = new FakeServer();

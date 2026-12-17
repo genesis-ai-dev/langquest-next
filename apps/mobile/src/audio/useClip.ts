@@ -10,7 +10,8 @@
 // (study/useStudyAudio.ts) build their own flows on it. `useClip` plays the
 // recordings people make, and reference recordings, on it: a passage's cards
 // one after another as one recording, or one file by `uri`, and a card that
-// is on the server but not on this device streams while online. A file on
+// is on the server but not on this device streams while online (an iPhone
+// fetches it whole first, and the next card while one plays: LAN-323). A file on
 // this device plays at even loudness (levelStore.ts, decision 182), and on
 // the web through the one element a tap unlocked (recordingPlayer.web.ts).
 // It says which part plays and how far into it (nowPlaying.ts), for the
@@ -25,6 +26,7 @@ import { isStored, type BlobRef } from '@langquest-next/core';
 import { classifyTransferFailure, type AudioCounter } from '@langquest-next/sync';
 import { createAudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Platform } from 'react-native';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
 import type { ListenHooks } from '../recording/useListenLoop';
@@ -39,6 +41,7 @@ import { playable, prepare, READY_MS } from './levelStore';
 import { clearNowPlaying, pauseNowPlaying, tellNowPlaying } from './nowPlaying';
 import { PlayWait } from './playWait';
 import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer, type RecordingStatus } from './recordingPlayer';
+import { useFilesHere } from './useFilesHere';
 
 // ---- the core ---------------------------------------------------------------------------------
 
@@ -275,6 +278,24 @@ export interface ClipOptions {
   letGo?: boolean | undefined;
 }
 
+const NO_FILES: readonly string[] = [];
+
+/**
+ * An iPhone fetches a streamed recording whole before it plays it
+ * (`wholeUri`, LAN-323): its player reads a link in four or more requests
+ * one after another, and streamed parts waited 5 and 7 seconds for sound.
+ * Reference material still streams: it is published, and can be long.
+ */
+const WHOLE_BEFORE_PLAY = Platform.OS === 'ios';
+
+/** On an iPhone, the next card of a run that is on the server and not here starts coming while this one plays. */
+function fetchAhead(lang: LanguageHandle, hash: string | undefined, format: BlobRef['format'] | undefined): void {
+  if (!WHOLE_BEFORE_PLAY || !hash || !lang.state || !isStored(lang.state, hash)) return;
+  const f = format ?? audioFormat(lang.state, hash);
+  if (!f || lang.blobs.uriFor({ hash, format: f })) return;
+  lang.blobs.wholeUri({ hash, format: f }).catch(() => undefined);
+}
+
 export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOptions = {}): Clip {
   const uriProp = opts.uri;
   const where = opts.where ?? 'simple clip'; // i18n-ignore: log label
@@ -282,7 +303,6 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
   const [index, setIndex] = useState(0);
   const [at, setAt] = useState(0);
   const [clipLength, setClipLength] = useState(0);
-  const [, refresh] = useState(0);
   /** Who says what plays (nowPlaying.ts): this clip, the same object while it is on screen. */
   const [owner] = useState(() => ({}));
   const indexRef = useRef(0);
@@ -295,7 +315,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
     language, listen: opts.listen, disabled: opts.disabled, unlock: !opts.published, afterMic: opts.published, letGo: opts.letGo,
     onHalt: () => pauseNowPlaying(owner)
   });
-  useEffect(() => language.blobs.store?.onChange(() => refresh((n) => n + 1)), [language.blobs.store]);
+  useFilesHere(language.blobs.store, uriProp ? NO_FILES : hashes);
   useEffect(() => {
     pb.reset();
     setIndex(0); indexRef.current = 0;
@@ -337,7 +357,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
       const ref = refOf(lang, hash, o.format);
       uri = (ref && lang.blobs.uriFor(ref)) || undefined;
       if (!uri && ref && !o.hereOnly && lang.state && isStored(lang.state, hash)) {
-        try { uri = await pb.link(lang.blobs.streamUri(ref)); } catch (err) {
+        try { uri = await pb.link(WHOLE_BEFORE_PLAY && !o.published ? lang.blobs.wholeUri(ref) : lang.blobs.streamUri(ref)); } catch (err) {
           noteExpected(`${where} stream`, err, classifyTransferFailure(err));
           pb.count('streamFail');
           if (pb.current(run)) pb.stopped(t('common.audioCouldNotLoad'));
@@ -351,6 +371,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts: ClipOp
       uri = await pb.copy(playable(hash, uri, READY_MS));
       if (!pb.wanted(run)) return;
       prepare(lang, cards[i + 1]);
+      fetchAhead(lang, cards[i + 1], o.format);
     }
     try {
       const options = o.holdSession ? LISTEN_PLAYER : playerInRow(i, count);

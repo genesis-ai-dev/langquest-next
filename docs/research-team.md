@@ -38,7 +38,7 @@ flowchart LR
   E --> K["Code checks<br/>the report"]
   K --> W["Worker:<br/>Research page"]
   K --> N["Linear issue for<br/>each recommendation"]
-  N --> X["Fix team (fix)<br/>or a developer (ask)"]
+  N --> X["Fix team: it fixes it,<br/>or its card asks a developer"]
 ```
 
 ## Who does what
@@ -50,6 +50,7 @@ flowchart LR
 | A topic's lead | Opus | Plans: gives each scout of its topic a part and a focus (5 minutes). After the scouts, checks each claim (opens each place and each page), decides, and writes the topic's report (12 minutes). |
 | A scout | The topic's model | Answers one part of its topic from the facts, the code and public web pages, and writes its notes early and often. |
 | The editor | Opus | Joins the topics' reports into the day's report: the headline, the summary, one line for each topic. It may join items that are one thing; code puts back any item it leaves out (8 minutes). |
+| The last reader | Opus | Writes again the title, "What it means for people" and the choices of each item whose words do not start from the people (`scripts/card-words.mjs` `researchItemProblems`, docs/card-words.md). It changes no fact, decision or code part; code keeps its words only when they break the standard less (6 minutes, after the editor and after the twins lead). |
 | Code (`scripts/agent-research.mjs report`) | none | Checks the report: a place must be a file of main, a link must be `https`, a recommended item with neither becomes `watch`. Files the Linear issues. Tells the Worker. Only counts reach the public log. |
 
 The whole team step has 58 minutes; the workflow step stops it at 65.
@@ -62,7 +63,7 @@ Each topic, its parts and its brief are in `scripts/research-topics.mjs`.
 | --- | --- | --- | --- |
 | Each day | Security holes (`security`) | 2 Sonnet | Which known holes touch a package or tool we ship or build with, and does each reach our code? |
 | Each day | New versions (`versions`) | 2 Haiku | Which packages and tools have a new version, what changed, and should we take it now, later or never? |
-| Each day | Same mistake in other places (`twins`) | Opus | Its own lead and step (`docs/agent-team.md`, The research team). |
+| Each day | Same mistake in other places (`twins`) | Opus lead, Haiku or Sonnet scouts | Its own team and step, run by the same script (`docs/agent-team.md`, The research team). |
 | Sunday | Pen test: sign-in and access (`pen-auth`) | 2 Sonnet | Can a person sign in as someone else, keep access after it should end, or see another organization's work? |
 | Sunday | Data safety (`data-safety`) | 2 Sonnet | Where can production data, backups, keys or recordings be lost, leaked or damaged? |
 | Monday | React patterns (`react`) | 2 Sonnet | Which React patterns cause bugs or slow screens? |
@@ -106,7 +107,7 @@ The editor writes the day's report as the research-team skill says
 | Decision | Action | What happens |
 | --- | --- | --- |
 | `recommend` | `fix` | A Linear issue. The next watch hands it to the fix team, whose rule decides whether the fix merges without a person. |
-| `recommend` | `ask` | A Linear issue with 2 to 4 choices. A package change, the sync, an event's shape, sign-in, the database, native code and a store answer are always `ask`. |
+| `recommend` | `ask` | A Linear issue with 2 to 4 choices. A package change, the sync, an event's shape, sign-in, the database, native code and a store answer are always `ask`. The fix team takes it too: it confirms it, and its card asks a developer to choose (`docs/decisions/2026-12-11-a-team-that-finds-an-issue-fixes-it.md`). |
 | `watch` | `none` | Not proven yet. Shown, not filed. |
 | `reject` | `none` | Looked at, does not touch us. Kept with why, so the next run does not raise it again. |
 

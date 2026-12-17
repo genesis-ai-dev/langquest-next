@@ -3,32 +3,39 @@
  * passage's files are coming down: the hooks the download buttons share
  * (sync/offline.tsx), and the book screen's header and line (screens/map.tsx).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { noteExpected } from '../diagnostics/report';
-import { studyComing } from '../study/studyFiles';
-import { referenceComing } from './referenceCounts';
+import { onStudyFiles, studyComing } from '../study/studyFiles';
+import { onReferenceFiles, referenceComing } from './referenceCounts';
 import { useSlowly } from '../ui/useSlowly';
 import { keptOfflineMap } from './offlineText';
+import { useKeptCount } from './useKeptOffline';
 import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
-import { useSyncStatus } from './useSyncStatus';
+import { useSyncAnswer } from './useSyncStatus';
 import { isOffline } from './uploadsModel';
 import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { useTeammateMoving } from '../nearby/useTeammateMoving';
 import { eventualAdd, mayStartDownload, serverDownloadStart } from './bookDownload';
 import type { WaitReason } from './bookDownloadModel';
+import { NO_CHOICE, type ContentChoice } from '@langquest-next/core';
+import { contentChoices, forgetChoiceFor, keepChoiceFor } from './contentChoice';
 
 /**
- * Is a file of a passage coming down now: one of its recordings (the
- * session's transfers), its study guide's files (study/studyFiles.ts) or its
- * reference audio (referenceCounts.ts)? Its button says
- * "Downloading" only then (decisions.md 166).
+ * Is a file of any of these passages coming down now: one of its recordings
+ * (the session's transfers), its study guide's files (study/studyFiles.ts) or
+ * its reference audio (referenceCounts.ts)? Its button says "Downloading" only
+ * then (decisions.md 166). Its reader redraws when the answer changes, not with
+ * every file: a list shows a button for each passage.
  */
-export function useComing(): (unitId: string) => boolean {
-  const downloading = useSyncStatus().downloading;
-  useReferenceRevision();
-  return (unitId) => downloading.has(unitId) || studyComing(unitId) || referenceComing(unitId);
+export function useComing(unitIds: readonly string[]): boolean {
+  const recording = useSyncAnswer((s) => unitIds.some((id) => s.downloading.has(id)));
+  const studyNow = () => unitIds.some(studyComing);
+  const study = useSyncExternalStore(onStudyFiles, studyNow, studyNow);
+  const referenceNow = () => unitIds.some(referenceComing);
+  const reference = useSyncExternalStore(onReferenceFiles, referenceNow, referenceNow);
+  return recording || study || reference;
 }
 
 /**
@@ -91,8 +98,13 @@ export interface GroupOffer {
    * Null, said in a toast, while another book downloads.
    */
   ask: (name: string) => { now: KeepAsk | null; fresh: Promise<KeepAsk | null> } | null;
-  /** Keeps the passages not kept yet, with their reference material: what the sheet's Download does. */
-  keep: () => void;
+  /** The kept passages the person chose: a kept book's list changes what these take along (sync/offline.tsx). */
+  chosen: readonly string[];
+  /**
+   * Keeps the passages not kept yet, with the reference material `choice` includes (the remembered choice where none is
+   * given), and starts no download to follow: the size sheet's "Keep for offline", where nothing would come now.
+   */
+  keep: (choice?: ContentChoice) => void;
   /** Once a download is asked for: how many of the files its kept passages need are here, or still counting (`groupProgress`). */
   progress: { here: number; total: number } | 'checking' | null;
   /**
@@ -101,18 +113,22 @@ export interface GroupOffer {
    * A teammate in range who holds the files is the phone's to offer (map/NearbySave.native.tsx).
    */
   via: 'server' | 'later' | null;
-  /** The size sheet's Download, online: keeps the passages and starts the download its sheet follows. */
-  startDownload: (name: string) => void;
+  /**
+   * The size sheet's Download, online: keeps the passages, with what the sheet's list included (`choice`; the
+   * remembered choice where none is given), and starts the download its sheet follows.
+   */
+  startDownload: (name: string, choice?: ContentChoice) => void;
   /** "Get when possible": keeps the passages, after the room check, and says once when they finished. */
   getWhenPossible: (name: string) => void;
 }
 
 export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boolean, wait?: WaitReason | null): GroupOffer {
-  const counted = keptOfflineMap(ctx);
-  const { keptOffline, keptUnits, keepOffline } = ctx.language.blobs;
+  const keptOffline = useKeptCount(ctx);
   useReferenceRevision();
+  const counted = keptOfflineMap(keptOffline);
+  const { keptUnits, keepOffline } = ctx.language.blobs;
   const offline = isOffline(ctx.language.online);
-  const coming = useComing();
+  const coming = useComing(unitIds);
   const g = useMemo(() => groupOffline(unitIds, keptOffline ? counted : null, keptUnits), [unitIds, keptOffline, counted, keptUnits]);
   // While a first download fills the language in (decisions.md 147) the device does not know every
   // passage's files, so it could not tell whether they fit: no group is offered until it ends.
@@ -128,7 +144,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   const { answer, ask } = useGroupCost(ctx, g.toKeep, sized && offering);
   const cost = answer && answer.bytes !== null && answer.files !== null ? { bytes: answer.bytes, files: answer.files, here: answer.here ?? 0 } : null;
   const look = groupLook(g, {
-    offline, filling, downloading: unitIds.some(coming), cost, room: answer?.room ?? null, sizing: sized && offering && !answer, nearby, teammateMoving,
+    offline, filling, downloading: coming, cost, room: answer?.room ?? null, sizing: sized && offering && !answer, nearby, teammateMoving,
     ...(wait !== undefined ? { wait } : {})
   });
   // Asked again at the tap: a section's button says no size, and room changes. Null, and said, when it would not fit.
@@ -138,8 +154,21 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
     if (!fits(bytes, now.room)) { ctx.toast(noRoomWords(bytes, now.room ?? 0)); return null; }
     return now;
   };
-  // With their reference material, as a passage's own button keeps one (decision amended 2026-11-23).
-  const keepNow = () => keepOffline(g.toKeep, true);
+  const { orgId, languageId } = ctx.language;
+  // With the reference material their choice includes: the sheet's, or the one this phone remembers
+  // (docs/offline-content-plan.md section 2). The choice is kept with the passages before they are, so what fetches
+  // ahead reads it.
+  const keepNow = (choice?: ContentChoice) => {
+    if (languageId) keepChoiceFor(orgId, languageId, g.toKeep, choice ?? contentChoices(orgId, languageId)?.choice ?? NO_CHOICE);
+    return keepOffline(g.toKeep, true);
+  };
+  // Let go, their choice goes with them, and nothing is freed at the tap: their files, Bible recordings too, go when
+  // the device needs room, as the sheet says (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended
+  // 2026-11-23). Freeing the recordings here made a book downloaded again fetch them again (Carl, 2026-12-16).
+  const letGo = (unitIds: readonly string[]) => {
+    if (languageId) forgetChoiceFor(orgId, languageId, unitIds);
+    void keepOffline(unitIds, false);
+  };
   const keep = async () => { if (await check()) await keepNow(); };
   // A download that cannot run now says why at the tap (Carl, 2026-11-23): its button stays where it is, dimmed.
   const blocked = look.blocked;
@@ -147,27 +176,26 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
     : look.tap === 'why' ? () => ctx.toast(look.help)
     : blocked ? () => ctx.toast(blocked)
     : undefined;
-  const remove = g.chosen.length ? { run: () => { void keepOffline(g.chosen, false); ctx.toast(letGoWords(g)); }, stay: workKept(g) } : null;
+  const remove = g.chosen.length ? { run: () => { letGo(g.chosen); ctx.toast(letGoWords(g)); }, stay: workKept(g) } : null;
   const fromTeammate = offline && nearby;
-  const { orgId, languageId } = ctx.language;
   const toKeep = g.toKeep;
   return {
-    look, onPress, remove, count: unitIds.length, toKeep,
+    look, onPress, remove, count: unitIds.length, toKeep, chosen: g.chosen,
     ask: (name) => {
       if (!mayStartDownload(ctx, name)) return null;
       const count = g.toKeep.length;
       const fresh = check().then((now) => (now ? keepAsk(name, count, now, fromTeammate) : null));
       return { now: keepAskAtOnce(name, count, answer, fromTeammate), fresh };
     },
-    keep: () => { void keepNow(); },
+    keep: (choice) => { void keepNow(choice).catch((e: unknown) => noteExpected('book download: keep', e)); },
     progress: groupProgress(g, unitIds, counted),
     via: look.tap !== 'keep' ? null : offline ? (nearby ? 'later' : null) : 'server',
     // The size sheet asked the room already; what it keeps is the download its sheet then follows (Carl, 2026-12-01).
-    startDownload: (name) => {
+    startDownload: (name, choice) => {
       if (!mayStartDownload(ctx, name)) return;
       // Only a phone follows a download in its sheet; on the web this does nothing (bookDownload.native.ts).
       serverDownloadStart({ orgId, languageId, what: name, unitIds: [...unitIds], added: [...toKeep] }, Date.now());
-      void keepNow().catch((e: unknown) => noteExpected('book download: keep', e));
+      void keepNow(choice).catch((e: unknown) => noteExpected('book download: keep', e));
     },
     getWhenPossible: (name) => {
       void (async () => {

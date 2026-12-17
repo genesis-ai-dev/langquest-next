@@ -80,6 +80,25 @@ describe('LanguageSession: files arriving (performance-audit-app.md R2)', () => 
     session.close();
   });
 
+  it('works out nothing to free while there is room, and frees once there is not', async () => {
+    // Why: the list is a plan of every file here, made twice a second while files came down, to find nothing was needed.
+    const { files, counts } = countingFiles();
+    let full = false;
+    const asked: unknown[] = [];
+    files.short = (limits) => { asked.push(limits); return full; };
+    const session = await openWith(files);
+    session.start();
+    files.arrive('a');
+    await until(() => asked.length >= 2);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(counts.reclaims).toBe(0);
+    expect(asked[0]).toEqual({ minFreeBytes: 0, maxTotalBytes: Number.MAX_SAFE_INTEGER });
+    full = true;
+    files.arrive('b');
+    await until(() => counts.reclaims === 1);
+    session.close();
+  });
+
   it('closing stops the timers', async () => {
     const { files, counts } = countingFiles();
     const session = await openWith(files);

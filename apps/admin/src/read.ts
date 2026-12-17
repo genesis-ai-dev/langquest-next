@@ -11,12 +11,13 @@ import { plainConnection } from './db';
  * Who gets in, and as which login:
  * - Claude's cloud threads and a developer's laptop, with CLAUDE_READ_TOKEN
  *   as a bearer token (the Worker keeps only its SHA-256), read as
- *   claude_reader: everything but secrets and emails.
+ *   claude_reader: everything but secrets, emails and people's work.
  * - The agent teams' workflows on main, with the GitHub OIDC token their job
  *   gets (githubOidc.ts, decision 186), read as agent_reader: everything
- *   claude_reader reads but personal data, and what people typed through
- *   the views of `masked` (migration 20261124223000). No key is stored in
- *   GitHub.
+ *   claude_reader reads but personal data, and feedback through the views
+ *   of `masked` (migration 20261124223000). No key is stored in GitHub.
+ * Neither reads people's work, only feedback and diagnostics (migration
+ * 20261217150000, docs/decisions/2026-12-16-claude-reads-no-work-of-people.md).
  *
  * The database holds both logins to reading (migration
  * 20261121194800_claude_readers.sql): neither has a grant to write. This
@@ -30,8 +31,10 @@ const READ_AUDIENCE = 'https://app.langquest.org/ops/api/read';
 /**
  * The agent teams: these workflows, run from main, read as agent_reader. card-questions.yml answers an
  * admin's question from a card of the ops dashboard (docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
+ * linear-sync.yml proves, after a merge, whether it fixed an open item of the dashboard, with the records after it
+ * shipped (docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
  */
-export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml'] as const;
+export const READ_WORKFLOWS = ['user-issues.yml', 'card-questions.yml', 'linear-sync.yml'] as const;
 export const READ_RULES: OidcRule[] = READ_WORKFLOWS.map((file) => ({
   audience: READ_AUDIENCE,
   workflowRef: `genesis-ai-dev/langquest-next/.github/workflows/${file}@refs/heads/main`

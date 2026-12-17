@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 import { ISSUE_LOGIC, ISSUE_SCRIPT } from '../src/pageIssues';
+import { MERGE_CHECK_LOGIC, MERGE_CHECK_SCRIPT } from '../src/pageMergeChecks';
 
 type Row = Record<string, unknown>;
 type Send = { key: string; text: string; at: number; state: 'sending' | 'sent' | 'refused'; error?: string };
@@ -32,8 +33,13 @@ const page = new Function(`
   // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): none here.
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
   const mineClaims = () => null;
+  // The timeline (pageIssueLine.ts) has tests of its own (issueLine.test.ts): the page shows the cards.
+  const ilMode = 'cards', ilSwitch = () => '', ilFrame = () => '';
+  let ilIssues = [], ilMarked = 0, ilTab = 'all';
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
+  ${MERGE_CHECK_LOGIC}
+  ${MERGE_CHECK_SCRIPT}
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
   return { SENDS, GONE, adminCard, userIssuesHtml, goneCard, recordHtml, set: (v, u) => { VIDEOS = v; udata = u; } };

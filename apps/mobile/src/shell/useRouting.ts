@@ -10,6 +10,7 @@ import { useWebHistory } from '../web/useWebHistory';
 import { addressSection, leaveLateWelcome, routeOutcome } from './routingModel';
 import type { Arrival } from './useOpenOrganization';
 import { routeReached } from '../diagnostics/authDiag';
+import { useKeepOpenPage } from './useKeepOpenPage';
 
 /**
  * Where a person is sent, as a rule rather than a move. Auth routing is an
@@ -42,11 +43,25 @@ export function useRouting(o: {
     return addressSection(s, session, layoutKind(Dimensions.get('window').width) !== 'phone');
   };
   useWebHistory(nav.stack, nav.back);
+  // The first screen past Sign In, where the app itself put the person, and whether
+  // they have left it since: a tab, a push. Back on that screen later is still a move.
+  // Before this, the address's section took over from a person who had moved on while
+  // the folds loaded, and sent them back to it (LAN-452).
+  const landedOn = useRef<ScreenId | null>(null);
+  const movedOn = useRef(false);
+  useEffect(() => {
+    if (!signedIn) { landedOn.current = null; movedOn.current = false; return; }
+    if (AUTH_SCREENS.includes(nav.current.screen)) return;
+    landedOn.current ??= nav.current.screen;
+    if (nav.stack.length !== 1 || nav.current.screen !== landedOn.current) movedOn.current = true;
+  });
   // A returning person first lands on their cached home; once the session is
-  // in, the section in the address (a refresh) takes over, if they may open it.
+  // in, the section in the address (a refresh) takes over, if they may open it
+  // and have not moved on.
   useEffect(() => {
     if (!loaded || !signedIn || !urlSection.current || session.isFirstTime) return;
     if (AUTH_SCREENS.includes(nav.current.screen)) return;
+    if (movedOn.current) { urlSection.current = null; return; }
     const s = takeUrlSection();
     if (s && nav.current.screen !== s) nav.reset({ screen: s });
   });
@@ -61,7 +76,9 @@ export function useRouting(o: {
     if (home !== cachedHome) {
       setCachedHome(home);
       AsyncStorage.setItem(homeKey, home).catch(() => {});
-      if (cachedHome && nav.current.screen === cachedHome) nav.reset({ screen: home });
+      // A first sync that did not reach the server routed a new member as one with no team ("What brings you
+      // here?"); once their membership is in, they are welcomed as any newcomer is, not sent past it (LAN-454).
+      if (cachedHome && nav.current.screen === cachedHome) nav.reset({ screen: session.isFirstTime ? postSignInScreen(session) : home });
     }
   }, [loaded, signedIn, session, cachedHome, homeKey, nav]);
   // Welcomed on another device, but that answer came after routing: on to the home (LAN-252).
@@ -112,21 +129,27 @@ export function useRouting(o: {
     // Still on Sign In: the address section is waiting for the session, not
     // abandoned. Clearing it here sent a sign-in from /settings to My Work (WEB-018).
     if (AUTH_SCREENS.includes(nav.current.screen)) return;
-    if (nav.stack.length !== 1 || nav.current.screen !== cachedHome) { urlSection.current = null; return; }
+    if (movedOn.current || nav.stack.length !== 1 || nav.current.screen !== cachedHome) { urlSection.current = null; return; }
     const s = takeUrlSection();
     if (s && s !== nav.current.screen) nav.reset({ screen: s });
   }, [loaded, signedIn, cachedHome]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once loading, sign-in and the home are settled, not on every navigation; nav and the address are read as they are then
-  // Back from an update's restart: the page that was open when the update line was tapped, once the person is home (shell/reopen.ts).
+  // Back from a restart (a store update, an app update, a crash, the phone turned off): the page
+  // that was open, once the person is home (shell/reopen.ts, reopenModel.ts says which pages and how long).
   const reopenLooked = useRef(false);
+  const [reopenDone, setReopenDone] = useState(false);
   useEffect(() => {
     if (reopenLooked.current || !loaded || !signedIn || !ready || session.isFirstTime || AUTH_SCREENS.includes(nav.current.screen)) return;
     reopenLooked.current = true;
     // Only here, once: the first visit does not carry it.
-    void import('./reopenTake').then((m) => m.takeKeptPage()).catch(() => null).then((routes) => {
+    void import('./reopenTake').then((m) => m.takeKeptPage(o.actorId)).catch(() => null).then((routes) => {
       // Moved on already (a link, a push): that wins.
       if (routes && navRef.isReady() && navRef.getRootState()?.routes.length === 1) nav.restore(routes);
+      setReopenDone(true);
     });
   });
+  // Phones keep the open page from then on, on each move (useKeepOpenPage.ts); not before the look, which would write
+  // over it. Signing out forgets it.
+  useKeepOpenPage({ looked: reopenDone, signedIn, firstTime: session.isFirstTime, actorId: o.actorId, stack: nav.stack });
   // Opened from another organization's Inbox row or push: its passage, or its language, once this organization is in.
   const arrived = useRef(false);
   useEffect(() => {

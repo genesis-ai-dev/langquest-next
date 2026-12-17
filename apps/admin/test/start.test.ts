@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { forgetSignIns } from '../src/auth';
-import { handle } from '../src/index';
+import { handle, smallReads } from '../src/index';
 import { page } from '../src/page';
 import { GROUPS } from '../src/pageOps';
 import { START_LOGIC } from '../src/pageStart';
@@ -122,7 +122,9 @@ describe('the Overview, what needs you first', () => {
     const plan = { next: 'Run a probe of the sync.', steps: null, nextAt: '2026-11-21T23:00:00Z', tries: 1, at: '2026-11-21T10:00:00Z' };
     const proving = logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan } } }, now)[0];
     expect(proving).toMatchObject({ state: 'proving', why: 'Next: Run a probe of the sync.', nextAt: '2026-11-21T23:00:00Z' });
-    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 10 } } } }, now)[0]?.state).toBe('proving');
+    // After its third try the plan stops (docs/decisions/2026-12-17-prove-once-before-the-merge.md): a developer decides.
+    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 2 } } } }, now)[0]?.state).toBe('proving');
+    expect(logic.claudeWork({ issues: [open('LAN-3')], fixes: { 'LAN-3': { ...fixes['LAN-3'], plan: { ...plan, tries: 3 } } } }, now)[0]?.state).toBe('stopped');
     // A record with no plan (Claude found no bug, or needs a choice) waits for a developer, with Claude's reason.
     expect(logic.claudeWork({ issues: [open('LAN-3')], fixes }, now)[0]?.state).toBe('stopped');
   });
@@ -307,5 +309,20 @@ describe('GET /ops/api/glance and /ops/api/<part>/detail', () => {
     expect((await get('/ops/api/glance', 'stale')).status).toBe(401);
     expect((await get(`/ops/api/clients/detail?metric=errors&${day}`, 'stale')).status).toBe(401);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('GET /ops/api/start: the small reads in one call', () => {
+  it('gives each by name, asked as the person signed in, and leaves out one that fails', async () => {
+    const asked: [string, unknown][] = [];
+    const query = (async (text: string, params?: unknown) => {
+      asked.push([text, params]);
+      if (text.includes('ops_nav_counts')) throw Object.assign(new Error('function does not exist'), { code: '42883' });
+      return text.includes('ops_line_resolves') ? null : { from: text };
+    }) as never;
+    const d = await smallReads(query, 'person-1');
+    expect(Object.keys(d).sort()).toEqual(['glance', 'mine', 'questions', 'resolves']);
+    expect(d.resolves).toBeNull();
+    expect(asked.find(([text]) => text.includes('ops_mine'))?.[1]).toEqual(['person-1']);
   });
 });

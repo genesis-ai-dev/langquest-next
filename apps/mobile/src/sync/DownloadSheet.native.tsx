@@ -1,3 +1,4 @@
+import { CONTENT_TYPES } from '@langquest-next/core';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -5,7 +6,8 @@ import { GhostBtn, Group, MovingBar, PrimaryBtn, ProgressBar, Row, Sheet } from 
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
-import { partsTotal, type DownloadParts, type DownloadState } from './bookDownloadModel';
+import { contentTypeName } from '../i18n/contentTypeNames';
+import { partsTotal, type DownloadParts, type DownloadState, type PartCount } from './bookDownloadModel';
 
 /**
  * A book's download as one thing to watch (docs/book-download-plan.md, Carl, 2026-12-01): a sheet over the Map that
@@ -103,20 +105,24 @@ function DownloadCount(props: { parts: DownloadParts | 'checking'; tone: Downloa
   );
 }
 
-/** Each kind of file, here of all, and what cannot come now: so the person sees what is still coming. */
+/**
+ * The team's recordings and each type of the download's list, here of all, and what cannot come now: so the person
+ * sees what is still coming, by the rows the sheet that asked showed (KeepSheet, sync/offline.tsx). A type with no
+ * file to come is left out.
+ */
 function PartsList(props: { parts: DownloadParts }) {
   const { parts } = props;
-  const rows = ([
-    ['recordings', t('offline.bookDownload.parts.recordings'), parts.recordings],
-    ['study', t('offline.bookDownload.parts.study'), parts.study],
-    ['reference', t('offline.bookDownload.parts.reference'), parts.reference]
-  ] as const).filter(([, , p]) => p.total > 0);
-  if (rows.length === 0 && parts.cannot === 0) return null;
+  const rows: [key: string, label: string, count: PartCount][] = [
+    ['recordings', t('offline.group.keepWhat', { count: parts.count }), parts.recordings],
+    ...CONTENT_TYPES.map((c): [string, string, PartCount] => [c.id, contentTypeName(c.id), parts.types[c.id]])
+  ];
+  const shown = rows.filter(([, , p]) => p.total > 0);
+  if (shown.length === 0 && parts.cannot === 0) return null;
   return (
     <Group>
-      {rows.map(([key, label, p], i) => (
+      {shown.map(([key, label, p], i) => (
         <Row key={key} testID={`download-part-${key}`} label={label} sub={t('offline.bookDownload.parts.count', { here: p.here, total: p.total })}
-          last={i === rows.length - 1 && parts.cannot === 0} />
+          last={i === shown.length - 1 && parts.cannot === 0} />
       ))}
       {parts.cannot > 0 ? (
         <Row testID="download-part-cannot" label={t('offline.bookDownload.cannot', { count: parts.cannot })} sub={t('offline.bookDownload.cannotSub')} last />

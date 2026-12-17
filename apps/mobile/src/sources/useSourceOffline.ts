@@ -5,6 +5,7 @@ import type { Session } from '../shell/session';
 import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { referenceUnits } from '../sync/offlineModel';
+import { onContentChoice } from '../sync/contentChoice';
 import { pass, restoreReference, sourceAudioWanted } from './offline';
 import { passRunner, type PassRunner } from './passRunner';
 
@@ -59,6 +60,12 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
     if (soon.current) return;
     soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
   }, [libraryKey, scope, language.online]);
+
+  // What this person includes in their downloads changed (sync/contentChoice.ts): soon, so a Bible added comes and one removed goes.
+  useEffect(() => onContentChoice(() => {
+    if (soon.current) return;
+    soon.current = setTimeout(() => { soon.current = null; run.current(); }, PASS_AFTER_MS);
+  }), []);
 
   // A chapter this phone wants arriving in the store from a teammate's phone: soon, so it is indexed and counted.
   const store = language.blobs.store;

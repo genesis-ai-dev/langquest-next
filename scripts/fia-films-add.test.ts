@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateDoc, type CollectionDoc, type LibraryDoc, type StudyDoc2 } from '@langquest-next/core';
-import { addFilms, fiaGraphql, fiaPericopeFilms, fiaPericopeIds, filmArgsProblem, filmCollection, filmsNamed, filmsOfMediaItems, filmsOfPericopes, type FiaMediaItem } from './fia-films-add';
+import { addFilms, pericopeIdsIn, fiaGraphql, fiaPericopeFilms, fiaPericopeIds, filmArgsProblem, filmCollection, filmsNamed, filmsOfMediaItems, filmsOfPericopes, type FiaMediaItem } from './fia-films-add';
 import { fiaFilmOf, filmUrl } from './fia-films';
 
 const H = (c: string) => c.repeat(64);
@@ -121,7 +121,7 @@ describe('adding FIA\'s films to the published guides', () => {
   });
 
   it('refuses options it does not know', () => {
-    expect(filmArgsProblem(['--dry-run', '--hosted', '--only', 'langquest.fia.eng'])).toBeNull();
+    expect(filmArgsProblem(['--dry-run', '--hosted', '--only', 'langquest.fia.eng', '--pericopes-from', 'x'])).toBeNull();
     expect(filmArgsProblem(['--fia-files', 'x'])).toMatch(/does not know --fia-files/);
     expect(filmArgsProblem(['--only'])).toMatch(/--only needs a value/);
   });
@@ -161,6 +161,12 @@ describe('reading FIA\'s films from its API', () => {
     expect([...byRef.keys()]).toEqual(['LUK 13:10-17']);
     expect([...filmsNamed(byRef)]).toEqual([A186]);
     expect(asked.sort()).toEqual(['gen-p2', 'luk-p40', 'num-p17', 'num-p17']);
+  });
+
+  it('takes the pericope ids from a download\'s file names', () => {
+    const dir = join(__dirname, '..', 'library', 'fia');
+    expect(pericopeIdsIn(dir)).toEqual(['gen-p2']);
+    expect(() => pericopeIdsIn(join(dir, 'none'))).toThrow(/no FIA directory/);
   });
 
   it('stops when FIA gives no token for the key', async () => {

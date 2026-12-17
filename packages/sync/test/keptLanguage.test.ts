@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import {
-  buildIndexes, derivePassage, emptyLanguageState, foldLanguage, HlcClock, newCommandId, REDUCER_VERSION, keptVerdict, languageLines, PART_OF_KIND, putEntry, referencedBlobs, updatesFor, withOwnParts,
+  buildIndexes, derivePassage, emptyLanguageState, foldLanguage, HlcClock, newCommandId, REDUCER_VERSION, keptVerdict, languageLines, LINES_VERSION, PART_OF_KIND, putEntry, referencedBlobs, updatesFor, withOwnParts,
   type LanguageState
 } from '@langquest-next/core';
 import { PART_KINDS } from '../src/keptLanguage';
@@ -42,7 +42,7 @@ function sqlite(): EventStore {
 /** Each test runs on both stores: the memory twin, and SQLite as the phone runs it. */
 let makeStore: () => EventStore = () => new MemoryStore();
 
-function phone(server: FakeServer, deviceId: string, actorId: string, opts: { keepOnDisk?: boolean; checkpointEvery?: number; pullPageSize?: number; store?: EventStore; build?: string; materializer?: Materializer<Lang> } = {}) {
+function phone(server: FakeServer, deviceId: string, actorId: string, opts: { keepOnDisk?: boolean; checkpointEvery?: number; pullPageSize?: number; store?: EventStore; build?: string; materializer?: Materializer<Lang>; sweepPauseMs?: number } = {}) {
   const store = opts.store ?? makeStore();
   const client = new SyncClient({
     orgId: 'org1', streamId: 'p1', actorId, deviceId, store, transport: server.transportFor(),
@@ -51,7 +51,8 @@ function phone(server: FakeServer, deviceId: string, actorId: string, opts: { ke
     ...(opts.checkpointEvery ? { checkpointEvery: opts.checkpointEvery } : {}),
     ...(opts.pullPageSize ? { pullPageSize: opts.pullPageSize } : {}),
     ...(opts.build ? { build: opts.build } : {}),
-    ...(opts.materializer ? { materializer: opts.materializer } : {})
+    ...(opts.materializer ? { materializer: opts.materializer } : {}),
+    ...(opts.sweepPauseMs !== undefined ? { sweepPauseMs: opts.sweepPauseMs } : {})
   });
   return { client, store };
 }
@@ -464,6 +465,9 @@ describe('a language that keeps its recordings on disk', () => {
     });
   }
 
+  /** What the language is with this phone's unsent work in it: every event the server has, and those still here. */
+  const withUnsent = async (server: FakeServer, c: SyncClient) => foldLanguage([...server.stream('org1', 'p1'), ...(await c.inspect()).pending.map((l) => l.event)], emptyLanguageState());
+
   it('reading passage after passage on a quiet language lets go of them, and keeps any work not yet sent', async () => {
     // Why: memory lets go of passages only at a checkpoint, which a quiet language never pulls enough to take, so
     // a reader's memory grew with every passage opened, and what memory names was worked out again over all of
@@ -476,17 +480,98 @@ describe('a language that keeps its recordings on disk', () => {
     await client.pull();
     for (let i = 0; i < 70; i++) await client.loadUnits([`u${i}`]);
     // Twelve open, and at most four times that taken in since the last time memory let go.
-    expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 1);
+    const bound = 12 * 4 + 1;
+    expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(bound);
+    expect(Object.keys(client.getState().blobs).length).toBeLessThanOrEqual(bound);
     expect(Object.keys(client.getState().recordings)).toEqual(expect.arrayContaining(['r69', 'r58']));
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
-    // With work not sent, memory holds on: only a checkpoint of the confirmed fold may let go, and that one sheds nothing.
+    // With work not sent, it lets go all the same, but for that work: a day's recording with no connection reads as many.
     server.offline = true;
     await client.append('v1.RecordingAdded', { recordingId: 'mine', unitId: 'u2', kind: 'target', cards: [{ hash: 'hm', durationMs: 9 }] });
-    for (let i = 0; i < 70; i++) await client.loadUnits([`u${(i + 10) % 80}`]);
+    await client.append('v1.CardVerseSet', { unitId: 'u3', hash: 'h3', mark: 'next' });
+    for (let i = 0; i < 70; i++) {
+      await client.loadUnits([`u${(i + 10) % 80}`]);
+      expect(Object.keys(client.getState().recordings).length).toBeLessThanOrEqual(bound + 1);
+    }
+    expect(Object.keys(client.getState().blobs).length).toBeLessThanOrEqual(bound);
     expect(client.getState().recordings['mine']).toBeDefined();
+    expect(client.getState().cardVerses!['u3']).toBeDefined();
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
     server.offline = false;
     await client.sync();
     expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('lets go with everything a team does still unsent in the passages it lets go of, and the language and its lines stay as memory has them', async () => {
+    // Why: unsent work is in no checkpoint, so letting go of any of it loses it from the screen until a relaunch. The
+    // work here changes records already on disk as well as adding its own, and some of it hangs on what is not here yet.
+    const server = new FakeServer();
+    await language(server, 80);
+    const lead = phone(server, 'dL', 'lead');
+    await lead.client.load();
+    await lead.client.sync();
+    await work(lead.client, 'theirs', ['u2', 'u3']);
+    await lead.client.sync();
+    const kept = phone(server, 'dK', 'r1', { keepOnDisk: true, checkpointEvery: 20 });
+    const held = phone(server, 'dM', 'r1', { store: new MemoryStore() });
+    for (const p of [kept, held]) { await p.client.load(); await p.client.pull(); }
+    await kept.client.loadUnits(['u2', 'u3']);
+    // A newer word on a file than its row has, since the last checkpoint, of a passage not open.
+    server.storeBlob('org1', 'p1', 'h0', 999);
+    await kept.client.pull();
+    server.offline = true;
+    await work(kept.client, 'mine', ['u3', 'u2']);
+    // On records of the others', which are on disk: an answer to a request, a version archived, a note taken back.
+    await kept.client.append('v1.TakeArchived', { takeId: 't-theirs' });
+    await kept.client.append('v1.RequestWithdrawn', { requestId: 'q-theirs' });
+    await kept.client.append('v1.NoteWithdrawn', { noteId: 'n-theirs' });
+    await kept.client.append('v1.CardVerseSet', { unitId: 'u2', hash: 'c2-theirs', mark: 'join' });
+    for (let i = 10; i < 75; i++) await kept.client.loadUnits([`u${i}`]);
+    expect(Object.keys(kept.client.getState().recordings).length).toBeLessThanOrEqual(12 * 4 + 1);
+    const expected = await withUnsent(server, kept.client);
+    expect(comparable(await whole(kept.client, kept.store))).toEqual(comparable(expected));
+    // What a list reads, and a passage opened again.
+    await kept.client.settleLines();
+    const units = Array.from({ length: 80 }, (_, i) => `u${i}`);
+    expect(linesOf(kept.client.passageLines(), units)).toEqual(linesOf(languageLines(expected), units));
+    await kept.client.loadUnits(['u2', 'u3']);
+    const open = kept.client.getState();
+    expect(JSON.parse(JSON.stringify(derivePassage(open, 'u2')))).toEqual(JSON.parse(JSON.stringify(derivePassage(expected, 'u2'))));
+    expect(open.notes['n-theirs']).toEqual(expected.notes['n-theirs']);
+    // And it all goes out, and ends as the server has it.
+    server.offline = false;
+    await kept.client.sync();
+    await kept.client.settleLines();
+    expect(comparable(await whole(kept.client, kept.store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('lets go of nothing when someone records while it works out what it may let go of', async () => {
+    // Why: what is unsent is read from the log, and a record made after that is not in it. Letting go then would lose
+    // the work from the screen, though the log has it.
+    const server = new FakeServer();
+    const lead = await language(server, 80);
+    await lead.client.append('v1.CardVerseSet', { unitId: 'u0', hash: 'theirs', mark: 'next' });
+    await lead.client.sync();
+    const store = makeStore();
+    let during: (() => Promise<unknown>) | null = null;
+    const slow = new Proxy(store, { get: (t, k) => async (...a: unknown[]) => {
+      const run = during;
+      if (k === 'keptById' && a[2] === 'recording' && run) { during = null; await run(); }
+      return (t as unknown as Record<string, (...x: unknown[]) => unknown>)[k as string]!(...a);
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 20, store: slow });
+    await client.load();
+    await client.pull();
+    server.offline = true;
+    await client.append('v1.CardVerseSet', { unitId: 'u79', hash: 'h79', mark: 'next' });
+    let marked = 0;
+    for (let i = 0; i < 75; i++) {
+      during = async () => { marked += 1; await client.append('v1.CardVerseSet', { unitId: 'u0', hash: `mine${marked}`, mark: 'join' }); };
+      await client.loadUnits([`u${i}`]);
+    }
+    during = null;
+    expect(marked).toBeGreaterThan(0);
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
   });
 
   it('a checkpoint taken with work not yet sent keeps the passages on disk and the unsent work in the log', async () => {
@@ -517,6 +602,10 @@ describe('a language that keeps its recordings on disk', () => {
     expect(Object.keys(checkpoint.state.recordings)).toEqual([]);
     expect(await store.keptCount('org1', 'p1', 'recording')).toBe(28);
     expect(await store.keptById('org1', 'p1', 'recording', ['mine'])).toHaveLength(0);
+    // Memory lets go of what that put on disk: a phone that cannot send holds no more for pulling than one that can.
+    expect(Object.keys(client.getState().recordings)).toEqual(['mine']);
+    expect(Object.keys(client.getState().appliedEventIds)).toHaveLength(1);
+    expect(comparable(await whole(client, store))).toEqual(comparable(await withUnsent(server, client)));
     // The unsent recording is in the fold, and goes out and onto disk with the next sync and checkpoint.
     expect(client.getState().recordings['mine']).toBeDefined();
     await client.sync();
@@ -612,26 +701,124 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(b.client.passageLines(), ['u1', 'u2'])).toEqual(linesOf(languageLines(await whole(b.client, store)), ['u1', 'u2']));
   });
 
-  it('works out every line again under a new build of the app, and only then', async () => {
+  it('a line whose write failed is written on the next try, so the disk never keeps an old line', async () => {
+    // Why: a line went into memory before its write. When the write failed (a full disk), the next try found the
+    // same line in memory and skipped its row: Map, Progress and My Work showed the old line after a restart.
+    const server = new FakeServer();
+    await language(server, 6);
+    const store = makeStore();
+    let failNext = false;
+    let failed = 0;
+    const full = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: { kept?: { upsert?: { kind: string }[] } }) => {
+        if (failNext && batch.kept?.upsert?.some((r) => r.kind === 'line')) { failNext = false; failed += 1; throw new Error('database or disk is full'); }
+        return (v as (b: unknown) => Promise<void>).call(t, batch);
+      };
+    } });
+    const units = ['u1', 'u2', 'u4'];
+    const onDisk = async () => Object.fromEntries((await store.keptAll('org1', 'p1', 'line')).filter((r) => units.includes(r.unitId)).map((r) => [r.unitId, JSON.parse(r.json)]));
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, store: full });
+    await a.client.load();
+    await a.client.sync();
+    await work(a.client, 'w', ['u1', 'u2']);
+    await a.client.sync();
+    await a.client.settleLines();
+    // Every line owed (a new flow), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.FlowSelected', { flowId: 'f', name: 'F' });
+    await a.client.append('v1.FlowStepSet', { stepId: 'f/s1', order: 's0', kindIds: ['peer'], checkpoint: false });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(1);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').steps).toHaveLength(1);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // One passage's line owed (a review), and its write fails once.
+    failNext = true;
+    await a.client.append('v1.ReviewRecorded', { reviewId: 'ok', takeId: 't2-w', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await a.client.settleLines().catch(() => undefined);
+    expect(failed).toBe(2);
+    await a.client.settleLines();
+    expect(a.client.passageLines().get('u1').done).toBe(true);
+    expect(await onDisk()).toEqual(linesOf(a.client.passageLines(), units));
+    // A restart reads the lines off the disk.
+    await a.client.sync();
+    const b = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
+    await b.client.load();
+    await b.client.settleLines();
+    expect(linesOf(b.client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(b.client, store)), units));
+  });
+
+  it('a line owed by an event on a passage kept on disk is worked out on the next try when finding that passage failed', async () => {
+    // Why: what such an event owes was taken off before the read that finds its passage on disk. When that read failed,
+    // nothing was owed any more: the line kept what it said before the event until that passage changed again.
+    const server = new FakeServer();
+    await language(server, 8);
+    const other = phone(server, 'dX', 't9');
+    await other.client.load();
+    await other.client.sync();
+    await other.client.append('v1.FlowSelected', { flowId: 'f', name: 'F' });
+    await other.client.append('v1.FlowStepSet', { stepId: 'f/s1', order: 's0', kindIds: ['peer'], checkpoint: false });
+    await work(other.client, 'a', ['u1', 'u2']);
+    await other.client.sync();
+    const store = makeStore();
+    let failNext = false;
+    let failed = 0;
+    const flaky = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'keptById') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (...a: unknown[]) => {
+        if (failNext && a[2] === 'take') { failNext = false; failed += 1; throw new Error('disk I/O error'); }
+        return (v as (...x: unknown[]) => Promise<unknown>).apply(t, a);
+      };
+    } });
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 5, store: flaky });
+    await a.client.load();
+    await a.client.sync();
+    await a.client.settleLines();
+    const units = Object.keys(a.client.getState().units);
+    expect(await store.keptCount('org1', 'p1', 'take')).toBeGreaterThan(0);
+    expect(a.client.passageLines().get('u1').done).toBe(false);
+    // A review of a version whose passage is only on disk, and finding that passage fails once.
+    await other.client.append('v1.ReviewRecorded', { reviewId: 'late', takeId: 't2-a', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await other.client.sync();
+    failNext = true;
+    await a.client.sync();
+    expect(failed).toBe(1);
+    expect(a.client.isLoaded('u1')).toBe(false);
+    await a.client.settleLines();
+    expect(linesOf(a.client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(a.client, store)), units));
+  });
+
+  it.each([
+    ['an earlier LINES_VERSION', `${LINES_VERSION - 1}`, undefined],
+    ['a build that stamped them with its own name', 'runtime:update', undefined],
+    ['another launch, in development', `${LINES_VERSION}launch:1`, 'launch:2']
+  ])('works out again every line kept by %s, and none after an update that leaves LINES_VERSION alone', async (_, by, launch) => {
     const server = new FakeServer();
     await language(server, 6);
     const store = makeStore();
     const units = ['u1', 'u2', 'u4'];
-    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 4, store, build: 'one' });
+    const a = phone(server, 'dB', 'r1', { keepOnDisk: true, checkpointEvery: 4, store });
     await a.client.load();
     await a.client.sync();
     await work(a.client, 'w', ['u1', 'u2']);
     await a.client.sync();
     await a.client.settleLines();
     const truth = linesOf(a.client.passageLines(), units);
-    // u4's line as an earlier build's code might have read it. Nothing since touched u4.
+    // u4's line as earlier code might have read it. Nothing since touched u4.
     const kept = (await store.keptAll('org1', 'p1', 'line')).find((r) => r.unitId === 'u4')!;
     await store.commit({ kept: { orgId: 'org1', streamId: 'p1', upsert: [{ ...kept, kind: 'line', json: JSON.stringify({ ...JSON.parse(kept.json), takes: 99 }) }] } });
-    const same = phone(server, 'dB', 'r1', { keepOnDisk: true, store, build: 'one' });
+    const same = phone(server, 'dB', 'r1', { keepOnDisk: true, store });
     await same.client.load();
     await same.client.settleLines();
-    expect(same.client.passageLines().get('u4').takes, 'the same build trusts the lines it kept').toBe(99);
-    const next = phone(server, 'dB', 'r1', { keepOnDisk: true, store, build: 'two' });
+    expect(same.client.passageLines().get('u4').takes, 'the same version trusts the lines it kept').toBe(99);
+    const owed = JSON.parse((await store.meta('linesOwed:org1/p1'))!) as { settings: string };
+    expect(owed.settings.startsWith(`${LINES_VERSION}|`)).toBe(true);
+    const settings = owed.settings.slice(owed.settings.indexOf('|'));
+    await store.commit({ meta: { 'linesOwed:org1/p1': JSON.stringify({ ...owed, settings: `${by}${settings}` }) } });
+    const next = phone(server, 'dB', 'r1', { keepOnDisk: true, store, ...(launch ? { build: launch } : {}) });
     await next.client.load();
     await next.client.settleLines();
     expect(linesOf(next.client.passageLines(), units)).toEqual(truth);
@@ -762,6 +949,42 @@ describe('a language that keeps its recordings on disk', () => {
     expect(linesOf(updated.client.passageLines(), Object.keys(full.units))).toEqual(linesOf(languageLines(full), Object.keys(full.units)));
   });
 
+  it('opens a checkpoint that left a withdrawal unplaced without losing a row kept on disk', async () => {
+    // Why: a checkpoint keeps an entry whose passage it cannot find yet. A review's withdrawal that arrives with the
+    // review, of a version already on disk, is one: the review goes to disk in that same write. The next open finds
+    // it on disk and placed the withdrawal, and read that as a checkpoint from before records were kept on disk:
+    // it replaced every kept row with the one it placed (found by the fleet, docs/fleet-simulation.md, 2026-12-15).
+    const server = new FakeServer();
+    const lead = await language(server, 20);
+    await lead.client.append('v1.TakeComposed', { takeId: 't1', unitId: 'u3', cardHashes: ['h3'], parentTakeId: null });
+    await lead.client.append('v1.TakeSubmitted', { takeId: 't1' });
+    await lead.client.sync();
+    const store = makeStore();
+    const first = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await first.client.load();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    expect(await store.keptCount('org1', 'p1', 'take')).toBe(1);
+    // The review and its withdrawal reach the phone together, with enough after them for a checkpoint.
+    const reviewer = phone(server, 'dR', 'r2');
+    await reviewer.client.load();
+    await reviewer.client.sync();
+    await reviewer.client.append('v1.ReviewRecorded', { reviewId: 'rv1', takeId: 't1', kindId: 'peer', outcome: 'looks_good', via: 'app' });
+    await reviewer.client.append('v1.ReviewWithdrawn', { reviewId: 'rv1' });
+    for (let i = 0; i < 3; i++) await reviewer.client.append('v1.StudyStepMarked', { unitId: `u${i}`, guideId: 'fia:g1', stepId: 's1', done: true });
+    await reviewer.client.sync();
+    for (let k = 0; k < 3; k++) await first.client.sync();
+    const inMemory = phone(server, 'dC', 'r3');
+    await inMemory.client.load();
+    await inMemory.client.sync();
+    const expected = comparable(inMemory.client.getState());
+    expect(comparable(await whole(first.client, store))).toEqual(expected);
+    // The app opens the language again on the same store.
+    const reopened = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 3 });
+    await reopened.client.load();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(20);
+    expect(comparable(await whole(reopened.client, store))).toEqual(expected);
+  });
+
   it('an update rolled back drops the checkpoint it cannot read, and rolled forward again keeps the language whole', async () => {
     // Why: a kept language's checkpoint leaves its passages out. A build from before (an update rolled back) read it
     // as the whole language, showed passages empty and saved that, at the same reducer version (decisions.md 143).
@@ -819,6 +1042,46 @@ describe('a language that keeps its recordings on disk', () => {
     expect(await store.keptCount('org1', 'p1', 'recording')).toBe(9);
     await client.loadUnits(['u2']);
     expect(client.getState().recordings['r2']).toBeUndefined();
+  });
+
+  it('a switch to the new snapshot that fails to write leaves the lists on the language the phone holds', async () => {
+    // Why: every line was let go of before the write that switches to the new snapshot. When that write failed (a full
+    // disk), every passage read as having nothing on its record until the next try landed or the language opened again.
+    const server = new FakeServer();
+    const lead = await language(server, 10);
+    server.makeSnapshot('org1', 'p1');
+    const store = makeStore();
+    let failNext = false;
+    const full = new Proxy(store, { get: (t, k) => {
+      const v = (t as unknown as Record<string, unknown>)[k as string];
+      if (k !== 'commit') return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      return async (batch: Parameters<EventStore['commit']>[0]) => {
+        if (failNext && batch.kept?.replaceFrom) { failNext = false; throw new Error('database or disk is full'); }
+        return (v as (b: unknown) => Promise<void>).call(t, batch);
+      };
+    } });
+    const { client } = phone(server, 'dB', 'r1', { keepOnDisk: true, store: full });
+    await client.load();
+    await client.pull();
+    await client.settleLines();
+    const units = Object.keys(client.getState().units);
+    expect(client.passageLines().get('u2').worked).toBe(true);
+    const target = server.log.find((e) => e.type === 'v1.RecordingAdded' && e.payload.recordingId === 'r2')!;
+    await lead.client.append('v1.Redacted', { eventId: target.id });
+    await lead.client.sync();
+    server.makeSnapshot('org1', 'p1');
+    failNext = true;
+    await expect(client.pull()).rejects.toThrow('database or disk is full');
+    expect(failNext).toBe(false);
+    expect(linesOf(client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(client, store)), units));
+    expect(client.passageLines().get('u2').worked).toBe(true);
+    // The next try lands.
+    await client.pull();
+    await client.pull();
+    await client.settleLines();
+    expect(await store.keptById('org1', 'p1', 'recording', ['r2'])).toHaveLength(0);
+    expect(linesOf(client.passageLines(), units)).toEqual(linesOf(languageLines(await whole(client, store)), units));
+    expect(client.passageLines().get('u2').worked).toBe(false);
   });
 });
 
@@ -965,4 +1228,130 @@ describe('file planning for a language kept on disk', () => {
     expect((await after.evictable(new Set(['h3', 'h3c']), new Set(['u3']))).map((r) => r.hash)).toEqual(['h3']);
   });
 });
+});
+
+describe('a big language opened after an update that changed the reducer (LAN-385)', () => {
+  /**
+   * node:sqlite that counts the kept rows each write deletes. Why: a phone's open of a language whose
+   * checkpoint an older reducer wrote deleted its 66,000 kept rows and more in one write, and that write
+   * held the open, and every other save on the phone, for up to 8 seconds.
+   */
+  function countingSqlite() {
+    const db = new DatabaseSync(':memory:');
+    const deleted: number[] = [];
+    let open: number | null = null;
+    const driver: SqlDriver = {
+      run: async (sql, params = []) => {
+        const changes = Number(db.prepare(sql).run(...(params as never[])).changes);
+        if (!/^\s*delete from kept_rows\b/i.test(sql)) return;
+        if (open === null) deleted.push(changes);
+        else open += changes;
+      },
+      all: async <T,>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as T[],
+      transaction: async (fn) => {
+        db.exec('begin');
+        open = 0;
+        try { await fn(driver); db.exec('commit'); deleted.push(open); } catch (e) { db.exec('rollback'); throw e; } finally { open = null; }
+      }
+    };
+    const count = (sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
+    return { store: SqliteStore.open(driver), deleted, rows: () => count('select count(*) as n from kept_rows'), hidden: () => count('select count(*) as n from kept_hidden') };
+  }
+
+  /** `n` more kept rows for the language's passages, written as a checkpoint writes them. */
+  async function bigRows(store: EventStore, n: number) {
+    for (let i = 0; i < n; i += 1000) {
+      const upsert = Array.from({ length: Math.min(1000, n - i) }, (_, j) => ({ kind: 'recording', id: `big${i + j}`, unitId: `u${(i + j) % 20}`, ref: 'r1', json: '{}' }));
+      await store.commit({ kept: { orgId: 'org1', streamId: 'p1', upsert } });
+    }
+  }
+
+  const bumped = { ...LANGUAGE_MATERIALIZER, version: LANGUAGE_MATERIALIZER.version + 1 } as Materializer<Lang>;
+
+  it('hides 70,000 kept rows at once and deletes them after the open, never more than 500 in one write', async () => {
+    const server = new FakeServer();
+    await language(server, 20);
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const before = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 5, sweepPauseMs: 0 });
+    await before.client.load();
+    await before.client.pull();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(20);
+    await bigRows(store, 70_000);
+    const all = sql.rows();
+    expect(all).toBeGreaterThan(70_000);
+
+    // The update: the same store, a reducer that cannot read the checkpoint, and no server snapshot for it yet.
+    const from = sql.deleted.length;
+    const after = phone(server, 'dB', 'r1', { store, keepOnDisk: true, materializer: bumped, sweepPauseMs: 0 });
+    await after.client.load();
+    // The open hides the old rows at once: no read finds them, and they are still on disk.
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(0);
+    expect(await store.keptById('org1', 'p1', 'recording', ['r3', 'big7'])).toEqual([]);
+    expect(await store.keptIdsAnywhere('recording', ['r3', 'big7'])).toEqual(new Set());
+    expect(sql.rows()).toBeGreaterThanOrEqual(all - 500);
+
+    // The background deletes them all, 500 rows a write at most, and forgets the hidden rows once none are left.
+    expect(await after.client.keptSwept()).toBe(all);
+    const writes = sql.deleted.slice(from);
+    expect(Math.max(...writes)).toBeLessThanOrEqual(500);
+    expect(writes.filter((n) => n > 0).length).toBeGreaterThanOrEqual(Math.ceil(all / 500));
+    expect(sql.hidden()).toBe(0);
+    expect(sql.rows()).toBe(await store.keptCount('org1', 'p1', 'line'));
+
+    // The phone takes the language from the server again, whole.
+    await after.client.pull();
+    expect(comparable(await whole(after.client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
+
+  it('goes on deleting hidden rows at the next open, after a restart cut the sweep short', async () => {
+    const server = new FakeServer();
+    await language(server, 20);
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const first = phone(server, 'dB', 'r1', { store, keepOnDisk: true, checkpointEvery: 5, sweepPauseMs: 0 });
+    await first.client.load();
+    await first.client.pull();
+    await first.client.keptSwept();
+    await bigRows(store, 3_000);
+    // Hidden, and the phone stops before any sweep runs.
+    await store.commit({ kept: { orgId: 'org1', streamId: 'p1', clear: true } });
+    const hidden = sql.rows();
+    expect(hidden).toBeGreaterThan(3_000);
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(0);
+
+    const again = phone(server, 'dB', 'r1', { store, keepOnDisk: true, sweepPauseMs: 0 });
+    await again.client.load();
+    expect(await again.client.keptSwept()).toBe(hidden);
+    expect(sql.rows()).toBe(0);
+    expect(sql.hidden()).toBe(0);
+  });
+
+  it('switches to a new snapshot of a language it has without moving or deleting a row in that write', async () => {
+    const server = new FakeServer();
+    const lead = await language(server, 20);
+    server.makeSnapshot('org1', 'p1');
+    const sql = countingSqlite();
+    const store = await sql.store;
+    const { client } = phone(server, 'dB', 'r1', { store, keepOnDisk: true, sweepPauseMs: 0 });
+    await client.load();
+    await client.pull();
+    await client.keptSwept();
+    await bigRows(store, 2_000);
+
+    // A redaction makes the phone take the server's new snapshot aside and switch to it.
+    const target = server.log.find((e) => e.type === 'v1.RecordingAdded' && e.payload.recordingId === 'r2')!;
+    await lead.client.append('v1.Redacted', { eventId: target.id });
+    await lead.client.sync();
+    server.makeSnapshot('org1', 'p1');
+    const from = sql.deleted.length;
+    await client.pull();
+    await client.pull();
+    expect(await store.keptCount('org1', 'p1', 'recording')).toBe(19);
+    expect(await store.keptById('org1', 'p1', 'recording', ['r2', 'big5'])).toEqual([]);
+    await client.keptSwept();
+    expect(Math.max(0, ...sql.deleted.slice(from))).toBeLessThanOrEqual(500);
+    expect(sql.hidden()).toBe(0);
+    expect(comparable(await whole(client, store))).toEqual(comparable(foldLanguage(server.stream('org1', 'p1'), emptyLanguageState())));
+  });
 });

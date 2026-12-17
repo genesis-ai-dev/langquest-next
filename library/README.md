@@ -222,8 +222,13 @@ its recording. A second run publishes nothing new. `--only <itemId>` limits
 it to one collection; `--files <dir>` is where the copies download (a
 folder in `$TMPDIR` by default).
 
+FIA's API answers "An internal error occurred" when asked for its list of
+pericopes (2026-12-11), so `--pericopes-from <dir>` takes the ids from the
+names of a download's `pericope_*.json` files; the films are still read
+from the API.
+
 ```sh
-FIA_ACCESS_KEY=… npm run library:fia-films -- --dry-run --hosted
+FIA_ACCESS_KEY=… npm run library:fia-films -- --dry-run --hosted --pericopes-from ../fia/output/pericopes-2026-10
 ```
 
 Publish FIA's guides with their files to a hosted project only once phones

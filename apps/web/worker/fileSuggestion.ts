@@ -20,3 +20,17 @@ export async function fileSuggestion(db: SupabaseClient, linearKey: string | und
   if (filed.error) throw new Error(`ops_suggestion_filed: ${filed.error.message}`);
   return issue.identifier;
 }
+
+/**
+ * Each problem of a tutorial video that waits on a person, filed in Linear now (migration
+ * 20261216011500_tutorial_problems.sql): after the nightly look made its suggestions, and after a change Claude
+ * could not make. At most `limit` in one call; the comments job files the rest at night. Returns how many it filed.
+ */
+export async function fileProblems(db: SupabaseClient, linearKey: string | undefined, limit = 10): Promise<number> {
+  if (!linearKey) return 0;
+  const { data, error } = await db.rpc('ops_suggestions_to_file', { p_limit: limit });
+  if (error) throw new Error(`ops_suggestions_to_file: ${error.message}`);
+  let filed = 0;
+  for (const s of data as Suggestion[]) if (await fileSuggestion(db, linearKey, s.id)) filed += 1;
+  return filed;
+}

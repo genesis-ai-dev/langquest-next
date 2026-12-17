@@ -189,9 +189,10 @@ export function ebibleLicence(html: string): EbibleLicence | null {
   const cc = /creativecommons\.org\/licenses\/(by(?:-nc)?(?:-sa|-nd)?)\/(\d(?:\.\d)?)/i.exec(body);
   if (cc && CC[cc[1]!.toLowerCase()]) {
     const slug = cc[1]!.toLowerCase();
-    return { slug: `cc-${slug}`, label: `${CC[slug]} ${cc[2]}`, credit };
+    // "/4/" in the address is version 4.0: the licence's one name has the ".0" (LAN-2).
+    return { slug: `cc-${slug}`, label: `${CC[slug]} ${/^\d$/.test(cc[2]!) ? `${cc[2]}.0` : cc[2]}`, credit };
   }
-  if (/creativecommons\.org\/publicdomain\/zero/i.test(body)) return { slug: 'cc0', label: 'CC0', credit };
+  if (/creativecommons\.org\/publicdomain\/zero/i.test(body)) return { slug: 'cc0', label: 'CC0 1.0', credit };
   const words = htmlText(body);
   if (/\bpublic domain\b/i.test(words) && !/all rights reserved/i.test(words)) return { slug: 'public-domain', label: 'Public domain', credit: credit || 'Public domain' };
   return null;
@@ -328,7 +329,8 @@ export function ebibleSource(
     format: 'source@1', name, abbreviation: b.id.slice(0, 12), language: b.language,
     description: `${name}${other}, from eBible.org (${from}): its text, which can be kept offline.`,
     versification, provider: { kind: 'library' }, offline: 'allowed',
-    copyright: { text: `${licence.credit ? `${licence.credit}. ` : ''}${licence.label}. Source: ${from}`.replace(/\.\. /g, '. ') },
+    // A credit that is only the licence ("Public domain") is said once (LAN-2).
+    copyright: { text: `${licence.credit && licence.credit !== licence.label ? `${licence.credit}. ` : ''}${licence.label}. Source: ${from}`.replace(/\.\. /g, '. ') },
     license: licence.label,
     books: [...books].sort((x, y) => BOOKS.indexOf(x.book) - BOOKS.indexOf(y.book)).map((x) => ({ book: x.book, name: x.name, doc: x.doc })),
     deps: []

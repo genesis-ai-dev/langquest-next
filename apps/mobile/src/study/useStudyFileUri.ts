@@ -41,7 +41,9 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
       if (!live) return;
       setStore(s);
       const redraw = () => bump((n) => n + 1);
-      off = [s.onChange(redraw), s.onUrlReady(redraw)];
+      // Its own file, not every one that lands in a download.
+      let here = s.has(ref.hash);
+      off = [s.onChange(() => { if (s.has(ref.hash) !== here) { here = !here; redraw(); } }), s.onUrlReady(redraw)];
     }).catch((e: unknown) => {
       noteExpected('guide file: store', e);
       // No store to read or fetch into: the URL stands in.

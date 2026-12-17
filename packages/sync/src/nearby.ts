@@ -21,6 +21,6 @@ export { joinOnlyKeep, joinOnlyPort, type NearbyJoinGranted, type NearbyJoinInvi
 export { arrangePlan, awdlOptions, mayHandOn, wifiDirectOptions } from './nearbyArrange';
 export { libraryLinkKey } from './nearbyFilesStep';
 export * from './nearbyWire';
-export { deliveryRefusals } from './nearbyDeliver';
+export { deliverRefusedNow, deliveryRefusals } from './nearbyDeliver';
 export { isServerVerdict, type NearbyPlatform } from './nearbyUpkeep';
 export * from './nearbyCopy';

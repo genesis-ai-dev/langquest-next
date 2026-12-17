@@ -7,6 +7,18 @@ export interface BadgeCount { ids: readonly string[]; stale: boolean }
 /** No ids, nothing failed: a source that is off for this person. */
 export const NO_BADGE: BadgeCount = { ids: [], stale: false };
 
+/** What a read of the ids leaves: the same count as before when nothing is new, so a read every minute redraws nothing. */
+export function readCount(was: BadgeCount, ids: readonly string[]): BadgeCount {
+  const before = new Set(was.ids);
+  const same = !was.stale && was.ids.length === ids.length && ids.every((id) => before.has(id));
+  return same ? was : { ids, stale: false };
+}
+
+/** What a read that failed leaves: the last count, marked stale. */
+export function staleCount(was: BadgeCount): BadgeCount {
+  return was.stale ? was : { ...was, stale: true };
+}
+
 /** How soon a failed count is read again, instead of waiting for the next regular read. */
 export const RETRY_MS = 15_000;
 

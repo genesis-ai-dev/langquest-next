@@ -15,6 +15,10 @@
 // those modules and the dependencies they compile against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
+// A copy onto a release branch (decisions.md 155) runs only what its update
+// to phones can break (RELEASE_JOBS): that branch sends phones JavaScript
+// and nothing else. It takes this script from main, whatever its branch has
+// (MACHINERY in scripts/release-branches.mjs).
 // A merge queue entry whose tree the pull request's own run tested, and a
 // push of a commit that the merge queue passed, run none
 // (scripts/ci-tested.mjs, decisions.md 164); any other push runs every job.
@@ -41,6 +45,16 @@ export const JOBS = ['server', 'web-smoke', 'ui-web', 'android-native', 'ios-nat
  * compiles no Kotlin or Swift (docs/nearby-sync-plan.md section 7).
  */
 export const SHARED = ['server', 'web-smoke', 'ui-web'];
+
+/**
+ * The jobs that a copy onto a release branch may run beside `checks`, `unit`
+ * and `coverage` (decisions.md 155). All that a release branch ships is the
+ * phone app's JavaScript, over the air. Its web app and its server are
+ * deployed from main only, so `web-smoke` (with the web size budget) and
+ * `server` test nothing that reaches anyone, and a change that needs native
+ * code reaches no phone from there.
+ */
+export const RELEASE_JOBS = ['ui-web'];
 
 const APP = ['web-smoke', 'ui-web'];
 const NATIVE = ['android-native', 'ios-native'];
@@ -163,6 +177,12 @@ export function scopeFor(files) {
   return Object.fromEntries(JOBS.map((job) => [job, why[job] ?? null]));
 }
 
+/** Whether a run is for a pull request onto a release branch: a copy of main's merges for the public build. */
+export const ontoRelease = (name, event) => name === 'pull_request' && /^release\//.test(event.pull_request.base.ref);
+
+/** What a copy onto a release branch runs of the jobs its files need. */
+export const releaseScope = (scope) => Object.fromEntries(JOBS.map((job) => [job, RELEASE_JOBS.includes(job) ? scope[job] : null]));
+
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
 }
@@ -204,6 +224,8 @@ async function main(env = process.env) {
   const range = eventRange(env.GITHUB_EVENT_NAME, event);
   if (!range) return say(everything(`a ${env.GITHUB_EVENT_NAME ?? 'local'} run`), 'Every job runs.');
   const files = changedFiles(process.cwd(), range.base, range.head);
+  // An empty copy is one that waits for Claude to copy what conflicted: its next push brings the files.
+  if (ontoRelease(env.GITHUB_EVENT_NAME, event)) return say(releaseScope(scopeFor(files)), `The copy onto ${event.pull_request.base.ref} changes ${files.length} file(s), and ships only the phone app's JavaScript.`, env);
   if (files.length === 0) return say(everything(`the ${range.what} changes no file`), 'Every job runs.');
   say(scopeFor(files), `The ${range.what} changes ${files.length} file(s).`);
 }

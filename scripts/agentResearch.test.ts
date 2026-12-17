@@ -54,7 +54,7 @@ describe('the research report', () => {
     expect(text).toContain('the same mistake as LAN-12');
     expect(text).toContain('- `apps/mobile/src/screens/invite.tsx:142`');
     expect(text).toContain('the fix team writes the change');
-    expect(itemDescription({ ...item({ action: 'ask', like: null }), issue: null }, 'x')).toContain('a developer decides');
+    expect(itemDescription({ ...item({ action: 'ask', like: null }), issue: null }, 'x')).toContain('its card asks a developer');
     expect(TITLE_PREFIX).toBe('Research: ');
   });
 

@@ -35,8 +35,9 @@ merge queue (main with the pull requests ahead of it); `main` takes no
 direct push (`.github/rulesets/main.json`, decisions.md 150). The queue runs
 no job when `main` has not moved since the pull request's green run of the
 last hour, and the push to `main` runs none for the commit the queue passed
-(`scripts/ci-tested.mjs`, decisions.md 164). `node scripts/ci-scope.mjs
-<file>...` says which jobs some files would run:
+(`scripts/ci-tested.mjs`, decisions.md 164). A copy onto a release branch
+runs `checks`, `unit`, `coverage` and at most `ui-web` (decisions.md 155).
+`node scripts/ci-scope.mjs <file>...` says which jobs some files would run:
 
 | Job | What fails it | Run it here |
 | --- | --- | --- |
