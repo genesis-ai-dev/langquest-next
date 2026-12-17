@@ -767,16 +767,19 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
--- The dashboard's Film each night switches (migration *_tutorial_filming_switch.sql): the three filmed before start on;
--- a person turns one on or off; the filming reads the list, the dashboard every switch.
+-- The dashboard's Film each night switches (migration *_tutorial_filming_switch.sql): every language starts on
+-- (migration *_film_all_languages.sql, 2026-12-17); a person turns one on or off; the filming reads the list, the
+-- dashboard every switch.
 do $$ begin
-  assert public.ops_tutorial_filming_languages() = '["en", "es", "fr"]'::jsonb, 'English, French and Spanish start on: %', public.ops_tutorial_filming_languages();
+  assert jsonb_array_length(public.ops_tutorial_filming_languages()) = 16 and public.ops_tutorial_filming_languages() ? 'tl',
+    format('every language starts on: %s', public.ops_tutorial_filming_languages());
   assert public.ops_tutorial_filming_set('tl', true, '0d000000-0000-0000-0000-0000000000aa') = 'on', 'Tagalog turned on';
   assert public.ops_tutorial_filming_set('fr', false, '0d000000-0000-0000-0000-0000000000aa') = 'off', 'French paused';
-  assert public.ops_tutorial_filming_languages() = '["en", "es", "tl"]'::jsonb, 'the filming reads the switches: %', public.ops_tutorial_filming_languages();
+  assert jsonb_array_length(public.ops_tutorial_filming_languages()) = 15 and not public.ops_tutorial_filming_languages() ? 'fr',
+    format('the filming reads the switches: %s', public.ops_tutorial_filming_languages());
   assert (select set_by = '0d000000-0000-0000-0000-0000000000aa' from ops.tutorial_filming where language = 'tl'), 'who moved it is kept';
   set local role diag_reader;
-  assert (select count(*) = 4 and bool_and(not (e ? 'setBy')) from jsonb_array_elements(diag.ops_tutorial_filming()) e), 'the dashboard reads every switch, not who: %', diag.ops_tutorial_filming();
+  assert (select count(*) = 16 and bool_and(not (e ? 'setBy')) from jsonb_array_elements(diag.ops_tutorial_filming()) e), format('the dashboard reads every switch, not who: %s', diag.ops_tutorial_filming());
   reset role;
   begin
     perform public.ops_tutorial_filming_set('Tagalog', true, null);
