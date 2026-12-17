@@ -38,6 +38,7 @@ function columns(source: string): { table: string; column: string }[] {
 const ALLOWED: Record<string, string> = {
   'events.status': 'sync status of a local event: pending, confirmed, rejected or nearby (invariant 7)',
   'snapshots.state': 'the folded state of a stream (a checkpoint), not a status',
+  'timing_reviews.verdict': 'what a Global Viewer heard when checking a sample of machine-made verse timings (good, close or off), not a status of translation work',
   'timing_jobs.done': 'a count of items a background timing job has finished, not a verdict on translation work',
   'api_device_grants.approved_at': 'when a person approved a device sign-in for the API, not an approval of work',
   'org_exports.status': "where an organization export request stands (queued, running, ready, failed, expired), the job's own state (decisions.md 206), not a status of work",
