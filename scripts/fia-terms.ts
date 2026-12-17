@@ -62,7 +62,7 @@ export function fiaTermLanguages(json: unknown): { id: string; name: string; wor
 /** A word's recording: FIA's address, and the hash of LangQuest's copy when it keeps one. */
 const recording = (url: string, fileOf: FiaFileOf | undefined) => {
   const f = fileOf?.(url);
-  return { url, ...(f ? { hash: f.hash, format: f.format } : {}) };
+  return { url, ...(f ? { hash: f.hash, format: f.format, ...(f.bytes ? { bytes: f.bytes } : {}) } : {}) };
 };
 
 /** What a list is, as its description and the line above its words say it. */

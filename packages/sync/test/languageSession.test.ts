@@ -282,6 +282,30 @@ describe('LanguageSession: commands, waking and what settles', () => {
     session.close();
   });
 
+  it('inspect says a change is still being saved while the screen shows it and the log does not hold it yet', async () => {
+    // Why: the UI tests' "nothing left to send" read only the log's pending rows. A check's lock turned
+    // off on the screen while its write still waited behind another, the test read 0, closed the page,
+    // and the write was lost: the next devices saw the lock on (LAN-434, LAN-214).
+    const { open, store } = phone();
+    const session = await open();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const commit = store.commit.bind(store);
+    store.commit = async (batch) => { await gate; return commit(batch); };
+    const step = { stepId: 'custom:s1', order: 's00', kindIds: ['community'], checkpoint: false };
+    const saved = session.run([{ id: 'c1', type: 'v1.FlowStepSet', payload: step }]);
+    expect(session.state.flowSteps['custom:s1']?.value?.checkpoint).toBe(false);
+    const waiting = await session.inspect();
+    expect(waiting.pending).toHaveLength(0);
+    expect(waiting.saving).toBe(1);
+    release();
+    await saved;
+    const done = await session.inspect();
+    expect(done.pending).toHaveLength(1);
+    expect(done.saving).toBe(0);
+    session.close();
+  });
+
   it('a sync that leaves nothing of its own to send is the moment to send diagnostics', async () => {
     const settled: number[] = [];
     const { open } = phone({ onSettled: ({ blobsWanted }) => settled.push(blobsWanted) });
@@ -463,6 +487,62 @@ describe('LanguageSession: commands, waking and what settles', () => {
     await session.sync();
     await until(() => files.snapshot().has('h1'));
     expect(tried).toEqual(['h1', 'h1']);
+    session.close();
+  });
+
+  it('counts what is kept offline again only when something it reads changed', async () => {
+    // Why: the client tells its listeners after every write as well as every change, and three in four counts
+    // recounted a whole language that had not changed (docs/fleet-simulation.md, What it found, 2026-12-15).
+    let counts = 0;
+    const { server, open } = phone({ aroundCount: async (run) => { counts += 1; await run(); } });
+    await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
+    const session = await open();
+    session.start();
+    await until(() => counts === 1);
+    // News of a write, with nothing new in the language: nothing to count.
+    (session.client as unknown as { publish(): void }).publish();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(counts).toBe(1);
+    // A passage kept, and a change pulled: each is counted. A sync that brings nothing is not.
+    await session.keepOffline('Luke 1', true);
+    await until(() => counts === 2);
+    await session.sync();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(counts).toBe(2);
+    await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r2', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h2', durationMs: 1000, format: 'm4a' }] });
+    await session.sync();
+    await until(() => counts === 3);
+    expect(session.status.keptOffline?.get('Luke 1')).toBeDefined();
+    session.close();
+  });
+
+  it('does not fetch a file the phone has no room for, and fetches it once there is room', async () => {
+    // Why: a download writes as its bytes come, so a full phone fetched each file that could not fit again at every
+    // retry and failed each time: 79,007 a week on six phones (docs/fleet-simulation.md, What it found, 2026-12-15).
+    const tried: string[] = [];
+    let free = 5;
+    const { server, files, open } = phone({
+      download: async (ref: BlobRef) => {
+        tried.push(ref.hash);
+        files.put(ref.hash, 10);
+      }
+    });
+    files.freeBytes = () => free;
+    await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
+    server.storeBlob('org1', 'luke', 'h1', 10);
+    const session = await open();
+    session.start();
+    await session.keepOffline('Luke 1', true);
+    await session.sync();
+    // The pass after the sync counts the file and then holds it back, with no fetch.
+    await until(() => session.status.pendingDown === 1);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tried).toEqual([]);
+    // Room again (the person cleared space): the next try, Sync now here, brings it.
+    free = 100;
+    session.triggerDownload();
+    await until(() => files.snapshot().has('h1'));
+    expect(tried).toEqual(['h1']);
     session.close();
   });
 

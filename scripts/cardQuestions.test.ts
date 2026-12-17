@@ -1,6 +1,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ANSWER_MAX, askedFor, AUDIENCE, cleanAnswer, EMAIL, finalAnswers, finalVerdicts, linearFor, webAsks, WHY_MAX } from './card-questions.mjs';
+import { ANSWER_MAX, askedFor, AUDIENCE, cleanAnswer, EMAIL, fileFound, finalAnswers, finalVerdicts, FOUND, foundDescription, foundFor, linearFor, webAsks, WHY_MAX, wordsToMend } from './card-questions.mjs';
+import { FOUND_LABEL } from './watch-model.mjs';
+import { agentFamily } from './user-issues-text.mjs';
 import { WHY_MAX as SERVER_WHY_MAX } from '../server/lineResolves';
 import { QUESTION_MAX } from '../server/cardQuestions';
 import { EMAIL as SERVER_EMAIL } from '../server/userIssues';
@@ -76,21 +78,22 @@ describe('the workflow', () => {
   });
 
   it('copies its scripts before Claude, and runs them from the copy after', () => {
-    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"');
+    const copy = yml.indexOf('cp scripts/card-questions.mjs scripts/card-words.mjs scripts/watch-model.mjs scripts/prod-read.mjs scripts/prod-read-relay.mjs scripts/linear-sync.mjs scripts/linear-client.mjs scripts/gh.mjs "$RUNNER_TEMP/ask/"');
     expect(copy).toBeGreaterThan(0);
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
     expect(yml).not.toMatch(/run: node scripts\//);
   });
 
-  it('gives the first Claude a shell for git and the read gate only, and the second the web and no shell', () => {
+  it('gives the first Claude a shell for git, the read gate and the word check only, and the second the web and no shell', () => {
     const steps = yml.split('\n      - ');
     const first = steps.find((s) => s.startsWith('name: Claude answers'))!;
     const second = steps.find((s) => s.startsWith('name: Claude looks them up'))!;
-    expect(first).toContain('--allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(node /home/runner/work/_temp/ask/prod-read.mjs:*)"');
+    expect(first).toContain('--allowedTools "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(node /home/runner/work/_temp/ask/prod-read.mjs:*),Bash(node /home/runner/work/_temp/ask/card-words.mjs:*)"');
+    expect(first).toContain('card-words.mjs .questions/answers.json');
     expect(first).not.toMatch(/WebFetch|WebSearch/);
     expect(second).toContain('--allowedTools "Read,Write,WebFetch,WebSearch" --disallowedTools "Bash"');
     expect(second).toContain('.questions/web.json');
-    expect(yml.match(/claude_code_oauth_token: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(3);
+    expect(yml.match(/claude_code_oauth_token: \$\{\{ secrets\.AGENT_TEAM_CLAUDE_TOKEN \}\}/g)).toHaveLength(4);
     expect(yml).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
   });
 
@@ -98,7 +101,7 @@ describe('the workflow', () => {
     const steps = yml.split('\n      - ');
     const keyed = steps.filter((s) => s.includes('secrets.LINEAR_API_KEY'));
     expect(keyed).toHaveLength(1);
-    expect(keyed[0]).toMatch(/^name: Make the changes in Linear admins asked for, and send the answers back/);
+    expect(keyed[0]).toMatch(/^name: Make the changes in Linear admins asked for, file what Claude found, and send the answers back/);
     expect(keyed[0]).toContain('card-questions.mjs" report');
     expect(keyed[0]).not.toContain('claude-code-action');
   });
@@ -109,6 +112,18 @@ describe('the workflow', () => {
     expect(check).not.toMatch(/WebFetch|WebSearch/);
     expect(check).toContain('.resolves/verdicts.json');
     expect(read('.agents/skills/card-questions/SKILL.md')).toContain('.resolves/verdicts.json');
+  });
+
+  it('mends the answers\' words before they go back, with a Claude that has only the word check', () => {
+    const steps = yml.split('\n      - ');
+    const at = (name: string) => steps.findIndex((s) => s.startsWith(`name: ${name}`));
+    const mend = steps[at('Claude mends the answers\' words')];
+    expect(steps[at('The words of the answers')]).toContain('card-questions.mjs" words .questions');
+    expect(mend).toContain("steps.words.outputs.mend == '1'");
+    expect(mend).toContain('--allowedTools "Read,Write,Bash(node /home/runner/work/_temp/ask/card-words.mjs:*)"');
+    expect(mend).not.toMatch(/WebFetch|WebSearch|prod-read|LINEAR_API_KEY|PROD_READ_RELAY/);
+    expect(at('Claude looks them up')).toBeLessThan(at('The words of the answers'));
+    expect(at('Claude mends the answers\' words')).toBeLessThan(at('Make the changes in Linear'));
   });
 
   it('has its skill', () => {
@@ -148,5 +163,72 @@ describe('changes in Linear an admin asks for', () => {
     expect((await linearFor([q], [{ id: C, answer: '', linear: [{ issue: 'LAN-158', status: 'Live' }] }], null)).get(C)).toMatch(/no Linear key/);
     expect(issue.state).toBe('Todo');
     expect(await linearFor([q], null, api)).toEqual(new Map());
+  });
+});
+
+// What Claude finds while it answers goes to the fix team
+// (docs/decisions/2026-12-15-ask-claude-sends-what-it-finds-to-the-fix-team.md).
+describe('a problem Claude found, sent to the fix team', () => {
+  const D = '0e000000-0000-4000-8000-000000000004';
+  const q = { id: D, card: 'page:storage', page: 'storage', title: 'Storage and cost', context: 'What people wrote', text: 'Why does storage grow?', at: '', before: [] };
+  const fix = {
+    title: 'Translators upload each recording twice after a retry',
+    problem: 'A translator records offline and syncs on a slow network. The app sends each recording again after a retry, so uploads take twice as long.',
+    seen: 'The storage holds 412 pairs of the same file since 1 December.'
+  };
+  const fake = (open: { identifier: string; url: string } | null = null) => {
+    const made: { title: string; labelIds: string[]; description: string }[] = [];
+    return {
+      made,
+      api: {
+        openByTitle: async () => open,
+        teamLabel: async (name: string) => ({ teamId: 't', labelId: `label:${name}` }),
+        create: async (input: { title: string; labelIds: string[]; description: string }) => { made.push(input); return { identifier: `LAN-${900 + made.length}`, url: '' }; }
+      }
+    };
+  };
+
+  it('takes a fix in card words that starts from the people, and nothing else', () => {
+    expect(foundFor({ id: D, fix })).toEqual(fix);
+    expect(foundFor({ id: D, answer: 'x' })).toBeNull();
+    expect(foundFor({ id: D, fix: { ...fix, problem: 'The upload code sends twice.' } })).toBeNull();
+    expect(foundFor({ id: D, fix: { ...fix, seen: 'Ask a@b.org' } })).toBeNull();
+    expect(foundFor({ id: D, fix: { ...fix, title: 'Fix uploadBlob() in packages/sync/src/blobs.ts' } })).toBeNull();
+  });
+
+  it('files it with the label the watch takes, and says so first in the answer, never with the card\'s words', async () => {
+    const { made, api } = fake();
+    const answers = [{ id: D, answer: 'Storage grows because uploads repeat.', web: null, fix }];
+    const said = await fileFound([q], answers, api, 'https://run');
+    expect(made).toHaveLength(1);
+    expect(made[0].labelIds).toEqual([`label:${FOUND_LABEL}`]);
+    expect(made[0].description).toBe(foundDescription(fix, 'https://run'));
+    expect(made[0].description).not.toContain('What people wrote');
+    expect(said.get(D)).toBe(`I filed LAN-901 in Linear for the fix team: ${fix.title}`);
+    expect(agentFamily({ title: fix.title, labels: [FOUND_LABEL] })).toBe('found');
+  });
+
+  it('names the open issue with the same title instead of a second one, and files nothing without a key', async () => {
+    const { made, api } = fake({ identifier: 'LAN-77', url: '' });
+    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], api)).get(D)).toMatch(/^LAN-77 in Linear has this problem already/);
+    expect(made).toHaveLength(0);
+    expect((await fileFound([q], [{ id: D, answer: 'a', fix }], null)).get(D)).toMatch(/no Linear key/);
+  });
+
+  it('files at most FOUND.max a run', async () => {
+    const { made, api } = fake();
+    const qs = Array.from({ length: FOUND.max + 2 }, (_, n) => ({ ...q, id: `0e000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}` }));
+    const said = await fileFound(qs, qs.map((x) => ({ id: x.id, answer: 'a', fix })), api);
+    expect(made).toHaveLength(FOUND.max);
+    expect([...said.values()].filter((l) => l.startsWith('I filed nothing'))).toHaveLength(2);
+  });
+
+  it('lists the answers whose words break the standard, for the Claude that mends them', () => {
+    const good = 'Storage grows because each upload repeats once.\n\nA translator who records 200 verses a day waits twice as long for each upload.';
+    expect(wordsToMend([{ name: 'answers.json', value: [{ id: D, answer: good }] }])).toEqual([]);
+    const bad = wordsToMend([{ name: 'web-answers.json', value: [{ id: D, answer: 'It grows.' }] }]);
+    expect(bad.length).toBeGreaterThan(0);
+    expect(bad[0]).toMatch(/^web-answers.json \[0\]\.answer: /);
+    expect(wordsToMend([{ name: 'answers.json', value: null }])).toEqual([]);
   });
 });

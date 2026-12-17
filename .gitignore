@@ -45,3 +45,6 @@ apps/web/jobs/dist/
 
 # Key-term evaluation sets hold partner recordings (eval/key-terms/README.md).
 eval/key-terms/*/
+
+# Claude Code's command sandbox keeps its own records here while the fix team works (scripts/agent-sandbox.mjs).
+.cc-writes/

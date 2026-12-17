@@ -20,11 +20,9 @@ import { emptyBibleText, type SourceOption, type VerseRow } from './model';
 import { PlayError } from './player';
 import { usePassagePlayer } from './usePassagePlayer';
 import { usePassageSource, type PassageSources } from './useSources';
-import { copyrightLine } from './sourceText';
+import { creditText, DBP_TERMS, optionCredit } from './licence';
 import { a11yState } from '../ui/a11yModel';
 
-/** Faith Comes By Hearing's terms for Bible Brain (DBP) content. */
-const DBP_TERMS = 'https://www.faithcomesbyhearing.com/bible-brain/license';
 
 /** The explore screen's reader: one Bible, which may not be chosen yet, for a passage. */
 export function SourceView(props: {
@@ -109,12 +107,14 @@ export function SourceView(props: {
     </View>
   );
 
+  // One short credit, its licence by its one name (LAN-2); the full notice is in the © sheet.
+  const credit = option && src && option.kind !== 'builtin' ? creditText(optionCredit(option, src.copyright)) : '';
   const copyright = option && src ? (
     <View style={{ gap: 2, paddingHorizontal: space.xs }}>
       {option.kind === 'builtin' ? (
         <Text style={txt.xs}>{t('sources.reader.builtIn')}</Text>
       ) : option.sharedBy ? <Text style={txt.xs}>{t('sources.reader.sharedBy', { org: option.sharedBy })}</Text> : null}
-      {copyrightLine(src.copyright) ? <Text style={txt.xs}>{t('sources.reader.copyright', { abbr: option.abbreviation, line: copyrightLine(src.copyright) })}</Text> : null}
+      {credit ? <Text style={txt.xs}>{t('sources.reader.copyright', { abbr: option.abbreviation, line: credit })}</Text> : null}
       {src.bibleBrain ? <LinkBtn label={t('sources.reader.terms')} style={{ alignSelf: 'flex-start' }} accessibilityLabel={t('sources.reader.termsLabel')} help={t('sources.reader.termsHelp')} onPress={() => openContentLink(DBP_TERMS)} /> : null}
     </View>
   ) : null;

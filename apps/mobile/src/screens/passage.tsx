@@ -52,7 +52,7 @@ import { VersionRecording } from '../passage/versionParts';
 import { useVersesHeld } from '../passage/useVerses';
 import { pathSteps, teamSteps, type PathStep, type TeamStep } from '../passage/pathModel';
 import {
-  heldAtCheckpoint, mainMove, passageNoteFor, recordCan, recordModel, recordPathInput, rowMove, sentText, stepMove, stepSheet, studyPathInfo,
+  heldAtCheckpoint, mainMove, passageNoteFor, noStudyLine, recordAskLine, recordCan, recordModel, recordPathInput, rowMove, sentText, stepMove, stepSheet, studyPathInfo,
   teamStepsOpen, usualTargets, waitingOnAnswer, type RecordMove
 } from '../passage/recordModel';
 import { clipSeconds } from '../audio/clipTime';
@@ -79,7 +79,7 @@ import { ClipPlayer } from '../audio/clipPlayer';
 import { VoiceNote } from '../recording/voiceNote';
 import { newId, perform } from '../passage/passageCommands';
 import { mainHelp, overrideReasons, skipReasons, voiceFor } from '../passage/recordHelp';
-import { AddNoteSheet, FeedbackPill, KindActionRow, Label, Missing, NotePill, PlayRow } from '../passage/recordParts';
+import { AddNoteSheet, FeedbackPill, KindActionRow, Label, Missing, NotePill, PlayRow, RecordAskLine } from '../passage/recordParts';
 import { HISTORY_STEP, RecordVersionsPage } from '../passage/RecordVersionsPage';
 import { RecordElsePage } from '../passage/RecordElsePage';
 import { RecordAskPage } from '../passage/RecordAskPage';
@@ -166,9 +166,11 @@ export function PassageRecord(ctx: Ctx) {
     const words = originWords(o);
     return words ? t(words, { name: o?.from ? ctx.name(o.from) : '' }) : null;
   };
-  const { guide, wait: guideWait } = usePassageGuide(ctx, v?.unitId);
+  const { guide, wait: guideWait, missing: noGuideIn } = usePassageGuide(ctx, v?.unitId);
   const saysGuideWait = useLasting(guideWait !== null, GUIDE_WAIT_SHOWN_MS);
   const study = useMemo(() => (vState && vp && guide ? studyProgress(vState, vp, guide) : null), [vState, vp, guide]);
+  // No guide here in the guide languages the team chose: one short line says so, where Study would be (LAN-383).
+  const noStudy = noStudyLine(study, noGuideIn);
   const versesHeld = useVersesHeld(ctx, v?.state, v?.unitId);
   const me = ctx.session.actorId;
   // A review kept on this phone and not sent: its check's button says Continue (decision 127).
@@ -280,7 +282,14 @@ export function PassageRecord(ctx: Ctx) {
   const listen = p.latest ? (
     <ClipPlayer language={ctx.language} hashes={p.latest.cardHashes} title={versionTitle(p.latest.n)} bare />
   ) : null;
+  // Who records it, on the Record step, as each check shows its people (docs/decisions/2026-12-16-the-record-step-shows-who-records-it.md).
+  const askLine = recordAskLine(p, { can, earlier: earlierHere });
   const extraFor = (st: PathStep): ReactNode => {
+    if (st.kind === 'record' && askLine) {
+      const ask = <RecordAskLine ctx={ctx} people={askLine.people} teams={askLine.teams} onPress={() => go('ask_someone', { what: 'record' })} />;
+      const note = st.state === 'current' && passageNote ? <NotePill ctx={ctx} note={passageNote} /> : null;
+      return note ? <View style={{ gap: space.sm }}>{ask}{note}</View> : ask;
+    }
     if (st.kind === 'record' && listen) {
       const note = st.state === 'current' && passageNote ? <NotePill ctx={ctx} note={passageNote} /> : null;
       return note ? <View style={{ gap: space.sm }}>{listen}{note}</View> : listen;
@@ -403,6 +412,11 @@ export function PassageRecord(ctx: Ctx) {
         <View testID="path-guide-wait" style={styles.guideWait}>
           <Ico name="star" size={18} color={C.muted} />
           <Text style={[txt.smMuted, { flexShrink: 1 }]}>{guideWait === 'connection' ? t('passage.path.connectForGuides') : t('getReady.helps.lookingForGuides')}</Text>
+        </View>
+      ) : noStudy ? (
+        <View testID="path-no-study" style={styles.guideWait}>
+          <Ico name="star" size={18} color={C.muted} />
+          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{noStudy}</Text>
         </View>
       ) : null}
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />

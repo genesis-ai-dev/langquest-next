@@ -119,6 +119,11 @@ describe('what a UI run says', () => {
     expect(jobOutcomes('nightly-fleet', 'success', URL)).toEqual([{ key: jobKey('nightly-fleet'), passed: true, body: undefined }]);
     expect(jobOutcomes('nightly-fleet', 'failure', URL)[0]).toMatchObject({ passed: false });
   });
+
+  it("a failed job's issue carries what the job said of itself (the mutation scores)", () => {
+    expect(jobOutcomes('nightly-mutation', 'failure', URL, 'Core 70% (−4.2 since 2026-12-14; floor 72%).')[0]!.body)
+      .toBe(`The nightly-mutation job failed in the nightly run: ${URL}\n\nCore 70% (−4.2 since 2026-12-14; floor 72%).\n\nIts log says why.`);
+  });
 });
 
 describe('what to tell Linear', () => {
@@ -190,6 +195,13 @@ describe('the line on the run (decision 209)', () => {
       .toBe('Broke: The job failed and left no report: the suite did not run.');
     expect(nightLine({ ran: null, passed: null, ok: true, broke: null })).toBe('Passed');
     expect(nightLine({ ran: null, passed: null, ok: false, broke: null, issues: [{ id: 'LAN-5', url: null }] })).toBe('Failed\nLAN-5');
+  });
+
+  it('says what a suite has to say beyond passing, on one line after the head, before the issues', () => {
+    expect(nightLine({ ran: null, passed: null, ok: false, broke: null, detail: 'Core 70%.\nFell: x.ts.', issues: [{ id: 'LAN-5', url: null }] }))
+      .toBe('Failed\nDetail: Core 70%. Fell: x.ts.\nLAN-5');
+    expect(nightLine({ ran: null, passed: null, ok: true, broke: null, detail: '' })).toBe('Passed');
+    expect(nightLine({ ran: null, passed: null, ok: true, broke: null, detail: 'x'.repeat(700) })).toBe(`Passed\nDetail: ${'x'.repeat(600)}`);
   });
 
   it('is a notice GitHub reads as one annotation: a title with its colon escaped, and lines escaped', () => {

@@ -1,6 +1,6 @@
 import type { AgentQuery, AgentWrite, Answer, OrgAccess } from './org';
 import type { AdminCall } from './admin';
-import { ADMIN_OPS, matchAdminOp, type AdminOp } from './adminOps';
+import { ADMIN_OPS, matchAdminOp, MAX_ADMIN_BODY_BYTES, type AdminOp } from './adminOps';
 import { handleMcp } from './mcp';
 import { TOKEN_TTL_MS, type TtlCache } from '../isolateCache';
 import { openApi } from './openapi';
@@ -18,6 +18,7 @@ import {
 } from './view';
 import { EXTERNAL_KEY_MAX } from '@langquest-next/core';
 import { readVoiceNote } from './voice';
+import { textUpTo } from '../requestBody';
 
 /**
  * `/api/v1/*`: the access-token API for apps and agents (docs/agent-api.md,
@@ -104,11 +105,16 @@ export const answer = (a: Answer<unknown>, cors = true) => (a.ok ? json(200, a.d
 
 const bearer = (request: Request) => /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]?.trim();
 
-export async function body(request: Request): Promise<Record<string, unknown> | null> {
+/** The longest body a route takes unless it says more: a review with its notes, a token, a webhook, a device code. */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+/** A JSON or form body as an object, or null: not an object, or over `max` bytes (reading stops there, LAN-460). */
+export async function body(request: Request, max = MAX_BODY_BYTES): Promise<Record<string, unknown> | null> {
   const type = request.headers.get('content-type') ?? '';
   try {
-    if (type.includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(await request.text()));
-    const text = await request.text();
+    const text = await textUpTo(request, max);
+    if (text === null) return null;
+    if (type.includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(text));
     if (!text.trim()) return {};
     const parsed: unknown = JSON.parse(text);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
@@ -215,15 +221,12 @@ function index(url: URL) {
 const adminLine = (base: string, op: AdminOp) =>
   `${op.method} ${base}${op.path}${op.query ? `?${Object.keys(op.query).map((q) => `${q}=`).join('&')}` : ''} (${op.summary})`;
 
-/** A request body bigger than this is refused before it is read: a library document is at most 4 MB, and JSON spacing is allowed for. */
-const MAX_ADMIN_BODY_BYTES = 6 * 1024 * 1024;
-
 /** The admin controls (adminOps.ts): each is one row there, and admin.ts runs it in the organization's object. */
 async function adminRoute(request: Request, found: { op: AdminOp; params: Record<string, string> }, url: URL, grant: Grant, deps: AgentDeps): Promise<Response> {
   let sent: unknown = null;
   if (found.op.body) {
     if (Number(request.headers.get('content-length') ?? 0) > MAX_ADMIN_BODY_BYTES) return fail(413, 'too_large', 'A request can be at most 6 MB.');
-    sent = await body(request);
+    sent = await body(request, MAX_ADMIN_BODY_BYTES);
     if (!sent) return fail(400, 'bad_request', 'Send a JSON object.');
   }
   return answer(await deps.org(grant.orgId).admin(grant, {
@@ -306,7 +309,7 @@ async function externalValuesRoute(request: Request, key: string, url: URL, gran
   if (request.method === 'DELETE') return answer(await org.write(grant, { op: 'externalValue', languageId, key, data: null }));
   if (request.method !== 'PUT') return fail(405, 'method', 'Use PUT, GET or DELETE on a key.');
   if (Number(request.headers.get('content-length') ?? 0) > MAX_VALUE_BODY_BYTES) return fail(413, 'too_large', 'data can be at most 4096 bytes of JSON.');
-  const b = await body(request);
+  const b = await body(request, MAX_VALUE_BODY_BYTES);
   if (!b) return fail(400, 'bad_request', 'Send a JSON object: { "data": { … } }.');
   const input = parseExternalValue(b);
   return isRefusal(input) ? fail(input.status, input.code, input.error) : named(await org.write(grant, { op: 'externalValue', languageId, key, data: input.data }));

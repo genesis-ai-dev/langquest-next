@@ -13,9 +13,37 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  * bucket per request: `<route>_lt100ms`, `_lt1s`, `_lt10s`, `_over10s`. The
  * ops dashboard reads these (docs/ops-dashboard-plan.md 5.5).
  */
-type RouteClass =
+export type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
-  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'ops' | 'other';
+  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'bible_brain' | 'ops' | 'other';
+
+/**
+ * A `bible` request that called Bible Brain (bible.ts `upstream`) is counted as `bible_brain`: an answer not
+ * yet in our cache waits on Faith Comes By Hearing, 1.3 to 1.9 s for a Bible list or a Bible's details on
+ * 2026-12-12 against 0.17 to 0.31 s from the cache. Timed with the cache's answers, it made the route look
+ * slow (LAN-382). Every other route keeps its class.
+ */
+export const waitedOnBibleBrain = (route: RouteClass | null): RouteClass | null => (route === 'bible' ? 'bible_brain' : route);
+
+/**
+ * Times one request of the Worker (index.ts `fetch`) into the tally: its route, its status (500 when it threw)
+ * and its time. `serve` gets the call that says the request waited on Bible Brain (bible.ts `upstream`).
+ */
+export async function timeRequest(
+  tally: RequestTally, method: string, path: string,
+  serve: (bibleBrainCalled: () => void) => Promise<Response>, now: () => number = Date.now
+): Promise<Response> {
+  let route = routeClass(method, path);
+  const began = now();
+  try {
+    const response = await serve(() => { route = waitedOnBibleBrain(route); });
+    if (route) tally.add(route, response.status, now() - began);
+    return response;
+  } catch (e) {
+    if (route) tally.add(route, 500, now() - began);
+    throw e;
+  }
+}
 
 /**
  * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
@@ -23,7 +51,7 @@ type RouteClass =
  * the cards' check of resolved lines wait for the whole ops dashboard (apps/admin/src/lines.ts), 7 to 20 s
  * since 2026-11-17; timed with people's requests in `other`, they made it look slow (LAN-328).
  */
-const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed'];
+const JOB_DOORS = ['/api/user-issues', '/api/card-questions', '/api/tutorial-review', '/api/tutorial-filmed', '/api/merge-checks', '/api/timing-jobs', '/api/claude-sessions'];
 
 /** Which kind of request this is; null for what is not counted (the web app and its files). */
 export function routeClass(method: string, path: string): RouteClass | null {
@@ -50,6 +78,7 @@ export function routeClass(method: string, path: string): RouteClass | null {
   // Bible Brain through our server (bible.ts): an answer not yet in the cache waits on Faith Comes By Hearing,
   // 0.4 to 8 s a call, and a Bible's details or the list of languages take several calls. Timed in `other`, a
   // person keeping a book's audio offline or looking through Bibles made people's pages look slow (LAN-328).
+  // A request that does call Bible Brain becomes `bible_brain` once it has (waitedOnBibleBrain, LAN-382).
   if (path.startsWith('/api/bible/')) return 'bible';
   if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
   return null;

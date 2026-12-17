@@ -134,7 +134,7 @@ final class RadioKit {
         }
       }
       let refused = { [weak self] (h: Hosted) -> Void in self?.events?.refused(h.id) }
-      let (hosted, details) = try Awdl.host(id: id, name: name, deadlineMs: deadlineMs, adopt: adopt, refused: refused)
+      let (hosted, details) = try Awdl.host(id: id, name: name, deadlineMs: deadlineMs, deadAfterMs: tune().deadAfterMs, adopt: adopt, refused: refused)
       hostsLock.lock()
       hosts[id] = hosted
       hostsLock.unlock()
@@ -170,7 +170,7 @@ final class RadioKit {
     let stopped = { [weak self] in (self?.stops.get ?? started + 1) != started }
     switch kind {
     case "awdl":
-      let transport = try Awdl.join(name: try Awdl.check(ssid), deadlineMs: deadlineMs, stopped: stopped)
+      let transport = try Awdl.join(name: try Awdl.check(ssid), deadlineMs: deadlineMs, deadAfterMs: tune().deadAfterMs, stopped: stopped)
       return registry.adopt(transport, kind: "awdl")
     case "wifi-direct", "hotspot":
       guard let n = FindTunables.number(details["port"]), let port = FindTunables.int64(n), (1...65535).contains(port) else {
@@ -183,7 +183,8 @@ final class RadioKit {
       joined.with { _ = $0.insert(ssid) }
       do {
         let (transport, leave) = try WifiJoin.join(
-          ssid: ssid, passphrase: passphrase, security: details["security"] as? String, port: Int(port), deadlineMs: deadlineMs, stopped: stopped
+          ssid: ssid, passphrase: passphrase, security: details["security"] as? String, port: Int(port), deadlineMs: deadlineMs,
+          deadAfterMs: tune().deadAfterMs, stopped: stopped
         )
         return registry.adopt(transport, kind: kind) { [weak self] _ in
           leave()
