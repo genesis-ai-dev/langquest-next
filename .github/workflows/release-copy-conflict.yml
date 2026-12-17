@@ -99,6 +99,9 @@ jobs:
           HEAD: ${{ steps.copy.outputs.head }}
           PR: ${{ steps.copy.outputs.pr }}
         run: node scripts/release-branches.mjs conflict-note --branch "$HEAD" --pr "$PR"
+      # The note of Claude's tokens is read by a copy made before Claude ran (scripts/claude-usage.mjs).
+      - name: The script that notes Claude's tokens
+        run: mkdir -p "$RUNNER_TEMP/usage" && cp scripts/claude-usage.mjs scripts/claude-plan.mjs "$RUNNER_TEMP/usage/"
       - id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         if: env.HAS_CLAUDE_KEY == 'true'
@@ -125,6 +128,14 @@ jobs:
             Never push to any branch.
             Run each command on its own: do not join commands with `;`, `&&` or `|`, and do not send output to a file with `>`. A joined command is refused whole when one part is not allowed (2026-11-20: `npm ci > /tmp/ci.log; tail -3 /tmp/ci.log` was refused, so the copies went unchecked).
           claude_args: --allowedTools "Bash(git:*),Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(grep:*),Bash(ls:*),Bash(wc:*),Bash(gh pr checks:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh run view:*),Bash(gh run list:*),Read,Edit,Write,Glob,Grep"
+      # Its tokens, as an annotation "Claude usage" on the job: numbers only (scripts/claude-usage.mjs).
+      - name: Claude's tokens, noted
+        if: ${{ always() && steps.claude.outputs.execution_file != '' }}
+        continue-on-error: true
+        env:
+          EXECUTION: ${{ steps.claude.outputs.execution_file }}
+          TASK: PR ${{ steps.copy.outputs.pr }}
+        run: node "$RUNNER_TEMP/usage/claude-usage.mjs" note --agent "release copies" --task "$TASK" "$EXECUTION"
       - id: denied
         name: Name each thing that Claude was not allowed to do
         if: always() && steps.claude.outcome != 'skipped'
