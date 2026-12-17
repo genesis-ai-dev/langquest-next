@@ -183,7 +183,13 @@ function useAppActive(): boolean {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') { setActive(true); return; }
       if (state === 'inactive') return;
-      if (askingForNearby() || askingLocalNetwork() || nearbyRadio()?.joiningHotspot()) return;
+      if (askingForNearby() || askingLocalNetwork()) return;
+      const radio = nearbyRadio();
+      if (radio?.joiningHotspot()) {
+        // The dialog's background is not leaving, but a person may leave while it is up: looked at again once the join ends.
+        void radio.whenJoinsEnd().then(() => { if (AppState.currentState === 'background') setActive(false); });
+        return;
+      }
       setActive(false);
     });
     return () => sub.remove();

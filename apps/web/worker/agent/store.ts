@@ -85,6 +85,8 @@ export interface AgentStore {
   openLinkCount(orgId: string, profileId: string, now: string): Promise<number>;
   /** False when there is no such open link. Who may revoke is the caller's to decide. */
   revokeLink(id: string): Promise<boolean>;
+  /** Count one voice note against the link's whole life; false when it has taken `max` already. */
+  spendLinkVoiceNote(id: string, max: number): Promise<boolean>;
   insertWebhook(webhook: NewWebhook): Promise<WebhookRecord>;
   /** A token's webhooks, stopped ones too, newest first. */
   webhooksOfToken(tokenId: string): Promise<WebhookRecord[]>;
@@ -241,6 +243,13 @@ export function supabaseAgentStore(service: SupabaseClient): AgentStore {
       const data = must('review_links revoke', await service.from('review_links').update({ revoked_at: new Date().toISOString() })
         .eq('id', id).is('revoked_at', null).select('id'));
       return (data as Row[]).length > 0;
+    },
+    async spendLinkVoiceNote(id, max) {
+      // One statement in the database, so two uploads at once cannot both take the last one.
+      const r = await service.rpc('spend_review_link_voice_note', { p_link: id, p_max: max });
+      // Until its migration lands (it deploys apart from the Worker, decisions.md 42), the hourly budget alone holds.
+      if (r.error?.code === 'PGRST202') return true;
+      return must('spend_review_link_voice_note', r) === true;
     },
     async insertWebhook(w) {
       const data = must('api_webhooks insert', await service.from('api_webhooks').insert({

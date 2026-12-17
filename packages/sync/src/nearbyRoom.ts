@@ -1,10 +1,10 @@
-import { base64urlDecode, base64urlEncode, discoveryKeyAt } from '@langquest-next/core/nearby';
+import { base64urlDecode, base64urlEncode, bytesToHex, discoveryKeyAt } from '@langquest-next/core/nearby';
 import type { NearbyPeerRecord } from './nearbyKeep';
 import {
   addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyBattery, type NearbyDiagCode, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode
 } from './nearbyDiag';
 import type { HeardAdvert, NearbyCapabilities, NearbyLink, SeenPhone } from './nearbyLink';
-import { channelKeysOf, findEchoOf, findPayload, findTagOf } from './nearbyOpening';
+import { channelKeysOf, findEchoOf, findPayload, findTagOf, hexToBytes } from './nearbyOpening';
 import { choosePartner, worthBesidesGreeting, type PartnerInRange } from './nearbyPartners';
 import type { NearbySessionReport } from './nearbySessionTypes';
 import { NearbyCadenceClock, type NearbyCadenceState, type NearbyCadenceStep } from './nearbyCadence';
@@ -189,6 +189,8 @@ export class NearbyRoom {
   private synced: NearbySyncedTally = emptySyncedTally();
   /** The teammate whose phone the person asked to save passages from (`ask`, 2026-11-30), by install key, until a session with it moved them. */
   private askedKey: string | null = null;
+  /** While this phone calls a teammate to it (`onAir`, 2026-12-16): what marks its summary on the air, new each time it begins to call. */
+  private callMark: Uint8Array | null = null;
   /** The install key of the teammate this phone's session under way is with, where the room knew it as it connected. */
   private sessionKey: string | null = null;
   /** Tags this phone began a session with this run, so only the first counts toward `maxMeetMs`. */
@@ -446,7 +448,7 @@ export class NearbyRoom {
       this.startWait = 'find';
       const r = this.freshR();
       await this.opt.radio.startFind({
-        kFind: this.gens[0]!.kFind, scanKeys: this.gens.map((g) => g.kFind), payload: findPayload(this.myTag, this.summary, this.echoFor(r)), r: base64urlDecode(r)!, tunables: this.opt.find
+        kFind: this.gens[0]!.kFind, scanKeys: this.gens.map((g) => g.kFind), payload: findPayload(this.myTag, this.onAir(), this.echoFor(r)), r: base64urlDecode(r)!, tunables: this.opt.find
       });
       if (!this.running) await this.opt.radio.stopAll();
       else this.findingIs(true);
@@ -458,7 +460,40 @@ export class NearbyRoom {
   private async refreshFind(): Promise<void> {
     this.summary = await this.opt.facts.summary();
     const r = this.freshR();
-    await this.opt.radio.updateFind({ payload: findPayload(this.myTag, this.summary, this.echoFor(r)), r: base64urlDecode(r)! });
+    await this.opt.radio.updateFind({ payload: findPayload(this.myTag, this.onAir(), this.echoFor(r)), r: base64urlDecode(r)! });
+  }
+
+  /**
+   * The summary this phone puts on the air (2026-12-16). An iPhone that calls a teammate to it (`calls`) marks it, with a
+   * mark new each time it begins to call: an Android connects at once to an iPhone heard by name whose summary is new to
+   * it, and only then, so one up to date with this phone comes as soon as it hears the mark, and once, since what it
+   * heard before a session is stale after it. The room chooses with the summary itself all along.
+   */
+  private onAir(): string {
+    if (![...this.heard.values()].some((h) => this.calls(h))) {
+      this.callMark = null;
+      return this.summary;
+    }
+    if (!this.callMark) {
+      const mark = this.opt.crypto.randomBytes(4);
+      // The two bits the scan response has no room for stay clear, and the mark is never none.
+      mark[0] = mark[0]! & 0x3f;
+      if (mark.every((b) => b === 0)) mark[3] = 1;
+      this.callMark = mark;
+    }
+    const mark = this.callMark;
+    return bytesToHex(hexToBytes(this.summary).map((b, i) => b ^ mark[i]!));
+  }
+
+  /**
+   * This phone calls the teammate to it with its name (2026-12-16): an iPhone, asked to save from it or sharing at full speed
+   * for it (`callFor`), and an Android heard whole, which reads the name. An iPhone that connects to an Android 16 KB1004S
+   * is made to pair (2026-11-30), and an Android up to date with it has nothing new to connect for.
+   */
+  private calls(h: Heard): boolean {
+    if (!this.advertAlone() || h.alone || h.seen.viaName) return false;
+    const key = this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`);
+    return key !== undefined && (key === this.askedKey || this.opt.callFor?.(key) === true);
   }
 
   /** Never repeated under one salt, or the XOR of two responses would show the layout. */
@@ -562,6 +597,7 @@ export class NearbyRoom {
 
   private forget(): void {
     for (const [tag, h] of this.heard) if (this.now - h.lastAt >= this.tune.heardForMs) this.heard.delete(tag);
+    for (const tag of this.waitingOn.keys()) if (!this.heard.has(tag)) this.waitingOn.delete(tag);
     this.formSalts = this.formSalts.filter((f) => this.now - f.at < this.tune.heardForMs);
     this.timing.forget(this.now);
     this.showTeammates();
@@ -679,7 +715,7 @@ export class NearbyRoom {
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
         ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}), ...(wantedHeld ? { wantedHeld } : {}),
-        ...(stale ? { stale } : {}),
+        ...(stale ? { stale } : {}), ...(this.calls(h) ? { called: true } : {}),
         // Once a run, and never again to a phone the door refused; not on an advert from before the last session.
         greet: !stale && greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         ...this.connectsFirstTo(h)
@@ -696,9 +732,11 @@ export class NearbyRoom {
       } else {
         const since = this.waitingOn.get(partner.tag) ?? this.now;
         this.waitingOn.set(partner.tag, since);
-        if (this.now - since >= this.tune.waitToConnectMs) choice = choosePartner(me, inRange, { waited: true });
+        if (this.now - since >= this.waitFor(partner.tag)) choice = choosePartner(me, inRange, { waited: true });
       }
     }
+    // Nobody is waited on at "Up to date": a wait begins again when there is next something to meet for.
+    if (choice === null) this.waitingOn.clear();
     if (choice?.partner !== this.chosen) this.echoTurn = 0;
     this.chosen = choice?.partner ?? null;
     return choice;
@@ -708,7 +746,7 @@ export class NearbyRoom {
    * Who opens the link (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md). An iPhone sends its
    * scan response as its name, so phones know it by tag, summary and echo as they know an Android (`viaName`). An
    * Android connects to an iPhone it hears so: an iPhone connecting to an Android 16 KB1004S is made to pair, and the
-   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitToConnectMs` (an Android
+   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitForAndroidMs` (an Android
    * that could not read its name). Two iPhones heard by name, and two Androids, go by tag (`choosePartner`). An iPhone
    * heard by its advert alone, its name not come whole, as before: an Android leaves it to connect, and of two iPhones
    * the lower salt.
@@ -719,6 +757,17 @@ export class NearbyRoom {
       return h.seen.viaName ? {} : { connectsFirst: false };
     }
     return h.seen.viaName ? { connectsFirst: true } : {};
+  }
+
+  /**
+   * How long this phone waits for a teammate that is to connect before it connects itself: an iPhone longer for an
+   * Android that echoes it (`waitForAndroidMs`) than two phones that go by tag or by salt. An Android the person tapped
+   * for, which has not echoed this salt, has not heard it and will not come: the shorter wait, as before.
+   */
+  private waitFor(tag: string): number {
+    const h = this.heard.get(tag);
+    const android = h !== undefined && this.advertAlone() && !h.alone && !h.seen.viaName;
+    return android && h.echoed ? this.tune.waitForAndroidMs : this.tune.waitToConnectMs;
   }
 
   /** Before this session began, someone else in range had something to swap: backups may be cut. */
@@ -775,6 +824,12 @@ export class NearbyRoom {
   /** Someone connected. Nothing is trusted, and nothing is held, until the opening checks. */
   private piped(pipe: NearbyLink, salt: string): void {
     if (!this.running || !this.caps || this.heldForAudio) {
+      void pipe.close().catch(() => undefined);
+      return;
+    }
+    // As many unchecked as it will hold (`strangersMax`): counted with the openings that never checked.
+    if (this.strangers.size >= this.tune.strangersMax) {
+      this.tally.strangers += 1;
       void pipe.close().catch(() => undefined);
       return;
     }
@@ -850,6 +905,8 @@ export class NearbyRoom {
     }
     const { ended } = report;
     this.tally.sessions += 1;
+    // A wait for this teammate to connect ends with any session with it, whoever connected: the next begins afresh.
+    if (tag !== null) this.waitingOn.delete(tag);
     if (tag !== null) await this.noteSettled(tag, report);
     if (ended.how === 'done') this.tally.done += 1;
     if (ended.how === 'no-answer') this.tally.noAnswer += 1;

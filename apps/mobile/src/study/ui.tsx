@@ -16,6 +16,7 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { isStoredFormat } from '../storage/storedFormat';
 import { Field, HelpInfo, Ico, NoteCard, PrimaryBtn, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { when } from '../passage/passageView';
@@ -26,6 +27,7 @@ import { VoiceNote } from '../recording/voiceNote';
 import type { GlossaryEntry, StudyMedia, StudyMediaKind, StudyResource } from './guides';
 import { useStudyFileUri } from './useStudyFileUri';
 import { VideoPlayer } from './lazyVideoPlayer';
+import { PictureZoom } from './lazyPictureZoom';
 import type { StudyStepStatus } from './progress';
 import { inlineParts, isCallout, isQuestion, studySections, type StudySection } from './text';
 import { shownClock, mediaKindLabel, CALLOUT_LOOK, calloutLabel } from './studyText';
@@ -192,7 +194,7 @@ export function ContributeSheet(props: {
 const MEDIA_ICON: Record<StudyMediaKind, IconName> = { map: 'map', photo: 'camera', illustration: 'media', video: 'video' };
 
 /** A film plays where it is (VideoPlayer: the phone's player, or the browser's); anything else is a picture. */
-function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean }) {
+function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
   const it = props.item;
   if (it.kind === 'video') {
     return <VideoPlayer orgId={props.orgId} title={it.title}
@@ -201,8 +203,11 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: bo
   return <PictureImage {...props} />;
 }
 
-/** The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline. `whole` shows all of it, not cut to fit. */
-function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean }) {
+/**
+ * The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline.
+ * `whole` shows all of it, not cut to fit. `zoom`: a tap opens it on the whole screen, to pinch and drag (PictureZoom.tsx).
+ */
+function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean; zoom?: boolean }) {
   // Told when a study file arrives, so a picture that came while the guide is open shows without reopening it.
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const it = props.item;
@@ -211,6 +216,9 @@ function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: 
   // one known only by its address, or one whose stored file could not come; a stored file is already local.
   const shown = uri === it.url ? studyUri(uri) : uri;
   const [failedFor, setFailedFor] = useState<string | undefined>();
+  const [open, setOpen] = useState(false);
+  const zoomLabel = t('study.media.zoomOpen', { title: it.title });
+  const spot = useHelpSpot(zoomLabel, t('study.media.zoomOpenHelp'), () => setOpen(true));
   const failed = failedNow(failedFor, shown);
   if (!uri || failed) {
     const why = waiting ? t('common.loading') : uri ? t('study.media.notLoaded') : mediaKindLabel(it.kind);
@@ -221,16 +229,37 @@ function PictureImage(props: { item: StudyMedia; orgId?: string | null; whole?: 
       </View>
     );
   }
-  return <Image source={{ uri: shown }} accessibilityLabel={it.title} onError={() => setFailedFor(shown)}
+  const image = <Image source={{ uri: shown }} accessibilityLabel={it.title} onError={() => setFailedFor(shown)}
     resizeMode={it.kind === 'map' || props.whole ? 'contain' : 'cover'} style={styles.image} />;
+  if (!props.zoom) return image;
+  return (
+    <>
+      <Pressable testID="picture-zoom-open" onPress={spot.onPress} accessibilityRole="imagebutton" accessibilityLabel={zoomLabel}
+        style={({ pressed }) => pressed && styles.pressed}>
+        {image}
+        <HelpBadge spot={spot} />
+      </Pressable>
+      {open && shown ? <PictureZoom uri={shown} title={it.title} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }
 
-/** A picture known only by its web address (UBS's pictures on verses), full width and whole; a stand-in while it cannot load. */
-export function AddressPicture(props: { url: string; title: string }) {
-  return <View style={styles.imageWrap}><MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url }} whole /></View>;
+/**
+ * A picture on verses (UBS's), full width and whole; a stand-in while it cannot load. From the phone's copy when the
+ * set names LangQuest's copy of it and it is here or can be fetched (docs/offline-content-plan.md section 8), else
+ * from its web address, as every such picture was before 2026-12-11.
+ */
+export function AddressPicture(props: { url: string; title: string; file?: { hash: string; format: string } | undefined; orgId?: string | null | undefined }) {
+  const format = props.file?.format === 'jpeg' ? 'jpg' : props.file?.format;
+  const file = props.file && isStoredFormat(format) ? { hash: props.file.hash, format } : undefined;
+  return (
+    <View style={styles.imageWrap}>
+      <MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url, ...(file ? { file } : {}) }} orgId={props.orgId} whole zoom />
+    </View>
+  );
 }
 
-/** A set of pictures or a map, full width. A map opens full size. */
+/** A set of pictures or a map, full width. A tap opens a picture on the whole screen, to zoom; a map opens full size. */
 export function MediaSheet(props: { resource: StudyResource; source: string; orgId?: string | null; onClose: () => void }) {
   const items = props.resource.media ?? [];
   const kinds = [...new Set(items.map((i) => mediaKindLabel(i.kind)))].join(t('study.listSeparator'));
@@ -245,7 +274,7 @@ export function MediaSheet(props: { resource: StudyResource; source: string; org
             {item.kind === 'map' && item.url ? (
               <MapFullSize item={item} url={item.url} orgId={props.orgId} />
             ) : (
-              <View style={styles.imageWrap}><MediaImage item={item} orgId={props.orgId} /></View>
+              <View style={styles.imageWrap}><MediaImage item={item} orgId={props.orgId} zoom /></View>
             )}
             {item.caption || (items.length > 1 && item.title) ? (
               <Text style={txt.smMuted}>

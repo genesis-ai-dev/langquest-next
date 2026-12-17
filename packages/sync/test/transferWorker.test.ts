@@ -214,8 +214,69 @@ describe('TransferWorker (PLAN.md section 14)', () => {
     w.nudge();
     w.nudge();
     await h.advance(UPLOAD_DEFAULTS.debounceMs);
-    // work() is called at pass start and pass end: one pass = 2 calls.
-    expect(passes).toBe(2);
+    // work() is called at pass start, and at its end only when a file was tried: one empty pass = 1 call.
+    expect(passes).toBe(1);
+    w.stop();
+  });
+
+  it('works out the list again at the end of a pass only when it tried a file', async () => {
+    // Why: every minute's tick worked its list out twice, with nothing to move, on every phone
+    // (docs/fleet-simulation.md, What it found, 2026-12-15). After a file moved the count must be exact.
+    const h = harness();
+    let lists = 0;
+    let left = ['a'];
+    const counts: number[] = [];
+    const w = new TransferWorker({
+      ...UPLOAD_DEFAULTS,
+      work: () => { lists += 1; return left.map(ref); },
+      transfer: async () => { left = []; },
+      isOnline: () => true,
+      isPulling: () => false,
+      onChange: (n) => counts.push(n),
+      ...h
+    });
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect(lists).toBe(2);
+    expect(counts).toEqual([1, 0]);
+    await h.advance(UPLOAD_DEFAULTS.tickMs);
+    expect(lists).toBe(3);
+    w.stop();
+  });
+
+  it('offline, the tick works out no list; a change and the way back online still do', async () => {
+    // Why: offline a pass attempts nothing (rule 8) and counts what the last one counted. A phone with
+    // no signal worked out both lists every minute for nothing (docs/fleet-simulation.md, 2026-12-15).
+    const h = harness();
+    let online = false;
+    let lists = 0;
+    let waiting = ['a'];
+    const sent: string[] = [];
+    const counts: number[] = [];
+    const w = new TransferWorker({
+      ...UPLOAD_DEFAULTS,
+      work: () => { lists += 1; return waiting.filter((x) => !sent.includes(x)).map(ref); },
+      transfer: async (r) => void sent.push(r.hash),
+      isOnline: () => online,
+      isPulling: () => false,
+      onChange: (n) => counts.push(n),
+      ...h
+    });
+    w.start();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect([lists, counts]).toEqual([1, [1]]);
+    await h.advance(UPLOAD_DEFAULTS.tickMs * 10);
+    expect(lists).toBe(1);
+    // A recording made offline: its file's news asks for a pass, which counts it.
+    waiting = ['a', 'b'];
+    w.nudge();
+    await h.advance(UPLOAD_DEFAULTS.debounceMs);
+    expect([lists, counts, sent]).toEqual([2, [1, 2], []]);
+    online = true;
+    w.trigger();
+    await h.advance(1);
+    expect(sent).toEqual(['a', 'b']);
+    expect(counts.at(-1)).toBe(0);
     w.stop();
   });
 

@@ -23,6 +23,7 @@ import { getStore, holdsUnsent } from '../storage/store';
 import { anyHandOvers } from '../sync/handOver';
 import { askingRecord, copyWholeMark, joinFilesGot, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
 import { keepGrant, setWhenWhole } from './joinGrant';
+import { noteJoinList } from './joinList';
 import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyLibraryOf, phoneDocs, phoneLabels } from './nearbyLibrary.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
@@ -141,9 +142,12 @@ interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
-  /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
-  /** `ready`: backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09). */
-  progress(p: { rest: boolean; files: number; ready: boolean }): void;
+  /**
+   * Something moved on the link once let in: `parts`, the parts of the starting copy taken (`copyTaken`), as the
+   * inviter counts those sent; `rest`, the copy is whole and the steps after it run; `files`, the files taken on it
+   * (`joinFilesGot`); `ready`, backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09).
+   */
+  progress(p: { parts: number; rest: boolean; files: number; ready: boolean }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -204,7 +208,9 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true }); },
+    onProgress: (r) => {
+      if (r.join?.granted) hooks.progress({ parts: r.copyTaken.parts, rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true });
+    },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -218,7 +224,11 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
           // On, unless the phone wears a cover, whose sharing waits for a press each time (decision 231).
           ...(worn ? {} : { switchOn: () => pressOpenSwitch(true) }), seed: (pairs) => AsyncStorage.multiSet(pairs),
           // The passages the inviter chose for this person, kept offline so the join brings their recordings (2026-11-25).
-          keepOffline: async (orgId, languageId, unitIds) => keepOfflineUnopened(await getStore(), orgId, languageId, unitIds),
+          keepOffline: async (orgId, languageId, unitIds) => {
+            await keepOfflineUnopened(await getStore(), orgId, languageId, unitIds);
+            // Their download list is still to show, on the Map (docs/offline-content-plan.md section 7).
+            await noteJoinList(orgId, languageId, unitIds);
+          },
           missed: (what) => noteExpected('join', new Error(`the ${what} was not kept`))
         });
         granted = next;

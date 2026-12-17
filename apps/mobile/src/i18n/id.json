@@ -862,6 +862,7 @@
       "emailUnavailable": "Undangan ini tidak dapat dikirim lagi. Buat yang baru.",
       "emailRetry": "Undangan tidak dapat dikirim. Coba lagi.",
       "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau bagikan kode atau tautan.",
+      "emailTooMany": "Anda mengirim banyak email undangan hari ini. Bagikan kode atau tautan, atau coba lagi besok.",
       "byEmailHelp": "Mengirim undangan ke alamat email mereka, bukan menunjukkan kode.",
       "byNameHelp": "Membuat kode yang mencantumkan nama, untuk satu orang atau satu kelompok."
     },
@@ -3564,7 +3565,10 @@
       "lowResMap": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh.",
       "lowResFilm": "Salinan beresolusi rendah, untuk menghemat data. Film ini belum punya salinan kecil.",
       "lowResMapFilm": "Salinan beresolusi rendah, untuk menghemat data. Ketuk peta untuk membukanya dalam ukuran penuh. Film ini belum punya salinan kecil.",
-      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi."
+      "openFullSizeHelp": "Membuka peta dalam ukuran penuh, di luar aplikasi.",
+      "zoomOpen": "Buka {{title}} di layar penuh",
+      "zoomOpenHelp": "Membuka gambar di layar penuh. Cubit dengan dua jari untuk memperbesar. Ketuk dua kali untuk memperbesar atau memperkecil.",
+      "zoomCloseHelp": "Menutup gambar."
     },
     "glossary": {
       "sub": "Daftar istilah · {{source}}",
@@ -3813,6 +3817,7 @@
       "study": "Studi",
       "studyDone": "{{name}} · selesai",
       "studySteps_other": "{{name}} · {{done}} dari {{count, number}} langkah",
+      "noStudyIn": "Tidak ada panduan {{pattern}} dalam bahasa {{language}} untuk perikop ini",
       "connectForGuides": "Sambungkan untuk memuat panduan studi.",
       "record": "Rekam",
       "yourParts": "Bagian-bagian Anda sudah direkam, belum diterbitkan.",
@@ -3856,6 +3861,7 @@
       "help": {
         "study": "Lalui panduan studi bersama sebelum Anda merekam. Tidak ada yang menunggu langkah ini.",
         "record": "Rekam perikop dalam bahasa Anda. Coba sebanyak yang Anda mau.",
+        "askRecord": "Pilih siapa yang merekam perikop ini. Mereka akan menemukannya di Pekerjaan Saya mereka.",
         "publish": "Setelah semua bagian direkam, ketuk Selesai: tim bisa mendengarnya, dan versi ini lanjut ke pemeriksaan berikutnya.",
         "feedback": "Seseorang sudah mendengarkan dan meminta perubahan. Dengarkan apa yang mereka katakan.",
         "fix": "Rekam versi baru dengan perubahannya, atau biarkan versi ini dan sebutkan alasannya.",
@@ -4639,8 +4645,9 @@
       "downloadButton": "Unduh",
       "downloadButtonSize": "Unduh · {{size}}",
       "keepTitle": "Unduh {{name}} untuk offline?",
-      "keepWhat_other": "Rekaman untuk {{count, number}} perikop",
-      "keepReference": "Bahan referensinya juga ikut. Ukurannya baru diketahui saat tiba.",
+      "keepWhat_other": "Rekaman tim Anda untuk {{count, number}} perikop",
+      "keepButton": "Simpan untuk offline",
+      "keptToast": "{{name}} disimpan untuk offline. Rekaman baru datang saat dibuat.",
       "keepRoom": "Perangkat ini punya ruang untuk {{room}}.",
       "keepSizeUnknown": "Ukurannya tidak bisa dihitung sekarang.",
       "keepHereAlready": "Rekamannya sudah ada di perangkat ini.",
@@ -4675,11 +4682,6 @@
         "letGo": "Tidak lagi disimpan. Audionya mungkin dihapus untuk memberi ruang.",
         "someStay_other": "Tidak lagi disimpan, kecuali {{count, number}} perikop yang merupakan pekerjaan Anda."
       }
-    },
-    "videos": {
-      "title": "Video",
-      "sub_other": "{{count, number}} video · {{minutes}} mnt",
-      "switchHelp": "Mengunduh videonya juga. Perangkat ini menyimpan pilihan Anda. Video yang belum diunduh diputar dengan koneksi."
     },
     "room": {
       "free": "Perangkat ini: {{room}} kosong",
@@ -4975,7 +4977,8 @@
       "keptBy": "{{name}} mencoba Bersihkan pada {{date}} dan menyimpan rekaman apa adanya.",
       "noisy": "Banyak suara latar",
       "noisyLabel": "{{part}}: banyak suara latar",
-      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini."
+      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini.",
+      "needsConnection": "Bersihkan perlu koneksi untuk pertama kali. Coba lagi saat ada koneksi."
     },
     "quoted": "“{{text}}”",
     "listening": "Mendengarkan… {{time}}",
@@ -6950,7 +6953,6 @@
       "termsLabel": "Buka ketentuan penggunaan Bible Brain",
       "chipLibrary": "perpustakaan",
       "chipBibleBrain": "Bible Brain",
-      "copyrightBoth": "Teks {{text}} · Audio {{audio}}",
       "forwardHelp": "Melompati beberapa detik berikutnya.",
       "termsHelp": "Membuka ketentuan Faith Comes By Hearing untuk memakai Bible Brain.",
       "verseHelpPlays": "Memutar dari ayat ini."
@@ -7034,6 +7036,64 @@
       "previousChapterHelp": "Menampilkan dan memutar pasal sebelum ini.",
       "removeHelp": "Mengeluarkannya dari Alkitab Anda di perangkat ini. Anda bisa menambahkannya lagi di sini.",
       "searchHelp": "Ketik nama atau kode bahasa untuk menemukan Alkitabnya."
+    },
+    "licence": {
+      "title": "Hak cipta dan lisensi",
+      "publicDomain": "Domain publik",
+      "allRightsReserved": "Hak cipta dilindungi",
+      "textOwner": "Teks {{owner}}",
+      "audioOwner": "Audio {{owner}}",
+      "bothOwner": "Teks dan audio {{owner}}",
+      "read": "Baca lisensinya",
+      "readHelp": "Membuka teks lengkap lisensi di web.",
+      "fromHelp": "Membuka halaman tempat penerbit membagikannya.",
+      "fullNotice": "Pemberitahuan hak cipta lengkap",
+      "hideNotice": "Sembunyikan pemberitahuan lengkap",
+      "fullNoticeHelp": "Menampilkan pemberitahuan hak cipta seperti yang ditulis penerbit.",
+      "openLabel": "{{licence}}: {{name}}",
+      "openHelp": "Menampilkan siapa pemiliknya dan apa yang boleh dilakukan tim Anda dengannya.",
+      "kinds": {
+        "publicDomain": {
+          "short": "Bebas dipakai",
+          "means": "Tidak ada yang memegang haknya. Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun."
+        },
+        "cc0": {
+          "short": "Bebas dipakai, tanpa syarat",
+          "means": "Pemilik melepaskan haknya. Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun. Tidak perlu mencantumkan nama pemilik."
+        },
+        "by": {
+          "short": "Keperluan apa pun, dengan kredit",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, untuk keperluan apa pun. Cantumkan pemilik dengan pemberitahuan ini."
+        },
+        "bySa": {
+          "short": "Bagikan dan ubah, syarat sama",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya. Cantumkan pemilik dengan pemberitahuan ini. Bagikan hasil buatan Anda dengan lisensi yang sama."
+        },
+        "byNd": {
+          "short": "Bagikan tanpa diubah",
+          "means": "Tim Anda boleh membacanya, mendengarkannya, dan meneruskannya apa adanya, dengan kredit ini. Jangan bagikan salinan yang diubah."
+        },
+        "byNc": {
+          "short": "Bagikan dan ubah, tidak untuk dijual",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, dengan kredit ini. Jangan menjualnya."
+        },
+        "byNcSa": {
+          "short": "Bagikan dan ubah, tidak untuk dijual, syarat sama",
+          "means": "Tim Anda boleh membacanya, merekamnya, mengubahnya, dan membagikannya, dengan kredit ini. Jangan menjualnya. Bagikan hasil buatan Anda dengan lisensi yang sama."
+        },
+        "byNcNd": {
+          "short": "Bagikan tanpa diubah, tidak untuk dijual",
+          "means": "Tim Anda boleh membacanya, mendengarkannya, dan meneruskannya apa adanya, dengan kredit ini. Jangan menjualnya. Jangan bagikan salinan yang diubah."
+        },
+        "allRightsReserved": {
+          "short": "Pemilik memegang semua hak",
+          "means": "Tim Anda boleh memakainya di LangQuest. Tanyakan pemilik sebelum menyalin atau membagikannya di tempat lain."
+        },
+        "bibleBrain": {
+          "short": "Dibagikan melalui Bible Brain",
+          "means": "Pemilik mengizinkan Bible Brain membagikannya. Tim Anda boleh membaca dan mendengarkannya di LangQuest. Baca ketentuan Bible Brain sebelum menyalin atau membagikannya di tempat lain."
+        }
+      }
     }
   },
   "referenceLanguage": {
@@ -7588,8 +7648,6 @@
     "available": "Versi baru tersedia",
     "update": "Perbarui",
     "updateHelp": "Membuka halaman toko untuk versi terbaru.",
-    "dismiss": "Tutup",
-    "dismissHelp": "Menyembunyikan ini sampai versi yang lebih baru keluar.",
     "required": "Harap perbarui aplikasi",
     "requiredSub": "Rekaman dan perubahan Anda tetap terkirim ke tim. Tidak ada yang baru dari mereka yang sampai ke ponsel ini sampai Anda memperbarui.",
     "requiredBar": "Perbarui untuk menerima pekerjaan tim Anda",
@@ -8200,16 +8258,68 @@
     "other": "Bahasa lain",
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
   },
-  "videoDownloads": {
-    "section": "Video",
-    "title": "Video di ponsel",
-    "person": "Setiap orang memilih",
-    "personSub": "Aktif sampai orang itu mematikannya",
-    "always": "Selalu unduh",
-    "alwaysSub": "Setiap ponsel mengunduh video dari perikop yang disimpannya",
-    "never": "Jangan pernah unduh",
-    "neverSub": "Video hanya diputar dengan koneksi",
-    "help": "Memilih apakah ponsel tim mengunduh video bersama perikop yang mereka simpan.",
-    "saved": "Video di ponsel: {{choice}}"
+  "contentTypes": {
+    "section": "Luring",
+    "title": "Yang boleh diunduh ponsel untuk offline",
+    "none": "Hanya online",
+    "helpOrg": "Membuka jenis bahan referensi yang boleh diunduh ponsel di semua bahasa untuk offline. Saat online, semuanya bisa dibuka.",
+    "helpLanguage": "Membuka jenis bahan referensi yang boleh diunduh ponsel tim ini untuk offline. Saat online, semuanya bisa dibuka.",
+    "subOrg": "Orang memilih dari jenis-jenis ini saat mengunduh untuk offline. Saat online, setiap jenis tetap bisa dibuka. Jenis yang dimatikan di sini mati di semua bahasa.",
+    "subLanguage": "Orang memilih dari jenis-jenis ini saat mengunduh untuk offline. Saat online, setiap jenis tetap bisa dibuka. Mematikan satu jenis menghentikan unduhan baru; yang sudah ada di ponsel tetap ada.",
+    "offByOrg": "Dimatikan oleh {{organization}}",
+    "lockedHelp": "Organisasi mematikan jenis ini, jadi bahasa tidak dapat menyalakannya.",
+    "switchHelp": "Mengizinkan ponsel mengunduh jenis ini untuk offline, atau menghentikan unduhan barunya. Yang sudah ada di ponsel tetap ada, dan saat online tetap bisa dibuka.",
+    "savedOn": "{{type}}: boleh diunduh untuk offline",
+    "savedOff": "{{type}}: tidak ada unduhan offline baru",
+    "name": {
+      "bibleText": "Teks Alkitab",
+      "bibleAudio": "Audio Alkitab",
+      "guides": "Panduan studi",
+      "helps": "Catatan dan kamus",
+      "videos": "Video"
+    },
+    "holds": {
+      "bibleText": "Alkitab untuk dibaca",
+      "bibleAudio": "Alkitab untuk didengarkan",
+      "guides": "Panduan dengan gambar dan rekamannya",
+      "helps": "Catatan studi, pertanyaan, kamus, dan kata kunci",
+      "videos": "Video dalam panduan dan kamus"
+    }
+  },
+  "contentList": {
+    "title": "Bahan referensi yang disertakan",
+    "working": "Menghitung apa lagi yang bisa ikut…",
+    "none": "Perikop ini tidak punya bahan referensi untuk diunduh.",
+    "onlineOnly": "Hanya diputar saat online",
+    "notThere": "Tidak ada di ponsel {{name}}",
+    "partThere": "Ponsel {{name}} punya {{there}} dari {{size}}",
+    "needsConnection": "Perlu koneksi",
+    "here": "Di perangkat ini",
+    "unknown": "Ukuran belum diketahui",
+    "about": "Sekitar {{size}}",
+    "each": {
+      "show": "Tampilkan masing-masing",
+      "hide": "Sembunyikan masing-masing",
+      "help": "Menampilkan masing-masing dengan ukuran dan sakelarnya sendiri, atau melipatnya di bawah total."
+    },
+    "switchHelp": "Menyertakan {{name}} dalam unduhan, atau tidak. Perangkat ini mengingat pilihan Anda.",
+    "allOff": "Unduhan Anda berikutnya juga dimulai dengan semua ini mati, dan perikop yang Anda kerjakan diunduh dengan rekamannya saja.",
+    "change": {
+      "button": "Apa isinya",
+      "help": "Membuka daftar yang disimpan perikop ini di perangkat ini, untuk menambah atau menghapus.",
+      "title": "Yang disertakan {{name}}",
+      "body": "Yang Anda aktifkan diunduh sekarang. Yang Anda matikan tidak lagi disimpan, dan perangkat ini dapat menghapusnya.",
+      "saveHelp": "Menyimpan daftar. Yang Anda tambahkan diunduh, dan yang Anda hapus tidak lagi disimpan.",
+      "saved": "Tersimpan. Perangkat ini memperbarui yang disimpannya."
+    },
+    "mine": {
+      "title": "Yang ikut dengan perikop Anda",
+      "body": "Perikop yang Anda kerjakan diunduh untuk offline dengan: {{types}}.",
+      "bodyNone": "Perikop yang Anda kerjakan diunduh untuk offline dengan rekamannya saja.",
+      "change": "Ubah yang ikut",
+      "help": "Membuka sakelar untuk apa yang diunduh untuk offline bersama perikop yang Anda kerjakan.",
+      "sub": "Perikop yang diminta kepada Anda dan yang pernah Anda kerjakan diunduh untuk offline dengan sendirinya. Yang menyala di sini ikut serta, dan daftar unduhan berikutnya dimulai dari sini. Saat online, semuanya tetap bisa dibuka.",
+      "note": "Kitab yang sudah Anda unduh menyimpan daftarnya sendiri. Ubah di kitab itu."
+    }
   }
 }

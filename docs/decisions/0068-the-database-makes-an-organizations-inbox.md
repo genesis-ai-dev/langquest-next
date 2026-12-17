@@ -110,3 +110,14 @@ index write and work for the database's vacuum. Now it skips a row that is
 there, active and says the same, and takes a lock of its own for the
 language, since a skipped row no longer makes two folds wait for each other
 (migration `20261211160000_inbox_rows_left_as_they_are.sql`).
+
+Amended (2026-12-14, Caleb Koster): no push alert ever reached an Android
+phone. Android gives a push address only to an app that has a Google push
+project, and the app had none, so the Notifications switch on Me failed with
+`E_REGISTRATION_FAILED` and went back to off (LAN-380). The Firebase project
+`langquest-next`, owned by a Frontier Google account with Google Analytics
+off, is now the app's Google push project: `apps/mobile/google-services.json`
+is committed (it identifies the app and holds no secret) and app.json names it
+as `android.googleServicesFile`. Its service account key lives only in EAS
+(Credentials, Android, FCM V1 service account key). This is a native change,
+so Android phones get it with the next store build.
