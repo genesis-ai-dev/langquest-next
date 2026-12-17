@@ -56,8 +56,9 @@ export function RemovedLanguages(props: { org: Org; actorId: string; name: (prof
               <Row icon="trash" label={r.name} last={i === rows.length - 1} help={t('org.home.languageHelp')}
                 sub={t('orgRemove.removedLine', { person: props.name(r.removal.by), date: formatDay(new Date(r.removal.atMs).toISOString()) })}
                 onPress={() => { setOpen(false); props.onOpen(r.languageId); }}
-                right={mayRestore ? <SmallBtn label={t('orgRemove.restore')} icon="undo" tone="primary" help={t('languageRemove.restoreHelp')}
-                  disabled={busy !== null} onPress={() => void restore(r.languageId, r.name)} /> : undefined} />
+                // Restore beside the row's own tap, not inside it (LAN-158): a button in a button is read as one.
+                {...(mayRestore ? { right: false, action: <SmallBtn label={t('orgRemove.restore')} icon="undo" tone="primary" help={t('languageRemove.restoreHelp')}
+                  disabled={busy !== null} onPress={() => void restore(r.languageId, r.name)} /> } : {})} />
             </HelpRow>
           ))}
         </Group>

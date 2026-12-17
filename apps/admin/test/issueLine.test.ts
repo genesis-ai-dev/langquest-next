@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { IL_LOGIC } from '../src/pageIssueLine';
 import { page } from '../src/page';
+import { CARD_SCRIPT } from '../src/pageCards';
 
 type Seg = { s: number; e: number; st: string };
 type Life = { segs: Seg[]; start: number; end: number | null; endAs: string | null; now: string };
@@ -9,7 +10,8 @@ type Step = { at: string; k: string; dec?: string | undefined; ver?: string | un
 type Way = { tab: string; pill: string };
 
 /** The timeline's pure parts, as the page runs them (pageIssueLine.ts IL_LOGIC). */
-const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid };`)() as {
+const logic = new Function(`${IL_LOGIC}; return { IL_SAID, ilAfter, ilWayState, ilLife, ilPack, ilSpanSaid, ilFound };`)() as {
+  ilFound: (typed: string, text: string) => boolean;
   IL_SAID: Record<string, string>;
   ilWayState: (way: Way | null) => string | null;
   ilLife: (steps: Step[] | null, r: { firstAt?: string; closedAt?: string | null; state?: string | null } | null, way: Way | null, now: number, notes?: { at: string; state: string }[]) => Life;
@@ -133,10 +135,51 @@ describe('the zoom', () => {
   });
 });
 
+// Caleb 12-16: a box over the timeline finds issues.
+describe('the find box', () => {
+  const card = 'LAN-378 Two taps on Study show "That can\'t be opened from here" Waits on you The study guide opens twice';
+  it('finds an issue by its LAN number in any form', () => {
+    for (const q of ['LAN-378', 'lan-378', '378', 'lan 378', '#378', '  LAN-378  ']) expect(logic.ilFound(q, card)).toBe(true);
+    expect(logic.ilFound('LAN-379', card)).toBe(false);
+  });
+  it('finds by the title and the card\'s words, with every word typed, in any case', () => {
+    expect(logic.ilFound('study TWICE', card)).toBe(true);
+    expect(logic.ilFound('study android', card)).toBe(false);
+  });
+  it('finds every issue with no word typed', () => {
+    expect(logic.ilFound('', card)).toBe(true);
+    expect(logic.ilFound('   ', '')).toBe(true);
+  });
+  it('is drawn over the timeline, and leaves the tabs when it holds a word', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    const frame = html.slice(html.indexOf('function ilFrame('), html.indexOf('function ilAfterDraw('));
+    expect(frame.indexOf('id="il-find"')).toBeGreaterThan(-1);
+    expect(frame.indexOf('id="il-find"')).toBeLessThan(frame.indexOf('id="il-view"'));
+    expect(html).toMatch(/find \? ilFound\(find, x\.r\.issue \+ ' ' \+ \(x\.r\.title \|\| ''\) \+ ' ' \+ \(cards\.get\(x\.r\.issue\) \|\| ''\)\) : onTab\(/);
+  });
+});
+
 describe('the page', () => {
   it('has the switch, the timeline and the card window, with no inline style', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     for (const f of ['function ilFrame(', 'function ilOpen(', 'function ilCardAgain(', "'/ops/api/issueline'", 'ilAfterDraw();', 'ilLoad(fresh)']) expect(html).toContain(f);
     expect(html).not.toMatch(/ style="/);
+  });
+
+  // Caleb 12-16: a reply in the bell named an issue, and its tap opened only the User issues page, with no card.
+  it('opens a linked issue\'s card in its window over the timeline, not in the hidden card list', () => {
+    const focus = CARD_SCRIPT.slice(CARD_SCRIPT.indexOf('function focusCard() {'), CARD_SCRIPT.indexOf('el.scrollIntoView('));
+    const line = focus.slice(focus.indexOf("ilMode === 'line'"));
+    expect(line).toMatch(/^ilMode === 'line' && el\.closest\('\.icards'\)\) \{/);
+    // It marks the link as opened, so the redraw of the page does not open the window a second time.
+    expect(line.slice(0, line.indexOf('return;'))).toMatch(/ilMarked = markedAt;[\s\S]*ilOpen\(id\);/);
+  });
+
+  // Caleb 12-16: after a merge from the card, the state now showed only in a thin part at the bar's end.
+  it('starts each issue\'s name with its state now, and colours the open bar\'s arrow by it', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
+    expect(html).toContain("ilEl('span', 'il-now il-n-' + x.now, IL_SAID[x.now])");
+    expect(html).toContain("'il-go il-n-' + x.now");
+    for (const st of ['nofix', 'claude', 'proves', 'you', 'gone', 'merging', 'merged', 'closed', 'canceled']) expect(html).toContain('.il-n-' + st);
   });
 });

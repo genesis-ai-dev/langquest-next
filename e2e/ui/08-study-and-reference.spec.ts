@@ -802,3 +802,25 @@ test('STUDY-037 A word the team adds comes first, also when the Bible text lacks
   await expect(button(page, 'Pause your word for mercy')).toBeVisible();
   await expectSent(page, world());
 });
+
+test('STUDY-038 Two taps on Study open the study once, with no message', async ({ page }) => {
+  const CANNOT_OPEN = "That can't be opened from here.";
+  await open(page, world(), 'TRANS');
+  const toasts = () => page.evaluate(() => (window as unknown as { __uiToasts?: string[] }).__uiToasts ?? []);
+  // Both taps land on the row before the study is drawn, as on a phone, where the second tap reaches the
+  // passage that is still on the glass (LAN-378): two clicks in one turn of the page, before it draws again.
+  const tapTwice = (row: ReturnType<typeof button>) => row.evaluate((el) => { (el as HTMLElement).click(); (el as HTMLElement).click(); });
+  await openRecord(page, world(), 'P-SUBMITTED');
+  await tapTwice(studyRow(page));
+  await expect(stepBar(page, 1)).toBeVisible();
+  expect(await toasts()).not.toContain(CANNOT_OPEN);
+  // One study on the passage: ✕ leads back to the passage record.
+  await byId(page, 'header-close').click();
+  await expect(studyRow(page)).toBeVisible();
+  // The main button "Study" of a passage not started, the same way.
+  await openLabel(page, JOHN);
+  await expect(primary(page)).toHaveText('Study');
+  await tapTwice(primary(page));
+  await expect(button(page, /^Step 1 of \d+: /)).toBeVisible();
+  expect(await toasts()).not.toContain(CANNOT_OPEN);
+});

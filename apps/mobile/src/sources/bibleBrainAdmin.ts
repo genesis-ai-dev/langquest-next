@@ -7,6 +7,7 @@
 // Supabase token, the way the reports are fetched (src/reports/useOrgSummary.ts).
 import { BibleError, type BibleDetail, type BibleSummary } from './bibleBrain';
 import { t } from '../i18n';
+import { biblesByEveryCode } from './model';
 import { bibleBrain } from './store';
 
 export { BibleError, type BibleDetail, type BibleSummary };
@@ -21,8 +22,10 @@ function client() {
 
 const details = new Map<string, BibleDetail>();
 
+/** A language's Bibles under every code it is written with, so a team whose language is Swahili `swa` gets Bible Brain's `swh` Bibles (LAN-398). */
 export function biblesIn(lang: string): Promise<BibleSummary[]> {
-  return client().bibles(lang);
+  const c = client();
+  return biblesByEveryCode(lang, (code) => c.bibles(code));
 }
 
 /** One Bible's books, copyright and what may be kept offline; kept for the session (and on the phone, for offline). */

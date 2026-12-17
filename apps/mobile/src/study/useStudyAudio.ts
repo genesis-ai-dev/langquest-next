@@ -123,8 +123,10 @@ export function useStudyAudio(address: string | undefined, estimate: number, lan
       if (pb.current(run)) pb.play(p);
     } catch (e) {
       // Offline or a bad file: expected in the field, and the bar says so.
-      pb.count('playFail');
       noteExpected('study audio: play', e, from);
+      // A pause, a newer tap or another source meanwhile: the player is theirs now, and so is the bar.
+      if (!pb.current(run)) return;
+      pb.count('playFail');
       fallBack();
     }
   }

@@ -84,3 +84,5 @@ nowhere to see its own service, so the answer stayed not known and two iPhones
 kept off direct Wi-Fi under the switch
 (docs/decisions/2026-12-11-nearby-links-end-sooner-and-ask-less.md). Not yet
 seen on a phone.
+
+Amended (2026-12-16, Carl Sauder): a full-speed share also starts from "Download from Sam's phone" on the Map, where a session with Sam left the save's files waiting for this phone's tap. The person's tap on Download counts as a card's tap. The share records its card as `recordings` (docs/decisions/2026-12-16-an-iphone-calls-an-android-and-a-save-starts-the-fast-share.md).

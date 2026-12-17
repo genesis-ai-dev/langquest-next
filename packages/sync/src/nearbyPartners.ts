@@ -71,6 +71,12 @@ export interface PartnerInRange {
    */
   unitsUnknown?: boolean;
   /**
+   * This phone calls it with its name (`NearbyRoom`'s `callFor`, 2026-12-16): an iPhone asked to save from an Android, or
+   * sharing at full speed for one. The Android is to connect, so an ask does not make this phone connect at once: an
+   * iPhone that connects to an Android 16 KB1004S is made to pair. After its wait, it connects itself, as for any Android.
+   */
+  called?: boolean;
+  /**
    * Whether this phone connects first, where the tags cannot say (phase 5): an iPhone always to a phone
    * that cannot hear its advert's tag, and of two iPhones the lower salt. Left out, the lower tag.
    */
@@ -123,8 +129,10 @@ export function choosePartner(
   const worthIt = inRange.filter((p) => !p.listed && (p.greet === true || worthBesidesGreeting(me, p)));
   const [best] = [...worthIt].sort(lower);
   if (!best) return null;
-  // Asked for (2026-11-30): this phone connects at once, since the teammate counts the pair finished and waits to be connected to.
-  return { partner: best.tag, connect: best.echoed && (best.older || opts.waited === true || best.asked === true || (best.connectsFirst ?? me.tag < best.tag)) };
+  // Asked for (2026-11-30): this phone connects at once, since the teammate counts the pair finished and waits to be connected
+  // to; unless this phone calls it, and it comes (2026-12-16).
+  const askedHere = best.asked === true && best.called !== true;
+  return { partner: best.tag, connect: best.echoed && (best.older || opts.waited === true || askedHere || (best.connectsFirst ?? me.tag < best.tag)) };
 }
 
 /**

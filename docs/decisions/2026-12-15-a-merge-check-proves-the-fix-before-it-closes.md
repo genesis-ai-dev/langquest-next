@@ -65,3 +65,12 @@ hours. The proofs now use only the room the plan has to spare: before it starts 
 reads the plan (as `claude-plan.yml` does) and starts none when the five hours are 40% used or the week 60%,
 or when there is no reading; one job from 15%; three only below that. A session that did no work (the plan
 refused it) counts no try: its checks wait for the next job. After-merge checks still go before rechecks.
+
+Amended (2026-12-17, Caleb Koster): a fix is proven once, before its merge,
+by the fix job (`2026-12-17-prove-once-before-the-merge.md`). When the merged
+pull request is the fix team's own fix of the item, with its proof, the
+merge check confirms it with production records, or with the fix's test
+that ran on main, and does not prove it again. A recheck of an item whose fix
+pull request is still open is held for a day, with no try counted. A merge
+check that finds a merge did not fix an item ("still" or "not") gives a plan
+that stopped after 3 tries one more try.

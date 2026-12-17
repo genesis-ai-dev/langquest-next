@@ -395,8 +395,8 @@ export const PLAN_READS = { count: 6, sql: 1500 } as const;
 export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 /** A plan's hours (scripts/agent-team.mjs NEXT_HOURS); the longest of its words is PLAN_TEXT (agent-team.mjs NEXT_LIMITS). */
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
-/** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
-export const PLAN_TRIES = 10;
+/** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch stops handing an issue back on a timer; a new fact starts the next try (scripts/agent-team.mjs PLAN_TRIES). */
+export const PLAN_TRIES = 3;
 
 /** A JPEG in base64, of at most 150 000 bytes (scripts/agent-team.mjs PICTURES). */
 export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;
