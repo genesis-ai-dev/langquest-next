@@ -32,6 +32,8 @@ import { joinDeps } from './nearbyJoin';
 import { relayDeps } from './relay';
 import { cardQuestionsDeps } from './cardQuestions';
 import { mergeChecksDeps } from './mergeChecks';
+import { ownTimingsOf, timingJobsDeps } from './timingJobs';
+import { timingReviewRpc } from './timingReview';
 import { userIssuesDeps } from './userIssues';
 
 export { OrgSnapshot } from './orgSnapshot';
@@ -290,6 +292,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
       ? Response.json({ floors }, { headers: { 'cache-control': 'public, max-age=300' } })
       : Response.json({ floors: null }, { status: 503, headers: { 'cache-control': 'no-store' } });
   }
+  // One sample chapter for each language the batch run of verse timings timed, to check by ear (timingReviewPage.ts).
+  if (url.pathname === '/timings-review' && request.method === 'GET') {
+    const { timingReviewPage } = await import('./timingReviewPage');
+    return timingReviewPage({ supabaseUrl: env.SUPABASE_URL, anonKey: env.SUPABASE_ANON_KEY ?? '' });
+  }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
     const { handleRoadmap, roadmapDeps } = await import('./roadmap');
@@ -346,7 +353,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
       return globalViewerOnCached(who.profileId, who.aal);
     },
     edge,
-    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, ...edge, upstream: bibleBrainCalled, ownTimings: ownTimingsOf(env) },
     languoids: languoidDeps(env, ctx),
     blobs: blobDeps(env, { identityOf, tally: (step, status) => tally.add(step, status) }),
     agent: agentDeps(env, ctx, { store: agentStore, tokenCache, profileOf, origin: url.origin }),
@@ -370,6 +377,11 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext, bibleBra
     // The after-merge check of the dashboard's open items, from GitHub Actions (mergeChecks.ts,
     // docs/decisions/2026-12-15-a-merge-check-proves-the-fix-before-it-closes.md).
     mergeChecks: mergeChecksDeps(env, github),
+    // The batch run of verse timings, from GitHub Actions (timingJobs.ts,
+    // docs/decisions/2026-12-16-verse-timings-for-every-bible-brain-recording.md).
+    timingJobs: timingJobsDeps(env, github),
+    // Its samples, one chapter for each language, for a Global Viewer to check by ear (timingReview.ts).
+    timingReview: timingReviewRpc(env),
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: userIssuesDeps(env, github)
   });
