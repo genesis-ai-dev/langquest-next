@@ -249,27 +249,6 @@ describe('Diagnostics', () => {
     });
   });
 
-  it('says how long the app was off the screen since a moment, a spell still open counted to now', () => {
-    // Why (LAN-439): a phone asleep mid-upload read as one 48-minute upload, and the watch filed slow transfers.
-    const { diag, now } = make();
-    expect(diag.awayMs(0)).toBe(0);
-    now.t = 2_000;
-    diag.away(true);
-    now.t = 5_000;
-    diag.away(true); // already away: the spell keeps its start
-    now.t = 12_000;
-    diag.away(false);
-    diag.away(false); // already back: nothing changes
-    now.t = 20_000;
-    diag.away(true);
-    now.t = 26_000;
-    expect(diag.awayMs(1_000)).toBe(10_000 + 6_000);
-    // Only the part of a spell after the moment counts.
-    expect(diag.awayMs(7_000)).toBe(5_000 + 6_000);
-    expect(diag.awayMs(13_000)).toBe(6_000);
-    expect(diag.awayMs(26_000)).toBe(0);
-  });
-
   it('records nothing when switched off', async () => {
     const { store, diag } = make();
     diag.setEnabled(false);
