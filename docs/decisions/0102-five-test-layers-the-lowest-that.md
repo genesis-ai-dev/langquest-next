@@ -175,3 +175,18 @@ that no change caused, so each is now tried again, on its own error alone
 No failing test is run again for these: only a failed download, or a page that
 never had its code. Reverse if: one of these hides a fault of the app's or the
 server's.
+
+Amended (2026-12-17, Carl Sauder): a shared input step of the phone flows
+may type again what it typed, at most twice, and only when the screen shows
+the typing was lost: the field does not hold the text, or the button that
+needs it stays off. It never runs a check, a wait for a result or a flow
+again, so a slow or wrong app still fails, and a test's retries stay at
+zero. Two steps do this: `common/sign-in-retype.yaml` types the password,
+and the name when its field does not hold it, again while Sign In stays off
+(LAN-494), and `common/map-find.yaml` types the Map's search again when its
+field does not hold it, before the flow waits for the passage's row
+(LAN-493). Why: Maestro 2.12.1 on the iPhone simulator can lose typed keys
+without an error. Its `inputText` waits at most 1 s for a keyboard and never
+reads the field back, and a tap is aimed from an earlier read of the screen
+(Maestro issue 3475). It happened once each in SYNC-016 and ACCT-037 on
+2026-12-16 (LAN-493, LAN-494).

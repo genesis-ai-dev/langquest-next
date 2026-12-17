@@ -1,0 +1,43 @@
+# Sign In with the fields typed and the keyboard down: when Sign In is still
+# off, what was typed went nowhere (sign-in.yaml, LAN-494). Wait for the screen
+# to be still, then type again, at most twice. A third miss fails the flow at
+# Sign In, with the empty fields in its picture.
+# A tap on a field that holds text puts the cursor where it lands, and
+# eraseText takes only what is before it: so the name is typed again only when
+# the field does not show it. The password field, as an iPhone's, empties
+# itself when typing starts in it again.
+appId: com.frontierrnd.langquestnext
+---
+- repeat:
+    while:
+      notVisible:
+        id: "primary-action"
+        enabled: true
+    times: 2
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - runFlow:
+          when:
+            notVisible:
+              id: "sign-in-name"
+              text: ${EMAIL}
+          commands:
+            - tapOn:
+                id: "sign-in-name"
+            - eraseText: 80
+            - inputText: ${EMAIL}
+      - tapOn:
+          id: "sign-in-password"
+      - eraseText: 80
+      - inputText: ${PASSWORD}
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn: "LangQuest"
