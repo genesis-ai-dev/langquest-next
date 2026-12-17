@@ -82,7 +82,9 @@ levels (`apps/admin/src/section.ts` `Level`):
   a slow RPC people wait on, a token about to expire, a database past
   90% of its disk.
 - **Watch** (`watch`): worth a look; it may be nothing. A part that could
-  not be read is here too.
+  not be read is here too, and a backups check that failed
+  (`backup-unread`): without it, a backup that is missing or old would show
+  nowhere (LAN-444). Like any "Could not read" line it gets no Linear issue.
 
 An alert says only what someone could act on. A merge that changes nothing
 the web app is built from, notifications for people with no push token
@@ -1133,3 +1135,6 @@ page says "Still counting older uploads".
   certificates and token-expiry calls are written from each provider's
   documentation and tested with fakes. The first real answer should
   confirm each field.
+- A restore: nobody has restored a backup of the database yet, so there are
+  no written steps and no known time to restore (LAN-444). The page shows
+  only that a backup exists.

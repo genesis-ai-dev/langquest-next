@@ -249,7 +249,12 @@ describe('the lines the watch hands to Claude', () => {
     ]);
     expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
     // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
-    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['job-unreachable', 'supabase-unreadable', 'unreadable']);
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['backup-unread', 'job-unreachable', 'supabase-unreadable', 'unreadable']);
+  });
+
+  it('shows a backup check that failed on the page, as a part it could not read, with no Linear issue (LAN-444)', () => {
+    expect(watchLines([item('backup-unread', { level: 'watch', section: 'storage', watchKey: watchKeyOf({ key: 'backup-unread' }) })])).toEqual([]);
+    expect(KINDS['backup-unread']).toMatchObject({ part: 'storage', unread: true });
   });
 
   it('hands over no line that says a job\'s object could not be asked how it is: that is Could not read too', () => {

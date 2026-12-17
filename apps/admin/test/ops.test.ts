@@ -226,6 +226,14 @@ describe('storage, capacity and releases', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'partial', n: { missing: 2 } } }), NOW)[0]).toMatchObject({ level: 'urgent', text: expect.stringContaining('2 recordings') });
   });
 
+  it('raises a line when it cannot read the backups, which could be missing or old', () => {
+    const failed = { pitr: null, latest: null, count: 0, error: 'Supabase backups: HTTP 403. The token needs read access to database backups.' };
+    expect(storageAlerts(storage({ backups: failed }), NOW))
+      .toEqual([{ level: 'watch', key: 'backup-unread', text: expect.stringContaining('HTTP 403') }]);
+    expect(storageAlerts(storage({ backups: { pitr: false, latest: hoursAgo(2), count: 3 } }), NOW)).toEqual([]);
+    expect(storageAlerts(storage(), NOW)).toEqual([]);
+  });
+
   it('says to watch recordings the R2 reconciliation copied to the file type the log names, which are safe', () => {
     expect(storageAlerts(storage({ reconcile: { at: hoursAgo(3), outcome: 'ok', n: { missing: 0, repaired: 45 } } }), NOW))
       .toEqual([{ level: 'watch', key: 'r2-repaired', text: expect.stringContaining('copied 45 recordings') }]);
