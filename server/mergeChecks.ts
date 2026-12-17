@@ -35,7 +35,11 @@ export interface NewChecks {
 /** What the proof found for each check it took. */
 export interface DoneChecks {
   runUrl: string;
-  checks: { id: number; finding: Finding; proof: string | null; missing: string | null; foundPr: number | null; checkAt: string | null }[];
+  /**
+   * `held`: a wait while the item's fix waits for its merge, which counts no try
+   * (docs/decisions/2026-12-17-prove-once-before-the-merge.md).
+   */
+  checks: { id: number; finding: Finding; proof: string | null; missing: string | null; foundPr: number | null; checkAt: string | null; held?: boolean }[];
 }
 
 export class MergeChecksError extends Error {
@@ -120,7 +124,9 @@ export function parseDoneChecks(input: unknown): DoneChecks {
     const missing = words(c['missing'], WORDS_MAX.missing, `${where}.missing`);
     if ((finding === 'fixed' || finding === 'gone' || finding === 'still') && !proof) throw new MergeChecksError(`${where}.proof: what Claude ran or read, and what it showed`);
     if (finding === 'wait' && !missing) throw new MergeChecksError(`${where}.missing: what a proof still needs`);
-    return { id, finding: finding as Finding, proof, missing, foundPr: prOf(c['foundPr'], `${where}.foundPr`), checkAt: timeOf(c['checkAt'], `${where}.checkAt`) };
+    const held = c['held'];
+    if (held !== undefined && held !== false && !(held === true && finding === 'wait')) throw new MergeChecksError(`${where}.held: true only with wait`);
+    return { id, finding: finding as Finding, proof, missing, foundPr: prOf(c['foundPr'], `${where}.foundPr`), checkAt: timeOf(c['checkAt'], `${where}.checkAt`), ...(held === true ? { held: true } : {}) };
   });
   return { runUrl, checks };
 }

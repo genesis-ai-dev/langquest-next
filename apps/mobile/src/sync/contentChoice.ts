@@ -124,9 +124,10 @@ export function onContentChoice(f: () => void): () => void {
 }
 
 /**
- * Languages whose person removed something from what they keep (an item taken out of a kept book's list, a book let
- * go, a type turned off for their own passages): the sources' next pass that knows every passage's wants frees the
- * Bible recordings no kept passage wants any more (sources/offline.ts). Kept here so that what asks (the download
+ * Languages whose person removed something from what they keep (an item taken out of a kept book's list, a type turned
+ * off for their own passages): the sources' next pass that knows every passage's wants frees the Bible recordings no
+ * kept passage wants any more (sources/offline.ts). Stop keeping asks nothing: what it lets go stays until the device
+ * needs room (Carl, 2026-12-16). Kept here so that what asks (the download
  * buttons) and what frees (the sources) both read it without importing each other.
  */
 const freeAsked = new Set<string>();

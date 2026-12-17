@@ -451,6 +451,8 @@ export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 
   'data-fold',
   // The User issues page's timeline (pageIssueLine.ts): Cards or Timeline, the zoom, and the window's close.
   'data-ilview', 'data-ilh', 'data-ilzoom', 'data-ilclose',
+  // The agents' lanes on a user issue's card (pageFlow.ts): show or hide them.
+  'data-flow',
   // The timelines of the Research, Tutorial videos and Uploads pages (pageLine.ts): the list or the timeline, the zoom, the window's close.
   'data-lnview', 'data-lnh', 'data-lnzoom', 'data-lnclose',
   // The Uploads page's grid of languages (pageUploads.ts): Show all.

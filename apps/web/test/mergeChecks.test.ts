@@ -52,6 +52,14 @@ describe('what the workflow sends', () => {
     expect(bad({ id: 1, finding: 'still', proof: `${PROOF} https://example.com` })).toThrow(MergeChecksError);
     expect(bad({ id: 1, finding: 'still', proof: 'x'.repeat(WORDS_MAX.proof + 1) })).toThrow(MergeChecksError);
   });
+
+  it('holds a wait while the item\'s fix waits for its merge, and only a wait', () => {
+    const held = parseDoneChecks({ runUrl: RUN, checks: [{ id: 3, finding: 'wait', held: true, missing: 'The fix waits for its merge.' }] }).checks[0];
+    expect(held).toMatchObject({ id: 3, finding: 'wait', held: true });
+    expect(parseDoneChecks({ runUrl: RUN, checks: [{ id: 4, finding: 'wait', missing: 'A day of records.' }] }).checks[0]).not.toHaveProperty('held');
+    expect(() => parseDoneChecks({ runUrl: RUN, checks: [{ id: 5, finding: 'fixed', proof: PROOF, held: true }] })).toThrow(MergeChecksError);
+    expect(() => parseDoneChecks({ runUrl: RUN, checks: [{ id: 6, finding: 'wait', missing: 'x', held: 'yes' }] })).toThrow(MergeChecksError);
+  });
 });
 
 describe('the door', () => {

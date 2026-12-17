@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, PROXY_PORT, PROXY_URL, sandboxLeftovers, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
+import { allowed, claudeArgs, claudeEnv, containerRules, firewallRules, webFirewallRules, HOSTS, OTHER_SOURCES_OUT, PROXY_PORT, PROXY_URL, sandboxLeftovers, questionRefusal, stackEnv, TOOLS, WEB_LIMITS, WEB_SYSTEM, WEB_TOOLS, webArgs } from './agent-sandbox.mjs';
 
 /**
  * The issue manager works as a coding thread does, as a Linux user of its own
@@ -195,5 +195,19 @@ describe('after a session', () => {
       { name: 'notes.md', file: true, size: 12 }, { name: 'newdir', file: false, size: 0 }
     ];
     expect(sandboxLeftovers(before, now)).toEqual(['.npmrc', 'yarn.lock', '.env.test']);
+  });
+});
+
+describe("the browser's system libraries", () => {
+  it('try again with only the Ubuntu sources when another source refuses (LAN-449, 2026-12-16)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'apt-'));
+    mkdirSync(join(root, 'sources.list.d'));
+    writeFileSync(join(root, 'sources.list.d', 'ubuntu.sources'), 'URIs: http://us-west-2.ec2.archive.ubuntu.com/ubuntu/\n');
+    writeFileSync(join(root, 'sources.list.d', 'microsoft-prod.list'), 'deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n');
+    const r = spawnSync('sh', ['-c', OTHER_SOURCES_OUT.replaceAll('/etc/apt', root)]);
+    expect(r.status).toBe(0);
+    expect(existsSync(join(root, 'sources.list.d', 'ubuntu.sources'))).toBe(true);
+    expect(existsSync(join(root, 'sources.list.d', 'microsoft-prod.list'))).toBe(false);
+    expect(existsSync(join(root, 'sources.off', 'microsoft-prod.list'))).toBe(true);
   });
 });

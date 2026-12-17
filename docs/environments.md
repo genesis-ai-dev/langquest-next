@@ -454,7 +454,11 @@ npx eas-cli workflow:run .eas/workflows/refresh-carried.yml --git-branch main --
 ```
 
 This uploads the checkout, so `git status` must be clean and `git rev-parse
-HEAD` must be `origin/main`. Not these:
+HEAD` must be `origin/main`. The upload holds the tracked source, about 70 MB:
+`.easignore` leaves out everything a `.gitignore` keeps out of git
+(`scripts/easUpload.test.ts`). Before 2026-12-16 it did not, and a working
+checkout's local Worker state and UI test results made it over EAS's 2 GB.
+Not these:
 
 - `--ref main`: eas-cli turns it into a commit with `git rev-parse` on the
   laptop, so a local `main` that is behind builds old code, and EAS lists

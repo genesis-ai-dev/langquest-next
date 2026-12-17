@@ -71,6 +71,10 @@ async function phonesThatHave(service, notificationId) {
   check(found, "push_receipts");
   return new Set((found.data ?? []).map((r) => r.token));
 }
+async function nextBadge(service, token) {
+  const next = await service.rpc("next_push_badge", { p_token: token });
+  return !next.error && typeof next.data === "number" ? next.data : void 0;
+}
 var RECEIPT_AFTER_MS = 15 * 6e4;
 var RECEIPT_UNTIL_MS = 24 * 60 * 6e4;
 async function deliverPushes(service, fetcher = fetch) {
@@ -122,6 +126,7 @@ async function deliverPushes(service, fetcher = fetch) {
       for (const { token } of tokens.data) {
         if (had?.has(token)) continue;
         let response2;
+        const badge = await nextBadge(service, token);
         try {
           response2 = await fetcher("https://exp.host/--/api/v2/push/send", {
             signal: AbortSignal.timeout(15e3),
@@ -132,7 +137,8 @@ async function deliverPushes(service, fetcher = fetch) {
               title: "LangQuest",
               body: "You have an update in your inbox.",
               data: { notificationId: row.id },
-              channelId: "work"
+              channelId: "alerts",
+              ...badge === void 0 ? {} : { badge }
             })
           });
         } catch (e) {

@@ -14,6 +14,8 @@ export function listingFailure(e: { code?: string }): string {
 export function sendFailure(status: number, code?: string): string {
   // The email service refuses the address itself, so sending again cannot work (LAN-353).
   if (code === 'email_refused') return t('org.invite.emailRefused');
+  // The person sent as many invite emails as one person may in a day (LAN-459); the code and link still work.
+  if (code === 'too_many') return t('org.invite.emailTooMany');
   switch (status) {
     case 503: return t('org.invite.emailNotSetUp');
     case 409: return t('org.invite.emailPending');
